@@ -33,7 +33,7 @@ const PAGES = {
     args: ['--no-sandbox', '--no-proxy-server', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${sw.url().split('/')[2]}/popup.html`);
-  await pop.waitForSelector('.gate input'); await pop.fill('.gate input', code); await pop.click('.gate .btn'); await sleep(1200); await pop.close();
+  await pop.click('.gate .link'); await pop.waitForSelector('.gate .codebox input'); // 0.4.0 : le code est caché sous « J'ai un code d'association » await pop.fill('.gate .codebox input', code); await pop.click('.gate .codebox .btn'); await sleep(1200); await pop.close();
   const page = await ctx.newPage();
   const clickBadge = async sel => { await page.click(sel); await sleep(700); const r = await page.evaluate(s => { const p = document.querySelector(s).getBoundingClientRect(); return { x: p.right - 18, y: p.top + p.height / 2 }; }, sel); await page.mouse.click(r.x, r.y); await sleep(900); };
   // 0.4.0 : au clavier (liste sous le champ, ou fenêtre dont le premier élément a déjà le focus).

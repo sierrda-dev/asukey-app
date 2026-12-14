@@ -51,7 +51,7 @@ const FRAME = { '/login': `<form><input id=u name=username autocomplete=username
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const extId = sw.url().split('/')[2];
   const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${extId}/popup.html`);
-  await pop.waitForSelector('.gate input'); await pop.fill('.gate input', code); await pop.click('.gate .btn'); await sleep(1200); await pop.close();
+  await pop.click('.gate .link'); await pop.waitForSelector('.gate .codebox input'); // 0.4.0 : le code est caché sous « J'ai un code d'association » await pop.fill('.gate .codebox input', code); await pop.click('.gate .codebox .btn'); await sleep(1200); await pop.close();
   const page = await ctx.newPage();
 
   // Icône asukey du champ (coin droit), en coordonnées de la page, pour un champ dans un cadre ou non.

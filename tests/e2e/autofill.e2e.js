@@ -46,8 +46,8 @@ const FORM = `<!doctype html><html><head><meta charset=utf-8><title>Connexion</t
   const extId = sw.url().split('/')[2];
   const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${extId}/popup.html`);
   await pop.setViewportSize({ width: 640, height: 470 });
-  await pop.waitForSelector('.gate input');
-  await pop.fill('.gate input', code); await pop.click('.gate .btn');
+  await pop.click('.gate .link'); await pop.waitForSelector('.gate .codebox input'); // 0.4.0 : le code est caché sous « J'ai un code d'association »
+  await pop.fill('.gate .codebox input', code); await pop.click('.gate .codebox .btn');
   for (let i = 0; i < 30 && !(await pop.textContent('#acctName')).includes('Erc'); i++) await sleep(200);
   ok((await pop.textContent('#acctName')) === 'asukey · Erc', 'appairage : ' + await pop.textContent('#acctName'));
   await pop.close();
