@@ -43,7 +43,8 @@ jobs:
         with: { node-version: '22' }
       - uses: browser-actions/setup-chrome@v1
         id: chrome
-        with: { chrome-version: stable }
+        # Chromium (et non Chrome de marque) : Chrome 137+ refuse --load-extension, indispensable aux tests.
+        with: { chrome-version: latest }
       - run: dotnet build tests/Asukey.TestHost
       - name: Tests JavaScript (suffixes publics)
         run: |
