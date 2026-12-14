@@ -2,6 +2,7 @@
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
 const TMP = path.join(os.tmpdir(), 'coffre-e2e-forms');
+const { clickPanel } = require('./shadow');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = []; const ok = (c, m) => { results.push(c); console.log((c ? 'ok   ' : 'ÉCHEC ') + m); };
 const PW = 'Tortue-Volcan-Phare-Mistral-42';
@@ -33,7 +34,7 @@ const PAGES = {
     args: ['--no-sandbox', '--no-proxy-server', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${sw.url().split('/')[2]}/popup.html`);
-  await pop.click('.gate .link'); await pop.waitForSelector('.gate .codebox input'); // 0.4.0 : le code est caché sous « J'ai un code d'association » await pop.fill('.gate .codebox input', code); await pop.click('.gate .codebox .btn'); await sleep(1200); await pop.close();
+  await pop.click('.gate .link'); await pop.waitForSelector('.gate .codebox input'); /* 0.4.0 : code caché sous « J'ai un code d'association » */ await pop.fill('.gate .codebox input', code); await pop.click('.gate .codebox .btn'); await sleep(1200); await pop.close();
   const page = await ctx.newPage();
   const clickBadge = async sel => { await page.click(sel); await sleep(700); const r = await page.evaluate(s => { const p = document.querySelector(s).getBoundingClientRect(); return { x: p.right - 18, y: p.top + p.height / 2 }; }, sel); await page.mouse.click(r.x, r.y); await sleep(900); };
   // 0.4.0 : au clavier (liste sous le champ, ou fenêtre dont le premier élément a déjà le focus).
@@ -47,7 +48,7 @@ const PAGES = {
   ok(await val('#fn') === 'Erc' && await val('#ln') === 'Martin' && await val('#em') === 'erc@exemple.fr' && await val('#ad') === '12 rue des Lilas' && await val('#cp') === '45000' && await val('#vi') === 'Orléans', 'identité et adresse remplies : ' + [await val('#ad'), await val('#cp'), await val('#vi')].join(', '));
 
   await page.goto('http://127.0.0.1:8767/signup'); await clickBadge('#u'); await page.screenshot({ path: path.join(TMP, 'signup.png') });
-  await page.mouse.click(page.viewportSize().width - 110, 138); await sleep(1000); // bouton principal du panneau
+  await firstChoice(); // 0.4.0 : « Générer un nom d'utilisateur » dans la liste sous le champ
   ok(/^[a-zà-ÿ]+-[a-zà-ÿ]+\d{2}$/.test(await val('#u')), 'nom d\'utilisateur généré : ' + await val('#u'));
 
   await page.goto('http://localhost:8767/step1'); await clickBadge('#u'); await firstChoice();
@@ -62,7 +63,7 @@ const PAGES = {
   await page.waitForSelector('asukey-panel', { timeout: 8000 }).catch(() => {}); await sleep(400);
   await page.screenshot({ path: path.join(TMP, 'sso.png') });
   ok(await page.evaluate(() => !!document.querySelector('asukey-panel')), 'bulle « se connecte avec Google » au retour sur le site');
-  await page.mouse.click(page.viewportSize().width - 16 - 40, page.viewportSize().height - 16 - 25); await sleep(1500);
+  await clickPanel(page); await sleep(1500);
   const [, via] = await run(['get', '127.0.0.1', '--field', 'signin']);
   ok(via.trim() === 'Google', 'compte enregistré avec « Se connecte avec Google » : ' + via.trim());
 
@@ -76,9 +77,9 @@ const PAGES = {
   await send('generate', 'context'); await sleep(1500);
   ok((await val('#p')).length >= 16, 'menu contextuel « Générer un mot de passe » : champ rempli');
   await page.goto('http://localhost:8767/step2'); await page.bringToFront(); await page.focus('#p');
-  await send('menu', 'key'); await page.waitForSelector('asukey-panel', { timeout: 6000 }).catch(() => {}); await sleep(400);
+  await send('menu', 'key'); await page.waitForSelector('asukey-menu, asukey-panel', { timeout: 6000 }).catch(() => {}); await sleep(400);
   await page.screenshot({ path: path.join(TMP, 'shortcut.png') });
-  ok(await page.evaluate(() => !!document.querySelector('asukey-panel')), 'raccourci Ctrl+Maj+L : bulle de remplissage ouverte');
+  ok(await page.evaluate(() => !!document.querySelector('asukey-menu, asukey-panel')), 'raccourci Ctrl+Maj+L : liste de remplissage ouverte'); // 0.4.0 : liste sous le champ
 
   await ctx.close(); serve.kill('SIGINT'); srv.close();
   console.log(`\n${results.filter(Boolean).length}/${results.length} vérifications réussies`);

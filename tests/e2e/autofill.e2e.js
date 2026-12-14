@@ -1,5 +1,6 @@
 const { chromium } = require('playwright-core');
 const http = require('http'), fs = require('fs'), { spawn } = require('child_process');
+const { clickPanel } = require('./shadow');
 const TMP = require('path').join(require('os').tmpdir(), 'coffre-e2e');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const results = []; const ok = (c, m) => { const l = (c ? 'ok   ' : 'ÉCHEC ') + m; results.push(c); console.log(l); };
@@ -64,7 +65,7 @@ const FORM = `<!doctype html><html><head><meta charset=utf-8><title>Connexion</t
   ok(panelText === 'ok', 'bulle « Enregistrer dans asukey ? » affichée après la connexion');
   // Shadow DOM fermé : on valide au clavier (Tab jusqu'au bouton principal) — on clique aux coordonnées
   const box = await page.evaluate(() => { const r = document.querySelector('asukey-panel'); return !!r; });
-  await page.mouse.click(page.viewportSize().width - 16 - 40, page.viewportSize().height - 16 - 25); // bouton principal en bas à droite
+  await clickPanel(page); // bouton principal de la bulle
   await sleep(1500); await page.screenshot({ path: TMP + '/2-saved.png' });
   // 2. Vérifie via la CLI que l'élément existe (le pont garde le coffre ouvert : lecture du fichier)
   await sleep(500);
@@ -88,12 +89,12 @@ const FORM = `<!doctype html><html><head><meta charset=utf-8><title>Connexion</t
   await page.fill('#p', 'Nouveau-Mot-de-Passe-2'); await page.click('#go'); await page.waitForURL('**/welcome');
   await page.waitForSelector('asukey-panel', { timeout: 8000 }).catch(() => {}); await sleep(400);
   await page.screenshot({ path: TMP + '/5-update.png' });
-  await page.mouse.click(page.viewportSize().width - 16 - 40, page.viewportSize().height - 16 - 25); await sleep(1500);
+  await clickPanel(page); await sleep(1500);
   const [, pw2] = await run(['get', 'localhost', '--field', 'password'], PW + '\n');
   ok(pw2.trim() === 'Nouveau-Mot-de-Passe-2', 'mot de passe mis à jour (' + pw2.trim() + ')');
 
   // 4 bis (0.1.5.1). Connexion en deux pages : l'identifiant de la première page est repris.
-  const save = async (p, name) => { await p.waitForSelector('asukey-panel', { timeout: 8000 }).catch(() => {}); await sleep(400); await p.screenshot({ path: TMP + '/' + name + '.png' }); const shown = await p.evaluate(() => !!document.querySelector('asukey-panel')); await p.mouse.click(p.viewportSize().width - 16 - 40, p.viewportSize().height - 16 - 25); await sleep(1500); return shown; };
+  const save = async (p, name) => { await p.waitForSelector('asukey-panel', { timeout: 8000 }).catch(() => {}); await sleep(400); await p.screenshot({ path: TMP + '/' + name + '.png' }); const shown = await p.evaluate(() => !!document.querySelector('asukey-panel')); await clickPanel(p); await sleep(1500); return shown; };
   await page.goto('http://localhost:8766/step1'); await page.fill('#u', 'deux@exemple.fr'); await page.click('#next'); await page.waitForURL('**/step2');
   await page.fill('#p', 'Deux-Etapes-3'); await page.click('#go'); await page.waitForURL('**/welcome');
   ok(await save(page, '7-two-step'), 'connexion en deux pages : bulle « Enregistrer dans asukey ? »');
