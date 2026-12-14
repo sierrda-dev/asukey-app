@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Palette Material 3 tirée du bleu d'asukey (#0570EB), utilisée quand les couleurs dynamiques ne sont pas
+     disponibles (Android 11). À partir d'Android 12, la palette est recalculée à l'exécution depuis le même bleu
+     (ou depuis le fond d'écran si tu choisis « Couleurs du fond d'écran »). -->
+<resources>
+  <color name="asukey_blue">#0570EB</color>
+  <color name="launcher_background">#FFFFFF</color>
+  <color name="m3_primary">#005AC1</color>
+  <color name="m3_on_primary">#FFFFFF</color>
+  <color name="m3_primary_container">#D8E2FF</color>
+  <color name="m3_on_primary_container">#001A41</color>
+  <color name="m3_secondary">#575E71</color>
+  <color name="m3_on_secondary">#FFFFFF</color>
+  <color name="m3_secondary_container">#DBE2F9</color>
+  <color name="m3_on_secondary_container">#141B2C</color>
+  <color name="m3_tertiary">#715573</color>
+  <color name="m3_on_tertiary">#FFFFFF</color>
+  <color name="m3_tertiary_container">#FBD7FC</color>
+  <color name="m3_on_tertiary_container">#29132D</color>
+  <color name="m3_surface">#F9F9FF</color>
+  <color name="m3_on_surface">#1A1B20</color>
+  <color name="m3_on_surface_variant">#44474F</color>
+  <color name="m3_surface_container_lowest">#FFFFFF</color>
+  <color name="m3_surface_container_low">#F3F3FA</color>
+  <color name="m3_surface_container">#EDEDF4</color>
+  <color name="m3_surface_container_high">#E8E7EF</color>
+  <color name="m3_surface_container_highest">#E2E2E9</color>
+  <color name="m3_outline">#74777F</color>
+  <color name="m3_outline_variant">#C4C6D0</color>
+</resources>

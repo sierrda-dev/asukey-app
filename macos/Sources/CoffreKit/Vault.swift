@@ -1,0 +1,715 @@
+import Foundation
+
+/// Coffre ouvert : lecture, modifications, enregistrement chiffré et synchronisation avec les autres appareils
+/// (même fichier dans iCloud Drive, OneDrive ou Dropbox), selon les mêmes règles que VaultSession.cs et
+/// VaultSync.cs : fusion élément par élément, la modification la plus récente gagne, les suppressions laissent une
+/// « pierre tombale ». À utiliser depuis un seul fil (le fil principal de l'application).
+public final class Vault {
+    public let url: URL
+    public private(set) var data: JSON
+    private var dek: [UInt8]
+    private var kdfJSON: JSON
+    private var wrap: JSON
+    private var recovery: JSON?
+    private var disk: (date: Date, size: Int)?
+    private var seenUpdated: Int64 = 0
+    private var seenWrap = ""
+    private var seenChecked = false
+    /// Coffres partagés de ce fichier, par identifiant de coffre.
+    public private(set) var shared: [String: SharedVault] = [:]
+
+    /// Emplacements des fichiers partagés choisis sur ce Mac : le chemin enregistré dans le coffre est celui de
+    /// l'appareil qui a rejoint le partage (souvent un chemin Windows), il n'est donc jamais modifié ici.
+    public static var sharedLocations: SharedLocationStore?
+
+    /// Où ce Mac retient la dernière version vue de chaque coffre (0.1.5, voir VaultSync.cs).
+    public static var seenStore: VaultSeenStore?
+    /// Identité stable du coffre (date de création, chiffrée dans les données).
+    public var seenKey: String? { (data["created"]?.int64 ?? 0) > 0 ? "c\(data["created"]!.int64!)" : nil }
+
+    /// Nom de cet appareil dans le journal d'activité.
+    public static var deviceName: String = {
+        #if os(macOS)
+        return Host.current().localizedName ?? "Mac"
+        #else
+        return "iPhone"
+        #endif
+    }()
+
+    private init(url: URL, data: JSON, dek: [UInt8], file: VaultFile) {
+        self.url = url; self.data = data; self.dek = dek
+        kdfJSON = file.raw["kdf"]!; wrap = file.wrap; recovery = file.recovery
+        afterOpen()
+        synced()
+        loadShared()
+    }
+
+    deinit { Bytes.wipe(&dek) }
+
+    // MARK: Ouverture
+
+    /// Ouvre avec le mot de passe maître (et la clé secrète si le coffre en exige une). Long (Argon2) : hors du fil principal.
+    /// `allowOlder` : ouvrir même si le fichier est plus ancien que la dernière version vue sur ce Mac (après
+    /// confirmation). Un coffre protégé par un réglage Argon2id plus faible que celui de ce Mac est ré-enveloppé.
+    public static func open(url: URL, password: String, secretKey: String? = nil, allowOlder: Bool = false) async throws -> Vault {
+        try await Task.detached(priority: .userInitiated) {
+            let file = try VaultFile.parse(try FileIO.read(url))
+            let key = try file.dataKey(password: password, secretKey: secretKey)
+            let v = try Vault(url: url, file: file, dek: key)
+            try v.checkRollback(allowOlder: allowOlder)
+            let target = Kdf.target
+            if file.kdf.isWeaker(than: target) { try v.rewrap(password: password, secretKey: secretKey, kdf: target) }
+            return v
+        }.value
+    }
+
+    /// Ouvre avec la clé des données déjà connue (Touch ID).
+    public static func open(url: URL, dataKey: [UInt8], allowOlder: Bool = false) throws -> Vault {
+        let file = try VaultFile.parse(try FileIO.read(url))
+        let v = try Vault(url: url, file: file, dek: dataKey)
+        try v.checkRollback(allowOlder: allowOlder)
+        return v
+    }
+
+    private func checkRollback(allowOlder: Bool) throws {
+        let updated = data["updated"]?.int64 ?? 0
+        if !allowOlder, let store = Vault.seenStore, let key = seenKey {
+            let last = store.get(key)
+            if last > 0 && updated < last { Bytes.wipe(&dek); throw VaultRollbackError(fileUpdated: updated, lastSeen: last) }
+        }
+        seenChecked = true
+        synced()
+    }
+
+    /// Nouvelle enveloppe de la clé des données avec le même mot de passe et un réglage plus fort (0.1.5).
+    private func rewrap(password: String, secretKey: String?, kdf: Kdf) throws {
+        let salt = Bytes.random(16), saltB64 = Bytes.base64(salt)
+        var kek = try kdf.derive(password: password, salt: salt)
+        defer { Bytes.wipe(&kek) }
+        var newWrap: JSON
+        if let skId = wrap["sk"]?.string, let sk = secretKey {
+            var combined = try SecretKey.combine(passwordKey: kek, secretKey: sk)
+            defer { Bytes.wipe(&combined) }
+            newWrap = try VaultFile.wrapDek(dek, kek: combined, saltB64: saltB64)
+            newWrap["sk"] = .string(skId)
+        } else {
+            newWrap = try VaultFile.wrapDek(dek, kek: kek, saltB64: saltB64)
+        }
+        let before = kdfJSON["memory"]?.int ?? 0
+        wrap = newWrap
+        kdfJSON = kdf.json(saltB64: saltB64)
+        var audit = data["audit"]?.array ?? []
+        audit.append(.object(["t": .number(Double(Bytes.nowMs())), "a": .string("kdf_upgrade"), "d": .string("\(before / 1024) → \(kdf.memory / 1024) Mio"), "dev": .string(Vault.deviceName)]))
+        data["audit"] = .array(Array(audit.suffix(5000)))
+        try save()
+    }
+
+    private convenience init(url: URL, file: VaultFile, dek: [UInt8]) throws {
+        let plain = try file.decrypt(dataKey: dek)
+        let data = try JSON.parse(plain)
+        guard data.object != nil else { throw VaultError("FORMAT") }
+        self.init(url: url, data: data, dek: dek, file: file)
+    }
+
+    /// Identifiant de clé secrète demandé par un fichier (pour savoir s'il faut la demander avant d'ouvrir).
+    public static func secretKeyId(of url: URL) -> String? {
+        guard let d = try? FileIO.read(url), let f = try? VaultFile.parse(d) else { return nil }
+        return f.secretKeyId
+    }
+
+    /// Nouveau coffre vide, avec le profil donné. Les clés de partage seront créées par la version Windows au besoin.
+    public static func create(url: URL, password: String, firstName: String = "", lastName: String = "") async throws -> Vault {
+        guard password.count >= 10 else { throw VaultError("PASSWORD_SHORT", "Choisis un mot de passe maître d'au moins 10 caractères") }
+        return try await Task.detached(priority: .userInitiated) {
+            let salt = Bytes.random(16)
+            let saltB64 = Bytes.base64(salt)
+            let kdf = Kdf.target
+            var kek = try kdf.derive(password: password, salt: salt)
+            defer { Bytes.wipe(&kek) }
+            let dek = Bytes.random(32)
+            let wrap = try VaultFile.wrapDek(dek, kek: kek, saltB64: saltB64)
+            let now = Double(Bytes.nowMs())
+            let data: JSON = .object([
+                "version": .number(2), "created": .number(now), "updated": .number(now),
+                "profile": .object(["firstName": .string(firstName), "lastName": .string(lastName), "phone": .string(""), "created": .number(now), "updated": .number(now)]),
+                "vaults": .array([.object(["id": .string(Bytes.newId()), "name": .string("Personnel"), "color": .string("#1a6ef5")])]),
+                "items": .array([]), "sharedFavs": .array([]),
+                "migrations": .object(["v21": .number(now), "v004": .number(now)]),
+                "audit": .array([.object(["t": .number(now), "a": .string("create"), "dev": .string(Vault.deviceName)])]),
+            ])
+            let fileData = try VaultFile.encrypt(Data(data.serialized().utf8), dek: dek, kdf: kdf.json(saltB64: saltB64), wrap: wrap, recovery: nil)
+            try Vault.writeAtomic(fileData, to: url, backup: false)
+            return try Vault.open(url: url, dataKey: dek, allowOlder: true)
+        }.value
+    }
+
+    /// Clé des données (pour Touch ID). À garder seulement dans le trousseau, jamais sur disque en clair.
+    public var dataKeyForKeychain: [UInt8] { dek }
+
+    // MARK: Lecture
+
+    public var items: [Item] { (data["items"]?.array ?? []).map { Item(json: $0) } + sharedItems }
+    public var activeItems: [Item] { items.filter { $0.isActive } }
+    public var trash: [Item] { items.filter { $0.deletedAt != nil } }
+    public func item(_ id: String) -> Item? { items.first { $0.id == id } }
+
+    public struct VaultRef: Identifiable, Hashable {
+        public let id: String
+        public let name: String
+        public let color: String
+        public let shared: Bool
+        /// Coffre partagé : ok, missing (fichier introuvable sur ce Mac), revoked, invalid, readonly ; nil sinon.
+        public let status: String?
+    }
+
+    /// Coffres de ce fichier, coffres partagés compris (leurs éléments sont dans un fichier .coffre-partage à part).
+    public var vaults: [VaultRef] {
+        (data["vaults"]?.array ?? []).map { (j: JSON) -> VaultRef in
+            let id = j["id"]?.string ?? ""
+            let sh = j["share"] != nil && j["share"] != .null
+            var status: String?
+            if sh, let sv = shared[id] { status = sv.status == "ok" && sv.state?.role == "viewer" ? "readonly" : sv.status }
+            return VaultRef(id: id, name: j["name"]?.string ?? "Coffre", color: j["color"]?.string ?? "#1a6ef5", shared: sh, status: status)
+        }
+    }
+
+    /// Faux pour un coffre partagé en lecture seule, introuvable ou dont on a été retiré.
+    public func canEdit(_ vaultId: String) -> Bool {
+        guard isShared(vaultId) else { return true }
+        guard let sv = shared[vaultId], let st = sv.state, sv.status == "ok" else { return false }
+        return st.role != "viewer"
+    }
+
+    public var defaultVaultId: String { vaults.first { !$0.shared }?.id ?? vaults.first?.id ?? "" }
+
+    public var profileName: String {
+        let p = data["profile"]
+        return "\(p?["firstName"]?.string ?? "") \(p?["lastName"]?.string ?? "")".trimmingCharacters(in: .whitespaces)
+    }
+
+    public var profilePhoto: String? { data["profile"]?["photo"]?.string }
+
+    private var byName: String { data["identity"]?["name"]?.string ?? (profileName.isEmpty ? Vault.deviceName : profileName) }
+
+    public var isTravelMode: Bool { data["travel"] != nil && data["travel"] != .null }
+
+    // MARK: Modifications
+
+    /// Crée ou met à jour un élément (mêmes règles que Upsert côté Windows : titre par défaut, champs vides retirés,
+    /// historique des mots de passe, versions précédentes, journal), puis enregistre.
+    public func upsert(_ input: Item) throws {
+        var item = input
+        let now = Bytes.nowMs()
+        let old = self.item(item.id)
+        if !canEdit(item.vaultId) || (old != nil && !canEdit(old!.vaultId)) { throw ShareError("READ_ONLY") }
+        let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        item.title = title.isEmpty ? (item.host.isEmpty ? "Sans titre" : item.host) : String(title.prefix(300))
+        if var fields = item.json["fields"]?.object {
+            for (k, v) in fields where (v.string ?? "").isEmpty { fields.removeValue(forKey: k) }
+            item.json["fields"] = .object(fields)
+        }
+        item.custom = item.custom.filter { !($0.value.isEmpty && $0.label.isEmpty) }
+        if let old {
+            let oldPw = old.field("password")
+            if !oldPw.isEmpty && oldPw != item.field("password") {
+                var history = item.json["history"]?.array ?? []
+                history.append(.object(["v": .string(oldPw), "t": .number(Double(now))]))
+                item.json["history"] = .array(Array(history.suffix(20)))
+                item.json["pwChanged"] = .number(Double(now))
+            }
+            var snap = old.json
+            snap["versions"] = nil
+            var versions = item.json["versions"]?.array ?? []
+            var version: [String: JSON] = ["t": .number(Double(old.updated)), "item": snap]
+            if let by = old.json["by"] { version["by"] = by }
+            versions.append(.object(version))
+            item.json["versions"] = .array(Array(versions.suffix(20)))
+        } else {
+            if item.created == 0 { item.json["created"] = .number(Double(now)) }
+            if !item.field("password").isEmpty { item.json["pwChanged"] = .number(Double(now)) }
+        }
+        item.updated = now
+        item.json["by"] = .string(byName)
+        if let old, old.vaultId != item.vaultId { try removeFromStore(old) }
+        try putInStore(item)
+        log(old == nil ? "create" : "update", item)
+        try save()
+    }
+
+    /// Range un élément dans le coffre principal ou dans son fichier partagé (PutInStore côté Windows).
+    private func putInStore(_ item: Item) throws {
+        if isShared(item.vaultId) {
+            var j = item.json
+            j["fav"] = nil
+            try putShared(item.vaultId, j)
+            var list = data["items"]?.array ?? []
+            if list.contains(where: { $0["id"]?.string == item.id }) {
+                list.removeAll { $0["id"]?.string == item.id }
+                data["items"] = .array(list)
+                tomb(item.id)
+            }
+            return
+        }
+        var list = data["items"]?.array ?? []
+        if let i = list.firstIndex(where: { $0["id"]?.string == item.id }) { list[i] = item.json } else { list.append(item.json) }
+        data["items"] = .array(list)
+    }
+
+    private func removeFromStore(_ item: Item) throws {
+        if isShared(item.vaultId) { try removeShared(item.vaultId, item.id); return }
+        data["items"] = .array((data["items"]?.array ?? []).filter { $0["id"]?.string != item.id })
+        tomb(item.id)
+    }
+
+    /// Modifie un élément sans créer de version (favori, corbeille), en le datant pour la synchronisation.
+    private func mutate(_ id: String, _ change: (inout Item) -> Void) throws {
+        guard var item = self.item(id) else { return }
+        if !canEdit(item.vaultId) { throw ShareError("READ_ONLY") }
+        change(&item)
+        item.updated = max(Bytes.nowMs(), item.updated + 1)
+        try putInStore(item)
+    }
+
+    public func setFavorite(_ id: String, _ on: Bool) throws {
+        guard let it = item(id) else { return }
+        if isShared(it.vaultId) {
+            // Favori personnel d'un élément partagé : gardé dans le coffre principal, comme sous Windows.
+            var favs = (data["sharedFavs"]?.array ?? []).filter { $0.string != id }
+            if on { favs.append(.string(id)) }
+            data["sharedFavs"] = .array(favs)
+        } else {
+            try mutate(id) { $0.fav = on }
+        }
+        try save()
+    }
+
+    public func moveToTrash(_ id: String) throws {
+        guard let it = item(id) else { return }
+        try mutate(id) { $0.json["deletedAt"] = .number(Double(Bytes.nowMs())) }
+        log("delete", it)
+        try save()
+    }
+
+    public func restore(_ id: String) throws {
+        guard let it = item(id) else { return }
+        try mutate(id) { $0.json["deletedAt"] = nil }
+        log("restore", it)
+        try save()
+    }
+
+    /// Archive (masqué des listes, gardé dans le coffre) ou ressort des archives.
+    public func setArchived(_ id: String, _ on: Bool) throws {
+        guard let it = item(id) else { return }
+        try mutate(id) { $0.json["archived"] = on ? .bool(true) : nil }
+        log(on ? "archive" : "unarchive", it)
+        try save()
+    }
+
+    /// Remet une version précédente d'un élément (la version actuelle rejoint l'historique).
+    public func restoreVersion(_ itemId: String, index: Int) throws {
+        guard let cur = item(itemId), let versions = cur.json["versions"]?.array, versions.indices.contains(index),
+              let snap = versions[index]["item"], snap.object != nil else { throw VaultError("NOT_FOUND") }
+        var restored = Item(json: snap)
+        restored.json["versions"] = .array(versions)
+        restored.json["id"] = .string(itemId)
+        restored.vaultId = cur.vaultId
+        restored.json["deletedAt"] = nil
+        try upsert(restored)
+    }
+
+    /// Suppression définitive : l'élément laisse une pierre tombale pour ne pas revenir depuis un autre appareil.
+    public func purge(_ id: String) throws {
+        guard let it = item(id) else { return }
+        if !canEdit(it.vaultId) { throw ShareError("READ_ONLY") }
+        try removeFromStore(it)
+        log("purge", it)
+        try save()
+    }
+
+    func tomb(_ id: String) {
+        var tombs = data["tombs"]?.object ?? [:]
+        tombs[id] = .number(Double(Bytes.nowMs()))
+        data["tombs"] = .object(tombs)
+    }
+
+    /// Ajoute une ligne au journal d'activité (5 000 lignes au plus, comme sous Windows).
+    func audit(_ action: String, id: String? = nil, title: String? = nil, detail: String? = nil) {
+        var e: [String: JSON] = ["t": .number(Double(Bytes.nowMs())), "a": .string(action), "dev": .string(Vault.deviceName)]
+        if let id { e["id"] = .string(id) }
+        if let title { e["title"] = .string(title) }
+        if let detail { e["d"] = .string(detail) }
+        var audit = data["audit"]?.array ?? []
+        audit.append(.object(e))
+        data["audit"] = .array(Array(audit.suffix(5000)))
+    }
+
+    func log(_ action: String, _ item: Item) {
+        var audit = data["audit"]?.array ?? []
+        audit.append(.object(["t": .number(Double(Bytes.nowMs())), "a": .string(action), "id": .string(item.id), "title": .string(item.title), "dev": .string(Vault.deviceName)]))
+        data["audit"] = .array(Array(audit.suffix(5000)))
+    }
+
+    /// Ouverture : corbeille vidée des éléments de plus de 30 jours (comme AfterOpen côté Windows).
+    private func afterOpen() {
+        let limit = Bytes.nowMs() - 30 * 86_400_000
+        let list = data["items"]?.array ?? []
+        let old = list.filter { ($0["deletedAt"]?.int64 ?? Int64.max) < limit }
+        guard !old.isEmpty else { return }
+        for o in old { if let id = o["id"]?.string { tomb(id) } }
+        data["items"] = .array(list.filter { ($0["deletedAt"]?.int64 ?? Int64.max) >= limit })
+    }
+
+    // MARK: Enregistrement et synchronisation
+
+    public func save() throws {
+        _ = mergeIfChangedOnDisk()
+        let updated = data["updated"]?.int64 ?? 0
+        data["updated"] = .number(Double(max(Bytes.nowMs(), updated + 1)))
+        try write()
+    }
+
+    private func write() throws {
+        let file = try VaultFile.encrypt(Data(data.serialized().utf8), dek: dek, kdf: kdfJSON, wrap: wrap, recovery: recovery)
+        try Vault.writeAtomic(file, to: url, backup: true)
+        synced()
+    }
+
+    /// À appeler régulièrement (toutes les 5 secondes) : fusionne les changements faits sur un autre appareil.
+    @discardableResult
+    public func syncFromDisk() throws -> Bool {
+        let sharedChanged = syncShared()
+        guard mergeIfChangedOnDisk() else { return sharedChanged }
+        try write()
+        return true
+    }
+
+    private func stamp() -> (date: Date, size: Int)? {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let d = a[.modificationDate] as? Date, let s = a[.size] as? NSNumber else { return nil }
+        return (d, s.intValue)
+    }
+
+    private func synced() {
+        disk = stamp()
+        seenUpdated = data["updated"]?.int64 ?? 0
+        seenWrap = wrap.canonical()
+        if seenChecked, let key = seenKey { Vault.seenStore?.put(key, seenUpdated) }
+    }
+
+    private func mergeIfChangedOnDisk() -> Bool {
+        guard let now = stamp() else { return false }
+        if let d = disk, d.date == now.date, d.size == now.size { return false }
+        do {
+            let file = try VaultFile.parse(try FileIO.read(url))
+            let plain: Data
+            do { plain = try file.decrypt(dataKey: dek) } catch { return false } // un autre coffre a pris sa place : on n'y touche pas
+            let remote = try JSON.parse(plain)
+            // Mot de passe changé sur l'autre appareil : on adopte sa nouvelle enveloppe au lieu de l'écraser.
+            // Seulement si le fichier est plus récent : une ancienne copie (ancien mot de passe) ne remplace jamais
+            // l'enveloppe actuelle (0.1.5).
+            var keysChanged = false
+            let remoteNewer = (remote["updated"]?.int64 ?? 0) > seenUpdated
+            if remoteNewer && file.wrap.canonical() != seenWrap && wrap.canonical() == seenWrap {
+                wrap = file.wrap; kdfJSON = file.raw["kdf"]!; recovery = file.recovery ?? recovery; keysChanged = true
+            }
+            let changed = Merge.merge(local: &data, remote: remote, remoteNewer: remoteNewer)
+            disk = now
+            return changed || keysChanged
+        } catch {
+            return false // fichier en cours d'écriture par l'outil de synchronisation : on réessaiera
+        }
+    }
+
+    // MARK: Coffres partagés (SharedVaults.cs)
+
+    public final class SharedVault {
+        public let id: String
+        public internal(set) var url: URL?
+        public internal(set) var state: SharedState?
+        /// ok, missing, revoked, invalid
+        public internal(set) var status = "missing"
+        var stamp: (date: Date, size: Int)?
+        init(id: String) { self.id = id }
+    }
+
+    var me: ShareIdentity? { ShareIdentity(data["identity"]) }
+
+    /// Modifie directement les données du coffre (extensions de ce module) ; l'appelant enregistre ensuite.
+    func edit(_ change: (inout JSON) throws -> Void) rethrows { try change(&data) }
+
+    /// Clé des données (Mode voyage, clé de récupération) : reste en mémoire, jamais écrite en clair.
+    var dataKey: [UInt8] { dek }
+
+    func setRecovery(_ block: JSON) { recovery = block }
+    public var hasRecovery: Bool { recovery != nil }
+
+    /// Ajoute un coffre partagé déjà déchiffré (création ou adhésion).
+    func registerShared(_ vaultId: String, url: URL, state: SharedState) {
+        let sv = shared[vaultId] ?? SharedVault(id: vaultId)
+        sv.url = url; sv.state = state; sv.status = "ok"; sv.stamp = fileStamp(url)
+        shared[vaultId] = sv
+        Vault.sharedLocations?.set(vaultId, url.path)
+    }
+
+    /// Oublie un coffre partagé sur cet appareil (sans toucher au fichier).
+    func forgetShared(_ vaultId: String) { shared[vaultId] = nil }
+
+    /// Remplace l'état d'un coffre partagé puis écrit son fichier (membres, nom du coffre).
+    func updateShared(_ vaultId: String, _ change: (inout SharedState) throws -> Void) throws {
+        guard let sv = shared[vaultId], var st = sv.state, sv.status == "ok" else { throw ShareError("READ_ONLY") }
+        try change(&st)
+        sv.state = st
+        try writeShared(sv)
+    }
+
+    func isShared(_ vaultId: String) -> Bool {
+        (data["vaults"]?.array ?? []).contains { $0["id"]?.string == vaultId && $0["share"] != nil && $0["share"] != .null }
+    }
+
+    func shareRef(_ vaultId: String) -> JSON? {
+        (data["vaults"]?.array ?? []).first { $0["id"]?.string == vaultId }?["share"]
+    }
+
+    private func pin(_ vaultId: String) -> ShareCrypto.Pin {
+        let r = shareRef(vaultId)
+        return ShareCrypto.Pin(ownerSpub: r?["ownerSpub"]?.string, rev: r?["rev"]?.int ?? 0, key: r?["key"]?.string, keyId: r?["keyId"]?.string)
+    }
+
+    /// Éléments des coffres partagés lisibles (copies : les modifier passe par upsert).
+    private var sharedItems: [Item] {
+        let favs = Set((data["sharedFavs"]?.array ?? []).compactMap { $0.string })
+        var out: [Item] = []
+        for (vid, sv) in shared where sv.status == "ok" {
+            for j in sv.state?.payload["items"]?.array ?? [] {
+                var it = Item(json: j)
+                it.json["vaultId"] = .string(vid)
+                it.fav = favs.contains(it.id)
+                out.append(it)
+            }
+        }
+        return out
+    }
+
+    func loadShared() {
+        for ref in data["vaults"]?.array ?? [] {
+            guard let id = ref["id"]?.string, ref["share"] != nil, ref["share"] != .null else { continue }
+            let sv = shared[id] ?? SharedVault(id: id)
+            shared[id] = sv
+            if sv.url == nil || !FileManager.default.fileExists(atPath: sv.url!.path) { sv.url = locateShared(id) }
+            _ = loadOne(sv)
+        }
+    }
+
+    /// Choisit à la main le fichier .coffre-partage d'un coffre partagé (introuvable automatiquement sur ce Mac).
+    public func setSharedFile(_ vaultId: String, url: URL) throws {
+        guard let me else { throw ShareError("INVALID") }
+        let text = try String(contentsOf: url, encoding: .utf8)
+        guard ShareCrypto.vaultId(ofFile: text) == vaultId else {
+            throw VaultError("SHARE_FILE", "Ce fichier n'est pas celui de ce coffre partagé")
+        }
+        _ = try ShareCrypto.decode(text, me: me, pin: pin(vaultId))
+        Vault.sharedLocations?.set(vaultId, url.path)
+        let sv = shared[vaultId] ?? SharedVault(id: vaultId)
+        shared[vaultId] = sv
+        sv.url = url
+        sv.stamp = nil
+        _ = loadOne(sv)
+    }
+
+    /// Cherche le fichier partagé : emplacement retenu sur ce Mac, chemin enregistré, puis même nom de fichier
+    /// (ou même coffre) dans le dossier du coffre principal, iCloud Drive et les dossiers OneDrive, Dropbox,
+    /// Google Drive et pCloud (~/Library/CloudStorage).
+    private func locateShared(_ vaultId: String) -> URL? {
+        let fm = FileManager.default
+        if let p = Vault.sharedLocations?.get(vaultId), fm.fileExists(atPath: p) { return URL(fileURLWithPath: p) }
+        let stored = shareRef(vaultId)?["path"]?.string ?? ""
+        if stored.hasPrefix("/"), fm.fileExists(atPath: stored) { return URL(fileURLWithPath: stored) }
+        let name = stored.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last.map(String.init) ?? ""
+        var roots = [url.deletingLastPathComponent(), url.deletingLastPathComponent().deletingLastPathComponent()]
+        #if os(macOS)
+        let home = fm.homeDirectoryForCurrentUser
+        roots.append(home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs"))
+        let cloud = home.appendingPathComponent("Library/CloudStorage")
+        roots += ((try? fm.contentsOfDirectory(at: cloud, includingPropertiesForKeys: nil)) ?? [])
+        #endif
+        var candidates: [URL] = []
+        var seen = Set<String>()
+        for root in roots where fm.fileExists(atPath: root.path) {
+            guard let e = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
+            for case let f as URL in e {
+                if e.level > 5 { e.skipDescendants(); continue }
+                guard f.pathExtension.lowercased() == ShareCrypto.fileExtension, seen.insert(f.path).inserted else { continue }
+                candidates.append(f)
+                if candidates.count > 200 { break }
+            }
+        }
+        // Même nom d'abord, puis n'importe quel fichier du même coffre (vérifié par son identifiant).
+        let ordered = candidates.filter { $0.lastPathComponent == name } + candidates.filter { $0.lastPathComponent != name }
+        for f in ordered {
+            guard let text = try? String(contentsOf: f, encoding: .utf8), ShareCrypto.vaultId(ofFile: text) == vaultId else { continue }
+            Vault.sharedLocations?.set(vaultId, f.path)
+            return f
+        }
+        return nil
+    }
+
+    func fileStamp(_ u: URL) -> (date: Date, size: Int)? {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: u.path),
+              let d = a[.modificationDate] as? Date, let s = a[.size] as? NSNumber else { return nil }
+        return (d, s.intValue)
+    }
+
+    /// Relit un fichier partagé ; vrai si ses éléments ont changé.
+    private func loadOne(_ sv: SharedVault) -> Bool {
+        guard let u = sv.url, FileManager.default.fileExists(atPath: u.path) else { sv.status = "missing"; return false }
+        guard let me else { sv.status = "invalid"; return false }
+        let before = sv.state?.payload["items"]
+        do {
+            var st = try ShareCrypto.decode(try String(contentsOf: u, encoding: .utf8), me: me, pin: pin(sv.id))
+            if let cur = sv.state { st.payload = ShareCrypto.merge(st.payload, cur.payload) }
+            sv.state = st
+            sv.status = "ok"
+            updatePin(sv.id, st)
+        } catch let e as ShareError {
+            sv.status = e.code == "REVOKED" ? "revoked" : "invalid"
+            if e.code == "REVOKED" { sv.state = nil }
+        } catch {
+            sv.status = "missing"
+        }
+        sv.stamp = fileStamp(u)
+        return before != nil && before != sv.state?.payload["items"]
+    }
+
+    /// Retient la révision, la clé et le rôle vus (protection contre une ancienne copie), et le nom du coffre.
+    private func updatePin(_ vaultId: String, _ st: SharedState) {
+        var vaults = data["vaults"]?.array ?? []
+        guard let i = vaults.firstIndex(where: { $0["id"]?.string == vaultId }), var share = vaults[i]["share"] else { return }
+        share["rev"] = .number(Double(st.rev)); share["keyId"] = .string(st.keyId)
+        share["key"] = .string(Bytes.base64(st.key)); share["role"] = .string(st.role)
+        vaults[i]["share"] = share
+        if let n = st.payload["meta"]?["name"]?.string { vaults[i]["name"] = .string(n) }
+        if let c = st.payload["meta"]?["color"]?.string { vaults[i]["color"] = .string(c) }
+        data["vaults"] = .array(vaults)
+    }
+
+    private func putShared(_ vaultId: String, _ item: JSON) throws {
+        guard let sv = shared[vaultId], var st = sv.state, sv.status == "ok", st.role != "viewer" else { throw ShareError("READ_ONLY") }
+        var items = st.payload["items"]?.array ?? []
+        if let i = items.firstIndex(where: { $0["id"]?.string == item["id"]?.string }) { items[i] = item } else { items.append(item) }
+        st.payload["items"] = .array(items)
+        sv.state = st
+        try writeShared(sv)
+    }
+
+    private func removeShared(_ vaultId: String, _ itemId: String) throws {
+        guard let sv = shared[vaultId], var st = sv.state, sv.status == "ok", st.role != "viewer" else { throw ShareError("READ_ONLY") }
+        st.payload["items"] = .array((st.payload["items"]?.array ?? []).filter { $0["id"]?.string != itemId })
+        var tombs = st.payload["tombs"]?.object ?? [:]
+        tombs[itemId] = .number(Double(Bytes.nowMs()))
+        st.payload["tombs"] = .object(tombs)
+        sv.state = st
+        try writeShared(sv)
+    }
+
+    /// Écrit le fichier partagé après avoir fusionné ce qu'un autre membre y a écrit entre-temps (Write côté Windows).
+    func writeShared(_ sv: SharedVault) throws {
+        guard let me, let u = sv.url, var st = sv.state else { throw ShareError("READ_ONLY") }
+        if let text = try? String(contentsOf: u, encoding: .utf8) {
+            do {
+                let disk = try ShareCrypto.decode(text, me: me, pin: pin(sv.id))
+                st.payload = ShareCrypto.merge(disk.payload, st.payload)
+                if disk.rev >= st.rev { st.owner = disk.owner; st.access = disk.access; st.accessSig = disk.accessSig; st.key = disk.key }
+                st.role = disk.role
+            } catch let e as ShareError where e.code == "REVOKED" {
+                sv.status = "revoked"; sv.state = nil
+                throw e
+            } catch let e as ShareError where e.code != "ROLLBACK" {
+                sv.status = "invalid"
+                throw e
+            } catch {
+                // ROLLBACK : le fichier sur le disque est plus ancien que la version déjà vue ; on le remplace.
+            }
+        }
+        sv.state = st
+        if st.role == "viewer" { throw ShareError("READ_ONLY") }
+        try Vault.writeAtomic(Data(try ShareCrypto.encode(st, me: me).utf8), to: u, backup: false)
+        sv.stamp = fileStamp(u)
+        sv.status = "ok"
+        updatePin(sv.id, st)
+    }
+
+    /// Relit les fichiers partagés modifiés par les autres membres ; vrai si des éléments ont changé.
+    private func syncShared() -> Bool {
+        var changed = false
+        for sv in shared.values {
+            if sv.url == nil || sv.status == "missing" {
+                if let u = locateCached(sv.id) { sv.url = u } else { continue }
+            }
+            guard let u = sv.url, let now = fileStamp(u) else { continue }
+            if let s = sv.stamp, s.date == now.date, s.size == now.size { continue }
+            let wasOk = sv.status == "ok"
+            if loadOne(sv) || (sv.status == "ok") != wasOk { changed = true }
+        }
+        return changed
+    }
+
+    /// Emplacement déjà connu sur ce Mac (sans nouvelle recherche dans les dossiers toutes les 5 secondes).
+    private func locateCached(_ vaultId: String) -> URL? {
+        guard let p = Vault.sharedLocations?.get(vaultId), FileManager.default.fileExists(atPath: p) else { return nil }
+        return URL(fileURLWithPath: p)
+    }
+
+    static func writeAtomic(_ data: Data, to url: URL, backup: Bool) throws {
+        let fm = FileManager.default
+        // Sur iPhone, le dossier d'un fichier choisi dans Fichiers peut être invisible pour asukey : on ne crée le
+        // dossier que si c'est possible, l'écriture elle-même dira si le fichier est inaccessible.
+        if !fm.fileExists(atPath: url.deletingLastPathComponent().path) {
+            try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        }
+        if backup && FileIO.backups && fm.fileExists(atPath: url.path) {
+            let bak = url.appendingPathExtension("bak")
+            try? fm.removeItem(at: bak)
+            try? fm.copyItem(at: url, to: bak)
+        }
+        try FileIO.write(data, url)
+    }
+}
+
+/// Lecture et écriture des fichiers de coffre. Sur iPhone, l'application les remplace par des accès coordonnés
+/// (NSFileCoordinator) : le fichier est téléchargé depuis OneDrive, Dropbox ou iCloud Drive avant d'être lu,
+/// et l'outil de synchronisation est prévenu quand il est réécrit.
+public enum FileIO {
+    public static var read: (URL) throws -> Data = { try Data(contentsOf: $0) }
+    public static var write: (Data, URL) throws -> Void = { data, url in try data.write(to: url, options: [.atomic]) }
+    /// Copie « .bak » à côté du coffre avant chaque écriture (désactivée sur iPhone : dossier d'un autre fournisseur).
+    public static var backups = true
+}
+
+/// Dernière version vue de chaque coffre sur cet appareil (date « updated » des données, en ms).
+public protocol VaultSeenStore: AnyObject {
+    func get(_ vaultKey: String) -> Int64
+    /// Retient `updated` s'il est plus récent que la valeur connue.
+    func put(_ vaultKey: String, _ updated: Int64)
+}
+
+/// Le fichier est plus ancien que la dernière version de ce coffre vue sur cet appareil.
+public struct VaultRollbackError: Error, LocalizedError {
+    public let fileUpdated: Int64
+    public let lastSeen: Int64
+    public var errorDescription: String? { "Ce fichier est une version plus ancienne du coffre que celle déjà vue sur cet appareil" }
+}
+
+/// Magasin en mémoire (tests).
+public final class MemorySeenStore: VaultSeenStore {
+    private var seen: [String: Int64] = [:]
+    private let lock = NSLock()
+    public init() {}
+    public func get(_ vaultKey: String) -> Int64 { lock.lock(); defer { lock.unlock() }; return seen[vaultKey] ?? 0 }
+    public func put(_ vaultKey: String, _ updated: Int64) { lock.lock(); defer { lock.unlock() }; if updated > (seen[vaultKey] ?? 0) { seen[vaultKey] = updated } }
+}
+
+/// Emplacements des fichiers partagés sur cet appareil (préférences du Mac).
+public protocol SharedLocationStore: AnyObject {
+    func get(_ vaultId: String) -> String?
+    func set(_ vaultId: String, _ path: String)
+}

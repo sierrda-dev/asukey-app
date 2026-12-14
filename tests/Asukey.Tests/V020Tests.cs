@@ -1,0 +1,182 @@
+﻿using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using Asukey.Core.Bridge;
+using Asukey.Core.Model;
+using Asukey.Core.Settings;
+using Asukey.Core.Vault;
+
+namespace Asukey.Tests;
+
+/// <summary>0.2.0 : couleur et icône des coffres, palette de commandes, mode présentation.</summary>
+public static class V020Tests
+{
+    [Test("Coffres : couleur et icône enregistrées, icône par défaut selon le type, icône inconnue refusée")]
+    public static async Task VaultLookSaved()
+    {
+        var dir = Tmp.Dir(); var path = Path.Combine(dir, "Coffre.vault");
+        string id;
+        using (var s = VaultSession.Create(path, Tmp.Pw, null))
+        {
+            var work = s.AddVault("Travail", "#7c4dff");
+            id = work.Id;
+            Assert.Equal("lock", s.Vaults.First(v => v.Id == id).IconKey, "cadenas par défaut");
+            s.SetVaultLook(id, "#1fa463", "briefcase");
+            Assert.Throws<VaultException>(() => s.SetVaultLook(id, "#1fa463", "<script>"), "icône inconnue");
+            s.SetVaultLook(id, "rouge", "home");
+            Assert.Equal("#1a6ef5", s.Vaults.First(v => v.Id == id).Color, "couleur invalide remplacée par la couleur par défaut");
+            s.SetVaultLook(id, "#d6409f", "briefcase");
+        }
+        using (var s = await VaultSession.OpenAsync(path, Tmp.Pw))
+        {
+            var v = s.Vaults.First(x => x.Id == id);
+            Assert.Equal("#d6409f", v.Color, "couleur relue");
+            Assert.Equal("briefcase", v.IconKey, "icône relue");
+        }
+    }
+
+    [Test("Continuer avec Google : enregistré par l'extension, noté sur un identifiant existant, jamais en double")]
+    public static async Task SsoFromExtension()
+    {
+        var dir = Tmp.Dir();
+        using var s = VaultSession.Create(Path.Combine(dir, "Coffre.vault"), Tmp.Pw, null);
+        var host = new Host(s); var port = FreePort();
+        using var bridge = new BridgeServer(host, port);
+        bridge.Start();
+        var (code, _) = bridge.NewPairingCode();
+        var paired = await Http(port, Post(port, "pair", "{\"code\":\"" + code + "\",\"name\":\"Test\"}"));
+        var token = JsonElement.Parse(paired[paired.IndexOf('{', StringComparison.Ordinal)..]).GetProperty("token").GetString()!;
+        async Task<JsonElement> Call(string route, string body)
+        {
+            var r = await Http(port, Post(port, route, body, token: token));
+            return JsonElement.Parse(r[r.IndexOf('{', StringComparison.Ordinal)..]);
+        }
+
+        Assert.Equal("new", (await Call("sso/match", "{\"origin\":\"https://www.notion.so\",\"provider\":\"Google\"}")).GetProperty("state").GetString(), "nouveau compte");
+        Assert.True((await Call("sso/save", "{\"origin\":\"https://www.notion.so\",\"provider\":\"Google\"}")).GetProperty("ok").GetBoolean(), "enregistré");
+        var it = s.Items.Single(i => i.IsActive);
+        Assert.Equal("Google", it.Field("signin"), "service noté");
+        Assert.Equal("https://www.notion.so", it.Field("url"), "adresse du site");
+        Assert.Equal("same", (await Call("sso/match", "{\"origin\":\"https://www.notion.so\",\"provider\":\"Google\"}")).GetProperty("state").GetString(), "pas de doublon");
+        Assert.False((await Call("sso/save", "{\"origin\":\"https://x.fr\",\"provider\":\"Evil\"}")).GetProperty("ok").GetBoolean(), "service inconnu refusé");
+
+        var bare = s.NewItem(Categories.Login); bare.Title = "Figma"; bare.Fields["url"] = "https://www.figma.com"; bare.Fields["username"] = "eric@x.fr"; s.Upsert(bare);
+        var m = await Call("sso/match", "{\"origin\":\"https://www.figma.com\",\"provider\":\"Apple\"}");
+        Assert.Equal("update", m.GetProperty("state").GetString(), "identifiant sans mot de passe : on y note le service");
+        await Call("sso/save", "{\"origin\":\"https://www.figma.com\",\"provider\":\"Apple\",\"id\":\"" + bare.Id + "\"}");
+        Assert.Equal("Apple", s.Get(bare.Id)!.Field("signin"), "service ajouté à l'élément existant");
+        Assert.False((await Call("sso/save", "{\"origin\":\"https://evil.fr\",\"provider\":\"Apple\",\"id\":\"" + bare.Id + "\"}")).GetProperty("ok").GetBoolean(), "autre site : refusé");
+    }
+
+    private sealed class Host(VaultSession s) : IBridgeHost
+    {
+        public VaultSession? Session => s;
+        public AppSettings Settings { get; } = new();
+        public void SaveSettings() { }
+        public void ShowWindow() { }
+        public Task<T> RunAsync<T>(Func<T> work) => Task.FromResult(work());
+    }
+
+    private static int FreePort()
+    {
+        var l = new TcpListener(IPAddress.Loopback, 0); l.Start();
+        var port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop();
+        return port;
+    }
+
+    private static async Task<string> Http(int port, string raw)
+    {
+        using var c = new TcpClient();
+        await c.ConnectAsync(IPAddress.Loopback, port);
+        var st = c.GetStream();
+        await st.WriteAsync(Encoding.ASCII.GetBytes(raw));
+        using var r = new StreamReader(st, Encoding.UTF8);
+        return await r.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private static string Post(int port, string route, string body, string? token = null) =>
+        $"POST /v1/{route} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: chrome-extension://abc\r\n" + (token != null ? $"Authorization: Bearer {token}\r\n" : "")
+        + $"Content-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";
+
+    [Test("Dossier de données : %LOCALAPPDATA%\\Coffre recopié dans asukey, chemins corrigés, ancien dossier intact")]
+    public static void DataFolderRename()
+    {
+        var local = Tmp.Dir();
+        var old = Path.Combine(local, "Coffre");
+        Directory.CreateDirectory(Path.Combine(old, "Logos"));
+        File.WriteAllText(Path.Combine(old, "secret-keys.dat"), "dpapi");
+        File.WriteAllText(Path.Combine(old, "coffre.log"), "journal");
+        File.WriteAllText(Path.Combine(old, "Logos", "x.png"), "png");
+        File.WriteAllText(Path.Combine(old, "settings.json"), "{\"LockPhoto\":" + JsonSerializer.Serialize(Path.Combine(old, "photo.png")) + ",\"Theme\":\"dark\"}");
+
+        var now = AppSettings.ResolveFolder(local);
+        Assert.Equal(Path.Combine(local, "asukey"), now, "nouveau dossier");
+        Assert.True(File.Exists(Path.Combine(now, "secret-keys.dat")) && File.Exists(Path.Combine(now, "Logos", "x.png")), "tout est recopié");
+        Assert.True(File.Exists(Path.Combine(now, "asukey.log")) && !File.Exists(Path.Combine(now, "coffre.log")), "journal renommé");
+        var s = JsonElement.Parse(File.ReadAllText(Path.Combine(now, "settings.json")));
+        Assert.Equal(Path.Combine(now, "photo.png"), s.GetProperty("LockPhoto").GetString(), "chemin corrigé");
+        Assert.Equal("dark", s.GetProperty("Theme").GetString(), "autres réglages gardés");
+        Assert.True(File.Exists(Path.Combine(old, "secret-keys.dat")), "ancien dossier intact");
+        Assert.False(Directory.Exists(now + ".copie-en-cours"), "pas de dossier temporaire");
+        File.WriteAllText(Path.Combine(now, "marque"), "1");
+        Assert.Equal(now, AppSettings.ResolveFolder(local), "une seule fois");
+        Assert.True(File.Exists(Path.Combine(now, "marque")), "pas recopié une deuxième fois");
+        var fresh = Tmp.Dir();
+        Assert.Equal(Path.Combine(fresh, "asukey"), AppSettings.ResolveFolder(fresh), "installation neuve : directement asukey");
+    }
+
+    [Test("Coffres : palette de 8 couleurs (dont les 7 d'avant) et 12 icônes connues de l'application")]
+    public static void VaultLookPalette()
+    {
+        Assert.Equal(8, VaultLook.Colors.Length, "8 couleurs");
+        foreach (var old in new[] { "#1a6ef5", "#7c4dff", "#e5484d", "#f5a623", "#1fa463", "#00a3bf", "#596273" })
+            Assert.True(VaultLook.Colors.Contains(old), "ancienne couleur gardée : " + old);
+        Assert.Equal(12, VaultLook.Icons.Length, "12 icônes");
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "asukey.sln"))) root = root.Parent;
+        if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
+        var ui = File.ReadAllText(Path.Combine(root.FullName, "src/Asukey.App/Views/Ui.cs"));
+        var dialogs = File.ReadAllText(Path.Combine(root.FullName, "src/Asukey.App/Views/VaultDialogs.cs"));
+        foreach (var k in VaultLook.Icons.Where(k => k != "lock"))
+        {
+            Assert.True(ui.Contains($"\"{k}\" =>", StringComparison.Ordinal), "glyphe pour " + k);
+            Assert.True(dialogs.Contains($"\"{k}\" =>", StringComparison.Ordinal), "nom lisible pour " + k);
+        }
+    }
+
+    [Test("Sécurité de publication : aucun identifiant ni secret dans les fichiers publics ni dans la CI")]
+    public static void NoSecretsInPublicFiles()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "asukey.sln"))) root = root.Parent;
+        if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
+        string Read(string rel) => File.ReadAllText(Path.Combine(root.FullName, rel));
+        var apps = Read("src/Asukey.Core/Sync/CloudApps.cs");
+        Assert.False(System.Text.RegularExpressions.Regex.IsMatch(apps, "[0-9a-f]{8}-[0-9a-f]{4}-|GOCSPX|apps\\.googleusercontent", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "CloudApps.cs public sans identifiant");
+        Assert.True(Read(".gitignore").Contains("CloudApps.Local.cs", StringComparison.Ordinal), "CloudApps.Local.cs ignoré par Git");
+        var ci = Read(".github/workflows/ci.yml");
+        Assert.False(ci.Contains("{{ secrets", StringComparison.Ordinal), "la CI n'utilise aucun secret");
+        Assert.False(ci.Contains(".pfx", StringComparison.OrdinalIgnoreCase), "la CI ne signe rien");
+        foreach (var script in new[] { "tools/release.ps1", "tools/store.ps1" })
+            Assert.True(Read(script).Contains("CloudApps.Local.cs", StringComparison.Ordinal), "publication refusée sans identifiants cloud : " + script);
+        Assert.True(File.Exists(Path.Combine(root.FullName, "tools/verifier-publication.ps1")), "outil de vérification de la publication");
+    }
+
+    [Test("Mode présentation : jamais enregistré, arrêté au verrouillage, et respecté par l'affichage des secrets")]
+    public static void PresentationMode()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "asukey.sln"))) root = root.Parent;
+        if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
+        string Read(string rel) => File.ReadAllText(Path.Combine(root.FullName, rel));
+        Assert.False(Read("src/Asukey.Core/Settings/AppSettings.cs").Contains("Presenting", StringComparison.Ordinal), "pas un réglage enregistré");
+        var host = Read("src/Asukey.App/Services/AppHost.cs");
+        Assert.True(host.Contains("if (Presenting) { Presenting = false;", StringComparison.Ordinal), "arrêté au verrouillage");
+        Assert.True(host.Contains("Settings.HideFromCapture && !Presenting", StringComparison.Ordinal), "visible dans les captures seulement en présentation");
+        Assert.True(Read("src/Asukey.App/Views/ItemDetail.cs").Contains("secret && _host.Presenting", StringComparison.Ordinal), "pas de bouton Afficher");
+        Assert.True(Read("src/Asukey.App/Views/LargeTypeWindow.cs").Contains("if (host.Presenting)", StringComparison.Ordinal), "pas d'affichage en grand");
+        foreach (var f in new[] { "src/Asukey.App/MainWindow.cs", "src/Asukey.App/Views/QuickAccessWindow.cs", "src/Asukey.App/Views/LargeTypeWindow.cs" })
+            Assert.False(Read(f).Contains("HideFromCapture ?", StringComparison.Ordinal), "fenêtre qui ignore le mode présentation : " + f);
+    }
+}

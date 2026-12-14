@@ -1,0 +1,5 @@
+# Identifiant de l'application sur le Microsoft Store (Partner Center › asukey › Identité du produit › « ID Store »,
+# 12 caractères, ex. 9NBLGGH4R2R6). Lu par tools\release.ps1 : le bouton « Installer depuis le Microsoft Store »
+# apparaît alors en tête du site, du README du dépôt et des notes de version GitHub. Vide : pas de bouton.
+
+9PNJ014KZP63

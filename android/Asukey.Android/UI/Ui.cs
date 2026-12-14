@@ -1,0 +1,468 @@
+using Android.Content;
+using Android.Content.Res;
+using Android.Graphics;
+using Android.Graphics.Drawables;
+using Android.Text;
+using Android.Util;
+using Android.Views;
+using Android.Widget;
+using AndroidX.Core.View;
+using AndroidX.Core.Widget;
+using Asukey.Core.Model;
+using Google.Android.Material.Button;
+using Google.Android.Material.Card;
+using Google.Android.Material.Dialog;
+using Google.Android.Material.Shape;
+using Google.Android.Material.Snackbar;
+using Google.Android.Material.TextField;
+using static Asukey.Droid.L10n;
+using Color = Android.Graphics.Color;
+
+namespace Asukey.Droid.UI;
+
+enum ButtonKind { Filled, Tonal, Outlined, Text, Elevated }
+
+/// <summary>
+/// Constructeurs d'interface (l'UI Android est écrite en C#, comme celle de Windows) : composants Material 3
+/// Expressive, couleurs du thème, listes segmentées aux coins arrondis.
+/// </summary>
+static class Ui
+{
+    public const int Match = ViewGroup.LayoutParams.MatchParent, Wrap = ViewGroup.LayoutParams.WrapContent;
+
+    public static int Dp(Context c, float dp) => (int)Math.Round(TypedValue.ApplyDimension(ComplexUnitType.Dip, dp, c.Resources!.DisplayMetrics));
+
+    /* ---------- Thème ---------- */
+    public static int Attr(Context c, int attr)
+    {
+        var tv = new TypedValue();
+        return c.Theme!.ResolveAttribute(attr, tv, true) ? (tv.ResourceId != 0 && tv.Type is < DataType.FirstColorInt or > DataType.LastColorInt ? c.GetColor(tv.ResourceId) : tv.Data) : Color.Magenta;
+    }
+
+    public static int ResId(Context c, int attr)
+    {
+        var tv = new TypedValue();
+        return c.Theme!.ResolveAttribute(attr, tv, true) ? tv.ResourceId : 0;
+    }
+
+    public static Color C(int argb) => new(argb);
+    public static int Primary(Context c) => Attr(c, Resource.Attribute.colorPrimary);
+    public static int OnSurface(Context c) => Attr(c, Resource.Attribute.colorOnSurface);
+    public static int Muted(Context c) => Attr(c, Resource.Attribute.colorOnSurfaceVariant);
+    public static int Surface(Context c) => Attr(c, Resource.Attribute.colorSurface);
+    public static int Container(Context c) => Attr(c, Resource.Attribute.colorSurfaceContainer);
+    public static int ContainerHigh(Context c) => Attr(c, Resource.Attribute.colorSurfaceContainerHigh);
+    public static int Error(Context c) => Attr(c, Resource.Attribute.colorError);
+    public static bool Dark(Context c) => (c.Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
+
+    public static int WithAlpha(int color, int alpha) => (color & 0x00FFFFFF) | (alpha << 24);
+
+    /* ---------- Couleurs d'asukey (mêmes teintes que Windows, Theme.cs) ---------- */
+    public static int CategoryColor(string c) => unchecked((int)(c switch
+    {
+        "login" => 0xFF0A66F0, "password" => 0xFF5B5BD6, "card" => 0xFF0F8A6A, "identity" => 0xFFC2410C, "wifi" => 0xFF0E7490,
+        "bank" => 0xFF7C3AED, "apikey" => 0xFF475569, "sshkey" => 0xFF334155, "environment" => 0xFF0F766E, "document" => 0xFF2563EB, "note" => 0xFFB7791F, _ => 0xFF52525B,
+    }));
+
+    /// <summary>Étapes du parcours « Sécurité de connexion » : mot de passe orange, 2FA jaune, clé d'accès vert (choix de design du 12 déc.).</summary>
+    public static int StepPassword(Context c) => unchecked((int)(Dark(c) ? 0xFFF08A1C : 0xFFC25E00));
+    public static int StepTwoFactor(Context c) => unchecked((int)(Dark(c) ? 0xFFF2C230 : 0xFFA87C00));
+    public static int StepPasskey(Context c) => unchecked((int)(Dark(c) ? 0xFF3CC56E : 0xFF0F7B0F));
+    public static int Good(Context c) => StepPasskey(c);
+    public static int Warn(Context c) => StepPassword(c);
+
+    public static int CategoryIcon(string c) => c switch
+    {
+        "login" => Resource.Drawable.ms_key, "password" => Resource.Drawable.ms_password, "card" => Resource.Drawable.ms_credit_card,
+        "note" => Resource.Drawable.ms_sticky_note_2, "identity" => Resource.Drawable.ms_badge, "wifi" => Resource.Drawable.ms_wifi,
+        "bank" => Resource.Drawable.ms_account_balance, "apikey" => Resource.Drawable.ms_api, "sshkey" => Resource.Drawable.ms_terminal,
+        "document" => Resource.Drawable.ms_description, "environment" => Resource.Drawable.ms_dns, _ => Resource.Drawable.ms_key,
+    };
+
+    public static string CategoryLabel(string c) => c switch
+    {
+        "login" => T("Identifiant"), "password" => T("Mot de passe"), "card" => T("Carte bancaire"), "note" => T("Note sécurisée"),
+        "identity" => T("Identité"), "wifi" => T("Wi-Fi"), "bank" => T("Compte bancaire"), "apikey" => T("Clé d'API"),
+        "sshkey" => T("Clé SSH"), "document" => T("Document"), "environment" => T("Environnement"), _ => c,
+    };
+
+    public static int VaultIcon(string key) => key switch
+    {
+        "briefcase" => Resource.Drawable.ms_work, "home" => Resource.Drawable.ms_home, "people" => Resource.Drawable.ms_group,
+        "heart" => Resource.Drawable.ms_favorite, "card" => Resource.Drawable.ms_credit_card, "code" => Resource.Drawable.ms_code,
+        "game" => Resource.Drawable.ms_sports_esports, "plane" => Resource.Drawable.ms_flight, "school" => Resource.Drawable.ms_school,
+        "star" => Resource.Drawable.ms_star, "shield" => Resource.Drawable.ms_shield, _ => Resource.Drawable.ms_lock,
+    };
+
+    public static int ParseColor(string? hex, int fallback)
+    {
+        try { return hex is { Length: 7 } && hex[0] == '#' ? Color.ParseColor(hex).ToArgb() : fallback; }
+        catch (Java.Lang.IllegalArgumentException) { return fallback; }
+    }
+
+    /* ---------- Formes ---------- */
+    public static MaterialShapeDrawable Shape(Context c, int color, float tl, float tr, float br, float bl)
+    {
+        var model = new ShapeAppearanceModel.Builder()
+            .SetTopLeftCorner(CornerFamily.Rounded, Dp(c, tl)).SetTopRightCorner(CornerFamily.Rounded, Dp(c, tr))
+            .SetBottomRightCorner(CornerFamily.Rounded, Dp(c, br)).SetBottomLeftCorner(CornerFamily.Rounded, Dp(c, bl)).Build();
+        return new MaterialShapeDrawable(model) { FillColor = ColorStateList.ValueOf(C(color)) };
+    }
+
+    public static MaterialShapeDrawable Round(Context c, int color, float radius) => Shape(c, color, radius, radius, radius, radius);
+
+    /// <summary>Fond pressable (ondulation) posé sur une forme.</summary>
+    public static Drawable Pressable(Context c, Drawable shape)
+    {
+        var ripple = ColorStateList.ValueOf(C(WithAlpha(OnSurface(c), 0x1F)));
+        return new RippleDrawable(ripple, shape, shape);
+    }
+
+    public static void Ripple(View v)
+    {
+        var tv = new TypedValue();
+        v.Context!.Theme!.ResolveAttribute(Android.Resource.Attribute.SelectableItemBackground, tv, true);
+        v.Foreground = v.Context.GetDrawable(tv.ResourceId);
+        v.Clickable = true;
+    }
+
+    /* ---------- Mise en page ---------- */
+    public static LinearLayout V(Context c, int spacing = 0, params View?[] kids) => Box(c, Android.Widget.Orientation.Vertical, spacing, kids);
+    public static LinearLayout H(Context c, int spacing = 0, params View?[] kids)
+    {
+        var l = Box(c, Android.Widget.Orientation.Horizontal, spacing, kids);
+        l.SetGravity(GravityFlags.CenterVertical);
+        return l;
+    }
+
+    static LinearLayout Box(Context c, Android.Widget.Orientation o, int spacing, View?[] kids)
+    {
+        var l = new LinearLayout(c) { Orientation = o };
+        if (spacing > 0)
+        {
+            var gap = new GradientDrawable();
+            if (o == Android.Widget.Orientation.Vertical) gap.SetSize(1, Dp(c, spacing)); else gap.SetSize(Dp(c, spacing), 1);
+            l.SetDividerDrawable(gap);
+            l.ShowDividers = ShowDividers.Middle;
+        }
+        foreach (var k in kids) if (k != null) l.AddView(k);
+        return l;
+    }
+
+    public static LinearLayout.LayoutParams Lp(int w = Match, int h = Wrap, float weight = 0) => new(w, h, weight);
+
+    public static T Margins<T>(T v, Context c, int l, int t, int r, int b) where T : View
+    {
+        var lp = v.LayoutParameters as ViewGroup.MarginLayoutParams ?? new LinearLayout.LayoutParams(Match, Wrap);
+        lp.SetMargins(Dp(c, l), Dp(c, t), Dp(c, r), Dp(c, b));
+        v.LayoutParameters = lp;
+        return v;
+    }
+
+    public static T Pad<T>(T v, int l, int t, int r, int b) where T : View
+    {
+        var c = v.Context!;
+        v.SetPadding(Dp(c, l), Dp(c, t), Dp(c, r), Dp(c, b));
+        return v;
+    }
+
+    public static View Space(Context c, int dp) => new(c) { LayoutParameters = new LinearLayout.LayoutParams(Dp(c, dp), Dp(c, dp)) };
+    public static View Fill(Context c) => new(c) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1) };
+
+    /// <summary>Marges des barres système (affichage bord à bord) et du clavier.</summary>
+    public static void Insets(View v, bool top, bool bottom, bool ime = false, bool sides = true)
+    {
+        int l = v.PaddingLeft, t = v.PaddingTop, r = v.PaddingRight, b = v.PaddingBottom;
+        ViewCompat.SetOnApplyWindowInsetsListener(v, new InsetsListener((view, insets) =>
+        {
+            var types = WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout() | (ime ? WindowInsetsCompat.Type.Ime() : 0);
+            var i = insets.GetInsets(types)!;
+            view.SetPadding(l + (sides ? i.Left : 0), t + (top ? i.Top : 0), r + (sides ? i.Right : 0), b + (bottom ? i.Bottom : 0));
+            return insets;
+        }));
+    }
+
+    sealed class InsetsListener(Func<View, WindowInsetsCompat, WindowInsetsCompat> f) : Java.Lang.Object, IOnApplyWindowInsetsListener
+    {
+        public WindowInsetsCompat? OnApplyWindowInsets(View? v, WindowInsetsCompat? insets) => f(v!, insets!);
+    }
+
+    /* ---------- Textes ---------- */
+    public static TextView Text(Context c, string text, int appearanceAttr, int? color = null, bool bold = false)
+    {
+        var tv = new TextView(c) { Text = text };
+        var res = ResId(c, appearanceAttr);
+        if (res != 0) TextViewCompat.SetTextAppearance(tv, res);
+        tv.SetTextColor(C(color ?? OnSurface(c)));
+        if (bold) tv.SetTypeface(Typeface.Create(tv.Typeface, TypefaceStyle.Bold), TypefaceStyle.Bold);
+        return tv;
+    }
+
+    public static TextView Display(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceDisplaySmallEmphasized);
+    public static TextView Headline(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceHeadlineSmallEmphasized);
+    public static TextView Title(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceTitleMediumEmphasized);
+    public static TextView Body(Context c, string t, bool muted = false) => Text(c, t, Resource.Attribute.textAppearanceBodyLarge, muted ? Muted(c) : null);
+    public static TextView Small(Context c, string t, bool muted = true) => Text(c, t, Resource.Attribute.textAppearanceBodyMedium, muted ? Muted(c) : null);
+    public static TextView Label(Context c, string t, int? color = null) => Text(c, t, Resource.Attribute.textAppearanceLabelLargeEmphasized, color ?? Primary(c));
+
+    public static TextView OneLine(TextView tv) { tv.SetMaxLines(1); tv.Ellipsize = TextUtils.TruncateAt.End; return tv; }
+
+    /// <summary>Titre de section au-dessus d'un groupe de lignes.</summary>
+    public static TextView SectionTitle(Context c, string t) => Pad(Label(c, t), 20, 20, 20, 8);
+
+    /* ---------- Icônes et boutons ---------- */
+    public static ImageView Icon(Context c, int res, int sizeDp = 24, int? color = null)
+    {
+        var iv = new ImageView(c) { LayoutParameters = new LinearLayout.LayoutParams(Dp(c, sizeDp), Dp(c, sizeDp)) };
+        iv.SetImageResource(res);
+        iv.ImageTintList = ColorStateList.ValueOf(C(color ?? Muted(c)));
+        return iv;
+    }
+
+    public static MaterialButton Button(Context c, string text, ButtonKind kind = ButtonKind.Filled, int icon = 0, Action? click = null)
+    {
+        var attr = kind switch
+        {
+            ButtonKind.Tonal => Resource.Attribute.materialButtonTonalStyle,
+            ButtonKind.Outlined => Resource.Attribute.materialButtonOutlinedStyle,
+            ButtonKind.Text => Resource.Attribute.borderlessButtonStyle,
+            ButtonKind.Elevated => Resource.Attribute.materialButtonElevatedStyle,
+            _ => Resource.Attribute.materialButtonStyle,
+        };
+        var b = new MaterialButton(c, null, attr) { Text = text };
+        if (icon != 0) b.SetIconResource(icon);
+        if (click != null) b.Click += (_, _) => click();
+        return b;
+    }
+
+    public static MaterialButton IconButton(Context c, int icon, string description, Action? click = null, ButtonKind kind = ButtonKind.Text)
+    {
+        var attr = kind switch
+        {
+            ButtonKind.Filled => Resource.Attribute.materialIconButtonFilledStyle,
+            ButtonKind.Tonal => Resource.Attribute.materialIconButtonFilledTonalStyle,
+            ButtonKind.Outlined => Resource.Attribute.materialIconButtonOutlinedStyle,
+            _ => Resource.Attribute.materialIconButtonStyle,
+        };
+        var b = new MaterialButton(c, null, attr) { ContentDescription = description, TooltipText = description };
+        b.SetIconResource(icon);
+        if (click != null) b.Click += (_, _) => click();
+        return b;
+    }
+
+    /* ---------- Champs de saisie ---------- */
+    public static TextInputLayout Field(Context c, string hint, out TextInputEditText edit, string value = "", bool secret = false, bool multiline = false, InputTypes? input = null, string? helper = null)
+    {
+        var layout = new TextInputLayout(c, null, Resource.Attribute.textInputOutlinedStyle) { Hint = hint };
+        edit = new TextInputEditText(layout.Context!);
+        edit.Text = value;
+        if (secret)
+        {
+            edit.InputType = InputTypes.ClassText | InputTypes.TextVariationPassword;
+            edit.Typeface = Typeface.Monospace;
+            layout.EndIconMode = TextInputLayout.EndIconPasswordToggle;
+        }
+        else if (multiline)
+        {
+            edit.InputType = InputTypes.ClassText | InputTypes.TextFlagMultiLine | InputTypes.TextFlagCapSentences;
+            edit.SetMinLines(3);
+            edit.Gravity = GravityFlags.Top | GravityFlags.Start;
+        }
+        else edit.InputType = input ?? (InputTypes.ClassText | InputTypes.TextFlagCapSentences);
+        if (helper != null) layout.HelperText = helper;
+        layout.AddView(edit, new LinearLayout.LayoutParams(Match, Wrap));
+        layout.LayoutParameters = Lp();
+        return layout;
+    }
+
+    /* ---------- Listes segmentées (Material 3 Expressive) ---------- */
+
+    /// <summary>
+    /// Groupe de lignes : coins très arrondis aux extrémités (20 dp), légers entre les lignes (4 dp), 2 dp d'écart,
+    /// comme les réglages d'Android 16.
+    /// </summary>
+    public sealed class Group : LinearLayout
+    {
+        readonly int color;
+        public Group(Context c, int? color = null) : base(c)
+        {
+            Orientation = Android.Widget.Orientation.Vertical;
+            this.color = color ?? Container(c);
+            LayoutParameters = Margins(new View(c), c, 16, 0, 16, 0).LayoutParameters;
+        }
+
+        public T Add<T>(T row) where T : View
+        {
+            AddView(row);
+            Reshape();
+            return row;
+        }
+
+        public void Reshape()
+        {
+            var visible = Enumerable.Range(0, ChildCount).Select(GetChildAt).Where(v => v!.Visibility == ViewStates.Visible).ToList();
+            for (var i = 0; i < visible.Count; i++)
+            {
+                var v = visible[i]!;
+                float top = i == 0 ? 20 : 4, bottom = i == visible.Count - 1 ? 20 : 4;
+                var shape = Shape(Context!, color, top, top, bottom, bottom);
+                v.Background = v.Clickable ? Pressable(Context!, shape) : shape;
+                var lp = v.LayoutParameters as LayoutParams ?? new LayoutParams(Match, Wrap);
+                lp.TopMargin = i == 0 ? 0 : Dp(Context!, 2);
+                v.LayoutParameters = lp;
+                v.ClipToOutline = true;
+            }
+        }
+    }
+
+    /// <summary>Ligne : icône, titre, sous-titre et élément de fin (bouton, interrupteur…).</summary>
+    public static LinearLayout Row(Context c, string title, string? subtitle = null, int icon = 0, View? trailing = null, Action? click = null, int? iconColor = null, View? leading = null)
+    {
+        var text = V(c, 2, OneLine(Body(c, title)), subtitle is { Length: > 0 } ? Small(c, subtitle) : null);
+        text.LayoutParameters = Lp(0, Wrap, 1);
+        var row = H(c, 16, leading ?? (icon != 0 ? Icon(c, icon, 24, iconColor) : null), text, trailing);
+        row.SetMinimumHeight(Dp(c, subtitle is { Length: > 0 } ? 72 : 56));
+        Pad(row, 16, 10, trailing != null ? 8 : 16, 10);
+        if (click != null) { row.Clickable = true; row.Focusable = true; row.Click += (_, _) => click(); }
+        return row;
+    }
+
+    /// <summary>Carte remplie, coins arrondis Expressive.</summary>
+    public static MaterialCardView Card(Context c, View content, int? color = null)
+    {
+        var card = new MaterialCardView(c, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Dp(c, 24) };
+        card.SetCardBackgroundColor(C(color ?? Container(c)));
+        card.AddView(content);
+        return card;
+    }
+
+    /* ---------- Messages et dialogues ---------- */
+    public static void Snack(View anchor, string text, string? action = null, Action? onAction = null)
+    {
+        var s = Snackbar.Make(anchor, text, onAction != null ? Snackbar.LengthLong : Snackbar.LengthShort);
+        if (action != null && onAction != null) s.SetAction(action, _ => onAction());
+        s.Show();
+    }
+
+    public static Task<bool> ConfirmAsync(Context c, string title, string message, string ok, bool destructive = false, string? cancel = null)
+    {
+        var tcs = new TaskCompletionSource<bool>();
+        var d = new MaterialAlertDialogBuilder(c).SetTitle(title)!.SetMessage(message)!
+            .SetPositiveButton(ok, (_, _) => tcs.TrySetResult(true))!
+            .SetNegativeButton(cancel ?? T("Annuler"), (_, _) => tcs.TrySetResult(false))!
+            .SetOnCancelListener(new CancelListener(() => tcs.TrySetResult(false)))!
+            .Show()!;
+        if (destructive) d.GetButton((int)DialogButtonType.Positive)?.SetTextColor(C(Error(c)));
+        return tcs.Task;
+    }
+
+    public static Task InfoAsync(Context c, string title, string message)
+    {
+        var tcs = new TaskCompletionSource();
+        new MaterialAlertDialogBuilder(c).SetTitle(title)!.SetMessage(message)!
+            .SetPositiveButton(T("OK"), (_, _) => tcs.TrySetResult())!
+            .SetOnCancelListener(new CancelListener(() => tcs.TrySetResult()))!.Show();
+        return tcs.Task;
+    }
+
+    public static Task<string?> PromptAsync(Context c, string title, string hint, string value = "", bool secret = false, string? ok = null, string? message = null, InputTypes? input = null)
+    {
+        var tcs = new TaskCompletionSource<string?>();
+        var field = Field(c, hint, out var edit, value, secret, input: input);
+        var box = V(c, 12, message != null ? Body(c, message, muted: true) : null, field);
+        Pad(box, 24, 8, 24, 0);
+        var d = new MaterialAlertDialogBuilder(c).SetTitle(title)!.SetView(box)!
+            .SetPositiveButton(ok ?? T("OK"), (_, _) => tcs.TrySetResult(edit.Text ?? ""))!
+            .SetNegativeButton(T("Annuler"), (_, _) => tcs.TrySetResult(null))!
+            .SetOnCancelListener(new CancelListener(() => tcs.TrySetResult(null)))!.Create();
+        d.Window?.SetSoftInputMode(SoftInput.StateVisible);
+        d.Show();
+        edit.RequestFocus();
+        return tcs.Task;
+    }
+
+    public static Task<int> ChoiceAsync(Context c, string title, IReadOnlyList<string> items, int selected = -1)
+    {
+        var tcs = new TaskCompletionSource<int>();
+        var b = new MaterialAlertDialogBuilder(c).SetTitle(title)!;
+        if (selected >= 0)
+            b.SetSingleChoiceItems(items.ToArray(), selected, (s, e) => { tcs.TrySetResult(e.Which); ((AndroidX.AppCompat.App.AlertDialog)s!).Dismiss(); });
+        else
+            b.SetItems(items.ToArray(), (_, e) => tcs.TrySetResult(e.Which));
+        b.SetNegativeButton(T("Annuler"), (_, _) => tcs.TrySetResult(-1));
+        b.SetOnCancelListener(new CancelListener(() => tcs.TrySetResult(-1)));
+        b.Show();
+        return tcs.Task;
+    }
+
+    sealed class CancelListener(Action a) : Java.Lang.Object, IDialogInterfaceOnCancelListener
+    {
+        public void OnCancel(IDialogInterface? dialog) => a();
+    }
+
+    /* ---------- Avatars ---------- */
+
+    /// <summary>Pastille d'un élément : logo du site s'il est en cache, sinon tuile de couleur avec l'icône de la catégorie.</summary>
+    public static View Avatar(Context c, VaultItem it, int sizeDp = 44)
+    {
+        var size = Dp(c, sizeDp);
+        var frame = new FrameLayout(c) { LayoutParameters = new LinearLayout.LayoutParams(size, size) };
+        var color = CategoryColor(it.Category);
+        if (SiteLogos.Get(it) is { } bmp)
+        {
+            frame.Background = Round(c, unchecked((int)0xFFFFFFFF), sizeDp * 0.3f);
+            frame.ClipToOutline = true;
+            var iv = new ImageView(c);
+            iv.SetImageBitmap(bmp);
+            iv.SetScaleType(ImageView.ScaleType.FitCenter);
+            var pad = Dp(c, sizeDp / 6f);
+            iv.SetPadding(pad, pad, pad, pad);
+            frame.AddView(iv, new FrameLayout.LayoutParams(Match, Match));
+            if (Dark(c) == false) frame.Background = Round(c, unchecked((int)0xFFFFFFFF), sizeDp * 0.3f);
+            frame.Elevation = 0;
+            frame.Foreground = Stroke(c, sizeDp * 0.3f);
+        }
+        else
+        {
+            frame.Background = Round(c, WithAlpha(color, Dark(c) ? 0x40 : 0x22), sizeDp * 0.3f);
+            var icon = Icon(c, CategoryIcon(it.Category), (int)(sizeDp * 0.5), Dark(c) ? Lighten(color) : color);
+            frame.AddView(icon, new FrameLayout.LayoutParams(Dp(c, sizeDp * 0.5f), Dp(c, sizeDp * 0.5f), GravityFlags.Center));
+        }
+        return frame;
+    }
+
+    static Drawable Stroke(Context c, float radius)
+    {
+        var d = new GradientDrawable();
+        d.SetCornerRadius(Dp(c, radius));
+        d.SetStroke(Dp(c, 1), C(Attr(c, Resource.Attribute.colorOutlineVariant)));
+        return d;
+    }
+
+    public static int Lighten(int color)
+    {
+        var hsv = new float[3];
+        Color.ColorToHSV(C(color), hsv);
+        hsv[2] = Math.Min(1f, hsv[2] + 0.3f);
+        hsv[1] *= 0.8f;
+        return Color.HSVToColor(hsv);
+    }
+
+    /// <summary>Initiales sur un disque (profil).</summary>
+    public static TextView Initials(Context c, string name, int sizeDp = 40)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var initials = string.Concat(parts.Take(2).Select(p => char.ToUpperInvariant(p[0])));
+        var tv = Text(c, initials.Length > 0 ? initials : "?", Resource.Attribute.textAppearanceTitleMediumEmphasized, Attr(c, Resource.Attribute.colorOnPrimaryContainer));
+        tv.Gravity = GravityFlags.Center;
+        tv.Background = Round(c, Attr(c, Resource.Attribute.colorPrimaryContainer), sizeDp / 2f);
+        tv.LayoutParameters = new LinearLayout.LayoutParams(Dp(c, sizeDp), Dp(c, sizeDp));
+        return tv;
+    }
+}
+
+/// <summary>Écouteur de clic Java pour les API sans événement C#.</summary>
+sealed class ClickListener(Action a) : Java.Lang.Object, Android.Views.View.IOnClickListener
+{
+    public void OnClick(Android.Views.View? v) => a();
+}

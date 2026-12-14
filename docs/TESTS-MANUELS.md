@@ -1,0 +1,56 @@
+# Tests manuels avant publication
+
+À passer sur le paquet installé (kit ou Store), pas seulement dans Visual Studio. Les tests automatiques couvrent le cœur
+(chiffrement, coffre, synchro, pont de l'extension) et l'extension dans Chrome ; l'interface WinUI ne se teste qu'ici.
+Cocher chaque ligne ; noter la version et la date en bas.
+
+## 1. Première installation (profil Windows sans asukey)
+- [ ] Accueil : panneau animé, « Créer mon coffre », étapes Profil → Mot de passe → Kit d'urgence → Bien démarrer.
+- [ ] Kit d'urgence enregistré en PDF, lisible.
+- [ ] Windows Hello activé depuis l'accueil.
+- [ ] Fenêtre étroite : le panneau de gauche se replie, rien n'est coupé.
+
+## 2. Verrouillage
+- [ ] Déverrouillage par mot de passe ; mauvais mot de passe refusé.
+- [ ] Windows Hello : le champ reste sombre, l'interface répond pendant la vérification, annulation possible.
+- [ ] Verrouillage auto (inactivité, veille de Windows).
+
+## 3. Éléments
+- [ ] Créer un identifiant (avec et sans nom d'utilisateur, avec « Se connecte avec »).
+- [ ] Modifier, archiver, supprimer, restaurer depuis Supprimés récemment.
+- [ ] Fiche : survol (Copier, flèche, menu), clic sur la ligne copie, la flèche ne copie pas.
+- [ ] Clavier : Tab arrive sur chaque champ, Entrée copie, notification « … copié ».
+- [ ] Code 2FA : copie, compte à rebours ; passkey : suppression par le menu.
+- [ ] Recherche (Ctrl+F, Ctrl+K) et suggestions ; recherche rapide globale (Ctrl+Maj+Espace).
+- [ ] Mode présentation : contour orange, secrets masqués, visible dans un partage d'écran.
+
+## 4. Extension
+- [ ] Réglages › Navigateur › Générer un code : pastille, copie, expiration.
+- [ ] Association depuis Chrome, Edge et Firefox (versions des boutiques).
+- [ ] Remplissage, enregistrement d'un nouvel identifiant, mise à jour d'un mot de passe.
+- [ ] Ctrl+Maj+L et clic droit (Remplir, Générer).
+- [ ] « Continuer avec Google » : proposition au retour sur le site.
+
+## 5. Synchronisation et sauvegardes
+- [ ] OneDrive et Google Drive : connexion, synchronisation, déconnexion ; l'adresse e-mail n'apparaît nulle part.
+- [ ] Deux appareils : modification sur l'un, visible sur l'autre ; modification simultanée fusionnée.
+- [ ] Sauvegarde puis restauration.
+- [ ] Export chiffré, puis import dans un autre coffre ; import CSV (navigateur).
+
+## 6. Partage et sécurité
+- [ ] Coffre partagé : invitation par code de six mots, confirmation, retrait d'un membre.
+- [ ] Accès d'urgence : création du fichier, ouverture par un autre compte.
+- [ ] Mode voyage : retrait puis réintégration.
+- [ ] Sentinelle : alertes cohérentes, vérification des fuites (si activée).
+- [ ] Clé de sécurité (0.4.1) : Réglages › Sécurité › Ajouter une clé (YubiKey avec code PIN) ; verrouiller ; « Déverrouiller avec une clé de sécurité » ouvre le coffre ; une autre clé non enregistrée est refusée ; « Retirer » fait disparaître le bouton ; une clé sans code PIN demande d'en créer un.
+- [ ] Alias e-mail (0.4.1) : Réglages › Générateur › SimpleLogin (ou addy.io, Fastmail) + jeton ; « Créer un alias d'essai » ; dans l'éditeur, « Nouvel alias » remplit le nom d'utilisateur ; dans le navigateur, « Créer un alias e-mail » sur un formulaire d'inscription ; jeton faux → message clair.
+- [ ] Abandon de saisie (0.4.1) : modifier un élément puis ✕ ou Échap → « Abandonner tes modifications ? » ; Continuer la saisie garde tout ; sans modification, la fenêtre se ferme directement.
+- [ ] Fenêtre étroite (0.4.1) : réduire la fenêtre à 520 px : barre latérale masquée, liste seule, clic → fiche avec « ← Liste », Échap revient ; Réglages lisibles ; élargir → tout revient.
+
+## 7. Mise à jour
+- [ ] Mise à jour depuis la version précédente (kit) : coffre, réglages et Windows Hello conservés.
+- [ ] Données dans `%LOCALAPPDATA%\asukey` ; l'ancien `%LOCALAPPDATA%\Coffre` est resté intact.
+- [ ] Journal `%LOCALAPPDATA%\asukey\asukey.log` sans erreur inattendue.
+
+---
+Version testée : ________ · Date : ________ · Windows : ________

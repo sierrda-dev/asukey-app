@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{GOOGLE}}<title>asukey {{VERSION}} — gestionnaire de mots de passe pour Windows 11</title>
+<style>
+  :root { color-scheme: light dark; --accent: #1a6bd8; }
+  body { font: 16px/1.55 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; max-width: 720px; margin: 48px auto; padding: 0 20px; }
+  h1 { font-size: 30px; margin: 0 0 4px; } .sub { opacity: .7; margin: 0 0 28px; }
+  a.btn { display: inline-block; background: var(--accent); color: #fff; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; margin: 4px 8px 4px 0; }
+  a.alt { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  section { margin-top: 32px; } li { margin: 4px 0; } code { background: rgba(127,127,127,.15); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>asukey {{VERSION}}</h1>
+<p class="sub">Gestionnaire de mots de passe local pour Windows 11, chiffré de bout en bout, sans compte en ligne.</p>
+{{STORE}}<a class="btn" href="{{RELEASE}}/asukey-{{VERSION}}-kit.zip">Télécharger le kit d'installation</a>
+
+
+<section>
+<h2>Installer</h2>
+<ol>
+  <li>Clic droit sur le zip téléchargé › <b>Extraire tout</b>.</li>
+  <li>Double-clic sur <b>Installer asukey</b>, puis accepter l'éditeur d'asukey (une seule fois par ordinateur).</li>
+  <li>Ensuite, asukey se met à jour tout seul : il te propose chaque nouvelle version.</li>
+</ol>
+<p>Déjà installé ? Ouvre asukey › Réglages › À propos › <b>Rechercher une mise à jour</b>.</p>
+<p><a href="https://github.com/sierrda-dev/asukey/releases">Toutes les versions</a> · <a href="https://github.com/sierrda-dev/asukey/blob/main/CHANGELOG.md">Journal des versions</a></p>
+</section>
+
+<section>
+<h2>Nouveautés</h2>
+<ul>
+{{NOTES}}
+</ul>
+</section>
+
+<section>
+<h2>Sécurité</h2>
+<p>Les paquets sont signés par le certificat <a href="asukey.cer">asukey.cer</a> (éditeur sierrda-dev, certificat <code>CN=sierrda-dev</code> depuis la 0.1.6.1 ; <code>CN=Erc</code> avant). Windows refuse toute mise à jour signée par un autre certificat. Ce site ne reçoit aucune donnée de ton coffre : asukey y lit seulement <a href="version.json">version.json</a>.</p>
+</section>
+</body>
+</html>

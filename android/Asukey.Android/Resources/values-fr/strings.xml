@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="provider_subtitle">Mots de passe et clés d\'accès</string>
+  <string name="tile_generator">Mot de passe</string>
+</resources>

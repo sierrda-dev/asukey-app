@@ -1,0 +1,1 @@
+{ "name": "coffre-vectors", "private": true, "description": "Génère les vecteurs de test de référence (Node/OpenSSL, hash-wasm)", "dependencies": { "hash-wasm": "4.12.0" } }

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>asukey</title>
+<style>
+  /* Couleurs de l'application (Views/Theme.cs, 0.4.0) : bleu d'asukey #0570EB plein sur les boutons et la sélection,
+     version éclaircie pour le texte ; mêmes fonds, traits et textes en clair et en sombre. */
+  :root { color-scheme: light dark; --bg: #fff; --side: #f3f3f3; --ink: #1c1c1c; --ink2: #3d3d3d; --muted: #616161; --line: #ececef; --line2: #dedee3;
+    --soft: #f4f4f6; --hover: rgba(0,0,0,.04); --accent: #0570eb; --accentHover: #0461cc; --accentText: #0463cf; --accentSoft: #e4effd; --field: #5b5fc7;
+    --link: #0463cf; --sel: #0570eb; --good: #0f7b0f; --bad: #c42b1c; --r: 4px; --rCard: 8px; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #19191c; --side: #1c1c1f; --ink: #fff; --ink2: #e0e0e1; --muted: #c6c6c9; --line: #26262b; --line2: #34343b;
+    --soft: #212125; --hover: rgba(255,255,255,.06); --accentText: #76b0f4; --accentSoft: #152c4a; --field: #a5a8f0; --link: #76b0f4; --good: #6ccb5f; --bad: #ff99a4; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: 640px; height: 470px; background: var(--bg); color: var(--ink); font: 14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .hidden { display: none !important; }
+  svg { flex: none; }
+
+  /* Barre du haut : compte | recherche | générateur | + */
+  .top { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px 0 10px; border-bottom: 1px solid var(--line); flex: none; }
+  .acct { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 8px; border-radius: var(--r); min-width: 0; max-width: 190px; }
+  .acct:hover, .icon:hover, .mode:hover { background: var(--hover); }
+  .acct img { width: 26px; height: 26px; }
+  .acct b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search { flex: 1; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border: 1px solid var(--line2); border-radius: var(--r); background: var(--bg); color: var(--muted); }
+  .search:focus-within { border-color: var(--accent); box-shadow: inset 0 -1px 0 var(--accent); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--ink); font: inherit; }
+  .icon { width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: none; border-radius: var(--r); color: var(--ink2); }
+  .plus { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: var(--r); background: var(--accent); color: #fff; }
+  .plus:hover { background: var(--accentHover); }
+
+  .body { flex: 1; display: flex; min-height: 0; }
+  aside { width: 250px; flex: none; border-right: 1px solid var(--line); background: var(--side); display: flex; flex-direction: column; min-height: 0; }
+  .listHead { padding: 10px 10px 6px; position: relative; }
+  .mode { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 7px 8px; border-radius: var(--r); text-align: left; }
+  .mode span { flex: 1; font-weight: 600; }
+  #list { flex: 1; overflow-y: auto; padding: 2px 8px 10px; }
+  .row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 7px 8px; border-radius: 8px; text-align: left; margin-bottom: 2px; }
+  .row:hover { background: var(--hover); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+  .row.on { background: var(--sel); color: #fff; }
+  .row > div:not(.tile) { min-width: 0; flex: 1; }
+  .row b, .row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row b { font-weight: 600; font-size: 14.5px; }
+  .row small { color: var(--muted); font-size: 12.5px; }
+  .row.on small { color: rgba(255,255,255,.85); font-weight: 500; }
+  .tile { width: 34px; height: 34px; border-radius: 7px; display: grid; place-items: center; font-weight: 600; font-size: 13px; flex: none; }
+  .empty { color: var(--muted); font-size: 13px; padding: 14px 10px; line-height: 1.5; }
+
+  /* Fiche */
+  #detail { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .dhead { display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 12px 0 18px; flex: none; }
+  .crumb { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink2); font-size: 13px; }
+  .crumb span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .av { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: #fff; flex: none; }
+  .sep { width: 1px; height: 16px; background: var(--line); flex: none; }
+  .outline { height: 32px; padding: 0 14px; border: 0; color: #fff; background: var(--accent); border-radius: var(--r); font-weight: 600; white-space: nowrap; }
+  .outline:hover:not(:disabled) { background: var(--accentHover); }
+  .outline:disabled { background: var(--soft); color: var(--muted); cursor: default; }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 18px 18px; }
+  .hero { display: flex; align-items: center; gap: 18px; margin: 4px 0 18px; }
+  .hero .tile { width: 64px; height: 64px; border-radius: 14px; font-size: 22px; }
+  .hero h1 { margin: 0; font-size: 20px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card { border: 1px solid var(--line); border-radius: var(--rCard); overflow: hidden; background: var(--bg); }
+  .f { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); }
+  .f:last-child { border-bottom: 0; }
+  .f:hover { background: var(--hover); }
+  .f > div { flex: 1; min-width: 0; }
+  .f small { display: block; color: var(--field); font-size: 12.5px; }
+  .f span.v { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .f .copied { color: var(--good); font-size: 12.5px; font-weight: 600; }
+  .dots { letter-spacing: 2px; }
+  .str { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+  .sites { padding: 14px 14px 0; }
+  .sites small { display: block; color: var(--field); font-size: 12.5px; margin-top: 8px; }
+  .sites a { color: var(--muted); text-decoration: none; word-break: break-all; }
+  .sites a b { color: var(--link); font-weight: 400; }
+  .sites a:hover b { text-decoration: underline; }
+  .none { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 20px; }
+
+  /* Menus et bulles */
+  .menu { position: absolute; z-index: 10; background: var(--bg); border: 1px solid var(--line2); border-radius: var(--rCard); box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 4px; min-width: 210px; }
+  .menu button { display: flex; width: 100%; align-items: center; gap: 8px; border: 0; background: none; padding: 8px 10px; border-radius: var(--r); text-align: left; }
+  .menu button:hover { background: var(--hover); }
+  .menu button.check::after { content: "✓"; margin-left: auto; color: var(--accentText); }
+  .gen { position: absolute; z-index: 10; right: 54px; top: 50px; width: 340px; background: var(--bg); border: 1px solid var(--line2); border-radius: var(--rCard); box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .gen code { font: 14px "Cascadia Mono", ui-monospace, Consolas, monospace; padding: 10px; border-radius: var(--r); background: var(--soft); word-break: break-all; }
+  .gen code i { color: var(--accentText); font-style: normal; } .gen code u { color: var(--bad); text-decoration: none; }
+  .gen div { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn { height: 32px; padding: 0 14px; border: 0; border-radius: var(--r); background: var(--accent); color: #fff; font-weight: 600; }
+  .btn:hover:not(:disabled) { background: var(--accentHover); }
+  .btn.sub { background: var(--soft); color: var(--ink); border: 1px solid var(--line2); }
+  .btn.sub:hover:not(:disabled) { background: var(--hover); }
+
+  /* Association, verrouillé, hors ligne */
+  .gate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 30px 60px; text-align: center; }
+  .gate img { width: 64px; height: 64px; }
+  .gate h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .gate p { margin: 0; color: var(--muted); max-width: 400px; }
+  .gate input { height: 40px; width: 220px; border-radius: var(--r); border: 1px solid var(--line2); background: var(--bg); color: var(--ink); text-align: center;
+    font: 600 17px "Cascadia Mono", ui-monospace, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; outline: none; }
+  .gate input:focus { border-color: var(--accent); }
+  .err { color: var(--bad); font-size: 12.5px; min-height: 16px; }
+  .gate .link { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; padding: 2px 4px; }
+  .gate .link:hover { color: var(--ink); }
+  .codebox { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .btn:disabled { opacity: .6; cursor: default; }
+  /* Gestionnaire par défaut (0.1.9) : bandeau sous la barre du haut */
+  .notice { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--accentSoft); border-bottom: 1px solid var(--line); flex: none; font-size: 13px; }
+  .notice span { flex: 1; }
+  .notice .btn, .notice .btn.sub { height: 28px; padding: 0 10px; font-size: 13px; }
+  .toast { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: var(--rCard); font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+</style></head>
+<body>
+  <header class="top">
+    <button class="acct" id="acct" aria-haspopup="menu"><img src="icon48.png" alt=""><b id="acctName">asukey</b>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button>
+    <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" data-i18n-ph="popupSearch"></label>
+    <button class="icon" id="genBtn" data-i18n-title="popupGenerate"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></button>
+    <button class="plus" id="add" data-i18n-title="popupNewItem"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+  </header>
+  <div class="notice hidden" id="defaultPm" role="status"><span id="defaultPmText"></span>
+    <button class="btn" id="defaultPmYes"></button><button class="btn sub" id="defaultPmNo"></button></div>
+
+  <div class="body" id="main">
+    <aside>
+      <div class="listHead">
+        <button class="mode" id="mode" aria-haspopup="menu"><svg id="modeIcon" width="18" height="18" viewBox="0 0 24 24"></svg><span id="modeText"></span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg></button>
+      </div>
+      <div id="list" role="listbox"></div>
+    </aside>
+    <section id="detail"><div class="none" id="noneText"></div></section>
+  </div>
+
+  <div class="gate hidden" id="gate"></div>
+  <div class="menu hidden" id="menu" role="menu"></div>
+  <div class="gen hidden" id="gen"><code id="pw"></code>
+    <div><button class="btn sub" id="regen" data-i18n="popupRegenerate"></button><button class="btn" id="copyPw" data-i18n="popupCopy"></button></div></div>
+  <div class="toast hidden" id="toast" role="status"></div>
+  <script src="popup.js"></script>
+</body></html>

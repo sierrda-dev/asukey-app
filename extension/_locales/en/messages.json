@@ -1,0 +1,512 @@
+{
+ "extName": {
+  "message": "asukey — password manager"
+ },
+ "extDesc": {
+  "message": "Fills in your sign-ins, saves new accounts and uses your passkeys with the asukey app for Windows."
+ },
+ "badgeTitle": {
+  "message": "Fill with asukey"
+ },
+ "notPaired": {
+  "message": "Pair this browser in asukey"
+ },
+ "notRunning": {
+  "message": "asukey is not running"
+ },
+ "locked": {
+  "message": "asukey is locked"
+ },
+ "unlockToFill": {
+  "message": "Unlock asukey to fill this form."
+ },
+ "cancel": {
+  "message": "Cancel"
+ },
+ "open": {
+  "message": "Open asukey"
+ },
+ "generate": {
+  "message": "Generate a password"
+ },
+ "fillTitle": {
+  "message": "Fill with asukey"
+ },
+ "noLogin": {
+  "message": "No login for $HOST$",
+  "placeholders": {
+   "host": {
+    "content": "$1"
+   }
+  }
+ },
+ "noLoginText": {
+  "message": "asukey will offer to save the sign-in after you log in."
+ },
+ "fillFailed": {
+  "message": "Could not fill"
+ },
+ "otpTitle": {
+  "message": "Verification code"
+ },
+ "noOtp": {
+  "message": "No 2FA code for this site"
+ },
+ "generated": {
+  "message": "Password generated. You'll be offered to save it."
+ },
+ "updateTitle": {
+  "message": "Update the password?"
+ },
+ "saveTitle": {
+  "message": "Save to asukey?"
+ },
+ "notNow": {
+  "message": "Not now"
+ },
+ "update": {
+  "message": "Update"
+ },
+ "save": {
+  "message": "Save"
+ },
+ "saved": {
+  "message": "Saved to asukey"
+ },
+ "saveFailed": {
+  "message": "Could not save"
+ },
+ "popupChecking": {
+  "message": "Checking…"
+ },
+ "popupConnected": {
+  "message": "Connected to asukey"
+ },
+ "popupLocked": {
+  "message": "asukey is locked"
+ },
+ "popupUnpaired": {
+  "message": "Browser not paired"
+ },
+ "popupOffline": {
+  "message": "asukey is not running"
+ },
+ "popupPairHelp": {
+  "message": "In asukey, open Settings › Browser and click “Generate a code”."
+ },
+ "popupPair": {
+  "message": "Pair this browser"
+ },
+ "popupCodeBad": {
+  "message": "Wrong code."
+ },
+ "popupCodeExpired": {
+  "message": "Code expired. Generate a new code in asukey."
+ },
+ "popupUnreachable": {
+  "message": "asukey can't be reached."
+ },
+ "popupUnpair": {
+  "message": "Unpair this browser"
+ },
+ "popupForSite": {
+  "message": "For this site"
+ },
+ "popupNone": {
+  "message": "No login saved for this site."
+ },
+ "popupGenerate": {
+  "message": "Generate"
+ },
+ "popupCopied": {
+  "message": "Copied"
+ },
+ "popupOpen": {
+  "message": "Open asukey"
+ },
+ "popupFill": {
+  "message": "Fill"
+ },
+ "pkUnlockSave": {
+  "message": "Unlock asukey to save your passkey."
+ },
+ "pkUnlockUse": {
+  "message": "Unlock asukey to use your passkey."
+ },
+ "pkOther": {
+  "message": "Other method"
+ },
+ "pkNotOpen": {
+  "message": "asukey is not open"
+ },
+ "pkPairHelp": {
+  "message": "Pair this browser in asukey (Settings › Browser), then click the asukey icon."
+ },
+ "pkLaunch": {
+  "message": "Open asukey to save this passkey."
+ },
+ "pkRetry": {
+  "message": "Retry"
+ },
+ "pkWaiting": {
+  "message": "Waiting for asukey…"
+ },
+ "pkWaitingText": {
+  "message": "Unlock asukey. The page will continue automatically."
+ },
+ "pkSaveTitle": {
+  "message": "Save a passkey?"
+ },
+ "pkSave": {
+  "message": "Save to asukey"
+ },
+ "pkExists": {
+  "message": "A passkey already exists for this account"
+ },
+ "pkFailed": {
+  "message": "asukey couldn't save the passkey"
+ },
+ "pkSaved": {
+  "message": "Passkey saved to asukey"
+ },
+ "pkAvailable": {
+  "message": "Passkey available"
+ },
+ "pkSignInTo": {
+  "message": "Sign in to $HOST$",
+  "placeholders": {
+   "host": {
+    "content": "$1"
+   }
+  }
+ },
+ "pkCanSignIn": {
+  "message": "asukey can sign you in to $HOST$.",
+  "placeholders": {
+   "host": {
+    "content": "$1"
+   }
+  }
+ },
+ "pkChoose": {
+  "message": "Choose the account to use."
+ },
+ "genUser": {
+  "message": "Generate a username"
+ },
+ "genAlias": {
+  "message": "Create an email alias"
+ },
+ "aliasCreating": {
+  "message": "Creating alias…"
+ },
+ "aliasCreated": {
+  "message": "Alias created: $ALIAS$",
+  "placeholders": {
+   "alias": {
+    "content": "$1"
+   }
+  }
+ },
+ "aliasFailed": {
+  "message": "Alias not created: see asukey"
+ },
+ "noCard": {
+  "message": "No credit card in asukey"
+ },
+ "noIdentity": {
+  "message": "No identity in asukey"
+ },
+ "cardTitle": {
+  "message": "Fill with a card"
+ },
+ "identityTitle": {
+  "message": "Fill with an identity"
+ },
+ "continueTitle": {
+  "message": "Continue signing in?"
+ },
+ "fillPassword": {
+  "message": "Fill the password"
+ },
+ "saveNotPaired": {
+  "message": "Pair the extension with asukey to save your sign-ins."
+ },
+ "saveNotRunning": {
+  "message": "asukey isn't running. Sign-in not saved."
+ },
+ "saveLockedHint": {
+  "message": "asukey will open so you can unlock it."
+ },
+ "unlockAndSave": {
+  "message": "Unlock and save"
+ },
+ "waitUnlock": {
+  "message": "Unlock asukey to save the sign-in."
+ },
+ "popupLockedHelp": {
+  "message": "Unlock asukey, then reopen this window."
+ },
+ "popupOfflineHelp": {
+  "message": "The extension only works when asukey is open on your computer."
+ },
+ "popupSuggestions": {
+  "message": "Suggestions"
+ },
+ "popupAll": {
+  "message": "All logins"
+ },
+ "popupFavorites": {
+  "message": "Favorites"
+ },
+ "popupResults": {
+  "message": "Results"
+ },
+ "popupNoResult": {
+  "message": "No results."
+ },
+ "popupEmpty": {
+  "message": "No logins."
+ },
+ "popupPick": {
+  "message": "Select a login"
+ },
+ "popupAutofill": {
+  "message": "Autofill"
+ },
+ "popupOtherSite": {
+  "message": "This login isn't saved for the open site"
+ },
+ "popupMore": {
+  "message": "More actions"
+ },
+ "popupCopyUser": {
+  "message": "Copy username"
+ },
+ "popupCopyPassword": {
+  "message": "Copy password"
+ },
+ "popupCopyTotp": {
+  "message": "Copy 2FA code"
+ },
+ "popupClickCopy": {
+  "message": "Click to copy"
+ },
+ "popupUsername": {
+  "message": "username"
+ },
+ "popupPassword": {
+  "message": "password"
+ },
+ "popupTotp": {
+  "message": "2FA code"
+ },
+ "popupWebsite": {
+  "message": "website"
+ },
+ "popupCopyFailed": {
+  "message": "Copy failed"
+ },
+ "popupNoField": {
+  "message": "No login field on this page"
+ },
+ "popupFillFailed": {
+  "message": "Autofill failed"
+ },
+ "popupSearch": {
+  "message": "Search in asukey"
+ },
+ "popupNewItem": {
+  "message": "New item (opens asukey)"
+ },
+ "popupRegenerate": {
+  "message": "Another"
+ },
+ "popupCopy": {
+  "message": "Copy"
+ },
+ "frameNote": {
+  "message": "Embedded form from $FRAME$ on $PAGE$.",
+  "placeholders": {
+   "frame": {
+    "content": "$1"
+   },
+   "page": {
+    "content": "$2"
+   }
+  }
+ },
+ "otpContinueTitle": {
+  "message": "Fill in the verification code?"
+ },
+ "fillOtp": {
+  "message": "Fill in the code"
+ },
+ "defaultPmText": {
+  "message": "The browser's password manager is also active. You'll get two prompts at every sign-in."
+ },
+ "defaultPmMaybe": {
+  "message": "To avoid two prompts at every sign-in, asukey can turn off the browser's password manager."
+ },
+ "otherPmText": {
+  "message": "Another password manager is also active. You'll get two prompts at every sign-in."
+ },
+ "otherPmYes": {
+  "message": "Open extensions"
+ },
+ "otherPmFirefox": {
+  "message": "Open Add-ons and themes (Ctrl+Shift+A) to turn off the other password manager."
+ },
+ "defaultPmYes": {
+  "message": "Use asukey only"
+ },
+ "defaultPmNo": {
+  "message": "Later"
+ },
+ "defaultPmDone": {
+  "message": "asukey is now this browser's only password manager."
+ },
+ "defaultPmFailed": {
+  "message": "The browser refused the change. This setting may be managed."
+ },
+ "ssoVia": {
+  "message": "Signs in with $PROVIDER$",
+  "placeholders": {
+   "provider": {
+    "content": "$1"
+   }
+  }
+ },
+ "ssoUpdateTitle": {
+  "message": "Note how you sign in?"
+ },
+ "cmdFill": {
+  "message": "Fill with asukey"
+ },
+ "ctxFill": {
+  "message": "Fill with asukey"
+ },
+ "ctxGenerate": {
+  "message": "Generate a password"
+ },
+ "ctxUser": {
+  "message": "Generate a username"
+ },
+ "lookTitle": {
+  "message": "Warning: unknown site"
+ },
+ "lookText": {
+  "message": "This page ($PAGE$) isn't $SITE$, but its address looks like it. If you thought you were on $TITLE$, don't enter your password here.",
+  "placeholders": {
+   "page": {
+    "content": "$1"
+   },
+   "site": {
+    "content": "$2"
+   },
+   "title": {
+    "content": "$3"
+   }
+  }
+ },
+ "lookTrust": {
+  "message": "It's the right site"
+ },
+ "lookGo": {
+  "message": "Go to $SITE$",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "lookSave": {
+  "message": "Warning: this page isn't $SITE$, but its address looks like it.",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "generatedRules": {
+  "message": "Password generated to match the site's rules. You'll be offered to save it."
+ },
+ "badgeLocked": {
+  "message": "asukey is locked: click to unlock"
+ },
+ "generateSub": {
+  "message": "Follows the site's rules, saved after you sign up"
+ },
+ "menuFor": {
+  "message": "asukey · $HOST$",
+  "placeholders": {
+   "host": {
+    "content": "$1"
+   }
+  }
+ },
+ "unlock": {
+  "message": "Unlock"
+ },
+ "unlockSub": {
+  "message": "Windows Hello or master password"
+ },
+ "unlocking": {
+  "message": "Unlocking in asukey…"
+ },
+ "unlockingText": {
+  "message": "Confirm with Windows Hello or enter your master password in asukey. Your logins will show up here."
+ },
+ "neverSite": {
+  "message": "Never for this site"
+ },
+ "neverSaved": {
+  "message": "asukey won't offer to save on this site again."
+ },
+ "popupConnect": {
+  "message": "Connect to asukey"
+ },
+ "popupConnectHelp": {
+  "message": "asukey will ask you to allow this browser."
+ },
+ "popupConnectWait": {
+  "message": "Click “Allow” in asukey."
+ },
+ "popupConnectDenied": {
+  "message": "Declined in asukey."
+ },
+ "popupConnectBusy": {
+  "message": "A request is already in progress. Try again in a few seconds."
+ },
+ "popupConnectOld": {
+  "message": "Update asukey to connect in one click, or use a code."
+ },
+ "popupConnectOther": {
+  "message": "An older version of asukey is answering. Quit it (icon next to the clock), or use a code."
+ },
+ "popupUseCode": {
+  "message": "I have a pairing code"
+ },
+ "popupLockedHelp2": {
+  "message": "Unlock asukey with Windows Hello or your master password."
+ },
+ "toolOne": {
+  "message": "1 login for $HOST$",
+  "placeholders": {
+   "host": {
+    "content": "$1"
+   }
+  }
+ },
+ "toolCount": {
+  "message": "$COUNT$ logins for $HOST$",
+  "placeholders": {
+   "count": {
+    "content": "$1"
+   },
+   "host": {
+    "content": "$2"
+   }
+  }
+ }
+}

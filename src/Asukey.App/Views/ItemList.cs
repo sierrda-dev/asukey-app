@@ -1,0 +1,212 @@
+﻿using Asukey.App.Services;
+using Asukey.Core.Model;
+using Asukey.Core.Security;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using static Asukey.Core.L10n.Strings;
+
+namespace Asukey.App.Views;
+
+/// <summary>Entrées de la liste virtualisée (0.1.4) : titres de groupe, éléments, total en bas.</summary>
+internal abstract class ListEntry;
+internal sealed class HeaderEntry(string text, bool first) : ListEntry { public string Text { get; } = text; public bool First { get; } = first; }
+internal sealed class ItemEntry(VaultItem item) : ListEntry { public VaultItem Item { get; set; } = item; }
+internal sealed class FooterEntry(string text) : ListEntry { public string Text { get; } = text; }
+
+/// <summary>
+/// Ligne de la liste, réutilisée en défilant : seules les lignes visibles existent (une vingtaine), quel que soit le
+/// nombre d'éléments : icône, titre en gras, sous-titre, pastille Sentinelle, sélection en trois états (accent plein, survol, gris).
+/// </summary>
+internal sealed class RowView
+{
+    private readonly Grid _grid = new() { ColumnSpacing = 14 };
+    // Textes de Fluent (0.3.0) : titre en Body 14, sous-titre en Caption 12, comme l'Explorateur et Paramètres. La densité
+    // « Compact » (0.1.5.1) serre les marges et les icônes, plus les textes.
+    private readonly TextBlock _title = new() { FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }; // nom du site en gras (0.3.1)
+    private readonly TextBlock _sub = new() { FontSize = Theme.Caption, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Border _dot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
+    private UIElement? _icon;
+    private (string Category, string Title, bool Fav, string Url, Windows.UI.Color? Vault) _iconKey;
+    public Button Button { get; }
+    public string Id { get; private set; } = "";
+    public VaultItem? Item { get; private set; }
+
+    public RowView(Action<string> select)
+    {
+        _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var meta = Ui.V(2, _title, _sub); meta.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(meta, 1); _grid.Children.Add(meta);
+        Grid.SetColumn(_dot, 2); _grid.Children.Add(_dot);
+        // Fond de la ligne dessiné par asukey (0.3.1) et non par les états du bouton de WinUI : ses couleurs de survol et
+        // d'appui, fixées une fois pour toutes, laissaient voir un mauvais bleu après un clic. Le bouton reste
+        // transparent (clic, clavier, focus, Narrateur) ; ce fond suit survol, appui, sélection et liste active.
+        _bg = new Border { Child = _grid, CornerRadius = Theme.RadiusCard, Padding = Theme.Compact ? new Thickness(10, 5, 10, 5) : new Thickness(12, 11, 12, 11) };
+        Button = new Button { Content = _bg, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(0), Tag = this };
+        Ui.Paint(Button, Theme.Transparent, Theme.Transparent, Theme.Ink);
+        Button.Click += (_, _) => select(Id);
+        // Bouton de la souris enfoncé : la ligne prend tout de suite la couleur de sélection, sans attendre le relâchement ;
+        // si le clic n'aboutit pas (glissé hors de la ligne), elle reprend son état.
+        Button.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+        {
+            if (e.GetCurrentPoint(Button).Properties.IsLeftButtonPressed) { _pressed = true; Render(); }
+        }), handledEventsToo: true);
+        Button.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => { _pressed = false; Render(); }), handledEventsToo: true);
+        Button.PointerCaptureLost += (_, _) => { _pressed = false; Render(); };
+        Button.PointerEntered += (_, _) => { _hovered = true; Render(); };
+        Button.PointerExited += (_, _) => { _hovered = false; _pressed = false; Render(); };
+        Button.PointerCanceled += (_, _) => { _hovered = false; _pressed = false; Render(); };
+    }
+
+    private readonly Border _bg;
+    private bool _on, _active, _hovered, _pressed;
+
+    public static string SubtitleOf(VaultItem it) =>
+        it.Field("username") is { Length: > 0 } u ? u : it.Field("email") is { Length: > 0 } e ? e
+        : it.Field("signin") is { Length: > 0 } via ? T("Se connecte avec {0}", via)
+        : it.Category == Categories.Card && it.Field("number").Length >= 4 ? "•••• " + it.Field("number")[^4..]
+        : it.Category == Categories.Identity ? $"{it.Field("firstName")} {it.Field("lastName")}".Trim()
+        : it.Category is Categories.Login or Categories.Password ? "—" : Ui.CategoryLabel(it.Category);
+
+    public void Bind(VaultItem it, bool selected, bool active, WatchtowerReport? report, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase menu, Windows.UI.Color? vault = null)
+    {
+        Id = it.Id; Item = it;
+        var key = (it.Category, it.Title, it.Fav, it.Field("url"), vault);
+        if (_icon == null || key != _iconKey)
+        {
+            if (_icon != null) _grid.Children.Remove(_icon);
+            var icon = ShellView.ItemIcon(it, Theme.Compact ? 26 : 32, vault); icon.VerticalAlignment = VerticalAlignment.Center;
+            _grid.Children.Insert(0, icon); _icon = icon; _iconKey = key;
+        }
+        _title.Text = it.Title;
+        var sub = SubtitleOf(it);
+        _sub.Text = sub;
+        SetIssues(report);
+        Button.ContextFlyout = menu;
+        AutomationProperties.SetName(Button, $"{it.Title}, {sub}");
+        _pressed = false;
+        SetSelected(selected, active);
+    }
+
+    public void SetIssues(WatchtowerReport? report)
+    {
+        // Point seulement pour un vrai problème (0.3.1) : « 2FA disponible » est une suggestion, visible dans la fiche.
+        var sev = report?.IssuesFor(Id).Where(x => x != "twofa").ToList() ?? [];
+        _dot.Visibility = sev.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (sev.Count > 0) _dot.Background = sev.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn;
+    }
+
+    /// <summary>
+    /// Sélection en trois états (0.3.1), comme les listes de Windows et des autres gestionnaires :
+    /// <list type="bullet">
+    /// <item>élément ouvert, liste active (clic ou flèches) : fond plein de la couleur des boutons d'accent, texte assorti ;</item>
+    /// <item>survol d'une autre ligne (souris ou défilement) : fond d'accent sombre et atténué ;</item>
+    /// <item>élément ouvert, focus ailleurs (fiche, recherche…) : fond gris neutre.</item>
+    /// </list>
+    /// Coins de 8 px. Contraste élevé : couleurs du système.
+    /// </summary>
+    public void SetSelected(bool on, bool active)
+    {
+        _on = on; _active = active;
+        Render();
+    }
+
+    /// <summary>Couleurs de la ligne selon son état : appui ou sélection active (accent plein), survol, sélection inactive (gris).</summary>
+    private void Render()
+    {
+        Brush bg = Theme.Transparent;
+        Brush title = Theme.Ink, sub = Theme.Muted;
+        if (Theme.HighContrast)
+        {
+            bg = _on || _pressed ? Theme.AccentFill : _hovered ? Theme.Hover : Theme.Transparent;
+            if (_on || _pressed) { title = Theme.OnAccentFill; sub = Theme.OnAccentFill; }
+        }
+        else if (_pressed || (_on && _active))
+        {
+            // Même couleur que les boutons « Nouvel élément » et « Modifier », réglable dans Apparence.
+            bg = Theme.AccentFill; title = Theme.OnAccentFill; sub = Theme.Soft(Theme.OnAccentFill, 0xC0);
+        }
+        else if (_hovered) bg = Theme.Soft(Theme.AccentFill, Theme.Dark ? (byte)0x3D : (byte)0x2E);
+        else if (_on) bg = Theme.Dark ? Theme.Soft(Theme.White, 0x1A) : Theme.Soft(new SolidColorBrush(Microsoft.UI.Colors.Black), 0x12);
+        _bg.Background = bg;
+        _title.Foreground = title;
+        _sub.Foreground = sub;
+    }
+}
+
+/// <summary>
+/// Fabrique d'éléments de l'ItemsRepeater : crée ou recycle les lignes, titres de groupe et total.
+/// <see cref="Realized"/> donne les lignes actuellement affichées (pour la sélection et les pastilles).
+/// </summary>
+internal sealed partial class ItemListFactory(Func<string, bool> isSelected, Func<WatchtowerReport?> report, Func<VaultItem, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase> menu, Action<string> select, Func<VaultItem, Windows.UI.Color?> vault) : IElementFactory
+{
+    private readonly Stack<RowView> _rows = new();
+    /// <summary>La liste a le focus (0.3.1) : la sélection est en accent plein ; sinon en gris.</summary>
+    public bool Active { get; set; }
+    private readonly Stack<TextBlock> _labels = new();
+    public Dictionary<string, RowView> Realized { get; } = [];
+
+    /// <summary>Rafraîchit les lignes affichées sans recréer la liste (même ordre, contenu modifié).</summary>
+    public void Rebind(Func<string, VaultItem?> find)
+    {
+        foreach (var row in Realized.Values)
+            if (find(row.Id) is { } it) row.Bind(it, isSelected(it.Id), Active, report(), menu(it), vault(it));
+    }
+
+    public UIElement GetElement(ElementFactoryGetArgs args)
+    {
+        switch (args.Data)
+        {
+            case ItemEntry e:
+                {
+                    var r = _rows.Count > 0 ? _rows.Pop() : new RowView(select);
+                    r.Bind(e.Item, isSelected(e.Item.Id), Active, report(), menu(e.Item), vault(e.Item));
+                    Realized[e.Item.Id] = r;
+                    return r.Button;
+                }
+            case HeaderEntry h:
+                {
+                    var t = Label();
+                    t.Text = h.Text; t.FontSize = Theme.Caption; t.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold; t.CharacterSpacing = 40;
+                    t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(10, h.First ? 6 : 16, 0, 6);
+                    AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+                    return t;
+                }
+            case FooterEntry f:
+                {
+                    var t = Label();
+                    t.Text = f.Text; t.FontSize = Theme.Caption; t.FontWeight = Microsoft.UI.Text.FontWeights.Normal; t.CharacterSpacing = 0;
+                    t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 18, 0, 12);
+                    AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.None);
+                    return t;
+                }
+            default:
+                return new Border();
+        }
+    }
+
+    private TextBlock Label()
+    {
+        var t = _labels.Count > 0 ? _labels.Pop() : new TextBlock { Tag = "label" };
+        t.Foreground = Theme.Muted;
+        return t;
+    }
+
+    public void RecycleElement(ElementFactoryRecycleArgs args)
+    {
+        switch (args.Element)
+        {
+            case Button { Tag: RowView r }:
+                if (Realized.TryGetValue(r.Id, out var cur) && ReferenceEquals(cur, r)) Realized.Remove(r.Id);
+                r.Button.ContextFlyout = null;
+                _rows.Push(r);
+                break;
+            case TextBlock { Tag: "label" } t:
+                _labels.Push(t);
+                break;
+        }
+    }
+}

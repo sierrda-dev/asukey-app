@@ -1,0 +1,13 @@
+{
+  "bobCode": "COFFRE1-eyJuIjoiQm9iIFx1MDAyMlx1MDBFOVx1MDAyMiBcdUQ4M0RcdURFMDAiLCJ4IjoiTUNvd0JRWURLMlZ1QXlFQXRVc0xmV0szVWhwM240cGE3a1BWMEc2c0JYTjFXZXhXWHhcdTAwMkJNbzJGdlhWbz0iLCJzIjoiTUNvd0JRWURLMlZ3QXlFQVBpQmZCZllMMWRXRHpPSHdoTG0xSlM5TnBBZk83dW5cdTAwMkJaM0hTamJvYVZ5az0ifQ",
+  "bobFingerprint": "FB8C 6851 3C70 89C6 C738 77A1",
+  "recovery": {
+    "v": 1,
+    "salt": "PbWXtX4\u002BNWKWA6\u002BSolD4zg==",
+    "iv": "VKeVstdCmt8APY0N",
+    "tag": "TAmBkCUmYi\u002BrX8CAIlLizw==",
+    "ct": "Dx/kJp1WQ12agUulDlJJq2l2uFTKJUtjHaoKVY2gXkY="
+  },
+  "recoveryCode": "ABCDE-FGHJK-MNPQR-STUVW-XYZ23",
+  "dek": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="
+}

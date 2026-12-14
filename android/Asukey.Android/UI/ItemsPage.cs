@@ -1,0 +1,299 @@
+using Android.Content;
+using Android.Graphics;
+using Android.Text;
+using Android.Views;
+using Android.Views.InputMethods;
+using Android.Widget;
+using AndroidX.RecyclerView.Widget;
+using Asukey.Core.Model;
+using Asukey.Core.Security;
+using Google.Android.Material.Chip;
+using Google.Android.Material.FloatingActionButton;
+using static Asukey.Droid.L10n;
+
+namespace Asukey.Droid.UI;
+
+/// <summary>
+/// Liste du coffre : barre de recherche en pilule, rubriques (tout, favoris, coffres, tags, archive, corbeille,
+/// alertes de la Sentinelle), filtres par catégorie, liste segmentée et bouton « Nouvel élément ».
+/// </summary>
+sealed class ItemsPage
+{
+    readonly MainActivity a;
+    public FrameLayout View { get; }
+    readonly EditText search;
+    readonly ChipGroup chips;
+    readonly Chip scopeChip;
+    readonly RecyclerView list;
+    readonly Adapter adapter;
+    readonly LinearLayout empty;
+    readonly ExtendedFloatingActionButton fab;
+    readonly Google.Android.Material.Button.MaterialButton syncButton;
+    string scope = "all";
+    string? category;
+
+    public ItemsPage(MainActivity a)
+    {
+        this.a = a;
+        var c = a;
+
+        // Barre de recherche en pilule (Material 3) : recherche, synchro, profil.
+        search = new EditText(c) { Hint = T("Rechercher dans asukey"), Background = null };
+        search.SetSingleLine(true);
+        search.ImeOptions = ImeAction.Search;
+        search.SetTextAppearance(Ui.ResId(c, Resource.Attribute.textAppearanceBodyLarge));
+        search.SetTextColor(Ui.C(Ui.OnSurface(c)));
+        search.SetHintTextColor(Ui.C(Ui.Muted(c)));
+        search.ImportantForAutofill = ImportantForAutofill.No;
+        search.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        search.TextChanged += (_, _) => Refresh();
+        syncButton = Ui.IconButton(c, Resource.Drawable.ms_sync, T("Synchroniser"), () => _ = SyncAsync());
+        var account = App.Settings.Accounts.FirstOrDefault()?.Name ?? "";
+        var avatar = Ui.Initials(c, App.Session?.Data.Profile?.FullName is { Length: > 0 } n ? n : account, 32);
+        avatar.TextSize = 13;
+        avatar.Click += (_, _) => a.ShowPage(3);
+        avatar.ContentDescription = T("Réglages");
+        var pill = Ui.H(c, 8, Ui.Icon(c, Resource.Drawable.ms_search, 24), search, syncButton, avatar);
+        pill.Background = Ui.Round(c, Ui.ContainerHigh(c), 28);
+        pill.SetMinimumHeight(Ui.Dp(c, 56));
+        Ui.Pad(pill, 16, 0, 12, 0);
+        Ui.Margins(pill, c, 16, 8, 16, 8);
+
+        // Rubrique (menu) et catégories.
+        scopeChip = new Chip(c, null, Resource.Attribute.chipStyle) { Text = T("Tous les éléments") };
+        scopeChip.SetCloseIconResource(Resource.Drawable.ms_arrow_drop_down);
+        scopeChip.CloseIconVisible = true;
+        scopeChip.Click += (_, _) => _ = PickScopeAsync();
+        scopeChip.SetOnCloseIconClickListener(new ClickListener(() => _ = PickScopeAsync()));
+        chips = new ChipGroup(c) { SingleLine = true };
+        chips.AddView(scopeChip);
+        var chipScroll = new HorizontalScrollView(c) { HorizontalScrollBarEnabled = false };
+        chipScroll.AddView(Ui.Pad(chips, 16, 0, 16, 0));
+
+        adapter = new Adapter(this);
+        list = new RecyclerView(c);
+        list.SetLayoutManager(new LinearLayoutManager(c));
+        list.SetAdapter(adapter);
+        list.SetClipToPadding(false);
+        Ui.Pad(list, 0, 4, 0, 96);
+
+        empty = Ui.V(c, 12);
+        empty.SetGravity(GravityFlags.CenterHorizontal);
+        Ui.Pad(empty, 32, 48, 32, 32);
+        empty.Visibility = ViewStates.Gone;
+
+        var column = Ui.V(c, 0, pill, chipScroll, empty, list);
+        list.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
+
+        fab = new ExtendedFloatingActionButton(c, null, Resource.Attribute.extendedFloatingActionButtonMediumStyle) { Text = T("Nouveau") };
+        fab.SetIconResource(Resource.Drawable.ms_add);
+        fab.Click += (_, _) => NewItemSheet.Show(a);
+        list.AddOnScrollListener(new ScrollShrink(fab));
+
+        View = new FrameLayout(c);
+        View.AddView(column, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+        var fabLp = new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Bottom | GravityFlags.End);
+        fabLp.SetMargins(0, 0, Ui.Dp(c, 16), Ui.Dp(c, 16));
+        View.AddView(fab, fabLp);
+
+        App.Cloud.StatusChanged += UpdateSync;
+        UpdateSync();
+    }
+
+    public void Detach() => App.Cloud.StatusChanged -= UpdateSync;
+
+    void UpdateSync()
+    {
+        syncButton.Visibility = App.Settings.Cloud == null ? ViewStates.Gone : ViewStates.Visible;
+        syncButton.Alpha = App.Cloud.Busy ? 0.4f : 1f;
+        if (App.Settings.Cloud?.LastError is { Length: > 0 }) syncButton.SetIconResource(Resource.Drawable.ms_cloud_off);
+        else syncButton.SetIconResource(Resource.Drawable.ms_sync);
+    }
+
+    async Task SyncAsync()
+    {
+        var msg = await App.Cloud.SyncNowAsync();
+        Ui.Snack(View, msg ?? T("Coffre synchronisé avec {0}", Asukey.Core.Sync.CloudApps.Name(App.Settings.Cloud?.Provider ?? "")));
+    }
+
+    sealed class ScrollShrink(ExtendedFloatingActionButton fab) : RecyclerView.OnScrollListener
+    {
+        public override void OnScrolled(RecyclerView recyclerView, int dx, int dy)
+        {
+            if (dy > 6 && fab.Extended) fab.Shrink();
+            else if (dy < -6 && !fab.Extended) fab.Extend();
+        }
+    }
+
+    /* ---------- Rubriques ---------- */
+
+    /// <summary>Ouvre la liste sur une rubrique (« watch:weak » depuis la Sentinelle, par exemple).</summary>
+    public void SetScope(string s, string label)
+    {
+        scope = s; category = null;
+        scopeChip.Text = label;
+        Refresh();
+    }
+
+    async Task PickScopeAsync()
+    {
+        if (App.Session is not { } s) return;
+        var options = new List<(string Key, string Label)> { ("all", T("Tous les éléments")), ("fav", T("Favoris")), ("passkeys", T("Clés d'accès")) };
+        foreach (var v in s.Vaults) options.Add(("vault:" + v.Id, T("Coffre « {0} »", v.Name)));
+        foreach (var t in s.Items.Where(i => i.IsActive).SelectMany(i => i.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.Create(Culture, true)))
+            options.Add(("tag:" + t, "# " + t));
+        options.Add(("archive", T("Archive")));
+        options.Add(("trash", T("Corbeille")));
+        var i = await Ui.ChoiceAsync(a, T("Afficher"), options.Select(o => o.Label).ToList(), Math.Max(0, options.FindIndex(o => o.Key == scope)));
+        if (i >= 0) SetScope(options[i].Key, options[i].Label);
+    }
+
+    IEnumerable<VaultItem> Scoped(IEnumerable<VaultItem> items)
+    {
+        var report = scope.StartsWith("watch:", StringComparison.Ordinal) ? App.Report() : null;
+        return scope switch
+        {
+            "trash" => items.Where(i => i.DeletedAt != null),
+            "archive" => items.Where(i => i.DeletedAt == null && i.Archived == true),
+            "fav" => items.Where(i => i.IsActive && i.Fav),
+            "passkeys" => items.Where(i => i.IsActive && App.IsPasskeyItem(i)),
+            _ when scope.StartsWith("vault:", StringComparison.Ordinal) => items.Where(i => i.IsActive && i.VaultId == scope[6..]),
+            _ when scope.StartsWith("tag:", StringComparison.Ordinal) => items.Where(i => i.IsActive && i.Tags.Contains(scope[4..], StringComparer.OrdinalIgnoreCase)),
+            _ when report != null => items.Where(i => i.IsActive && WatchtowerPage.ListFor(report, scope[6..]).Contains(i.Id)),
+            _ => items.Where(i => i.IsActive),
+        };
+    }
+
+    /* ---------- Contenu ---------- */
+    public void Refresh()
+    {
+        if (App.Session is not { } s) return;
+        var query = search.Text?.Trim() ?? "";
+        var scoped = Scoped(s.Items).ToList();
+
+        // Puces de catégories présentes dans la rubrique.
+        var cats = Categories.All.Where(cat => scoped.Any(i => i.Category == cat)).ToList();
+        if (category != null && !cats.Contains(category)) category = null;
+        while (chips.ChildCount > 1) chips.RemoveViewAt(1);
+        foreach (var cat in cats)
+        {
+            var chip = new Chip(a, null, Resource.Attribute.chipStyle) { Text = Ui.CategoryLabel(cat), Checkable = true, Checked = cat == category };
+            chip.SetChipIconResource(Ui.CategoryIcon(cat));
+            chip.ChipIconVisible = true;
+            chip.CheckedIconVisible = false;
+            var k = cat;
+            chip.Click += (_, _) => { category = category == k ? null : k; Refresh(); };
+            chips.AddView(chip);
+        }
+
+        var shown = scoped.Where(i => category == null || i.Category == category).Where(i => Search.Matches(i, query)).ToList();
+        var cmp = StringComparer.Create(Culture, ignoreCase: true);
+        var entries = new List<Entry>();
+        void Section(string? title, IEnumerable<VaultItem> items)
+        {
+            var l = items.ToList();
+            if (l.Count == 0) return;
+            if (title != null) entries.Add(new Entry(title, null, 0));
+            for (var i = 0; i < l.Count; i++)
+                entries.Add(new Entry(null, l[i], (i == 0 ? 1 : 0) | (i == l.Count - 1 ? 2 : 0)));
+        }
+        if (scope == "trash") Section(T("Supprimés récemment"), shown.OrderByDescending(i => i.DeletedAt));
+        else if (query.Length > 0) Section(T("{0} résultats", shown.Count), shown.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, cmp));
+        else if (scope == "all" && category == null)
+        {
+            Section(T("Favoris"), shown.Where(i => i.Fav).OrderBy(i => i.Title, cmp));
+            Section(T("Tous les éléments"), shown.OrderBy(i => i.Title, cmp));
+        }
+        else Section(null, shown.OrderBy(i => i.Title, cmp));
+        adapter.Set(entries);
+
+        empty.RemoveAllViews();
+        empty.Visibility = shown.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
+        if (shown.Count == 0)
+        {
+            var nothing = s.Items.All(i => !i.IsActive);
+            empty.AddView(Ui.Icon(a, query.Length > 0 ? Resource.Drawable.ms_search : scope == "trash" ? Resource.Drawable.ms_delete : Resource.Drawable.ms_lock, 56, Ui.Primary(a)));
+            var title = Ui.Headline(a, query.Length > 0 ? T("Aucun résultat") : nothing ? T("Ton coffre est vide") : scope == "trash" ? T("La corbeille est vide") : T("Rien ici"));
+            title.Gravity = GravityFlags.CenterHorizontal;
+            empty.AddView(title);
+            if (nothing && query.Length == 0)
+            {
+                var sub = Ui.Body(a, T("Ajoute ton premier identifiant, ou importe ceux de ton navigateur ou d'un autre gestionnaire."), muted: true);
+                sub.Gravity = GravityFlags.CenterHorizontal;
+                empty.AddView(sub);
+                empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Filled, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
+                empty.AddView(Ui.Button(a, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)));
+            }
+        }
+    }
+
+    /* ---------- Adaptateur ---------- */
+    sealed record Entry(string? Header, VaultItem? Item, int Edges);
+
+    sealed class Holder(FrameLayout v) : RecyclerView.ViewHolder(v)
+    {
+        public FrameLayout Box { get; } = v;
+    }
+
+    sealed class Adapter(ItemsPage page) : RecyclerView.Adapter
+    {
+        List<Entry> entries = [];
+        public void Set(List<Entry> e) { entries = e; NotifyDataSetChanged(); }
+        public override int ItemCount => entries.Count;
+        public override int GetItemViewType(int position) => entries[position].Header != null ? 0 : 1;
+
+        public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType)
+        {
+            var f = new FrameLayout(parent.Context!) { LayoutParameters = new RecyclerView.LayoutParams(Ui.Match, Ui.Wrap) };
+            return new Holder(f);
+        }
+
+        public override void OnBindViewHolder(RecyclerView.ViewHolder holder, int position)
+        {
+            var box = ((Holder)holder).Box;
+            box.RemoveAllViews();
+            var e = entries[position];
+            var c = box.Context!;
+            if (e.Header != null) { box.AddView(Ui.SectionTitle(c, e.Header)); return; }
+            box.AddView(page.RowFor(e.Item!, e.Edges));
+        }
+    }
+
+    View RowFor(VaultItem it, int edges)
+    {
+        var c = a;
+        var title = Ui.OneLine(Ui.Text(c, it.Title, Resource.Attribute.textAppearanceTitleMediumEmphasized));
+        var sub = Ui.OneLine(Ui.Small(c, scope == "trash" ? T("Supprimé le {0}", Date(it.DeletedAt ?? 0)) : Search.Subtitle(it)));
+        var text = Ui.V(c, 2, title, sub);
+        text.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        var trailing = Ui.H(c, 6);
+        if (App.Report() is { } r && (r.Breached.Contains(it.Id) || r.Weak.Contains(it.Id) || r.Reused.Contains(it.Id)))
+        {
+            var dot = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 10), Ui.Dp(c, 10)), ContentDescription = T("Alerte de la Sentinelle") };
+            dot.Background = Ui.Round(c, Ui.Error(c), 5);
+            trailing.AddView(dot);
+        }
+        if (it.Fav) trailing.AddView(Ui.Icon(c, Resource.Drawable.ms_star_fill, 20, Ui.StepTwoFactor(c)));
+        var row = Ui.H(c, 16, Ui.Avatar(c, it, 44), text, trailing);
+        row.SetMinimumHeight(Ui.Dp(c, 72));
+        Ui.Pad(row, 16, 12, 16, 12);
+        row.Clickable = true; row.Focusable = true;
+        var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
+        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Container(c), top, top, bottom, bottom));
+        row.ClipToOutline = true;
+        var id = it.Id;
+        row.Click += (_, _) => ItemActions.OpenItem(c, id);
+        row.LongClick += (_, _) => { row.PerformHapticFeedback(FeedbackConstants.LongPress); if (App.Session?.Get(id) is { } x) ItemActions.QuickSheet(a, x); };
+        var lp = new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap);
+        lp.SetMargins(Ui.Dp(c, 16), (edges & 1) != 0 ? 0 : Ui.Dp(c, 2), Ui.Dp(c, 16), 0);
+        row.LayoutParameters = lp;
+        return row;
+    }
+
+    public bool HandleBack()
+    {
+        if (search.Text?.Length > 0) { search.Text = ""; return true; }
+        if (scope != "all" || category != null) { SetScope("all", T("Tous les éléments")); return true; }
+        return false;
+    }
+}

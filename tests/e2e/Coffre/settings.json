@@ -1,0 +1,83 @@
+{
+  "vaultPath": "Coffre/Coffre.vault",
+  "language": "",
+  "theme": "system",
+  "density": "comfortable",
+  "zoom": 100,
+  "sidebarCategories": false,
+  "sidebarTags": true,
+  "sidebarCounts": false,
+  "sidebarColor": "",
+  "accentColor": "",
+  "autoLockMinutes": 10,
+  "lockOnSessionLock": true,
+  "lockOnMinimize": false,
+  "clipboardSeconds": 30,
+  "hideFromCapture": true,
+  "quickAccessHotKey": "Ctrl+Shift+Space",
+  "startWithWindows": false,
+  "closeToTray": true,
+  "helloPasswordCheckedAt": 0,
+  "backupFrequency": "daily",
+  "backupDirectory": "",
+  "backupKeep": 30,
+  "browserBridge": true,
+  "autofillOffer": true,
+  "autofillSavePrompt": true,
+  "browsers": [
+    {
+      "id": "bt7yoBTLREGH",
+      "name": "Google Chrome",
+      "hash": "6a88d3cda7a8a57a8fe81e063799f9b0ea06c3d00332e8213124dc7b88f0dd13",
+      "created": 1794830767321,
+      "lastUsed": 1794830767321
+    },
+    {
+      "id": "lHaLBCW-37Bo",
+      "name": "Google Chrome",
+      "hash": "2b7b1279d36ab8ebf42764f55650f11eb1ff9d9d29c16dab389514708c362fd6",
+      "created": 1794830837752,
+      "lastUsed": 1794830837752
+    },
+    {
+      "id": "b0DAbIFrC3MV",
+      "name": "Google Chrome",
+      "hash": "c35033025764430cc7f3697bbd387dfc92ac9d2d0ec687845f4dbf431d265b33",
+      "created": 1794830912467,
+      "lastUsed": 1794830912467
+    },
+    {
+      "id": "INcZtVw-EkFl",
+      "name": "Google Chrome",
+      "hash": "622eab1cb11ccc6588d3a5e767c3dae1aeac9cb9a49a46ac87ecbefceb93120a",
+      "created": 1794831021651,
+      "lastUsed": 1794831021651
+    }
+  ],
+  "sshAgent": false,
+  "sshConfirmEachUse": true,
+  "cliIntegration": true,
+  "breachCheck": false,
+  "generator": {
+    "mode": "random",
+    "length": 20,
+    "upper": true,
+    "digits": true,
+    "symbols": true,
+    "avoidAmbiguous": false,
+    "words": 5,
+    "separator": "-",
+    "capitalize": true,
+    "addNumber": true,
+    "pinLength": 6
+  },
+  "usernameMode": "words",
+  "aliasEmail": "",
+  "expiryNotifications": true,
+  "lastExpiryNotice": "",
+  "updatesCheck": true,
+  "laterVersion": "",
+  "lastRunVersion": "",
+  "lockShowPhoto": true,
+  "vaultSeen": {}
+}

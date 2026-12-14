@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Asukey.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <!-- Police de l'interface (0.3.0) : Segoe UI Variable, optique « Text », pour tous les contrôles et les textes
+                 qu'ils contiennent ; Segoe UI si elle manque. Les titres (20 px et plus) passent par Theme.Display. -->
+            <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>
+            <!-- Texte un peu plus grand partout (0.3.1) : boutons, champs, menus et listes à 15 px au lieu de 14. -->
+            <x:Double x:Key="ControlContentThemeFontSize">15</x:Double>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

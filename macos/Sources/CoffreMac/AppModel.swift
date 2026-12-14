@@ -1,0 +1,391 @@
+import AppKit
+import CoffreKit
+import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Rubrique affichée dans la barre latérale.
+enum Filter: Hashable {
+    case all, favorites, trash, sentinel, archive
+    case category(Category)
+    case vault(String)
+    case tag(String)
+}
+
+/// État de l'application : coffre ouvert ou verrouillé, liste filtrée, sélection, presse-papiers, verrouillage
+/// automatique, synchronisation avec les autres appareils et recherche de mises à jour.
+@MainActor
+final class AppModel: ObservableObject {
+    enum Phase { case welcome, locked, unlocked }
+
+    @Published private(set) var phase: Phase = .welcome
+    @Published private(set) var items: [Item] = []
+    @Published var filter: Filter = .all
+    @Published var search = ""
+    @Published var selection: String?
+    @Published var error: String?
+    @Published var toast: String?
+    @Published var update: UpdateInfo?
+    @Published var editing: Item?
+    @Published var editingIsNew = false
+    /// Éléments dont le mot de passe apparaît dans une fuite connue (nil : pas encore vérifié).
+    @Published var breached: Set<String>?
+    @Published var breachStatus: String?
+    /// Historique des versions affiché (fiche).
+    @Published var versionsFor: Item?
+    /// Coffre dont la fenêtre de gestion est ouverte (nom, couleur, partage).
+    @Published var managedVault: ManagedVault?
+    /// Change à chaque modification du coffre (rafraîchit les réglages ouverts).
+    @Published private(set) var revision = 0
+
+    private(set) var vault: Vault?
+    private var timers: [Timer] = []
+    private var lastActivity = Date()
+    private var eventMonitor: Any?
+    private var clipboardChange = 0
+
+    // Réglages (stockés hors du coffre, sur ce Mac).
+    @AppStorage("vaultPath") var vaultPath = ""
+    @AppStorage("autoLockMinutes") var autoLockMinutes = 10
+    @AppStorage("clipboardSeconds") var clipboardSeconds = 30
+    @AppStorage("lockOnSleep") var lockOnSleep = true
+    @AppStorage("touchID") var touchIDEnabled = false
+    @AppStorage("lockShowPhoto") var lockShowPhoto = true
+    @AppStorage("lockPhoto") var lockPhoto = ""
+    @AppStorage("updatesCheck") var updatesCheck = true
+    @AppStorage("breachCheck") var breachCheck = false
+    @AppStorage("lastUpdateCheck") var lastUpdateCheck = 0.0
+    @AppStorage("generator") private var generatorJSON = ""
+    @AppStorage("autoBackup") var autoBackup = true
+    @AppStorage("backupFolder") var backupFolder = ""
+    @AppStorage("lastBackup") var lastBackup = 0.0
+
+    init() {
+        Vault.seenStore = DefaultsSeenStore()
+        Vault.sharedLocations = DefaultsSharedLocations()
+        phase = vaultURL.map { FileManager.default.fileExists(atPath: $0.path) } == true ? .locked : .welcome
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .scrollWheel, .mouseMoved]) { [weak self] e in
+            self?.lastActivity = Date(); return e
+        }
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in if self?.lockOnSleep == true { self?.lock() } }
+            }
+        }
+        // Toutes les 5 secondes : verrouillage automatique et changements venus d'un autre appareil.
+        timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        })
+        Task { await checkForUpdates(manual: false) }
+    }
+
+    var vaultURL: URL? { vaultPath.isEmpty ? nil : URL(fileURLWithPath: vaultPath) }
+
+    var generator: GeneratorOptions {
+        get { (try? JSONDecoder().decode(GeneratorOptions.self, from: Data(generatorJSON.utf8))) ?? GeneratorOptions() }
+        set { generatorJSON = (try? String(data: JSONEncoder().encode(newValue), encoding: .utf8) ?? "") ?? "" }
+    }
+
+    // MARK: Ouverture
+
+    func needsSecretKey() -> Bool {
+        guard let url = vaultURL, let id = Vault.secretKeyId(of: url) else { return false }
+        return Keychain.secretKey(id: id) == nil
+    }
+
+    var canUseTouchID: Bool { touchIDEnabled && vaultURL.map { Keychain.hasDataKey(for: $0) } == true }
+
+    func unlock(password: String, secretKey: String?) async throws {
+        guard let url = vaultURL else { return }
+        var sk = secretKey?.trimmingCharacters(in: .whitespaces)
+        if sk?.isEmpty ?? true, let id = Vault.secretKeyId(of: url) { sk = Keychain.secretKey(id: id) }
+        let v: Vault
+        do { v = try await Vault.open(url: url, password: password, secretKey: sk) }
+        catch let e as VaultRollbackError {
+            guard confirmOlder(e) else { throw VaultError("ROLLBACK", "Ancienne version du coffre : non ouverte.") }
+            v = try await Vault.open(url: url, password: password, secretKey: sk, allowOlder: true)
+        }
+        if let sk, !sk.isEmpty, let id = Vault.secretKeyId(of: url) { Keychain.storeSecretKey(sk, id: id) }
+        if touchIDEnabled { Keychain.storeDataKey(v.dataKeyForKeychain, for: url) }
+        opened(v)
+    }
+
+    func unlockWithTouchID() async {
+        guard let url = vaultURL, let key = await Keychain.dataKey(for: url) else { return }
+        do { opened(try Vault.open(url: url, dataKey: key)) }
+        catch let e as VaultRollbackError {
+            if confirmOlder(e), let v = try? Vault.open(url: url, dataKey: key, allowOlder: true) { opened(v) }
+        }
+        catch { self.error = "Touch ID n'a pas pu ouvrir le coffre : saisis ton mot de passe maître." ; Keychain.removeDataKey(for: url) }
+    }
+
+    /// Fichier plus ancien que la dernière version vue sur ce Mac (0.1.5) : ancienne copie remise à la place du
+    /// coffre (dossier synchronisé compromis, historique d'iCloud…). Ouvert seulement avec l'accord explicite.
+    private func confirmOlder(_ e: VaultRollbackError) -> Bool {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR"); f.dateStyle = .long; f.timeStyle = .short
+        func when(_ ms: Int64) -> String { f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) }
+        let alert = NSAlert()
+        alert.alertStyle = .critical
+        alert.messageText = "Ce coffre est une ancienne version"
+        alert.informativeText = "Le fichier date du \(when(e.fileUpdated)), alors que ce Mac a déjà ouvert une version plus récente (du \(when(e.lastSeen))).\n\nSi tu n'as pas restauré toi-même une ancienne copie, quelqu'un l'a peut-être mise à la place de ton coffre, par exemple avec un ancien mot de passe maître. N'ouvre pas ce fichier : regarde l'historique des versions de ton dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour retrouver la plus récente."
+        alert.addButton(withTitle: "Ne pas ouvrir")
+        alert.addButton(withTitle: "Ouvrir quand même")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+
+    func create(at url: URL, password: String, firstName: String) async throws {
+        let v = try await Vault.create(url: url, password: password, firstName: firstName)
+        vaultPath = url.path
+        opened(v)
+    }
+
+    func choose(existing url: URL) {
+        vaultPath = url.path
+        lockPhoto = ""
+        phase = .locked
+    }
+
+    private func opened(_ v: Vault) {
+        vault = v
+        lastActivity = Date()
+        lockPhoto = lockShowPhoto ? (v.profilePhoto ?? "") : ""
+        refresh()
+        phase = .unlocked
+        backupIfDue()
+    }
+
+    // MARK: Sauvegardes
+
+    var backupURL: URL? {
+        if !backupFolder.isEmpty { return URL(fileURLWithPath: backupFolder) }
+        return vaultURL.map { Backups.defaultFolder(for: $0) }
+    }
+
+    /// Sauvegarde quotidienne automatique, au déverrouillage (en arrière-plan).
+    private func backupIfDue() {
+        guard autoBackup, let url = vaultURL, let folder = backupURL, Date().timeIntervalSince1970 - lastBackup > 86_400 else { return }
+        lastBackup = Date().timeIntervalSince1970
+        Task.detached(priority: .utility) { _ = try? Backups.run(vault: url, folder: folder) }
+    }
+
+    func backupNow() {
+        guard let url = vaultURL, let folder = backupURL else { return }
+        do {
+            try Backups.run(vault: url, folder: folder)
+            lastBackup = Date().timeIntervalSince1970
+            run { try $0.recordBackup() }
+            show("Sauvegarde créée")
+        } catch { report(error) }
+    }
+
+    /// Restaure une sauvegarde : le coffre est verrouillé, remplacé, puis à déverrouiller de nouveau.
+    func restoreBackup(_ zip: URL) {
+        guard let url = vaultURL else { return }
+        lock()
+        do { try Backups.restore(zip, to: url); show("Sauvegarde restaurée : déverrouille ton coffre") }
+        catch { report(error) }
+    }
+
+    func lock() {
+        guard phase == .unlocked else { return }
+        vault = nil
+        items = []
+        selection = nil
+        editing = nil
+        Strength.clearCache()
+        Pwned.clearCache()
+        breached = nil; breachStatus = nil
+        phase = .locked
+    }
+
+    func forgetVault() {
+        lock()
+        vaultPath = ""
+        lockPhoto = ""
+        phase = .welcome
+    }
+
+    private func tick() {
+        guard phase == .unlocked, let v = vault else { return }
+        if autoLockMinutes > 0 && Date().timeIntervalSince(lastActivity) > Double(autoLockMinutes * 60) { lock(); return }
+        if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
+    }
+
+    func refresh() { items = vault?.items ?? []; revision += 1 }
+
+    /// Action sur le coffre ouvert, avec message de confirmation ou d'erreur.
+    @discardableResult
+    func run(_ done: String? = nil, _ action: (Vault) throws -> Void) -> Bool {
+        guard let v = vault else { return false }
+        do { try action(v); refresh(); if let done { show(done) }; return true }
+        catch { report(error); refresh(); return false }
+    }
+
+    func report(_ error: Error) { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+
+    // MARK: Liste
+
+    var filtered: [Item] { list(for: filter, query: search) }
+
+    func list(for filter: Filter, query: String = "") -> [Item] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        var list: [Item]
+        switch filter {
+        case .all, .sentinel: list = items.filter { $0.isActive }
+        case .archive: list = items.filter { $0.archived && $0.deletedAt == nil }
+        case .favorites: list = items.filter { $0.isActive && $0.fav }
+        case .trash: list = items.filter { $0.deletedAt != nil }
+        case .category(let c): list = items.filter { $0.isActive && $0.category == c }
+        case .vault(let id): list = items.filter { $0.isActive && $0.vaultId == id }
+        case .tag(let t): list = items.filter { $0.isActive && $0.tags.contains(t) }
+        }
+        if !q.isEmpty {
+            list = list.filter { it in
+                [it.title, it.field("username"), it.field("email"), it.host, it.notes, it.tags.joined(separator: " ")]
+                    .contains { $0.localizedCaseInsensitiveContains(q) }
+            }
+        }
+        return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var tags: [String] { Array(Set(items.filter { $0.isActive }.flatMap { $0.tags })).sorted() }
+
+    func count(_ f: Filter) -> Int { list(for: f).count }
+
+    // MARK: Modifications
+
+    func newItem(_ c: Category) {
+        guard let v = vault else { return }
+        editing = Item.new(category: c, vaultId: v.defaultVaultId, by: v.profileName)
+        editingIsNew = true
+    }
+
+    func edit(_ item: Item) { editing = item; editingIsNew = false }
+
+    func save(_ item: Item) {
+        perform { try $0.upsert(item) }
+        selection = item.id
+        editing = nil
+    }
+
+    /// Fichier .coffre-partage d'un coffre partagé, choisi à la main (introuvable automatiquement sur ce Mac).
+    func chooseSharedFile(_ vaultId: String) {
+        guard let v = vault else { return }
+        let panel = NSOpenPanel()
+        panel.title = "Fichier du coffre partagé"
+        panel.message = "Choisis le fichier .coffre-partage de ce coffre (dans le dossier synchronisé où il est partagé)."
+        panel.allowedContentTypes = [UTType(filenameExtension: "coffre-partage") ?? .data]
+        panel.allowsOtherFileTypes = true
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try v.setSharedFile(vaultId, url: url); refresh(); show("Coffre partagé ouvert") }
+        catch { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+    }
+
+    func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
+    func trash(_ item: Item) { perform { try $0.moveToTrash(item.id) }; if selection == item.id { selection = nil } }
+    func restore(_ item: Item) { perform { try $0.restore(item.id) } }
+    func archive(_ item: Item, _ on: Bool) {
+        perform { try $0.setArchived(item.id, on) }
+        if on && selection == item.id && filter != .archive { selection = nil }
+        show(on ? "Élément archivé" : "Élément sorti des archives")
+    }
+    func purge(_ item: Item) { perform { try $0.purge(item.id) }; if selection == item.id { selection = nil } }
+
+    private func perform(_ action: (Vault) throws -> Void) {
+        guard let v = vault else { return }
+        do { try action(v); refresh() }
+        catch { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+    }
+
+    // MARK: Presse-papiers
+
+    /// Copie ; une valeur secrète est effacée du presse-papiers après le délai choisi (si elle y est encore).
+    func copy(_ value: String, secret: Bool, what: String = "Copié") {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(value, forType: .string)
+        if secret {
+            // Exclure de l'historique des gestionnaires de presse-papiers qui respectent cette convention.
+            pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        }
+        clipboardChange = pb.changeCount
+        show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what)
+        guard secret, clipboardSeconds > 0 else { return }
+        let change = clipboardChange
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(clipboardSeconds)) {
+            if NSPasteboard.general.changeCount == change { NSPasteboard.general.clearContents() }
+        }
+    }
+
+    func show(_ message: String) {
+        toast = message
+        let m = message
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in if self?.toast == m { self?.toast = nil } }
+    }
+
+    // MARK: Mises à jour
+
+    /// Vérifie les fuites (Have I Been Pwned, k-anonymat) si l'option est activée.
+    func checkBreaches() async {
+        guard breachCheck, phase == .unlocked else { return }
+        breachStatus = "Vérification…"
+        do {
+            breached = try await Pwned.check(items)
+            breachStatus = nil
+        } catch {
+            breachStatus = "Service indisponible : \(error.localizedDescription)"
+        }
+    }
+
+    func checkForUpdates(manual: Bool) async {
+        if !manual {
+            guard updatesCheck, Date().timeIntervalSince1970 - lastUpdateCheck > 86_400 else { return }
+        }
+        lastUpdateCheck = Date().timeIntervalSince1970
+        do {
+            let info = try await UpdateInfo.fetch()
+            // Une version sans dmg Mac (publiée pour Windows seulement) n'est pas proposée ici.
+            if UpdateInfo.isNewer(info.version, than: UpdateInfo.current) && info.manifest.mac != nil { update = info }
+            else if manual { show("asukey \(UpdateInfo.current) est à jour") }
+        } catch let e as VaultError where e.code == "UPDATE_SIGNATURE" {
+            // Annonce non signée ou mal signée (0.1.5) : rien n'est proposé ni téléchargé.
+            if manual { self.error = "Le site d'asukey annonce une version qui n'est pas signée par l'éditeur d'asukey : elle a été ignorée et rien n'a été téléchargé. Réessaie plus tard ; si le message persiste, ne télécharge rien depuis ce site." }
+        } catch {
+            if manual { self.error = "Impossible de joindre le site d'asukey : \(error.localizedDescription)" }
+        }
+    }
+}
+
+/// Dernière version vue de chaque coffre, gardée dans les préférences de ce Mac (0.1.5).
+final class DefaultsSeenStore: VaultSeenStore {
+    private let key = "vaultSeen"
+    private let lock = NSLock()
+    func get(_ vaultKey: String) -> Int64 {
+        lock.lock(); defer { lock.unlock() }
+        return (UserDefaults.standard.dictionary(forKey: key)?[vaultKey] as? NSNumber)?.int64Value ?? 0
+    }
+    func put(_ vaultKey: String, _ updated: Int64) {
+        lock.lock(); defer { lock.unlock() }
+        var d = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        if updated > ((d[vaultKey] as? NSNumber)?.int64Value ?? 0) {
+            d[vaultKey] = NSNumber(value: updated)
+            UserDefaults.standard.set(d, forKey: key)
+        }
+    }
+}
+
+/// Emplacements des fichiers partagés sur ce Mac (préférences).
+final class DefaultsSharedLocations: SharedLocationStore {
+    private let key = "sharedLocations"
+    func get(_ vaultId: String) -> String? { UserDefaults.standard.dictionary(forKey: key)?[vaultId] as? String }
+    func set(_ vaultId: String, _ path: String) {
+        var d = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        d[vaultId] = path
+        UserDefaults.standard.set(d, forKey: key)
+    }
+}
+
+/// Coffre affiché dans la fenêtre de gestion.
+struct ManagedVault: Identifiable { let id: String }

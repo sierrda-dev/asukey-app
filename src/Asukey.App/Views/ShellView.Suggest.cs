@@ -1,0 +1,218 @@
+﻿using System.Globalization;
+using Asukey.App.Services;
+using Asukey.Core.Model;
+using Asukey.Core.Security;
+using Asukey.Core.Tools;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Windows.System;
+using static Asukey.Core.L10n.Strings;
+
+namespace Asukey.App.Views;
+
+/// <summary>
+/// Suggestions de la recherche du haut (0.1.9, comme la recherche de Paramètres de Windows 11) : sous le champ, les
+/// éléments récents (champ vide) ou ceux qui correspondent, les rubriques des réglages, et « Créer un identifiant ».
+/// La liste de gauche continue de se filtrer pendant la saisie ; les suggestions servent à ouvrir directement.
+/// Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer. Les lignes ne prennent pas le focus : la saisie
+/// continue dans le champ.
+/// </summary>
+public sealed partial class ShellView
+{
+    private const int MaxItemSuggestions = 5;
+    private readonly Popup _suggest = new() { IsLightDismissEnabled = false, ShouldConstrainToRootBounds = true };
+    private readonly StackPanel _suggestRows = new() { Spacing = 1 };
+    private readonly List<(Button Row, Action Go)> _suggestItems = [];
+    private int _suggestIndex = -1;
+    private bool _suggestMuted; // pendant une action choisie : vider le champ ne doit pas rouvrir la liste
+    private FrameworkElement? _suggestAnchor;
+
+    private void InitSuggestions(FrameworkElement anchor)
+    {
+        _suggestAnchor = anchor;
+        var panel = new Border
+        {
+            Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Child = _suggestRows,
+            Translation = new System.Numerics.Vector3(0, 0, 32), Shadow = new ThemeShadow(),
+        };
+        _suggest.Child = panel;
+        Search.GotFocus += (_, _) => { if (!_suggestMuted) UpdateSuggestions(); };
+        Search.TextChanged += (_, _) => { if (!_suggestMuted && Search.FocusState != FocusState.Unfocused) UpdateSuggestions(); };
+        Unloaded += (_, _) => HideSuggestions(); // verrouillage : la fenêtre change de contenu
+        // Fermeture différée : un clic sur une suggestion (qui ne prend pas le focus) passe avant.
+        Search.LostFocus += (_, _) => DispatcherQueue.TryEnqueue(() => { if (Search.FocusState == FocusState.Unfocused) HideSuggestions(); });
+        Search.PreviewKeyDown += OnSearchKey;
+        anchor.SizeChanged += (_, _) => { if (_suggest.IsOpen) PlaceSuggestions(); };
+        // Clic ailleurs dans la fenêtre, même sur une zone qui ne prend pas le focus : on ferme.
+        AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            if (_suggest.IsOpen && !IsInside(e.OriginalSource as DependencyObject, anchor)) HideSuggestions();
+        }), true);
+    }
+
+    private void OnSearchKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (!_suggest.IsOpen || _suggestItems.Count == 0) return;
+        switch (e.Key)
+        {
+            case VirtualKey.Down: HighlightSuggestion(Math.Min(_suggestIndex + 1, _suggestItems.Count - 1)); e.Handled = true; break;
+            case VirtualKey.Up: HighlightSuggestion(Math.Max(_suggestIndex - 1, -1)); e.Handled = true; break;
+            case VirtualKey.Enter when _suggestIndex >= 0: RunSuggestion(_suggestItems[_suggestIndex].Go); e.Handled = true; break;
+            case VirtualKey.Escape: HideSuggestions(); e.Handled = true; break;
+        }
+    }
+
+    private static bool IsInside(DependencyObject? d, DependencyObject root)
+    {
+        for (; d != null; d = VisualTreeHelper.GetParent(d)) if (ReferenceEquals(d, root)) return true;
+        return false;
+    }
+
+    private void HideSuggestions()
+    {
+        _suggest.IsOpen = false;
+        _suggestIndex = -1;
+    }
+
+    private void RunSuggestion(Action go)
+    {
+        HideSuggestions();
+        // Au tour suivant : l'action peut reconstruire la vue (ouvrir une fiche, les réglages, une fenêtre).
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _suggestMuted = true;
+            try { go(); }
+            catch (Exception ex) { Diagnostics.Log("Suggestion : " + ex.GetType().Name); }
+            finally { _suggestMuted = false; }
+        });
+    }
+
+    private void HighlightSuggestion(int index)
+    {
+        _suggestIndex = index;
+        for (var i = 0; i < _suggestItems.Count; i++)
+            _suggestItems[i].Row.Background = i == index ? Theme.Hover : Theme.Transparent;
+        if (index >= 0) _suggestItems[index].Row.StartBringIntoView();
+    }
+
+    private void PlaceSuggestions()
+    {
+        if (_suggestAnchor is not { } a || a.XamlRoot == null) return;
+        var origin = a.TransformToVisual(null).TransformPoint(new Windows.Foundation.Point(0, 0));
+        _suggest.XamlRoot = a.XamlRoot;
+        _suggest.HorizontalOffset = origin.X;
+        _suggest.VerticalOffset = origin.Y + a.ActualHeight + 6;
+        if (_suggest.Child is FrameworkElement c) c.Width = Math.Max(a.ActualWidth, 320);
+    }
+
+    private void UpdateSuggestions()
+    {
+        if (_host.Session == null) { HideSuggestions(); return; }
+        _suggestRows.Children.Clear();
+        _suggestItems.Clear();
+        _suggestIndex = -1;
+        var q = Query;
+
+        if (q.Length == 0)
+        {
+            // Champ vide : les fiches ouvertes récemment (historique de navigation).
+            var recent = _history.Select(h => h.Selected).Where(id => id != null).Reverse().Distinct()
+                .Select(id => S.Items.FirstOrDefault(i => i.Id == id && i.IsActive)).OfType<VaultItem>().Take(MaxItemSuggestions).ToList();
+            if (recent.Count > 0)
+            {
+                SuggestHeader(T("Récents"));
+                foreach (var it in recent) SuggestItem(it);
+            }
+        }
+        else
+        {
+            var cmp = CultureInfo.CurrentCulture.CompareInfo;
+            const CompareOptions loose = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+            bool Has(string text, string part) => text.Length > 0 && cmp.IndexOf(text, part, loose) >= 0;
+            bool Starts(string text, string part) => text.Length > 0 && cmp.IsPrefix(text, part, loose);
+
+            // Éléments : le titre qui commence par la saisie d'abord, puis le titre qui la contient, puis le reste.
+            var items = S.Items.Where(i => i.IsActive && Has(SearchText(i), q))
+                .OrderBy(i => Starts(i.Title, q) ? 0 : Has(i.Title, q) ? 1 : 2)
+                .ThenBy(i => i.Title, StringComparer.Create(CultureInfo.CurrentCulture, true))
+                .Take(MaxItemSuggestions).ToList();
+            if (items.Count > 0)
+            {
+                SuggestHeader(T("Éléments"));
+                foreach (var it in items) SuggestItem(it);
+            }
+
+            var sections = SettingsView.Sections().Where(s => Has(s.Name, q)).Take(3).ToList();
+            if (sections.Count > 0)
+            {
+                SuggestHeader(T("Réglages"));
+                foreach (var s in sections)
+                {
+                    var name = s.Name;
+                    var (glyph, color) = SettingsView.NavIcon(name);
+                    SuggestRow(SuggestGlyph(glyph, new SolidColorBrush(color)), name, T("Réglages"), () => ShowSettings(name));
+                }
+            }
+
+            // Créer un identifiant : service connu (« netflix ») ou adresse tapée (« exemple.fr »), sinon le texte tel quel.
+            var service = ServiceCatalog.FromAddress(q) ?? ServiceCatalog.Search(q, 1).FirstOrDefault() ?? new CatalogEntry(q, "", false, false);
+            SuggestHeader(T("Actions"));
+            SuggestRow(SuggestGlyph("", Theme.Accent), T("Créer un identifiant « {0} »", service.Name), service.Url.Length > 0 ? service.Url : T("Nouvel élément"),
+                () => _ = NewItemAsync(Categories.Login, service: service));
+        }
+
+        if (_suggestItems.Count == 0) { HideSuggestions(); return; }
+        PlaceSuggestions();
+        _suggest.IsOpen = true;
+    }
+
+    private void SuggestHeader(string text)
+    {
+        _suggestRows.Children.Add(new TextBlock
+        {
+            Text = text, FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(10, _suggestRows.Children.Count == 0 ? 4 : 8, 10, 2),
+        });
+    }
+
+    private void SuggestItem(VaultItem it)
+    {
+        var id = it.Id;
+        var sub = it.Field("username") is { Length: > 0 } u ? u : it.Field("email") is { Length: > 0 } m ? m : Watchtower.HostOf(it.Field("url")) is { Length: > 0 } h ? h : Ui.CategoryLabel(it.Category);
+        SuggestRow(ItemIcon(it, 24), it.Title.Length > 0 ? it.Title : Ui.CategoryLabel(it.Category), sub, () => OpenItem(id));
+    }
+
+    private static Border SuggestGlyph(string glyph, Brush color) => new()
+    {
+        Width = 24, Height = 24, CornerRadius = Theme.Tile(24),
+        Child = Ui.Icon(glyph, 15, color),
+    };
+
+    private void SuggestRow(FrameworkElement icon, string title, string sub, Action go)
+    {
+        var g = new Grid { ColumnSpacing = 12 };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(icon);
+        var text = Ui.V(0,
+            new TextBlock { Text = title, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis },
+            new TextBlock { Text = sub, FontSize = Theme.Caption, Foreground = Theme.Muted, TextTrimming = TextTrimming.CharacterEllipsis });
+        Grid.SetColumn(text, 1); g.Children.Add(text);
+        var b = new Button
+        {
+            Content = g, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(10, 6, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+            // La saisie reste dans le champ de recherche pendant le clic.
+            AllowFocusOnInteraction = false, IsTabStop = false,
+        };
+        Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, title + ", " + sub);
+        b.Click += (_, _) => RunSuggestion(go);
+        _suggestRows.Children.Add(b);
+        _suggestItems.Add((b, go));
+    }
+}

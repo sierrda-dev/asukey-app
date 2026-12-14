@@ -1,0 +1,5 @@
+# Code de validation Google Search Console (0.2.0) pour https://sierrda-dev.github.io/asukey/ :
+# Search Console › Ajouter une propriété › Préfixe de l'URL › Balise HTML, puis copie ici seulement la valeur de
+# content="…" (ex. AbCdEf123…). tools\release.ps1 l'ajoute dans <head> du site. Nécessaire pour la validation du
+# branding de l'application Google Drive (Google Auth Platform › Branding). Pas un secret.
+

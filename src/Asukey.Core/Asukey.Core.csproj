@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Asukey.Core</RootNamespace>
+    <IsAotCompatible>false</IsAotCompatible>
+    <!-- Gestionnaire de passkeys de Windows (0.1.8) : structures natives de webauthn.dll et interfaces COM générées. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Liste officielle des suffixes publics (MPL 2.0), mise à jour par tools/psl/update.py -->
+    <EmbeddedResource Include="Bridge/public_suffix_list.dat" LogicalName="Asukey.Core.Bridge.public_suffix_list.dat" />
+    <!-- Règles de mot de passe et pages « changer le mot de passe » des sites (0.4.0) : apple/password-manager-resources
+         (licence MIT, tools/apple/LICENSE-apple-password-manager-resources.md), mises à jour par tools/apple/update.py -->
+    <EmbeddedResource Include="Security/password-rules.json" LogicalName="Asukey.Core.Security.password-rules.json" />
+    <EmbeddedResource Include="Tools/change-password-urls.json" LogicalName="Asukey.Core.Tools.change-password-urls.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Asukey.Tests" />
+  </ItemGroup>
+</Project>

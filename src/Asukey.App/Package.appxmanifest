@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  IgnorableNamespaces="uap uap5 rescap com desktop">
+
+  <!-- Publisher doit correspondre EXACTEMENT au sujet du certificat de signature (voir docs/DISTRIBUTION.md).
+       0.1.6.1 : éditeur « sierrda-dev » (avant : Erc.Coffre / CN=Erc). Les réglages de l'ancien paquet sont repris
+       au premier lancement (PackageMigration). Version alignée sur Directory.Build.props par tools/release.ps1. -->
+  <Identity Name="sierrda-dev.asukey" Publisher="CN=sierrda-dev" Version="0.4.1.0" />
+
+  <Properties>
+    <DisplayName>asukey</DisplayName>
+    <PublisherDisplayName>sierrda-dev</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <Description>Gestionnaire de mots de passe local, chiffré de bout en bout.</Description>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="fr-FR"/>
+    <Resource Language="en-US"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
+      <uap:VisualElements DisplayName="asukey" Description="Gestionnaire de mots de passe"
+        BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap5:Extension Category="windows.startupTask">
+          <uap5:StartupTask TaskId="CoffreStartup" Enabled="false" DisplayName="asukey" />
+        </uap5:Extension>
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="coffre">
+            <uap:DisplayName>asukey</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.vault</uap:FileType>
+              <uap:FileType>.coffre-partage</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+        <!-- Notifications Windows (échéances, 0.0.7) : un clic sur la notification rouvre asukey. -->
+        <desktop:Extension Category="windows.toastNotificationActivation">
+          <desktop:ToastNotificationActivation ToastActivatorCLSID="7f8c387e-2fb8-4260-9bd9-f51fa48f1d77" />
+        </desktop:Extension>
+        <com:Extension Category="windows.comServer">
+          <com:ComServer>
+            <com:ExeServer Executable="asukey.exe" Arguments="----AppNotificationActivated:" DisplayName="asukey">
+              <com:Class Id="7f8c387e-2fb8-4260-9bd9-f51fa48f1d77" DisplayName="asukey" />
+            </com:ExeServer>
+            <!-- Gestionnaire de passkeys de Windows 11 (0.1.8) : Windows lance asukey ou utilise l'instance ouverte
+                 (IPluginAuthenticator, voir src/Asukey.Core/Passkeys/WindowsPlugin.cs). -->
+            <com:ExeServer Executable="asukey.exe" Arguments="-PluginActivated" DisplayName="asukey">
+              <com:Class Id="98d8d8ff-f246-494c-a440-e6f29af46b4f" DisplayName="asukey" />
+            </com:ExeServer>
+          </com:ComServer>
+        </com:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Mise à jour depuis l'application : PackageManager.AddPackageByAppInstallerFileAsync (0.1.2) -->
+    <rescap:Capability Name="packageManagement" />
+  </Capabilities>
+</Package>

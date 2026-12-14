@@ -1,0 +1,19 @@
+{
+  "owner": {
+    "name": "Erc",
+    "id": "345F6994B2B04E2C",
+    "xpub": "MCowBQYDK2VuAyEAbhbMTprl\u002BRcBx8z7QZqCwFbWuOSNHm6rYr9Y24kCeBY=",
+    "xpriv": "MC4CAQAwBQYDK2VuBCIEIH7auaArWkL5mNycRyN\u002BVGozJWnAyFbRF838BcT8U9jy",
+    "spub": "MCowBQYDK2VwAyEAyOVJu0dWtS1xKK03qDLPMWUw7EKnELja0i4290pCxfY=",
+    "spriv": "MC4CAQAwBQYDK2VwBCIEICuCfxRbF5qAudoNMPaFtzxIW6n4qqSzw1io1MYpoFLS"
+  },
+  "member": {
+    "name": "Bob \u0022\u00E9\u0022 \uD83D\uDE00",
+    "id": "FB8C68513C7089C6",
+    "xpub": "MCowBQYDK2VuAyEAtUsLfWK3Uhp3n4pa7kPV0G6sBXN1WexWXx\u002BMo2FvXVo=",
+    "xpriv": "MC4CAQAwBQYDK2VuBCIEIO8GjEWdffbehfUJkusq79uXvx0o5/7xMWvugYoxfX9V",
+    "spub": "MCowBQYDK2VwAyEAPiBfBfYL1dWDzOHwhLm1JS9NpAfO7un\u002BZ3HSjboaVyk=",
+    "spriv": "MC4CAQAwBQYDK2VwBCIEIL9ExXTuDqFGuxy5JDcpJBa2nEjx8iG12ajazu1FBbGl"
+  },
+  "file": "{\n  \u0022format\u0022: \u0022coffre-shared\u0022,\n  \u0022version\u0022: 1,\n  \u0022vaultId\u0022: \u0022vS\u0022,\n  \u0022owner\u0022: {\n    \u0022id\u0022: \u0022345F6994B2B04E2C\u0022,\n    \u0022name\u0022: \u0022Erc\u0022,\n    \u0022spub\u0022: \u0022MCowBQYDK2VwAyEAyOVJu0dWtS1xKK03qDLPMWUw7EKnELja0i4290pCxfY=\u0022,\n    \u0022xpub\u0022: \u0022MCowBQYDK2VuAyEAbhbMTprl\\u002BRcBx8z7QZqCwFbWuOSNHm6rYr9Y24kCeBY=\u0022\n  },\n  \u0022access\u0022: {\n    \u0022rev\u0022: 2,\n    \u0022keyId\u0022: \u0022OwFHlbmhk2GL\u0022,\n    \u0022members\u0022: [\n      {\n        \u0022id\u0022: \u0022345F6994B2B04E2C\u0022,\n        \u0022name\u0022: \u0022Erc\u0022,\n        \u0022xpub\u0022: \u0022MCowBQYDK2VuAyEAbhbMTprl\\u002BRcBx8z7QZqCwFbWuOSNHm6rYr9Y24kCeBY=\u0022,\n        \u0022spub\u0022: \u0022MCowBQYDK2VwAyEAyOVJu0dWtS1xKK03qDLPMWUw7EKnELja0i4290pCxfY=\u0022,\n        \u0022role\u0022: \u0022owner\u0022,\n        \u0022key\u0022: {\n          \u0022epk\u0022: \u0022MCowBQYDK2VuAyEAQbWflApXc92ucgt/Pbn879bIKBOxsfTtQ58Sm4XraGs=\u0022,\n          \u0022iv\u0022: \u0022DPew/sO6/nHZ3m8u\u0022,\n          \u0022ct\u0022: \u0022lIO0FzEvlCARSL2zVVliVEyFXds\\u002B95LvM8ku\\u002BIfAaGM=\u0022,\n          \u0022tag\u0022: \u0022xgUdQgIOAvFsLy2du3KwZw==\u0022\n        }\n      },\n      {\n        \u0022id\u0022: \u0022FB8C68513C7089C6\u0022,\n        \u0022name\u0022: \u0022Bob \\u0022\\u00E9\\u0022 \\uD83D\\uDE00\u0022,\n        \u0022xpub\u0022: \u0022MCowBQYDK2VuAyEAtUsLfWK3Uhp3n4pa7kPV0G6sBXN1WexWXx\\u002BMo2FvXVo=\u0022,\n        \u0022spub\u0022: \u0022MCowBQYDK2VwAyEAPiBfBfYL1dWDzOHwhLm1JS9NpAfO7un\\u002BZ3HSjboaVyk=\u0022,\n        \u0022role\u0022: \u0022editor\u0022,\n        \u0022key\u0022: {\n          \u0022epk\u0022: \u0022MCowBQYDK2VuAyEAJ7ADZ7lOIGWm7mgpJIy8tB13zLggBZRsguOYXTNiDBg=\u0022,\n          \u0022iv\u0022: \u0022bXd8MGXII/T66OiS\u0022,\n          \u0022ct\u0022: \u0022uDIR22/baYTijVKhy7VGa4Agu82PfKu5EhSS/QC6ONY=\u0022,\n          \u0022tag\u0022: \u0022yzWtZs6LL2ig9ZZUwo491A==\u0022\n        }\n      }\n    ]\n  },\n  \u0022accessSig\u0022: \u0022HY6tnb2lXGvR6vN/2I0chqEBCQMTHBIpdZOi7Kdhc2YAtanVcyrnkzisK6E/E2hm6Cf82msP3QtGu3dwr14ZBg==\u0022,\n  \u0022content\u0022: {\n    \u0022writer\u0022: \u0022345F6994B2B04E2C\u0022,\n    \u0022writtenAt\u0022: 1794906655569,\n    \u0022iv\u0022: \u0022znjdd7Fi/OOe62Cp\u0022,\n    \u0022tag\u0022: \u0022DcSVVIf3XSZorcb\\u002BfX8vow==\u0022,\n    \u0022data\u0022: \u002220pmrA7Gep/cybdaAxYb\\u002BMZTf1eOEkX0aKfPUXoU8EPHeiGoDF5iSvXUvbZoK7NaNJvSZyZYjvwKaeKy5QiSKuzci7TBVvM535fsSReUbIEgfEMtne6ioIWJkNabMPVjgQJGpUo/3rcE0Pl3tEq0fWR1GXZmmWyryBpr1YxDI4JeuYSSjtfqhQUBT3YglY7ze33AfHtkQlCmAvCfQbthKs5r6r8OXvwYDVx5JwiuIYJr3pYYm7sQZc\\u002Bktjcjs0j2LJWeX2WvRzx6K6DkKgyZmYEYwS9XNMLuClLLOayaCUu58sZEWGIcygynLbdJ8qsYp18mHEvQO2fMhLf/RqZzyCeyoUnzq8AbNw==\u0022\n  },\n  \u0022contentSig\u0022: \u00226sLq6DncpWFAwfKJLY744mVOYOFuNhmZ07v8zVF090VrIBkwYUqd2Q7i9XCyuGluuJ\\u002Bv46ZSAe121NROmb2aDA==\u0022\n}"
+}

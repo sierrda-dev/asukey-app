@@ -1,0 +1,423 @@
+﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Storage.Pickers;
+using static Asukey.Core.L10n.Strings;
+
+namespace Asukey.App.Views;
+
+/// <summary>Constructeurs d'interface au style de Coffre (tuiles colorées, cartes arrondies, boutons sobres).</summary>
+internal static class Ui
+{
+    public static Style Style(string key) => (Style)Application.Current.Resources[key];
+    public static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
+
+    private static readonly System.Globalization.CompareInfo Compare = System.Globalization.CultureInfo.InvariantCulture.CompareInfo;
+    private const System.Globalization.CompareOptions Loose = System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace | System.Globalization.CompareOptions.IgnoreWidth;
+
+    /// <summary>Recherche sans tenir compte des majuscules ni des accents (0.3.1) : « ecole » trouve « École ».</summary>
+    public static bool Matches(string? text, string query) => query.Length == 0 || (text != null && Compare.IndexOf(text, query, Loose) >= 0);
+
+    /// <summary>Le texte commence par la recherche, sans tenir compte des majuscules ni des accents (0.3.1).</summary>
+    public static bool StartsLike(string? text, string query) => text != null && Compare.IsPrefix(text, query, Loose);
+
+    public static TextBlock Text(string text, double size = 14, bool bold = false, bool muted = false, bool wrap = true, bool select = false)
+    {
+        var t = new TextBlock
+        {
+            // Tailles alignées sur l'échelle de Fluent (0.1.9) : 12 légende, 14 corps, 18, 20 sous-titre, 28 titre.
+            Text = text, FontSize = Theme.Ramp(size), FontFamily = Theme.Ramp(size) >= Theme.Subtitle ? Theme.Display : Theme.Text, Foreground = muted ? Theme.Muted : Theme.Ink,
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis, IsTextSelectionEnabled = select,
+        };
+        if (bold) t.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        return t;
+    }
+
+    /// <summary>
+    /// Texte dans un style de Fluent 2 (0.3.0) : taille, graisse et optique (Text ou Display) choisies ensemble.
+    /// À préférer aux TextBlock écrits à la main, pour que toute l'app garde la même échelle.
+    /// </summary>
+    public static TextBlock Styled(string text, TextKind kind = TextKind.Body, Brush? color = null, bool wrap = true, bool select = false)
+    {
+        var (size, weight, family) = Theme.Style(kind);
+        return new TextBlock
+        {
+            Text = text, FontSize = size, FontWeight = weight, FontFamily = family, Foreground = color ?? Theme.Ink,
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap, TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis,
+            IsTextSelectionEnabled = select,
+        };
+    }
+
+    /// <summary>Applique un style de Fluent 2 à un TextBlock existant (lignes de liste réutilisées, toast).</summary>
+    public static TextBlock Apply(TextBlock t, TextKind kind)
+    {
+        var (size, weight, family) = Theme.Style(kind);
+        t.FontSize = size; t.FontWeight = weight; t.FontFamily = family;
+        return t;
+    }
+
+    public static TextBlock Heading(string text, double size = Theme.TitleSize) => new()
+    {
+        Text = text, FontSize = Theme.Ramp(size), FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap,
+    };
+
+    public static TextBlock Title(string text) => Heading(text, Theme.TitleSize);
+
+    /// <summary>Petit titre de section au-dessus d'une carte (gris, 12 px).</summary>
+    public static TextBlock Subtitle(string text) => new()
+    {
+        Text = text, FontSize = Theme.Caption, FontFamily = Theme.Text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Muted, Margin = new Thickness(4, 14, 0, 2),
+    };
+
+    /// <summary>Glyphe d'une icône de coffre (0.2.0, clés de VaultLook.Icons).</summary>
+    public static string VaultGlyph(string key) => key switch
+    {
+        "briefcase" => "\uE821", "home" => "\uE80F", "people" => "\uE716", "heart" => "\uEB51", "card" => "\uE8C7",
+        "code" => "\uE943", "game" => "\uE7FC", "plane" => "\uE709", "school" => "\uE7BE", "star" => "\uE734",
+        "shield" => "\uEA18", _ => "\uE72E",
+    };
+
+    /// <summary>Tuile carrée d'un coffre : sa couleur, son icône en blanc.</summary>
+    public static Border VaultTile(Asukey.Core.Vault.VaultView? v, double size) => new()
+    {
+        Width = size, Height = size, CornerRadius = Theme.Tile(size),
+        Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")),
+        Child = Icon(VaultGlyph(v?.IconKey ?? "lock"), Math.Round(size * 0.52), Theme.White),
+    };
+
+    /// <summary>
+    /// Tailles d'icônes nettes (0.3.1) : les icônes (tracés sur une grille de 24) sont ramenées à une taille paire de la
+    /// série 10, 12, 14, 16, 20, 24, 28, 32, 40, 48 ; une taille impaire ou fractionnaire (13, 15, 18…) les rendait floues.
+    /// </summary>
+    internal static double Crisp(double size)
+    {
+        double[] steps = [10, 12, 14, 16, 20, 24, 28, 32, 40, 48];
+        if (size < 10 || size >= 48) return Math.Round(size); // petites icônes de tuile : seulement arrondies
+        foreach (var s in steps) if (size <= s) return s;
+        return 48;
+    }
+
+    public static FontIcon Icon(string glyph, double size = 16, Brush? color = null)
+    {
+        var i = new FontIcon { Glyph = glyph, FontSize = Crisp(size), FontFamily = Theme.Icons };
+        if (color != null) i.Foreground = color;
+        return i;
+    }
+
+    /// <summary>Applique des couleurs à un bouton, y compris au survol et à l'appui (style « léger » de WinUI).</summary>
+    public static T Paint<T>(T b, Brush bg, Brush hover, Brush fg, Brush? border = null, Brush? pressed = null) where T : Control
+    {
+        var p = pressed ?? hover;
+        var r = b.Resources;
+        // Retirer avant de poser (0.3.1) : remplacer une entrée déjà présente peut lever 0x800F0902 dans WinUI.
+        void Set(string key, Brush value) { if (r.ContainsKey(key)) r.Remove(key); r[key] = value; }
+        foreach (var prefix in new[] { "Button", "ToggleButton", "DropDownButton", "SplitButton" })
+        {
+            Set(prefix + "Background", bg); Set(prefix + "BackgroundPointerOver", hover); Set(prefix + "BackgroundPressed", p);
+            Set(prefix + "Foreground", fg); Set(prefix + "ForegroundPointerOver", fg); Set(prefix + "ForegroundPressed", fg);
+            Set(prefix + "BorderBrush", border ?? bg); Set(prefix + "BorderBrushPointerOver", border ?? hover); Set(prefix + "BorderBrushPressed", border ?? p);
+            // Désactivé (0.1.8) : même fond que l'état normal (sinon WinUI dessine un carré gris, ex. flèches ← → en thème clair).
+            Set(prefix + "BackgroundDisabled", bg); Set(prefix + "BorderBrushDisabled", border ?? bg); Set(prefix + "ForegroundDisabled", Theme.Disabled);
+        }
+        b.Background = bg; b.Foreground = fg; b.BorderBrush = border ?? bg;
+        return b;
+    }
+
+    /// <summary>
+    /// Survol teinté de la couleur d'accent (0.3.1), le même bleu atténué que le survol de la liste, pour les lignes et
+    /// les cartes (coffres, catégories). Un seul passage par <see cref="Paint"/>, appelé une fois à la création : remplacer
+    /// ensuite une entrée de ces ressources faisait planter WinUI (0x800F0902, « Déplacer »). Contour fixe facultatif.
+    /// </summary>
+    public static T AccentHover<T>(T b, Brush? rest = null, Brush? restBorder = null) where T : Control
+    {
+        var hover = Theme.HighContrast ? (Brush)Theme.Hover : Theme.Soft(Theme.AccentFill, Theme.Dark ? (byte)0x3D : (byte)0x2E);
+        return Paint(b, rest ?? Theme.Transparent, hover, Theme.Ink, restBorder);
+    }
+
+    /// <summary>
+    /// Couleurs des boutons d'accent pleins (0.3.1) : la couleur d'accent telle quelle (#0570EB par défaut), en clair comme
+    /// en sombre, texte blanc ; un peu plus claire au survol, plus foncée à l'appui. Posées sur le bouton, une fenêtre de
+    /// dialogue ou la racine de la fenêtre : tous les boutons d'accent en dessous les prennent. Sans cela, Windows
+    /// éclaircit l'accent en thème sombre (bleu clair, différent de la sélection de la liste).
+    /// </summary>
+    public static void AccentResources(FrameworkElement fe)
+    {
+        if (Theme.HighContrast) return;
+        var a = Theme.AccentBase;
+        var fill = new SolidColorBrush(a);
+        var hover = new SolidColorBrush(Theme.Mix(a, Microsoft.UI.Colors.White, 0.10));
+        var press = new SolidColorBrush(Theme.Mix(a, Microsoft.UI.Colors.Black, 0.12));
+        var ink = new SolidColorBrush(Microsoft.UI.Colors.White);
+        var inkPressed = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
+        var r = fe.Resources;
+        // Entrée déjà présente (couleur changée dans Apparence) : retirée puis remise, jamais remplacée sur place.
+        void Set(string key, Brush value) { if (r.ContainsKey(key)) r.Remove(key); r[key] = value; }
+        Set("AccentButtonBackground", fill); Set("AccentButtonBackgroundPointerOver", hover); Set("AccentButtonBackgroundPressed", press);
+        Set("AccentButtonBorderBrush", fill); Set("AccentButtonBorderBrushPointerOver", hover); Set("AccentButtonBorderBrushPressed", press);
+        Set("AccentButtonForeground", ink); Set("AccentButtonForegroundPointerOver", ink); Set("AccentButtonForegroundPressed", inkPressed);
+    }
+
+    private static object Label(string label, string? glyph, double iconSize = 14)
+        => glyph == null ? new TextBlock { Text = label } : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { Icon(glyph, iconSize), new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } } };
+
+    /// <summary>
+    /// Bouton standard de Windows 11 (0.1.6) : bouton Fluent clair à fin relief, ou bouton d'accent plein si
+    /// <paramref name="accent"/> (style AccentButtonStyle de WinUI, avec la couleur d'accent d'asukey).
+    /// </summary>
+    public static Button Button(string label, Action click, bool accent = false, string? glyph = null, bool danger = false)
+    {
+        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(12, 5, 12, 6), CornerRadius = Theme.RadiusControl };
+        if (accent) { b.Style = Style("AccentButtonStyle"); AccentResources(b); }
+        else if (danger)
+            foreach (var k in new[] { "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed" }) b.Resources[k] = Theme.Bad;
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    /// <summary>Bouton discret (sans cadre), pour les barres d'outils.</summary>
+    public static Button Subtle(string label, Action click, string? glyph = null)
+    {
+        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    /// <summary>Bouton icône seul (30 × 30), avec nom accessible et infobulle.</summary>
+    public static Button IconButton(string glyph, string name, Action click, Brush? color = null)
+    {
+        var b = new Button { Content = Icon(glyph, 15), Width = 32, Height = 32, Padding = new Thickness(0), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0) };
+        Paint(b, Theme.Transparent, Theme.Hover, color ?? Theme.Muted);
+        AutomationProperties.SetName(b, name);
+        ToolTipService.SetToolTip(b, name);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    public static StackPanel V(double spacing, params UIElement[] children)
+    {
+        var s = new StackPanel { Spacing = spacing };
+        foreach (var c in children) s.Children.Add(c);
+        return s;
+    }
+
+    public static StackPanel H(double spacing, params UIElement[] children)
+    {
+        var s = new StackPanel { Orientation = Orientation.Horizontal, Spacing = spacing };
+        foreach (var c in children) { if (c is FrameworkElement fe && fe.VerticalAlignment == VerticalAlignment.Stretch) fe.VerticalAlignment = VerticalAlignment.Center; s.Children.Add(c); }
+        return s;
+    }
+
+    /// <summary>Carte Fluent : blanc translucide sur la couche Mica, contour fin, coins de 8 px.</summary>
+    public static Border Card(UIElement child, double padding = 16) => new()
+    {
+        Child = child, Padding = new Thickness(padding), CornerRadius = Theme.RadiusCard,
+        Background = Theme.CardBg, BorderBrush = Theme.Glass ? Theme.LayerStroke : Theme.Line2, BorderThickness = new Thickness(1),
+    };
+
+    /// <summary>Ligne de réglage : libellé + description à gauche, contrôle à droite.</summary>
+    /// <summary>
+    /// Carte de réglage de Windows 11 (0.1.9, comme SettingsCard de l'application Paramètres) : icône facultative,
+    /// titre, description en texte secondaire, contrôle à droite ; chaque réglage est sa propre carte, espacée de 4 px.
+    /// <paramref name="card"/> faux : simple ligne, pour une carte qui en contient déjà d'autres.
+    /// </summary>
+    public static Grid SettingRow(string title, string? description, FrameworkElement control, string? glyph = null, bool card = true)
+    {
+        var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(16, 12, 16, 12), MinHeight = 64 };
+        if (card)
+        {
+            g.Background = Theme.CardBg; g.BorderBrush = Theme.Glass ? Theme.LayerStroke : Theme.Line2;
+            g.BorderThickness = new Thickness(1); g.CornerRadius = Theme.RadiusControl;
+        }
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (glyph != null)
+        {
+            var icon = Icon(glyph, 20, Theme.Ink2); icon.VerticalAlignment = VerticalAlignment.Center; icon.Margin = new Thickness(2, 0, 4, 0);
+            g.Children.Add(icon);
+        }
+        var left = V(0, Text(title, Theme.Body));
+        if (!string.IsNullOrEmpty(description)) left.Children.Add(Text(description, Theme.Caption, muted: true));
+        left.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(left, 1); g.Children.Add(left);
+        control.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(control, title);
+        Grid.SetColumn(control, 2); g.Children.Add(control);
+        // Carte étroite (0.4.1) : le contrôle passe sous le texte au lieu de l'écraser (sauf les interrupteurs, petits).
+        if (control is not ToggleSwitch)
+        {
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var alignment = control.HorizontalAlignment;
+            var margin = control.Margin;
+            var stacked = false;
+            g.SizeChanged += (_, e) =>
+            {
+                var narrow = e.NewSize.Width < 460;
+                if (narrow == stacked) return;
+                stacked = narrow;
+                Grid.SetRow(control, narrow ? 1 : 0); Grid.SetColumn(control, narrow ? 1 : 2);
+                control.HorizontalAlignment = narrow ? HorizontalAlignment.Left : alignment;
+                control.Margin = narrow ? new Thickness(0, 10, 0, 0) : margin;
+            };
+        }
+        return g;
+    }
+
+    /// <summary>Groupe de cartes de réglages, espacées de 4 px (0.1.9).</summary>
+    public static Border Group(params Grid[] rows)
+    {
+        var s = new StackPanel { Spacing = 4 };
+        foreach (var r in rows) s.Children.Add(r);
+        return new Border { Child = s };
+    }
+
+    public static ToggleSwitch Toggle(bool value, Action<bool> changed)
+    {
+        var t = new ToggleSwitch { IsOn = value, OnContent = "", OffContent = "", MinWidth = 0 };
+        t.Toggled += (_, _) => changed(t.IsOn);
+        return t;
+    }
+
+    public static ComboBox Combo<TValue>(IEnumerable<(TValue Value, string Label)> options, TValue current, Action<TValue> changed)
+    {
+        var c = new ComboBox { MinWidth = 180 };
+        var list = options.ToList();
+        foreach (var (_, label) in list) c.Items.Add(label);
+        c.SelectedIndex = Math.Max(0, list.FindIndex(o => EqualityComparer<TValue>.Default.Equals(o.Value, current)));
+        c.SelectionChanged += (_, _) => { if (c.SelectedIndex >= 0) changed(list[c.SelectedIndex].Value); };
+        return c;
+    }
+
+    /// <summary>
+    /// Tuile d'un élément : pour un identifiant, deux lettres sur fond pastel (« me », « Ed ») ou la couleur
+    /// de marque d'un service connu ; pour les autres catégories, l'icône de la catégorie sur sa couleur.
+    /// </summary>
+    public static Border Tile(string category, string title, double size = 34)
+    {
+        var t = title.Trim();
+        if (category is "login" or "password" && t.Length > 0)
+        {
+            // Monogramme (0.2.0) : deux lettres foncées sur un fond pastel de la couleur propre au nom, plus lisible et plus
+            // doux que l'initiale blanche sur couleur vive ; toujours la même couleur pour un même site.
+            var name = t.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? t[4..] : t;
+            var letters = new string(name.Where(char.IsLetterOrDigit).Take(2).ToArray());
+            if (letters.Length == 0) letters = name[..1];
+            var text = char.ToUpper(letters[0], Culture) + letters[1..];
+            var hue = Theme.FromText(name.ToLowerInvariant());
+            static byte Mix(byte a, byte b, double t) => (byte)Math.Round(a + (b - a) * t);
+            var bg = Theme.HighContrast ? hue : Windows.UI.Color.FromArgb(0xFF, Mix(hue.R, 0xFF, 0.72), Mix(hue.G, 0xFF, 0.72), Mix(hue.B, 0xFF, 0.72));
+            var fg = Theme.HighContrast ? Microsoft.UI.Colors.White : Windows.UI.Color.FromArgb(0xFF, Mix(hue.R, 0, 0.5), Mix(hue.G, 0, 0.5), Mix(hue.B, 0, 0.5));
+            return new Border
+            {
+                Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new SolidColorBrush(bg),
+                Child = new TextBlock { Text = text, FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = size * (text.Length > 1 ? 0.38 : 0.44), Foreground = new SolidColorBrush(fg), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            };
+        }
+        var icon = Icon(CategoryGlyph(category), size * 0.5, Theme.White);
+        icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
+        return new Border { Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new SolidColorBrush(Theme.CategoryColor(category)), Child = icon };
+    }
+
+    /// <summary>
+    /// Avatar en carré arrondi (même forme que les tuiles des éléments, 0.1.4) : photo du profil recadrée,
+    /// ou initiales blanches sur une couleur propre au nom (lisible sur fond clair comme sombre).
+    /// </summary>
+    public static FrameworkElement Avatar(string name, string? photoDataUrl, double size)
+    {
+        if (photoDataUrl != null)
+        {
+            try
+            {
+                var bytes = Convert.FromBase64String(photoDataUrl[(photoDataUrl.IndexOf(',', StringComparison.Ordinal) + 1)..]);
+                var bmp = new BitmapImage { DecodePixelWidth = (int)Math.Ceiling(size * 2) };
+                bmp.SetSource(new MemoryStream(bytes).AsRandomAccessStream()); // le flux reste ouvert : décodage différé
+                var pic = new Border { Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new ImageBrush { ImageSource = bmp, Stretch = Stretch.UniformToFill } };
+                if (name.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pic, name);
+                return pic;
+            }
+            catch (FormatException) { }
+        }
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var initials = (parts.Length switch { 0 => "?", 1 => parts[0][..1], _ => parts[0][..1] + parts[^1][..1] }).ToUpper(Culture);
+        var tile = new Border
+        {
+            Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new SolidColorBrush(Theme.FromText(name.ToLowerInvariant())),
+            Child = new TextBlock { Text = initials, FontSize = size * 0.4, FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tile, name);
+        return tile;
+    }
+
+    /// <summary>Pastille (« chip ») : tag, état, sévérité.</summary>
+    public static Border Chip(string text, Brush? fg = null, Brush? bg = null, string? glyph = null)
+    {
+        var content = glyph == null ? (UIElement)Text(text, 12, bold: true) : H(5, Icon(glyph, 12, fg ?? Theme.Ink2), Text(text, 12, bold: true));
+        if (content is TextBlock tb) tb.Foreground = fg ?? Theme.Ink2;
+        if (content is StackPanel sp && sp.Children[1] is TextBlock t2) t2.Foreground = fg ?? Theme.Ink2;
+        return new Border { Child = content, CornerRadius = Theme.Pill(22), Padding = new Thickness(9, 2, 9, 3), Background = bg ?? Theme.Surface2, VerticalAlignment = VerticalAlignment.Center };
+    }
+
+    /// <summary>
+    /// Bandeau d'information (0.3.0 : InfoBar de WinUI, comme dans Paramètres) : kind = info, good, warn ou bad.
+    /// Un bouton passé en <paramref name="action"/> se place à droite du message ; tout autre contenu (plusieurs boutons)
+    /// se place dessous.
+    /// </summary>
+    public static InfoBar Banner(string text, string kind, UIElement? action = null)
+    {
+        var bar = new InfoBar
+        {
+            IsOpen = true, IsClosable = false, Message = text, CornerRadius = Theme.RadiusControl,
+            Severity = kind switch { "bad" => InfoBarSeverity.Error, "warn" => InfoBarSeverity.Warning, "good" => InfoBarSeverity.Success, _ => InfoBarSeverity.Informational },
+        };
+        if (action is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase button) bar.ActionButton = button;
+        else if (action != null) bar.Content = action;
+        return bar;
+    }
+
+    public static string CategoryLabel(string c) => c switch
+    {
+        "login" => T("Identifiant"), "password" => T("Mot de passe"), "card" => T("Carte bancaire"), "note" => T("Note sécurisée"),
+        "identity" => T("Identité"), "wifi" => T("Wi-Fi"), "bank" => T("Compte bancaire"), "apikey" => T("Clé d'API"),
+        "sshkey" => T("Clé SSH"), "document" => T("Document"), "environment" => T("Environnement"), _ => c,
+    };
+
+    public static string CategoryGlyph(string c) => c switch
+    {
+        "login" => "", "password" => "", "card" => "", "note" => "", "identity" => "",
+        "wifi" => "", "bank" => "", "apikey" => "", "sshkey" => "", "environment" => "\uE756", "document" => "", _ => "",
+    };
+
+    /* ---------- Sélecteurs de fichiers (WinUI 3 : il faut lier la fenêtre) ---------- */
+    public static async Task<string?> PickOpenAsync(params string[] extensions)
+    {
+        var p = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        foreach (var e in extensions.Length == 0 ? new[] { "*" } : extensions) p.FileTypeFilter.Add(e);
+        WinRT.Interop.InitializeWithWindow.Initialize(p, App.Window.Hwnd);
+        var f = await p.PickSingleFileAsync();
+        return f?.Path;
+    }
+
+    public static async Task<string?> PickSaveAsync(string suggestedName, string typeLabel, string extension)
+    {
+        var p = new FileSavePicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary, SuggestedFileName = suggestedName };
+        p.FileTypeChoices.Add(typeLabel, [extension]);
+        WinRT.Interop.InitializeWithWindow.Initialize(p, App.Window.Hwnd);
+        var f = await p.PickSaveFileAsync();
+        return f?.Path;
+    }
+
+    public static async Task<string?> PickFolderAsync()
+    {
+        var p = new FolderPicker { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        p.FileTypeFilter.Add("*");
+        WinRT.Interop.InitializeWithWindow.Initialize(p, App.Window.Hwnd);
+        var f = await p.PickSingleFolderAsync();
+        return f?.Path;
+    }
+
+    public static string Date(long unixMs) => unixMs <= 0 ? "—" : DateTimeOffset.FromUnixTimeMilliseconds(unixMs).ToLocalTime().ToString("d MMM yyyy, HH:mm", Culture);
+}

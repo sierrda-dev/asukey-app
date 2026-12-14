@@ -1,0 +1,230 @@
+import AuthenticationServices
+import CoffreKit
+import SwiftUI
+import UIKit
+
+/// Extension de remplissage automatique : iOS l'ouvre au-dessus de Safari ou d'une app quand on touche « Mots de
+/// passe » au-dessus du clavier, ou une suggestion asukey. Elle ouvre le coffre en lecture seule (Face ID ou mot
+/// de passe maître) et renvoie l'identifiant choisi. Elle n'écrit jamais dans le coffre.
+final class CredentialProviderViewController: ASCredentialProviderViewController {
+    private let model = AutoFillModel()
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        CoordinatedIO.install()
+        model.complete = { [weak self] user, password in
+            self?.extensionContext.completeRequest(withSelectedCredential: ASPasswordCredential(user: user, password: password), completionHandler: nil)
+        }
+        model.cancel = { [weak self] in
+            self?.extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userCanceled.rawValue))
+        }
+        let host = UIHostingController(rootView: AutoFillView().environmentObject(model).tint(Theme.accent))
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        host.view.backgroundColor = .clear
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+        host.didMove(toParent: self)
+    }
+
+    /// Liste des identifiants pour le site ou l'app en cours.
+    override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        model.hosts = serviceIdentifiers.map { id in
+            let raw = id.identifier
+            if id.type == .URL { return Sentinel.host(of: raw) }
+            return Sentinel.host(of: raw).isEmpty ? raw.lowercased() : Sentinel.host(of: raw)
+        }.filter { !$0.isEmpty }
+        model.start()
+    }
+
+    /// Suggestion choisie au-dessus du clavier : Face ID est toujours demandé, donc jamais sans interface.
+    override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
+        extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userInteractionRequired.rawValue))
+    }
+
+    override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
+        model.wantedId = credentialRequest.credentialIdentity.recordIdentifier
+        model.start()
+    }
+
+    override func prepareInterfaceForExtensionConfiguration() {
+        extensionContext.completeExtensionConfigurationRequest()
+    }
+}
+
+/// État de l'extension : verrouillée, ouverte ; éléments correspondant au site.
+@MainActor
+final class AutoFillModel: ObservableObject {
+    @Published var unlocked = false
+    @Published var items: [Item] = []
+    @Published var error: String?
+    @Published var busy = false
+    var hosts: [String] = []
+    var wantedId: String?
+    var complete: (String, String) -> Void = { _, _ in }
+    var cancel: () -> Void = {}
+    private var url: URL?
+    private var started = false
+
+    var canUseBiometry: Bool { Keychain.biometryAvailable && Keychain.hasDataKey }
+    var hasVault: Bool { VaultLocation.isSet }
+
+    func start() {
+        guard !started else { return }
+        started = true
+        url = VaultLocation.resolve()
+        if canUseBiometry { Task { await unlockWithBiometry() } }
+    }
+
+    /// Fichier d'origine si joignable, sinon la copie chiffrée laissée par l'app.
+    private func candidates() -> [URL] { [url, AppGroup.cachedVault].compactMap { $0 } }
+
+    func unlockWithBiometry() async {
+        guard let key = await Keychain.dataKey(reason: "Remplir avec asukey") else { return }
+        for u in candidates() {
+            if let v = try? Vault.open(url: u, dataKey: key, allowOlder: true) { opened(v); return }
+        }
+        error = "Coffre introuvable : ouvre l'app asukey une fois pour le préparer."
+    }
+
+    func unlock(password: String) async {
+        busy = true
+        defer { busy = false }
+        var last: Error?
+        for u in candidates() {
+            let sk = Vault.secretKeyId(of: u).flatMap { Keychain.secretKey(id: $0) }
+            do { opened(try await Vault.open(url: u, password: password, secretKey: sk, allowOlder: true)); return }
+            catch let e as VaultError where e.code == "PASSWORD" { error = e.readable; return }
+            catch { last = error }
+        }
+        error = last?.readable ?? "Coffre introuvable : ouvre l'app asukey une fois pour le préparer."
+    }
+
+    private func opened(_ v: Vault) {
+        items = v.items.filter { $0.isActive && !$0.field("password").isEmpty }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        unlocked = true
+        error = nil
+        if let id = wantedId, let it = items.first(where: { $0.id == id }) { fill(it) }
+    }
+
+    func matches(_ item: Item) -> Bool {
+        let h = item.host
+        guard !h.isEmpty else { return false }
+        return hosts.contains { $0 == h || $0.hasSuffix("." + h) || h.hasSuffix("." + $0) }
+    }
+
+    func user(_ item: Item) -> String { item.field("username").isEmpty ? item.field("email") : item.field("username") }
+
+    func fill(_ item: Item) { complete(user(item), item.field("password")) }
+}
+
+/// Interface de l'extension : déverrouillage en verre, puis identifiants du site en premier.
+struct AutoFillView: View {
+    @EnvironmentObject var model: AutoFillModel
+    @State private var password = ""
+    @State private var query = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if !model.hasVault {
+                    ContentUnavailableView("Aucun coffre", systemImage: "lock.rectangle.stack",
+                                           description: Text("Ouvre l'app asukey et choisis ton coffre, puis reviens ici."))
+                } else if model.unlocked {
+                    list
+                } else {
+                    lock
+                }
+            }
+            .background(AmbientBackground())
+            .navigationTitle("asukey")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { model.cancel() } }
+            }
+        }
+    }
+
+    private var lock: some View {
+        VStack(spacing: 18) {
+            Spacer()
+            LogoMark(size: 96)
+            Text("asukey est verrouillé").font(.title3.weight(.semibold))
+            if let h = model.hosts.first { Text("Remplir pour \(h)").foregroundStyle(.secondary) }
+            GlassEffectContainer(spacing: 12) {
+                VStack(spacing: 12) {
+                    if model.canUseBiometry {
+                        Button { Task { await model.unlockWithBiometry() } } label: {
+                            Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
+                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                        }
+                        .buttonStyle(.glassProminent).controlSize(.large)
+                    }
+                    HStack(spacing: 0) {
+                        SecureField("Mot de passe maître", text: $password)
+                            .focused($focused)
+                            .submitLabel(.go)
+                            .onSubmit { Task { await model.unlock(password: password); password = "" } }
+                            .padding(.leading, 20)
+                        Button { Task { await model.unlock(password: password); password = "" } } label: {
+                            Group { if model.busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.bold)) } }
+                                .frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.glassProminent).buttonBorderShape(.circle)
+                        .disabled(model.busy || password.isEmpty)
+                        .padding(5)
+                    }
+                    .frame(height: 56)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                }
+            }
+            if let e = model.error { Text(e).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center) }
+            Spacer()
+            Spacer()
+        }
+        .padding(.horizontal, 22)
+        .onAppear { if !model.canUseBiometry { focused = true } }
+    }
+
+    private var list: some View {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let filtered = q.isEmpty ? model.items : model.items.filter {
+            [$0.title, model.user($0), $0.host].contains { $0.localizedCaseInsensitiveContains(q) }
+        }
+        let suggested = filtered.filter { model.matches($0) }
+        let others = filtered.filter { !model.matches($0) }
+        return List {
+            if !suggested.isEmpty {
+                Section(model.hosts.first.map { "Pour \($0)" } ?? "Suggestions") {
+                    ForEach(suggested) { row($0) }
+                }
+            }
+            Section(suggested.isEmpty ? "Identifiants" : "Autres identifiants") {
+                ForEach(others) { row($0) }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher")
+    }
+
+    private func row(_ item: Item) -> some View {
+        Button { model.fill(item) } label: {
+            HStack(spacing: 12) {
+                ItemIcon(item: item, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                    Text(model.user(item).isEmpty ? item.host : model.user(item)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Image(systemName: "arrow.up.forward.app").foregroundStyle(Theme.accent)
+            }
+        }
+    }
+}

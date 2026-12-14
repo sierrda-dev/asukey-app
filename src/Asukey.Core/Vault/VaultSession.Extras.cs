@@ -1,0 +1,152 @@
+﻿using System.Security.Cryptography;
+using System.Text;
+using Asukey.Core.Crypto;
+using Asukey.Core.Model;
+
+namespace Asukey.Core.Vault;
+
+/// <summary>Coffre ouvert : pièces jointes, journal d'audit, envois, profil, alertes, remplissage par défaut (0.1.8).</summary>
+public sealed partial class VaultSession
+{
+    /* ================= Pièces jointes chiffrées ================= */
+    public const long MaxAttachmentBytes = 50L * 1024 * 1024;
+
+    public string AttachmentDir(string vaultId)
+    {
+        var v = Data.Vaults.First(x => x.Id == vaultId);
+        return (v.Share?.Path ?? FilePath) + ".pj";
+    }
+
+    public AttachmentRef AddAttachment(string itemId, string name, ReadOnlySpan<byte> content, string mime = "application/octet-stream")
+    {
+        if (content.Length > MaxAttachmentBytes) throw new VaultException("TOO_BIG", "Pièce jointe limitée à 50 Mo");
+        var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
+        if (!CanEdit(it.VaultId)) throw new VaultException("READ_ONLY");
+        var att = new AttachmentRef { Id = Enc.Id(), Name = Trim(Path.GetFileName(name), 200), Size = content.Length, Mime = mime, Key = Enc.B64(Enc.Random(32)), Created = Clock.Now() };
+        var key = Enc.UnB64(att.Key);
+        var iv = Enc.Random(12); var ct = new byte[content.Length]; var tag = new byte[16];
+        using (var g = new AesGcm(key, 16)) g.Encrypt(iv, content, ct, tag, Encoding.UTF8.GetBytes(att.Id));
+        var dir = AttachmentDir(it.VaultId);
+        Directory.CreateDirectory(dir);
+        using (var fs = new FileStream(Path.Combine(dir, att.Id + ".bin"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.WriteThrough))
+        { fs.Write(iv); fs.Write(tag); fs.Write(ct); fs.Flush(true); }
+        CryptographicOperations.ZeroMemory(key);
+        it.Attachments ??= [];
+        it.Attachments.Add(att);
+        Upsert(it);
+        Log("attach", it, att.Name);
+        return att;
+    }
+
+    public byte[] ReadAttachment(string itemId, string attId)
+    {
+        var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
+        var att = it.Attachments?.FirstOrDefault(a => a.Id == attId) ?? throw new VaultException("NOT_FOUND");
+        var file = Path.Combine(AttachmentDir(it.VaultId), att.Id + ".bin");
+        if (!File.Exists(file)) throw new VaultException("MISSING", "Fichier de la pièce jointe introuvable");
+        var all = File.ReadAllBytes(file);
+        if (all.Length < 28) throw new VaultException("INVALID");
+        var pt = new byte[all.Length - 28];
+        try
+        {
+            using var g = new AesGcm(Enc.UnB64(att.Key), 16);
+            g.Decrypt(all.AsSpan(0, 12), all.AsSpan(28), all.AsSpan(12, 16), pt, Encoding.UTF8.GetBytes(att.Id));
+        }
+        catch (CryptographicException) { throw new VaultException("INVALID", "Pièce jointe altérée"); }
+        Log("attach_open", it, att.Name);
+        return pt;
+    }
+
+    public void RemoveAttachment(string itemId, string attId)
+    {
+        var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
+        var att = it.Attachments?.FirstOrDefault(a => a.Id == attId) ?? throw new VaultException("NOT_FOUND");
+        it.Attachments!.Remove(att);
+        Upsert(it);
+        DeleteAttachmentFile(it.VaultId, attId);
+    }
+
+    private void DeleteAttachmentFile(string vaultId, string attId)
+    {
+        var f = Path.Combine(AttachmentDir(vaultId), attId + ".bin");
+        try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
+    }
+
+    /* ================= Journal d'audit ================= */
+    public void Log(string action, VaultItem? item = null, string? detail = null)
+    {
+        Data.Audit.Add(new AuditEntry { T = Clock.Now(), A = action, Id = item?.Id, Title = item?.Title, D = detail, Dev = Device });
+        if (Data.Audit.Count > 5000) Data.Audit.RemoveRange(0, Data.Audit.Count - 5000);
+    }
+
+    /// <summary>Note une consultation ou une copie de secret (sans réécrire le fichier à chaque fois).</summary>
+    public void LogAccess(string action, VaultItem item, string? detail = null) => Log(action, item, detail);
+
+    /* ================= Envois sécurisés (0.0.7) ================= */
+    /// <summary>Historique des envois : qui a reçu quoi et jusqu'à quand (le contenu envoyé n'est pas conservé).</summary>
+    public IReadOnlyList<SendRecord> Sends => Data.Sends ?? [];
+
+    public SendRecord RecordSend(VaultItem item, IReadOnlyList<string> recipients, DateTimeOffset expires, string file)
+    {
+        var r = new SendRecord
+        {
+            Id = Enc.Id(), ItemId = item.Id, Title = item.Title, Recipients = recipients.Where(x => x.Length > 0).ToList(),
+            Created = Clock.Now(), Expires = expires.ToUnixTimeMilliseconds(), File = Path.GetFileName(file),
+        };
+        (Data.Sends ??= []).Add(r);
+        if (Data.Sends.Count > 500) Data.Sends.RemoveRange(0, Data.Sends.Count - 500);
+        Log("send", item, string.Join(", ", r.Recipients.DefaultIfEmpty(r.File)));
+        Save();
+        return r;
+    }
+
+    public void ForgetSends(string? itemId = null)
+    {
+        if (Data.Sends == null) return;
+        if (itemId == null) Data.Sends.Clear(); else Data.Sends.RemoveAll(x => x.ItemId == itemId);
+        Save();
+    }
+
+    /* ================= Profil ================= */
+    public void UpdateProfile(Profile p)
+    {
+        p.Photo = CleanPhoto(p.Photo);
+        p.FirstName = Trim(p.FirstName, 60); p.LastName = Trim(p.LastName, 60); p.Phone = Trim(p.Phone, 40); p.Email = Trim(p.Email, 120);
+        p.Created = Data.Profile?.Created ?? Clock.Now(); p.Updated = Clock.Now();
+        p.DefaultIdentity ??= Data.Profile?.DefaultIdentity; p.DefaultCard ??= Data.Profile?.DefaultCard;
+        Data.Profile = p;
+        if (p.FullName.Length > 0 && Data.Identity != null) Data.Identity.Name = Trim(p.FullName, 60);
+        Save();
+    }
+
+    /// <summary>Ignore (ou réactive) une alerte Watchtower pour un élément (0.1.0).</summary>
+    public void SetAlertIgnored(string itemId, string kind, bool ignored)
+    {
+        // Sans nouvelle version de l'élément : ce n'est pas une modification de son contenu.
+        Mutate(itemId, it =>
+        {
+            it.Ignore ??= [];
+            if (ignored && !it.Ignore.Contains(kind)) it.Ignore.Add(kind);
+            if (!ignored) it.Ignore.Remove(kind);
+            if (it.Ignore.Count == 0) it.Ignore = null;
+        }, ignored ? "alert_ignore" : "alert_restore", touch: Get(itemId) is { } x && IsShared(x.VaultId)); // la fusion des coffres partagés se fie à la date
+    }
+
+    /// <summary>Identité (ou carte) par défaut pour le remplissage ; null pour aucune.</summary>
+    public void SetDefaultFill(string category, string? itemId)
+    {
+        var p = Data.Profile ??= new Profile { Created = Clock.Now() };
+        if (itemId != null && Items.FirstOrDefault(i => i.Id == itemId)?.Category != category) throw new VaultException("NOT_FOUND", "Élément introuvable");
+        if (category == Categories.Card) p.DefaultCard = itemId; else p.DefaultIdentity = itemId;
+        p.Updated = Clock.Now();
+        Save();
+    }
+
+    /// <summary>Identité ou carte par défaut, si elle existe encore (sinon la favorite, sinon la plus récente).</summary>
+    public VaultItem? DefaultFill(string category)
+    {
+        var id = category == Categories.Card ? Data.Profile?.DefaultCard : Data.Profile?.DefaultIdentity;
+        var list = Items.Where(i => i.IsActive && i.Category == category).ToList();
+        return list.FirstOrDefault(i => i.Id == id) ?? list.OrderByDescending(i => i.Fav).ThenByDescending(i => i.Updated).FirstOrDefault();
+    }
+}

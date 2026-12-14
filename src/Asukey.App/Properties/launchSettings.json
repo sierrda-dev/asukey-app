@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "asukey (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "asukey (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}

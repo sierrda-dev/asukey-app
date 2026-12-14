@@ -1,0 +1,316 @@
+using Android.Content;
+using Android.OS;
+using Android.Text;
+using Android.Views;
+using Android.Widget;
+using Asukey.Core.Model;
+using Asukey.Core.Sync;
+using Asukey.Core.Tools;
+using Asukey.Droid.Security;
+using Google.Android.Material.MaterialSwitch;
+using static Asukey.Droid.L10n;
+
+namespace Asukey.Droid.UI;
+
+/// <summary>Réglages : profil, sécurité, remplissage, synchronisation, coffres, Sentinelle, générateur, apparence, données, à propos.</summary>
+sealed class SettingsPage
+{
+    readonly MainActivity a;
+    public View View { get; }
+    readonly LinearLayout col;
+
+    public SettingsPage(MainActivity a)
+    {
+        this.a = a;
+        col = Ui.V(a, 0);
+        Ui.Pad(col, 0, 16, 0, 40);
+        var scroll = new ScrollView(a);
+        scroll.AddView(col);
+        View = scroll;
+    }
+
+    MaterialSwitch Switch(bool on, Action<bool> changed)
+    {
+        var s = new MaterialSwitch(a) { Checked = on };
+        s.CheckedChange += (_, e) => changed(e.IsChecked);
+        return s;
+    }
+
+    View Toggle(Ui.Group g, string title, string? sub, int icon, bool on, Action<bool> changed)
+    {
+        var s = Switch(on, changed);
+        var row = Ui.Row(a, title, sub, icon, s, () => s.Toggle());
+        return g.Add(row);
+    }
+
+    void Section(string title, Ui.Group g)
+    {
+        col.AddView(Ui.SectionTitle(a, title));
+        col.AddView(g);
+    }
+
+    static string LockLabel(int s) => s switch
+    {
+        0 => T("Dès que tu quittes asukey"), 30 => T("Après 30 secondes"), 60 => T("Après 1 minute"), 300 => T("Après 5 minutes"),
+        600 => T("Après 10 minutes"), 3600 => T("Après 1 heure"), -1 => T("Jamais (déconseillé)"), _ => T("Après {0} s", s),
+    };
+
+    public void Refresh()
+    {
+        col.RemoveAllViews();
+        if (App.Session is not { } s) return;
+        var c = a;
+        col.AddView(Ui.Pad(Ui.Headline(c, T("Réglages")), 16, 0, 16, 8));
+
+        // Profil
+        var p = s.Data.Profile ?? new Profile();
+        var name = p.FullName.Length > 0 ? p.FullName : T("Ton profil");
+        var profile = new Ui.Group(c);
+        profile.Add(Ui.Row(c, name, p.Email.Length > 0 ? p.Email : T("Ajouter ton adresse e-mail"), leading: Ui.Initials(c, name, 48), trailing: Ui.Icon(c, Resource.Drawable.ms_edit, 20),
+            click: () => _ = EditProfileAsync()));
+        col.AddView(profile);
+
+        // Sécurité
+        var sec = new Ui.Group(c);
+        if (BiometricUnlock.IsAvailable(c))
+            Toggle(sec, T("Déverrouillage biométrique"), T("Empreinte ou visage, clé gardée dans la puce de sécurité"), Resource.Drawable.ms_fingerprint, App.Biometric.IsEnrolled, on =>
+            {
+                if (on) App.Biometric.Enroll(a, s.ExportKeyForWrapping(), ok => { if (ok) App.Biometric.Tag(s.SeenKey); Refresh(); });
+                else { App.Biometric.Disable(); Refresh(); }
+            });
+        var lockOptions = new[] { 0, 30, 60, 300, 600, 3600, -1 };
+        sec.Add(Ui.Row(c, T("Verrouillage automatique"), LockLabel(App.Prefs.LockAfterSeconds), Resource.Drawable.ms_timer, null, async () =>
+        {
+            var i = await Ui.ChoiceAsync(c, T("Verrouiller le coffre"), lockOptions.Select(LockLabel).ToList(), Array.IndexOf(lockOptions, App.Prefs.LockAfterSeconds));
+            if (i >= 0) { App.Prefs.LockAfterSeconds = lockOptions[i]; App.SavePrefs(); Refresh(); }
+        }));
+        var clipOptions = new[] { 15, 30, 60, 120, 0 };
+        string ClipLabel(int x) => x == 0 ? T("Jamais") : T("Après {0} secondes", x);
+        sec.Add(Ui.Row(c, T("Effacer le presse-papiers"), ClipLabel(App.Settings.ClipboardSeconds), Resource.Drawable.ms_content_paste_off, null, async () =>
+        {
+            var i = await Ui.ChoiceAsync(c, T("Effacer le presse-papiers"), clipOptions.Select(ClipLabel).ToList(), Array.IndexOf(clipOptions, App.Settings.ClipboardSeconds));
+            if (i >= 0) { App.Settings.ClipboardSeconds = clipOptions[i]; App.SaveSettings(); Refresh(); }
+        }));
+        Toggle(sec, T("Autoriser les captures d'écran"), T("Bloquées par défaut, aperçu masqué dans les apps récentes"), Resource.Drawable.ms_visibility, App.Prefs.AllowScreenshots, on =>
+        {
+            App.Prefs.AllowScreenshots = on; App.SavePrefs();
+            if (on) a.Window!.ClearFlags(WindowManagerFlags.Secure); else a.Window!.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
+        });
+        sec.Add(Ui.Row(c, T("Changer le mot de passe maître"), null, Resource.Drawable.ms_lock_reset, null, () => _ = Flows.ChangeMasterPasswordAsync(a)));
+        sec.Add(Ui.Row(c, T("Clé secrète"), s.HasSecretKey ? T("Activée : chaque nouvel appareil la demande une fois") : T("Désactivée"), Resource.Drawable.ms_encrypted, null, () => _ = Flows.ToggleSecretKeyAsync(a)));
+        sec.Add(Ui.Row(c, T("Kit d'urgence"), s.HasRecovery ? T("Nouveau code de récupération et PDF à imprimer") : T("Aucun code de récupération : crée-le maintenant"), Resource.Drawable.ms_emergency, null, () => _ = Flows.NewRecoveryCodeAsync(a)));
+        Section(T("Sécurité"), sec);
+
+        // Remplissage automatique et clés d'accès
+        var fill = new Ui.Group(c);
+        var active = Flows.IsAutofillService(c);
+        fill.Add(Ui.Row(c, T("Remplissage automatique"), active ? T("asukey remplit les identifiants dans les apps et Chrome") : T("Choisis asukey comme service de remplissage"),
+            Resource.Drawable.ms_keyboard, Ui.Icon(c, active ? Resource.Drawable.ms_check_circle : Resource.Drawable.ms_open_in_new, 22, active ? Ui.Good(c) : null), () => Flows.OpenAutofillSettings(a)));
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake)
+            fill.Add(Ui.Row(c, T("Clés d'accès et mots de passe"), T("asukey comme fournisseur dans « Mots de passe, clés d'accès et comptes »"), Resource.Drawable.ms_passkey,
+                Ui.Icon(c, Resource.Drawable.ms_open_in_new, 22), () => Flows.OpenCredentialSettings(a)));
+        Toggle(fill, T("Suggestions dans le clavier"), T("Les identifiants s'affichent au-dessus du clavier"), Resource.Drawable.ms_keyboard, App.Prefs.InlineSuggestions, on => { App.Prefs.InlineSuggestions = on; App.SavePrefs(); });
+        Toggle(fill, T("Proposer d'enregistrer"), T("Après une connexion avec un nouvel identifiant"), Resource.Drawable.ms_add_circle, App.Settings.AutofillSavePrompt, on => { App.Settings.AutofillSavePrompt = on; App.SaveSettings(); });
+        if (App.Settings.AutofillNeverSave.Count > 0)
+            fill.Add(Ui.Row(c, T("Sites jamais enregistrés"), string.Join(", ", App.Settings.AutofillNeverSave.Take(3)) + (App.Settings.AutofillNeverSave.Count > 3 ? "…" : ""), Resource.Drawable.ms_block, null, async () =>
+            {
+                var i = await Ui.ChoiceAsync(c, T("Retirer de la liste"), App.Settings.AutofillNeverSave.ToList());
+                if (i >= 0) { App.Settings.AutofillNeverSave.RemoveAt(i); App.SaveSettings(); Refresh(); }
+            }));
+        Section(T("Remplissage"), fill);
+
+        // Synchronisation
+        var sync = new Ui.Group(c);
+        if (App.Settings.Cloud is { } link)
+        {
+            sync.Add(Ui.Row(c, $"{CloudApps.Name(link.Provider)} · {link.Account}",
+                link.LastError is { Length: > 0 } err ? err : T("Dernière synchro {0} · {1}", Ago(link.LastSync), link.FolderPath + "/" + link.FileName),
+                Resource.Drawable.ms_cloud_sync, Ui.Icon(c, Resource.Drawable.ms_sync, 22), async () =>
+                {
+                    var msg = await App.Cloud.SyncNowAsync();
+                    Ui.Snack(View, msg ?? T("Coffre synchronisé"));
+                    Refresh();
+                }));
+            sync.Add(Ui.Row(c, T("Se déconnecter"), T("Le coffre reste sur ce téléphone"), Resource.Drawable.ms_link_off, null, async () =>
+            {
+                if (await Ui.ConfirmAsync(c, T("Arrêter la synchronisation ?"), T("Ce téléphone ne recevra plus les modifications de tes autres appareils."), T("Arrêter"), destructive: true))
+                { App.Cloud.Disconnect(); Refresh(); }
+            }));
+        }
+        else
+            foreach (var pr in CloudApps.Direct)
+            {
+                var provider = pr;
+                sync.Add(Ui.Row(c, T("Synchroniser avec {0}", CloudApps.Name(pr)), OnboardingActivity.ProviderHint(pr), OnboardingActivity.ProviderIcon(pr), null,
+                    () => _ = Flows.ConnectCloudAsync(a, provider, linkCurrent: true, done: Refresh)));
+            }
+        Section(T("Synchronisation"), sync);
+
+        // Coffres
+        var vaults = new Ui.Group(c);
+        foreach (var v in s.Vaults)
+        {
+            var vv = v;
+            var count = s.Items.Count(i => i.IsActive && i.VaultId == v.Id);
+            var tint = Ui.ParseColor(v.Color, Ui.Primary(c));
+            vaults.Add(Ui.Row(c, v.Name, v.Shared ? T("Partagé · {0} éléments", count) : T("{0} éléments", count), Ui.VaultIcon(v.IconKey), null, async () =>
+            {
+                if (v.Shared) { await Ui.InfoAsync(c, v.Name, T("Les coffres partagés se gèrent depuis asukey pour Windows.")); return; }
+                var i = await Ui.ChoiceAsync(c, vv.Name, [T("Afficher ses éléments"), T("Renommer et couleur"), T("Supprimer")]);
+                if (i == 0) a.ShowList("vault:" + vv.Id, vv.Name);
+                else if (i == 1) await Flows.EditVaultAsync(a, vv.Id);
+                else if (i == 2) await Flows.DeleteVaultAsync(a, vv.Id);
+            }, tint));
+        }
+        vaults.Add(Ui.Row(c, T("Nouveau coffre"), null, Resource.Drawable.ms_add, null, () => _ = Flows.EditVaultAsync(a, null)));
+        Section(T("Coffres"), vaults);
+
+        // Sentinelle
+        var watch = new Ui.Group(c);
+        Toggle(watch, T("Vérifier les fuites de données"), T("Have I Been Pwned, par k-anonymat : ton mot de passe ne quitte jamais le téléphone"), Resource.Drawable.ms_shield_lock, App.Settings.BreachCheck,
+            on => { App.Settings.BreachCheck = on; App.SaveSettings(); if (!on) { App.Breaches = null; App.InvalidateReport(); } });
+        Toggle(watch, T("Sites qui acceptent les clés d'accès"), T("Liste publique passkeys.2fa.directory, téléchargée chaque semaine"), Resource.Drawable.ms_passkey, App.Settings.PasskeyDirectory,
+            on => { App.Settings.PasskeyDirectory = on; App.SaveSettings(); if (!on) PasskeyDirectory.Load("{}"); App.InvalidateReport(); });
+        Toggle(watch, T("Échéances en notification"), T("Cartes et documents qui expirent dans les 30 jours"), Resource.Drawable.ms_notifications, App.Settings.ExpiryNotifications,
+            on => { App.Settings.ExpiryNotifications = on; App.SaveSettings(); });
+        Section(T("Sentinelle"), watch);
+
+        // Générateur : alias e-mail
+        var gen = new Ui.Group(c);
+        gen.Add(Ui.Row(c, T("Service d'alias e-mail"), App.Settings.AliasService.Length > 0 ? EmailAliases.Label(App.Settings.AliasService) : T("Aucun"), Resource.Drawable.ms_alternate_email, null, () => _ = AliasServiceAsync()));
+        gen.Add(Ui.Row(c, T("Adresse de base des alias « +site »"), App.Settings.AliasEmail.Length > 0 ? App.Settings.AliasEmail : T("Non définie"), Resource.Drawable.ms_mail, null, async () =>
+        {
+            var v = await Ui.PromptAsync(c, T("Adresse de base"), T("prenom@exemple.fr"), App.Settings.AliasEmail, input: InputTypes.ClassText | InputTypes.TextVariationEmailAddress,
+                message: T("Les alias « prenom+site@exemple.fr » arrivent dans ta boîte habituelle."));
+            if (v != null) { App.Settings.AliasEmail = v.Trim(); App.SaveSettings(); Refresh(); }
+        }));
+        Section(T("Générateur"), gen);
+
+        // Apparence
+        var look = new Ui.Group(c);
+        string ThemeLabel(string t) => t switch { "light" => T("Clair"), "dark" => T("Sombre"), _ => T("Selon le système") };
+        look.Add(Ui.Row(c, T("Thème"), ThemeLabel(App.Settings.Theme), Resource.Drawable.ms_dark_mode, null, async () =>
+        {
+            var opts = new[] { "system", "light", "dark" };
+            var i = await Ui.ChoiceAsync(c, T("Thème"), opts.Select(ThemeLabel).ToList(), Array.IndexOf(opts, App.Settings.Theme));
+            if (i < 0) return;
+            App.Settings.Theme = opts[i]; App.SaveSettings();
+            ((MainApplication)a.Application!).ApplyTheme();
+        }));
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.S)
+            look.Add(Ui.Row(c, T("Couleurs"), App.Prefs.Colors == "wallpaper" ? T("Couleurs du fond d'écran (Material You)") : T("Bleu asukey"), Resource.Drawable.ms_palette, null, async () =>
+            {
+                var i = await Ui.ChoiceAsync(c, T("Couleurs"), [T("Bleu asukey"), T("Couleurs du fond d'écran (Material You)")], App.Prefs.Colors == "wallpaper" ? 1 : 0);
+                if (i < 0) return;
+                App.Prefs.Colors = i == 1 ? "wallpaper" : "asukey"; App.SavePrefs();
+                ((MainApplication)a.Application!).ApplyTheme();
+                a.Recreate();
+            }));
+        Toggle(look, T("Logos des sites"), T("Téléchargés depuis chaque site, sans service tiers"), Resource.Drawable.ms_language, App.Settings.SiteLogos,
+            on => { App.Settings.SiteLogos = on; App.SaveSettings(); if (!on) SiteLogos.Clear(); App.RaiseChanged(); });
+        look.Add(Ui.Row(c, T("Langue"), App.Settings.Language switch { "fr" => "Français", "en" => "English", _ => T("Selon le système") }, Resource.Drawable.ms_translate, null, async () =>
+        {
+            var opts = new[] { "", "fr", "en" };
+            var i = await Ui.ChoiceAsync(c, T("Langue"), [T("Selon le système"), "Français", "English"], Array.IndexOf(opts, App.Settings.Language));
+            if (i < 0) return;
+            App.Settings.Language = opts[i]; App.SaveSettings();
+            L10n.Apply(App.Settings.Language);
+            a.Recreate();
+        }));
+        Section(T("Apparence"), look);
+
+        // Données
+        var data = new Ui.Group(c);
+        data.Add(Ui.Row(c, T("Importer"), T("1Password, Bitwarden, KeePass, Proton Pass, navigateurs…"), Resource.Drawable.ms_upload_file, null, () => _ = Flows.ImportAsync(a)));
+        data.Add(Ui.Row(c, T("Exporter"), T("asukey chiffré, KeePass, CXF, CSV"), Resource.Drawable.ms_download, null, () => _ = Flows.ExportAsync(a)));
+        data.Add(Ui.Row(c, T("Archive"), null, Resource.Drawable.ms_inventory_2, null, () => a.ShowList("archive", T("Archive"))));
+        data.Add(Ui.Row(c, T("Corbeille"), null, Resource.Drawable.ms_delete, null, () => a.ShowList("trash", T("Corbeille"))));
+        Section(T("Données"), data);
+
+        // Compte
+        var acc = new Ui.Group(c);
+        acc.Add(Ui.Row(c, T("Verrouiller maintenant"), null, Resource.Drawable.ms_lock, null, App.Lock));
+        acc.Add(Ui.Row(c, T("Oublier ce coffre sur ce téléphone"), T("Efface la copie locale ; ton coffre reste sur tes autres appareils et dans ton cloud"), Resource.Drawable.ms_logout, null, () => _ = ForgetAsync(), Ui.Error(c)));
+        Section(T("Compte"), acc);
+
+        // À propos
+        var about = new Ui.Group(c);
+        about.Add(Ui.Row(c, T("asukey pour Android"), T("Version {0}", App.Version), Resource.Drawable.ms_info, null, () => Flows.OpenUrl(c, "https://asukey.com")));
+        about.Add(Ui.Row(c, T("Licences"), T("Material Symbols, listes publiques et bibliothèques utilisées"), Resource.Drawable.ms_description, null, () => _ = Ui.InfoAsync(c, T("Licences"), Licenses)));
+        Section(T("À propos"), about);
+    }
+
+    const string Licenses =
+        "Material Symbols — Google, Apache 2.0\n" +
+        "Material Components for Android — Google, Apache 2.0\n" +
+        "AndroidX — Google, Apache 2.0\n" +
+        "Règles de mots de passe — apple/password-manager-resources, MIT\n" +
+        "Sites à clés d'accès — 2factorauth/passkeys (passkeys.2fa.directory), CC BY 4.0\n" +
+        "Liste des suffixes publics — Mozilla, MPL 2.0\n" +
+        ".NET pour Android — Microsoft, MIT";
+
+    async Task EditProfileAsync()
+    {
+        if (App.Session is not { } s) return;
+        var p = s.Data.Profile ?? new Profile();
+        var first = Ui.Field(a, T("Prénom"), out var f, p.FirstName, input: InputTypes.ClassText | InputTypes.TextFlagCapWords);
+        var last = Ui.Field(a, T("Nom"), out var l, p.LastName, input: InputTypes.ClassText | InputTypes.TextFlagCapWords);
+        var mail = Ui.Field(a, T("Adresse e-mail"), out var m, p.Email, input: InputTypes.ClassText | InputTypes.TextVariationEmailAddress);
+        var phone = Ui.Field(a, T("Téléphone"), out var ph, p.Phone, input: InputTypes.ClassPhone);
+        var box = Ui.V(a, 12, first, last, mail, phone);
+        Ui.Pad(box, 24, 8, 24, 0);
+        var tcs = new TaskCompletionSource<bool>();
+        new Google.Android.Material.Dialog.MaterialAlertDialogBuilder(a).SetTitle(T("Ton profil"))!.SetView(box)!
+            .SetPositiveButton(T("Enregistrer"), (_, _) => tcs.TrySetResult(true))!
+            .SetNegativeButton(T("Annuler"), (_, _) => tcs.TrySetResult(false))!.Show();
+        if (!await tcs.Task) return;
+        var np = new Profile
+        {
+            FirstName = f.Text?.Trim() ?? "", LastName = l.Text?.Trim() ?? "", Email = m.Text?.Trim() ?? "", Phone = ph.Text?.Trim() ?? "",
+            Photo = p.Photo, DefaultIdentity = p.DefaultIdentity, DefaultCard = p.DefaultCard, Created = p.Created, Extra = p.Extra,
+        };
+        s.UpdateProfile(np);
+        App.Settings.RememberAccount(App.VaultPath, np.FullName, np.Email);
+        App.SaveSettings();
+        Refresh();
+    }
+
+    async Task AliasServiceAsync()
+    {
+        var services = new List<string> { "" };
+        services.AddRange(EmailAliases.Services);
+        var i = await Ui.ChoiceAsync(a, T("Service d'alias e-mail"), services.Select(x => x.Length == 0 ? T("Aucun") : EmailAliases.Label(x)).ToList(), services.IndexOf(App.Settings.AliasService));
+        if (i < 0) return;
+        var service = services[i];
+        if (service.Length == 0) { App.Settings.AliasService = ""; App.Settings.AliasToken = ""; App.SaveSettings(); Refresh(); return; }
+        var token = await Ui.PromptAsync(a, EmailAliases.Label(service), T("Jeton d'API"), secret: true,
+            message: T("Crée un jeton sur {0}. Il reste chiffré sur ce téléphone.", EmailAliases.TokenPage(service)));
+        if (string.IsNullOrWhiteSpace(token)) return;
+        App.Settings.AliasService = service;
+        App.Settings.AliasToken = DeviceProtector.Protect(token.Trim());
+        if (service == EmailAliases.Addy)
+            App.Settings.AliasDomain = (await Ui.PromptAsync(a, "addy.io", T("Domaine des alias (facultatif)"), App.Settings.AliasDomain, input: InputTypes.ClassText | InputTypes.TextVariationUri))?.Trim() ?? App.Settings.AliasDomain;
+        App.SaveSettings();
+        Refresh();
+    }
+
+    async Task ForgetAsync()
+    {
+        var synced = App.Settings.Cloud != null;
+        if (!await Ui.ConfirmAsync(a, T("Oublier ce coffre ?"),
+                synced ? T("La copie de ce téléphone est effacée. Ton coffre reste dans ton cloud et sur tes autres appareils.")
+                       : T("Ce coffre n'est pas synchronisé : sans export ni autre appareil, ses données seront perdues."),
+                T("Oublier"), destructive: true)) return;
+        if (!synced && await Flows.ConfirmMasterPasswordAsync(a, T("Pour effacer le coffre de ce téléphone.")) == null) return;
+        App.Lock();
+        App.Biometric.Disable();
+        foreach (var f in new[] { App.VaultPath, App.VaultPath + ".bak" })
+            try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
+        try { if (Directory.Exists(App.VaultPath + ".pj")) Directory.Delete(App.VaultPath + ".pj", true); } catch (IOException) { }
+        App.Settings.Cloud = null;
+        App.Settings.Accounts.Clear();
+        App.SaveSettings();
+        a.StartActivity(new Intent(a, typeof(OnboardingActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
+        a.Finish();
+    }
+}

@@ -1,0 +1,132 @@
+using Android.App;
+using Android.Content;
+using Android.OS;
+using Android.Views;
+using AndroidX.Activity;
+using AndroidX.AppCompat.App;
+
+namespace Asukey.Droid.UI;
+
+/// <summary>
+/// Base des écrans : affichage bord à bord, captures d'écran bloquées (sauf réglage contraire), retour à l'écran de
+/// verrouillage dès que le coffre se verrouille.
+/// </summary>
+public abstract class BaseActivity : AppCompatActivity
+{
+    protected virtual bool RequiresUnlock => true;
+    bool watching;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        EdgeToEdge.Enable(this);
+        base.OnCreate(savedInstanceState);
+        if (!App.Prefs.AllowScreenshots) Window!.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.Q) Window!.NavigationBarContrastEnforced = false;
+        if (RequiresUnlock && !App.IsUnlocked) { GoToUnlock(); return; }
+        App.Locked += OnLocked;
+        watching = true;
+    }
+
+    protected override void OnDestroy()
+    {
+        if (watching) App.Locked -= OnLocked;
+        base.OnDestroy();
+    }
+
+    protected override void OnStart()
+    {
+        base.OnStart();
+        if (RequiresUnlock && !App.IsUnlocked) GoToUnlock();
+    }
+
+    void OnLocked() { if (RequiresUnlock) GoToUnlock(); }
+
+    protected void GoToUnlock()
+    {
+        if (IsFinishing) return;
+        var i = new Intent(this, typeof(UnlockActivity));
+        i.AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask);
+        StartActivity(i);
+        Finish();
+    }
+
+    /// <summary>Intercepte le retour (geste prédictif compris) tant que le rappel renvoyé est actif.</summary>
+    protected OnBackPressedCallback OnBack(Action handle, bool enabled = true)
+    {
+        var cb = new BackCallback(handle) { Enabled = enabled };
+        OnBackPressedDispatcher.AddCallback(this, cb);
+        return cb;
+    }
+
+    /* ---------- Fichiers (sélecteur du système, Storage Access Framework) ---------- */
+    TaskCompletionSource<Android.Net.Uri?>? fileRequest;
+    const int PickCode = 4711, CreateCode = 4712;
+
+    /// <summary>Choisir un fichier à ouvrir (import, pièce jointe, coffre).</summary>
+    public Task<Android.Net.Uri?> PickFileAsync(params string[] mimeTypes)
+    {
+        fileRequest?.TrySetResult(null);
+        fileRequest = new();
+        var i = new Intent(Intent.ActionOpenDocument);
+        i.AddCategory(Intent.CategoryOpenable);
+        i.SetType(mimeTypes.Length == 1 ? mimeTypes[0] : "*/*");
+        if (mimeTypes.Length > 1) i.PutExtra(Intent.ExtraMimeTypes, mimeTypes);
+        StartActivityForResult(i, PickCode);
+        return fileRequest.Task;
+    }
+
+    /// <summary>Choisir où enregistrer un fichier (export, kit d'urgence).</summary>
+    public Task<Android.Net.Uri?> CreateFileAsync(string name, string mimeType)
+    {
+        fileRequest?.TrySetResult(null);
+        fileRequest = new();
+        var i = new Intent(Intent.ActionCreateDocument);
+        i.AddCategory(Intent.CategoryOpenable);
+        i.SetType(mimeType);
+        i.PutExtra(Intent.ExtraTitle, name);
+        StartActivityForResult(i, CreateCode);
+        return fileRequest.Task;
+    }
+
+    protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
+    {
+        base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode is PickCode or CreateCode)
+        {
+            var tcs = fileRequest;
+            fileRequest = null;
+            tcs?.TrySetResult(resultCode == Result.Ok ? data?.Data : null);
+        }
+    }
+
+    public byte[] ReadAll(Android.Net.Uri uri)
+    {
+        using var input = ContentResolver!.OpenInputStream(uri) ?? throw new IOException("Fichier illisible");
+        using var ms = new MemoryStream();
+        input.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    public void WriteAll(Android.Net.Uri uri, byte[] bytes)
+    {
+        using var output = ContentResolver!.OpenOutputStream(uri, "wt") ?? throw new IOException("Écriture impossible");
+        output.Write(bytes);
+    }
+
+    /// <summary>Nom affiché d'un fichier choisi.</summary>
+    public string DisplayName(Android.Net.Uri uri)
+    {
+        try
+        {
+            using var cursor = ContentResolver!.Query(uri, [Android.Provider.IOpenableColumns.DisplayName], null, null, null);
+            if (cursor != null && cursor.MoveToFirst()) return cursor.GetString(0) ?? "fichier";
+        }
+        catch (Java.Lang.Exception) { }
+        return uri.LastPathSegment ?? "fichier";
+    }
+
+    sealed class BackCallback(Action handle) : OnBackPressedCallback(true)
+    {
+        public override void HandleOnBackPressed() => handle();
+    }
+}

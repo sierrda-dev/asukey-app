@@ -1,0 +1,8 @@
+﻿Logos des services de synchronisation (Réglages › Synchronisation), facultatifs.
+
+Dépose ici le logo officiel de chaque service, en PNG carré sur fond transparent (128 × 128 px ou plus) :
+  onedrive.png      kit de marque Microsoft OneDrive
+  googledrive.png   kit de marque Google Drive
+
+Sans fichier, asukey affiche un nuage sur la couleur du service. Respecte les règles d'utilisation de chaque marque
+(taille minimale, pas de déformation ni de changement de couleur).

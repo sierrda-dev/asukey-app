@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- Outil de test, jamais livré (0.2.0) : remplace l'ancienne ligne de commande pour les tests de bout en bout
+         de l'extension et pour le coffre de démonstration des captures d'écran. -->
+    <AssemblyName>asukey-test</AssemblyName>
+    <RootNamespace>Asukey.TestHost</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Asukey.Core/Asukey.Core.csproj" />
+  </ItemGroup>
+</Project>

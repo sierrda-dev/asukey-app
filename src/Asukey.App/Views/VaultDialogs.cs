@@ -1,0 +1,305 @@
+using Asukey.App.Services;
+using Asukey.Core.Sharing;
+using Asukey.Core.Vault;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using static Asukey.Core.L10n.Strings;
+
+namespace Asukey.App.Views;
+
+/// <summary>Coffres : création, partage (fichier .coffre-partage dans un dossier synchronisé), membres, rôles.</summary>
+internal static class VaultDialogs
+{
+    private static string[] Colors => VaultLook.Colors;
+
+    private static string ShareError(Exception e) => e switch
+    {
+        ShareException { Code: "SELF" } => T("C'est ton propre code. Colle celui de la personne à inviter."),
+        ShareException { Code: "CODE" } => T("Code de partage non reconnu. Il doit commencer par « COFFRE1- »."),
+        ShareException { Code: "ALREADY" } => T("Cette personne ou ce coffre est déjà dans la liste."),
+        ShareException { Code: "ROLE" } => T("Rôle inconnu."),
+        ShareException { Code: "NOT_OWNER" } => T("Seul le propriétaire du coffre peut gérer les membres."),
+        ShareException { Code: "READ_ONLY" } => T("Tu as un accès en lecture seule à ce coffre."),
+        ShareException { Code: "REVOKED" } => T("Ton accès à ce coffre a été retiré par le propriétaire."),
+        ShareException { Code: "EXPIRED" } => T("Cette invitation a expiré : demande au propriétaire de t'inviter à nouveau."),
+        ShareException { Code: "OTHER_VAULT" } => T("Ce fichier correspond à un autre coffre partagé."),
+        ShareException { Code: "NOT_MEMBER" } => T("Tu ne fais pas (ou plus) partie des membres de ce coffre."),
+        ShareException { Code: "ROLLBACK" } => T("Le fichier partagé est plus ancien que la version connue, ce qui peut indiquer une restauration malveillante. Vérifie avec le propriétaire."),
+        ShareException { Code: "INVALID" or "FORMAT" } => T("Fichier ou code de partage invalide."),
+        ShareException { Code: "OWNER" } => T("Le propriétaire ne peut pas quitter son coffre. Arrête le partage à la place."),
+        _ => e.Message,
+    };
+
+    public static async Task CreateAsync(AppHost host)
+    {
+        var name = await Dialogs.PromptAsync(T("Nouveau coffre"), T("Nom du coffre"), action: "Créer");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        host.Session!.AddVault(name.Trim(), Colors[Random.Shared.Next(Colors.Length)]);
+    }
+
+    /// <summary>
+    /// Couleur et icône d'un coffre (0.2.0) : huit couleurs et douze icônes, avec un aperçu de la tuile et du nom tels
+    /// qu'ils apparaissent dans la barre latérale. La couleur d'un coffre partagé ne peut être changée que par son
+    /// propriétaire ; l'icône, chacun la choisit pour soi.
+    /// </summary>
+    public static async Task LookAsync(AppHost host, string vaultId)
+    {
+        var s = host.Session!;
+        if (s.Vaults.FirstOrDefault(x => x.Id == vaultId) is not { } v) return;
+        var canColor = !v.Shared || v.IsOwner;
+        var color = Array.IndexOf(Colors, v.Color.ToLowerInvariant()) >= 0 ? v.Color.ToLowerInvariant() : v.Color;
+        var icon = v.IconKey;
+
+        var preview = new Grid { ColumnSpacing = 10 };
+        preview.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        preview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var previewName = new TextBlock { Text = v.Name, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        Grid.SetColumn(previewName, 1);
+        var previewBox = new Border { Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusCard, Child = preview };
+
+        var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var iconGrid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 6, ItemWidth = 48, ItemHeight = 44 };
+        var colorButtons = new List<(Button B, string C)>();
+        var iconButtons = new List<(Button B, string K)>();
+
+        void Refresh()
+        {
+            var vv = v with { Color = color, Icon = icon };
+            preview.Children.Clear();
+            preview.Children.Add(Ui.VaultTile(vv, 28));
+            preview.Children.Add(previewName);
+            var c = new SolidColorBrush(Theme.Parse(color));
+            previewBox.Background = Theme.HighContrast ? Theme.Transparent : Theme.Soft(c, Theme.Dark ? (byte)0x40 : (byte)0x26);
+            foreach (var (b, k) in colorButtons)
+            {
+                var on = k == color;
+                b.BorderBrush = on ? Theme.Ink : Theme.Transparent;
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(b, on ? T("Sélectionnée") : "");
+            }
+            foreach (var (b, k) in iconButtons)
+            {
+                var on = k == icon;
+                if (on) Ui.Paint(b, Theme.Soft(c, 0x33), Theme.Soft(c, 0x4D), Theme.Ink);
+                else Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
+            }
+        }
+
+        foreach (var hex in Colors)
+        {
+            var k = hex;
+            var b = new Button
+            {
+                Width = 32, Height = 32, Padding = new Thickness(3), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(2),
+                Background = Theme.Transparent, IsEnabled = canColor,
+                Content = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Background = new SolidColorBrush(Theme.Parse(hex)) },
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, T("Couleur {0}", Array.IndexOf(Colors, hex) + 1));
+            b.Click += (_, _) => { color = k; Refresh(); };
+            colorRow.Children.Add(b); colorButtons.Add((b, k));
+        }
+        foreach (var key in VaultLook.Icons)
+        {
+            var k = key;
+            var b = new Button { Width = 42, Height = 38, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), Content = Ui.Icon(Ui.VaultGlyph(key), 18) };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, VaultIconLabel(key));
+            ToolTipService.SetToolTip(b, VaultIconLabel(key));
+            b.Click += (_, _) => { icon = k; Refresh(); };
+            iconGrid.Children.Add(b); iconButtons.Add((b, k));
+        }
+        Refresh();
+
+        var panel = Ui.V(14, previewBox, Ui.Subtitle(T("Couleur")), colorRow);
+        if (!canColor) panel.Children.Add(Ui.Text(T("Seul le propriétaire de ce coffre partagé peut changer sa couleur."), 12, muted: true));
+        panel.Children.Add(Ui.Subtitle(T("Icône")));
+        panel.Children.Add(iconGrid);
+        var dialog = new ContentDialog { Title = T("Couleur et icône"), Content = panel, PrimaryButtonText = T("Enregistrer"), CloseButtonText = T("Annuler"), DefaultButton = ContentDialogButton.Primary };
+        if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
+        try { s.SetVaultLook(v.Id, color, icon); }
+        catch (Exception e) when (e is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(ShareError(e)); }
+    }
+
+    private static string VaultIconLabel(string key) => key switch
+    {
+        "briefcase" => T("Travail"), "home" => T("Maison"), "people" => T("Famille"), "heart" => T("Santé"), "card" => T("Finances"),
+        "code" => T("Développement"), "game" => T("Jeux"), "plane" => T("Voyage"), "school" => T("Études"), "star" => T("Important"),
+        "shield" => T("Sécurité"), _ => T("Personnel"),
+    };
+
+    /// <summary>Mon code de partage : affiché en entier, à copier (sans effacement automatique), envoyer par e-mail ou enregistrer.</summary>
+    public static async Task ShowMyCodeAsync(AppHost host)
+    {
+        var s = host.Session!;
+        if (s.Data.Identity is not { } me) return;
+        var code = ShareCrypto.ShareCode(me);
+        var box = new TextBox { Text = code, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = Theme.Mono, FontSize = Theme.Caption, MaxHeight = 140 };
+        var buttons = Ui.H(8,
+            Ui.Button(T("Copier"), () => host.CopyPublic(code, T("Code de partage copié : colle-le dans un message.")), accent: true, glyph: "\uE8C8"),
+            Ui.Button(T("Envoyer par e-mail"), () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri("mailto:?subject=" + Uri.EscapeDataString(T("Mon code de partage asukey"))
+                + "&body=" + Uri.EscapeDataString(T("Voici mon code de partage asukey, pour m'inviter dans un coffre partagé :") + "\n\n" + code + "\n\n" + T("Empreinte à vérifier ensemble : {0}", ShareCrypto.FingerprintDisplay(me.Spub, me.Xpub))))), glyph: "\uE715"),
+            Ui.Button(T("Enregistrer…"), async () =>
+            {
+                var f = await Ui.PickSaveAsync(T("Code de partage asukey"), T("Texte"), ".txt");
+                if (f != null) await File.WriteAllTextAsync(f, code + Environment.NewLine);
+            }, glyph: "\uE74E"));
+        await Dialogs.ShowAsync(new ContentDialog
+        {
+            Title = T("Mon code de partage"),
+            Content = Ui.V(12,
+                Ui.Text(T("À donner à la personne qui veut t'inviter dans un coffre partagé. Contient seulement ton nom et tes clés publiques.")),
+                box, buttons,
+                Ui.Text(T("Empreinte : {0}. Comparez-la par téléphone ou en personne.", ShareCrypto.FingerprintDisplay(me.Spub, me.Xpub)), 12, muted: true)),
+            CloseButtonText = T("Fermer"),
+        });
+    }
+
+    public static async Task JoinAsync(AppHost host)
+    {
+        var s = host.Session!;
+        var file = await Ui.PickOpenAsync(".coffre-partage");
+        if (file == null) return;
+        try
+        {
+            var p = s.Shared.PreviewJoin(file);
+            var ok = await Dialogs.ConfirmAsync(null, T("Rejoindre « {0} » ?", p.Name),
+                T("Propriétaire : {0}\nEmpreinte : {1}\nTon rôle : {2} · {3} éléments · {4} membres\n\nCompare l'empreinte avec celle que le propriétaire voit dans asukey (par téléphone ou en personne) avant d'accepter.",
+                    p.Owner, p.OwnerFingerprint, p.Role == "editor" ? T("modification") : T("lecture seule"), p.Count, p.Members), T("Rejoindre"));
+            if (ok) { s.Shared.Join(p.Token); host.Notify(T("Coffre « {0} » ajouté.", p.Name)); }
+        }
+        catch (Exception e) when (e is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(ShareError(e)); }
+    }
+
+    public static async Task ManageAsync(AppHost host, string vaultId)
+    {
+        var s = host.Session!;
+        var v = s.Vaults.FirstOrDefault(x => x.Id == vaultId);
+        if (v == null) return;
+        var panel = Ui.V(12);
+        var close = new TaskCompletionSource();
+        var dialog = new ContentDialog { Title = v.Name, CloseButtonText = T("Fermer"), Content = new ScrollViewer { Content = panel, MaxHeight = 560 } };
+
+        async Task Run(Func<Task> a)
+        {
+            try { await a(); }
+            catch (Exception e) when (e is ShareException or VaultException or IOException or UnauthorizedAccessException) { dialog.Hide(); await Dialogs.ErrorAsync(ShareError(e)); }
+        }
+
+        if (!v.Shared || v.IsOwner)
+        {
+            var name = new TextBox { Header = T("Nom"), Text = v.Name };
+            panel.Children.Add(name);
+            panel.Children.Add(Ui.H(8,
+                Ui.Button(T("Renommer"), () => _ = Run(async () => { s.RenameVault(v.Id, name.Text.Trim(), v.Color); await Task.CompletedTask; })),
+                Ui.Button(T("Couleur et icône…"), () => { dialog.Hide(); _ = LookAsync(host, v.Id); }, glyph: "\uE790")));
+        }
+
+        // Mode voyage (0.0.7)
+        var travelOn = s.Data.Travel != null;
+        var safe = Ui.Toggle(s.IsSafeForTravel(v.Id), on => _ = Run(async () => { s.SetSafeForTravel(v.Id, on); await Task.CompletedTask; }));
+        safe.IsEnabled = !travelOn;
+        panel.Children.Add(Ui.SettingRow(T("Sûr pour le voyage"), travelOn
+            ? T("Désactive le Mode voyage pour modifier ce réglage.")
+            : T("En Mode voyage, seuls les coffres sûrs restent sur cet ordinateur."), safe));
+
+        if (!v.Shared)
+        {
+            panel.Children.Add(Ui.Subtitle(T("Partager")));
+            panel.Children.Add(Ui.Text(T("Le coffre est copié dans un fichier chiffré, à placer dans un dossier partagé. Chaque membre y accède avec sa propre clé. L'hébergeur ne peut pas le lire."), 12, muted: true));
+            if (!s.Policy.AllowSharing) panel.Children.Add(Ui.Text(T("Le partage est désactivé par ton organisation."), 12, muted: true));
+            else panel.Children.Add(Ui.Button(T("Partager ce coffre…"), () => { dialog.Hide(); _ = ShareFlows.ShareExistingAsync(host, null, v.Id); }, accent: true, glyph: "\uE72D"));
+            panel.Children.Add(Ui.Button(T("Supprimer ce coffre"), () => _ = Run(async () =>
+            {
+                dialog.Hide();
+                if (await Dialogs.ConfirmAsync(null, T("Supprimer « {0} » ?", v.Name), T("Ses éléments sont déplacés dans la corbeille de ton coffre principal."), T("Supprimer"), true)) s.DeleteVault(v.Id);
+            }), glyph: ""));
+        }
+        else
+        {
+            panel.Children.Add(Ui.Text(T("Fichier partagé : {0}", v.Path ?? "—"), 12, muted: true));
+            panel.Children.Add(Ui.Text(v.IsOwner ? T("Tu es le propriétaire.") : T("Propriétaire : {0} · ton rôle : {1}", v.OwnerName ?? "?", v.Role == "editor" ? T("modification") : T("lecture seule")), 12, muted: true));
+            panel.Children.Add(Ui.Subtitle(T("Membres")));
+            if (s.Data.Vaults.FirstOrDefault(x => x.Id == v.Id)?.Share?.Pending == true)
+                panel.Children.Add(Ui.Banner(T("Lecture seule jusqu'à ce que {0} confirme ton accès.", v.OwnerName ?? "?"), "info"));
+            foreach (var m in s.Shared.MemberList(v.Id))
+            {
+                var row = new Grid { ColumnSpacing = 8 };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var who = Ui.V(0, Ui.Text(m.Name + (m.IsMe ? " (" + T("toi") + ")" : ""), bold: true), Ui.Text(T("Identité : {0}", m.Emojis), 12, muted: true));
+                ToolTipService.SetToolTip(who, T("Empreinte complète : {0}", m.Fingerprint));
+                row.Children.Add(Ui.H(10, Ui.Avatar(m.Name, null, 32), who));
+                if (v.IsOwner && !m.IsMe)
+                {
+                    var role = Ui.Combo(new[] { ("editor", T("Modification")), ("viewer", T("Lecture seule")) }, m.Role, r => _ = Run(async () => { s.Shared.SetRole(v.Id, m.Id, r); await Task.CompletedTask; }));
+                    var rm = Ui.IconButton("", T("Retirer {0}", m.Name), () => _ = Run(async () =>
+                    {
+                        dialog.Hide();
+                        if (await Dialogs.ConfirmAsync(null, T("Retirer {0} ?", m.Name), T("La clé du coffre est renouvelée : {0} ne pourra plus lire les nouveaux éléments. Change les mots de passe auxquels cette personne avait accès.", m.Name), T("Retirer"), true))
+                            s.Shared.RemoveMember(v.Id, m.Id);
+                    }));
+                    var right = Ui.H(4, role, rm); Grid.SetColumn(right, 1); row.Children.Add(right);
+                }
+                else { var r = Ui.Text(m.Role == "owner" ? T("Propriétaire") : m.Role == "editor" ? T("Modification") : T("Lecture seule"), 12, muted: true); Grid.SetColumn(r, 1); row.Children.Add(r); }
+                panel.Children.Add(row);
+            }
+            if (v.IsOwner)
+            {
+                panel.Children.Add(Ui.Button(T("Inviter quelqu'un…"), () => { dialog.Hide(); _ = ShareFlows.InviteAsync(host, v.Id); }, accent: true, glyph: "\uE8FA"));
+                foreach (var inv in s.Shared.Invitations(v.Id).Where(i => i.Open))
+                {
+                    var invite = inv;
+                    panel.Children.Add(Ui.H(8, Ui.Chip(T("{0} · invitation envoyée · expire {1}", invite.For, Ui.Date(invite.Expires)), Theme.AccentText, Theme.AccentSoft, "\uE715"),
+                        Ui.Subtle(T("Annuler"), () => _ = Run(async () => { s.Shared.CancelInvitation(invite.Id); dialog.Hide(); host.Notify(T("Invitation de {0} annulée.", invite.For)); await Task.CompletedTask; }))));
+                }
+                var advanced = Ui.V(10);
+                var code = new TextBox { Header = T("Code de partage du nouveau membre"), PlaceholderText = "COFFRE1-…", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 110 };
+                var check = new TextBlock { FontSize = Theme.Caption, TextWrapping = TextWrapping.Wrap };
+                // Vérification immédiate du code collé : nom et empreinte de la personne, ou ce qui ne va pas.
+                code.TextChanged += (_, _) =>
+                {
+                    var t = code.Text.Trim();
+                    if (t.Length == 0) { check.Text = ""; return; }
+                    try
+                    {
+                        var who = ShareCrypto.ParseShareCode(t);
+                        var self = who.Id == s.Data.Identity?.Id;
+                        check.Foreground = self ? Theme.Bad : Theme.Good;
+                        check.Text = self ? T("C'est ton propre code. Colle celui de la personne à inviter.") : T("Code de {0} · empreinte {1}", who.Name, who.Fingerprint);
+                    }
+                    catch (ShareException) { check.Foreground = Theme.Bad; check.Text = T("Code incomplet ou non reconnu. Il doit commencer par « COFFRE1- »."); }
+                };
+                var role = Ui.Combo(new[] { ("editor", T("Modification")), ("viewer", T("Lecture seule")) }, "viewer", _ => { });
+                advanced.Children.Add(Ui.Text(T("Ancienne méthode : la personne t'envoie son code de partage (COFFRE1-…), puis ouvre le fichier .coffre-partage."), 12, muted: true));
+                advanced.Children.Add(code); advanced.Children.Add(check); advanced.Children.Add(role);
+                panel.Children.Add(new Expander { Header = T("Inviter avec un code de partage (avancé)"), Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+                advanced.Children.Add(Ui.Button(T("Inviter"), () => _ = Run(async () =>
+                {
+                    var p = s.Shared.Invite(v.Id, code.Text.Trim(), role.SelectedIndex == 0 ? "editor" : "viewer");
+                    dialog.Hide();
+                    await Dialogs.InfoAsync(T("Invitation prête"), T("{0} a été ajouté. Envoie-lui le fichier partagé ou son emplacement, à ouvrir avec « Rejoindre un coffre partagé ».\n\nEmpreinte attendue : {1}", p.Name, ShareCrypto.FingerprintDisplay(p.Spub, p.Xpub)));
+                }), accent: true, glyph: ""));
+                panel.Children.Add(Ui.Button(T("Arrêter le partage"), () => _ = Run(async () =>
+                {
+                    dialog.Hide();
+                    if (await Dialogs.ConfirmAsync(null, T("Arrêter le partage ?"), T("Le coffre redevient personnel et les membres perdent l'accès aux prochaines modifications."), T("Arrêter"), true)) s.Shared.StopSharing(v.Id);
+                }), glyph: ""));
+            }
+            else
+            {
+                panel.Children.Add(Ui.Button(T("Quitter ce coffre"), () => _ = Run(async () =>
+                {
+                    dialog.Hide();
+                    if (await Dialogs.ConfirmAsync(null, T("Quitter « {0} » ?", v.Name), T("Les éléments partagés disparaîtront de ton asukey."), T("Quitter"), true)) s.Shared.Leave(v.Id);
+                }), glyph: ""));
+            }
+            panel.Children.Add(Ui.Button(T("Le fichier a été déplacé…"), () => _ = Run(async () =>
+            {
+                dialog.Hide();
+                var f = await Ui.PickOpenAsync(SharedVaults.Extension);
+                if (f != null) s.Shared.Relocate(v.Id, f);
+            }), glyph: ""));
+        }
+        await Dialogs.ShowAsync(dialog);
+        close.TrySetResult();
+    }
+}

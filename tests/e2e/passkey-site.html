@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Site de démo</title></head>
+<body style="font:16px system-ui;padding:40px"><h1>Site de démo</h1><p>Inscription et connexion par clé d'accès.</p>
+<script>
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const enc = s => new TextEncoder().encode(s);
+window.reg = async () => {
+  const c = await navigator.credentials.create({ publicKey: { rp: { name: 'Démo Passkeys', id: 'localhost' }, user: { id: enc('user-42'), name: 'erc@exemple.fr', displayName: 'Erc' },
+    challenge: enc('challenge-1234567890'), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' } } });
+  return { id: c.id, isPKC: c instanceof PublicKeyCredential, rawIdOk: b64u(c.rawId) === c.id, clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject), pub: b64u(c.response.getPublicKey()), alg: c.response.getPublicKeyAlgorithm(), json: JSON.stringify(c.toJSON()) };
+};
+window.login = async () => {
+  const a = await navigator.credentials.get({ publicKey: { challenge: enc('login-challenge-987'), rpId: 'localhost', userVerification: 'preferred' } });
+  return { id: a.id, isPKC: a instanceof PublicKeyCredential, clientDataJSON: b64u(a.response.clientDataJSON), authenticatorData: b64u(a.response.authenticatorData), signature: b64u(a.response.signature), userHandle: new TextDecoder().decode(a.response.userHandle) };
+};
+</script></body></html>

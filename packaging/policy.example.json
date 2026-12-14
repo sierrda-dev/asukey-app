@@ -1,0 +1,12 @@
+{
+  "organization": "Exemple SAS",
+  "minMasterPasswordLength": 14,
+  "minMasterPasswordScore": 3,
+  "requireWindowsHello": false,
+  "helloPasswordMaxAgeDays": 7,
+  "maxAutoLockMinutes": 15,
+  "maxClipboardSeconds": 60,
+  "allowPlainExport": false,
+  "allowSecureSend": true,
+  "allowSharing": true
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Les textes de l'interface viennent de la table commune d'Asukey.Core (Strings.T) ; seuls les textes lus par
+     Android avant le lancement de l'app sont ici. -->
+<resources>
+  <string name="app_name">asukey</string>
+  <string name="autofill_label">asukey</string>
+  <string name="provider_subtitle">Passwords and passkeys</string>
+  <string name="tile_generator">Password</string>
+</resources>

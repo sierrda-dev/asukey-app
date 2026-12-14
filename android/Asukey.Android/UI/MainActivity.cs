@@ -1,0 +1,144 @@
+using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using Android.OS;
+using Android.Views;
+using Android.Widget;
+using Google.Android.Material.BottomNavigation;
+using Google.Android.Material.Navigation;
+using Google.Android.Material.NavigationRail;
+using static Asukey.Droid.L10n;
+
+namespace Asukey.Droid.UI;
+
+/// <summary>
+/// Écran principal : Coffre, Sentinelle, Générateur, Réglages. Barre de navigation en bas sur téléphone, rail de
+/// navigation sur tablette ou téléphone pliable ouvert (600 dp et plus).
+/// </summary>
+[Activity(Name = "dev.sierrda.asukey.MainActivity", Label = "@string/app_name", Exported = true, LaunchMode = LaunchMode.SingleTop,
+    Theme = "@style/Theme.Asukey", WindowSoftInputMode = SoftInput.AdjustResize, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Orientation)]
+public sealed class MainActivity : BaseActivity
+{
+    ItemsPage items = null!;
+    WatchtowerPage watchtower = null!;
+    GeneratorPage generator = null!;
+    SettingsPage settings = null!;
+    FrameLayout content = null!;
+    NavigationBarView nav = null!;
+    readonly View[] pages = new View[4];
+    int page;
+    bool built;
+
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        if (!App.IsUnlocked) return;
+        items = new ItemsPage(this);
+        watchtower = new WatchtowerPage(this);
+        generator = new GeneratorPage(this);
+        settings = new SettingsPage(this);
+        pages[0] = items.View; pages[1] = watchtower.View; pages[2] = generator.View; pages[3] = settings.View;
+
+        content = new FrameLayout(this);
+        foreach (var p in pages) { p.Visibility = ViewStates.Gone; content.AddView(p, new FrameLayout.LayoutParams(Ui.Match, Ui.Match)); }
+
+        var wide = Resources!.Configuration!.ScreenWidthDp >= 600;
+        nav = wide ? new NavigationRailView(this) : new BottomNavigationView(this);
+        void Item(int id, string title, int icon) => nav.Menu.Add(0, id, id, title)!.SetIcon(icon);
+        Item(0, T("Coffre"), Resource.Drawable.ms_lock);
+        Item(1, T("Sentinelle"), Resource.Drawable.ms_shield);
+        Item(2, T("Générateur"), Resource.Drawable.ms_password);
+        Item(3, T("Réglages"), Resource.Drawable.ms_settings);
+        nav.ItemSelected += (_, e) => { Show(e.Item.ItemId); e.Handled = true; };
+
+        View root;
+        if (wide)
+        {
+            var row = Ui.H(this, 0, nav, content);
+            nav.LayoutParameters = new LinearLayout.LayoutParams(Ui.Wrap, Ui.Match);
+            content.LayoutParameters = Ui.Lp(0, Ui.Match, 1);
+            row.SetGravity(GravityFlags.Top);
+            root = row;
+            Ui.Insets(row, top: true, bottom: true, ime: true);
+        }
+        else
+        {
+            var col = Ui.V(this, 0, content, nav);
+            content.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
+            Ui.Insets(content, top: true, bottom: false, ime: true);
+            root = col;
+        }
+        root.SetBackgroundColor(Ui.C(Ui.Surface(this)));
+        SetContentView(root);
+        built = true;
+
+        App.Changed += Refresh;
+        OnBack(() =>
+        {
+            if (page == 0 && items.HandleBack()) return;
+            if (page != 0) { ShowPage(0); return; }
+            MoveTaskToBack(true);
+        });
+        ShowPage(Intent?.GetStringExtra("page") == "watchtower" ? 1 : 0);
+        Refresh();
+        RequestNotifications();
+    }
+
+    protected override void OnNewIntent(Intent? intent)
+    {
+        base.OnNewIntent(intent);
+        if (built && intent?.GetStringExtra("page") == "watchtower") ShowPage(1);
+    }
+
+    protected override void OnDestroy()
+    {
+        if (built) { App.Changed -= Refresh; items.Detach(); }
+        base.OnDestroy();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        if (built && App.IsUnlocked) Refresh();
+    }
+
+    public void ShowPage(int p) => nav.SelectedItemId = p;
+
+    void Show(int p)
+    {
+        page = p;
+        for (var i = 0; i < pages.Length; i++) pages[i].Visibility = i == p ? ViewStates.Visible : ViewStates.Gone;
+        if (p == 1) watchtower.Refresh();
+        if (p == 3) settings.Refresh();
+    }
+
+    /// <summary>Liste filtrée (depuis la Sentinelle).</summary>
+    public void ShowList(string scope, string label)
+    {
+        items.SetScope(scope, label);
+        ShowPage(0);
+    }
+
+    void Refresh()
+    {
+        if (!App.IsUnlocked) return;
+        items.Refresh();
+        if (page == 1) watchtower.Refresh();
+        if (page == 3) settings.Refresh();
+        var alerts = App.Report()?.Alerts ?? 0;
+        var badge = nav.GetOrCreateBadge(1);
+        badge.Number = alerts;
+        badge.SetVisible(alerts > 0);
+    }
+
+    void RequestNotifications()
+    {
+        if (Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu && App.Settings.ExpiryNotifications
+            && CheckSelfPermission("android.permission.POST_NOTIFICATIONS") != Permission.Granted && !App.Prefs.NotificationsAsked)
+        {
+            App.Prefs.NotificationsAsked = true;
+            App.SavePrefs();
+            RequestPermissions(["android.permission.POST_NOTIFICATIONS"], 1);
+        }
+    }
+}

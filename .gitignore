@@ -1,0 +1,48 @@
+bin/
+obj/
+*.user
+.vs/
+AppPackages/
+artifacts/
+release/
+
+# Identifiants OAuth (OneDrive, Google Drive, pCloud) : fichier local, jamais publié.
+src/Asukey.Core/Sync/CloudApps.Local.cs
+src/Asukey.Core/Sync/CloudApps.Dropbox.Local.cs
+# ancien nom, au cas où une copie traînerait
+src/Asukey.Core/Sync/CloudApps.cs.bak
+
+# --- Publication open source (0.4.1) : rien de secret ni de personnel dans le dépôt ---
+# Signature : certificats, clés et profils restent sur le PC de l'éditeur.
+*.pfx
+*.p12
+*.snk
+*.key
+*.keystore
+*.jks
+*.mobileprovision
+*.provisionprofile
+signature.key
+# Réglages locaux (clé de signature Android, équipe Apple…)
+Directory.Build.local.props
+local.properties
+.env
+.env.*
+# Outils et systèmes
+node_modules/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+xcuserdata/
+DerivedData/
+macos/.build/
+# Coffres et exports réels : seuls les fichiers de test (tests/, macos/Tests/Fixtures) sont suivis.
+*.vault
+*.vault.bak
+*.coffre-voyage
+*.coffre-secours
+*.1pux
+!tests/**/*.vault
+!macos/Tests/**/*.vault

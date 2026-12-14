@@ -1,0 +1,306 @@
+import CoffreKit
+import SwiftUI
+import UIKit
+
+/// Création ou modification d'un élément : mêmes champs et même ordre que l'éditeur Windows (FieldDefs.cs).
+/// Le mot de passe propose « Créer un nouveau mot de passe » (générateur).
+struct ItemEditorView: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let original: Item
+    let isNew: Bool
+    @State private var item: Item
+    @State private var fieldValues: [String: String] = [:]
+    @State private var custom: [CustomField] = []
+    @State private var tagsText = ""
+    @State private var showGenerator = false
+    @State private var confirmTrash = false
+    @FocusState private var titleFocused: Bool
+
+    init(original: Item, isNew: Bool) {
+        self.original = original
+        self.isNew = isNew
+        _item = State(initialValue: original)
+        var values: [String: String] = [:]
+        for f in original.category.fields { values[f.key] = original.field(f.key) }
+        _fieldValues = State(initialValue: values)
+        _custom = State(initialValue: original.custom)
+        _tagsText = State(initialValue: original.tags.joined(separator: ", "))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    HStack(spacing: 14) {
+                        ItemIcon(item: item, size: 48)
+                        TextField(item.category.label, text: $item.title)
+                            .font(.title3.weight(.semibold))
+                            .focused($titleFocused)
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                if !item.category.fields.isEmpty {
+                    Section {
+                        ForEach(Array(item.category.fields.enumerated()), id: \.offset) { _, f in
+                            fieldEditor(f)
+                        }
+                    }
+                }
+
+                Section("Champs personnalisés") {
+                    ForEach($custom) { $c in
+                        VStack(alignment: .leading, spacing: 6) {
+                            TextField("libellé", text: $c.label).font(.caption).foregroundStyle(Theme.accent)
+                            if c.isSecret { SecureOrPlainField(label: "valeur", text: $c.value) }
+                            else { TextField("valeur", text: $c.value).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                        }
+                    }
+                    .onDelete { custom.remove(atOffsets: $0) }
+                    Menu {
+                        Button("Texte", systemImage: "textformat") { custom.append(CustomField(label: "", value: "", type: "text")) }
+                        Button("Secret (masqué)", systemImage: "eye.slash") { custom.append(CustomField(label: "", value: "", type: "secret")) }
+                        Button("Site web", systemImage: "globe") { custom.append(CustomField(label: "site web", value: "", type: "url")) }
+                        Button("Code 2FA (TOTP)", systemImage: "clock.badge.checkmark") { custom.append(CustomField(label: "code 2FA", value: "", type: "totp")) }
+                    } label: {
+                        Label("Ajouter un champ", systemImage: "plus.circle.fill")
+                    }
+                }
+
+                Section("Notes") {
+                    TextField("Notes", text: $item.notes, axis: .vertical).lineLimit(4...12)
+                }
+
+                Section {
+                    TextField("tags (séparés par des virgules)", text: $tagsText)
+                        .textInputAutocapitalization(.never)
+                    if let v = model.vault, v.vaults.filter({ v.canEdit($0.id) }).count > 1 {
+                        Picker("Coffre", selection: $item.vaultId) {
+                            ForEach(v.vaults.filter { v.canEdit($0.id) }) { ref in
+                                Text(ref.shared ? "\(ref.name) (partagé)" : ref.name).tag(ref.id)
+                            }
+                        }
+                    }
+                }
+
+                if !isNew {
+                    Section {
+                        Button("Mettre à la corbeille", role: .destructive) { confirmTrash = true }
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(isNew ? "Nouvel élément" : "Modifier")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler", role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer", role: .confirm) { save() }
+                }
+            }
+            .sheet(isPresented: $showGenerator) {
+                NavigationStack {
+                    GeneratorPanel(onUse: { pw in fieldValues["password"] = pw; showGenerator = false })
+                        .navigationTitle("Nouveau mot de passe")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { showGenerator = false } } }
+                }
+                .presentationDetents([.medium, .large])
+                .environmentObject(model)
+            }
+            .confirmationDialog("Mettre cet élément à la corbeille ?", isPresented: $confirmTrash, titleVisibility: .visible) {
+                Button("Mettre à la corbeille", role: .destructive) { model.trash(original); model.editing = nil }
+            } message: { Text("Il reste 30 jours dans « Supprimés récemment ».") }
+            .onAppear { if isNew { titleFocused = true } }
+        }
+        .interactiveDismissDisabled(hasChanges)
+    }
+
+    @ViewBuilder
+    private func fieldEditor(_ f: (key: String, label: String, secret: Bool)) -> some View {
+        if f.key == "password" {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    SecureOrPlainField(label: f.label, text: binding(f.key))
+                    Button { showGenerator = true } label: { Image(systemName: "wand.and.sparkles") }
+                        .buttonStyle(.glass).buttonBorderShape(.circle)
+                        .accessibilityLabel("Créer un nouveau mot de passe")
+                }
+                if let pw = fieldValues["password"], !pw.isEmpty { StrengthBar(password: pw) }
+            }
+        } else if f.key == "totp" {
+            SecureOrPlainField(label: "code 2FA (clé ou lien otpauth://)", text: binding(f.key))
+        } else if f.secret {
+            SecureOrPlainField(label: f.label, text: binding(f.key))
+        } else if f.key == "address" || f.key == "publicKey" {
+            TextField(f.label, text: binding(f.key), axis: .vertical).lineLimit(2...6)
+        } else {
+            TextField(f.label, text: binding(f.key))
+                .keyboardType(keyboard(f.key))
+                .textContentType(contentType(f.key))
+                .textInputAutocapitalization(f.key == "firstName" || f.key == "lastName" || f.key == "holder" ? .words : .never)
+                .autocorrectionDisabled()
+        }
+    }
+
+    private func keyboard(_ key: String) -> UIKeyboardType {
+        switch key {
+        case "email": return .emailAddress
+        case "url": return .URL
+        case "phone": return .phonePad
+        default: return .default
+        }
+    }
+
+    private func contentType(_ key: String) -> UITextContentType? {
+        switch key {
+        case "username": return .username
+        case "email": return .emailAddress
+        case "url": return .URL
+        case "firstName": return .givenName
+        case "lastName": return .familyName
+        case "phone": return .telephoneNumber
+        default: return nil
+        }
+    }
+
+    private var hasChanges: Bool {
+        if item.title != original.title || item.notes != original.notes || item.vaultId != original.vaultId { return true }
+        if custom != original.custom || tagsText != original.tags.joined(separator: ", ") { return true }
+        return original.category.fields.contains { (fieldValues[$0.key] ?? "") != original.field($0.key) }
+    }
+
+    private func binding(_ key: String) -> Binding<String> {
+        Binding(get: { fieldValues[key] ?? "" }, set: { fieldValues[key] = $0 })
+    }
+
+    private func save() {
+        var it = item
+        for (k, v) in fieldValues { it.setField(k, v.trimmingCharacters(in: k == "password" ? [] : .whitespacesAndNewlines)) }
+        it.custom = custom
+        it.tags = tagsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        model.save(it)
+    }
+}
+
+/// Champ masqué avec un œil pour afficher la saisie.
+struct SecureOrPlainField: View {
+    let label: String
+    @Binding var text: String
+    @State private var visible = false
+
+    var body: some View {
+        HStack {
+            Group {
+                if visible {
+                    TextField(label, text: $text).font(.system(.body, design: .monospaced))
+                } else {
+                    SecureField(label, text: $text)
+                }
+            }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(.secondary) }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(visible ? "Masquer" : "Afficher")
+        }
+    }
+}
+
+// MARK: Générateur
+
+/// Générateur : aperçu coloré (chiffres en bleu, symboles en rouge), robustesse, type, longueur, chiffres,
+/// symboles ; les choix sont mémorisés (comme le générateur de la version Windows).
+struct GeneratorPanel: View {
+    @EnvironmentObject var model: AppModel
+    /// Fourni quand le générateur sert à remplir un champ (« Utiliser »).
+    var onUse: ((String) -> Void)?
+    @State private var options = GeneratorOptions()
+    @State private var value = ""
+    @State private var loaded = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    coloredPassword(value)
+                        .font(.system(size: 22, weight: .medium, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                        .contentTransition(.opacity)
+                    StrengthBar(password: value)
+                }
+                .padding(20)
+                .glassCard()
+
+                GlassEffectContainer(spacing: 10) {
+                    HStack(spacing: 10) {
+                        Button { regenerate() } label: {
+                            Label("Autre", systemImage: "arrow.clockwise").frame(maxWidth: .infinity).padding(.vertical, 4)
+                        }
+                        .buttonStyle(.glass).controlSize(.large)
+                        if let onUse {
+                            Button { model.generator = options; onUse(value) } label: {
+                                Label("Utiliser", systemImage: "checkmark").frame(maxWidth: .infinity).padding(.vertical, 4)
+                            }
+                            .buttonStyle(.glassProminent).controlSize(.large)
+                        } else {
+                            Button { model.generator = options; model.copy(value, secret: true, what: "Mot de passe copié") } label: {
+                                Label("Copier", systemImage: "doc.on.doc").frame(maxWidth: .infinity).padding(.vertical, 4)
+                            }
+                            .buttonStyle(.glassProminent).controlSize(.large)
+                        }
+                    }
+                }
+
+                VStack(spacing: 16) {
+                    Picker("Type", selection: $options.mode) {
+                        Text("Aléatoire").tag("random")
+                        Text("Mémorisable").tag("memorable")
+                        Text("Code PIN").tag("pin")
+                    }
+                    .pickerStyle(.segmented)
+                    switch options.mode {
+                    case "memorable":
+                        Stepper("Mots : \(options.words)", value: $options.words, in: 3...10)
+                        Toggle("Majuscules", isOn: $options.capitalize)
+                        Toggle("Ajouter un nombre", isOn: $options.addNumber)
+                    case "pin":
+                        Stepper("Chiffres : \(options.pinLength)", value: $options.pinLength, in: 4...12)
+                    default:
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack { Text("Caractères"); Spacer(); Text("\(options.length)").monospacedDigit().foregroundStyle(.secondary) }
+                            Slider(value: Binding(get: { Double(options.length) }, set: { options.length = Int($0) }), in: 8...64, step: 1)
+                        }
+                        Toggle("Chiffres", isOn: $options.digits)
+                        Toggle("Symboles", isOn: $options.symbols)
+                    }
+                }
+                .padding(20)
+                .glassCard()
+            }
+            .padding(18)
+        }
+        .background(AmbientBackground())
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            options = model.generator
+            regenerate()
+        }
+        .onChange(of: options) { _, _ in regenerate() }
+    }
+
+    private func regenerate() { withAnimation(.snappy) { value = Generator.generate(options) } }
+}
+
+/// Onglet Générateur : générer et copier un mot de passe sans créer d'élément.
+struct GeneratorScreen: View {
+    var body: some View {
+        GeneratorPanel(onUse: nil).navigationTitle("Générateur")
+    }
+}

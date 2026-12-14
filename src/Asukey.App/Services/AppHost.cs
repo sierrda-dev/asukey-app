@@ -1,0 +1,458 @@
+﻿using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using Asukey.Core.Bridge;
+using Asukey.Core.Model;
+using Asukey.Core.Security;
+using Asukey.Core.Settings;
+using Asukey.Core.Sharing;
+using Asukey.Core.Ssh;
+using Asukey.Core.Tools;
+using Asukey.Core.Vault;
+using Microsoft.UI.Dispatching;
+using Windows.ApplicationModel.DataTransfer;
+using static Asukey.Core.L10n.Strings;
+
+namespace Asukey.App.Services;
+
+/// <summary>
+/// État de l'application : réglages, stratégie, coffre ouvert, pont navigateur, agent SSH,
+/// verrouillage automatique, sauvegardes planifiées et presse-papiers protégé.
+/// </summary>
+public sealed partial class AppHost : IBridgeHost
+{
+    public AppSettings Settings { get; } = AppSettings.Load();
+    public Policy Policy { get; } = Policy.Load(Policy.DefaultPath);
+    public VaultSession? Session { get; private set; }
+    public BridgeServer Bridge { get; }
+    /// <summary>Synchronisation directe avec OneDrive ou Google Drive (0.1.5.1).</summary>
+    public CloudService Cloud { get; }
+    /// <summary>asukey, gestionnaire de passkeys de Windows 11 (0.1.8).</summary>
+    public PasskeyProvider Passkeys { get; private set; } = null!;
+
+    public event Action? Unlocked;
+    public event Action? Locked;
+    /// <summary>Juste avant le verrouillage : les éditeurs ouverts enregistrent leur brouillon.</summary>
+    public event Action? Locking;
+    public event Action? DataChanged;
+    /// <summary>Mode présentation activé ou désactivé (0.2.0).</summary>
+    public event Action? PresentingChanged;
+
+    /// <summary>
+    /// Mode présentation (0.2.0) : pour montrer asukey en réunion, en tutoriel ou en capture. La fenêtre redevient
+    /// visible dans les partages d'écran, mais aucun secret ne peut s'afficher (mots de passe, codes 2FA, numéros,
+    /// affichage en grand) ; copier et remplir fonctionnent toujours. Jamais enregistré : il s'arrête au verrouillage.
+    /// </summary>
+    public bool Presenting { get; private set; }
+
+    public void SetPresenting(bool on)
+    {
+        if (Presenting == on) return;
+        Presenting = on;
+        if (on) Views.LargeTypeWindow.CloseAll(); // un secret affiché en grand ne doit pas apparaître dans le partage d'écran
+        ApplyCaptureProtection();
+        PresentingChanged?.Invoke();
+    }
+
+    /// <summary>Exclusion des captures pour une fenêtre d'asukey : réglage « Masquer des captures », sauf en mode présentation.</summary>
+    public uint CaptureAffinity => Settings.HideFromCapture && !Presenting ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE;
+
+    public void ApplyCaptureProtection() => _window?.ApplyCaptureProtection();
+    public event Action<string>? Toast;
+    /// <summary>Message avec bouton « Annuler » (déplacement, mise à la corbeille).</summary>
+    public event Action<string, Action>? UndoToast;
+
+    private MainWindow _window = null!;
+    private DispatcherQueue _ui = null!;
+    private DispatcherQueueTimer? _tick;
+    private CancellationTokenSource? _sshCts;
+    private DateTime _lastShareSync;
+
+    public AppHost()
+    {
+        Settings.Enforce(Policy);
+        Views.Theme.Configure(Settings); // apparence choisie (0.1.5.1)
+        SiteLogos.Enabled = Settings.SiteLogos; // logos des sites (0.1.6)
+        Bridge = new BridgeServer(this);
+        Cloud = new CloudService(this);
+        VaultSession.DefaultDevice = Environment.MachineName;
+        // Dossiers synchronisés de cet ordinateur : emplacement relatif des coffres partagés, invitations reçues (0.1.5.2).
+        SharedVaults.Roots = () => SyncFolders.Roots().Select(r => (r.Name, r.Path)).ToList();
+        VaultSession.SecretKeys = new DpapiSecretKeyStore();
+        VaultSession.SeenStore = new SettingsSeenStore(this);
+    }
+
+    /// <summary>Dernière version vue de chaque coffre, gardée dans les réglages de ce PC (0.1.5).</summary>
+    private sealed class SettingsSeenStore(AppHost host) : IVaultSeenStore
+    {
+        private readonly Lock _lock = new();
+        public long Get(string vaultKey) { lock (_lock) return host.Settings.VaultSeen.GetValueOrDefault(vaultKey); }
+        public void Put(string vaultKey, long updated)
+        {
+            lock (_lock)
+            {
+                if (updated <= host.Settings.VaultSeen.GetValueOrDefault(vaultKey)) return;
+                host.Settings.VaultSeen[vaultKey] = updated;
+            }
+            host.SaveSettings();
+        }
+    }
+
+    /// <summary>Oublie la dernière version vue d'un coffre (avant une restauration volontaire de sauvegarde).</summary>
+    public void ForgetSeen(VaultSession s)
+    {
+        if (s.SeenKey is { } k && Settings.VaultSeen.Remove(k)) SaveSettings();
+    }
+
+    public void Start(MainWindow window)
+    {
+        _window = window; _ui = window.DispatcherQueue;
+        // Sites qui acceptent les clés d'accès (0.3.1) : copie locale de la liste publique, lue avant la première analyse.
+        if (Settings.PasskeyDirectory) Asukey.Core.Tools.PasskeyDirectory.LoadCache();
+        // Passkeys de Windows (0.1.8) : serveur COM dès le lancement, surtout quand c'est Windows qui lance asukey.
+        Passkeys = new PasskeyProvider(this, _ui);
+        if (!Asukey.App.App.SmokeTest && (Settings.PasskeyProvider || PasskeyProvider.LaunchedByWindows))
+            Passkeys.Start(register: Settings.PasskeyProvider);
+        // Lancement de contrôle (release.ps1) : pas d'extension de navigateur, l'app installée peut tourner à côté.
+        if (Settings.BrowserBridge && !Asukey.App.App.SmokeTest) Bridge.Start();
+        _ = Task.Run(BrowserExtensions.RefreshPrepared); // extension actualisée après une mise à jour de Coffre (0.1.5.1)
+        _tick = _ui.CreateTimer();
+        _tick.Interval = TimeSpan.FromSeconds(5);
+        _tick.Tick += (_, _) => Tick();
+        _tick.Start();
+    }
+
+    public void SaveSettings() { try { Settings.Save(); } catch (IOException e) { Diagnostics.Log("Réglages : " + e.Message); } }
+    public void ShowWindow() => _window.BringToFront();
+
+    /// <summary>
+    /// Déverrouillage demandé depuis un champ du navigateur (0.4.0) : la fenêtre active (le navigateur) est retenue,
+    /// asukey passe devant et lance Windows Hello ; une fois le coffre ouvert, le navigateur revient au premier plan,
+    /// où la liste des identifiants attend déjà. Sans déverrouillage dans les 2 minutes, rien ne se passe.
+    /// </summary>
+    public void RequestUnlock(string site)
+    {
+        if (Session != null) return;
+        var browser = Native.GetForegroundWindow();
+        if (browser != _window.Hwnd && browser != 0) { _returnTo = browser; _returnUntil = DateTime.UtcNow.AddMinutes(2); }
+        _window.BrowserUnlock(site);
+    }
+
+    /// <summary>
+    /// Association en un clic (0.4.0) : « Autoriser ce navigateur ? » au premier plan. L'extension officielle est
+    /// reconnue ; sinon (Firefox, extension chargée à la main), un avertissement invite à refuser en cas de doute.
+    /// </summary>
+    public Task<bool> ConfirmPairingAsync(string browser, bool official)
+    {
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_ui.TryEnqueue(async () =>
+        {
+            try
+            {
+                _window.BringToFront();
+                var text = official
+                    ? T("L'extension asukey de {0} demande à se connecter. Elle pourra remplir et enregistrer tes identifiants dans ce navigateur.", browser)
+                    : T("Une extension de {0} demande à se connecter à asukey. Elle pourra remplir et enregistrer tes identifiants. Si tu ne viens pas de cliquer sur « Connecter à asukey », refuse.", browser);
+                tcs.TrySetResult(await Views.Dialogs.ConfirmAsync(_window.Root.XamlRoot, T("Autoriser ce navigateur ?"), text, T("Autoriser")));
+            }
+            catch (Exception) { tcs.TrySetResult(false); } // une autre fenêtre de dialogue est déjà ouverte
+        })) tcs.TrySetResult(false);
+        return tcs.Task;
+    }
+
+    private nint _returnTo;
+    private DateTime _returnUntil;
+
+    /// <summary>Après un déverrouillage demandé par le navigateur : lui rendre le premier plan.</summary>
+    private void ReturnToBrowser()
+    {
+        var target = _returnTo; _returnTo = 0;
+        if (target == 0 || DateTime.UtcNow > _returnUntil || !Native.IsWindow(target)) return;
+        _ui.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Native.SetForegroundWindow(target));
+    }
+    public void Notify(string message) => _ui.TryEnqueue(() => Toast?.Invoke(message));
+    public void NotifyUndo(string message, Action undo) => _ui.TryEnqueue(() => UndoToast?.Invoke(message, undo));
+
+    public Task<T> RunAsync<T>(Func<T> work)
+    {
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_ui.TryEnqueue(() =>
+        {
+            try { tcs.SetResult(work()); }
+            catch (Exception e) { tcs.SetException(e); }
+        })) tcs.SetException(new InvalidOperationException("UI"));
+        return tcs.Task;
+    }
+
+    /* ---------------- Ouverture / verrouillage ---------------- */
+    public bool VaultExists => File.Exists(Settings.VaultPath);
+
+    public void Opened(VaultSession s, bool viaPassword)
+    {
+        var shown = System.Diagnostics.Stopwatch.StartNew();
+        Session = s;
+        s.Changed += () => _ui.TryEnqueue(() => DataChanged?.Invoke());
+        s.Changed += () => _ui.TryEnqueue(Cloud.MarkDirty); // envoi vers le cloud quelques secondes après une modification
+        _ui.TryEnqueue(() => _ = Cloud.SyncNowAsync(quiet: true));
+        RememberLockPhoto();
+        // Liste des comptes de cet ordinateur (0.1.6) : ce coffre en tête, avec le nom et l'adresse de son profil.
+        Settings.RememberAccount(s.FilePath, s.Data.Profile?.FullName ?? "", s.Data.Profile?.Email ?? "");
+        SaveSettings();
+        if (viaPassword) { Settings.HelloPasswordCheckedAt = Clock.Now(); SaveSettings(); }
+        StartSsh();
+        _ = BackupIfDueAsync();
+        Unlocked?.Invoke();
+        ReturnToBrowser();
+        // Mesure locale (0.1.4) : du déverrouillage à l'affichage de la liste, et mémoire utilisée.
+        _ui.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Diagnostics.Perf($"ouverture du coffre ({s.Items.Count()} éléments)", shown.Elapsed));
+        NotifyExpiries();
+        _ui.TryEnqueue(() => _ = Updates.ShowWhatsNewAsync(this)); // après une mise à jour : nouveautés (0.1.3)
+    }
+
+    /// <summary>Échéances (0.0.7) : une notification Windows par jour au plus, au déverrouillage.</summary>
+    private void NotifyExpiries()
+    {
+        if (Session == null || !Settings.ExpiryNotifications) return;
+        var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (Settings.LastExpiryNotice == today) return;
+        var soon = Watchtower.Upcoming(Session.Items, 30);
+        if (soon.Count == 0) return;
+        Settings.LastExpiryNotice = today; SaveSettings();
+        var first = soon[0];
+        var title = soon.Count == 1 ? T("« {0} » expire bientôt", first.Item.Title) : T("{0} éléments expirent bientôt", soon.Count);
+        var text = string.Join("\n", soon.Take(3).Select(x => x.When < DateTime.Today
+            ? T("{0} : expiré le {1}", x.Item.Title, x.When.ToString("d MMM yyyy", Culture))
+            : T("{0} : expire le {1}", x.Item.Title, x.When.ToString("d MMM yyyy", Culture))));
+        Notifications.Show(title, text);
+    }
+
+    /// <summary>Windows Hello autorisé maintenant ? (stratégie : mot de passe exigé tous les N jours)</summary>
+    public bool HelloAllowedNow =>
+        Settings.HelloBlob != null && Clock.Now() - Settings.HelloPasswordCheckedAt < TimeSpan.FromDays(Policy.HelloPasswordMaxAgeDays ?? 14).TotalMilliseconds;
+
+    /// <summary>
+    /// Copie de la photo du profil pour l'écran de verrouillage (0.1.4) : le profil est chiffré dans le coffre,
+    /// la photo doit donc être gardée à part (dans les réglages de cet ordinateur) pour s'afficher avant le
+    /// déverrouillage. Ni le nom ni rien d'autre n'en sort. Réglage « Photo sur l'écran de verrouillage » pour la retirer.
+    /// </summary>
+    public void RememberLockPhoto()
+    {
+        var photo = Settings.LockShowPhoto ? Session?.Data.Profile?.Photo : null;
+        if (photo is { Length: > 400_000 }) photo = null; // photo trop lourde pour le fichier de réglages
+        if (photo == Settings.LockPhoto) return;
+        Settings.LockPhoto = photo;
+        SaveSettings();
+    }
+
+    public void Lock()
+    {
+        if (Session == null) return;
+        if (Presenting) { Presenting = false; ApplyCaptureProtection(); }
+        RememberLockPhoto();
+        try { Locking?.Invoke(); } catch (Exception e) when (e is IOException or InvalidOperationException) { Diagnostics.Log("Verrouillage : " + e.Message); }
+        _sshCts?.Cancel(); _sshCts = null;
+        try { Session.Save(); } catch (IOException e) { Diagnostics.Log("Enregistrement au verrouillage : " + e.Message); }
+        Session.Dispose();
+        Session = null;
+        Asukey.Core.Security.Strength.ClearCache(); // les mots de passe évalués ne restent pas en mémoire
+        ClearClipboardNow();
+        Locked?.Invoke();
+        _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées au cloud (0.1.5.1)
+    }
+
+    private bool _bridgeWarned;
+
+    /// <summary>
+    /// Port du pont déjà pris (0.4.1) : souvent une autre copie d'asukey (la version installée à côté d'une version
+    /// de développement). L'extension parle alors à cette copie, et l'association échoue. On le dit une fois, et on
+    /// reprend le port dès qu'il se libère.
+    /// </summary>
+    private void BridgeTick()
+    {
+        if (!Settings.BrowserBridge || Bridge.Listening || Bridge.Error != "PORT_IN_USE" || Asukey.App.App.SmokeTest) return;
+        Bridge.Start();
+        if (Bridge.Listening) { Toast?.Invoke(T("Connexion avec le navigateur active")); return; }
+        if (_bridgeWarned) return;
+        _bridgeWarned = true;
+        Toast?.Invoke(T("Une autre copie d'asukey utilise la connexion avec le navigateur. Quitte-la pour que l'extension parle à celle-ci."));
+    }
+
+    private void Tick()
+    {
+        Cloud.Tick(); // synchronisation cloud directe (0.1.5.1), coffre ouvert ou verrouillé
+        BridgeTick();
+        if (Session == null) return;
+        if (Settings.AutoLockMinutes > 0 && Native.IdleTime() > TimeSpan.FromMinutes(Settings.AutoLockMinutes)) { Lock(); return; }
+        try
+        {
+            if (Session.SyncFromDisk()) Toast?.Invoke(T("Ton coffre a été mis à jour depuis un autre appareil"));
+            var (changes, any) = Session.Shared.Tick();
+            if (any) DataChanged?.Invoke();
+            foreach (var c in changes)
+                Toast?.Invoke(c.Joined ? T("{0} a rejoint « {1} »", c.By, c.VaultName) : T("« {0} » mis à jour par {1}", c.VaultName, c.By));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException) { Diagnostics.Log("Synchronisation : " + e.Message); }
+        _ = Updates.AutoCheckAsync(this); // au plus une fois par 24 heures (0.1.2)
+        if (DateTime.Now - _lastShareSync > TimeSpan.FromMinutes(10)) { _lastShareSync = DateTime.Now; _ = BackupIfDueAsync(); }
+    }
+
+    /* ---------------- Sauvegardes ---------------- */
+    public async Task<BackupInfo?> BackupIfDueAsync(bool force = false)
+    {
+        if (Session == null || (!force && !Backups.IsDue(Settings.LastBackup, Settings.BackupFrequency))) return null;
+        // Mode voyage : pas de sauvegarde automatique (elle contiendrait un coffre allégé, ou pire, l'ancienne copie complète resterait à côté).
+        if (Session.Data.Travel != null && !force) return null;
+        var path = Session.FilePath; var dir = Settings.BackupDirectoryFor(path); var keep = Settings.BackupKeep;
+        try
+        {
+            var info = await Task.Run(() => Backups.Run(path, dir, keep));
+            Settings.LastBackup = DateTime.Now; SaveSettings();
+            Session?.Log("backup", null, Path.GetFileName(info.Path));
+            return info;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException)
+        {
+            Diagnostics.Log("Sauvegarde : " + e.Message);
+            Toast?.Invoke(T("La sauvegarde automatique a échoué : {0}", e.Message));
+            return null;
+        }
+    }
+
+    /* ---------------- Agent SSH ---------------- */
+    public List<SshKey> SshKeys()
+    {
+        var list = new List<SshKey>();
+        if (Session == null) return list;
+        foreach (var it in Session.Items.Where(i => i.IsActive && i.Category == Categories.SshKey && i.Field("privateKey").Length > 0))
+        {
+            try { var k = SshKey.Parse(it.Field("privateKey")); k.Comment = it.Title; list.Add(k); }
+            catch (SshException) { }
+        }
+        return list;
+    }
+
+    public void StartSsh()
+    {
+        _sshCts?.Cancel(); _sshCts = null;
+        if (!Settings.SshAgent || Session == null) return;
+        _sshCts = new CancellationTokenSource();
+        var agent = new SshAgent(() => RunAsync(SshKeys).GetAwaiter().GetResult(), Approve); // appelé depuis le thread du canal, jamais l'UI
+        agent.Used += (k, ok) => _ui.TryEnqueue(() => Session?.Log(ok ? "ssh_sign" : "ssh_refused", null, k.Comment));
+        var ct = _sshCts.Token;
+        _ = Task.Run(async () =>
+        {
+            try { await agent.ServeNamedPipeAsync(SshAgent.WindowsPipeName, ct); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Diagnostics.Log("Agent SSH : " + e.Message);
+                Notify(T("L'agent SSH n'a pas pu démarrer. Arrête le service Windows « OpenSSH Authentication Agent »."));
+            }
+        }, ct);
+    }
+
+    private Task<bool> Approve(SshKey key, string client)
+    {
+        if (!Settings.SshConfirmEachUse) return Task.FromResult(true);
+        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ui.TryEnqueue(async () =>
+        {
+            try { _window.BringToFront(); tcs.SetResult(await Views.Dialogs.ConfirmAsync(_window.Root.XamlRoot, T("Autoriser la clé SSH ?"), T("Un programme veut utiliser la clé « {0} » pour se connecter.", key.Comment), T("Autoriser"))); }
+            catch (Exception) { tcs.TrySetResult(false); }
+        });
+        return tcs.Task;
+    }
+
+    /* ---------------- Presse-papiers protégé ---------------- */
+    private string? _clip;
+    private DispatcherQueueTimer? _clipTimer;
+
+    /// <summary>
+    /// Copie d'une information non secrète (code de partage, clé publique) : pas d'effacement
+    /// automatique, pour qu'elle survive au temps de l'envoyer par message ou de changer de coffre.
+    /// </summary>
+    public void CopyPublic(string text, string? message = null)
+    {
+        var dp = new DataPackage();
+        dp.SetText(text);
+        // Le presse-papiers peut être tenu un instant par une autre app (COMException CLIPBRD_E_CANT_OPEN) :
+        // on réessaie brièvement, et Flush (garder le texte après fermeture d'asukey) n'est qu'un bonus.
+        for (var i = 0; ; i++)
+        {
+            try { Clipboard.SetContent(dp); break; }
+            catch (COMException) when (i < 4) { Thread.Sleep(30); }
+            catch (COMException) { Toast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
+        }
+        try { Clipboard.Flush(); } catch (COMException) { }
+        Toast?.Invoke(message ?? T("Copié"));
+    }
+
+    /// <summary>Nombre de copies réussies (0.3.0) : la fiche compare avant et après pour confirmer « Copié » sur place.</summary>
+    public int CopyCount { get; private set; }
+
+    public void Copy(string text, VaultItem? item = null, string? what = null, string? label = null)
+    {
+        var dp = new DataPackage();
+        dp.SetText(text);
+        // Exclu de l'historique Windows (Win+V) et de la synchronisation entre appareils.
+        var opts = new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false };
+        for (var i = 0; ; i++)
+        {
+            try { Clipboard.SetContentWithOptions(dp, opts); break; }
+            catch (COMException) when (i < 4) { Thread.Sleep(30); }
+            catch (COMException) { Toast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
+        }
+        _clip = text;
+        CopyCount++;
+        if (item != null) Session?.LogAccess("copy", item, what);
+        Toast?.Invoke(Copied(what, label));
+        _clipTimer?.Stop();
+        if (Settings.ClipboardSeconds <= 0) return;
+        _clipTimer = _ui.CreateTimer();
+        _clipTimer.Interval = TimeSpan.FromSeconds(Settings.ClipboardSeconds);
+        _clipTimer.IsRepeating = false;
+        _clipTimer.Tick += (_, _) => ClearClipboardNow();
+        _clipTimer.Start();
+    }
+
+    /// <summary>
+    /// « Site web copié », « Adresse e-mail copiée » : le nom du champ tel qu'il est affiché dans la fiche, avec
+    /// l'accord au féminin pour les noms féminins courants.
+    /// </summary>
+    private static string Copied(string? what, string? label)
+    {
+        if (label is not { Length: > 0 }) return what is "password" or "history" ? T("Mot de passe copié") : what == "totp" ? T("Code copié") : T("Copié");
+        var name = char.ToUpper(label[0], System.Globalization.CultureInfo.CurrentCulture) + label[1..];
+        var first = label.Split(' ', 2)[0].ToLowerInvariant();
+        return FeminineWords.Contains(first) ? T("{0} copiée", name) : T("{0} copié", name);
+    }
+
+    private static readonly HashSet<string> FeminineWords = ["adresse", "clé", "date", "empreinte", "expiration", "banque", "question", "réponse", "note", "carte", "phrase", "licence", "référence"];
+
+    public async void ClearClipboardNow()
+    {
+        if (_clip == null) return;
+        var expected = _clip; _clip = null;
+        try
+        {
+            var c = Clipboard.GetContent();
+            if (c.Contains(StandardDataFormats.Text) && await c.GetTextAsync() == expected) Clipboard.Clear();
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
+    }
+
+    /* ---------------- Windows Hello ---------------- */
+    public async Task EnableHelloAsync(VaultSession? session = null)
+    {
+        var s = session ?? Session;
+        if (s == null) return;
+        var dek = s.ExportKeyForWrapping();
+        try { Settings.HelloBlob = await WindowsHello.EnrollAsync(dek); Settings.HelloPasswordCheckedAt = Clock.Now(); SaveSettings(); s.Log("hello_enable"); s.Save(); }
+        finally { CryptographicOperations.ZeroMemory(dek); }
+    }
+
+    public async Task DisableHelloAsync()
+    {
+        Settings.HelloBlob = null; SaveSettings();
+        await WindowsHello.RemoveAsync();
+        Session?.Log("hello_disable");
+    }
+}

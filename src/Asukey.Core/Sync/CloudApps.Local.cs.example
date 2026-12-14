@@ -1,0 +1,19 @@
+// Copie ce fichier sous le nom CloudApps.Local.cs (dans ce même dossier), puis remplace les valeurs par les
+// identifiants de TES applications inscrites chez Microsoft et Google (docs/CLOUD.md).
+// Fichier local : ignoré par Git (.gitignore), jamais livré dans les archives ni publié.
+// Sans lui, tout compile et OneDrive / Google Drive restent « pas encore activés » dans Réglages › Synchronisation.
+namespace Asukey.Core.Sync;
+
+public static partial class CloudApps
+{
+    static partial void Local(ref string oneDrive, ref string googleId, ref string googleSecret)
+    {
+        // OneDrive : « ID d'application (client) » d'une application de bureau Microsoft Entra (PKCE, aucun secret).
+        oneDrive = "00000000-0000-0000-0000-000000000000";
+        // Google Drive : client OAuth « Application de bureau », champ d'application drive.file.
+        googleId = "COLLE-TON-ID-CLIENT.apps.googleusercontent.com";
+        // Pour une application de bureau, Google ne considère pas ce « secret » comme confidentiel,
+        // mais il reste propre à l'éditeur : ne le publie pas.
+        googleSecret = "COLLE-TON-SECRET-CLIENT";
+    }
+}

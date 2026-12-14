@@ -1,0 +1,28 @@
+# asukey
+
+Gestionnaire de mots de passe **local** pour Windows 11, chiffré de bout en bout, sans compte en ligne.
+
+**Dernière version : {{VERSION}}** ({{DATE}})
+
+{{STORE}}
+- **Télécharger** : [{{SITE}}]({{SITE}}) (kit d'installation)
+- **Déjà installé** (0.1.2 ou plus récent) : asukey propose les mises à jour tout seul.
+- **Toutes les versions** : [Releases](https://github.com/{{REPO}}/releases) · [Journal des versions](CHANGELOG.md)
+
+## Nouveautés de la {{VERSION}}
+
+{{NOTES}}
+
+## Installer
+
+1. Télécharge `asukey-{{VERSION}}-kit.zip` depuis la [dernière version](https://github.com/{{REPO}}/releases/latest).
+2. Clic droit › **Extraire tout**, puis double-clic sur **Installer asukey**.
+3. Windows demande d'approuver l'éditeur d'asukey une seule fois par ordinateur.
+
+## Sécurité
+
+Les paquets sont signés par le certificat [asukey.cer]({{SITE}}/asukey.cer) ; Windows refuse une mise à jour signée par un autre. Le site ne reçoit rien de ton coffre : l'application y lit seulement [version.json]({{SITE}}/version.json).
+
+Ce dépôt contient le site de téléchargement et des mises à jour. Il est publié par `tools/release.ps1 -Publish`.
+
+**Code source** (licence GPLv3) : [sierrda-dev/asukey-app](https://github.com/sierrda-dev/asukey-app). Signaler une faille : [politique de sécurité](https://github.com/sierrda-dev/asukey-app/security/policy).

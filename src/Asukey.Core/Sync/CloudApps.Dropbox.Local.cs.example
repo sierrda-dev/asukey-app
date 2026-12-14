@@ -1,0 +1,8 @@
+// Copie ce fichier sous le nom CloudApps.Dropbox.Local.cs (dans ce même dossier), puis remplace COLLE-TON-APP-KEY-ICI
+// par l'App key de ton application Dropbox (docs/CLOUD.md). Fichier local : ignoré par Git, jamais dans les archives.
+namespace Asukey.Core.Sync;
+
+public static partial class CloudApps
+{
+    static partial void LocalDropbox(ref string dropbox) => dropbox = "COLLE-TON-APP-KEY-ICI";
+}
