@@ -41,7 +41,7 @@ const FORM = `<!doctype html><html><head><meta charset=utf-8><title>Connexion</t
 
   const EXT = require('path').resolve(__dirname, '../../extension');
   const ctx = await chromium.launchPersistentContext(TMP + '/chrome', { executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: false, locale: 'fr-FR',
-    args: ['--no-sandbox', '--no-proxy-server', '--lang=fr', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+    args: ['--no-sandbox', '--no-proxy-server', '--lang=fr', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 15000 });
   const extId = sw.url().split('/')[2];
   const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${extId}/popup.html`);

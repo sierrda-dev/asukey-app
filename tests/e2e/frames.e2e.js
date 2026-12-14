@@ -47,7 +47,7 @@ const FRAME = { '/login': `<form><input id=u name=username autocomplete=username
   const code = /association : (\w{4}-\w{4})/.exec(out)[1];
   const EXT = path.resolve(__dirname, '../../extension');
   const ctx = await chromium.launchPersistentContext(path.join(TMP, 'chrome'), { executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: false,
-    args: ['--no-sandbox', '--no-proxy-server', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+    args: ['--no-sandbox', '--no-proxy-server', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const extId = sw.url().split('/')[2];
   const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${extId}/popup.html`);

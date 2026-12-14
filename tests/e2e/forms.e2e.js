@@ -30,7 +30,7 @@ const PAGES = {
   const code = /association : (\w{4}-\w{4})/.exec(out)[1];
   const EXT = path.resolve(__dirname, '../../extension');
   const ctx = await chromium.launchPersistentContext(path.join(TMP, 'chrome'), { executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: false,
-    args: ['--no-sandbox', '--no-proxy-server', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`] });
+    args: ['--no-sandbox', '--no-proxy-server', `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--disable-features=DisableLoadExtensionCommandLineSwitch'] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
   const pop = await ctx.newPage(); await pop.goto(`chrome-extension://${sw.url().split('/')[2]}/popup.html`);
   await pop.waitForSelector('.gate input'); await pop.fill('.gate input', code); await pop.click('.gate .btn'); await sleep(1200); await pop.close();
