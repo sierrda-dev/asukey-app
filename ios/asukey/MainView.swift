@@ -497,6 +497,9 @@ struct ItemMenu: View {
                     Button("Déplacer…", systemImage: "folder") { model.moving = item }
                 }
             }
+            if model.canChangePassword(item) {
+                Button("Changer le mot de passe sur le site", systemImage: "key.viewfinder") { model.openChangePassword(item) }
+            }
             if !(item.json["versions"]?.array ?? []).isEmpty {
                 Button("Historique des versions…", systemImage: "clock.arrow.circlepath") { model.versionsFor = item }
             }
@@ -523,9 +526,11 @@ struct SearchView: View {
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let list = q.isEmpty ? [] : model.list(for: .all, query: q)
-        let cats = q.isEmpty ? [] : Category.allCases.filter { Theme.plural($0).localizedCaseInsensitiveContains(q) && model.count(.category($0)) > 0 }
-        let vaults = q.isEmpty ? [] : (model.vault?.vaults ?? []).filter { $0.name.localizedCaseInsensitiveContains(q) }
-        let tags = q.isEmpty ? [] : model.tags.filter { $0.localizedCaseInsensitiveContains(q) }
+        // Sans accents ni casse : « eleve » trouve « Élève », « cles » trouve « Clés d'API ».
+        let fq = SearchText.fold(q)
+        let cats = q.isEmpty ? [] : Category.allCases.filter { SearchText.fold(Theme.plural($0)).contains(fq) && model.count(.category($0)) > 0 }
+        let vaults = q.isEmpty ? [] : (model.vault?.vaults ?? []).filter { SearchText.fold($0.name).contains(fq) }
+        let tags = q.isEmpty ? [] : model.tags.filter { SearchText.fold($0).contains(fq) }
         List {
             if !cats.isEmpty || !vaults.isEmpty || !tags.isEmpty {
                 Section {

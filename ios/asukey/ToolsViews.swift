@@ -420,8 +420,8 @@ struct SentinelListView: View {
                                 if model.canEdit(item) {
                                     Button("Ignorer", systemImage: "eye.slash") { model.setIgnored(item, kind: k.ignoreKey, true) }.tint(.gray)
                                 }
-                                if k.needsNewPassword, let url = model.changePasswordURL(item) {
-                                    Button("Changer", systemImage: "key.viewfinder") { openURL(url) }.tint(Theme.accent)
+                                if k.needsNewPassword && model.canChangePassword(item) {
+                                    Button("Changer", systemImage: "key.viewfinder") { model.openChangePassword(item) }.tint(Theme.accent)
                                 }
                             }
                     }

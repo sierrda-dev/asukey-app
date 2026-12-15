@@ -5,10 +5,25 @@ import UIKit
 /// Couleurs, icônes et formes communes, comme la version Windows : tuiles en carré arrondi (arrondi proportionnel
 /// à la taille), couleur par catégorie, bleu asukey.
 enum Theme {
-    static let accent = Color(red: 0.10, green: 0.43, blue: 0.96)        // #1a6ef5
+    /// Bleu d'asukey (#0570EB, comme Windows 0.3.1 et la version Mac).
+    static let accent = Color(red: 5 / 255, green: 112 / 255, blue: 235 / 255)
     static let blue = Color(red: 59 / 255, green: 111 / 255, blue: 242 / 255)
     static let purple = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
     static let brand = LinearGradient(colors: [blue, purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// Étapes du Parcours de connexion (Windows 0.4.1, Theme.StepPassword/StepTwoFactor/StepPasskey) : mot de passe
+    /// orange, 2FA jaune, clé d'accès vert, en clair et en sombre.
+    static let stepPassword = dynamic(light: 0xC25E00, dark: 0xF08A1C)
+    static let stepTwoFactor = dynamic(light: 0xA87C00, dark: 0xF2C230)
+    static let stepPasskey = dynamic(light: 0x0F7B0F, dark: 0x3CC56E)
+
+    /// Couleur qui suit le thème clair ou sombre.
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        func ui(_ v: UInt32) -> UIColor {
+            UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+        }
+        return Color(uiColor: UIColor { t in t.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+    }
 
     static func tileRadius(_ size: CGFloat) -> CGFloat { (size * 0.22).rounded() }
 
@@ -89,8 +104,8 @@ enum Theme {
         return Color(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
     }
 
-    /// Libellés des champs (fiche), violet asukey comme les libellés de 1Password.
-    static let label = Color(red: 0.42, green: 0.32, blue: 0.86)
+    /// Libellés des champs de la fiche (Theme.FieldLabel sous Windows, fieldLabel sur Mac).
+    static let label = dynamic(light: 0x5B5FC7, dark: 0xA5A8F0)
 
     /// « mardi 24 novembre 2026 à 10:12 ».
     static func longDate(_ ms: Int64) -> String {
@@ -247,37 +262,48 @@ struct CategoryIcon: View {
     }
 }
 
-/// Logo d'asukey dessiné (même composition que l'icône : disque blanc, anneau, arc en dégradé, serrure).
+/// Logo d'asukey (0.3.2, « serrure monumentale ») : tête ronde en dégradé bleu-violet sur un corps évasé violet,
+/// dans une tuile blanche. Mêmes proportions que docs/logo/asukey-logo.svg (grille de 64) et que la version Mac.
 struct LogoMark: View {
     var size: CGFloat = 96
+    /// Sans tuile blanche : la serrure seule (sur un fond déjà clair).
+    var bare = false
 
     var body: some View {
-        ZStack {
-            Circle().fill(.white).shadow(color: Color(red: 0.24, green: 0.31, blue: 0.63).opacity(0.25), radius: size * 0.05, y: size * 0.02)
-            Circle().stroke(Color(red: 207 / 255, green: 222 / 255, blue: 250 / 255), lineWidth: size * 0.022).padding(size * 0.095)
-            Circle().trim(from: 0, to: 1 / 3)
-                .stroke(AngularGradient(colors: [Theme.blue, Theme.purple], center: .center, startAngle: .degrees(0), endAngle: .degrees(120)),
-                        style: StrokeStyle(lineWidth: size * 0.028, lineCap: .round))
-                .rotationEffect(.degrees(-90)).padding(size * 0.095)
-            Circle().fill(Color(red: 232 / 255, green: 239 / 255, blue: 253 / 255)).padding(size * 0.195)
-            Circle().fill(Theme.brand).padding(size * 0.265)
-            Keyhole().fill(Color(red: 250 / 255, green: 251 / 255, blue: 1)).frame(width: size * 0.47, height: size * 0.47)
+        let k = size / 64
+        ZStack(alignment: .topLeading) {
+            if !bare {
+                RoundedRectangle(cornerRadius: 14 * k, style: .continuous)
+                    .fill(Color.white)
+                    .shadow(color: Color(red: 0.24, green: 0.31, blue: 0.63).opacity(0.18), radius: 6 * k, y: 2 * k)
+                    .overlay(RoundedRectangle(cornerRadius: 14 * k, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: max(0.5, k * 0.5)))
+            }
+            Keyhole()
+                .fill(LinearGradient(colors: [Theme.hex("#8A6BFF"), Theme.hex("#5B3BEF")], startPoint: .top, endPoint: .bottom))
+            Circle()
+                .fill(LinearGradient(colors: [Theme.hex("#2A8BFF"), Theme.hex("#6A45F5")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 30 * k, height: 30 * k)
+                .offset(x: 17 * k, y: 9 * k)
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size, alignment: .topLeading)
         .accessibilityLabel("asukey")
     }
 }
 
-/// Trou de serrure du logo, dans un carré (proportions de tools/icons/dessin.py).
+/// Corps de la serrure du logo : trapèze aux coins bas arrondis (de y 33 à 55,5 sur 64).
 struct Keyhole: Shape {
-    func path(in rect: CGRect) -> Path {
-        let d = rect.width, cx = rect.midX, cy = rect.midY
-        let r = d * 0.135
-        var p = Path()
-        p.addEllipse(in: CGRect(x: cx - r, y: cy - r - d * 0.06, width: 2 * r, height: 2 * r))
-        let w = d * 0.09
-        p.addRoundedRect(in: CGRect(x: cx - w / 2, y: cy - d * 0.06, width: w, height: d * 0.30), cornerSize: CGSize(width: w / 2, height: w / 2))
-        return p
+    func path(in r: CGRect) -> Path {
+        let k = r.width / 64
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * k, y: r.minY + y * k) }
+        var path = Path()
+        path.move(to: p(25, 33))
+        path.addLine(to: p(39, 33))
+        path.addLine(to: p(43.6, 52.6))
+        path.addQuadCurve(to: p(41.2, 55.5), control: p(44.2, 55.5))
+        path.addLine(to: p(22.8, 55.5))
+        path.addQuadCurve(to: p(20.4, 52.6), control: p(19.8, 55.5))
+        path.closeSubpath()
+        return path
     }
 }
 

@@ -16,6 +16,11 @@ struct ItemEditorView: View {
     @State private var showGenerator = false
     @State private var confirmTrash = false
     @State private var confirmNoUser = false
+    /// Confirmation avant d'abandonner une saisie (Windows 0.4.1).
+    @State private var confirmDiscard = false
+    /// Champ dont l'alias e-mail est en cours de création.
+    @State private var creatingAlias: String?
+    @AppStorage(AppModel.aliasServiceKey) private var aliasService = ""
     @FocusState private var titleFocused: Bool
 
     init(original: Item, isNew: Bool) {
@@ -117,7 +122,7 @@ struct ItemEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler", role: .cancel) { dismiss() }
+                    Button("Annuler", role: .cancel) { if hasChanges { confirmDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enregistrer", role: .confirm) {
@@ -138,6 +143,11 @@ struct ItemEditorView: View {
             .confirmationDialog("Mettre cet élément à la corbeille ?", isPresented: $confirmTrash, titleVisibility: .visible) {
                 Button("Mettre à la corbeille", role: .destructive) { model.trash(original); model.editing = nil }
             } message: { Text("Il reste 30 jours dans « Supprimés récemment ».") }
+            .confirmationDialog(isNew ? "Abandonner ce nouvel élément ?" : "Abandonner tes modifications ?", isPresented: $confirmDiscard,
+                                titleVisibility: .visible) {
+                Button("Abandonner", role: .destructive) { dismiss() }
+                Button("Continuer la saisie", role: .cancel) {}
+            } message: { Text(isNew ? "Ce que tu as saisi ne sera pas enregistré." : "Tes changements ne seront pas enregistrés.") }
             .confirmationDialog("Enregistrer sans identifiant ?", isPresented: $confirmNoUser, titleVisibility: .visible) {
                 Button("Enregistrer quand même") { save() }
                 Button("Ajouter un identifiant", role: .cancel) {}
@@ -214,12 +224,40 @@ struct ItemEditorView: View {
             SecureOrPlainField(label: f.label, text: binding(f.key))
         } else if f.key == "address" || f.key == "publicKey" {
             TextField(f.label, text: binding(f.key), axis: .vertical).lineLimit(2...6)
+        } else if (f.key == "email" || f.key == "username") && !aliasService.isEmpty && item.category == .login {
+            // Alias e-mail (Windows 0.4.1) : une adresse pour ce site, créée tout de suite chez le service choisi.
+            HStack {
+                plainField(f)
+                if creatingAlias == f.key {
+                    ProgressView().accessibilityLabel("Création de l'alias")
+                } else {
+                    Button { createAlias(into: f.key) } label: { Image(systemName: "envelope.badge.shield.half.filled") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Créer un alias \(EmailAliases.label(aliasService)) pour ce site")
+                }
+            }
         } else {
-            TextField(f.label, text: binding(f.key))
-                .keyboardType(keyboard(f.key))
-                .textContentType(contentType(f.key))
-                .textInputAutocapitalization(f.key == "firstName" || f.key == "lastName" || f.key == "holder" ? .words : .never)
-                .autocorrectionDisabled()
+            plainField(f)
+        }
+    }
+
+    private func plainField(_ f: (key: String, label: String, secret: Bool)) -> some View {
+        TextField(f.label, text: binding(f.key))
+            .keyboardType(keyboard(f.key))
+            .textContentType(contentType(f.key))
+            .textInputAutocapitalization(f.key == "firstName" || f.key == "lastName" || f.key == "holder" ? .words : .never)
+            .autocorrectionDisabled()
+    }
+
+    private func createAlias(into key: String) {
+        let url = (fieldValues["url"] ?? "").trimmingCharacters(in: .whitespaces)
+        let site = url.isEmpty ? item.title : url
+        creatingAlias = key
+        Task {
+            if let alias = await model.createEmailAlias(site: site) {
+                withAnimation(.snappy) { fieldValues[key] = alias }
+            }
+            creatingAlias = nil
         }
     }
 

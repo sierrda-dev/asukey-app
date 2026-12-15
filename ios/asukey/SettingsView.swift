@@ -35,6 +35,7 @@ struct SettingsView: View {
                 page("Sécurité", "lock.fill", .orange) { SecuritySettings() }
                 page("Confidentialité", "checkmark.shield.fill", .green) { PrivacySettings() }
                 page("Remplissage automatique", "rectangle.and.pencil.and.ellipsis", .gray) { AutoFillSettings() }
+                page("Générateur", "envelope.badge.shield.half.filled", .mint) { AliasSettings() }
                 page("Synchronisation", "arrow.triangle.2.circlepath", .teal) { SyncSettings() }
             }
 
@@ -193,6 +194,77 @@ private struct AutoFillSettings: View {
             on = await model.autoFillEnabled()
             #endif
         }
+    }
+}
+
+/// Alias e-mail (Windows 0.4.1, Réglages › Générateur) : service, jeton d'API (trousseau de cet iPhone), domaine
+/// addy.io, serveur auto-hébergé, alias d'essai.
+private struct AliasSettings: View {
+    @EnvironmentObject var model: AppModel
+    @AppStorage(AppModel.aliasServiceKey) private var service = ""
+    @AppStorage(AppModel.aliasDomainKey) private var domain = ""
+    @AppStorage(AppModel.aliasServerKey) private var server = ""
+    @State private var token = ""
+    @State private var hasToken = !Keychain.aliasToken.isEmpty
+    @State private var testing = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Service d'alias e-mail", selection: $service) {
+                    Text("Aucun").tag("")
+                    ForEach(EmailAliases.services, id: \.self) { Text(EmailAliases.label($0)).tag($0) }
+                }
+            } footer: {
+                Text("Une adresse différente pour chaque site, qui transfère vers ta boîte. Tu la coupes chez le service si le site envoie du spam ou fuit. Le bouton apparaît à côté de l'adresse e-mail dans l'éditeur.")
+            }
+            if !service.isEmpty {
+                Section {
+                    SecureField(hasToken ? "Jeton enregistré (••••)" : "Colle ton jeton d'API", text: $token)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .onSubmit(saveToken)
+                    if !token.isEmpty { Button("Enregistrer le jeton", action: saveToken) }
+                    if let page = EmailAliases.tokenPage(service) {
+                        Button("Créer un jeton chez \(EmailAliases.label(service))") { openURL(page) }
+                    }
+                    if hasToken { Button("Effacer le jeton", role: .destructive) { Keychain.aliasToken = ""; hasToken = false } }
+                } header: { Text("Jeton d'API") } footer: {
+                    Text("Gardé dans le trousseau de cet iPhone. asukey ne l'utilise que pour créer un alias, coffre ouvert, et n'envoie que le nom du site.")
+                }
+                if service == EmailAliases.addy {
+                    Section {
+                        TextField("anonaddy.me", text: $domain).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    } header: { Text("Domaine des alias") } footer: { Text("anonaddy.me par défaut, ou ton propre domaine configuré chez addy.io.") }
+                }
+                if service != EmailAliases.fastmail {
+                    Section {
+                        TextField(EmailAliases.defaultServer(service), text: $server).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
+                    } header: { Text("Serveur auto-hébergé") } footer: { Text("Laisse vide pour utiliser le service en ligne.") }
+                }
+                Section {
+                    Button {
+                        testing = true
+                        Task {
+                            if let alias = await model.createEmailAlias(site: "asukey.com") {
+                                model.copy(alias, secret: false, what: "Alias créé et copié : \(alias)")
+                            }
+                            testing = false
+                        }
+                    } label: {
+                        HStack { Text("Créer un alias d'essai"); Spacer(); if testing { ProgressView() } }
+                    }
+                    .disabled(testing || !hasToken)
+                } footer: { Text("Crée un vrai alias « asukey.com » pour vérifier le jeton. Tu pourras le supprimer chez le service.") }
+            }
+        }
+    }
+
+    private func saveToken() {
+        guard !token.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        Keychain.aliasToken = token
+        token = ""
+        hasToken = true
     }
 }
 

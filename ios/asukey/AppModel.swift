@@ -445,10 +445,8 @@ final class AppModel: ObservableObject {
         case .tag(let t): list = items.filter { $0.isActive && $0.tags.contains(t) }
         }
         if !q.isEmpty {
-            list = list.filter { it in
-                [it.title, it.field("username"), it.field("email"), it.host, it.notes, it.tags.joined(separator: " ")]
-                    .contains { $0.localizedCaseInsensitiveContains(q) }
-            }
+            // Sans tenir compte des accents ni de la casse, chaque mot cherché séparément (comme Windows 0.3.1).
+            list = list.filter { SearchText.matches($0, q) }
         }
         return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }

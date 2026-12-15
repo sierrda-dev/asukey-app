@@ -54,6 +54,13 @@ struct ItemDetailView: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 4, trailing: 6))
             }
 
+            // Sécurité de connexion (« Parcours », Windows 0.4.1) : mot de passe, 2FA, clé d'accès.
+            if let sec = SignInSecurity(item) {
+                Section {
+                    SignInPath(item: item, security: sec, canEdit: model.canEdit(item) && item.deletedAt == nil)
+                }
+            }
+
             if !main.isEmpty || !passkeys.isEmpty {
                 Section {
                     ForEach(Array(main.enumerated()), id: \.offset) { _, f in
@@ -245,6 +252,94 @@ struct ItemDetailView: View {
         } else if item.fav {
             Label("Favori", systemImage: "star.fill").font(.caption.weight(.medium)).foregroundStyle(.orange)
         }
+    }
+}
+
+/// Sécurité de connexion d'un identifiant (« Parcours », Windows 0.4.1, comme sur Mac) : le niveau et sa phrase,
+/// puis trois étapes reliées (mot de passe, 2FA, clé d'accès). Une étape configurée prend sa couleur (mot de passe
+/// orange, 2FA jaune, clé d'accès vert) avec une coche ; une étape absente reste un cercle en pointillé gris.
+/// L'étape à ajouter, s'il y en a une, est un cercle en pointillé bleu avec un « + » : un toucher ouvre l'éditeur,
+/// un appui long propose « Ne plus proposer ». Rien à faire au niveau maximal.
+struct SignInPath: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    let security: SignInSecurity
+    let canEdit: Bool
+
+    private struct Step { let label: String; let on: Bool; let color: Color; let state: String }
+
+    var body: some View {
+        let offer = canEdit ? security.offer(ignored: item.ignored) : .nothing
+        let steps = [
+            Step(label: "Mot de passe", on: security.hasPassword, color: Theme.stepPassword,
+                 state: security.hasPassword ? "Mot de passe enregistré" : "Pas de mot de passe"),
+            Step(label: "2FA", on: security.hasTwoFactor, color: Theme.stepTwoFactor,
+                 state: security.hasTwoFactor ? "2FA activée" : offer == .twoFactor ? "2FA possible sur ce site" : "2FA non configurée"),
+            Step(label: "Clé d'accès", on: security.hasPasskey, color: Theme.stepPasskey,
+                 state: security.hasPasskey ? "Clé d'accès enregistrée" : "Pas de clé d'accès"),
+        ]
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(security.title).font(.headline)
+                Text(offer == .twoFactor ? "Ce site propose un code à usage unique : ajoute-le pour renforcer la connexion." : security.line)
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            HStack(alignment: .top, spacing: 0) {
+                stepView(steps[0], action: false)
+                link(steps, 1)
+                stepView(steps[1], action: offer == .twoFactor)
+                link(steps, 2)
+                stepView(steps[2], action: false)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sécurité de connexion : \(security.title)")
+    }
+
+    @ViewBuilder
+    private func stepView(_ s: Step, action: Bool) -> some View {
+        let column = VStack(spacing: 6) {
+            ZStack {
+                if s.on {
+                    Circle().fill(s.color.opacity(0.16))
+                    Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(s.color)
+                } else {
+                    Circle().strokeBorder(action ? Theme.accent : Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    if action { Image(systemName: "plus").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.accent) }
+                }
+            }
+            .frame(width: 34, height: 34)
+            Text(s.label).font(.caption.weight(s.on || action ? .semibold : .regular))
+                .foregroundStyle(s.on ? Color.primary : action ? Theme.accent : Color.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(width: 84)
+
+        if action {
+            Button { model.edit(item) } label: { column.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Activer la 2FA")
+                .accessibilityHint("Active la 2FA dans les réglages du site, puis ajoute son code dans cet élément.")
+                .contextMenu {
+                    Button("Ajouter le code 2FA", systemImage: "plus") { model.edit(item) }
+                    Button("Ne plus proposer", systemImage: "eye.slash") { model.setIgnored(item, kind: "twofa", true) }
+                }
+        } else {
+            column.accessibilityElement(children: .ignore).accessibilityLabel(s.state)
+        }
+    }
+
+    /// Trait entre deux étapes : coloré quand l'étape de droite est configurée, en dégradé si celle de gauche l'est aussi.
+    private func link(_ steps: [Step], _ right: Int) -> some View {
+        let r = steps[right], l = steps[right - 1]
+        let fill: AnyShapeStyle = r.on
+            ? AnyShapeStyle(LinearGradient(colors: [l.on ? l.color : r.color, r.color], startPoint: .leading, endPoint: .trailing))
+            : AnyShapeStyle(Color.secondary.opacity(0.25))
+        return Capsule().fill(fill).frame(height: 2).frame(maxWidth: .infinity).padding(.top, 16).padding(.horizontal, -22)
+            .accessibilityHidden(true)
     }
 }
 
@@ -486,7 +581,8 @@ extension ItemDetailView {
     @ViewBuilder
     func alertsSection(_ item: Item) -> some View {
         let r = model.sentinel
-        let kinds = SentinelView.Kind.allCases.filter { k in k.items(r).contains { $0.id == item.id } }
+        // La 2FA et la clé d'accès disponibles sont dans le Parcours de connexion : pas de deuxième encadré ici.
+        let kinds = SentinelView.Kind.allCases.filter { k in k != .twofa && k != .passkey && k.items(r).contains { $0.id == item.id } }
         if !kinds.isEmpty && item.deletedAt == nil {
             Section {
                 ForEach(kinds, id: \.self) { k in
@@ -499,8 +595,8 @@ extension ItemDetailView {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             HStack(spacing: 16) {
-                                if k.needsNewPassword, let url = model.changePasswordURL(item) {
-                                    Button("Changer le mot de passe") { openURL(url) }
+                                if k.needsNewPassword && model.canChangePassword(item) {
+                                    Button("Changer le mot de passe") { model.openChangePassword(item) }
                                 }
                                 if model.canEdit(item) {
                                     Button("Ignorer") { model.setIgnored(item, kind: k.ignoreKey, true) }.foregroundStyle(.secondary)

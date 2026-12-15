@@ -38,6 +38,28 @@ enum Keychain {
         SecItemAdd(q as CFDictionary, nil)
     }
 
+    // MARK: Jeton du service d'alias e-mail (0.4.1), sur cet iPhone seulement
+
+    static var aliasToken: String {
+        get {
+            var q = base("alias-token")
+            q[kSecReturnData as String] = true
+            q[kSecMatchLimit as String] = kSecMatchLimitOne
+            var out: CFTypeRef?
+            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let d = out as? Data else { return "" }
+            return String(data: d, encoding: .utf8) ?? ""
+        }
+        set {
+            SecItemDelete(base("alias-token") as CFDictionary)
+            let v = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !v.isEmpty else { return }
+            var q = base("alias-token")
+            q[kSecValueData as String] = Data(v.utf8)
+            q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            SecItemAdd(q as CFDictionary, nil)
+        }
+    }
+
     // MARK: Face ID
 
     static var biometryType: LABiometryType {

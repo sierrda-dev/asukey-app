@@ -107,10 +107,39 @@ extension AppModel {
 
     /// Page « changer le mot de passe » du site (adresse standard /.well-known/change-password, reconnue par la
     /// plupart des grands sites, comme dans Mots de passe d'Apple et 1Password).
-    func changePasswordURL(_ item: Item) -> URL? {
-        let h = item.host
-        guard !h.isEmpty else { return nil }
-        return URL(string: "https://\(h)/.well-known/change-password")
+    /// « Changer le mot de passe sur le site » (Windows 0.4.0) : page connue de la liste d'Apple, sinon
+    /// /.well-known/change-password si le site la gère vraiment, à défaut la page d'accueil.
+    func canChangePassword(_ item: Item) -> Bool {
+        item.category == .login && !item.field("password").isEmpty && ChangePasswordPage.canOpen(item.field("url"))
+    }
+
+    func changePasswordURL(_ item: Item) async -> URL? { await ChangePasswordPage.resolve(item.field("url")) }
+
+    /// Ouvre la page de changement de mot de passe dans Safari (quelques dixièmes de seconde pour la trouver).
+    func openChangePassword(_ item: Item) {
+        Task { @MainActor in
+            guard let url = await changePasswordURL(item) else { return }
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+    }
+
+    // MARK: Alias e-mail (Windows 0.4.1)
+
+    /// Service choisi dans Réglages › Générateur (vide : aucun).
+    static let aliasServiceKey = "aliasService", aliasDomainKey = "aliasDomain", aliasServerKey = "aliasServer"
+    var aliasService: String { UserDefaults.standard.string(forKey: Self.aliasServiceKey) ?? "" }
+
+    /// Crée un alias pour ce site chez le service choisi ; nil (et message) en cas d'erreur.
+    func createEmailAlias(site: String) async -> String? {
+        let d = UserDefaults.standard
+        do {
+            let alias = try await EmailAliases.create(service: aliasService, token: Keychain.aliasToken, site: site,
+                                                      domain: d.string(forKey: Self.aliasDomainKey), server: d.string(forKey: Self.aliasServerKey))
+            return alias
+        } catch {
+            self.error = (error as? AliasError)?.message ?? error.localizedDescription
+            return nil
+        }
     }
 
     // MARK: Pièces jointes
@@ -222,7 +251,8 @@ extension AppModel {
 
     // MARK: Import et export
 
-    /// Importe un export de 1Password (.1pux), Bitwarden (JSON) ou un CSV (Chrome, Safari, Firefox, LastPass…).
+    /// Importe un export de 1Password (.1pux), Bitwarden (JSON), CXF (JSON, reconnu à son contenu) ou un CSV
+    /// (Chrome, Safari, Firefox, LastPass…).
     func importFile(_ url: URL, into vaultId: String) -> String? {
         guard let v = vault, !offline else { error = "Hors ligne : le coffre est en lecture seule."; return nil }
         let scoped = url.startAccessingSecurityScopedResource()
@@ -252,17 +282,20 @@ extension AppModel {
     private func updateCacheAfterImport() { Task { if let u = vaultURL { await LocalCache.update(from: u) } } }
 
     /// Fichier temporaire protégé, à partager puis effacé.
-    func temporaryFile(_ name: String, _ text: String) -> URL? {
+    func temporaryFile(_ name: String, _ text: String, bom: Bool = true) -> URL? {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("export-" + UUID().uuidString)
         do {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let url = dir.appendingPathComponent(name)
-            try Data(("\u{FEFF}" + text).utf8).write(to: url, options: [.atomic, .completeFileProtection])
+            try Data(((bom ? "\u{FEFF}" : "") + text).utf8).write(to: url, options: [.atomic, .completeFileProtection])
             return url
         } catch { self.error = error.readable; return nil }
     }
 
     func exportCSV() -> URL? { vault.flatMap { temporaryFile("asukey-export.csv", $0.exportCSV()) } }
+    /// Export CXF (Windows 0.4.0) : mots de passe, clés d'accès, codes 2FA, cartes, Wi-Fi, notes ; lisible par asukey
+    /// sur tous les appareils et par les gestionnaires qui suivent le format de la FIDO Alliance.
+    func exportCXF() -> URL? { vault.flatMap { temporaryFile("asukey-export-cxf.json", $0.exportCXF(), bom: false) } }
     func exportAudit() -> URL? { vault.flatMap { temporaryFile("asukey-journal.csv", $0.auditCSV()) } }
 
     static func eraseTemporary(_ url: URL?) {

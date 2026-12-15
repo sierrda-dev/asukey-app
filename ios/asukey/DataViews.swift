@@ -41,6 +41,7 @@ struct DataSettings: View {
     @State private var importTarget = ""
     @State private var importReport: String?
     @State private var confirmCSV = false
+    @State private var confirmCXF = false
     @State private var confirmKit = false
     @State private var share: SharedFile?
     @State private var confirmTravel = false
@@ -56,13 +57,14 @@ struct DataSettings: View {
                 Button("Importer un fichier…", systemImage: "square.and.arrow.down") { pick(.importFile) }
                     .disabled(model.offline)
             } header: { Text("Importer") } footer: {
-                Text("1Password (.1pux), Bitwarden (JSON non chiffré) ou CSV : Mots de passe d'Apple, Chrome, Firefox, Edge, LastPass, Dashlane, NordPass… Les éléments importés reçoivent le tag « importé ».")
+                Text("CXF (format d'échange, JSON), 1Password (.1pux), Bitwarden (JSON non chiffré) ou CSV : Mots de passe d'Apple, Chrome, Firefox, Edge, LastPass, Dashlane, NordPass… Les éléments importés reçoivent le tag « importé ».")
             }
 
             Section {
+                Button("Exporter en CXF…", systemImage: "arrow.left.arrow.right.square") { confirmCXF = true }
                 Button("Exporter en CSV…", systemImage: "tablecells") { confirmCSV = true }
             } header: { Text("Exporter") } footer: {
-                Text("Fichier non chiffré : à supprimer dès qu'il a servi. Les pièces jointes et les passkeys ne sont pas exportées.")
+                Text("CXF, le format d'échange des gestionnaires (FIDO Alliance) : identifiants, clés d'accès, codes 2FA, cartes, Wi-Fi et notes, relu par asukey sur Windows, Mac et Android. CSV : identifiants seulement. Fichiers non chiffrés, à supprimer dès qu'ils ont servi ; les pièces jointes ne sont pas exportées.")
             }
 
             Section {
@@ -110,6 +112,9 @@ struct DataSettings: View {
         .confirmationDialog("Exporter en clair ?", isPresented: $confirmCSV, titleVisibility: .visible) {
             Button("Exporter") { if let u = model.exportCSV() { share = SharedFile(url: u) } }
         } message: { Text("Le fichier CSV contiendra tes identifiants et mots de passe sans chiffrement.") }
+        .confirmationDialog("Exporter en clair ?", isPresented: $confirmCXF, titleVisibility: .visible) {
+            Button("Exporter") { if let u = model.exportCXF() { share = SharedFile(url: u) } }
+        } message: { Text("Le fichier CXF contiendra tes mots de passe, clés d'accès et codes 2FA sans chiffrement.") }
         .confirmationDialog("Créer un kit d'urgence ?", isPresented: $confirmKit, titleVisibility: .visible) {
             Button("Créer le kit") { if let u = model.makeEmergencyKit() { share = SharedFile(url: u) } }
         } message: {
