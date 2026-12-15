@@ -82,6 +82,9 @@ jobs:
       - name: Tests de CoffreKit (format du coffre, partage, vecteurs communs avec Windows)
         working-directory: macos
         run: swift test
+      - name: Application Mac (SwiftUI) compilée
+        working-directory: macos
+        run: swift build -c release
 
   windows-app:
     name: Application Windows 11 (WinUI 3, MSIX) — vérification ; la publication se fait par tools/release.ps1 -Publish

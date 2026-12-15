@@ -42,14 +42,17 @@ struct SentinelView: View {
             }
             group("Mots de passe faibles", "exclamationmark.triangle", r.weak, .red)
             group("Mots de passe réutilisés", "arrow.triangle.2.circlepath", r.reused, .orange)
-            group("Comptes en double", "square.on.square", r.duplicates, .yellow)
+            group("Comptes en double", "square.on.square", r.duplicates, .yellow, change: false)
+            // Sites qui proposent la double authentification, pas encore activée (comme Windows).
+            let tfa = model.items.filter { $0.isActive && SignInSecurity($0)?.offer(ignored: $0.ignored) == .twoFactor }
+            if !tfa.isEmpty { group("2FA à activer", "lock.shield", tfa, .blue, change: false) }
         }
         .navigationTitle("Sentinelle")
         .task(id: model.items.count) { if model.breachCheck { await model.checkBreaches() } }
     }
 
     @ViewBuilder
-    private func group(_ title: String, _ symbol: String, _ items: [Item], _ tint: Color) -> some View {
+    private func group(_ title: String, _ symbol: String, _ items: [Item], _ tint: Color, change: Bool = true) -> some View {
         Section {
             if items.isEmpty {
                 Label("Rien à signaler", systemImage: "checkmark.circle").foregroundStyle(.secondary)
@@ -58,8 +61,15 @@ struct SentinelView: View {
                     HStack(spacing: 10) {
                         ItemIcon(item: item, size: 26)
                         VStack(alignment: .leading) {
-                            Text(item.title).lineLimit(1)
+                            Text(item.title).font(.body.weight(.semibold)).lineLimit(1)
                             Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 6)
+                        // De l'alerte à l'action en un clic (0.4.1) : la page du site pour changer le mot de passe.
+                        if change && ChangePasswordPage.canOpen(item.field("url")) && (model.vault?.canEdit(item.vaultId) ?? false) {
+                            Button("Changer") { model.openChangePassword(item) }
+                                .controlSize(.small)
+                                .help("Ouvrir la page du site pour changer ce mot de passe, puis le modifier ici")
                         }
                     }
                     .tag(item.id)
