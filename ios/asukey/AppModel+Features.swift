@@ -126,7 +126,7 @@ extension AppModel {
     // MARK: Alias e-mail (Windows 0.4.1)
 
     /// Service choisi dans Réglages › Générateur (vide : aucun).
-    static let aliasServiceKey = "aliasService", aliasDomainKey = "aliasDomain", aliasServerKey = "aliasServer"
+    nonisolated static let aliasServiceKey = "aliasService", aliasDomainKey = "aliasDomain", aliasServerKey = "aliasServer"
     var aliasService: String { UserDefaults.standard.string(forKey: Self.aliasServiceKey) ?? "" }
 
     /// Crée un alias pour ce site chez le service choisi ; nil (et message) en cas d'erreur.
