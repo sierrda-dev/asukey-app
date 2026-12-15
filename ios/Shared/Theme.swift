@@ -130,6 +130,16 @@ enum Theme {
         Color(red: 0.30, green: 0.62, blue: 0.18), Color(red: 0.42, green: 0.78, blue: 0.24), Color(red: 0.64, green: 0.86, blue: 0.33),
         Color(red: 0.95, green: 0.80, blue: 0.25), Color(red: 0.95, green: 0.55, blue: 0.20),
     ]
+    /// Teinte lisible d'un palier (texte et jauge), en clair et en sombre : vert, vert, vert clair, ambre, orange.
+    static func bucketTint(_ b: Int) -> Color {
+        switch b {
+        case 0, 1: return dynamic(light: 0x0F7B0F, dark: 0x3CC56E)
+        case 2: return dynamic(light: 0x3F7D12, dark: 0x9BD65A)
+        case 3: return dynamic(light: 0xA87C00, dark: 0xF2C230)
+        default: return dynamic(light: 0xC25E00, dark: 0xF08A1C)
+        }
+    }
+
     static func bucket(_ bits: Int) -> Int { bits >= 100 ? 0 : bits >= 80 ? 1 : bits >= 60 ? 2 : bits >= 40 ? 3 : 4 }
 
     /// Appréciation du score (cadran de la Sentinelle), comme Windows.
@@ -235,18 +245,27 @@ struct CollapsibleHeader: View {
     }
 }
 
-/// Robustesse d'un mot de passe en clair : « Fantastique » et un anneau coloré, comme 1Password et la Sentinelle
-/// de Windows (mêmes paliers, en bits d'entropie).
+/// Robustesse d'un mot de passe (comme Windows 0.3.1 et le Mac) : jauge de 4 traits et pastille teintée avec le
+/// palier de la Sentinelle (« Fantastique »…), en bits d'entropie.
 struct StrengthBadge: View {
     let password: String
     var body: some View {
-        let b = Theme.bucket(Strength.evaluate(password).bits)
-        HStack(spacing: 6) {
-            Text(Theme.bucketLabels[b]).font(.subheadline).foregroundStyle(.secondary)
-            Circle().stroke(Theme.bucketColors[b], lineWidth: 3).frame(width: 13, height: 13)
+        let bits = Strength.evaluate(password).bits
+        let b = Theme.bucket(bits)
+        let tint = Theme.bucketTint(b)
+        HStack(spacing: 7) {
+            HStack(spacing: 3) {
+                ForEach(0..<4, id: \.self) { i in
+                    Capsule().fill(i < max(1, 4 - b) ? tint : Color.secondary.opacity(0.22)).frame(width: 10, height: 4)
+                }
+            }
+            Text(Theme.bucketLabels[b]).font(.caption.weight(.semibold)).foregroundStyle(tint)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(tint.opacity(0.14)))
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Robustesse : \(Theme.bucketLabels[b])")
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Robustesse : \(Theme.bucketLabels[b]), \(bits) bits")
     }
 }
 

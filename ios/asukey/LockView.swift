@@ -66,7 +66,7 @@ struct LockView: View {
             Circle()
                 .trim(from: 0, to: 0.75)
                 .stroke(AngularGradient(colors: [failed ? .red : Theme.blue, Theme.purple, .clear], center: .center), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                .frame(width: 132, height: 132)
+                .frame(width: 148, height: 148)
                 .rotationEffect(.degrees(busy ? 360 : 0))
                 .animation(busy ? .linear(duration: 1.1).repeatForever(autoreverses: false) : .easeOut(duration: 0.3), value: busy)
                 .opacity(busy || failed ? 1 : 0)
@@ -75,7 +75,7 @@ struct LockView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(112), style: .continuous))
                     .accessibilityLabel("Photo du profil")
             } else {
-                LogoMark(size: 116)
+                LogoMark(size: 108)
             }
         }
     }

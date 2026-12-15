@@ -1,4 +1,4 @@
-# asukey pour iPhone — 0.3.0
+# asukey pour iPhone — 0.4.1
 
 Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
@@ -49,6 +49,29 @@ Les modifications faites sur l'iPhone sont écrites dans le même fichier : pClo
 5. Dans Safari ou une app, touche un champ de connexion : asukey propose les identifiants du site au-dessus du clavier, ou touche l'icône de clé › asukey.
 
 Le remplissage automatique lit le coffre en lecture seule, après Face ID. Il ne connaît que la liste des sites et des noms d'utilisateur fournie à iOS ; les mots de passe restent dans le coffre chiffré.
+
+## Nouveautés de 0.4.1 (au niveau de Windows 0.4.1)
+
+**Interface plus nette**
+- **Nouveau logo** (la serrure) sur l'écran de verrouillage, l'accueil et le remplissage ; icône de l'app mise à jour.
+- **Bleu d'asukey #0570EB** partout (boutons, liens, sélection), comme sous Windows et sur Mac.
+- **Robustesse** en pastille teintée avec une jauge de 4 traits, libellés des champs dans le violet de Windows, en clair et en sombre.
+- **Recherche sans accents** : « eleve » trouve « Élève », dans les éléments, catégories, coffres, tags et dans le remplissage.
+- **Confirmation avant d'abandonner** une saisie en cours (« Abandonner tes modifications ? »).
+
+**Sécurité de connexion en « Parcours »** en haut de la fiche d'un identifiant : mot de passe, 2FA, clé d'accès, trois étapes reliées qui prennent leur couleur une fois configurées (orange, jaune, vert). Quand le site propose la 2FA, l'étape est un « + » bleu : un toucher ouvre l'éditeur, un appui long propose « Ne plus proposer ». La 2FA et les clés d'accès disponibles ne s'affichent plus en alerte dans la fiche.
+
+**Changer le mot de passe sur le site** (menu ⋯ d'un identifiant, alertes de la Sentinelle) : la page exacte du site d'après la liste publique d'Apple, sinon l'adresse standard si le site la gère vraiment, à défaut sa page d'accueil.
+
+**Alias e-mail** (Réglages › Générateur) : SimpleLogin, addy.io ou Fastmail. Un bouton à côté de l'adresse e-mail dans l'éditeur crée une adresse pour ce site chez le service ; le jeton d'API reste dans le trousseau de l'iPhone.
+
+**Alerte de site trompeur** dans le remplissage automatique : quand la page imite un site du coffre (lettres d'un autre alphabet, une lettre de différence, nom glissé dans une autre adresse), asukey l'affiche en rouge et demande confirmation avant de remplir. Tout se calcule sur l'iPhone.
+
+**CXF** (Réglages › Données) : export au format d'échange des gestionnaires (identifiants, clés d'accès, codes 2FA, cartes, Wi-Fi, notes) et import, reconnu tout seul dans un fichier .json.
+
+**Cœur partagé (dossier macos)** : `Lookalike.swift`, `EmailAliases.swift`, `Cxf.swift` (le Mac peut aussi importer un CXF), tests `IPhone041Tests.swift`.
+
+Pas encore sur iPhone : déverrouillage par clé de sécurité FIDO2 (Face ID reste le déverrouillage rapide), export KeePass (KDBX), échange direct avec l'app Mots de passe d'iOS 26.
 
 ## Nouveautés de 0.3.0 (équité avec Windows 0.3.0)
 
