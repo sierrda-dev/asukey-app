@@ -10,6 +10,25 @@ enum Theme {
     /// Couleur de la robustesse (0 très faible … 4 excellent).
     static func strength(_ score: Int) -> Color { score <= 1 ? .red : score == 2 ? .orange : .green }
 
+    /// Bleu d'asukey (#0570EB, comme Windows 0.3.1), quand aucune couleur d'accent n'est choisie dans Apparence.
+    static let asukeyBlue = Color(red: 0x05 / 255, green: 0x70 / 255, blue: 0xEB / 255)
+
+    /// Couleurs des étapes de la sécurité de connexion (« Parcours », Windows 0.4.1) : mot de passe orange,
+    /// 2FA jaune, clé d'accès vert, en clair et en sombre.
+    static let stepPassword = dynamic(light: 0xC25E00, dark: 0xF08A1C)
+    static let stepTwoFactor = dynamic(light: 0xA87C00, dark: 0xF2C230)
+    static let stepPasskey = dynamic(light: 0x0F7B0F, dark: 0x3CC56E)
+    /// Libellés des champs de la fiche (Theme.FieldLabel sous Windows).
+    static let fieldLabel = dynamic(light: 0x5B5FC7, dark: 0xA5A8F0)
+
+    /// Couleur qui suit le thème clair ou sombre.
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        func ns(_ v: UInt32) -> NSColor {
+            NSColor(srgbRed: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+        }
+        return Color(nsColor: NSColor(name: nil) { a in a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? ns(dark) : ns(light) })
+    }
+
     static func color(_ c: Category) -> Color {
         switch c {
         case .login: return Color(red: 0.16, green: 0.43, blue: 0.96)
@@ -88,7 +107,7 @@ enum Theme {
 
     static func hex(_ s: String) -> Color {
         let h = s.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-        guard h.count == 6, let v = UInt32(h, radix: 16) else { return .accentColor }
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return asukeyBlue }
         return Color(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
     }
 }
@@ -153,13 +172,68 @@ struct Avatar: View {
     }
 }
 
-/// Logo de Coffre (cadenas blanc sur tuile bleue), pour l'écran de verrouillage sans photo.
+/// Logo d'asukey (0.3.2, « serrure monumentale ») : tête ronde en dégradé bleu-violet sur un corps évasé violet,
+/// dans une tuile blanche. Dessiné ici (mêmes proportions que docs/logo/asukey-logo.svg, grille de 64).
 struct LogoTile: View {
     var size: CGFloat = 88
+
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.23, green: 0.53, blue: 0.97), Color(red: 0.10, green: 0.34, blue: 0.88)], startPoint: .top, endPoint: .bottom))
+        let k = size / 64
+        RoundedRectangle(cornerRadius: 14 * k, style: .continuous)
+            .fill(Color.white)
+            .overlay(RoundedRectangle(cornerRadius: 14 * k, style: .continuous).strokeBorder(Color.black.opacity(0.08), lineWidth: max(0.5, k * 0.5)))
+            .overlay {
+                ZStack(alignment: .topLeading) {
+                    KeyholeBody()
+                        .fill(LinearGradient(colors: [Theme.hex("#8A6BFF"), Theme.hex("#5B3BEF")], startPoint: .top, endPoint: .bottom))
+                    Circle()
+                        .fill(LinearGradient(colors: [Theme.hex("#2A8BFF"), Theme.hex("#6A45F5")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 30 * k, height: 30 * k)
+                        .offset(x: 17 * k, y: 9 * k)
+                }
+                .frame(width: size, height: size, alignment: .topLeading)
+            }
             .frame(width: size, height: size)
-            .overlay(Image(systemName: "lock.fill").font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Corps de la serrure : trapèze aux coins bas arrondis (de y 33 à 55,5 sur 64).
+private struct KeyholeBody: Shape {
+    func path(in r: CGRect) -> Path {
+        let k = r.width / 64
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * k, y: r.minY + y * k) }
+        var path = Path()
+        path.move(to: p(25, 33))
+        path.addLine(to: p(39, 33))
+        path.addLine(to: p(43.6, 52.6))
+        path.addQuadCurve(to: p(41.2, 55.5), control: p(44.2, 55.5))
+        path.addLine(to: p(22.8, 55.5))
+        path.addQuadCurve(to: p(20.4, 52.6), control: p(19.8, 55.5))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Robustesse d'un mot de passe (comme Windows 0.3.1) : pastille teintée avec le niveau et jauge de 4 traits.
+struct StrengthBadge: View {
+    let password: String
+
+    var body: some View {
+        let s = Strength.evaluate(password)
+        let tint = Theme.strength(s.score)
+        HStack(spacing: 8) {
+            HStack(spacing: 3) {
+                ForEach(0..<4, id: \.self) { i in
+                    Capsule().fill(i < max(1, s.score) ? tint : Color.secondary.opacity(0.22)).frame(width: 14, height: 4)
+                }
+            }
+            Text(s.label).font(.caption.weight(.semibold)).foregroundStyle(tint)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(tint.opacity(0.14)))
+        }
+        .help("\(s.label) · \(s.bits) bits d'entropie")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Robustesse : \(s.label)")
     }
 }

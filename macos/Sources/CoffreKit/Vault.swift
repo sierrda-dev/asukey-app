@@ -297,6 +297,19 @@ public final class Vault {
         try save()
     }
 
+    /// Alerte ou suggestion à ne plus proposer pour cet élément (« ignore », comme SetAlertIgnored sous Windows) :
+    /// weak, reused, breached, twofa, passkey. Sans nouvelle version de l'élément.
+    public func setAlertIgnored(_ id: String, _ kind: String, _ ignored: Bool) throws {
+        guard let it = item(id) else { return }
+        try mutate(id) { x in
+            var list = (x.json["ignore"]?.array ?? []).filter { $0.string != kind }
+            if ignored { list.append(.string(kind)) }
+            x.json["ignore"] = list.isEmpty ? nil : .array(list)
+        }
+        log(ignored ? "alert_ignore" : "alert_restore", it)
+        try save()
+    }
+
     /// Archive (masqué des listes, gardé dans le coffre) ou ressort des archives.
     public func setArchived(_ id: String, _ on: Bool) throws {
         guard let it = item(id) else { return }

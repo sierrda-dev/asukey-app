@@ -3,6 +3,19 @@
 Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encore disponible.
 À remettre dans docs/CHANGELOG.md le jour de sa sortie.
 
+## Prévu (travail du 15 décembre 2026) : l'interface Mac rattrape la 0.4.1 Windows
+
+- **Sécurité de connexion** en « Parcours » sur chaque identifiant : mot de passe, 2FA, clé d'accès, trois étapes reliées qui prennent leur couleur une fois configurées ; une seule suggestion, la 2FA des sites qui la proposent (clic droit › Ne plus proposer).
+- **Changer le mot de passe sur le site** (menu ⋯ de la fiche, menu Élément, Sentinelle) : la bonne page parmi plus de 900 sites connus, sinon l'adresse standard du site.
+- Sentinelle : bouton « Changer » à côté de chaque mot de passe faible, réutilisé ou compromis, et nouvelle rubrique « 2FA à activer ».
+- Fiche plus nette : titre en gras, site et coffre sous le titre, champs qui se teintent au survol avec « Copier » devenant « Copié » sur place, robustesse en pastille avec jauge, clés d'accès enregistrées listées.
+- Confirmation avant d'abandonner une saisie dans l'éditeur (Annuler ou Échap).
+- Fenêtre étroite : sous 1000 points, la barre latérale se range d'elle-même ; la fenêtre descend à 640 points de large.
+- Menu **Élément** avec raccourcis : ⌥⌘C nom d'utilisateur, ⇧⌘C mot de passe, ⌃⌘C code 2FA, ⇧⌘O ouvrir le site, ⌘E modifier, ⌘D favori.
+- Recherche sans accents ni majuscules, mot par mot (« eleve banque » trouve « Élève · Banque »).
+- Liste vide qui dit pourquoi et propose l'action utile ; titres de la liste en gras.
+- Nouveau logo (serrure) à l'ouverture, bleu d'asukey #0570EB par défaut, profil en bas de la barre latérale.
+
 ## Prévu (travail du 17 novembre 2026)
 
 **Amélioration macOS** : l'application Mac rattrape une grande partie de la version Windows.

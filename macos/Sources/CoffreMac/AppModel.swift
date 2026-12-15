@@ -25,6 +25,8 @@ final class AppModel: ObservableObject {
     @Published var selection: String?
     @Published var error: String?
     @Published var toast: String?
+    /// Action proposée avec le message (« Annuler »), le temps qu'il reste affiché.
+    @Published var toastUndo: ToastAction?
     @Published var update: UpdateInfo?
     @Published var editing: Item?
     @Published var editingIsNew = false
@@ -241,12 +243,8 @@ final class AppModel: ObservableObject {
         case .vault(let id): list = items.filter { $0.isActive && $0.vaultId == id }
         case .tag(let t): list = items.filter { $0.isActive && $0.tags.contains(t) }
         }
-        if !q.isEmpty {
-            list = list.filter { it in
-                [it.title, it.field("username"), it.field("email"), it.host, it.notes, it.tags.joined(separator: " ")]
-                    .contains { $0.localizedCaseInsensitiveContains(q) }
-            }
-        }
+        // Sans tenir compte des accents ni de la casse, chaque mot cherché devant apparaître (0.4.1).
+        if !q.isEmpty { list = list.filter { SearchText.matches($0, q) } }
         return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
@@ -319,10 +317,52 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func show(_ message: String) {
+    func show(_ message: String, undo: ToastAction? = nil) {
         toast = message
+        toastUndo = undo
         let m = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in if self?.toast == m { self?.toast = nil } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (undo == nil ? 2.5 : 5)) { [weak self] in
+            if self?.toast == m { self?.toast = nil; self?.toastUndo = nil }
+        }
+    }
+
+    // MARK: Fiche (0.4.1)
+
+    var selectedItem: Item? { selection.flatMap { id in items.first { $0.id == id } } }
+
+    /// Ouvre la page « changer le mot de passe » du site (liste d'Apple, sinon /.well-known/change-password).
+    func openChangePassword(_ item: Item) {
+        let url = item.field("url")
+        guard ChangePasswordPage.canOpen(url) else { return }
+        if ChangePasswordPage.knownFor(url) == nil { show("Recherche de la page du site…") }
+        Task {
+            guard let page = await ChangePasswordPage.resolve(url) else { return }
+            NSWorkspace.shared.open(page)
+        }
+    }
+
+    /// « Ne plus proposer » une suggestion de la sécurité de connexion, avec « Annuler » dans le message.
+    func ignoreSuggestion(_ item: Item, _ kind: String) {
+        let id = item.id
+        guard run({ try $0.setAlertIgnored(id, kind, true) }) else { return }
+        show("Suggestion ignorée", undo: ToastAction(label: "Annuler") { [weak self] in
+            self?.run { try $0.setAlertIgnored(id, kind, false) }
+        })
+    }
+
+    /// Copie le champ demandé de l'élément sélectionné (raccourcis du menu Élément).
+    func copySelected(_ key: String) {
+        guard let it = selectedItem, it.deletedAt == nil else { return }
+        switch key {
+        case "totp":
+            let raw = it.field("totp").isEmpty ? (it.custom.first { $0.type == "totp" }?.value ?? "") : it.field("totp")
+            if let code = try? Totp.code(raw).code { copy(code, secret: true, what: "Code copié") }
+        case "password":
+            if !it.field("password").isEmpty { copy(it.field("password"), secret: true, what: "Mot de passe copié") }
+        default:
+            let v = it.field("username").isEmpty ? it.field("email") : it.field("username")
+            if !v.isEmpty { copy(v, secret: false, what: "Nom d'utilisateur copié") }
+        }
     }
 
     // MARK: Mises à jour
@@ -385,6 +425,12 @@ final class DefaultsSharedLocations: SharedLocationStore {
         d[vaultId] = path
         UserDefaults.standard.set(d, forKey: key)
     }
+}
+
+/// Bouton d'un message (par exemple « Annuler »).
+struct ToastAction {
+    let label: String
+    let perform: () -> Void
 }
 
 /// Coffre affiché dans la fenêtre de gestion.
