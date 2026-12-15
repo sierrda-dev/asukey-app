@@ -344,9 +344,9 @@ final class AppModel: ObservableObject {
     /// « Ne plus proposer » une suggestion de la sécurité de connexion, avec « Annuler » dans le message.
     func ignoreSuggestion(_ item: Item, _ kind: String) {
         let id = item.id
-        guard run({ try $0.setAlertIgnored(id, kind, true) }) else { return }
+        guard run(nil, { try $0.setAlertIgnored(id, kind, true) }) else { return }
         show("Suggestion ignorée", undo: ToastAction(label: "Annuler") { [weak self] in
-            self?.run { try $0.setAlertIgnored(id, kind, false) }
+            self?.run(nil) { try $0.setAlertIgnored(id, kind, false) }
         })
     }
 
