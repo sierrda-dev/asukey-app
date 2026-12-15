@@ -81,13 +81,15 @@ final class AutoFillModel: ObservableObject {
         if canUseBiometry { Task { await unlockWithBiometry() } }
     }
 
-    /// Fichier d'origine si joignable, sinon la copie chiffrée laissée par l'app.
-    private func candidates() -> [URL] { [url, AppGroup.cachedVault].compactMap { $0 } }
+    /// Fichier d'origine si joignable (le plus à jour), sinon la copie chiffrée laissée par l'app (LocalCache).
+    private func candidates() -> [URL] { [url, LocalCache.exists ? LocalCache.url : nil].compactMap { $0 } }
 
     func unlockWithBiometry() async {
         guard let key = await Keychain.dataKey(reason: "Remplir avec asukey") else { return }
         for u in candidates() {
-            if let v = try? Vault.open(url: u, dataKey: key, allowOlder: true) { opened(v); return }
+            // Hors du fil principal : la lecture du fichier d'origine peut attendre OneDrive ou pCloud.
+            let v = await Task.detached(priority: .userInitiated) { try? Vault.open(url: u, dataKey: key, allowOlder: true) }.value
+            if let v { opened(v); return }
         }
         error = "Coffre introuvable : ouvre l'app asukey une fois pour le préparer."
     }

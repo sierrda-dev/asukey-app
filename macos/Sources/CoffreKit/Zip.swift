@@ -1,21 +1,32 @@
 import Foundation
 
 /// Archives zip (sauvegardes, Mode voyage, import .1pux) avec l'outil « ditto » de macOS : archives standard,
-/// lisibles par la version Windows, sans fichiers « __MACOSX ».
+/// lisibles par la version Windows, sans fichiers « __MACOSX ». Sur iPhone (pas de « ditto »), ZipLite.
 enum Zip {
     /// Crée `zip` avec le contenu du dossier `folder` (à la racine de l'archive).
     static func create(from folder: URL, to zip: URL) throws {
         try? FileManager.default.removeItem(at: zip)
+        #if !os(macOS)
+        try ZipLite.create(from: folder, to: zip)
+        return
+        #else
         try run(["-c", "-k", "--norsrc", "--noextattr", "--noqtn", folder.path, zip.path])
+        #endif
     }
 
     /// Extrait `zip` dans un dossier temporaire neuf, renvoyé (à supprimer par l'appelant).
     static func extract(_ zip: URL) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("asukey-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        #if !os(macOS)
+        do { try ZipLite.extract(zip, to: dir) }
+        catch { try? FileManager.default.removeItem(at: dir); throw error }
+        return dir
+        #else
         do { try run(["-x", "-k", "--norsrc", "--noqtn", zip.path, dir.path]) }
         catch { try? FileManager.default.removeItem(at: dir); throw error }
         return dir
+        #endif
     }
 
     static func tempFolder() throws -> URL {

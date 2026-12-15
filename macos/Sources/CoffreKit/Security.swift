@@ -183,18 +183,46 @@ public enum Strength {
     }
 }
 
-/// Sentinelle (version Mac) : mots de passe faibles, réutilisés, sites sans double authentification renseignée.
+/// Sentinelle : mêmes alertes et même score que la Sentinelle de Windows (Watchtower, Security.cs) : mots de passe
+/// faibles, réutilisés, compromis, anciens ; 2FA ou passkey disponible ; adresses non sécurisées ; échéances ;
+/// doublons. Une alerte ignorée pour un élément (clé « ignore ») n'est plus signalée.
 public struct SentinelReport {
     public var weak: [Item] = []
     public var reused: [Item] = []
     public var duplicates: [Item] = []
     /// Mots de passe trouvés dans des fuites (Have I Been Pwned, option), renseigné par l'application.
     public var breached: [Item] = []
+    /// Mot de passe inchangé depuis plus d'un an (hors Wi-Fi).
+    public var old: [Item] = []
+    /// Site connu pour proposer la double authentification, sans code 2FA ni passkey enregistrés.
+    public var twoFactor: [Item] = []
+    /// Site qui accepte les passkeys, sans passkey enregistrée.
+    public var passkeyAvailable: [Item] = []
+    /// Adresse en http:// (mot de passe envoyé sans chiffrement).
+    public var insecure: [Item] = []
+    /// Carte, pièce d'identité, document ou clé qui expire dans moins de 60 jours (ou déjà expiré).
+    public var expiring: [Item] = []
+    /// Alertes ignorées : (élément, type).
+    public var ignored: [(item: Item, kind: String)] = []
     public var total = 0
+    public init() {}
+    /// Score de 0 à 100, même formule que Windows.
     public var score: Int {
         guard total > 0 else { return 0 }
-        let bad = Set((weak + reused + breached).map { $0.id }).count
-        return max(0, min(100, 100 - bad * 100 / total))
+        // Calcul découpé en étapes typées : une seule grande expression
+        // dépasse le temps de vérification de types de Swift.
+        var pen: Double = 0
+        pen += Double(weak.count) * 3
+        pen += Double(reused.count) * 2
+        pen += Double(breached.count) * 4
+        pen += Double(old.count) * 0.7
+        pen += Double(twoFactor.count) * 0.8
+        pen += Double(insecure.count)
+        pen += Double(expiring.count) * 0.5
+        let base: Double = Double(max(1, total * 5))
+        let raw: Double = 100 - pen / base * 100
+        let clamped: Double = Swift.max(0, Swift.min(100, raw.rounded()))
+        return Int(clamped)
     }
 }
 
@@ -207,16 +235,50 @@ public enum Sentinel {
         return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
     }
 
-    public static func analyse(_ items: [Item]) -> SentinelReport {
+    public static func analyse(_ items: [Item], now: Date = Date()) -> SentinelReport {
         var r = SentinelReport()
-        let withPw = items.filter { $0.isActive && !$0.field("password").isEmpty && !($0.json["ignore"]?.array ?? []).contains(.string("weak")) }
-        r.total = items.filter { $0.isActive && !$0.field("password").isEmpty }.count
-        r.weak = withPw.filter { Strength.evaluate($0.field("password")).score < 2 }
-        let groups = Dictionary(grouping: items.filter { $0.isActive && !$0.field("password").isEmpty }, by: { $0.field("password") })
-        r.reused = groups.values.filter { $0.count > 1 }.flatMap { $0 }
-            .filter { !($0.json["ignore"]?.array ?? []).contains(.string("reused")) }
-        let dup = Dictionary(grouping: items.filter { $0.isActive && !$0.host.isEmpty }, by: { "\($0.host)|\($0.field("username").lowercased())" })
-        r.duplicates = dup.values.filter { $0.count > 1 }.flatMap { $0 }
+        // Alertes ignorées dans une variable à part : `add` reçoit déjà une liste de `r` en inout.
+        var ignored: [(item: Item, kind: String)] = []
+        func add(_ list: inout [Item], _ it: Item, _ kind: String) {
+            if (it.json["ignore"]?.array ?? []).contains(.string(kind)) { ignored.append((it, kind)) } else { list.append(it) }
+        }
+        let active = items.filter { $0.isActive }
+        let withPw = active.filter { !$0.field("password").isEmpty }
+        r.total = withPw.count
+        let counts = Dictionary(grouping: withPw, by: { $0.field("password") }).mapValues(\.count)
+        let yearAgo = Int64(now.timeIntervalSince1970 * 1000) - 365 * 86_400_000
+        for it in withPw {
+            let pw = it.field("password")
+            if Strength.evaluate(pw).score < 2 { add(&r.weak, it, "weak") }
+            if (counts[pw] ?? 0) > 1 { add(&r.reused, it, "reused") }
+            if (it.json["pwChanged"]?.int64 ?? it.created) < yearAgo && it.category != .wifi { add(&r.old, it, "old") }
+        }
+        for it in active {
+            if it.category == .login {
+                let url = it.field("url")
+                let h = host(of: url)
+                let hasOtp = !it.field("totp").isEmpty || it.custom.contains { $0.type == "totp" && !$0.value.isEmpty }
+                    || !(it.json["passkeys"]?.array ?? []).isEmpty
+                let known = ServiceCatalog.forURL(url)
+                if !h.isEmpty && !hasOtp && (known?.twoFactor == true || ServiceCatalog.knownTwoFactor(h)) { add(&r.twoFactor, it, "twofa") }
+                if known?.passkey == true && (it.json["passkeys"]?.array ?? []).isEmpty { add(&r.passkeyAvailable, it, "passkey") }
+                if url.lowercased().hasPrefix("http://") { add(&r.insecure, it, "insecure") }
+            }
+            if let exp = expiry(of: it), exp.timeIntervalSince(now) < 60 * 86_400 { add(&r.expiring, it, "expiring") }
+        }
+        // Doublons : même coffre, même catégorie, et soit même site + même identifiant, soit même titre + même mot de passe.
+        let candidates = active.filter { $0.category == .login || $0.category == .password }
+        let groups = Dictionary(grouping: candidates) { (i: Item) -> String in
+            let h = host(of: i.field("url"))
+            let key = !h.isEmpty && !i.field("username").isEmpty
+                ? "u|" + h + "|" + i.field("username").lowercased()
+                : "t|" + i.title.trimmingCharacters(in: .whitespaces).lowercased() + "|" + i.field("password")
+            return i.vaultId + "#" + key
+        }
+        for (key, g) in groups where g.count > 1 && !key.hasSuffix("|") {
+            for it in g.sorted(by: { $0.created < $1.created }).dropFirst() { add(&r.duplicates, it, "duplicate") }
+        }
+        r.ignored = ignored
         return r
     }
 }

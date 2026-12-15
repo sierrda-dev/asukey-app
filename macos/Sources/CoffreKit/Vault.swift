@@ -158,6 +158,8 @@ public final class Vault {
         public let name: String
         public let color: String
         public let shared: Bool
+        /// Icône choisie sous Windows (0.2.0) : clé de VaultLook.Icons (lock, briefcase, home…), vide si aucune.
+        public let icon: String
         /// Coffre partagé : ok, missing (fichier introuvable sur ce Mac), revoked, invalid, readonly ; nil sinon.
         public let status: String?
     }
@@ -169,7 +171,8 @@ public final class Vault {
             let sh = j["share"] != nil && j["share"] != .null
             var status: String?
             if sh, let sv = shared[id] { status = sv.status == "ok" && sv.state?.role == "viewer" ? "readonly" : sv.status }
-            return VaultRef(id: id, name: j["name"]?.string ?? "Coffre", color: j["color"]?.string ?? "#1a6ef5", shared: sh, status: status)
+            return VaultRef(id: id, name: j["name"]?.string ?? "Coffre", color: j["color"]?.string ?? "#1a6ef5", shared: sh,
+                            icon: j["icon"]?.string ?? "", status: status)
         }
     }
 

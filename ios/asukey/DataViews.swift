@@ -1,0 +1,235 @@
+import CoffreKit
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+/// Fichier à partager (export, journal, kit d'urgence, sauvegarde) dans la feuille de partage d'iOS.
+struct SharedFile: Identifiable {
+    let id = UUID()
+    let url: URL
+    /// Fichier temporaire en clair : effacé à la fermeture de la feuille.
+    var temporary = true
+}
+
+struct ActivitySheet: UIViewControllerRepresentable {
+    let file: SharedFile
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+    }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+extension View {
+    /// Feuille de partage d'un fichier ; un fichier temporaire est effacé à la fermeture.
+    func shareSheet(_ file: Binding<SharedFile?>) -> some View {
+        sheet(item: file, onDismiss: {}) { f in
+            ActivitySheet(file: f)
+                .presentationDetents([.medium, .large])
+                .onDisappear { if f.temporary { AppModel.eraseTemporary(f.url) } }
+        }
+    }
+}
+
+// MARK: Réglages › Données (Windows : Réglages › Données)
+
+struct DataSettings: View {
+    @EnvironmentObject var model: AppModel
+    /// Un seul sélecteur de fichiers par vue (plusieurs .fileImporter sur la même vue ne fonctionnent pas tous).
+    enum Picking { case importFile, travelFolder, travelArchive }
+    @State private var picking: Picking = .importFile
+    @State private var showPicker = false
+    @State private var importTarget = ""
+    @State private var importReport: String?
+    @State private var confirmCSV = false
+    @State private var confirmKit = false
+    @State private var share: SharedFile?
+    @State private var confirmTravel = false
+
+    var body: some View {
+        Form {
+            Section {
+                if model.editableVaults.count > 1 {
+                    Picker("Importer dans", selection: $importTarget) {
+                        ForEach(model.editableVaults) { Text($0.name).tag($0.id) }
+                    }
+                }
+                Button("Importer un fichier…", systemImage: "square.and.arrow.down") { pick(.importFile) }
+                    .disabled(model.offline)
+            } header: { Text("Importer") } footer: {
+                Text("1Password (.1pux), Bitwarden (JSON non chiffré) ou CSV : Mots de passe d'Apple, Chrome, Firefox, Edge, LastPass, Dashlane, NordPass… Les éléments importés reçoivent le tag « importé ».")
+            }
+
+            Section {
+                Button("Exporter en CSV…", systemImage: "tablecells") { confirmCSV = true }
+            } header: { Text("Exporter") } footer: {
+                Text("Fichier non chiffré : à supprimer dès qu'il a servi. Les pièces jointes et les passkeys ne sont pas exportées.")
+            }
+
+            Section {
+                Toggle("Sauvegarde automatique", isOn: $model.autoBackup)
+                NavigationLink("Sauvegardes de cet iPhone") { BackupsView().navigationTitle("Sauvegardes") }
+            } header: { Text("Sauvegardes") } footer: {
+                Text("Une fois par jour au déverrouillage, une copie chiffrée du coffre est gardée sur cet iPhone (Fichiers › Sur mon iPhone › asukey › Sauvegardes), 30 au plus.")
+            }
+
+            Section {
+                NavigationLink("Journal d'activité") { AuditLogView() }
+            } footer: { Text("Créations, modifications, partages, imports et sauvegardes, sur tous tes appareils.") }
+
+            Section {
+                if let v = model.vault, v.isTravelMode {
+                    Label("Mode voyage activé", systemImage: "airplane").foregroundStyle(.orange)
+                    Button("Réintégrer l'archive de voyage…") { pick(.travelArchive) }
+                } else {
+                    Button("Activer le Mode voyage…", systemImage: "airplane") { confirmTravel = true }
+                        .disabled(model.offline)
+                }
+            } header: { Text("Mode voyage") } footer: {
+                Text("Avant de passer une frontière : les coffres non marqués « sûrs pour le voyage » quittent tes appareils, dans une archive chiffrée que tu ranges ailleurs (pCloud, iCloud Drive…). Au retour, réintègre-la.")
+            }
+
+            Section {
+                Button("Créer un kit d'urgence…", systemImage: "doc.text.fill") { confirmKit = true }
+                    .disabled(model.offline)
+            } header: { Text("Kit d'urgence") } footer: {
+                Text("Un PDF à imprimer avec une clé de récupération : avec lui et une copie du coffre, on peut l'ouvrir sans le mot de passe maître (version Windows).")
+            }
+        }
+        .onAppear { if importTarget.isEmpty { importTarget = model.vault?.defaultVaultId ?? "" } }
+        .fileImporter(isPresented: $showPicker, allowedContentTypes: pickerTypes) { result in
+            guard case .success(let url) = result else { return }
+            switch picking {
+            case .importFile: importReport = model.importFile(url, into: importTarget.isEmpty ? (model.vault?.defaultVaultId ?? "") : importTarget)
+            case .travelFolder: model.startTravel(folder: url)
+            case .travelArchive: model.endTravel(url)
+            }
+        }
+        .alert("Import terminé", isPresented: Binding(get: { importReport != nil }, set: { if !$0 { importReport = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(importReport ?? "") }
+        .confirmationDialog("Exporter en clair ?", isPresented: $confirmCSV, titleVisibility: .visible) {
+            Button("Exporter") { if let u = model.exportCSV() { share = SharedFile(url: u) } }
+        } message: { Text("Le fichier CSV contiendra tes identifiants et mots de passe sans chiffrement.") }
+        .confirmationDialog("Créer un kit d'urgence ?", isPresented: $confirmKit, titleVisibility: .visible) {
+            Button("Créer le kit") { if let u = model.makeEmergencyKit() { share = SharedFile(url: u) } }
+        } message: {
+            Text("asukey crée une clé de récupération et l'inscrit dans un PDF à imprimer. Range-le en lieu sûr." + (model.vault?.hasRecovery == true ? " L'ancien kit cessera de fonctionner." : ""))
+        }
+        .confirmationDialog("Activer le Mode voyage ?", isPresented: $confirmTravel, titleVisibility: .visible) {
+            Button("Choisir où ranger l'archive…") { pick(.travelFolder) }
+        } message: { Text(travelText) }
+        .shareSheet($share)
+    }
+
+    private func pick(_ p: Picking) {
+        picking = p
+        // Après une boîte de confirmation, laisser le temps à iOS de la refermer.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { showPicker = true }
+    }
+
+    private var pickerTypes: [UTType] {
+        switch picking {
+        case .importFile: return [.commaSeparatedText, .json, UTType(filenameExtension: "1pux") ?? .data, .data]
+        case .travelFolder: return [.folder]
+        case .travelArchive: return [UTType(filenameExtension: "coffre-voyage") ?? .data, .data]
+        }
+    }
+
+    private var travelText: String {
+        guard let v = model.vault else { return "" }
+        let p = v.travelPreview()
+        if p.leaving.isEmpty { return "Tous les coffres sont marqués sûrs pour le voyage : rien ne serait retiré. Change ce réglage dans chaque coffre." }
+        if p.keeping.isEmpty { return "Marque d'abord au moins un coffre « sûr pour le voyage » (Réglages › Coffres et partage)." }
+        return "\(p.leaving.count) coffre(s) et \(p.items) élément(s) quitteront tes appareils : \(p.leaving.map(\.name).joined(separator: ", ")). Range l'archive hors de cet iPhone, par exemple dans pCloud."
+    }
+}
+
+// MARK: Sauvegardes
+
+struct BackupsView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var restoring: BackupInfo?
+    @State private var share: SharedFile?
+    @State private var working = false
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    working = true
+                    Task { await model.backupNow(); working = false }
+                } label: {
+                    HStack { Label("Sauvegarder maintenant", systemImage: "externaldrive.badge.plus"); Spacer(); if working { ProgressView() } }
+                }
+                .disabled(working)
+            }
+            let list = model.backups
+            if list.isEmpty {
+                Section { Text("Aucune sauvegarde pour l'instant.").foregroundStyle(.secondary) }
+            } else {
+                Section("\(list.count) sauvegarde\(list.count > 1 ? "s" : "")") {
+                    ForEach(list) { b in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(b.date.formatted(date: .abbreviated, time: .shortened))
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Menu {
+                                Button("Restaurer…", systemImage: "clock.arrow.circlepath") { restoring = b }
+                                Button("Partager…", systemImage: "square.and.arrow.up") { share = SharedFile(url: b.url, temporary: false) }
+                                Button("Supprimer", systemImage: "trash", role: .destructive) { model.deleteBackup(b) }
+                            } label: { FieldMenuLabel() }
+                        }
+                    }
+                }
+            }
+        }
+        .confirmationDialog("Restaurer cette sauvegarde ?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), titleVisibility: .visible) {
+            Button("Restaurer", role: .destructive) {
+                if let b = restoring { Task { await model.restoreBackup(b) } }
+                restoring = nil
+            }
+        } message: {
+            Text("Le coffre actuel est d'abord sauvegardé, puis remplacé par celui du \(restoring?.date.formatted(date: .abbreviated, time: .shortened) ?? ""). Les modifications faites depuis sur tes autres appareils reviendront à la prochaine synchronisation.")
+        }
+        .shareSheet($share)
+    }
+}
+
+// MARK: Journal d'activité
+
+struct AuditLogView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var share: SharedFile?
+    @State private var query = ""
+
+    var body: some View {
+        let all = (model.vault?.auditLog ?? []).reversed()
+        let q = query.trimmingCharacters(in: .whitespaces)
+        let list = Array(all.filter { q.isEmpty || $0.title.localizedCaseInsensitiveContains(q) || $0.label.localizedCaseInsensitiveContains(q) || $0.device.localizedCaseInsensitiveContains(q) }.prefix(300))
+        List(list) { e in
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(e.label).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text(e.date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
+                }
+                if !e.title.isEmpty || !e.detail.isEmpty {
+                    Text([e.title, e.detail].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if !e.device.isEmpty { Label(e.device, systemImage: "laptopcomputer.and.iphone").font(.caption).foregroundStyle(.tertiary) }
+            }
+            .padding(.vertical, 2)
+        }
+        .overlay { if list.isEmpty { ContentUnavailableView("Aucune activité", systemImage: "list.bullet.clipboard") } }
+        .searchable(text: $query, prompt: "Rechercher dans le journal")
+        .navigationTitle("Journal d'activité")
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Exporter", systemImage: "square.and.arrow.up") { if let u = model.exportAudit() { share = SharedFile(url: u) } }
+            }
+        }
+        .shareSheet($share)
+    }
+}

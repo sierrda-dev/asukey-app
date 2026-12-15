@@ -1,10 +1,12 @@
 import CoffreKit
 import SwiftUI
+import UIKit
 
-/// asukey pour iPhone (0.0.1, version de test) : le même coffre que sur le PC, ouvert depuis OneDrive, Dropbox
-/// ou iCloud Drive, avec Face ID, en Liquid Glass.
+/// asukey pour iPhone (0.3.0) : le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou
+/// iCloud Drive (copie chiffrée hors ligne), avec Face ID, en Liquid Glass.
 @main
 struct AsukeyApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
@@ -13,6 +15,11 @@ struct AsukeyApp: App {
             RootView()
                 .environmentObject(model)
                 .tint(Theme.accent)
+                .onAppear {
+                    AppModel.installQuickActions()
+                    AppDelegate.handler = { [model] type in model.handleQuickAction(type) }
+                    if let t = AppDelegate.pending { AppDelegate.pending = nil; model.handleQuickAction(t) }
+                }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
@@ -43,6 +50,28 @@ struct RootView: View {
                 ZStack { AmbientBackground(); LogoMark(size: 110) }.transition(.opacity)
             }
         }
+        // Mode présentation : contour ambré et rappel en haut, comme sous Windows.
+        .overlay {
+            if model.hidesSecrets && model.phase == .unlocked {
+                Rectangle().strokeBorder(Color.orange.opacity(0.85), lineWidth: 3)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if model.hidesSecrets && model.phase == .unlocked && model.toast == nil {
+                Label(model.presentationMode ? "Mode présentation" : "Écran partagé : secrets masqués", systemImage: "eye.slash")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .glassEffect(.regular.tint(.orange.opacity(0.15)), in: .capsule)
+                    .padding(.bottom, 2)
+                    .allowsHitTesting(false)
+                    .accessibilityAddTraits(.isStaticText)
+            }
+        }
+        .animation(.smooth, value: model.hidesSecrets)
         .overlay(alignment: .top) {
             if let t = model.toast {
                 Text(t)
@@ -67,5 +96,34 @@ struct RootView: View {
         let p = model.olderPrompt
         model.olderPrompt = nil
         p?.answer(yes)
+    }
+}
+
+/// Actions rapides de l'icône d'accueil (maintenir le doigt sur asukey) : Rechercher, Générer un mot de passe,
+/// Nouvel identifiant. Elles attendent le déverrouillage.
+@MainActor
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    static var handler: (@MainActor (String) -> Void)?
+    static var pending: String?
+
+    static func deliver(_ type: String) {
+        if let handler { handler(type) } else { pending = type }
+    }
+
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        if let item = options.shortcutItem { AppDelegate.deliver(item.type) }
+        let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        config.delegateClass = QuickActionSceneDelegate.self
+        return config
+    }
+}
+
+@MainActor
+final class QuickActionSceneDelegate: NSObject, UIWindowSceneDelegate {
+    func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
+                     completionHandler: @escaping (Bool) -> Void) {
+        AppDelegate.deliver(shortcutItem.type)
+        completionHandler(true)
     }
 }

@@ -27,7 +27,10 @@ enum Filter: Hashable {
 }
 
 /// État de l'application : coffre ouvert ou verrouillé, éléments, presse-papiers, verrouillage automatique et
-/// synchronisation avec les autres appareils (même fichier que sur le PC, via OneDrive, Dropbox ou iCloud Drive).
+/// synchronisation avec les autres appareils (même fichier que sur le PC, via OneDrive, pCloud, Dropbox ou iCloud Drive).
+///
+/// Hors ligne (fichier d'origine injoignable), le coffre s'ouvre depuis sa copie locale chiffrée, en lecture seule ;
+/// asukey se reconnecte tout seul au fichier d'origine dès qu'il redevient lisible.
 @MainActor
 final class AppModel: ObservableObject {
     enum Phase { case welcome, locked, unlocked }
@@ -38,13 +41,38 @@ final class AppModel: ObservableObject {
     @Published var toast: String?
     @Published var editing: Item?
     @Published var editingIsNew = false
+    /// Historique des versions affiché (fiche).
+    @Published var versionsFor: Item?
+    /// Feuilles ouvertes depuis n'importe quel onglet (comme 1Password : réglages et générateur depuis le compte).
+    @Published var showSettings = false
+    @Published var showGenerator = false
+    @Published var showNewItem = false
+    @Published var moving: Item?
+    /// Valeur affichée en grand (caractères numérotés).
+    @Published var largeType: LargeTypeValue?
+    struct LargeTypeValue: Identifiable {
+        let id = UUID()
+        let label: String
+        let value: String
+    }
     /// Change à chaque modification du coffre.
     @Published private(set) var revision = 0
+    /// Coffre ouvert depuis la copie locale : lecture seule jusqu'au retour du fichier d'origine.
+    @Published private(set) var offline = false
+    /// Une modification n'a pas pu être écrite dans le fichier : asukey réessaie à chaque synchronisation.
+    @Published private(set) var pendingSave = false
+    @Published private(set) var lastSync: Date?
+    @Published private(set) var syncing = false
+    /// Sentinelle : éléments dont le mot de passe apparaît dans une fuite connue (nil : pas encore vérifié).
+    @Published private(set) var breached: Set<String>?
+    @Published private(set) var breachStatus: String?
 
     private(set) var vault: Vault?
     private(set) var vaultURL: URL?
     private var timer: Timer?
     private var backgroundSince: Date?
+    /// Hors ligne : dernière tentative de reconnexion automatique (une toutes les 30 secondes, pas toutes les 5).
+    private var lastReconnect = Date.distantPast
 
     // Réglages (sur cet iPhone, hors du coffre).
     @Published var biometryEnabled: Bool { didSet { UserDefaults.standard.set(biometryEnabled, forKey: "faceID") } }
@@ -52,19 +80,61 @@ final class AppModel: ObservableObject {
     @Published var autoLockMinutes: Int { didSet { UserDefaults.standard.set(autoLockMinutes, forKey: "autoLockMinutes") } }
     /// Secondes avant l'effacement d'un secret copié (0 : jamais).
     @Published var clipboardSeconds: Int { didSet { UserDefaults.standard.set(clipboardSeconds, forKey: "clipboardSeconds") } }
+    /// Vérification des fuites (Have I Been Pwned, k-anonymat), désactivée par défaut comme sous Windows.
+    @Published var breachCheck: Bool {
+        didSet {
+            UserDefaults.standard.set(breachCheck, forKey: "breachCheck")
+            if breachCheck { Task { await checkBreaches() } } else { breached = nil; breachStatus = nil }
+        }
+    }
     @AppStorage("lockPhoto") var lockPhoto = ""
+    /// Champs épinglés à l'accueil (« idÉlément|clé ») et éléments ouverts récemment : identifiants seulement, jamais
+    /// de valeur, gardés sur cet iPhone.
+    @Published private(set) var pinned: [String] { didSet { UserDefaults.standard.set(pinned, forKey: "pinnedFields") } }
+    @Published private(set) var recent: [String] { didSet { UserDefaults.standard.set(recent, forKey: "recentItems") } }
+    /// Nombre d'ouvertures par élément (« Fréquemment utilisé »), sur cet iPhone.
+    @Published private(set) var usage: [String: Int] { didSet { UserDefaults.standard.set(usage, forKey: "itemUsage") } }
     @AppStorage("generator") private var generatorJSON = ""
+
+    // 0.3.0 : équité avec Windows 0.3.0.
+    /// Mode présentation (Windows 0.2.0) : aucun secret ne peut s'afficher ; copier fonctionne toujours. Jamais
+    /// enregistré, arrêté au verrouillage.
+    @Published var presentationMode = false
+    /// L'écran est enregistré, diffusé ou recopié (AirPlay, câble) : même protection, automatiquement.
+    @Published private(set) var screenCaptured = false
+    var hidesSecrets: Bool { presentationMode || screenCaptured }
+    /// Sauvegarde automatique quotidienne sur cet iPhone (dossier « Sauvegardes » de l'app, visible dans Fichiers).
+    @Published var autoBackup: Bool { didSet { UserDefaults.standard.set(autoBackup, forKey: "autoBackup") } }
+    /// Rappels d'échéance (cartes, pièces d'identité, documents) : notifications locales, sans détail sur l'écran verrouillé.
+    @Published var expiryReminders: Bool { didSet { UserDefaults.standard.set(expiryReminders, forKey: "expiryReminders"); scheduleExpiryReminders() } }
+    /// Dossier synchronisé autorisé (coffres partagés, pièces jointes) : nom affiché.
+    @Published var folderName: String? = FolderAccess.name
+    /// Action rapide de l'icône d'accueil en attente du déverrouillage.
+    @Published var pendingQuickAction: String?
+    @Published var showProfile = false
+    /// Action rapide « Rechercher » : MainView ouvre l'onglet Recherche.
+    @Published var searchRequested = false
 
     init() {
         let d = UserDefaults.standard
         biometryEnabled = d.object(forKey: "faceID") as? Bool ?? true
         autoLockMinutes = d.object(forKey: "autoLockMinutes") as? Int ?? 5
         clipboardSeconds = d.object(forKey: "clipboardSeconds") as? Int ?? 60
+        breachCheck = d.bool(forKey: "breachCheck")
+        pinned = d.stringArray(forKey: "pinnedFields") ?? []
+        recent = d.stringArray(forKey: "recentItems") ?? []
+        usage = d.dictionary(forKey: "itemUsage") as? [String: Int] ?? [:]
+        autoBackup = d.object(forKey: "autoBackup") as? Bool ?? true
+        expiryReminders = d.bool(forKey: "expiryReminders")
+        _ = FolderAccess.resolve()   // avant toute ouverture : coffres partagés et pièces jointes du dossier
         CoordinatedIO.install()
         Vault.seenStore = DefaultsSeenStore()
         Vault.sharedLocations = DefaultsSharedLocations()
         Vault.deviceName = UIDevice.current.model   // « iPhone » ou « iPad » dans le journal d'activité
         if VaultLocation.isSet { vaultURL = VaultLocation.resolve(); phase = .locked }
+        NotificationCenter.default.addObserver(forName: UIScreen.capturedDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.updateCaptured() }
+        }
     }
 
     var vaultName: String { VaultLocation.name }
@@ -76,18 +146,40 @@ final class AppModel: ObservableObject {
 
     // MARK: Choix du coffre
 
-    /// Coffre existant choisi dans l'app Fichiers.
-    func choose(existing url: URL) {
+    /// Coffre choisi dans Fichiers en cours de téléchargement (pCloud, OneDrive…).
+    @Published private(set) var importing = false
+
+    /// Coffre existant choisi dans l'app Fichiers. Le fichier est d'abord lu (ce qui demande au service de le
+    /// télécharger s'il ne l'est pas encore) et vérifié, puis asukey garde un signet pour le rouvrir.
+    func choose(existing url: URL) async {
         _ = url.startAccessingSecurityScopedResource()
+        importing = true
+        defer { importing = false }
+        let read = await Task.detached(priority: .userInitiated) { () -> Result<Data, Error> in
+            Result { try CoordinatedIO.read(url) }
+        }.value
+        let data: Data
+        switch read {
+        case .success(let d): data = d
+        case .failure(let e):
+            error = "asukey ne peut pas lire ce fichier : \(e.readable)\n\nOuvre l'app pCloud (ou OneDrive…), vérifie que tu es connecté, rends le fichier disponible hors ligne si l'option existe, puis réessaie."
+            return
+        }
+        guard (try? VaultFile.parse(data)) != nil else {
+            error = "« \(url.lastPathComponent) » n'est pas un coffre asukey (fichier .vault créé par asukey sur Windows, Mac ou iPhone)."
+            return
+        }
         do {
             try VaultLocation.remember(url)
-            vaultURL = url
-            lockPhoto = ""
-            Keychain.removeDataKey()
-            phase = .locked
         } catch {
-            self.error = "asukey ne peut pas garder l'accès à ce fichier : \(error.readable)"
+            self.error = "asukey ne peut pas garder l'accès à ce fichier : \(error.readable)\n\nDans l'app pCloud, rends le fichier (ou son dossier) disponible hors ligne, puis choisis-le de nouveau."
+            return
         }
+        vaultURL = url
+        lockPhoto = ""
+        Keychain.removeDataKey()
+        LocalCache.store(data)   // copie hors ligne dès maintenant
+        phase = .locked
     }
 
     /// Nouveau coffre, rangé dans « Sur mon iPhone › asukey » (déplaçable ensuite vers OneDrive avec Fichiers).
@@ -99,8 +191,9 @@ final class AppModel: ObservableObject {
         let v = try await Vault.create(url: url, password: password, firstName: firstName)
         try VaultLocation.remember(url)
         vaultURL = url
+        LocalCache.remove()
         if biometryEnabled && Keychain.biometryAvailable { Keychain.storeDataKey(v.dataKeyForKeychain) }
-        opened(v)
+        opened(v, offline: false)
     }
 
     func forgetVault() {
@@ -118,8 +211,16 @@ final class AppModel: ObservableObject {
 
     // MARK: Déverrouillage
 
+    /// Identifiant de la clé secrète du coffre (lu dans le fichier d'origine, ou dans la copie locale hors ligne).
+    /// La copie locale passe en premier : elle est sur l'iPhone, sa lecture n'attend jamais le réseau.
+    private func secretKeyId() -> String? {
+        if LocalCache.exists, let id = Vault.secretKeyId(of: LocalCache.url) { return id }
+        guard let url = vaultURL else { return nil }
+        return Vault.secretKeyId(of: url)
+    }
+
     func needsSecretKey() -> Bool {
-        guard let url = vaultURL, let id = Vault.secretKeyId(of: url) else { return false }
+        guard let id = secretKeyId() else { return false }
         return Keychain.secretKey(id: id) == nil
     }
 
@@ -128,29 +229,52 @@ final class AppModel: ObservableObject {
     func unlock(password: String, secretKey: String?) async throws {
         guard let url = vaultURL else { throw VaultError("MISSING", "Fichier du coffre introuvable : choisis-le de nouveau") }
         var sk = secretKey?.trimmingCharacters(in: .whitespaces)
-        if sk?.isEmpty ?? true, let id = Vault.secretKeyId(of: url) { sk = Keychain.secretKey(id: id) }
+        let skId = secretKeyId()
+        if sk?.isEmpty ?? true, let skId { sk = Keychain.secretKey(id: skId) }
         let v: Vault
+        var fromCache = false
         do { v = try await Vault.open(url: url, password: password, secretKey: sk) }
         catch let e as VaultRollbackError {
             guard await confirmOlder(e) else { throw VaultError("ROLLBACK", "Ancienne version du coffre : non ouverte.") }
             v = try await Vault.open(url: url, password: password, secretKey: sk, allowOlder: true)
+        } catch let e as VaultError {
+            throw e   // mot de passe incorrect, fichier illisible… : la copie locale ne changerait rien
+        } catch {
+            // Fichier d'origine injoignable (hors ligne, pas encore téléchargé) : copie locale, en lecture seule.
+            guard LocalCache.exists else { throw unreachable(error) }
+            v = try await Vault.open(url: LocalCache.url, password: password, secretKey: sk, allowOlder: true)
+            fromCache = true
         }
-        if let sk, !sk.isEmpty, let id = Vault.secretKeyId(of: url) { Keychain.storeSecretKey(sk, id: id) }
+        if let sk, !sk.isEmpty, let skId { Keychain.storeSecretKey(sk, id: skId) }
         if biometryEnabled && Keychain.biometryAvailable { Keychain.storeDataKey(v.dataKeyForKeychain) }
-        opened(v)
+        opened(v, offline: fromCache)
     }
 
     func unlockWithBiometry() async {
         guard let url = vaultURL, let key = await Keychain.dataKey(reason: "Déverrouiller asukey") else { return }
-        do { opened(try Vault.open(url: url, dataKey: key)) }
-        catch let e as VaultRollbackError {
-            if await confirmOlder(e), let v = try? Vault.open(url: url, dataKey: key, allowOlder: true) { opened(v) }
+        do {
+            opened(try await Self.open(url, key), offline: false)
+        } catch let e as VaultRollbackError {
+            if await confirmOlder(e), let v = try? await Self.open(url, key, allowOlder: true) { opened(v, offline: false) }
         } catch let e as VaultError where e.code == "PASSWORD" || e.code == "FORMAT" {
             Keychain.removeDataKey()
             error = "\(Keychain.biometryName) n'a pas pu ouvrir le coffre (mot de passe maître changé ?) : saisis ton mot de passe maître."
         } catch {
-            self.error = "Impossible de lire le coffre : \(error.readable). Vérifie que OneDrive (ou ton dossier synchronisé) est accessible."
+            if LocalCache.exists, let v = try? await Self.open(LocalCache.url, key, allowOlder: true) {
+                opened(v, offline: true)
+            } else {
+                self.error = unreachable(error).readable
+            }
         }
+    }
+
+    /// Ouverture avec la clé des données, hors du fil principal (la lecture peut attendre OneDrive ou pCloud).
+    private nonisolated static func open(_ url: URL, _ key: [UInt8], allowOlder: Bool = false) async throws -> Vault {
+        try await Task.detached(priority: .userInitiated) { try Vault.open(url: url, dataKey: key, allowOlder: allowOlder) }.value
+    }
+
+    private func unreachable(_ error: Error) -> VaultError {
+        VaultError("UNREACHABLE", "Impossible de lire le coffre : \(error.readable)\n\nVérifie que tu es connecté à Internet et que l'app de ton service (OneDrive, pCloud…) est connectée, puis réessaie.")
     }
 
     /// Fichier plus ancien que la dernière version vue sur cet iPhone : ouvert seulement avec l'accord explicite.
@@ -169,21 +293,46 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func opened(_ v: Vault) {
+    private func opened(_ v: Vault, offline: Bool) {
         vault = v
+        self.offline = offline
+        pendingSave = false
         lockPhoto = v.profilePhoto ?? ""
         refresh()
         phase = .unlocked
         startTimer()
+        if offline {
+            show("Hors ligne : coffre ouvert en lecture seule")
+        } else {
+            lastSync = Date()
+            updateCache()
+        }
         publishForAutoFill()
+        if breachCheck { Task { await checkBreaches() } }
+        backupIfDue()
+        scheduleExpiryReminders()
+        runPendingQuickAction()
     }
 
     func lock() {
         guard phase == .unlocked else { return }
+        // Dernière tentative pour une modification restée en mémoire.
+        if pendingSave, let v = vault, !offline, (try? v.save()) != nil { pendingSave = false }
         timer?.invalidate(); timer = nil
         vault = nil
         items = []
         editing = nil
+        versionsFor = nil
+        moving = nil
+        largeType = nil
+        showSettings = false
+        showGenerator = false
+        showNewItem = false
+        breached = nil
+        offline = false
+        pendingSave = false
+        presentationMode = false
+        showProfile = false
         Strength.clearCache()
         phase = .locked
     }
@@ -199,32 +348,84 @@ final class AppModel: ObservableObject {
 
     func didEnterBackground() { backgroundSince = Date() }
 
+    /// Écran enregistré, diffusé ou recopié sur un autre écran.
+    func updateCaptured() {
+        screenCaptured = UIApplication.shared.connectedScenes.contains { ($0 as? UIWindowScene)?.screen.isCaptured == true }
+    }
+
     func didBecomeActive() {
+        updateCaptured()
         if let since = backgroundSince, phase == .unlocked, autoLockMinutes >= 0, Date().timeIntervalSince(since) >= Double(autoLockMinutes * 60) {
             lock()
         }
         backgroundSince = nil
-        if phase == .unlocked { syncNow(quiet: true) }
+        lastReconnect = .distantPast   // de retour dans l'app : nouvelle tentative tout de suite si hors ligne
+        if phase == .unlocked { Task { await sync(quiet: true, fetch: true) } }
     }
 
     private func startTimer() {
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.syncNow(quiet: true) }
+            Task { @MainActor in await self?.sync(quiet: true, fetch: false) }
         }
     }
 
-    /// Fusionne les changements faits sur un autre appareil (toutes les 5 secondes et au retour dans l'app).
-    func syncNow(quiet: Bool) {
-        guard phase == .unlocked, let v = vault else { return }
+    // MARK: Synchronisation
+
+    /// Fusionne les changements faits sur un autre appareil : toutes les 5 secondes (fichier déjà sur l'iPhone), et en
+    /// demandant au service (OneDrive, pCloud…) la dernière version au retour dans l'app et en tirant la liste.
+    func sync(quiet: Bool, fetch: Bool) async {
+        guard phase == .unlocked, vault != nil, !syncing else { return }
+        if offline { await reconnect(quiet: quiet); return }
+        guard let url = vaultURL else { return }
+        syncing = true
+        defer { syncing = false }
+        if fetch {
+            // Lecture coordonnée hors du fil principal : le service télécharge la dernière version du fichier.
+            let reachable = await Task.detached(priority: .userInitiated) { (try? CoordinatedIO.read(url)) != nil }.value
+            if !reachable {
+                if !quiet { error = "Fichier du coffre injoignable pour le moment : vérifie ta connexion et l'app de ton service (OneDrive, pCloud…)." }
+                return
+            }
+        }
+        guard phase == .unlocked, let v = vault else { return }   // verrouillé pendant le téléchargement
         do {
+            var changed = false
+            if pendingSave { try v.save(); pendingSave = false; changed = true }
             if try v.syncFromDisk() {
                 refresh(); publishForAutoFill()
                 show("Coffre mis à jour depuis un autre appareil")
+                changed = true
             } else if !quiet { show("Coffre à jour") }
+            lastSync = Date()
+            if changed { updateCache() }
         } catch {
             if !quiet { self.error = "Synchronisation impossible : \(error.readable)" }
         }
+    }
+
+    /// Hors ligne : rouvre le fichier d'origine dès qu'il est de nouveau lisible (même clé, sans Face ID).
+    private func reconnect(quiet: Bool) async {
+        guard let url = vaultURL, let key = vault?.dataKeyForKeychain, !syncing else { return }
+        if quiet && Date().timeIntervalSince(lastReconnect) < 30 { return }
+        lastReconnect = Date()
+        syncing = true
+        defer { syncing = false }
+        do {
+            let v = try await Self.open(url, key)
+            guard phase == .unlocked, offline else { return }
+            opened(v, offline: false)
+            show("Connexion retrouvée : coffre à jour")
+        } catch is VaultRollbackError {
+            if !quiet { error = "Le fichier du coffre est une version plus ancienne que ta copie : asukey reste en lecture seule. Verrouille puis déverrouille pour choisir." }
+        } catch {
+            if !quiet { self.error = "Toujours hors ligne : \(error.readable)" }
+        }
+    }
+
+    private func updateCache() {
+        guard let url = vaultURL else { return }
+        Task { await LocalCache.update(from: url) }
     }
 
     func refresh() { items = vault?.items ?? []; revision += 1 }
@@ -260,34 +461,170 @@ final class AppModel: ObservableObject {
 
     func vaultRef(_ id: String) -> Vault.VaultRef? { vault?.vaults.first { $0.id == id } }
 
-    func canEdit(_ item: Item) -> Bool { vault?.canEdit(item.vaultId) ?? false }
+    /// Faux hors ligne (lecture seule) et pour un coffre partagé en lecture seule.
+    func canEdit(_ item: Item) -> Bool { !offline && (vault?.canEdit(item.vaultId) ?? false) }
+
+    var canCreate: Bool { !offline && vault != nil }
 
     // MARK: Modifications
 
     func newItem(_ c: Category) {
-        guard let v = vault else { return }
+        guard let v = vault, canCreate else { return }
         editing = Item.new(category: c, vaultId: v.defaultVaultId, by: v.profileName)
         editingIsNew = true
     }
 
-    func edit(_ item: Item) { editing = item; editingIsNew = false }
+    func edit(_ item: Item) { guard canEdit(item) else { return }; editing = item; editingIsNew = false }
+
+    /// Copie d'un élément (« … (copie) »), sans son historique ni ses pièces jointes et passkeys.
+    func duplicate(_ item: Item) {
+        guard canEdit(item) else { return }
+        var copy = item
+        let now = JSON.number(Double(Bytes.nowMs()))
+        copy.json["id"] = .string(Bytes.newId())
+        copy.json["title"] = .string("\(item.title) (copie)")
+        copy.json["fav"] = .bool(false)
+        copy.json["created"] = now
+        copy.json["updated"] = now
+        for key in ["versions", "history", "passkeys", "attachments"] { copy.json[key] = nil }
+        perform("Élément dupliqué") { try $0.upsert(copy) }
+    }
+
+    /// Coffres où l'élément peut aller (modifiables, autres que le sien).
+    func destinations(for item: Item) -> [Vault.VaultRef] {
+        guard let v = vault else { return [] }
+        return v.vaults.filter { $0.id != item.vaultId && v.canEdit($0.id) }
+    }
+
+    func move(_ item: Item, to vaultId: String) {
+        var it = item
+        it.vaultId = vaultId
+        perform("Élément déplacé vers « \(vaultRef(vaultId)?.name ?? "Coffre") »") { try $0.upsert(it) }
+    }
+
+    // MARK: Accueil : champs épinglés et éléments récents
+
+    func pinKey(_ itemId: String, _ field: String) -> String { "\(itemId)|\(field)" }
+    func isPinned(_ itemId: String, _ field: String) -> Bool { pinned.contains(pinKey(itemId, field)) }
+
+    func togglePin(_ itemId: String, _ field: String) {
+        let k = pinKey(itemId, field)
+        if let i = pinned.firstIndex(of: k) { pinned.remove(at: i); show("Retiré de l'accueil") }
+        else { pinned.append(k); show("Épinglé à l'accueil") }
+    }
+
+    func movePinned(from: IndexSet, to: Int) { pinned.move(fromOffsets: from, toOffset: to) }
+
+    struct PinnedField: Identifiable {
+        let key: String
+        let item: Item
+        let field: String
+        let label: String
+        let secret: Bool
+        var id: String { key }
+    }
+
+    /// Champs épinglés encore valables (élément actif, champ non vide).
+    var pinnedFields: [PinnedField] {
+        pinned.compactMap { k in
+            let parts = k.split(separator: "|", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let it = item(parts[0]), it.isActive else { return nil }
+            if let f = it.category.fields.first(where: { $0.key == parts[1] }), !it.field(f.key).isEmpty {
+                return PinnedField(key: k, item: it, field: f.key, label: f.label, secret: f.secret || f.key == "totp")
+            }
+            if let c = it.custom.first(where: { $0.id == parts[1] }), !c.value.isEmpty {
+                return PinnedField(key: k, item: it, field: c.id, label: c.label.isEmpty ? "champ" : c.label, secret: c.isSecret)
+            }
+            return nil
+        }
+    }
+
+    /// Valeur d'un champ (champ de la catégorie ou champ personnalisé).
+    func value(_ item: Item, _ field: String) -> String {
+        let v = item.field(field)
+        return v.isEmpty ? (item.custom.first { $0.id == field }?.value ?? "") : v
+    }
+
+    func viewed(_ item: Item) {
+        var r = recent.filter { $0 != item.id }
+        r.insert(item.id, at: 0)
+        recent = Array(r.prefix(12))
+        var u = usage
+        u[item.id, default: 0] += 1
+        if u.count > 300 { u = Dictionary(uniqueKeysWithValues: u.sorted { $0.value > $1.value }.prefix(200).map { ($0.key, $0.value) }) }
+        usage = u
+    }
+
+    /// Éléments ouverts au moins deux fois, les plus utilisés d'abord.
+    var frequentItems: [Item] {
+        usage.filter { $0.value >= 2 }.sorted { $0.value > $1.value }.compactMap { item($0.key) }.filter { $0.isActive }
+    }
+
+    /// Répartition de la robustesse (Fantastique … Très faible), comme la Sentinelle de Windows.
+    var strengthBuckets: [Int] {
+        var b = [0, 0, 0, 0, 0]
+        for it in items where it.isActive && !it.field("password").isEmpty {
+            b[Theme.bucket(Strength.evaluate(it.field("password")).bits)] += 1
+        }
+        return b
+    }
+
+    var recentItems: [Item] { recent.compactMap { item($0) }.filter { $0.isActive } }
 
     func save(_ item: Item) {
-        if perform({ try $0.upsert(item) }) { show(editingIsNew ? "Élément créé" : "Modifications enregistrées") }
+        perform(editingIsNew ? "Élément créé" : "Modifications enregistrées") { try $0.upsert(item) }
         editing = nil
     }
 
-    func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
-    func trash(_ item: Item) { if perform({ try $0.moveToTrash(item.id) }) { show("Élément mis à la corbeille") } }
-    func restore(_ item: Item) { if perform({ try $0.restore(item.id) }) { show("Élément restauré") } }
-    func archive(_ item: Item, _ on: Bool) { if perform({ try $0.setArchived(item.id, on) }) { show(on ? "Élément archivé" : "Élément sorti des archives") } }
-    func purge(_ item: Item) { if perform({ try $0.purge(item.id) }) { show("Élément supprimé définitivement") } }
-
+    func toggleFavorite(_ item: Item) { perform(nil) { try $0.setFavorite(item.id, !item.fav) } }
+    func trash(_ item: Item) { perform("Élément mis à la corbeille") { try $0.moveToTrash(item.id) } }
+    func restore(_ item: Item) { perform("Élément restauré") { try $0.restore(item.id) } }
+    func archive(_ item: Item, _ on: Bool) { perform(on ? "Élément archivé" : "Élément sorti des archives") { try $0.setArchived(item.id, on) } }
+    func purge(_ item: Item) { perform("Élément supprimé définitivement") { try $0.purge(item.id) } }
     @discardableResult
-    private func perform(_ action: (Vault) throws -> Void) -> Bool {
+    func restoreVersion(_ item: Item, index: Int) -> Bool { perform("Version remise") { try $0.restoreVersion(item.id, index: index) } }
+
+    /// Applique une modification et l'enregistre ; `message` est affiché une fois le fichier écrit.
+    @discardableResult
+    func perform(_ message: String?, _ action: (Vault) throws -> Void) -> Bool {
         guard let v = vault else { return false }
-        do { try action(v); refresh(); publishForAutoFill(); return true }
-        catch { self.error = error.readable; refresh(); return false }
+        guard !offline else { error = "Hors ligne : le coffre est en lecture seule jusqu'au retour du fichier d'origine."; return false }
+        do {
+            try action(v)
+            pendingSave = false
+            refresh(); publishForAutoFill(); updateCache()
+            lastSync = Date()
+            if let message { show(message) }
+            return true
+        } catch let e as VaultError {
+            error = e.readable; refresh(); return false
+        } catch {
+            // La modification est faite en mémoire mais le fichier n'a pas pu être écrit : nouvel essai à chaque
+            // synchronisation (5 secondes), et au verrouillage.
+            pendingSave = true
+            refresh(); publishForAutoFill()
+            show("Pas encore enregistré : asukey réessaie…")
+            return true
+        }
+    }
+
+    // MARK: Sentinelle
+
+    var sentinel: SentinelReport {
+        var r = Sentinel.analyse(items)
+        if let b = breached { r.breached = items.filter { $0.isActive && b.contains($0.id) } }
+        return r
+    }
+
+    func checkBreaches() async {
+        guard breachCheck, phase == .unlocked else { return }
+        breachStatus = "Vérification…"
+        do {
+            breached = try await Pwned.check(items)
+            breachStatus = nil
+        } catch {
+            breachStatus = "Service indisponible : \(error.readable)"
+        }
     }
 
     // MARK: Presse-papiers
@@ -312,14 +649,11 @@ final class AppModel: ObservableObject {
 
     // MARK: Remplissage automatique
 
-    /// Version « asukey + remplissage » : copie chiffrée du coffre pour l'extension, et liste des sites et noms
-    /// d'utilisateur proposés au-dessus du clavier (jamais les mots de passe, qui restent dans le coffre chiffré).
+    /// Version « asukey + remplissage » : liste des sites et noms d'utilisateur proposés au-dessus du clavier (jamais
+    /// les mots de passe, qui restent dans le coffre chiffré). L'extension lit la copie locale (LocalCache), dans le
+    /// groupe d'apps.
     func publishForAutoFill() {
         #if AUTOFILL
-        if let url = vaultURL, let dest = AppGroup.cachedVault, let data = try? FileIO.read(url) {
-            try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? data.write(to: dest, options: [.atomic, .completeFileProtection])
-        }
         let identities: [ASPasswordCredentialIdentity] = items.compactMap { it in
             guard it.isActive, !it.field("password").isEmpty, !it.host.isEmpty else { return nil }
             let user = it.field("username").isEmpty ? it.field("email") : it.field("username")
@@ -356,13 +690,42 @@ final class DefaultsSeenStore: VaultSeenStore {
     }
 }
 
-/// Emplacements des fichiers partagés sur cet iPhone.
+/// Emplacements des fichiers partagés sur cet iPhone, avec un signet de sécurité pour chacun : sur iPhone, un
+/// chemin seul ne suffit pas pour relire un fichier de pCloud ou OneDrive après un redémarrage de l'app.
 final class DefaultsSharedLocations: SharedLocationStore {
     private let key = "sharedLocations"
-    func get(_ vaultId: String) -> String? { UserDefaults.standard.dictionary(forKey: key)?[vaultId] as? String }
+    private let bookmarks = "sharedBookmarks"
+    private var opened = Set<String>()
+
+    func get(_ vaultId: String) -> String? {
+        if let data = (UserDefaults.standard.dictionary(forKey: bookmarks)?[vaultId] as? Data) {
+            var stale = false
+            if let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) {
+                if !opened.contains(url.path), url.startAccessingSecurityScopedResource() { opened.insert(url.path) }
+                if stale { store(vaultId, url) }
+                return url.path
+            }
+        }
+        return UserDefaults.standard.dictionary(forKey: key)?[vaultId] as? String
+    }
+
     func set(_ vaultId: String, _ path: String) {
         var d = UserDefaults.standard.dictionary(forKey: key) ?? [:]
         d[vaultId] = path
         UserDefaults.standard.set(d, forKey: key)
+        store(vaultId, URL(fileURLWithPath: path))
+    }
+
+    /// Fichier choisi dans Fichiers : son accès est ouvert avant d'en garder le signet.
+    func remember(_ vaultId: String, picked url: URL) {
+        if url.startAccessingSecurityScopedResource() { opened.insert(url.path) }
+        store(vaultId, url)
+    }
+
+    private func store(_ vaultId: String, _ url: URL) {
+        guard let data = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) else { return }
+        var b = UserDefaults.standard.dictionary(forKey: bookmarks) ?? [:]
+        b[vaultId] = data
+        UserDefaults.standard.set(b, forKey: bookmarks)
     }
 }
