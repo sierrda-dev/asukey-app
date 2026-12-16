@@ -53,8 +53,8 @@ sealed class ItemsPage
         var account = App.Settings.Accounts.FirstOrDefault()?.Name ?? "";
         var avatar = Ui.Initials(c, App.Session?.Data.Profile?.FullName is { Length: > 0 } n ? n : account, 32);
         avatar.TextSize = 13;
-        avatar.Click += (_, _) => a.ShowPage(2);
-        avatar.ContentDescription = T("Réglages");
+        avatar.Click += (_, _) => ShowAccountMenu(avatar);
+        avatar.ContentDescription = T("Profil et verrouillage");
         var pill = Ui.H(c, 8, Ui.Icon(c, Resource.Drawable.ms_search, 24), search, syncButton, avatar);
         pill.Background = Ui.Round(c, Ui.ContainerHigh(c), 28);
         pill.SetMinimumHeight(Ui.Dp(c, 56));
@@ -88,7 +88,7 @@ sealed class ItemsPage
         var column = Ui.V(c, 0, pill, autofillBannerHost, chipScroll, empty, list);
         list.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
 
-        fab = new ExtendedFloatingActionButton(c, null, Resource.Attribute.extendedFloatingActionButtonMediumStyle) { Text = T("Nouveau") };
+        fab = new ExtendedFloatingActionButton(c, null, Resource.Attribute.extendedFloatingActionButtonMediumStyle) { Text = T("Nouvel élément") };
         fab.SetIconResource(Resource.Drawable.ms_add);
         fab.Click += (_, _) => NewItemSheet.Show(a);
         list.AddOnScrollListener(new ScrollShrink(fab));
@@ -167,25 +167,47 @@ sealed class ItemsPage
         };
     }
 
+    void ShowAccountMenu(View anchor)
+    {
+        var name = App.Session?.Data.Profile?.FullName is { Length: > 0 } n
+            ? n
+            : App.Settings.Accounts.FirstOrDefault()?.Name is { Length: > 0 } acc ? acc : T("Ton profil");
+        var popup = new AndroidX.AppCompat.Widget.PopupMenu(a, anchor);
+        popup.Menu.Add(0, 1, 0, name);
+        popup.Menu.FindItem(1)!.SetEnabled(false);
+        popup.Menu.Add(0, 2, 1, T("Réglages…"));
+        popup.Menu.Add(0, 3, 2, T("Verrouiller"));
+        popup.MenuItemClick += (_, e) =>
+        {
+            if (e.Item!.ItemId == 2) a.ShowPage(2);
+            else if (e.Item.ItemId == 3) App.Lock();
+        };
+        popup.Show();
+    }
+
     void RefreshAutofillBanner()
     {
         autofillBannerHost.RemoveAllViews();
         if (Flows.IsAutofillService(a) || App.Prefs.AutofillBannerDismissed) return;
         var c = a;
-        var title = Ui.Text(c, T("Active le remplissage automatique"), Resource.Attribute.textAppearanceTitleSmallEmphasized);
-        var sub = Ui.Small(c, T("asukey proposera tes identifiants dans Chrome et les apps — le geste le plus utile sur téléphone."));
-        var actions = Ui.H(c, 8,
-            Ui.Button(c, T("Activer"), ButtonKind.Filled, Resource.Drawable.ms_keyboard, () => Flows.OpenAutofillSettings(a)),
-            Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake
-                ? Ui.Button(c, T("Clés d'accès"), ButtonKind.Tonal, Resource.Drawable.ms_passkey, () => Flows.OpenCredentialSettings(a))
-                : null,
-            Ui.Button(c, T("Plus tard"), ButtonKind.Text, click: () =>
+        var tint = Ui.Error(c);
+        var head = Ui.H(c, 12,
+            Ui.TintedCircle(c, Resource.Drawable.ms_warning, tint, 36, 20),
+            Ui.Fill(c),
+            Ui.IconButton(c, Resource.Drawable.ms_close, T("Masquer"), () =>
             {
                 App.Prefs.AutofillBannerDismissed = true;
                 App.SavePrefs();
                 RefreshAutofillBanner();
             }));
-        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 8, title, sub, actions), 16, 16, 16, 12));
+        var title = Ui.Text(c, T("Active le remplissage automatique"), Resource.Attribute.textAppearanceTitleSmallEmphasized);
+        var sub = Ui.Small(c, T("asukey proposera tes identifiants dans Chrome et les apps — le geste le plus utile sur téléphone."));
+        var actions = Ui.H(c, 8,
+            Ui.Button(c, T("Activer le remplissage automatique"), ButtonKind.Filled, Resource.Drawable.ms_keyboard, () => Flows.OpenAutofillSettings(a)),
+            Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake
+                ? Ui.Button(c, T("Clés d'accès"), ButtonKind.Tonal, Resource.Drawable.ms_passkey, () => Flows.OpenCredentialSettings(a))
+                : null);
+        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 8, head, title, sub, actions), 16, 14, 12, 14), Ui.Pastel(c, tint), 28);
         autofillBannerHost.AddView(Ui.Margins(card, c, 16, 0, 16, 8));
     }
 
@@ -197,7 +219,7 @@ sealed class ItemsPage
         var query = search.Text?.Trim() ?? "";
         var scoped = Scoped(s.Items).ToList();
 
-        // Puces de catégories présentes dans la rubrique.
+        // Puces de catégories présentes dans la rubrique (icônes teintées).
         var cats = Categories.All.Where(cat => scoped.Any(i => i.Category == cat)).ToList();
         if (category != null && !cats.Contains(category)) category = null;
         while (chips.ChildCount > 1) chips.RemoveViewAt(1);
@@ -207,6 +229,7 @@ sealed class ItemsPage
             chip.SetChipIconResource(Ui.CategoryIcon(cat));
             chip.ChipIconVisible = true;
             chip.CheckedIconVisible = false;
+            chip.ChipIconTint = Android.Content.Res.ColorStateList.ValueOf(Ui.C(Ui.CategoryColor(cat)));
             var k = cat;
             chip.Click += (_, _) => { category = category == k ? null : k; Refresh(); };
             chips.AddView(chip);
@@ -215,20 +238,34 @@ sealed class ItemsPage
         var shown = scoped.Where(i => category == null || i.Category == category).Where(i => Search.Matches(i, query)).ToList();
         var cmp = StringComparer.Create(Culture, ignoreCase: true);
         var entries = new List<Entry>();
-        void Section(string? title, IEnumerable<VaultItem> items)
+        void Section(string? title, IEnumerable<VaultItem> items, int icon = 0, int tint = 0)
         {
             var l = items.ToList();
             if (l.Count == 0) return;
-            if (title != null) entries.Add(new Entry(title, null, 0));
+            if (title != null) entries.Add(new Entry(title, null, 0, icon, tint));
             for (var i = 0; i < l.Count; i++)
                 entries.Add(new Entry(null, l[i], (i == 0 ? 1 : 0) | (i == l.Count - 1 ? 2 : 0)));
         }
-        if (scope == "trash") Section(T("Supprimés récemment"), shown.OrderByDescending(i => i.DeletedAt));
-        else if (query.Length > 0) Section(T("{0} résultats", shown.Count), shown.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, cmp));
+
+        // Hub « Catégories » (coffre local) quand on parcourt tout sans filtre.
+        if (scope == "all" && category == null && query.Length == 0 && cats.Count > 0)
+        {
+            entries.Add(new Entry(T("Catégories"), null, 0, Resource.Drawable.ms_apps, Ui.Primary(a)));
+            for (var i = 0; i < cats.Count; i++)
+            {
+                var cat = cats[i];
+                var count = scoped.Count(x => x.Category == cat);
+                entries.Add(new Entry(null, null, (i == 0 ? 1 : 0) | (i == cats.Count - 1 ? 2 : 0),
+                    Ui.CategoryIcon(cat), Ui.CategoryColor(cat), browseCat: cat, browseLabel: Ui.CategoryLabel(cat), browseCount: count));
+            }
+        }
+
+        if (scope == "trash") Section(T("Supprimés récemment"), shown.OrderByDescending(i => i.DeletedAt), Resource.Drawable.ms_delete, Ui.Muted(a));
+        else if (query.Length > 0) Section(T("{0} résultats", shown.Count), shown.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, cmp), Resource.Drawable.ms_search, Ui.Primary(a));
         else if (scope == "all" && category == null)
         {
-            Section(T("Favoris"), shown.Where(i => i.Fav).OrderBy(i => i.Title, cmp));
-            Section(T("Tous les éléments"), shown.OrderBy(i => i.Title, cmp));
+            Section(T("Favoris"), shown.Where(i => i.Fav).OrderBy(i => i.Title, cmp), Resource.Drawable.ms_star_fill, Ui.StepTwoFactor(a));
+            Section(T("Tous les éléments"), shown.OrderBy(i => i.Title, cmp), Resource.Drawable.ms_lock, Ui.Primary(a));
         }
         else Section(null, shown.OrderBy(i => i.Title, cmp));
         adapter.Set(entries);
@@ -254,7 +291,10 @@ sealed class ItemsPage
     }
 
     /* ---------- Adaptateur ---------- */
-    sealed record Entry(string? Header, VaultItem? Item, int Edges);
+    sealed record Entry(
+        string? Header, VaultItem? Item, int Edges,
+        int Icon = 0, int Tint = 0,
+        string? browseCat = null, string? browseLabel = null, int browseCount = 0);
 
     sealed class Holder(FrameLayout v) : RecyclerView.ViewHolder(v)
     {
@@ -266,7 +306,13 @@ sealed class ItemsPage
         List<Entry> entries = [];
         public void Set(List<Entry> e) { entries = e; NotifyDataSetChanged(); }
         public override int ItemCount => entries.Count;
-        public override int GetItemViewType(int position) => entries[position].Header != null ? 0 : 1;
+        public override int GetItemViewType(int position)
+        {
+            var e = entries[position];
+            if (e.Header != null) return 0;
+            if (e.browseCat != null) return 2;
+            return 1;
+        }
 
         public override RecyclerView.ViewHolder OnCreateViewHolder(ViewGroup parent, int viewType)
         {
@@ -280,9 +326,41 @@ sealed class ItemsPage
             box.RemoveAllViews();
             var e = entries[position];
             var c = box.Context!;
-            if (e.Header != null) { box.AddView(Ui.SectionTitle(c, e.Header)); return; }
+            if (e.Header != null)
+            {
+                box.AddView(e.Icon != 0
+                    ? Ui.SectionHeader(c, e.Header, e.Icon, e.Tint != 0 ? e.Tint : Ui.Primary(c))
+                    : Ui.SectionTitle(c, e.Header));
+                return;
+            }
+            if (e.browseCat != null)
+            {
+                box.AddView(page.CategoryRow(e.browseCat, e.browseLabel!, e.browseCount, e.Icon, e.Tint, e.Edges));
+                return;
+            }
             box.AddView(page.RowFor(e.Item!, e.Edges));
         }
+    }
+
+    View CategoryRow(string cat, string label, int count, int icon, int tint, int edges)
+    {
+        var c = a;
+        var title = Ui.OneLine(Ui.Text(c, label, Resource.Attribute.textAppearanceTitleMediumEmphasized));
+        var sub = Ui.OneLine(Ui.Small(c, T("{0} éléments", count)));
+        var text = Ui.V(c, 2, title, sub);
+        text.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        var row = Ui.H(c, 16, Ui.TintedCircle(c, icon, tint), text, Ui.Icon(c, Resource.Drawable.ms_chevron_right, 20));
+        row.SetMinimumHeight(Ui.Dp(c, 64));
+        Ui.Pad(row, 16, 10, 12, 10);
+        row.Clickable = true; row.Focusable = true;
+        var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
+        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Container(c), top, top, bottom, bottom));
+        row.ClipToOutline = true;
+        row.Click += (_, _) => { category = cat; Refresh(); };
+        var lp = new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap);
+        lp.SetMargins(Ui.Dp(c, 16), (edges & 1) != 0 ? 0 : Ui.Dp(c, 2), Ui.Dp(c, 16), 0);
+        row.LayoutParameters = lp;
+        return row;
     }
 
     View RowFor(VaultItem it, int edges)
