@@ -47,41 +47,79 @@ sealed class WatchtowerPage
         if (App.Report() is not { } r) return;
         var c = a;
         col.AddView(Ui.Pad(Ui.Headline(c, T("Sentinelle")), 16, 0, 16, 0));
+        col.AddView(Ui.Pad(Ui.Small(c, T("Santé du coffre local — analyse sur cet appareil, rien ne quitte ton téléphone.")), 16, 0, 16, 8));
 
-        var ring = new CircularProgressIndicator(c, null, Resource.Attribute.circularProgressIndicatorStyle) { Max = 100, IndicatorSize = Ui.Dp(c, 112), TrackThickness = Ui.Dp(c, 10) };
+        // Score Sentinelle réel (0–100 + verdict) — présentation type jauge, données asukey uniquement.
+        var ring = new CircularProgressIndicator(c, null, Resource.Attribute.circularProgressIndicatorStyle)
+        {
+            Max = 100, IndicatorSize = Ui.Dp(c, 148), TrackThickness = Ui.Dp(c, 12),
+            Indeterminate = false,
+        };
         ring.WaveAmplitude = Ui.Dp(c, 3);
         ring.SetWavelength(Ui.Dp(c, 22));
-        ring.SetProgressCompat(r.Score, true);
+        ring.SetProgressCompat(r.Total == 0 ? 0 : r.Score, true);
         var color = r.Score >= 75 ? Ui.Good(c) : r.Score >= 55 ? Ui.StepTwoFactor(c) : r.Score >= 35 ? Ui.Warn(c) : Ui.Error(c);
         ring.SetIndicatorColor(color);
+        ring.TrackColor = Ui.WithAlpha(color, Ui.Dark(c) ? 0x33 : 0x22);
         var score = Ui.Text(c, r.Total == 0 ? "—" : r.Score.ToString(Culture), Resource.Attribute.textAppearanceDisplaySmallEmphasized);
         score.Gravity = GravityFlags.Center;
+        var verdictLabel = Ui.Text(c, r.Total == 0 ? T("PAS DE SCORE") : T(r.Verdict).ToUpper(Culture),
+            Resource.Attribute.textAppearanceLabelLargeEmphasized, Ui.Muted(c));
+        verdictLabel.Gravity = GravityFlags.Center;
+        var center = Ui.V(c, 0, score, verdictLabel);
+        center.SetGravity(GravityFlags.CenterHorizontal);
         var ringBox = new FrameLayout(c);
         ringBox.AddView(ring, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Center));
-        ringBox.AddView(score, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Center));
-        var verdict = Ui.V(c, 4, Ui.Title(c, r.Total == 0 ? T("Aucun mot de passe à analyser") : T(r.Verdict)),
-            Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)));
-        verdict.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
-        var header = Ui.Card(c, Ui.Pad(Ui.H(c, 20, ringBox, verdict), 20, 20, 20, 20));
+        ringBox.AddView(center, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Center));
+        var share = Ui.Button(c, T("Partager mon score"), ButtonKind.Outlined, Resource.Drawable.ms_share, () =>
+        {
+            var text = T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).",
+                r.Score, T(r.Verdict), r.Total, r.Alerts);
+            var intent = new Android.Content.Intent(Android.Content.Intent.ActionSend);
+            intent.SetType("text/plain");
+            intent.PutExtra(Android.Content.Intent.ExtraText, text);
+            a.StartActivity(Android.Content.Intent.CreateChooser(intent, T("Partager mon score")));
+        });
+        share.Visibility = r.Total == 0 ? ViewStates.Gone : ViewStates.Visible;
+        var headerInner = Ui.V(c, 12, ringBox,
+            Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)),
+            share);
+        headerInner.SetGravity(GravityFlags.CenterHorizontal);
+        var header = Ui.Card(c, Ui.Pad(headerInner, 20, 24, 20, 20), radiusDp: 28);
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
 
         if (r.Total > 0)
         {
-            var bar = Ui.H(c, 2);
+            var bar = Ui.H(c, 3);
             var palette = new[] { Ui.Good(c), Ui.Lighten(Ui.Good(c)), Ui.StepTwoFactor(c), Ui.Warn(c), Ui.Error(c) };
             for (var i = 0; i < 5; i++)
             {
                 if (r.StrengthBuckets[i] == 0) continue;
-                var seg = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(0, Ui.Dp(c, 12), r.StrengthBuckets[i]) };
-                seg.Background = Ui.Round(c, palette[i], 6);
+                var seg = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(0, Ui.Dp(c, 14), r.StrengthBuckets[i]) };
+                seg.Background = Ui.Round(c, palette[i], 8);
                 bar.AddView(seg);
             }
             var legend = Ui.Small(c, string.Join("  ·  ", Enumerable.Range(0, 5).Where(i => r.StrengthBuckets[i] > 0).Select(i => $"{T(WatchtowerReport.BucketLabels[i])} {r.StrengthBuckets[i]}")));
-            col.AddView(Ui.Pad(Ui.V(c, 8, bar, legend), 20, 8, 20, 0));
+            var strength = Ui.Card(c, Ui.Pad(Ui.V(c, 12,
+                Ui.Title(c, T("Robustesse globale des mots de passe")),
+                bar, legend), 18, 16, 18, 16), Ui.Pastel(c, Ui.Primary(c)), 24);
+            col.AddView(Ui.Margins(strength, c, 16, 12, 16, 0));
         }
 
         if (App.Session is { } s)
         {
+            if (!s.HasRecovery)
+            {
+                var recovery = Ui.Card(c, Ui.Pad(Ui.H(c, 16,
+                    Ui.Text(c, "1", Resource.Attribute.textAppearanceDisplaySmallEmphasized, Ui.Error(c)),
+                    Ui.V(c, 4,
+                        Ui.Title(c, T("Clé de récupération manquante")),
+                        Ui.Small(c, T("Crée ton kit d'urgence. Sans clé de récupération, un mot de passe maître oublié est irrécupérable.")),
+                        Ui.Button(c, T("Créer le kit…"), ButtonKind.Tonal, Resource.Drawable.ms_emergency, () => _ = Flows.NewRecoveryCodeAsync(a)))), 18, 16, 18, 16),
+                    Ui.Pastel(c, Ui.Error(c)), 24);
+                col.AddView(Ui.Margins(recovery, c, 16, 12, 16, 0));
+            }
+
             var queue = Watchtower.RepairQueue(r, s.Get, s.CanEdit);
             if (queue.Count > 0)
                 col.AddView(Ui.Margins(Ui.Button(c, T("Réparer {0} alerte(s)", queue.Count), ButtonKind.Filled, Resource.Drawable.ms_restart_alt, StartRepair), c, 16, 12, 16, 0));
@@ -90,34 +128,43 @@ sealed class WatchtowerPage
         if (App.Settings.BreachCheck)
             col.AddView(Ui.Margins(Ui.Button(c, App.Breaches == null ? T("Vérifier les fuites de données") : T("Vérifier à nouveau les fuites"), ButtonKind.Tonal, Resource.Drawable.ms_shield_lock, () => _ = CheckBreachesAsync()), c, 16, 8, 16, 0));
 
-        var issues = new Ui.Group(c);
-        void Add(string kind, string title, string sub, int icon, int tint)
+        var issueHost = Ui.V(c, 10);
+        void AddIssue(string kind, string title, string sub, int icon, int tint)
         {
             var n = ListFor(r, kind).Count;
             if (n == 0) return;
-            var count = Ui.Text(c, n.ToString(Culture), Resource.Attribute.textAppearanceTitleMediumEmphasized, tint);
-            issues.Add(Ui.Row(c, title, sub, icon, count, () => a.ShowList("watch:" + kind, title), tint));
+            var count = Ui.Text(c, n.ToString(Culture), Resource.Attribute.textAppearanceDisplaySmallEmphasized, tint);
+            count.SetMinWidth(Ui.Dp(c, 40));
+            count.Gravity = GravityFlags.Center;
+            var body = Ui.V(c, 4, Ui.Title(c, title), Ui.Small(c, sub));
+            body.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+            var row = Ui.H(c, 16, count, body, Ui.TintedCircle(c, icon, tint, 44, 22));
+            var card = Ui.Card(c, Ui.Pad(row, 18, 16, 14, 16), Ui.Pastel(c, tint), 24);
+            card.Clickable = true; card.Focusable = true;
+            card.Click += (_, _) => a.ShowList("watch:" + kind, title);
+            issueHost.AddView(card);
         }
-        Add("breached", T("Mots de passe compromis"), T("Apparus dans une fuite de données connue"), Resource.Drawable.ms_error, Ui.Error(c));
-        Add("weak", T("Mots de passe faibles"), T("Faciles à deviner"), Resource.Drawable.ms_warning, Ui.Error(c));
-        Add("reused", T("Mots de passe réutilisés"), T("Un même mot de passe sur plusieurs sites"), Resource.Drawable.ms_file_copy, Ui.Warn(c));
-        Add("twofa", T("2FA disponible"), T("Ces sites proposent un code à usage unique"), Resource.Drawable.ms_schedule, Ui.StepTwoFactor(c));
-        Add("passkey", T("Clés d'accès possibles"), T("Connexion sans mot de passe sur ces sites"), Resource.Drawable.ms_passkey, Ui.Good(c));
-        Add("insecure", T("Sites non sécurisés"), T("Adresse en http:// sans chiffrement"), Resource.Drawable.ms_link_off, Ui.Warn(c));
-        Add("old", T("Mots de passe anciens"), T("Pas changés depuis plus d'un an"), Resource.Drawable.ms_history, Ui.Muted(c));
-        Add("expiring", T("Expirent bientôt"), T("Cartes, documents et clés"), Resource.Drawable.ms_calendar_month, Ui.Warn(c));
-        Add("duplicate", T("Doublons"), T("Même site et même identifiant"), Resource.Drawable.ms_content_copy, Ui.Muted(c));
-        Add("ignored", T("Alertes ignorées"), T("Tu les as écartées"), Resource.Drawable.ms_visibility_off, Ui.Muted(c));
-        if (issues.ChildCount == 0)
+        AddIssue("breached", T("Mots de passe compromis"), T("Apparus dans une fuite de données connue"), Resource.Drawable.ms_error, Ui.Error(c));
+        AddIssue("weak", T("Mots de passe faibles"), T("Faciles à deviner"), Resource.Drawable.ms_warning, Ui.Error(c));
+        AddIssue("reused", T("Mots de passe réutilisés"), T("Un même mot de passe sur plusieurs sites"), Resource.Drawable.ms_file_copy, Ui.Warn(c));
+        AddIssue("twofa", T("2FA disponible"), T("Ces sites proposent un code à usage unique"), Resource.Drawable.ms_schedule, Ui.StepTwoFactor(c));
+        AddIssue("passkey", T("Clés d'accès possibles"), T("Connexion sans mot de passe sur ces sites"), Resource.Drawable.ms_passkey, Ui.Good(c));
+        AddIssue("insecure", T("Sites non sécurisés"), T("Adresse en http:// sans chiffrement"), Resource.Drawable.ms_link_off, Ui.Warn(c));
+        AddIssue("old", T("Mots de passe anciens"), T("Pas changés depuis plus d'un an"), Resource.Drawable.ms_history, Ui.Muted(c));
+        AddIssue("expiring", T("Expirent bientôt"), T("Cartes, documents et clés"), Resource.Drawable.ms_calendar_month, Ui.Warn(c));
+        AddIssue("duplicate", T("Doublons"), T("Même site et même identifiant"), Resource.Drawable.ms_content_copy, Ui.Muted(c));
+        AddIssue("ignored", T("Alertes ignorées"), T("Tu les as écartées"), Resource.Drawable.ms_visibility_off, Ui.Muted(c));
+        if (issueHost.ChildCount == 0)
         {
-            var ok = Ui.Card(c, Ui.Pad(Ui.H(c, 16, Ui.Icon(c, Resource.Drawable.ms_verified_user, 32, Ui.Good(c)),
-                Ui.V(c, 2, Ui.Title(c, T("Tout va bien")), Ui.Small(c, T("Aucune alerte pour le moment.")))), 20, 20, 20, 20));
-            col.AddView(Ui.Margins(ok, c, 16, 8, 16, 0));
+            var ok = Ui.Card(c, Ui.Pad(Ui.H(c, 16, Ui.TintedCircle(c, Resource.Drawable.ms_verified_user, Ui.Good(c), 48, 26),
+                Ui.V(c, 2, Ui.Title(c, T("Tout va bien")), Ui.Small(c, T("Aucune alerte pour le moment.")))), 20, 20, 20, 20),
+                Ui.Pastel(c, Ui.Good(c)), 24);
+            col.AddView(Ui.Margins(ok, c, 16, 12, 16, 0));
         }
         else
         {
-            col.AddView(Ui.SectionTitle(c, T("À regarder")));
-            col.AddView(issues);
+            col.AddView(Ui.SectionHeader(c, T("À regarder"), Resource.Drawable.ms_shield, Ui.Primary(c)));
+            col.AddView(Ui.Margins(issueHost, c, 16, 0, 16, 0));
         }
     }
 

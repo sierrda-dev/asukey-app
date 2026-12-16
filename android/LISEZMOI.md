@@ -1,6 +1,6 @@
-# asukey pour Android 0.4.3
+# asukey pour Android 0.4.4
 
-Version Android d'asukey, alignée sur le cœur 0.4.2 (correctif packaging 0.4.3). L'app est écrite en C# avec .NET pour Android
+Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.4). L'app est écrite en C# avec .NET pour Android
 et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
 clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
 XAML ni MAUI.
@@ -13,6 +13,7 @@ XAML ni MAUI.
   Android et la charge `android`). En ligne de commande : `dotnet workload install android`, puis
   `dotnet build android/Asukey.Android -c Debug` (APK sideloadable, assemblies embarquées) ou `-c Release`
   (bundle `.aab` pour le Play Store).
+  Sur GitHub Actions, chaque push `main` / PR publie l'artefact `android-debug-apk` (APK Debug sideloadable).
 - Cible : `net10.0-android` (API 36), Android 11 minimum (API 30). Pour passer à .NET 11 et Android 17, remplacer
   `net10.0-android` par `net11.0-android` dans `Asukey.Android.csproj` : rien d'autre à changer.
 - Identifiant de l'app : `dev.sierrda.asukey`. Pour le Play Store, signer avec une clé d'upload (Visual Studio ›
@@ -68,3 +69,6 @@ déverrouillage par clé FIDO2, agent SSH, widgets. Le scan 2FA se fait via Phot
 - **0.4.3** : plantage au lancement d'un APK Debug sideloadé corrigé (`EmbedAssembliesIntoApk`) ; vérifié sur
   émulateur API 34 (démarrage jusqu'à l'onboarding). À poursuivre : biométrie, remplissage, clés d'accès,
   synchro avec le coffre Windows.
+- **0.4.4** : polish UX Material 3 (pastilles colorées, bandeau pastel Remplissage, hub Catégories, FAB
+  « Nouvel élément », Sentinelle score + robustesse + cartes d'alerte, menu profil Verrouiller / Réglages).
+  Compile à valider via artefact CI `android-debug-apk`.

@@ -109,7 +109,7 @@ jobs:
             android/Asukey.Android/bin/Release/**/*.aab
 
   windows-app:
-    name: Application Windows 11 (WinUI 3, MSIX) — vérification ; la publication se fait par tools/release.ps1 -Publish
+    name: Application Windows 11 (WinUI 3, MSIX non signé)
     runs-on: windows-latest
     needs: core
     strategy:
@@ -121,13 +121,40 @@ jobs:
         with: { dotnet-version: '10.0.x' }
       - name: Paquet MSIX
         shell: pwsh
-        # Jamais de certificat ni de secret dans la CI (0.2.0) : elle vérifie que tout se compile ; la signature
-        # se fait uniquement sur le PC de l'éditeur (tools/release.ps1, tools/store.ps1).
+        # Jamais de certificat ni de secret dans la CI (0.2.0) : artefact non signé pour essai local ;
+        # la signature officielle se fait sur le PC de l'éditeur (tools/release.ps1, tools/store.ps1).
         run: |
           dotnet publish src/Asukey.App/Asukey.App.csproj -c Release -r win-${{ matrix.platform == 'x64' && 'x64' || 'arm64' }} `
             -p:Platform=${{ matrix.platform }} -p:GenerateAppxPackageOnBuild=true -p:AppxPackageDir="$PWD\out\msix\" -p:AppxPackageSigningEnabled=false
       - uses: actions/upload-artifact@v7
         with:
-          name: windows-${{ matrix.platform }}
-          path: |
-            out/msix/**/*.msix
+          name: windows-msix-${{ matrix.platform }}
+          path: out/msix/**/*.msix
+          if-no-files-found: error
+
+  android-apk:
+    name: Android (APK Debug)
+    runs-on: ubuntu-latest
+    needs: core
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: '10.0.x' }
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Charge de travail Android
+        run: dotnet workload install android
+      - name: APK Debug (sideloadable)
+        # EmbedAssembliesIntoApk : sans ça, l'APK Fast Deployment plante hors IDE (voir correctif 0.4.3).
+        # .so non compressés : exigence monodroid pour lib/<abi>/.
+        run: >
+          dotnet build android/Asukey.Android/Asukey.Android.csproj -c Debug
+          -p:EmbedAssembliesIntoApk=true
+          -p:AndroidStoreUncompressedFileExtensions=.so
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android-debug-apk
+          path: android/Asukey.Android/bin/Debug/net10.0-android/*-Signed.apk
+          if-no-files-found: error
