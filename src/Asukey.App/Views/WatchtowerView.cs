@@ -11,15 +11,22 @@ namespace Asukey.App.Views;
 /// <summary>
 /// Watchtower (0.1.0) : titre, explication et « Partager mon score », cadran du score
 /// à droite ; barre de robustesse globale ; grandes tuiles (nombre, titre, explication, icône pâle) avec
-/// « Afficher les éléments → » ; alertes ignorées ; analyse pour développeurs.
+/// « Afficher les éléments → » ; alertes ignorées. Depuis 0.4.2 : parcours guidé « Réparer les alertes »
+/// (file compromis → réutilisés → faibles, générateur intégré).
 /// </summary>
-public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
+public sealed partial class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
 {
     private readonly AppHost _host;
     private readonly ShellView _shell;
     private readonly StackPanel _detail = new() { Spacing = 8 };
     private WatchtowerReport _report;
     private IReadOnlyDictionary<string, int>? _breaches;
+
+    // Parcours guidé (0.4.2) : file d'attente visible dans la Sentinelle, pas seulement l'éditeur en boucle.
+    private List<RepairStep>? _repairQueue;
+    private int _repairIndex;
+    private int _repairFixed;
+    private string _proposed = "";
 
     public WatchtowerView(AppHost host, ShellView shell, WatchtowerReport report, IReadOnlyDictionary<string, int>? breaches = null)
     {
@@ -38,6 +45,8 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
 
     private void Build()
     {
+        if (_repairQueue != null) { BuildRepair(); return; }
+
         var s = _host.Session!;
         var report = _report;
         var empty = report.Total == 0;
@@ -56,7 +65,7 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
         {
             var urgent = report.Breached.Count + report.Reused.Count + report.Weak.Count;
             if (urgent > 0)
-                actions.Children.Add(Ui.Button(T("Réparer les alertes"), () => _ = RepairQueueAsync(), accent: true, glyph: "\uE90F"));
+                actions.Children.Add(Ui.Button(T("Réparer les alertes"), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
             var shareScore = new HyperlinkButton { Content = T("Partager mon score"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center };
             shareScore.Click += (_, _) => _host.CopyPublic(
                 T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).", report.Score, T(report.Verdict), report.Total, report.Alerts),
@@ -362,49 +371,6 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
         }
         _detail.Children.Add(Ui.Card(box, 0));
         _detail.StartBringIntoView();
-    }
-
-    /// <summary>
-    /// Parcours guidé : ouvre l'éditeur pour chaque mot de passe compromis, réutilisé ou faible (dans cet ordre),
-    /// en demandant de continuer entre deux éléments. Le score et la page se mettent à jour à la fin.
-    /// </summary>
-    private async Task RepairQueueAsync()
-    {
-        if (_host.Session is not { } s) return;
-        var seen = new HashSet<string>();
-        var queue = new List<string>();
-        foreach (var id in _report.Breached.Concat(_report.Reused).Concat(_report.Weak))
-        {
-            if (!seen.Add(id)) continue;
-            if (s.Get(id) is not { } it || !s.CanEdit(it.VaultId) || it.Field("password").Length == 0) continue;
-            queue.Add(id);
-        }
-        if (queue.Count == 0)
-        {
-            await Dialogs.InfoAsync(T("Rien à réparer"), T("Aucun mot de passe compromis, réutilisé ou faible à corriger."));
-            return;
-        }
-
-        var fixedCount = 0;
-        for (var i = 0; i < queue.Count; i++)
-        {
-            if (_host.Session is not { } now) return;
-            var it = now.Get(queue[i]);
-            if (it == null) continue;
-            // Ignore si l'élément n'est plus concerné après une réparation précédente.
-            var live = Watchtower.Analyse(now.Items.Where(x => x.IsActive), _breaches);
-            if (!live.Breached.Contains(it.Id) && !live.Reused.Contains(it.Id) && !live.Weak.Contains(it.Id)) continue;
-
-            _host.Notify(T("Réparation {0} sur {1} : « {2} »", i + 1, queue.Count, it.Title));
-            await _shell.EditAsync(it);
-            fixedCount++;
-            if (_host.Session == null) return;
-            if (i < queue.Count - 1
-                && !await Dialogs.ConfirmAsync(null, T("Continuer la réparation ?"), T("Prochain élément : {0} sur {1}.", i + 2, queue.Count), T("Continuer")))
-                break;
-        }
-        Rebuild();
-        if (fixedCount > 0) _host.Notify(T("Réparation terminée."));
     }
 
 }
