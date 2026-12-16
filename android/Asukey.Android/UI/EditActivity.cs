@@ -52,7 +52,8 @@ public sealed class EditActivity : BaseActivity
             if (Intent?.GetStringExtra("title") is { } t) item.Title = t;
             if (Intent?.GetStringExtra("url") is { } u) item.Fields["url"] = u.Contains("://", StringComparison.Ordinal) ? u : "https://" + u;
             if (Intent?.GetStringExtra("username") is { } un) item.Fields["username"] = un;
-            if (Intent?.GetStringExtra("password") is { } pw) item.Fields["password"] = pw;
+            // Mot de passe : jamais via Intent extras (fuite ActivityManager) — handoff mémoire si besoin.
+            if (EditHandoff.TakePassword() is { Length: > 0 } pw) item.Fields["password"] = pw;
         }
         signIn = item.Field("signin");
 
@@ -204,10 +205,21 @@ public sealed class EditActivity : BaseActivity
                     break;
                 }
             case FieldKind.Totp:
-                layout = Ui.Field(c, d.Label, out edit, value, input: InputTypes.ClassText | InputTypes.TextFlagNoSuggestions | InputTypes.TextVariationVisiblePassword,
-                    helper: T("Clé de configuration du site, ou lien otpauth://"));
-                edit.Typeface = Android.Graphics.Typeface.Monospace;
-                break;
+                {
+                    layout = Ui.Field(c, d.Label, out edit, value, input: InputTypes.ClassText | InputTypes.TextFlagNoSuggestions | InputTypes.TextVariationVisiblePassword,
+                        helper: T("Clé de configuration du site, ou lien otpauth://"));
+                    edit.Typeface = Android.Graphics.Typeface.Monospace;
+                    var totpEdit = edit;
+                    layout.EndIconMode = TextInputLayout.EndIconCustom;
+                    layout.EndIconDrawable = GetDrawable(Resource.Drawable.ms_qr_code_scanner);
+                    layout.EndIconContentDescription = T("Scanner un QR 2FA");
+                    layout.SetEndIconOnClickListener(new Click(() => TotpScan.Offer(c, text =>
+                    {
+                        totpEdit.Text = text;
+                        layout.Error = null;
+                    })));
+                    break;
+                }
             case FieldKind.Multiline:
                 layout = Ui.Field(c, d.Label, out edit, value, multiline: true);
                 break;

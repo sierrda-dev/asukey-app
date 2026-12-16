@@ -1,5 +1,12 @@
 # Journal des versions Android
 
+## 0.4.2
+
+Correctifs d'intégrité et de surface (synchro vs verrouillage, save autofill sans secret dans les Intent,
+passkeys `clientDataHash`, match apps natives, Asset Links, oubli du coffre, `MainActivity` non exportée).
+UX mobile : navigation Coffre · Sentinelle · Réglages (générateur en feuille), bandeau Remplissage,
+parcours « Réparer » Sentinelle, NewItem hiérarchisé, QR 2FA via Photo Picker / collage.
+
 ## 0.4.1
 
 Première version Android : coffre complet, synchronisation avec Windows et Mac, Sentinelle, générateur et alias

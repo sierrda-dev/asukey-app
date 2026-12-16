@@ -20,7 +20,7 @@ public abstract class BaseActivity : AppCompatActivity
     {
         EdgeToEdge.Enable(this);
         base.OnCreate(savedInstanceState);
-        if (!App.Prefs.AllowScreenshots) Window!.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
+        ApplyScreenshotPolicy();
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Q) Window!.NavigationBarContrastEnforced = false;
         if (RequiresUnlock && !App.IsUnlocked) { GoToUnlock(); return; }
         App.Locked += OnLocked;
@@ -37,6 +37,20 @@ public abstract class BaseActivity : AppCompatActivity
     {
         base.OnStart();
         if (RequiresUnlock && !App.IsUnlocked) GoToUnlock();
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        ApplyScreenshotPolicy();
+    }
+
+    /// <summary>Applique FLAG_SECURE selon les préférences (toutes les activités, pas seulement Réglages).</summary>
+    public void ApplyScreenshotPolicy()
+    {
+        if (Window == null) return;
+        if (App.Prefs.AllowScreenshots) Window.ClearFlags(WindowManagerFlags.Secure);
+        else Window.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
     }
 
     void OnLocked() { if (RequiresUnlock) GoToUnlock(); }

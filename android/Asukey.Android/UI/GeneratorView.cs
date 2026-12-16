@@ -13,7 +13,7 @@ using static Asukey.Droid.L10n;
 namespace Asukey.Droid.UI;
 
 /// <summary>
-/// Générateur de mots de passe (onglet Générateur et feuille de l'éditeur) : aléatoire, mots (phrase de passe) ou
+/// Générateur de mots de passe (feuille Réglages / éditeur) : aléatoire, mots (phrase de passe) ou
 /// code PIN, réglages retenus comme sur Windows, règles du site appliquées quand elles sont connues.
 /// </summary>
 sealed class GeneratorView

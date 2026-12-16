@@ -168,11 +168,29 @@ sealed class CloudService
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or OperationCanceledException or CloudException or VaultException or IOException or FormatException) { }
     }
 
+    /// <summary>Annule la synchro différée (avant verrouillage : on ne lance pas un sync sur une session en cours de Dispose).</summary>
+    public void CancelPending()
+    {
+        if (pending == null) return;
+        main.RemoveCallbacks(pending);
+        pending = null;
+    }
+
+    /// <summary>
+    /// Attend la fin d'une synchro en cours. À appeler avant de Dispose la session : sinon Encrypt peut tourner
+    /// avec une DEK déjà zéroée et corrompre le fichier coffre.
+    /// </summary>
+    public async Task DrainAsync()
+    {
+        await gate.WaitAsync().ConfigureAwait(false);
+        gate.Release();
+    }
+
     /// <summary>Le coffre a changé : synchronisation 4 secondes plus tard (regroupe les modifications rapprochées).</summary>
     public void MarkDirty()
     {
         if (Link == null) return;
-        if (pending != null) main.RemoveCallbacks(pending);
+        CancelPending();
         pending = new Java.Lang.Runnable(() => { pending = null; _ = SyncNowAsync(quiet: true); });
         main.PostDelayed(pending, 4000);
     }
@@ -193,6 +211,8 @@ sealed class CloudService
         try
         {
             var sync = new CloudSync(StoreFor(link), link);
+            // Capture locale : App.Session peut passer à null pendant l'await ; on garde la référence tant que
+            // DrainAsync n'a pas rendu la main au verrouillage (voir App.Lock).
             if (App.Session is { } session)
             {
                 var r = await Task.Run(() => sync.SyncAsync(session));
@@ -202,7 +222,7 @@ sealed class CloudService
             App.SaveSettings();
             return null;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or OperationCanceledException or CloudException or VaultException or IOException or FormatException or InvalidOperationException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or OperationCanceledException or CloudException or VaultException or IOException or FormatException or InvalidOperationException or ObjectDisposedException)
         {
             var msg = e is CloudException { Reconnect: true } ? T("Reconnecte ton compte {0} (Réglages › Synchronisation).", CloudApps.Name(link.Provider))
                 : e is VaultException { Code: "SYNC_OTHER" } ? T("Ce fichier sur {0} appartient à un autre coffre. Choisis un autre dossier.", CloudApps.Name(link.Provider))
