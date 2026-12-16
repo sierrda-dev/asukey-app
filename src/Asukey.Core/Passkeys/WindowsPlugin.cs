@@ -306,7 +306,7 @@ public sealed unsafe partial class PluginAuthenticator(IPluginHandler handler) :
         }
         var sig = r->pbRequestSignature == null ? [] : new ReadOnlySpan<byte>(r->pbRequestSignature, (int)Math.Min(r->cbRequestSignature, 4096u)).ToArray();
         if (!PluginRequestSignature.Verify(key, encoded, sig)) throw new PluginOperationException(HResults.NTE_BAD_SIGNATURE, "Requête non signée par Windows : refusée.");
-        return new PluginRequest(r->hWnd, r->transactionId, encoded, checkedSig: true);
+        return new PluginRequest(r->hWnd, r->transactionId, encoded, SignatureChecked: true);
     }
 
     private int Run(WEBAUTHN_PLUGIN_OPERATION_REQUEST* request, WEBAUTHN_PLUGIN_OPERATION_RESPONSE* response, Func<PluginRequest, byte[]> work)
