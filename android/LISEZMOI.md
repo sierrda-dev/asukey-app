@@ -13,6 +13,7 @@ XAML ni MAUI.
   Android et la charge `android`). En ligne de commande : `dotnet workload install android`, puis
   `dotnet build android/Asukey.Android -c Debug` (APK sideloadable, assemblies embarquées) ou `-c Release`
   (bundle `.aab` pour le Play Store).
+  Sur GitHub Actions, chaque push `main` / PR publie l'artefact `android-debug-apk` (APK Debug sideloadable).
 - Cible : `net10.0-android` (API 36), Android 11 minimum (API 30). Pour passer à .NET 11 et Android 17, remplacer
   `net10.0-android` par `net11.0-android` dans `Asukey.Android.csproj` : rien d'autre à changer.
 - Identifiant de l'app : `dev.sierrda.asukey`. Pour le Play Store, signer avec une clé d'upload (Visual Studio ›
