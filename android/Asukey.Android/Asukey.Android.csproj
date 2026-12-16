@@ -11,6 +11,9 @@
     <ApplicationVersion>1</ApplicationVersion>
     <!-- Réglages propres à Android (DroidPrefs) lus par réflexion : à garder avec le découpage. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- APK autonome même en Debug : sans ça (« déploiement rapide »), le code .NET n'est poussé que par Visual Studio
+         au lancement, et un APK copié à la main sur le téléphone se referme aussitôt. -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
   </PropertyGroup>
   <!-- Publication : bundle pour le Play Store, R8 et découpage partiel (le cœur garde tout). -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
