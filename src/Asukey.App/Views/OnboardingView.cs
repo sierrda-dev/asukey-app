@@ -356,10 +356,14 @@ public sealed class OnboardingView : Grid
         {
             var file = await Ui.PickSaveAsync("asukey-kit-urgence", "PDF", ".pdf");
             if (file == null) return;
-            var code = s.SetupRecovery();
-            await File.WriteAllBytesAsync(file, EmergencyKit.Pdf(s.Data.Profile?.FullName ?? "", s.FilePath, code, DateTime.Now));
-            kitNote.Text = T("Kit enregistré. Imprime-le, puis supprime le fichier.");
-            kitNote.Foreground = Theme.Good;
+            try
+            {
+                var code = s.SetupRecovery();
+                await File.WriteAllBytesAsync(file, EmergencyKit.Pdf(s.Data.Profile?.FullName ?? "", s.FilePath, code, DateTime.Now));
+                kitNote.Text = T("Kit enregistré. Imprime-le, puis supprime le fichier.");
+                kitNote.Foreground = Theme.Good;
+            }
+            catch (ObjectDisposedException) { kitNote.Text = T("Le coffre a été verrouillé. Rouvre-le pour enregistrer le kit."); }
         });
         var helloNote = Note(T("Déverrouille avec ton visage, ton empreinte ou ton code PIN."));
         Button hello = null!;

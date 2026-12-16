@@ -103,5 +103,17 @@ public static class V031Tests
         Assert.Equal("http", WebDavStore.Check("http://cloud.example.org"), "http refusé sur Internet");
         Assert.True(WebDavStore.Check("http://192.168.1.20:5005/") == null && WebDavStore.Check("http://nas.local/") == null, "http accepté sur le réseau local");
         Assert.Equal("address", WebDavStore.Check("ftp://x"), "adresse invalide");
+
+        // SSRF : un href hors origine est ignoré (sinon l'auth Basic suivrait).
+        const string evil = """
+        <?xml version="1.0"?>
+        <d:multistatus xmlns:d="DAV:">
+          <d:response><d:href>https://evil.example/steal</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>"x"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+          <d:response><d:href>/dav/files/eric/ok.vault</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>"y"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+        </d:multistatus>
+        """;
+        var parsed = WebDavStore.Parse(evil, new Uri("https://cloud.example.org/dav/files/eric/"));
+        Assert.Equal(1, parsed.Count, "href hors origine ignoré");
+        Assert.True(parsed[0].Id.Contains("ok.vault", StringComparison.Ordinal), "entrée locale conservée");
     }
 }

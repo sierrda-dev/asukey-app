@@ -124,7 +124,11 @@ public sealed partial class VaultSession : IDisposable
         Save();
     }
     /// <summary>Copie de la clé des données, pour l'envelopper avec Windows Hello. À effacer après usage.</summary>
-    public byte[] ExportKeyForWrapping() => (byte[])_dek.Clone();
+    public byte[] ExportKeyForWrapping()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return (byte[])_dek.Clone();
+    }
 
     /* ================= Ouverture et création ================= */
     public static VaultSession Create(string path, string password, Profile? profile, Policy? policy = null)

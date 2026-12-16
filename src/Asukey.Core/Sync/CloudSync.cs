@@ -269,8 +269,10 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
         Link.AttachmentsFolderId ??= (await Store.ListAsync(Link.FolderId, ct)).FirstOrDefault(i => i.IsFolder && string.Equals(i.Name, Link.FileName + ".pj", StringComparison.OrdinalIgnoreCase))?.Id;
         if (localFiles.Count == 0 && Link.AttachmentsFolderId == null) return (0, 0);
         Link.AttachmentsFolderId ??= (await Store.CreateFolderAsync(Link.FolderId, Link.FileName + ".pj", ct)).Id;
+        // Dernier gagne : Drive peut renvoyer plusieurs .bin du même nom (évite ArgumentException de ToDictionary).
         var remote = (await Store.ListAsync(Link.AttachmentsFolderId, ct)).Where(i => !i.IsFolder && i.Name.EndsWith(".bin", StringComparison.OrdinalIgnoreCase))
-            .ToDictionary(i => i.Name, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Last(), StringComparer.OrdinalIgnoreCase);
         int up = 0, down = 0;
         foreach (var (name, path) in localFiles.Where(f => !remote.ContainsKey(f.Key)))
         {

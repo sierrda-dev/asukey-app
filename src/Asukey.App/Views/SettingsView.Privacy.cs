@@ -1,5 +1,6 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Settings;
+using Asukey.Core.Tools;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using static Asukey.Core.L10n.Strings;
@@ -36,6 +37,10 @@ public sealed partial class SettingsView
                 Ui.Toggle(st.UpdatesCheck, v => { st.UpdatesCheck = v; Save(); }));
         var cloud = st.Cloud is { } link ? T("Activée avec {0}. Seul le fichier chiffré du coffre est envoyé.", Asukey.Core.Sync.CloudApps.Name(link.Provider)) : T("Désactivée. Une fois activée, seul le fichier chiffré du coffre est envoyé au service choisi (OneDrive, Google Drive, Dropbox ou WebDAV).");
         Row(T("Synchronisation"), cloud, Ui.Button(T("Régler…"), () => ShowSection(T("Synchronisation"))));
+        var alias = st.AliasService.Length > 0
+            ? T("Activé avec {0}. Seul le nom du site est envoyé pour créer un alias ; le jeton d'API reste sur cet ordinateur.", EmailAliases.Label(st.AliasService))
+            : T("Désactivé. Une fois activé (Réglages › Générateur), seul le nom du site est envoyé au service choisi.");
+        Row(T("Service d'alias e-mail"), alias, Ui.Button(T("Régler…"), () => ShowSection(T("Générateur"))));
         Row(T("Changer sur le site"), T("Seulement quand tu cliques : asukey demande au site l'adresse de sa page de changement de mot de passe, sans cookie ni identifiant."), LocalChip(T("À la demande")));
 
         SubHeading(T("Sur cet ordinateur uniquement")); _group = null;

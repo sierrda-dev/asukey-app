@@ -132,8 +132,10 @@ public sealed class PasskeyProvider : IPluginHandler
 
     public void Cancel(Guid transactionId)
     {
-        lock (_gate) if (transactionId == _opTx) _op?.Cancel();
-        _ui.TryEnqueue(() => _dialog?.Hide());
+        var match = false;
+        lock (_gate) { if (transactionId == _opTx) { match = true; _op?.Cancel(); } }
+        // Ne masquer le dialogue que pour la transaction en cours (un Cancel d'une autre tx ne doit pas l'interrompre).
+        if (match) _ui.TryEnqueue(() => _dialog?.Hide());
     }
 
     private CancellationTokenSource Begin(Guid tx)

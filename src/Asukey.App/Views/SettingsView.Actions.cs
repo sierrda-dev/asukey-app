@@ -316,8 +316,10 @@ public sealed partial class SettingsView : UserControl
     {
         var pw = await Dialogs.PromptAsync(title, T("Confirme ton mot de passe maître"), secret: true, action: "Continuer");
         if (pw == null) return false;
-        try { if (await S.VerifyPasswordAsync(pw)) return true; await Dialogs.ErrorAsync(T("Mot de passe incorrect.")); }
+        if (_host.Session is not { } session) return false;
+        try { if (await session.VerifyPasswordAsync(pw)) return true; await Dialogs.ErrorAsync(T("Mot de passe incorrect.")); }
         catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); }
+        catch (ObjectDisposedException) { return false; }
         return false;
     }
 
@@ -326,8 +328,9 @@ public sealed partial class SettingsView : UserControl
         if (!confirmed && !await ConfirmPasswordAsync(T("Kit d'urgence"))) return;
         var file = await Ui.PickSaveAsync("asukey-kit-urgence", "PDF", ".pdf");
         if (file == null) return;
-        var code = S.SetupRecovery();
-        await File.WriteAllBytesAsync(file, EmergencyKit.Pdf(S.Data.Profile?.FullName ?? "", S.FilePath, code, DateTime.Now, S.SecretKeyForKit));
+        if (_host.Session is not { } session) return;
+        var code = session.SetupRecovery();
+        await File.WriteAllBytesAsync(file, EmergencyKit.Pdf(session.Data.Profile?.FullName ?? "", session.FilePath, code, DateTime.Now, session.SecretKeyForKit));
         await Dialogs.InfoAsync(T("Kit d'urgence créé"), T("Imprime le PDF, range-le en lieu sûr, puis supprime le fichier. L'ancienne clé de récupération ne fonctionne plus."));
         Build();
     }

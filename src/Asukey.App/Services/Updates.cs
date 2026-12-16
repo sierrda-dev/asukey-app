@@ -166,49 +166,51 @@ internal static partial class Updates
         var progress = new ProgressBar { Minimum = 0, Maximum = 100, Value = 0, Width = 360 };
         var status = Ui.Text(T("Téléchargement…"), 13.5, muted: true);
         var wait = new ContentDialog { Title = T("Mise à jour d'asukey"), Content = Ui.V(12, status, progress) };
-        _ = Dialogs.ShowAsync(wait);
-        try
+        string? fail = null;
+        await Dialogs.RunWithProgressAsync(wait, async () =>
         {
-            var pm = new PackageManager();
-            var ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-            Windows.Foundation.IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> op;
-            if (UpdatePackage.Available(info))
+            try
             {
-                // Kit (0.1.6.1) : téléchargé et vérifié avant de verrouiller quoi que ce soit.
-                var folder = Path.Combine(Path.GetTempPath(), "asukey-mise-a-jour");
-                try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                var downloaded = new Progress<double>(v => { progress.Value = v * 100; status.Text = T("Téléchargement : {0} %", (int)(v * 100)); });
-                var zip = await UpdatePackage.DownloadAsync(info, Http, folder, downloaded);
-                status.Text = T("Préparation…");
-                var package = await Task.Run(() => UpdatePackage.Extract(zip, info.Version, UpdatePackage.Architecture, Path.Combine(folder, "paquet")));
-                host.Lock(); // le coffre est verrouillé avant que Windows ferme l'application
-                RegisterApplicationRestart("", 0); // Windows relance asukey après l'installation
-                progress.Value = 0;
-                op = pm.AddPackageAsync(new Uri(package.MainPackage), package.Dependencies.Select(d => new Uri(d)).ToList(), DeploymentOptions.ForceTargetApplicationShutdown);
+                var pm = new PackageManager();
+                var ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                Windows.Foundation.IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> op;
+                if (UpdatePackage.Available(info))
+                {
+                    // Kit (0.1.6.1) : téléchargé et vérifié avant de verrouiller quoi que ce soit.
+                    var folder = Path.Combine(Path.GetTempPath(), "asukey-mise-a-jour");
+                    try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                    var downloaded = new Progress<double>(v => { progress.Value = v * 100; status.Text = T("Téléchargement : {0} %", (int)(v * 100)); });
+                    var zip = await UpdatePackage.DownloadAsync(info, Http, folder, downloaded);
+                    status.Text = T("Préparation…");
+                    var package = await Task.Run(() => UpdatePackage.Extract(zip, info.Version, UpdatePackage.Architecture, Path.Combine(folder, "paquet")));
+                    host.Lock(); // le coffre est verrouillé avant que Windows ferme l'application
+                    RegisterApplicationRestart("", 0); // Windows relance asukey après l'installation
+                    progress.Value = 0;
+                    op = pm.AddPackageAsync(new Uri(package.MainPackage), package.Dependencies.Select(d => new Uri(d)).ToList(), DeploymentOptions.ForceTargetApplicationShutdown);
+                }
+                else
+                {
+                    host.Lock();
+                    RegisterApplicationRestart("", 0);
+                    op = pm.AddPackageByAppInstallerFileAsync(new Uri(info.AppInstaller), AddPackageByAppInstallerOptions.ForceTargetAppShutdown, pm.GetDefaultPackageVolume());
+                }
+                op.Progress = (_, p) => ui.TryEnqueue(() =>
+                {
+                    progress.Value = p.percentage;
+                    status.Text = p.state == DeploymentProgressState.Queued ? T("En attente…") : T("Installation : {0} %", p.percentage);
+                });
+                var r = await op;
+                if (r.ExtendedErrorCode != null && r.ExtendedErrorCode.HResult != 0)
+                    fail = r.ErrorText is { Length: > 0 } t ? t : r.ExtendedErrorCode.Message;
             }
-            else
+            catch (Exception e) when (e is COMException or UnauthorizedAccessException or ArgumentException or UpdatePackageException
+                or HttpRequestException or TaskCanceledException or IOException or InvalidDataException)
             {
-                host.Lock();
-                RegisterApplicationRestart("", 0);
-                op = pm.AddPackageByAppInstallerFileAsync(new Uri(info.AppInstaller), AddPackageByAppInstallerOptions.ForceTargetAppShutdown, pm.GetDefaultPackageVolume());
+                fail = e.Message;
             }
-            op.Progress = (_, p) => ui.TryEnqueue(() =>
-            {
-                progress.Value = p.percentage;
-                status.Text = p.state == DeploymentProgressState.Queued ? T("En attente…") : T("Installation : {0} %", p.percentage);
-            });
-            var r = await op;
-            wait.Hide();
-            if (r.ExtendedErrorCode != null && r.ExtendedErrorCode.HResult != 0)
-                await FailedAsync(info, r.ErrorText is { Length: > 0 } t ? t : r.ExtendedErrorCode.Message);
-        }
-        catch (Exception e) when (e is COMException or UnauthorizedAccessException or ArgumentException or UpdatePackageException
-            or HttpRequestException or TaskCanceledException or IOException or InvalidDataException)
-        {
-            wait.Hide();
-            await FailedAsync(info, e.Message);
-        }
+        });
+        if (fail != null) await FailedAsync(info, fail);
     }
 
     private static async Task FailedAsync(UpdateInfo info, string error)

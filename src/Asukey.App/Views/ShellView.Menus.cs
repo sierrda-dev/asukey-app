@@ -152,7 +152,7 @@ public sealed partial class ShellView
         _filter = tag;
         _category = null;
         BuildSidebar();
-        _otpTimer?.Stop();
+        StopOtpTimers();
         Search.PlaceholderText = tag.StartsWith("vault:", StringComparison.Ordinal) ? T("Rechercher dans {0}", S.Vaults.FirstOrDefault(v => v.Id == tag[6..])?.Name ?? "")
             : T("Rechercher dans tous les coffres");
         if (_searchIcon != null)
@@ -203,7 +203,7 @@ public sealed partial class ShellView
         ResetNarrowOnNavigate();
         _filter = "settings";
         BuildSidebar();
-        _otpTimer?.Stop();
+        StopOtpTimers();
         _main.Child = new SettingsView(_host, _window, this, section);
         Record(true);
     }
