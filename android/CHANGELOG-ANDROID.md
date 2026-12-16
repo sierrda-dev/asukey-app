@@ -1,5 +1,11 @@
 # Journal des versions Android
 
+## 0.4.3
+
+Corrige le plantage immédiat au lancement d'un APK Debug installé hors IDE : les assemblies sont maintenant
+toujours embarquées dans l'APK (`EmbedAssembliesIntoApk`), au lieu du mode Fast Deployment qui ne fonctionne
+qu'avec un déploiement Visual Studio / `dotnet build -t:Run` ; les `.so` natives sont stockées non compressées.
+
 ## 0.4.2
 
 Correctifs d'intégrité et de surface (synchro vs verrouillage, save autofill sans secret dans les Intent,
