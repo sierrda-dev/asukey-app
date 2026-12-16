@@ -128,6 +128,8 @@ internal static class ShareFlows
         d.PrimaryButtonClick += async (_, e) =>
         {
             var deferral = e.GetDeferral();
+            VaultRef? added = null;
+            var dialogHidden = false;
             try
             {
                 var n = name.Text.Trim();
@@ -136,24 +138,34 @@ internal static class ShareFlows
                 string file;
                 if (root.Length == 0)
                 {
+                    dialogHidden = true;
                     d.Hide();
                     var folder = await Ui.PickFolderAsync();
                     if (folder == null) return;
-                    file = Path.Combine(folder, n + SharedVaults.Extension);
+                    // Nom de fichier assaini (caractères interdits Windows).
+                    var safe = new string(n.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
+                    if (safe.Length == 0) safe = "Coffre partagé";
+                    file = Path.Combine(folder, safe + SharedVaults.Extension);
                 }
                 else file = SharedVaults.SuggestedFile(root, n);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                var v = s.AddVault(n, chosen.Color);
+                added = s.AddVault(n, chosen.Color);
                 if (itemId != null && s.Items.FirstOrDefault(i => i.Id == itemId) is { } it && s.CanEdit(it.VaultId))
                 {
-                    var c = it.Clone(); c.VaultId = v.Id; s.Upsert(c);
+                    var c = it.Clone(); c.VaultId = added.Id; s.Upsert(c);
                 }
-                s.Shared.MakeShared(v.Id, file);
-                created = v.Id;
+                s.Shared.MakeShared(added.Id, file);
+                created = added.Id;
             }
             catch (Exception ex) when (ex is ShareException or VaultException or IOException or UnauthorizedAccessException)
             {
-                error.Text = Error(ex); e.Cancel = true;
+                if (added != null)
+                {
+                    try { s.DeleteVault(added.Id); } catch (VaultException) { }
+                }
+                // Dialogue déjà masqué (choix de dossier) : erreur dans une boîte séparée.
+                if (dialogHidden) await Dialogs.ErrorAsync(Error(ex));
+                else { error.Text = Error(ex); e.Cancel = true; }
             }
             finally { deferral.Complete(); }
         };
@@ -191,23 +203,31 @@ internal static class ShareFlows
         d.PrimaryButtonClick += async (_, e) =>
         {
             var deferral = e.GetDeferral();
+            var dialogHidden = false;
             try
             {
                 var root = (places.SelectedItem as RadioButton)?.Tag as string ?? "";
                 string file;
                 if (root.Length == 0)
                 {
+                    dialogHidden = true;
                     d.Hide();
                     var folder = await Ui.PickFolderAsync();
                     if (folder == null) return;
-                    file = Path.Combine(folder, v.Name + SharedVaults.Extension);
+                    var safe = new string(v.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
+                    if (safe.Length == 0) safe = "Coffre partagé";
+                    file = Path.Combine(folder, safe + SharedVaults.Extension);
                 }
                 else file = SharedVaults.SuggestedFile(root, v.Name);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 s.Shared.MakeShared(vaultId, file);
                 done = true;
             }
-            catch (Exception ex) when (ex is ShareException or VaultException or IOException or UnauthorizedAccessException) { error.Text = Error(ex); e.Cancel = true; }
+            catch (Exception ex) when (ex is ShareException or VaultException or IOException or UnauthorizedAccessException)
+            {
+                if (dialogHidden) await Dialogs.ErrorAsync(Error(ex));
+                else { error.Text = Error(ex); e.Cancel = true; }
+            }
             finally { deferral.Complete(); }
         };
         await Dialogs.ShowAsync(d);

@@ -297,16 +297,16 @@ public sealed unsafe partial class PluginAuthenticator(IPluginHandler handler) :
     {
         if (r == null || r->pbEncodedRequest == null || r->cbEncodedRequest == 0 || r->cbEncodedRequest > 1_000_000 || r->requestType != 1) return null;
         var encoded = new ReadOnlySpan<byte>(r->pbEncodedRequest, (int)r->cbEncodedRequest).ToArray();
-        var checkedSig = false;
         var key = handler.RequestSigningKey();
-        if (key != null)
+        if (key == null)
         {
-            var sig = r->pbRequestSignature == null ? [] : new ReadOnlySpan<byte>(r->pbRequestSignature, (int)Math.Min(r->cbRequestSignature, 4096u)).ToArray();
-            if (!PluginRequestSignature.Verify(key, encoded, sig)) throw new PluginOperationException(HResults.NTE_BAD_SIGNATURE, "Requête non signée par Windows : refusée.");
-            checkedSig = true;
+            // Sans clé : refuser (fail-closed). Accepter sans vérification permettrait à tout processus local de spoofe un rpId.
+            handler.Log("Passkeys Windows : clé de signature des requêtes indisponible, requête refusée.");
+            throw new PluginOperationException(HResults.NTE_BAD_SIGNATURE, "Clé de signature des requêtes indisponible : refusée.");
         }
-        else handler.Log("Passkeys Windows : clé de signature des requêtes indisponible, requête acceptée sans vérification.");
-        return new PluginRequest(r->hWnd, r->transactionId, encoded, checkedSig);
+        var sig = r->pbRequestSignature == null ? [] : new ReadOnlySpan<byte>(r->pbRequestSignature, (int)Math.Min(r->cbRequestSignature, 4096u)).ToArray();
+        if (!PluginRequestSignature.Verify(key, encoded, sig)) throw new PluginOperationException(HResults.NTE_BAD_SIGNATURE, "Requête non signée par Windows : refusée.");
+        return new PluginRequest(r->hWnd, r->transactionId, encoded, checkedSig: true);
     }
 
     private int Run(WEBAUTHN_PLUGIN_OPERATION_REQUEST* request, WEBAUTHN_PLUGIN_OPERATION_RESPONSE* response, Func<PluginRequest, byte[]> work)
@@ -495,7 +495,7 @@ public static unsafe class PluginRegistration
             if (hr == HResults.NTE_EXISTS || hr == unchecked((int)0x800700B7)) return SigningKey() ?? [];
             Check(hr, "WebAuthNPluginAddAuthenticator");
             try { return resp == null ? [] : new ReadOnlySpan<byte>(resp->pbOpSignPubKey, (int)resp->cbOpSignPubKey).ToArray(); }
-            finally { WebAuthn.WebAuthNPluginFreeAddAuthenticatorResponse(resp); }
+            finally { if (resp != null) WebAuthn.WebAuthNPluginFreeAddAuthenticatorResponse(resp); }
         }
     }
 

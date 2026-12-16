@@ -265,7 +265,12 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         // Les pièces jointes suivent le coffre dans le dossier partagé.
         MoveAttachments(session.FilePath + ".pj", file + ".pj", session.Data.Items.Where(i => i.VaultId == vaultId).SelectMany(i => i.Attachments ?? []));
         v.Share = new ShareRef { Path = Path.GetFullPath(file), OwnerId = Me.Id, OwnerSpub = Me.Spub, Rev = st.Rev, KeyId = st.KeyId, Key = Enc.B64(st.Key), Role = "owner", Hint = HintFor(file) };
-        session.Data.Items.RemoveAll(i => i.VaultId == vaultId);
+        // Tombes : sans elles, une fusion sync pourrait ramener les éléments dans le coffre personnel.
+        foreach (var id in session.Data.Items.Where(i => i.VaultId == vaultId).Select(i => i.Id).ToList())
+        {
+            session.Data.Items.RemoveAll(i => i.Id == id);
+            session.Tomb(id);
+        }
         var fi = new FileInfo(file);
         lock (_gate) _map[vaultId] = new SharedVault { Ref = v, State = st, Role = "owner", Status = "ok", LastSync = Clock.Now(), Mtime = fi.LastWriteTimeUtc, Size = fi.Length };
         session.Log("share_create", detail: v.Name);

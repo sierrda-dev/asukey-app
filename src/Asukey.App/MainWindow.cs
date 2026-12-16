@@ -82,7 +82,16 @@ public sealed class MainWindow : Window
             if (AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized } && _host.Settings.LockOnMinimize) _host.Lock();
             if (e.DidPositionChange || e.DidSizeChange || e.DidPresenterChange) TrackPlacement();
         };
-        Closed += (_, _) => { SavePlacement(); _host.Lock(); _host.Bridge.Dispose(); };
+        Closed += (_, _) =>
+        {
+            SavePlacement();
+            Native.UnregisterHotKey(Hwnd, 1);
+            Native.WTSUnRegisterSessionNotification(Hwnd);
+            Native.RemoveWindowSubclass(Hwnd, _proc, 1);
+            _host.Passkeys.Stop(unregister: false);
+            _host.Lock();
+            _host.Bridge.Dispose();
+        };
 
         // Thème « Comme Windows » (0.3.0) : asukey suit un passage au clair ou au sombre fait pendant qu'elle est ouverte.
         // L'évènement arrive hors du fil de l'interface, et aussi quand seule la couleur d'accent change.

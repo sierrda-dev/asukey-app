@@ -152,6 +152,7 @@ public static unsafe class SecurityKeyClient
     private const int CoseEs256 = -7, CoseEdDsa = -8, CoseRs256 = -257;
     private const int NteUserCancelled = unchecked((int)0x80090036), NteNotFound = unchecked((int)0x80090011), NteInvalidParameter = unchecked((int)0x80090027);
     private const int ErrorCancelled = unchecked((int)0x800704C7), ErrorTimeout = unchecked((int)0x800705B4), NteNotSupported = unchecked((int)0x80090029);
+    private const int NteExists = unchecked((int)0x8009000F);
     public static TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(60);
 
     /// <summary>Version de l'API WebAuthn de Windows ; 0 si absente.</summary>
@@ -227,7 +228,7 @@ public static unsafe class SecurityKeyClient
         var options = new WEBAUTHN_AUTHENTICATOR_MAKE_CREDENTIAL_OPTIONS_V4
         {
             dwVersion = 4, dwTimeoutMilliseconds = (uint)Timeout.TotalMilliseconds,
-            CredentialList = new WEBAUTHN_CREDENTIALS { cCredentials = (uint)excl.Count, pCredentials = (nint)a.Array(excl) },
+            CredentialList = new WEBAUTHN_CREDENTIALS { cCredentials = (uint)excl.Count, pCredentials = excl.Count == 0 ? 0 : (nint)a.Array(excl) },
             Extensions = new WEBAUTHN_EXTENSIONS { cExtensions = 1, pExtensions = (nint)a.Of(ext) },
             dwAuthenticatorAttachment = AttachmentCrossPlatform, bRequireResidentKey = 0, bPreferResidentKey = 0,
             dwUserVerificationRequirement = UvRequired, dwAttestationConveyancePreference = AttestationNone,
@@ -239,11 +240,12 @@ public static unsafe class SecurityKeyClient
             Check(hr);
             if (att == null || att->cbCredentialId == 0) throw new SecurityKeyException("FAILED", T("La clé de sécurité n'a pas répondu."));
             var hmac = false;
-            if (att->dwVersion >= 2)
+            if (att->dwVersion >= 2 && att->Extensions.pExtensions != 0)
                 for (var i = 0; i < att->Extensions.cExtensions; i++)
                 {
                     var e = ((WEBAUTHN_EXTENSION*)att->Extensions.pExtensions)[i];
-                    if (Marshal.PtrToStringUni(e.pwszExtensionIdentifier) == "hmac-secret" && e.cbExtension >= sizeof(int) && *(int*)e.pvExtension != 0) hmac = true;
+                    if (e.pwszExtensionIdentifier == 0 || e.pvExtension == 0 || e.cbExtension < sizeof(int)) continue;
+                    if (Marshal.PtrToStringUni(e.pwszExtensionIdentifier) == "hmac-secret" && *(int*)e.pvExtension != 0) hmac = true;
                 }
             if (!hmac) throw new SecurityKeyException("NO_PRF", T("Cette clé de sécurité ne gère pas l'extension hmac-secret (FIDO2) : elle ne peut pas déverrouiller asukey."));
             return Copy(att->pbCredentialId, att->cbCredentialId);
@@ -297,6 +299,7 @@ public static unsafe class SecurityKeyClient
         if (hr >= 0) return;
         if (hr is NteUserCancelled or ErrorCancelled or ErrorTimeout) throw new OperationCanceledException();
         if (hr == NteNotFound) throw new SecurityKeyException("UNKNOWN_KEY", T("Cette clé de sécurité n'est pas enregistrée pour ce coffre."));
+        if (hr == NteExists) throw new SecurityKeyException("EXISTS", T("Cette clé de sécurité est déjà enregistrée pour ce coffre."));
         if (hr is NteNotSupported or NteInvalidParameter) throw new SecurityKeyException("NOT_SUPPORTED", T("Cette clé de sécurité ou cette version de Windows ne gère pas le déverrouillage par clé FIDO2."));
         string? name = null;
         try { name = Marshal.PtrToStringUni(WebAuthnNative.WebAuthNGetErrorName(hr)); } catch (EntryPointNotFoundException) { }

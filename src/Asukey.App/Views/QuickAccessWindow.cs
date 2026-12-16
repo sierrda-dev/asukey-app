@@ -83,7 +83,10 @@ public sealed class QuickAccessWindow : Window
             if (e.WindowActivationState == WindowActivationState.Deactivated && !_closing) Close();
             else _search.Focus(FocusState.Programmatic);
         };
-        Closed += (_, _) => { _closing = true; if (_open == this) _open = null; };
+        // Verrouillage auto : fermer tout de suite (les résultats gardent des références aux éléments en clair).
+        void OnLock() => DispatcherQueue.TryEnqueue(Close);
+        host.Locked += OnLock;
+        Closed += (_, _) => { _closing = true; host.Locked -= OnLock; if (_open == this) _open = null; };
         Refresh();
     }
 
@@ -192,6 +195,7 @@ public sealed class QuickAccessWindow : Window
 
     private void Act(VirtualKeyModifiers mods)
     {
+        if (_host.Session == null) { Close(); return; }
         if (_index >= _results.Count) return;
         if (_results[_index].Run is { } run) { run(); return; }
         var it = _results[_index].Item!;
@@ -236,6 +240,7 @@ public sealed class QuickAccessWindow : Window
     /// </summary>
     private async Task AutoTypeAsync(VaultItem it)
     {
+        if (_host.Session == null) { Close(); return; }
         var user = it.Field("username") is { Length: > 0 } u ? u : it.Field("email");
         var secret = it.Category switch
         {
@@ -248,8 +253,10 @@ public sealed class QuickAccessWindow : Window
         var target = _previous;
         Close();
         await Task.Delay(120);
+        if (_host.Session == null) return; // verrouillé pendant l'attente
         Native.SetForegroundWindow(target);
         await Task.Delay(180);
+        if (_host.Session == null) return;
         if (Native.GetForegroundWindow() != target) { _host.Notify(T("Saisie annulée : impossible d'activer la fenêtre de destination.")); return; }
         if (!Native.TypeText(text)) _host.Notify(T("Saisie bloquée. L'application est peut-être lancée en administrateur."));
         else _host.Session?.LogAccess("autotype", it, null);

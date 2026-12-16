@@ -66,11 +66,12 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
                     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
                     var pws = s.Items.Where(i => i.IsActive && i.Field("password").Length > 0).Select(i => i.Field("password")).Distinct().ToList();
                     var found = await new Hibp(http).CheckAsync(pws);
+                    if (_host.Session is not { } now) return;
                     _breaches = found;
                     Rebuild();
                     // Résultat annoncé (0.1.8) : la page se reconstruit sans rien dire sinon.
                     var leaked = found.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
-                    var items = s.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
+                    var items = now.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
                     if (leaked.Count == 0)
                         await Dialogs.InfoAsync(T("Aucune fuite détectée"), T("Aucun de tes {0} mots de passe n'apparaît dans les fuites de données connues.", pws.Count));
                     else

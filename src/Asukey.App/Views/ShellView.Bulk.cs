@@ -86,7 +86,7 @@ public sealed partial class ShellView
 
     private void ShowBulk()
     {
-        _otpTimer?.Stop();
+        StopOtpTimers();
         PruneMulti(); // seulement les éléments encore affichés (après une recherche, par exemple)
         var items = MultiItems();
         var editable = items.Where(i => S.CanEdit(i.VaultId)).ToList();

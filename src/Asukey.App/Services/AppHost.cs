@@ -436,7 +436,8 @@ public sealed partial class AppHost : IBridgeHost
             var c = Clipboard.GetContent();
             if (c.Contains(StandardDataFormats.Text) && await c.GetTextAsync() == expected) Clipboard.Clear();
         }
-        catch (Exception e) when (e is UnauthorizedAccessException or System.Runtime.InteropServices.COMException) { }
+        // async void au quitter : tout exception doit être avalée (sinon plantage du processus).
+        catch (Exception) { }
     }
 
     /* ---------------- Windows Hello ---------------- */
@@ -445,7 +446,12 @@ public sealed partial class AppHost : IBridgeHost
         var s = session ?? Session;
         if (s == null) return;
         var dek = s.ExportKeyForWrapping();
-        try { Settings.HelloBlob = await WindowsHello.EnrollAsync(dek); Settings.HelloPasswordCheckedAt = Clock.Now(); SaveSettings(); s.Log("hello_enable"); s.Save(); }
+        try
+        {
+            Settings.HelloBlob = await WindowsHello.EnrollAsync(dek);
+            if (!ReferenceEquals(Session, s) && session == null) return; // verrouillé pendant l'attente
+            Settings.HelloPasswordCheckedAt = Clock.Now(); SaveSettings(); s.Log("hello_enable"); s.Save();
+        }
         finally { CryptographicOperations.ZeroMemory(dek); }
     }
 

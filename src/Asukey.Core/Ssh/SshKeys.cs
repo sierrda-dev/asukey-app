@@ -153,12 +153,14 @@ public sealed class SshKey
             case "ssh-ed25519":
                 {
                     p.Bytes(); var priv = p.Bytes();
+                    if (priv.Length < 32) throw new SshException("Clé OpenSSH ed25519 trop courte");
                     key = FromEd25519(priv[..32], "");
                     break;
                 }
             case "ecdsa-sha2-nistp256":
                 {
                     p.Str(); var q = p.Bytes(); var d = Fixed(p.Bytes(), 32);
+                    if (q.Length < 65 || q[0] != 0x04) throw new SshException("Point ECDSA OpenSSH invalide");
                     key = FromEc(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = q[1..33], Y = q[33..65] }, D = d }, "");
                     break;
                 }
@@ -184,10 +186,17 @@ public sealed class SshKey
         }
         catch (Exception e) when (e is CryptographicException or ArgumentException)
         {
-            using var ec = ECDsa.Create(); ec.ImportFromPem(pem);
-            var prm = ec.ExportParameters(true);
-            if (prm.Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value) throw new SshException("Seule la courbe P-256 est prise en charge");
-            return FromEc(prm, "");
+            try
+            {
+                using var ec = ECDsa.Create(); ec.ImportFromPem(pem);
+                var prm = ec.ExportParameters(true);
+                if (prm.Curve.Oid.Value != ECCurve.NamedCurves.nistP256.Oid.Value) throw new SshException("Seule la courbe P-256 est prise en charge");
+                return FromEc(prm, "");
+            }
+            catch (Exception e2) when (e2 is CryptographicException or ArgumentException)
+            {
+                throw new SshException("Clé PEM non reconnue");
+            }
         }
     }
 

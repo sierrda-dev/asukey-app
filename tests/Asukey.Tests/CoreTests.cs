@@ -128,6 +128,36 @@ public static class VaultTests
         Assert.Throws<VaultException>(() => s.ReadAttachment(it.Id, att.Id), "altération");
     }
 
+    [Test("déplacement : tombe retirée (sinon Merge l'efface) ; ExportKey refuse après Dispose")]
+    public static void MoveClearsTombAndAttachments()
+    {
+        var dir = Tmp.Dir(); var path = Path.Combine(dir, "Coffre.vault");
+        using var s = VaultSession.Create(path, Tmp.Pw, null);
+        var personal = s.Vaults.First(v => !v.Shared);
+        var other = s.AddVault("Archives", "#888888");
+        var it = s.NewItem(Categories.Document, personal.Id); it.Title = "Scan"; s.Upsert(it);
+        var att = s.AddAttachment(it.Id, "scan.pdf", "contenu secret"u8, "application/pdf");
+
+        var moved = s.Get(it.Id)!.Clone();
+        moved.VaultId = other.Id;
+        s.Upsert(moved);
+
+        Assert.True(s.Data.Tombs == null || !s.Data.Tombs.ContainsKey(it.Id), "pas de tombe après déplacement réussi");
+        Assert.Equal(other.Id, s.Get(it.Id)!.VaultId, "élément dans Archives");
+        // Coffres personnels partagent le même dossier .pj : la pièce jointe reste lisible.
+        Assert.Bytes("contenu secret"u8, s.ReadAttachment(it.Id, att.Id), "pièce jointe lisible après déplacement");
+
+        // Sans retrait de tombe, Merge effacerait l'élément vivant (tombe >= Updated).
+        var withStaleTomb = JsonSerializer.Deserialize<VaultData>(JsonSerializer.Serialize(s.Data, Canon.Options), Canon.Options)!;
+        withStaleTomb.Tombs = new Dictionary<string, long> { [it.Id] = s.Get(it.Id)!.Updated + 1 };
+        var peer = JsonSerializer.Deserialize<VaultData>(JsonSerializer.Serialize(s.Data, Canon.Options), Canon.Options)!;
+        VaultSession.Merge(withStaleTomb, peer, remoteNewer: false);
+        Assert.True(withStaleTomb.Items.All(i => i.Id != it.Id), "tombe plus récente : Merge retire l'élément (d'où l'importance de la retirer au Put)");
+
+        s.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => s.ExportKeyForWrapping(), "clé refusée après Dispose");
+    }
+
     [Test("clé de récupération : ouvre le coffre, reste valable après changement de mot de passe")]
     public static async Task RecoveryKey()
     {
@@ -260,6 +290,9 @@ public static class PasskeyTotpTests
         Assert.Throws<PasskeyException>(() => Authenticator.Assert(rec, "https://autre.fr", "autre.fr", Cd("webauthn.get", "https://autre.fr")), "autre site");
         Assert.Throws<PasskeyException>(() => Authenticator.CheckRp("http://exemple.fr", "exemple.fr"), "http refusé");
         Assert.Throws<PasskeyException>(() => Authenticator.CheckRp("https://exemple.fr", "fr"), "rpId trop large");
+        Assert.Throws<PasskeyException>(() => Authenticator.CheckRp("https://login.github.io", "github.io"), "suffixe public refusé");
+        Assert.Throws<PasskeyException>(() => Authenticator.CheckRp("https://shop.co.uk", "co.uk"), "suffixe public co.uk");
+        Authenticator.CheckRp("https://moi.github.io", "moi.github.io"); // sous-domaine OK
         // Passkey créée par la version Electron
         var p = Tmp.Compat.GetProperty("passkey");
         var er = p.GetProperty("record").Deserialize<PasskeyRecord>(Canon.Options)!;
@@ -276,6 +309,9 @@ public static class PasskeyTotpTests
         Assert.Equal("94287082", Totp.Generate($"otpauth://totp/x?secret={s1}&digits=8", 59_000).Code);
         Assert.Equal("46119246", Totp.Generate("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA&digits=8&algorithm=SHA256", 59_000).Code);
         Assert.Equal("90693936", Totp.Generate("otpauth://totp/x?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA&digits=8&algorithm=SHA512", 59_000).Code);
+        var ten = Totp.Generate($"otpauth://totp/x?secret={s1}&digits=10", 59_000);
+        Assert.Equal(10, ten.Code.Length, "10 chiffres sans débordement int");
+        Assert.True(ten.Code.All(char.IsAsciiDigit), "chiffres uniquement");
         var cfg = Totp.Parse("otpauth://totp/Dropbox:erc%40exemple.fr?secret=JBSWY3DPEHPK3PXP&issuer=Dropbox");
         Assert.Equal("Dropbox", cfg.Issuer); Assert.Equal("erc@exemple.fr", cfg.Account);
         Assert.Throws<FormatException>(() => Totp.Parse("pas une clé !"));

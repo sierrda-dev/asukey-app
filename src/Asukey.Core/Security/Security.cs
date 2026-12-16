@@ -121,7 +121,9 @@ public static class Totp
 #pragma warning restore CA5350
         var o = h[^1] & 15;
         var bin = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
-        var mod = (int)Math.Pow(10, c.Digits);
+        // long : 10^10 dépasse int.MaxValue (sinon code faux / négatif selon l'architecture).
+        long mod = 1;
+        for (var i = 0; i < c.Digits; i++) mod *= 10;
         return ((bin % mod).ToString().PadLeft(c.Digits, '0'), (int)(c.Period - t % c.Period));
     }
 }

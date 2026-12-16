@@ -32,6 +32,7 @@ public sealed class SharingView : UserControl
         var s = _host.Session;
         if (s == null || !s.Policy.AllowSharing) return;
         var found = await Task.Run(() => s.Shared.FindInvitations());
+        if (_host.Session == null) return; // verrouillé pendant l'attente
         if (found.Count == _received.Count) return;
         _received = found;
         Build();

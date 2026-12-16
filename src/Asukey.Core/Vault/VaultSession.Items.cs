@@ -61,8 +61,12 @@ public sealed partial class VaultSession
         }
         item.Updated = now;
         item.By = Data.Identity?.Name;
-        // Déplacement entre coffres : retirer de l'ancien emplacement.
-        if (old != null && old.VaultId != item.VaultId) RemoveFromStore(old, tombstone: true);
+        // Déplacement entre coffres : migrer les pièces jointes, puis retirer de l'ancien emplacement.
+        if (old != null && old.VaultId != item.VaultId)
+        {
+            MoveAttachments(old.VaultId, item.VaultId, item.Attachments);
+            RemoveFromStore(old, tombstone: true);
+        }
         PutInStore(item);
         Data.Drafts?.RemoveAll(d => d.Id == item.Id);
         if (Data.Drafts?.Count == 0) Data.Drafts = null;
@@ -145,12 +149,37 @@ public sealed partial class VaultSession
         if (IsShared(item.VaultId)) { Shared.PutItem(item); if (Data.Items.RemoveAll(x => x.Id == item.Id) > 0) Tomb(item.Id); return; }
         var i = Data.Items.FindIndex(x => x.Id == item.Id);
         if (i >= 0) Data.Items[i] = item; else Data.Items.Add(item);
+        // Élément vivant dans un coffre personnel : retire une tombe laissée par un déplacement (sinon Merge l'efface).
+        Data.Tombs?.Remove(item.Id);
+        if (Data.Tombs?.Count == 0) Data.Tombs = null;
     }
 
     private void RemoveFromStore(VaultItem item, bool tombstone)
     {
         if (IsShared(item.VaultId)) Shared.RemoveItem(item.VaultId, item.Id, tombstone);
-        else { Data.Items.RemoveAll(x => x.Id == item.Id); Tomb(item.Id); }
+        else { Data.Items.RemoveAll(x => x.Id == item.Id); if (tombstone) Tomb(item.Id); }
+    }
+
+    /// <summary>Déplace les fichiers .bin chiffrés quand l'élément change de coffre (dossier .pj différent).</summary>
+    private void MoveAttachments(string fromVaultId, string toVaultId, List<AttachmentRef>? attachments)
+    {
+        if (attachments is not { Count: > 0 }) return;
+        var from = AttachmentDir(fromVaultId);
+        var to = AttachmentDir(toVaultId);
+        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) return;
+        Directory.CreateDirectory(to);
+        foreach (var a in attachments)
+        {
+            var src = Path.Combine(from, a.Id + ".bin");
+            var dst = Path.Combine(to, a.Id + ".bin");
+            if (!File.Exists(src) || File.Exists(dst)) continue;
+            try { File.Move(src, dst); }
+            catch (IOException)
+            {
+                try { File.Copy(src, dst); File.Delete(src); }
+                catch (IOException) { }
+            }
+        }
     }
 
     /// <summary>Clé des données, pour les archives du Mode voyage (interne au cœur).</summary>
