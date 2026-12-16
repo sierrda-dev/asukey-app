@@ -55,7 +55,7 @@ dotnet run --project tests/Asukey.Tests          # tests du cœur
 dotnet publish src/Asukey.App -c Release -r win-x64 -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true   # paquet MSIX
 ```
 
-La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, produit les MSIX x64/ARM64 non signés et le paquet de l'extension, sans aucun secret. Détails, synchronisation cloud et vérification d'une version publiée : [docs/COMPILER.md](docs/COMPILER.md).
+La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, et publie en artefacts (chaque push `main` et chaque PR) : APK Android Debug, MSIX Windows x64/ARM64 non signés, paquets d'extension — sans aucun secret. Détails : [docs/COMPILER.md](docs/COMPILER.md).
 
 Extension : [Chrome Web Store](https://chromewebstore.google.com/detail/enifbmdemcmalcmdpbhpjjenhoaepmhc) (Chrome, Brave) · [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/logfbppofeiooccdndjnipidfghlnnbp) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/asukey-mots-de-passe/), puis Réglages › Navigateur › Générer un code dans asukey. Pour développer : `chrome://extensions` → Mode développeur → « Charger l'extension non empaquetée » → dossier `extension`.
 

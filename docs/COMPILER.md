@@ -50,7 +50,12 @@ par un asukey officiel. C'est voulu.
   les chemins locaux.
 - Le cœur n'a aucune dépendance externe ; l'application dépend seulement du Windows App SDK, à version fixée
   dans `src/Asukey.App/Asukey.App.csproj`.
-- La CI (`.github/workflows/ci.yml`) compile et teste chaque commit, sans aucun secret.
+- La CI (`.github/workflows/ci.yml`) compile et teste chaque commit sur `main` et les PR, sans aucun secret.
+  Artefacts téléchargeables sur chaque run Actions (pas des Releases GitHub) :
+  - `android-debug-apk` — APK Debug signé debug, installable (`adb install`) ;
+  - `windows-msix-x64` / `windows-msix-ARM64` — MSIX Release non signés (essai local ; kit officiel via
+    `tools/release.ps1`) ;
+  - `extension` — zips des boutiques (Chrome, Edge, Firefox).
 
 ### Vérifier une version publiée
 
