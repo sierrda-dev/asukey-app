@@ -281,9 +281,39 @@ public sealed class WatchtowerReport
     }
 }
 
+/// <summary>Étape de la file « Réparer ma sécurité » (0.4.2) : un élément et la raison prioritaire (compromis › réutilisé › faible).</summary>
+public readonly record struct RepairStep(string Id, string Kind);
+
 public static class Watchtower
 {
     public static readonly string[] TwoFactorSites = ["google.com", "gmail.com", "github.com", "gitlab.com", "microsoft.com", "live.com", "outlook.com", "amazon.fr", "amazon.com", "facebook.com", "instagram.com", "apple.com", "icloud.com", "dropbox.com", "x.com", "twitter.com", "paypal.com", "discord.com", "linkedin.com", "steampowered.com", "epicgames.com", "twitch.tv", "ovh.com", "ovhcloud.com", "proton.me", "cloudflare.com", "wordpress.com", "reddit.com", "nintendo.com", "playstation.com", "xbox.com", "ubisoft.com", "ea.com", "battle.net", "slack.com", "notion.so", "figma.com", "shopify.com", "stripe.com", "brevo.com", "adobe.com", "zoom.us", "binance.com", "coinbase.com", "boursorama.com", "impots.gouv.fr", "ameli.fr"];
+
+    /// <summary>
+    /// File de réparation guidée (0.4.2) : compromis, puis réutilisés, puis faibles. Un élément n'apparaît qu'une fois
+    /// (raison la plus grave). Les éléments illisibles, sans mot de passe ou en lecture seule sont exclus.
+    /// </summary>
+    public static List<RepairStep> RepairQueue(WatchtowerReport report, Func<string, VaultItem?> get, Func<string, bool> canEdit)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var queue = new List<RepairStep>();
+        void Add(IEnumerable<string> ids, string kind)
+        {
+            foreach (var id in ids)
+            {
+                if (!seen.Add(id)) continue;
+                if (get(id) is not { } it || !canEdit(it.VaultId) || it.Field("password").Length == 0) continue;
+                queue.Add(new RepairStep(id, kind));
+            }
+        }
+        Add(report.Breached, "breached");
+        Add(report.Reused, "reused");
+        Add(report.Weak, "weak");
+        return queue;
+    }
+
+    /// <summary>L'élément figure-t-il encore parmi les alertes urgentes (compromis / réutilisé / faible) ?</summary>
+    public static bool StillNeedsRepair(WatchtowerReport report, string id) =>
+        report.Breached.Contains(id) || report.Reused.Contains(id) || report.Weak.Contains(id);
 
     public static string HostOf(string? url)
     {
