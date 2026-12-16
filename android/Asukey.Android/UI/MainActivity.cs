@@ -42,6 +42,8 @@ public sealed class MainActivity : BaseActivity
 
         var wide = Resources!.Configuration!.ScreenWidthDp >= 600;
         nav = wide ? new NavigationRailView(this) : new BottomNavigationView(this);
+        // Pilule Material 3 sur l'onglet actif + libellés toujours visibles (inspiration 1Password / M3).
+        nav.LabelVisibilityMode = NavigationBarView.LabelVisibilityLabeled;
         void Item(int id, string title, int icon) => nav.Menu.Add(0, id, id, title)!.SetIcon(icon);
         Item(0, T("Coffre"), Resource.Drawable.ms_lock);
         Item(1, T("Sentinelle"), Resource.Drawable.ms_shield);

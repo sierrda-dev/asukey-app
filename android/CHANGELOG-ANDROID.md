@@ -1,5 +1,10 @@
 # Journal des versions Android
 
+## 0.4.4
+
+UX Material 3 inspirée des patterns « soft » (recherche pilule, FAB étendu, pastilles colorées, cartes pastel,
+Sentinelle recentrée sur le score réel asukey) — sans inventer de features cloud / Watchtower / collections.
+
 ## 0.4.3
 
 Corrige le plantage immédiat au lancement d'un APK Debug installé hors IDE : les assemblies sont maintenant
