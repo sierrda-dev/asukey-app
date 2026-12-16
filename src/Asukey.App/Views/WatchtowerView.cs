@@ -51,10 +51,18 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
             Ui.H(12, Ui.Icon("", 26, Theme.Ink2), Ui.Heading(T("Sentinelle"), 28)),
             new TextBlock { Text = T("Alertes sur la sécurité de tes éléments. L'analyse est faite sur cet ordinateur."), FontSize = Theme.Body, Foreground = Theme.Ink2, TextWrapping = TextWrapping.Wrap, MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20 });
         var actions = Ui.H(8);
+        // Réparer d'abord (parcours guidé) ; partager le score reste un lien secondaire.
         if (!empty)
-            actions.Children.Add(Ui.Button(T("Partager mon score"), () => _host.CopyPublic(
+        {
+            var urgent = report.Breached.Count + report.Reused.Count + report.Weak.Count;
+            if (urgent > 0)
+                actions.Children.Add(Ui.Button(T("Réparer les alertes"), () => _ = RepairQueueAsync(), accent: true, glyph: "\uE90F"));
+            var shareScore = new HyperlinkButton { Content = T("Partager mon score"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center };
+            shareScore.Click += (_, _) => _host.CopyPublic(
                 T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).", report.Score, T(report.Verdict), report.Total, report.Alerts),
-                T("Score copié. Il ne contient aucune information sur tes éléments.")), glyph: ""));
+                T("Score copié. Il ne contient aucune information sur tes éléments."));
+            actions.Children.Add(shareScore);
+        }
         if (_host.Settings.BreachCheck)
         {
             var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
@@ -354,6 +362,49 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
         }
         _detail.Children.Add(Ui.Card(box, 0));
         _detail.StartBringIntoView();
+    }
+
+    /// <summary>
+    /// Parcours guidé : ouvre l'éditeur pour chaque mot de passe compromis, réutilisé ou faible (dans cet ordre),
+    /// en demandant de continuer entre deux éléments. Le score et la page se mettent à jour à la fin.
+    /// </summary>
+    private async Task RepairQueueAsync()
+    {
+        if (_host.Session is not { } s) return;
+        var seen = new HashSet<string>();
+        var queue = new List<string>();
+        foreach (var id in _report.Breached.Concat(_report.Reused).Concat(_report.Weak))
+        {
+            if (!seen.Add(id)) continue;
+            if (s.Get(id) is not { } it || !s.CanEdit(it.VaultId) || it.Field("password").Length == 0) continue;
+            queue.Add(id);
+        }
+        if (queue.Count == 0)
+        {
+            await Dialogs.InfoAsync(T("Rien à réparer"), T("Aucun mot de passe compromis, réutilisé ou faible à corriger."));
+            return;
+        }
+
+        var fixedCount = 0;
+        for (var i = 0; i < queue.Count; i++)
+        {
+            if (_host.Session is not { } now) return;
+            var it = now.Get(queue[i]);
+            if (it == null) continue;
+            // Ignore si l'élément n'est plus concerné après une réparation précédente.
+            var live = Watchtower.Analyse(now.Items.Where(x => x.IsActive), _breaches);
+            if (!live.Breached.Contains(it.Id) && !live.Reused.Contains(it.Id) && !live.Weak.Contains(it.Id)) continue;
+
+            _host.Notify(T("Réparation {0} sur {1} : « {2} »", i + 1, queue.Count, it.Title));
+            await _shell.EditAsync(it);
+            fixedCount++;
+            if (_host.Session == null) return;
+            if (i < queue.Count - 1
+                && !await Dialogs.ConfirmAsync(null, T("Continuer la réparation ?"), T("Prochain élément : {0} sur {1}.", i + 2, queue.Count), T("Continuer")))
+                break;
+        }
+        Rebuild();
+        if (fixedCount > 0) _host.Notify(T("Réparation terminée."));
     }
 
 }

@@ -171,8 +171,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private void BuildNav()
     {
         _nav.Children.Clear();
-        // Rubriques regroupées sous des intertitres (0.2.0), comme Paramètres de Windows : Protection, Données,
-        // Application, puis « À propos » à part. Une rubrique inconnue des groupes va dans Application.
+        // Rubriques regroupées sous des intertitres : Protection, Données, Application, Avancé, puis « À propos ».
+        // Une rubrique inconnue des groupes va dans Application.
         string? lastGroup = null;
         foreach (var name in _sections.OrderBy(NavOrder))
         {
@@ -210,11 +210,13 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         }
     }
 
+    // Groupes (revue UX) : Protection → Données → Application → Avancé (SSH, journal).
     private static readonly string[][] NavGroups =
     [
-        ["Sécurité", "Confidentialité", "Passkeys", "Accès d'urgence", "Clés SSH", "Mode voyage"],
-        ["Synchronisation", "Sauvegardes", "Importer et exporter", "Partage"],
-        ["Navigateur", "Générateur", "Apparence", "Journal d'activité"],
+        ["Sécurité", "Confidentialité", "Accès d'urgence"],
+        ["Synchronisation", "Sauvegardes", "Importer et exporter", "Mode voyage", "Partage"],
+        ["Navigateur", "Passkeys", "Générateur", "Apparence"],
+        ["Clés SSH", "Journal d'activité"],
     ];
 
     private static int NavOrder(string section)
@@ -232,7 +234,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     {
         < 100 => T("Protection"),
         < 200 => T("Données"),
-        < 1000 => T("Application"),
+        < 300 => T("Application"),
+        < 1000 => T("Avancé"),
         _ => "",
     };
 

@@ -25,7 +25,6 @@ public sealed partial class ShellView
             _ => S.Items.Where(i => i.IsActive),
         };
         if (_filter == "fav") items = items.Where(i => i.Fav);
-        else if (_filter == "dev") items = items.Where(i => i.Category is Categories.SshKey or Categories.ApiKey or Categories.Environment);
         else if (_filter == "expiring") { var ids = Expiring().Select(x => x.Item.Id).ToHashSet(); items = items.Where(i => ids.Contains(i.Id)); }
         else if (_filter.StartsWith("vault:", StringComparison.Ordinal)) items = items.Where(i => i.VaultId == _filter[6..]);
         else if (_filter.StartsWith("tag:", StringComparison.Ordinal)) items = items.Where(i => i.Tags.Contains(_filter[4..], StringComparer.CurrentCultureIgnoreCase));
@@ -56,10 +55,17 @@ public sealed partial class ShellView
         return text;
     }
 
-    /// <summary>Brouillons laissés par un verrouillage pendant une saisie (0.0.6).</summary>
+    /// <summary>Brouillons laissés par un verrouillage pendant une saisie (0.0.6), et bandeau d'association navigateur.</summary>
     private void BuildDrafts()
     {
         _drafts.Children.Clear();
+        // Association navigateur : visible tant qu'aucun navigateur n'est lié (remplissage = parcours critique).
+        if (!_browserHintDismissed && _host.Settings.BrowserBridge && _host.Settings.Browsers.Count == 0)
+        {
+            var connect = Ui.Button(T("Connecter…"), () => _ = ConnectBrowserAsync(), accent: true);
+            var later = Ui.Subtle(T("Plus tard"), () => { _browserHintDismissed = true; BuildDrafts(); });
+            _drafts.Children.Add(Ui.Banner(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), "info", Ui.H(8, connect, later)));
+        }
         foreach (var d in S.Drafts.ToList())
         {
             var draft = d;
@@ -73,6 +79,12 @@ public sealed partial class ShellView
                 Ui.Subtle(T("Supprimer"), () => { S.DiscardDraft(draft.Id); BuildDrafts(); }));
             _drafts.Children.Add(Ui.Banner(T("Brouillon non enregistré : {0}", name), "info", actions));
         }
+    }
+
+    private async Task ConnectBrowserAsync()
+    {
+        await ExtensionsDialog.ShowAsync(_host);
+        BuildDrafts();
     }
 
     private void RefreshList()
