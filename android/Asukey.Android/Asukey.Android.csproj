@@ -7,13 +7,18 @@
     <AssemblyName>asukey</AssemblyName>
     <ApplicationId>dev.sierrda.asukey</ApplicationId>
     <ApplicationTitle>asukey</ApplicationTitle>
-    <ApplicationDisplayVersion>0.4.2</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.4.3</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
     <!-- Réglages propres à Android (DroidPrefs) lus par réflexion : à garder avec le découpage. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
-    <!-- APK autonome même en Debug : sans ça (« déploiement rapide »), le code .NET n'est poussé que par Visual Studio
-         au lancement, et un APK copié à la main sur le téléphone se referme aussitôt. -->
+    <!--
+      Toujours embarquer les assemblies dans l'APK. Sans ça, un `dotnet build -c Debug` produit un APK
+      « Fast Deployment » qui plante au lancement (monodroid : assemblies introuvables) dès qu'on l'installe
+      hors de l'IDE (`adb install`, partage de fichier, etc.).
+    -->
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <!-- monodroid exige que lib/<abi>/*.so soient STORED (non compressés) dans l'APK. -->
+    <AndroidStoreUncompressedFileExtensions>.so;$(AndroidStoreUncompressedFileExtensions)</AndroidStoreUncompressedFileExtensions>
   </PropertyGroup>
   <!-- Publication : bundle pour le Play Store, R8 et découpage partiel (le cœur garde tout). -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">

@@ -1,6 +1,6 @@
-# asukey pour Android 0.4.2
+# asukey pour Android 0.4.3
 
-Version Android d'asukey, alignée sur le cœur 0.4.2. L'app est écrite en C# avec .NET pour Android
+Version Android d'asukey, alignée sur le cœur 0.4.2 (correctif packaging 0.4.3). L'app est écrite en C# avec .NET pour Android
 et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
 clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
 XAML ni MAUI.
@@ -11,7 +11,8 @@ XAML ni MAUI.
   ne contient pas le projet Android, pour ne pas mélanger.
 - Visual Studio 2026 avec la charge de travail « Développement .NET Multi-platform App UI » (elle installe le SDK
   Android et la charge `android`). En ligne de commande : `dotnet workload install android`, puis
-  `dotnet build android/Asukey.Android -c Debug` (APK) ou `-c Release` (bundle `.aab` pour le Play Store).
+  `dotnet build android/Asukey.Android -c Debug` (APK sideloadable, assemblies embarquées) ou `-c Release`
+  (bundle `.aab` pour le Play Store).
 - Cible : `net10.0-android` (API 36), Android 11 minimum (API 30). Pour passer à .NET 11 et Android 17, remplacer
   `net10.0-android` par `net11.0-android` dans `Asukey.Android.csproj` : rien d'autre à changer.
 - Identifiant de l'app : `dev.sierrda.asukey`. Pour le Play Store, signer avec une clé d'upload (Visual Studio ›
@@ -63,7 +64,7 @@ déverrouillage par clé FIDO2, agent SSH, widgets. Le scan 2FA se fait via Phot
 
 - Compilé sans erreur ni avertissement (Debug et Release, analyseurs actifs, `TreatWarningsAsErrors`), avec le
   SDK .NET 10 et la charge Android 36.1.2. L'APK et le `.aab` sont produits.
-- Tests du cœur : 149/149 passés, dont 2 nouveaux pour les clés d'accès Android (`tests/Asukey.Tests/V041AndroidTests.cs`).
-- **Pas encore lancé sur un téléphone ni un émulateur.** À vérifier en priorité : écran de démarrage, déverrouillage
-  biométrique, remplissage dans Chrome et dans une app, création et utilisation d'une clé d'accès (par exemple sur
-  webauthn.io), synchronisation avec le coffre Windows.
+- Tests du cœur : 153/153 passés (dont les tests clés d'accès Android).
+- **0.4.3** : plantage au lancement d'un APK Debug sideloadé corrigé (`EmbedAssembliesIntoApk`) ; vérifié sur
+  émulateur API 34 (démarrage jusqu'à l'onboarding). À poursuivre : biométrie, remplissage, clés d'accès,
+  synchro avec le coffre Windows.

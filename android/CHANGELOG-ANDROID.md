@@ -1,11 +1,6 @@
 # Journal des versions Android
 
-## 0.4.2
-
-Correctifs d'intégrité et de surface (synchro vs verrouillage, save autofill sans secret dans les Intent,
-passkeys `clientDataHash`, match apps natives, Asset Links, oubli du coffre, `MainActivity` non exportée).
-UX mobile : navigation Coffre · Sentinelle · Réglages (générateur en feuille), bandeau Remplissage,
-parcours « Réparer » Sentinelle, NewItem hiérarchisé, QR 2FA via Photo Picker / collage.
+## Prochaine version
 
 Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 
@@ -18,6 +13,19 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   au démarrage, indicateur de synchro en formes qui se transforment.
 - **Détails Expressive** : anneau de la Sentinelle et barre de l'écran de démarrage ondulés, profil de l'écran de
   déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
+
+## 0.4.3
+
+Corrige le plantage immédiat au lancement d'un APK Debug installé hors IDE : les assemblies sont maintenant
+toujours embarquées dans l'APK (`EmbedAssembliesIntoApk`), au lieu du mode Fast Deployment qui ne fonctionne
+qu'avec un déploiement Visual Studio / `dotnet build -t:Run` ; les `.so` natives sont stockées non compressées.
+
+## 0.4.2
+
+Correctifs d'intégrité et de surface (synchro vs verrouillage, save autofill sans secret dans les Intent,
+passkeys `clientDataHash`, match apps natives, Asset Links, oubli du coffre, `MainActivity` non exportée).
+UX mobile : navigation Coffre · Sentinelle · Réglages (générateur en feuille), bandeau Remplissage,
+parcours « Réparer » Sentinelle, NewItem hiérarchisé, QR 2FA via Photo Picker / collage.
 
 ## 0.4.1
 
