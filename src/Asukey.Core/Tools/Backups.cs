@@ -66,7 +66,8 @@ public static class Backups
             var name = e.FullName.Replace('\\', '/');
             string dest;
             if (name == "Coffre.vault") dest = vaultPath;
-            else if (name.StartsWith("asukey.vault.pj/", StringComparison.Ordinal) && !name.Contains("..", StringComparison.Ordinal) && Path.GetFileName(name).EndsWith(".bin", StringComparison.Ordinal))
+            else if ((name.StartsWith("asukey.vault.pj/", StringComparison.Ordinal) || name.StartsWith("Coffre.vault.pj/", StringComparison.Ordinal))
+                && !name.Contains("..", StringComparison.Ordinal) && Path.GetFileName(name).EndsWith(".bin", StringComparison.Ordinal))
             { Directory.CreateDirectory(vaultPath + ".pj"); dest = Path.Combine(vaultPath + ".pj", Path.GetFileName(name)); }
             else continue; // jamais de chemin arbitraire (zip slip)
             e.ExtractToFile(dest, true);

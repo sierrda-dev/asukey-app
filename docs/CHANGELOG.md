@@ -1,5 +1,10 @@
 ﻿# Journal des versions
 
+## 0.4.2
+
+- **Sentinelle — Réparer ma sécurité** : le bouton « Réparer les alertes » ouvre un parcours guidé dans la Sentinelle (inspiré de Google Password Checkup). File d'attente ordonnée : mots de passe **compromis**, puis **réutilisés**, puis **faibles**. Pour chaque élément : générateur intégré (règles du site si connues), copie, « Changer sur le site », enregistrement et passage au suivant, ou Passer / Ignorer. Progression visible et résumé à la fin. Plus besoin d'enchaîner l'éditeur complet avec une confirmation entre chaque élément.
+- **Extension** : version 0.4.2 (Chrome, Edge, Firefox), alignée sur l'app (pas de changement fonctionnel dans l'extension).
+
 ## 0.4.1
 
 - **Sécurité de connexion redessinée** : dans la fiche d'un identifiant, le bloc montre trois étapes reliées, mot de passe, 2FA et clé d'accès. Une étape configurée prend sa couleur (orange, jaune, vert) avec une coche, une étape absente reste un cercle gris en pointillé. Quand le site accepte ce qui manque, l'étape à ajouter devient un cercle bleu avec un « + » sur lequel on clique (la clé d'accès d'abord, sinon la 2FA ; clic droit : « Ne plus proposer »). Au niveau maximal, rien n'est proposé. Le titre du bloc ouvre toujours le détail.

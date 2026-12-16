@@ -222,8 +222,9 @@ static class Flows
     public static bool IsAutofillService(Context c)
     {
         if (Build.VERSION.SdkInt < BuildVersionCodes.O) return false;
-        var am = (AutofillManager?)c.GetSystemService(Java.Lang.Class.FromType(typeof(AutofillManager)));
-        return am?.HasEnabledAutofillServices == true;
+        // Réglage système : « package/classe » du service actif — plus fiable que HasEnabledAutofillServices.
+        var active = Android.Provider.Settings.Secure.GetString(c.ContentResolver, "autofill_service");
+        return !string.IsNullOrEmpty(active) && active.StartsWith(c.PackageName!, StringComparison.Ordinal);
     }
 
     public static void OpenAutofillSettings(Activity a)

@@ -15,9 +15,31 @@ internal static class Dialogs
         d.XamlRoot ??= App.Window.Root.XamlRoot;
         d.RequestedTheme = App.Window.Root.ActualTheme;
         Ui.AccentResources(d); // « OK », « Enregistrer »… dans le même bleu que le reste (0.3.1)
-        d.DefaultButton = d.PrimaryButtonText.Length > 0 ? ContentDialogButton.Primary : ContentDialogButton.Close;
+        // Ne pas écraser un DefaultButton déjà choisi (ex. Close pour une confirmation destructive).
+        if (d.DefaultButton == ContentDialogButton.None)
+            d.DefaultButton = d.PrimaryButtonText.Length > 0 ? ContentDialogButton.Primary : ContentDialogButton.Close;
         await Gate.WaitAsync();
         try { return await d.ShowAsync(); }
+        finally { Gate.Release(); }
+    }
+
+    /// <summary>
+    /// Affiche un dialogue de progression pendant un travail : la porte est prise avant Show, Hide n'est appelé
+    /// que si le dialogue a bien été présenté (évite un dialogue orphelin si la porte était déjà prise).
+    /// </summary>
+    public static async Task RunWithProgressAsync(ContentDialog d, Func<Task> work)
+    {
+        d.XamlRoot ??= App.Window.Root.XamlRoot;
+        d.RequestedTheme = App.Window.Root.ActualTheme;
+        Ui.AccentResources(d);
+        await Gate.WaitAsync();
+        try
+        {
+            var showing = d.ShowAsync();
+            try { await work(); }
+            finally { try { d.Hide(); } catch (Exception) { } }
+            try { await showing; } catch (Exception) { }
+        }
         finally { Gate.Release(); }
     }
 
@@ -29,7 +51,11 @@ internal static class Dialogs
     public static async Task<bool> ConfirmAsync(XamlRoot? root, string title, string text, string action, bool destructive = false)
     {
         var d = new ContentDialog { XamlRoot = root, Title = title, Content = Ui.Text(text), PrimaryButtonText = action, CloseButtonText = T("Annuler") };
-        if (destructive) d.PrimaryButtonStyle = Ui.Style("AccentButtonStyle");
+        if (destructive)
+        {
+            d.PrimaryButtonStyle = Ui.Style("AccentButtonStyle");
+            d.DefaultButton = ContentDialogButton.Close; // Entrée = Annuler, pas l'action destructive
+        }
         return await ShowAsync(d) == ContentDialogResult.Primary;
     }
 

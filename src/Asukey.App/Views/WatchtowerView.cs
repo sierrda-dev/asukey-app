@@ -11,15 +11,22 @@ namespace Asukey.App.Views;
 /// <summary>
 /// Watchtower (0.1.0) : titre, explication et « Partager mon score », cadran du score
 /// à droite ; barre de robustesse globale ; grandes tuiles (nombre, titre, explication, icône pâle) avec
-/// « Afficher les éléments → » ; alertes ignorées ; analyse pour développeurs.
+/// « Afficher les éléments → » ; alertes ignorées. Depuis 0.4.2 : parcours guidé « Réparer les alertes »
+/// (file compromis → réutilisés → faibles, générateur intégré).
 /// </summary>
-public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
+public sealed partial class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
 {
     private readonly AppHost _host;
     private readonly ShellView _shell;
     private readonly StackPanel _detail = new() { Spacing = 8 };
     private WatchtowerReport _report;
     private IReadOnlyDictionary<string, int>? _breaches;
+
+    // Parcours guidé (0.4.2) : file d'attente visible dans la Sentinelle, pas seulement l'éditeur en boucle.
+    private List<RepairStep>? _repairQueue;
+    private int _repairIndex;
+    private int _repairFixed;
+    private string _proposed = "";
 
     public WatchtowerView(AppHost host, ShellView shell, WatchtowerReport report, IReadOnlyDictionary<string, int>? breaches = null)
     {
@@ -38,6 +45,8 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
 
     private void Build()
     {
+        if (_repairQueue != null) { BuildRepair(); return; }
+
         var s = _host.Session!;
         var report = _report;
         var empty = report.Total == 0;
@@ -51,10 +60,18 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
             Ui.H(12, Ui.Icon("", 26, Theme.Ink2), Ui.Heading(T("Sentinelle"), 28)),
             new TextBlock { Text = T("Alertes sur la sécurité de tes éléments. L'analyse est faite sur cet ordinateur."), FontSize = Theme.Body, Foreground = Theme.Ink2, TextWrapping = TextWrapping.Wrap, MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20 });
         var actions = Ui.H(8);
+        // Réparer d'abord (parcours guidé) ; partager le score reste un lien secondaire.
         if (!empty)
-            actions.Children.Add(Ui.Button(T("Partager mon score"), () => _host.CopyPublic(
+        {
+            var urgent = report.Breached.Count + report.Reused.Count + report.Weak.Count;
+            if (urgent > 0)
+                actions.Children.Add(Ui.Button(T("Réparer les alertes"), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
+            var shareScore = new HyperlinkButton { Content = T("Partager mon score"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center };
+            shareScore.Click += (_, _) => _host.CopyPublic(
                 T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).", report.Score, T(report.Verdict), report.Total, report.Alerts),
-                T("Score copié. Il ne contient aucune information sur tes éléments.")), glyph: ""));
+                T("Score copié. Il ne contient aucune information sur tes éléments."));
+            actions.Children.Add(shareScore);
+        }
         if (_host.Settings.BreachCheck)
         {
             var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
@@ -66,11 +83,12 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
                     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
                     var pws = s.Items.Where(i => i.IsActive && i.Field("password").Length > 0).Select(i => i.Field("password")).Distinct().ToList();
                     var found = await new Hibp(http).CheckAsync(pws);
+                    if (_host.Session is not { } now) return;
                     _breaches = found;
                     Rebuild();
                     // Résultat annoncé (0.1.8) : la page se reconstruit sans rien dire sinon.
                     var leaked = found.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
-                    var items = s.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
+                    var items = now.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
                     if (leaked.Count == 0)
                         await Dialogs.InfoAsync(T("Aucune fuite détectée"), T("Aucun de tes {0} mots de passe n'apparaît dans les fuites de données connues.", pws.Count));
                     else

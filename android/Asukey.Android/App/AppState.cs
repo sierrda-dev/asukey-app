@@ -86,7 +86,28 @@ static class App
     /// <summary>Coffre ouvert : synchronisation, rapport de la Sentinelle recalculé à la demande.</summary>
     public static void Open(VaultSession s)
     {
-        Session?.Dispose();
+        // Remplacer une session : attendre la synchro en cours pour ne pas Dispose pendant un Encrypt.
+        var previous = Session;
+        Session = null;
+        report = null;
+        if (previous != null)
+        {
+            Cloud.CancelPending();
+            _ = ReplaceSessionAsync(previous, s);
+            return;
+        }
+        Attach(s);
+    }
+
+    static async Task ReplaceSessionAsync(VaultSession previous, VaultSession next)
+    {
+        await Cloud.DrainAsync().ConfigureAwait(false);
+        previous.Dispose();
+        main.Post(() => Attach(next));
+    }
+
+    static void Attach(VaultSession s)
+    {
         Session = s;
         report = null;
         Biometric.ForgetIfOtherVault(s.SeenKey);
@@ -101,24 +122,36 @@ static class App
         _ = Cloud.SyncNowAsync(quiet: true);
         _ = RefreshPasskeyDirectoryAsync();
         Notifications.CheckExpiry();
+        main.Post(() => Changed?.Invoke());
     }
 
     /// <summary>Signale un changement fait sans passer par Save (filtre, rapport).</summary>
     public static void RaiseChanged() => main.Post(() => Changed?.Invoke());
 
+    /// <summary>
+    /// Verrouille sans bloquer le thread UI : la DEK n'est zéroée qu'après la synchro en cours
+    /// (sinon risque de corruption du fichier .vault).
+    /// </summary>
     public static void Lock()
     {
         if (Session is not { } s) return;
         Session = null;
         report = null;
         Breaches = null;
-        s.Dispose();
+        Cloud.CancelPending();
         Strength.ClearCache();
         SecureClipboard.ClearIfOurs();
         try { var share = Path.Combine(Context.CacheDir!.AbsolutePath, "partage"); if (Directory.Exists(share)) Directory.Delete(share, true); }
         catch (IOException) { }
-        _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées, coffre verrouillé
         main.Post(() => Locked?.Invoke());
+        _ = FinalizeLockAsync(s);
+    }
+
+    static async Task FinalizeLockAsync(VaultSession s)
+    {
+        await Cloud.DrainAsync().ConfigureAwait(false);
+        s.Dispose();
+        _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées, coffre verrouillé
     }
 
     /// <summary>Rapport de la Sentinelle (calculé une fois par modification du coffre).</summary>
@@ -164,6 +197,8 @@ sealed class DroidPrefs
     public bool SwipeHintShown { get; set; }
     /// <summary>Suggestions du remplissage automatique dans la barre du clavier (Android 11+).</summary>
     public bool InlineSuggestions { get; set; } = true;
+    /// <summary>Bandeau « Active le remplissage » masqué volontairement (jusqu'à activation système).</summary>
+    public bool AutofillBannerDismissed { get; set; }
     /// <summary>Applications Android associées à un site, ajoutées quand tu choisis un identifiant pour une app.</summary>
     public Dictionary<string, string> AppSites { get; set; } = [];
     /// <summary>Sites signalés comme trompeurs que tu as marqués « C'est bien le bon site ».</summary>

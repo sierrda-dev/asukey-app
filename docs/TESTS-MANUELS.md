@@ -42,6 +42,7 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Accès d'urgence : création du fichier, ouverture par un autre compte.
 - [ ] Mode voyage : retrait puis réintégration.
 - [ ] Sentinelle : alertes cohérentes, vérification des fuites (si activée).
+- [ ] Sentinelle — Réparer (0.4.2) : avec des mots de passe faibles / réutilisés, « Réparer les alertes » ouvre le parcours ; générer, enregistrer et suivant met à jour l'élément et avance ; Passer / Ignorer / Arrêter se comportent comme attendu ; la file respecte l'ordre compromis → réutilisés → faibles.
 - [ ] Clé de sécurité (0.4.1) : Réglages › Sécurité › Ajouter une clé (YubiKey avec code PIN) ; verrouiller ; « Déverrouiller avec une clé de sécurité » ouvre le coffre ; une autre clé non enregistrée est refusée ; « Retirer » fait disparaître le bouton ; une clé sans code PIN demande d'en créer un.
 - [ ] Alias e-mail (0.4.1) : Réglages › Générateur › SimpleLogin (ou addy.io, Fastmail) + jeton ; « Créer un alias d'essai » ; dans l'éditeur, « Nouvel alias » remplit le nom d'utilisateur ; dans le navigateur, « Créer un alias e-mail » sur un formulaire d'inscription ; jeton faux → message clair.
 - [ ] Abandon de saisie (0.4.1) : modifier un élément puis ✕ ou Échap → « Abandonner tes modifications ? » ; Continuer la saisie garde tout ; sans modification, la fenêtre se ferme directement.

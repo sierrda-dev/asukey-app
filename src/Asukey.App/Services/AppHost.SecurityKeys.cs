@@ -33,6 +33,8 @@ public sealed partial class AppHost
         var user = s.Data.Profile?.Email is { Length: > 0 } mail ? mail : s.Data.Profile?.FullName is { Length: > 0 } n ? n : "asukey";
         var hwnd = _window.Hwnd;
         var (id, prf) = await Task.Run(() => SecurityKeyClient.Register(hwnd, user, salt, existing));
+        // Verrouillage pendant l'attente : ne pas envelopper une clé nulle ni écrire après Dispose.
+        if (!ReferenceEquals(Session, s)) throw new InvalidOperationException("Coffre verrouillé");
         var dek = s.ExportKeyForWrapping();
         try
         {

@@ -1,6 +1,6 @@
-# asukey pour Android 0.4.1
+# asukey pour Android 0.4.2
 
-Première version Android d'asukey, au même niveau que Windows 0.4.1. L'app est écrite en C# avec .NET pour Android
+Version Android d'asukey, alignée sur le cœur 0.4.2. L'app est écrite en C# avec .NET pour Android
 et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
 clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
 XAML ni MAUI.
@@ -46,9 +46,9 @@ XAML ni MAUI.
   Windows : une clé créée sur le téléphone sert sur le PC et inversement. Vérifications : navigateurs reconnus par
   la liste officielle de Google (livrée dans l'app, rafraîchie chaque semaine) ; apps autorisées par le fichier
   `/.well-known/assetlinks.json` du site.
+- **Navigation** : Coffre · Sentinelle · Réglages (générateur en feuille Material, pas en onglet) ; rail ≥ 600 dp.
 - **Apparence** : couleurs d'asukey (bleu #0570EB) ou du fond d'écran (Material You), clair/sombre/système, icône
-  thématique, geste « retour » prédictif, tablettes et pliables (rail de navigation au-delà de 600 dp, liste et fiche
-  côte à côte au-delà de 840 dp). Barre d'outils flottante dans la fiche, glisser pour copier, tirer pour synchroniser,
+  thématique, geste « retour » prédictif, tablettes et pliables (liste et fiche côte à côte au-delà de 840 dp). Barre d'outils flottante dans la fiche, glisser pour copier, tirer pour synchroniser,
   transitions et indicateurs Material 3 Expressive.
 - **Sécurité** : captures d'écran bloquées par défaut, presse-papiers marqué sensible et vidé après le délai des
   réglages, aucune sauvegarde Android du coffre.
@@ -56,7 +56,8 @@ XAML ni MAUI.
 ## Pas encore dans cette version
 
 Gestion des coffres partagés (lecture seule sur Android), Envoi sécurisé, mode voyage, accès d'urgence,
-déverrouillage par clé FIDO2, scan de QR code 2FA, agent SSH, widgets.
+déverrouillage par clé FIDO2, agent SSH, widgets. Le scan 2FA se fait via Photo Picker / collage otpauth://
+(scan caméra live Google Code Scanner prévu ensuite).
 
 ## État des vérifications
 

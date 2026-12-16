@@ -1,70 +1,27 @@
 using Android.Graphics;
 using Android.Views;
 using Android.Widget;
+using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Tools;
+using Asukey.Droid.Security;
 using Google.Android.Material.Button;
 using Google.Android.Material.ProgressIndicator;
 using static Asukey.Droid.L10n;
 
 namespace Asukey.Droid.UI;
 
-/// <summary>Onglet Générateur : mot de passe, puis nom d'utilisateur et alias e-mail.</summary>
-sealed class GeneratorPage
-{
-    public View View { get; }
-
-    public GeneratorPage(BaseActivity a)
-    {
-        var c = a;
-        var gen = new GeneratorView(a);
-
-        var userOut = Ui.Text(c, "", Resource.Attribute.textAppearanceTitleLarge);
-        userOut.Typeface = Typeface.Monospace;
-        userOut.SetTextIsSelectable(true);
-        var modes = new MaterialButtonToggleGroup(c, null, Resource.Attribute.materialButtonToggleGroupStyle) { SingleSelection = true, SelectionRequired = true };
-        foreach (var (id, label) in new[] { (1, T("Mots")), (2, T("Aléatoire")), (3, T("Alias e-mail")) })
-            modes.AddView(new MaterialButton(c, null, Resource.Attribute.materialButtonOutlinedStyle) { Id = id, Text = label }, new LinearLayout.LayoutParams(0, Ui.Wrap, 1));
-        modes.Check(App.Settings.UsernameMode switch { "random" => 2, "alias" => 3, _ => 1 });
-        async Task Make()
-        {
-            var mode = modes.CheckedButtonId switch { 2 => UsernameGenerator.RandomChars, 3 => UsernameGenerator.EmailAlias, _ => UsernameGenerator.Words };
-            if (mode == UsernameGenerator.EmailAlias)
-            {
-                if (await Flows.CreateAliasAsync(c, null) is { } alias) userOut.Text = alias;
-                return;
-            }
-            userOut.Text = UsernameGenerator.Generate(mode);
-        }
-        modes.ButtonChecked += (_, e) =>
-        {
-            if (!e.P2) return;
-            App.Settings.UsernameMode = e.P1 switch { 2 => "random", 3 => "alias", _ => "words" };
-            App.SaveSettings();
-            if (e.P1 != 3) _ = Make(); else userOut.Text = "";
-        };
-        var regen = Ui.IconButton(c, Resource.Drawable.ms_refresh, T("Générer un autre"), () => _ = Make(), ButtonKind.Tonal);
-        var copy = Ui.Button(c, T("Copier"), ButtonKind.Tonal, Resource.Drawable.ms_content_copy, () => Security.SecureClipboard.Copy(userOut, T("Nom d'utilisateur"), userOut.Text ?? "", false));
-        var userCard = Ui.Card(c, Ui.Pad(Ui.V(c, 12, userOut, Ui.H(c, 8, regen, Ui.Fill(c), copy)), 20, 20, 16, 12));
-        if (App.Settings.UsernameMode != "alias") _ = Make();
-
-        var col = Ui.V(c, 16, Ui.Headline(c, T("Générateur")), gen.View, Ui.Space(c, 8), Ui.Title(c, T("Nom d'utilisateur")), userCard, modes);
-        Ui.Pad(col, 16, 16, 16, 32);
-        var scroll = new ScrollView(c);
-        scroll.AddView(col);
-        View = scroll;
-    }
-}
-
 /// <summary>
-/// Sentinelle : score de sécurité, alertes (fuites, faibles, réutilisés, anciens, 2FA et clés d'accès possibles,
-/// sites non chiffrés, échéances, doublons). Chaque ligne ouvre la liste filtrée.
+/// Sentinelle : score, alertes, parcours « Réparer » (compromis → réutilisés → faibles), comme Windows 0.4.2.
 /// </summary>
 sealed class WatchtowerPage
 {
     readonly MainActivity a;
     public View View { get; }
     readonly LinearLayout col;
+    List<RepairStep>? repairQueue;
+    int repairIndex, repairFixed;
+    string proposed = "";
 
     public WatchtowerPage(MainActivity a)
     {
@@ -85,12 +42,12 @@ sealed class WatchtowerPage
 
     public void Refresh()
     {
+        if (repairQueue != null) { BuildRepair(); return; }
         col.RemoveAllViews();
         if (App.Report() is not { } r) return;
         var c = a;
         col.AddView(Ui.Pad(Ui.Headline(c, T("Sentinelle")), 16, 0, 16, 0));
 
-        // Score : anneau Expressive (ondulé) et verdict.
         var ring = new CircularProgressIndicator(c, null, Resource.Attribute.circularProgressIndicatorStyle) { Max = 100, IndicatorSize = Ui.Dp(c, 112), TrackThickness = Ui.Dp(c, 10) };
         ring.WaveAmplitude = Ui.Dp(c, 3);
         ring.SetWavelength(Ui.Dp(c, 22));
@@ -108,7 +65,6 @@ sealed class WatchtowerPage
         var header = Ui.Card(c, Ui.Pad(Ui.H(c, 20, ringBox, verdict), 20, 20, 20, 20));
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
 
-        // Répartition de la robustesse (5 niveaux, comme Windows).
         if (r.Total > 0)
         {
             var bar = Ui.H(c, 2);
@@ -122,6 +78,13 @@ sealed class WatchtowerPage
             }
             var legend = Ui.Small(c, string.Join("  ·  ", Enumerable.Range(0, 5).Where(i => r.StrengthBuckets[i] > 0).Select(i => $"{T(WatchtowerReport.BucketLabels[i])} {r.StrengthBuckets[i]}")));
             col.AddView(Ui.Pad(Ui.V(c, 8, bar, legend), 20, 8, 20, 0));
+        }
+
+        if (App.Session is { } s)
+        {
+            var queue = Watchtower.RepairQueue(r, s.Get, s.CanEdit);
+            if (queue.Count > 0)
+                col.AddView(Ui.Margins(Ui.Button(c, T("Réparer {0} alerte(s)", queue.Count), ButtonKind.Filled, Resource.Drawable.ms_restart_alt, StartRepair), c, 16, 12, 16, 0));
         }
 
         if (App.Settings.BreachCheck)
@@ -156,6 +119,133 @@ sealed class WatchtowerPage
             col.AddView(Ui.SectionTitle(c, T("À regarder")));
             col.AddView(issues);
         }
+    }
+
+    void StartRepair()
+    {
+        if (App.Session is not { } s || App.Report() is not { } r) return;
+        var queue = Watchtower.RepairQueue(r, s.Get, s.CanEdit);
+        if (queue.Count == 0)
+        {
+            Ui.Snack(View, T("Rien à réparer pour le moment."));
+            return;
+        }
+        repairQueue = queue;
+        repairIndex = 0;
+        repairFixed = 0;
+        proposed = "";
+        AdvanceRepair();
+        BuildRepair();
+    }
+
+    void StopRepair(bool notify)
+    {
+        var fixedCount = repairFixed;
+        repairQueue = null;
+        repairIndex = 0;
+        proposed = "";
+        Refresh();
+        if (notify)
+            Ui.Snack(View, fixedCount > 0 ? T("{0} mot(s) de passe réparé(s).", fixedCount) : T("Réparation terminée."));
+    }
+
+    void AdvanceRepair()
+    {
+        if (repairQueue == null || App.Session is not { } s) return;
+        while (repairIndex < repairQueue.Count)
+        {
+            var step = repairQueue[repairIndex];
+            if (s.Get(step.Id) == null) { repairIndex++; continue; }
+            var live = Watchtower.Analyse(s.Items.Where(x => x.IsActive), App.Breaches);
+            if (!Watchtower.StillNeedsRepair(live, step.Id)) { repairIndex++; continue; }
+            Propose(s.Get(step.Id)!);
+            return;
+        }
+    }
+
+    void Propose(VaultItem it)
+    {
+        var host = Watchtower.HostOf(it.Field("url"));
+        var rules = PasswordRules.For(host.Length > 0 ? host : null, null);
+        proposed = rules != null ? PasswordRules.Generate(rules, App.Settings.Generator) : Generator.Generate(App.Settings.Generator);
+    }
+
+    void BuildRepair()
+    {
+        col.RemoveAllViews();
+        if (repairQueue == null || App.Session is not { } s) { StopRepair(false); return; }
+        AdvanceRepair();
+        if (repairIndex >= repairQueue.Count)
+        {
+            var done = Ui.Card(a, Ui.Pad(Ui.V(a, 12,
+                Ui.Title(a, T("Réparation terminée")),
+                Ui.Body(a, repairFixed == 0
+                    ? T("Aucun mot de passe n'a été modifié. Tu peux reprendre quand tu veux.")
+                    : T("{0} mot(s) de passe réparé(s). Score actuel : {1}/100.", repairFixed, App.Report()?.Score ?? 0), muted: true),
+                Ui.Button(a, T("Retour à la Sentinelle"), ButtonKind.Filled, click: () => StopRepair(false))), 20, 20, 20, 20));
+            col.AddView(Ui.Margins(done, a, 16, 16, 16, 0));
+            return;
+        }
+
+        var step = repairQueue[repairIndex];
+        var it = s.Get(step.Id);
+        if (it == null) { AdvanceRepair(); BuildRepair(); return; }
+        var c = a;
+        col.AddView(Ui.Pad(Ui.H(c, 8,
+            Ui.Button(c, T("Arrêter"), ButtonKind.Text, click: () => StopRepair(true)),
+            Ui.Fill(c),
+            Ui.Small(c, T("{0} sur {1}", repairIndex + 1, repairQueue.Count))), 16, 0, 16, 0));
+
+        var (kindTitle, kindDesc, tint) = step.Kind switch
+        {
+            "breached" => (T("Mot de passe compromis"), T("Apparu dans une fuite. Change-le en priorité, puis mets à jour le site."), Ui.Error(c)),
+            "reused" => (T("Mot de passe réutilisé"), T("Le même mot de passe sert ailleurs. Remplace-le par un mot de passe unique."), Ui.Error(c)),
+            _ => (T("Mot de passe faible"), T("Facile à deviner. Remplace-le par un mot de passe robuste."), Ui.Warn(c)),
+        };
+
+        var preview = Ui.Text(c, proposed, Resource.Attribute.textAppearanceTitleMedium);
+        preview.Typeface = Typeface.Monospace;
+        preview.SetTextIsSelectable(true);
+        var st = Strength.Evaluate(proposed);
+        var strength = Ui.Small(c, $"{T(st.Label)} · {st.Bits} bits");
+
+        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 12,
+            Ui.Text(c, kindTitle, Resource.Attribute.textAppearanceTitleSmallEmphasized, tint),
+            Ui.Small(c, kindDesc),
+            Ui.Row(c, it.Title, Search.Subtitle(it), leading: Ui.Avatar(c, it, 40)),
+            Ui.Label(c, T("Nouveau mot de passe")),
+            preview, strength,
+            Ui.H(c, 8,
+                Ui.Button(c, T("Nouveau"), ButtonKind.Tonal, Resource.Drawable.ms_refresh, () => { Propose(it); BuildRepair(); }),
+                Ui.Button(c, T("Copier"), ButtonKind.Tonal, Resource.Drawable.ms_content_copy, () => SecureClipboard.Copy(View, T("Mot de passe"), proposed))),
+            Ui.Button(c, T("Enregistrer et suivant"), ButtonKind.Filled, Resource.Drawable.ms_check, () => SaveAndNext(it)),
+            Ui.H(c, 16,
+                Ui.Button(c, T("Passer"), ButtonKind.Text, click: () => { repairIndex++; AdvanceRepair(); BuildRepair(); }),
+                Ui.Button(c, T("Ignorer"), ButtonKind.Text, click: () => Ignore(it, step.Kind)))), 20, 20, 20, 20));
+        col.AddView(Ui.Margins(card, c, 16, 8, 16, 0));
+    }
+
+    void SaveAndNext(VaultItem it)
+    {
+        if (App.Session is not { } s || proposed.Length == 0) return;
+        var clone = it.Clone();
+        clone.Fields["password"] = proposed;
+        s.Upsert(clone);
+        repairFixed++;
+        repairIndex++;
+        App.InvalidateReport();
+        AdvanceRepair();
+        BuildRepair();
+    }
+
+    void Ignore(VaultItem it, string kind)
+    {
+        if (App.Session is not { } s) return;
+        s.SetAlertIgnored(it.Id, kind, true);
+        App.InvalidateReport();
+        repairIndex++;
+        AdvanceRepair();
+        BuildRepair();
     }
 
     async Task CheckBreachesAsync()

@@ -180,20 +180,21 @@ static class AutofillMatch
         if (form.Origin is { } origin) found = items.Where(i => BridgeServer.Matches(i, origin));
         else
         {
-            // App native : site appris lors d'un choix précédent, sinon nom du site présent dans le nom du paquet
-            // (« com.paypal.android.p2pmobile » ↔ paypal.com). Jamais pour un paquet de moins de 4 lettres.
+            // App native : uniquement l'association apprise (choix explicite « Rechercher dans asukey »).
+            // Plus d'heuristique sur le nom du paquet (com.paypal… ↔ paypal.com) : trop facile à imiter.
             var learnt = App.Prefs.AppSites.TryGetValue(form.Package, out var host) ? host : null;
             string? learntItem = null;
             if (learnt != null && learnt.StartsWith("item:", StringComparison.Ordinal)) { learntItem = learnt[5..]; learnt = null; }
-            var parts = form.Package.ToLowerInvariant().Split('.', StringSplitOptions.RemoveEmptyEntries);
-            found = items.Where(i => i.Id == learntItem || AutofillRules.Urls(i).Any(u =>
+            found = items.Where(i =>
             {
-                var h = Watchtower.HostOf(u.Url);
-                if (h.Length == 0 || u.Mode == AutofillRules.Never) return false;
-                if (learnt != null && AutofillRules.HostMatches(h, learnt, null)) return true;
-                var label = AutofillRules.SiteOf(h).Split('.')[0];
-                return label.Length >= 4 && parts.Skip(1).Contains(label, StringComparer.Ordinal);
-            }));
+                if (i.Id == learntItem) return true;
+                if (learnt == null) return false;
+                return AutofillRules.Urls(i).Any(u =>
+                {
+                    var h = Watchtower.HostOf(u.Url);
+                    return h.Length > 0 && u.Mode != AutofillRules.Never && AutofillRules.HostMatches(h, learnt, null);
+                });
+            });
         }
         return [.. found.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(20)];
     }

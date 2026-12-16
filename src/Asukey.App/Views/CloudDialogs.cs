@@ -229,7 +229,7 @@ internal static class CloudDialogs
                 }
                 host.Cloud.SetLink(link);
                 var msg = await host.Cloud.SyncNowAsync();
-                if (msg != null) { error.Text = msg; return; }
+                if (msg != null) { error.Text = msg; host.Cloud.SetLink(null); return; }
                 d.Hide();
                 host.Notify(T("Ton coffre est maintenant synchronisé avec {0} ({1})", CloudApps.Name(provider), link.FolderPath));
             }

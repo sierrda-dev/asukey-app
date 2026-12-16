@@ -204,6 +204,10 @@ public sealed class WebDavStore(HttpClient http, CloudToken token) : CloudStoreB
             var href = resp.Element(Dav + "href")?.Value.Trim();
             if (string.IsNullOrEmpty(href)) continue;
             var url = new Uri(requestUrl, href);
+            // Même origine uniquement : un href hors schéma/hôte/port ferait suivre l'auth Basic ailleurs (SSRF).
+            if (!string.Equals(url.Scheme, requestUrl.Scheme, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(url.Host, requestUrl.Host, StringComparison.OrdinalIgnoreCase)
+                || url.Port != requestUrl.Port) continue;
             var prop = resp.Elements(Dav + "propstat")
                 .Where(ps => ps.Element(Dav + "status")?.Value.Contains(" 200", StringComparison.Ordinal) != false)
                 .Select(ps => ps.Element(Dav + "prop")).FirstOrDefault(p => p != null);

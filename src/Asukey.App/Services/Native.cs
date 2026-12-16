@@ -44,11 +44,19 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WTSRegisterSessionNotification(nint hwnd, uint flags);
 
+    [LibraryImport("wtsapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WTSUnRegisterSessionNotification(nint hwnd);
+
     public delegate nint SubclassProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint refData);
 
     [DllImport("comctl32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool SetWindowSubclass(nint hwnd, SubclassProc proc, nuint id, nuint refData);
+
+    [DllImport("comctl32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool RemoveWindowSubclass(nint hwnd, SubclassProc proc, nuint id);
 
     [DllImport("comctl32.dll")]
     public static extern nint DefSubclassProc(nint hwnd, uint msg, nint wParam, nint lParam);

@@ -60,10 +60,12 @@ public sealed partial class ShellView : Grid
     private string _sort = "updated";    // updated (groupes par mois) | title | created
     private string? _selected;
     private WatchtowerReport? _report;
-    private DispatcherTimerSlim? _otpTimer;
+    private readonly List<DispatcherTimerSlim> _otpTimers = [];
     private readonly List<(string Filter, string? Selected)> _history = [];
     private int _historyIndex = -1;
     private bool _navigating;
+    /// <summary>« Plus tard » sur le bandeau d'association navigateur : masqué jusqu'au prochain déverrouillage.</summary>
+    private bool _browserHintDismissed;
 
     private VaultSession S => _host.Session!;
     private string Query => Search.Text.Trim();
@@ -268,7 +270,7 @@ public sealed partial class ShellView : Grid
         AutomationProperties.SetName(_repeater, T("Éléments"));
         Grid.SetColumn(_main, 1); Grid.SetRow(_main, 1); Children.Add(_main);
 
-        _window.SetDragRegion(drag, appMenu, hidePane, paneMenu, showPane, _back, _forward, Search, help, newItem);
+        _window.SetDragRegion(drag, appMenu, hidePane, paneMenu, showPane, _back, _forward, Search, helpArea, help, _presentingPill, newItem);
         InitSidebarPane();
         InitNarrow(); // fenêtre étroite (0.4.1)
 
@@ -296,7 +298,7 @@ public sealed partial class ShellView : Grid
         _host.DataChanged += OnDataChanged;
         _host.PresentingChanged += OnPresentingChanged;
         KeyboardAccelerators.Add(Accel(VirtualKey.P, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _host.SetPresenting(!_host.Presenting)));
-        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; _host.PresentingChanged -= OnPresentingChanged; _otpTimer?.Stop(); _searchTimer?.Stop(); _reportGeneration++; };
+        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; _host.PresentingChanged -= OnPresentingChanged; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
         Loaded += async (_, _) =>
         {
             _window.RefreshRegions();
@@ -407,9 +409,15 @@ public sealed partial class ShellView : Grid
         _multi.Clear();
         _selected = id;
         HighlightSelection();
-        _otpTimer?.Stop();
-        _detail.Content = new ItemDetail(_host, it, this, t => _otpTimer = t);
+        StopOtpTimers();
+        _detail.Content = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
         Record(record);
+    }
+
+    private void StopOtpTimers()
+    {
+        foreach (var t in _otpTimers) t.Stop();
+        _otpTimers.Clear();
     }
 
     public async Task<EditorResult> NewItemAsync(string category, string? vaultId = null, Asukey.Core.Tools.CatalogEntry? service = null, bool canGoBack = false)

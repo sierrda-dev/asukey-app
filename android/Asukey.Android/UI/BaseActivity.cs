@@ -22,7 +22,7 @@ public abstract class BaseActivity : AppCompatActivity
     {
         EdgeToEdge.Enable(this);
         base.OnCreate(savedInstanceState);
-        if (!App.Prefs.AllowScreenshots) Window!.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
+        ApplyScreenshotPolicy();
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Q) Window!.NavigationBarContrastEnforced = false;
         if (SharedAxis) SetUpSharedAxis();
         if (RequiresUnlock && !App.IsUnlocked) { GoToUnlock(); return; }
@@ -66,6 +66,20 @@ public abstract class BaseActivity : AppCompatActivity
         if (slides && !OperatingSystem.IsAndroidVersionAtLeast(34))
             OverridePendingTransition(Resource.Animation.m3_close_enter, Resource.Animation.m3_close_exit);
 #pragma warning restore CA1422
+    }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        ApplyScreenshotPolicy();
+    }
+
+    /// <summary>Applique FLAG_SECURE selon les préférences (toutes les activités, pas seulement Réglages).</summary>
+    public void ApplyScreenshotPolicy()
+    {
+        if (Window == null) return;
+        if (App.Prefs.AllowScreenshots) Window.ClearFlags(WindowManagerFlags.Secure);
+        else Window.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
     }
 
     void OnLocked() { if (RequiresUnlock) GoToUnlock(); }

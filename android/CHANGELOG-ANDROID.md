@@ -1,6 +1,11 @@
 # Journal des versions Android
 
-## Prochaine version
+## 0.4.2
+
+Correctifs d'intégrité et de surface (synchro vs verrouillage, save autofill sans secret dans les Intent,
+passkeys `clientDataHash`, match apps natives, Asset Links, oubli du coffre, `MainActivity` non exportée).
+UX mobile : navigation Coffre · Sentinelle · Réglages (générateur en feuille), bandeau Remplissage,
+parcours « Réparer » Sentinelle, NewItem hiérarchisé, QR 2FA via Photo Picker / collage.
 
 Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 

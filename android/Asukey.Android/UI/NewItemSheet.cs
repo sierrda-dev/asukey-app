@@ -10,13 +10,13 @@ using static Asukey.Droid.L10n;
 namespace Asukey.Droid.UI;
 
 /// <summary>
-/// « Nouvel élément » : recherche d'un service connu (titre, site, 2FA et clés d'accès préremplis, comme sur Windows),
-/// puis les catégories en tuiles.
+/// « Nouvel élément » : recherche catalogue, puis catégories principales ; le reste derrière « Autres catégories »
+/// (SSH, environnement, clés d'API… hors du parcours quotidien).
 /// </summary>
 static class NewItemSheet
 {
-    static readonly string[] Main = [Categories.Login, Categories.Password, Categories.Card, Categories.Note, Categories.Identity, Categories.Wifi];
-    static readonly string[] More = [Categories.Bank, Categories.ApiKey, Categories.SshKey, Categories.Document, Categories.Environment];
+    static readonly string[] Main = [Categories.Login, Categories.Card, Categories.Note, Categories.Identity, Categories.Wifi, Categories.Bank];
+    static readonly string[] More = [Categories.Password, Categories.Document, Categories.ApiKey, Categories.SshKey, Categories.Environment];
 
     public static void Show(BaseActivity a)
     {
@@ -52,28 +52,46 @@ static class NewItemSheet
                 suggestions.Add(Ui.Row(a, T("Identifiant pour {0}", q), null, Resource.Drawable.ms_language, null, () => Open(Categories.Login, ServiceCatalog.TitleFor(q), q)));
         };
 
-        var grid = new GridLayout(a) { ColumnCount = 3 };
-        foreach (var cat in Main.Concat(More))
+        GridLayout GridFor(IEnumerable<string> cats)
         {
-            var k = cat;
-            var color = Ui.CategoryColor(cat);
-            var icon = Ui.Icon(a, Ui.CategoryIcon(cat), 28, Ui.Dark(a) ? Ui.Lighten(color) : color);
-            var label = Ui.Small(a, Ui.CategoryLabel(cat), muted: false);
-            label.Gravity = GravityFlags.CenterHorizontal;
-            label.SetMaxLines(2);
-            var tile = Ui.V(a, 8, icon, label);
-            tile.SetGravity(GravityFlags.Center);
-            Ui.Pad(tile, 8, 16, 8, 12);
-            var card = new MaterialCardView(a, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Ui.Dp(a, 20), Clickable = true, Focusable = true };
-            card.SetCardBackgroundColor(Ui.C(Ui.ContainerHigh(a)));
-            card.AddView(tile);
-            card.Click += (_, _) => Open(k);
-            var lp = new GridLayout.LayoutParams(GridLayout.InvokeSpec(GridLayout.Undefined, 1f), GridLayout.InvokeSpec(GridLayout.Undefined, 1f)) { Width = 0 };
-            lp.SetMargins(Ui.Dp(a, 4), Ui.Dp(a, 4), Ui.Dp(a, 4), Ui.Dp(a, 4));
-            grid.AddView(card, lp);
+            var grid = new GridLayout(a) { ColumnCount = 3 };
+            foreach (var cat in cats)
+            {
+                var k = cat;
+                var color = Ui.CategoryColor(cat);
+                var icon = Ui.Icon(a, Ui.CategoryIcon(cat), 28, Ui.Dark(a) ? Ui.Lighten(color) : color);
+                var label = Ui.Small(a, Ui.CategoryLabel(cat), muted: false);
+                label.Gravity = GravityFlags.CenterHorizontal;
+                label.SetMaxLines(2);
+                var tile = Ui.V(a, 8, icon, label);
+                tile.SetGravity(GravityFlags.Center);
+                Ui.Pad(tile, 8, 16, 8, 12);
+                var card = new MaterialCardView(a, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Ui.Dp(a, 20), Clickable = true, Focusable = true };
+                card.SetCardBackgroundColor(Ui.C(Ui.ContainerHigh(a)));
+                card.AddView(tile);
+                card.Click += (_, _) => Open(k);
+                var lp = new GridLayout.LayoutParams(GridLayout.InvokeSpec(GridLayout.Undefined, 1f), GridLayout.InvokeSpec(GridLayout.Undefined, 1f)) { Width = 0 };
+                lp.SetMargins(Ui.Dp(a, 4), Ui.Dp(a, 4), Ui.Dp(a, 4), Ui.Dp(a, 4));
+                grid.AddView(card, lp);
+            }
+            return grid;
         }
 
-        var content = Ui.V(a, 12, Ui.Headline(a, T("Nouvel élément")), field, suggestions, Ui.Label(a, T("Ou choisis une catégorie")), grid);
+        var moreBox = Ui.V(a, 8);
+        moreBox.Visibility = ViewStates.Gone;
+        moreBox.AddView(GridFor(More));
+        var moreBtn = Ui.Button(a, T("Autres catégories"), ButtonKind.Text, Resource.Drawable.ms_keyboard_arrow_down, () =>
+        {
+            var open = moreBox.Visibility != ViewStates.Visible;
+            moreBox.Visibility = open ? ViewStates.Visible : ViewStates.Gone;
+        });
+
+        var content = Ui.V(a, 12,
+            Ui.Headline(a, T("Nouvel élément")),
+            field, suggestions,
+            Ui.Label(a, T("Catégories")),
+            GridFor(Main),
+            moreBtn, moreBox);
         Ui.Pad(content, 20, 8, 20, 24);
         var scroll = new ScrollView(a);
         scroll.AddView(content);

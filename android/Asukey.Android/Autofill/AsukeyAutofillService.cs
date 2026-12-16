@@ -41,7 +41,7 @@ public sealed class AsukeyAutofillService : AutofillService
         if (contexts is not { Count: > 0 }) { callback.OnSuccess(); return; }
         var form = ParsedForm.Parse(contexts[^1].Structure);
         if (form.Password.Length == 0 || form.Package == PackageName) { callback.OnSuccess(); return; }
-        // La fenêtre « Enregistrer dans asukey » s'ouvre par-dessus l'app (déverrouillage d'abord si besoin).
+        // Jeton opaque : le mot de passe reste en mémoire process, pas dans les extras du PendingIntent.
         var i = AutofillActivity.SaveIntent(this, form);
         var pi = PendingIntent.GetActivity(this, NextCode(), i, PendingIntentFlags.CancelCurrent | PendingIntentFlags.Immutable)!;
         if (OperatingSystem.IsAndroidVersionAtLeast(28)) callback.OnSuccess(pi.IntentSender!);

@@ -48,7 +48,7 @@ public sealed class ItemDetail : Grid
             Content = Ui.H(8, Ui.Avatar(ownerName, ownerPhoto, 20), Ui.Text(ownerName, Theme.Body, wrap: false), sep, Ui.VaultTile(vault, 20), Ui.Text(vault?.Name ?? "", Theme.Body, wrap: false), Ui.Icon("\uE70D", 10, Theme.Ink2)),
             MinHeight = 32, Padding = new Thickness(8, 4, 10, 4), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,
         };
-        // Sans fond au repos (0.3.1) : seul le survol marque l'étiquette, comme « Partager » à droite.
+        // Sans fond au repos (0.3.1) : seul le survol marque l'étiquette, comme « Envoi sécurisé » à droite.
         Ui.Paint(place, Theme.Transparent, Theme.Hover, Theme.Ink);
         AutomationProperties.SetName(place, T("Emplacement : {0}, coffre {1}", ownerName, vault?.Name ?? ""));
         ToolTipService.SetToolTip(place, T("Emplacement"));
@@ -60,8 +60,9 @@ public sealed class ItemDetail : Grid
         var actions = Ui.H(4);
         if (it.DeletedAt == null)
         {
-            if (S.Policy.AllowSecureSend) actions.Children.Add(Ui.Subtle(T("Partager"), () => _ = SendAsync(), "\uE72D"));
-            if (canEdit) actions.Children.Add(Ui.Subtle(T("Modifier"), () => _ = _shell.EditAsync(it), "\uE70F")); // discret comme « Partager » (0.3.1)
+            // « Envoi sécurisé » (pas « Partager ») : évite la confusion avec le partage de coffre (sidebar Partage).
+            if (S.Policy.AllowSecureSend) actions.Children.Add(Ui.Subtle(T("Envoi sécurisé"), () => _ = SendAsync(), "\uE72D"));
+            if (canEdit) actions.Children.Add(Ui.Subtle(T("Modifier"), () => _ = _shell.EditAsync(it), "\uE70F")); // discret comme « Envoi sécurisé » (0.3.1)
             actions.Children.Add(MoreButton(canEdit));
         }
         else if (canEdit)
@@ -69,8 +70,9 @@ public sealed class ItemDetail : Grid
             actions.Children.Add(Ui.Button(T("Restaurer"), () => { S.Restore(it.Id); _shell.AfterRemoval(); }, accent: true, glyph: ""));
             actions.Children.Add(Ui.Button(T("Supprimer définitivement"), async () =>
             {
-                if (await Dialogs.ConfirmAsync(null, T("Supprimer définitivement ?"), T("« {0} » et ses pièces jointes seront supprimés définitivement.", it.Title), T("Supprimer"), destructive: true))
-                { S.Purge(it.Id); _shell.AfterRemoval(); }
+                if (!await Dialogs.ConfirmAsync(null, T("Supprimer définitivement ?"), T("« {0} » et ses pièces jointes seront supprimés définitivement.", it.Title), T("Supprimer"), destructive: true)) return;
+                if (_host.Session is not { } s) return;
+                s.Purge(it.Id); _shell.AfterRemoval();
             }, glyph: "", danger: true));
         }
         actions.VerticalAlignment = VerticalAlignment.Center;
@@ -156,7 +158,8 @@ public sealed class ItemDetail : Grid
                     menu.Items.Add(MenuItem(T("Supprimer la clé d'accès"), async () =>
                     {
                         if (!await Dialogs.ConfirmAsync(null, T("Supprimer la clé d'accès ?"), T("Tu ne pourras plus te connecter à {0} avec cette clé. Retire-la aussi dans les réglages du site.", pk.RpId), T("Supprimer"), true)) return;
-                        var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); S.Upsert(c);
+                        if (_host.Session is not { } s) return;
+                        var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); s.Upsert(c);
                     }));
                 });
                 fields.Children.Insert(at++, row);
@@ -192,13 +195,23 @@ public sealed class ItemDetail : Grid
                     var ext = Path.GetExtension(a.Name);
                     var dest = await Ui.PickSaveAsync(Path.GetFileNameWithoutExtension(a.Name), ext.Length > 0 ? ext.TrimStart('.').ToUpperInvariant() : T("Fichier"), ext.Length > 0 ? ext : ".bin");
                     if (dest == null) return;
-                    await File.WriteAllBytesAsync(dest, S.ReadAttachment(it.Id, a.Id));
-                    S.LogAccess("attachment_export", it, a.Name);
-                    _host.Notify(T("Pièce jointe enregistrée en clair : {0}", dest));
+                    if (_host.Session is not { } s) return;
+                    byte[] data;
+                    try { data = s.ReadAttachment(it.Id, a.Id); }
+                    catch (Exception ex) when (ex is IOException or VaultException) { await Dialogs.ErrorAsync(ex.Message); return; }
+                    try
+                    {
+                        await File.WriteAllBytesAsync(dest, data);
+                        s.LogAccess("attachment_export", it, a.Name);
+                        _host.Notify(T("Pièce jointe enregistrée en clair : {0}", dest));
+                    }
+                    finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(data); }
                 }));
                 if (canEdit) acts.Children.Add(Ui.IconButton("", T("Retirer la pièce jointe"), async () =>
                 {
-                    if (await Dialogs.ConfirmAsync(null, T("Retirer la pièce jointe ?"), a.Name, T("Retirer"), true)) S.RemoveAttachment(it.Id, a.Id);
+                    if (!await Dialogs.ConfirmAsync(null, T("Retirer la pièce jointe ?"), a.Name, T("Retirer"), true)) return;
+                    if (_host.Session is not { } s) return;
+                    s.RemoveAttachment(it.Id, a.Id);
                 }));
                 AddRight(row, acts);
                 box.Children.Add(row);
@@ -334,8 +347,11 @@ public sealed class ItemDetail : Grid
         var known = ServiceCatalog.ForUrl(url);
         var listed = PasskeyDirectory.ForUrl(url);
         if (known?.Passkey != true && listed == null) return (false, null);
-        var target = listed?.Documentation ?? listed?.Url ?? (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null);
-        return (true, target != null && Uri.TryCreate(target, UriKind.Absolute, out var go) ? go : null);
+        var target = listed?.Documentation ?? listed?.Url ?? url;
+        if (target.Length == 0) return (true, null);
+        // Catalogue / saisie sans schéma : compléter pour que le lien « Créer une clé » fonctionne.
+        if (!target.Contains("://", StringComparison.Ordinal)) target = "https://" + target;
+        return (true, Uri.TryCreate(target, UriKind.Absolute, out var go) ? go : null);
     }
 
     /// <summary>
@@ -645,7 +661,7 @@ public sealed class ItemDetail : Grid
                 _host.NotifyUndo(T("« {0} » est dans la corbeille.", _it.Title), () => { _host.Session?.Restore(id); _shell.OpenItem(id); });
             });
         }
-        // Discret comme « Partager » et « Modifier » (0.3.1) : sans fond ni contour, survol seulement.
+        // Discret comme « Envoi sécurisé » et « Modifier » (0.3.1) : sans fond ni contour, survol seulement.
         var b = new Button
         {
             Content = Ui.Icon("", 15), Flyout = menu, MinHeight = 32, MinWidth = 36, Padding = new Thickness(10, 0, 10, 0),
@@ -725,11 +741,12 @@ public sealed class ItemDetail : Grid
         if (await Dialogs.ShowAsync(d2) != ContentDialogResult.Primary) return;
         var file = await Ui.PickSaveAsync(T("Envoi sécurisé - {0}", _it.Title), "HTML", ".html");
         if (file == null) return;
+        if (_host.Session is not { } session) return;
         var validity = days.SelectedIndex switch { 0 => TimeSpan.FromHours(1), 1 => TimeSpan.FromDays(1), 3 => TimeSpan.FromDays(30), _ => TimeSpan.FromDays(7) };
         var names = recipients.Text.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
-        var pkg = SecureSend.Create(_it.Title, boxes.Where(x => x.Box.IsChecked == true).Select(x => x.Field).ToList(), notes.IsChecked == true ? _it.Notes : "", validity, S.Data.Profile?.FullName ?? "", names);
+        var pkg = SecureSend.Create(_it.Title, boxes.Where(x => x.Box.IsChecked == true).Select(x => x.Field).ToList(), notes.IsChecked == true ? _it.Notes : "", validity, session.Data.Profile?.FullName ?? "", names);
         await File.WriteAllTextAsync(file, pkg.Html);
-        S.RecordSend(_it, pkg.Codes.Keys.ToList(), pkg.Expires, file);
+        session.RecordSend(_it, pkg.Codes.Keys.ToList(), pkg.Expires, file);
         var codes = Ui.V(10);
         foreach (var (who, c) in pkg.Codes)
         {
