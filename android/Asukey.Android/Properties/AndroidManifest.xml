@@ -5,6 +5,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <!-- Le reste (activités, services du remplissage automatique et des clés d'accès) est généré depuis les attributs C#. -->
   <application android:enableOnBackInvokedCallback="true" android:localeConfig="@xml/locales_config">
+    <!-- Tablettes et pliables : liste et fiche côte à côte (règles dans Resources/xml/split_rules.xml). -->
+    <property android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED" android:value="true" />
     <!-- Pièces jointes ouvertes ou partagées depuis une copie temporaire du cache privé. -->
     <provider android:name="androidx.core.content.FileProvider" android:authorities="dev.sierrda.asukey.fichiers"
         android:exported="false" android:grantUriPermissions="true">

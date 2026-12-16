@@ -14,7 +14,9 @@ namespace Asukey.Droid.UI;
 public abstract class BaseActivity : AppCompatActivity
 {
     protected virtual bool RequiresUnlock => true;
-    bool watching;
+    /// <summary>Écran secondaire (fiche, éditeur) : il arrive et repart sur l'axe partagé horizontal de Material 3.</summary>
+    protected virtual bool SharedAxis => false;
+    bool watching, slides;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -22,6 +24,7 @@ public abstract class BaseActivity : AppCompatActivity
         base.OnCreate(savedInstanceState);
         if (!App.Prefs.AllowScreenshots) Window!.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
         if (Build.VERSION.SdkInt >= BuildVersionCodes.Q) Window!.NavigationBarContrastEnforced = false;
+        if (SharedAxis) SetUpSharedAxis();
         if (RequiresUnlock && !App.IsUnlocked) { GoToUnlock(); return; }
         App.Locked += OnLocked;
         watching = true;
@@ -37,6 +40,32 @@ public abstract class BaseActivity : AppCompatActivity
     {
         base.OnStart();
         if (RequiresUnlock && !App.IsUnlocked) GoToUnlock();
+    }
+
+    /// <summary>
+    /// Transitions « axe partagé » (Material 3) : l'écran glisse de 8 % en apparaissant, l'ancien part dans l'autre
+    /// sens. Pas quand l'écran est posé à côté de la liste (grand écran) : Activity Embedding anime alors le volet.
+    /// </summary>
+    void SetUpSharedAxis()
+    {
+        try { if (AndroidX.Window.Embedding.ActivityEmbeddingController.GetInstance(this).IsActivityEmbedded(this)) return; }
+        catch (Java.Lang.Exception) { }
+        slides = true;
+        if (OperatingSystem.IsAndroidVersionAtLeast(34))
+        {
+            OverrideActivityTransition(OverrideTransition.Open, Resource.Animation.m3_open_enter, Resource.Animation.m3_open_exit);
+            OverrideActivityTransition(OverrideTransition.Close, Resource.Animation.m3_close_enter, Resource.Animation.m3_close_exit);
+        }
+#pragma warning disable CA1422 // Android 11 à 13 : seule API disponible.
+        else OverridePendingTransition(Resource.Animation.m3_open_enter, Resource.Animation.m3_open_exit);
+    }
+
+    public override void Finish()
+    {
+        base.Finish();
+        if (slides && !OperatingSystem.IsAndroidVersionAtLeast(34))
+            OverridePendingTransition(Resource.Animation.m3_close_enter, Resource.Animation.m3_close_exit);
+#pragma warning restore CA1422
     }
 
     void OnLocked() { if (RequiresUnlock) GoToUnlock(); }

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Écran de démarrage (Android 12+) : la tête de la serrure apparaît avec un rebond, puis le corps se pose dessous.
+     Même dessin que ic_launcher_foreground.xml. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable">
+    <vector android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+      <group android:scaleX="1.15" android:scaleY="1.15" android:translateX="17.2" android:translateY="16.9">
+        <group android:name="body" android:translateY="10">
+          <path android:name="bodyPath" android:fillAlpha="0" android:pathData="M25,33h14l4.6,19.6a2.4,2.4 0,0 1,-2.4 2.9H22.8a2.4,2.4 0,0 1,-2.4 -2.9z">
+            <aapt:attr name="android:fillColor">
+              <gradient android:type="linear" android:startX="32" android:startY="33" android:endX="32" android:endY="55.5">
+                <item android:offset="0" android:color="#FF8A6BFF" /><item android:offset="1" android:color="#FF5B3BEF" />
+              </gradient>
+            </aapt:attr>
+          </path>
+        </group>
+        <group android:name="head" android:pivotX="32" android:pivotY="24" android:scaleX="0.3" android:scaleY="0.3">
+          <path android:pathData="M32,9a15,15 0,1 1,0 30a15,15 0,1 1,0 -30z">
+            <aapt:attr name="android:fillColor">
+              <gradient android:type="linear" android:startX="17" android:startY="9" android:endX="47" android:endY="39">
+                <item android:offset="0" android:color="#FF2A8BFF" /><item android:offset="1" android:color="#FF6A45F5" />
+              </gradient>
+            </aapt:attr>
+          </path>
+        </group>
+      </group>
+    </vector>
+  </aapt:attr>
+  <target android:name="head">
+    <aapt:attr name="android:animation">
+      <set>
+        <objectAnimator android:propertyName="scaleX" android:valueFrom="0.3" android:valueTo="1" android:duration="450" android:interpolator="@android:interpolator/overshoot" />
+        <objectAnimator android:propertyName="scaleY" android:valueFrom="0.3" android:valueTo="1" android:duration="450" android:interpolator="@android:interpolator/overshoot" />
+      </set>
+    </aapt:attr>
+  </target>
+  <target android:name="body">
+    <aapt:attr name="android:animation">
+      <objectAnimator android:propertyName="translateY" android:valueFrom="10" android:valueTo="0" android:startOffset="180" android:duration="420" android:interpolator="@interpolator/m3_emphasized_decelerate" />
+    </aapt:attr>
+  </target>
+  <target android:name="bodyPath">
+    <aapt:attr name="android:animation">
+      <objectAnimator android:propertyName="fillAlpha" android:valueFrom="0" android:valueTo="1" android:startOffset="180" android:duration="200" />
+    </aapt:attr>
+  </target>
+</animated-vector>

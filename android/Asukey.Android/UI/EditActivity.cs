@@ -22,9 +22,10 @@ namespace Asukey.Droid.UI;
 /// Création et modification d'un élément : champs de la catégorie, générateur (règles du site), alias e-mail,
 /// champs personnalisés, tags, coffre. Confirmation avant d'abandonner une saisie, comme sur Windows (0.4.1).
 /// </summary>
-[Activity(Label = "", Theme = "@style/Theme.Asukey", WindowSoftInputMode = SoftInput.AdjustResize)]
+[Activity(Name = "dev.sierrda.asukey.EditActivity", Label = "", Theme = "@style/Theme.Asukey", WindowSoftInputMode = SoftInput.AdjustResize)]
 public sealed class EditActivity : BaseActivity
 {
+    protected override bool SharedAxis => true;
     VaultItem item = null!;
     bool isNew;
     string snapshot = "";

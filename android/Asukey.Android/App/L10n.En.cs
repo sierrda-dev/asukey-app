@@ -345,5 +345,10 @@ static partial class L10n
         ["Saisis le code de récupération imprimé dans ton kit d'urgence. Tu choisiras ensuite un nouveau mot de passe maître."] = "Enter the recovery code printed in your emergency kit. You'll then choose a new master password.",
         ["Code refusé"] = "Code refused",
         ["Ce code ne correspond pas à ce coffre."] = "This code doesn't match this vault.",
+        // Interface Material 3 Expressive (déc. 2026).
+        ["Copier : {0}"] = "Copy: {0}",
+        ["Synchronisation…"] = "Syncing…",
+        ["Choisis un élément dans la liste pour l'afficher ici."] = "Choose an item from the list to show it here.",
+        ["Astuce : glisse une ligne vers la droite pour copier le mot de passe, vers la gauche pour l'identifiant."] = "Tip: swipe a row right to copy the password, left to copy the username.",
     };
 }

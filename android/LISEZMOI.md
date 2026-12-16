@@ -47,7 +47,9 @@ XAML ni MAUI.
   la liste officielle de Google (livrée dans l'app, rafraîchie chaque semaine) ; apps autorisées par le fichier
   `/.well-known/assetlinks.json` du site.
 - **Apparence** : couleurs d'asukey (bleu #0570EB) ou du fond d'écran (Material You), clair/sombre/système, icône
-  thématique, geste « retour » prédictif, tablettes et pliables (rail de navigation au-delà de 600 dp).
+  thématique, geste « retour » prédictif, tablettes et pliables (rail de navigation au-delà de 600 dp, liste et fiche
+  côte à côte au-delà de 840 dp). Barre d'outils flottante dans la fiche, glisser pour copier, tirer pour synchroniser,
+  transitions et indicateurs Material 3 Expressive.
 - **Sécurité** : captures d'écran bloquées par défaut, presse-papiers marqué sensible et vidé après le délai des
   réglages, aucune sauvegarde Android du coffre.
 

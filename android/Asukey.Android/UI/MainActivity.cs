@@ -106,6 +106,9 @@ public sealed class MainActivity : BaseActivity
 
     void Show(int p)
     {
+        // « Fondu enchaîné » de Material 3 entre les onglets (l'ancien s'efface, le nouveau grandit légèrement).
+        if (p != page && pages[p].Visibility != ViewStates.Visible)
+            AndroidX.Transitions.TransitionManager.BeginDelayedTransition(content, new Google.Android.Material.Transition.MaterialFadeThrough());
         page = p;
         for (var i = 0; i < pages.Length; i++) pages[i].Visibility = i == p ? ViewStates.Visible : ViewStates.Gone;
         if (p == 1) watchtower.Refresh();

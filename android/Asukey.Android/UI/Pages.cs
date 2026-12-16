@@ -92,6 +92,8 @@ sealed class WatchtowerPage
 
         // Score : anneau Expressive (ondulé) et verdict.
         var ring = new CircularProgressIndicator(c, null, Resource.Attribute.circularProgressIndicatorStyle) { Max = 100, IndicatorSize = Ui.Dp(c, 112), TrackThickness = Ui.Dp(c, 10) };
+        ring.WaveAmplitude = Ui.Dp(c, 3);
+        ring.SetWavelength(Ui.Dp(c, 22));
         ring.SetProgressCompat(r.Score, true);
         var color = r.Score >= 75 ? Ui.Good(c) : r.Score >= 55 ? Ui.StepTwoFactor(c) : r.Score >= 35 ? Ui.Warn(c) : Ui.Error(c);
         ring.SetIndicatorColor(color);

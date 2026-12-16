@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tablettes, pliables ouverts et fenêtres larges (840 dp et plus, classe « étendue » de Material 3) : la liste du
+     coffre à gauche, la fiche ou l'éditeur à droite, comme la vue large de Windows. En dessous, un écran à la fois.
+     Chargé par MainApplication (RuleController) ; activé par la propriété du manifeste. -->
+<resources xmlns:window="http://schemas.android.com/apk/res-auto">
+  <SplitPairRule window:splitRatio="0.42" window:splitMinWidthDp="840" window:splitMinSmallestWidthDp="0"
+      window:finishPrimaryWithSecondary="never" window:finishSecondaryWithPrimary="always" window:clearTop="true">
+    <SplitPairFilter window:primaryActivityName="dev.sierrda.asukey.MainActivity" window:secondaryActivityName="dev.sierrda.asukey.ItemActivity" />
+    <SplitPairFilter window:primaryActivityName="dev.sierrda.asukey.MainActivity" window:secondaryActivityName="dev.sierrda.asukey.EditActivity" />
+  </SplitPairRule>
+  <!-- Volet de droite vide tant qu'aucun élément n'est ouvert. -->
+  <SplitPlaceholderRule window:placeholderActivityName="dev.sierrda.asukey.DetailPlaceholderActivity" window:splitRatio="0.42"
+      window:splitMinWidthDp="840" window:splitMinSmallestWidthDp="0" window:finishPrimaryWithPlaceholder="always" window:stickyPlaceholder="false">
+    <ActivityFilter window:activityName="dev.sierrda.asukey.MainActivity" />
+  </SplitPlaceholderRule>
+</resources>
