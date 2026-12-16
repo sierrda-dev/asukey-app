@@ -2,8 +2,8 @@
 
 ## 0.4.4
 
-UX Material 3 inspirée des patterns « soft » (recherche pilule, FAB étendu, pastilles colorées, cartes pastel,
-Sentinelle recentrée sur le score réel asukey) — sans inventer de features cloud / Watchtower / collections.
+Polish UX Material 3 (recherche pilule, FAB étendu, pastilles colorées, cartes pastel, Sentinelle recentrée
+sur le score réel asukey). Strictement les capacités locales déjà présentes — pas de surface cloud inventée.
 
 ## 0.4.3
 

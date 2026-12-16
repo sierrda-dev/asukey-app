@@ -247,7 +247,7 @@ sealed class ItemsPage
                 entries.Add(new Entry(null, l[i], (i == 0 ? 1 : 0) | (i == l.Count - 1 ? 2 : 0)));
         }
 
-        // Hub « Catégories » (coffre local) quand on parcourt tout sans filtre — pas de collections cloud.
+        // Hub « Catégories » (coffre local) quand on parcourt tout sans filtre.
         if (scope == "all" && category == null && query.Length == 0 && cats.Count > 0)
         {
             entries.Add(new Entry(T("Catégories"), null, 0, Resource.Drawable.ms_apps, Ui.Primary(a)));

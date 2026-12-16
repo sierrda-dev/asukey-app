@@ -259,8 +259,6 @@ static partial class L10n
         ["asukey proposera tes identifiants dans Chrome et les apps — le geste le plus utile sur téléphone."] = "asukey will offer your logins in Chrome and apps — the most useful phone gesture.",
         ["Activer le remplissage automatique"] = "Enable autofill",
         ["Masquer"] = "Dismiss",
-        ["{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre."] = "{0} passwords analysed on this phone. Nothing leaves your vault.",
-        ["Aucun mot de passe à analyser"] = "No passwords to analyse",
         ["Réparer {0} alerte(s)"] = "Fix {0} alert(s)",
         ["Vérification (k-anonymat : seuls 5 caractères d'empreinte partent)…"] = "Checking (k-anonymity: only 5 hash characters are sent)…",
         ["Have I Been Pwned est injoignable."] = "Have I Been Pwned can't be reached.",

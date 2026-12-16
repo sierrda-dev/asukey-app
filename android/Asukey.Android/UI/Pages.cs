@@ -49,7 +49,7 @@ sealed class WatchtowerPage
         col.AddView(Ui.Pad(Ui.Headline(c, T("Sentinelle")), 16, 0, 16, 0));
         col.AddView(Ui.Pad(Ui.Small(c, T("Santé du coffre local — analyse sur cet appareil, rien ne quitte ton téléphone.")), 16, 0, 16, 8));
 
-        // Score Sentinelle réel (0–100 + verdict) — présentation type jauge, pas un produit Watchtower inventé.
+        // Score Sentinelle réel (0–100 + verdict) — présentation type jauge, données asukey uniquement.
         var ring = new CircularProgressIndicator(c, null, Resource.Attribute.circularProgressIndicatorStyle)
         {
             Max = 100, IndicatorSize = Ui.Dp(c, 148), TrackThickness = Ui.Dp(c, 12),
