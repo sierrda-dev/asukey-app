@@ -31,8 +31,9 @@ sealed class BiometricUnlock
         try
         {
             if (!File.Exists(blobPath)) return;
+            // Tag manquant (enroll partiel) ou autre coffre : invalider la biométrie.
             if (File.Exists(tag) && File.ReadAllText(tag) == (vaultKey ?? "")) return;
-            if (File.Exists(tag)) Disable();
+            Disable();
         }
         catch (IOException) { }
     }

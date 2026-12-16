@@ -31,10 +31,15 @@ public sealed class AutofillActivity : OverlayActivity
     internal static Intent FillIntent(Context c, string mode, string? site = null)
         => new Intent(c, typeof(AutofillActivity)).PutExtra("mode", mode).PutExtra("site", site ?? "");
 
-    internal static Intent SaveIntent(Context c, ParsedForm f) => new Intent(c, typeof(AutofillActivity))
-        .PutExtra("mode", ModeSave).PutExtra("user", f.Username).PutExtra("password", f.Password)
-        .PutExtra("domain", f.WebDomain ?? "").PutExtra("scheme", f.WebScheme).PutExtra("package", f.Package)
-        .PutExtra("signup", f.IsSignUp);
+    /// <summary>Enregistrement : seul un jeton opaque voyage dans l'Intent (pas le mot de passe).</summary>
+    internal static Intent SaveIntent(Context c, ParsedForm f)
+    {
+        var token = AutofillSaveStore.Put(new AutofillSaveStore.Entry(
+            f.Username, f.Password, f.WebDomain, f.WebScheme, f.Package, f.IsSignUp));
+        return new Intent(c, typeof(AutofillActivity)).PutExtra("mode", ModeSave).PutExtra("saveToken", token);
+    }
+
+    AutofillSaveStore.Entry? save;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -42,11 +47,13 @@ public sealed class AutofillActivity : OverlayActivity
         mode = Intent?.GetStringExtra("mode") ?? ModePick;
         if (mode == ModeSave)
         {
+            save = AutofillSaveStore.Take(Intent!.GetIntExtra("saveToken", 0));
+            if (save == null) { Cancel(); return; }
             form = new ParsedForm
             {
-                WebDomain = Intent!.GetStringExtra("domain") is { Length: > 0 } d ? d : null,
-                WebScheme = Intent.GetStringExtra("scheme") ?? "https",
-                Package = Intent.GetStringExtra("package") ?? "",
+                WebDomain = save.Domain is { Length: > 0 } d ? d : null,
+                WebScheme = save.Scheme.Length > 0 ? save.Scheme : "https",
+                Package = save.Package,
             };
             RequireUnlock(ShowSave);
             return;
@@ -176,8 +183,8 @@ public sealed class AutofillActivity : OverlayActivity
     void ShowSave()
     {
         var s = App.Session!;
-        var user = Intent?.GetStringExtra("user") ?? "";
-        var pw = Intent?.GetStringExtra("password") ?? "";
+        var user = save?.User ?? "";
+        var pw = save?.Password ?? "";
         if (pw.Length == 0) { Cancel(); return; }
         var name = form.DisplayName(this);
         var cands = AutofillMatch.Find(form);

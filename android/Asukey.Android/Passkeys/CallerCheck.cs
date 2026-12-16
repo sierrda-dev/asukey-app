@@ -105,11 +105,12 @@ static class CallerCheck
     {
         var key = $"{rpId}|{package}|{fingerprint}";
         lock (links) if (links.TryGetValue(key, out var known)) return known;
-        var ok = false;
+        bool ok;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
             var json = await App.Http.GetStringAsync($"https://{rpId}/.well-known/assetlinks.json", cts.Token).ConfigureAwait(false);
+            ok = false;
             if (JsonNode.Parse(json) is JsonArray statements)
                 foreach (var st in statements)
                 {
@@ -120,7 +121,11 @@ static class CallerCheck
                     if (t["sha256_cert_fingerprints"] is JsonArray fps && fps.Any(f => string.Equals((string?)f, fingerprint, StringComparison.OrdinalIgnoreCase))) { ok = true; break; }
                 }
         }
-        catch (Exception) { ok = false; }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or OperationCanceledException or IOException or System.Text.Json.JsonException or FormatException)
+        {
+            // Timeout / hors ligne : ne pas cacher un refus (sinon passkeys app cassées jusqu'au kill process).
+            return false;
+        }
         lock (links) links[key] = ok;
         return ok;
     }

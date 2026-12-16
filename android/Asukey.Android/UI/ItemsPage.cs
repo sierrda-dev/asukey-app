@@ -1,5 +1,6 @@
 using Android.Content;
 using Android.Graphics;
+using Android.OS;
 using Android.Text;
 using Android.Views;
 using Android.Views.InputMethods;
@@ -29,6 +30,7 @@ sealed class ItemsPage
     readonly LinearLayout empty;
     readonly ExtendedFloatingActionButton fab;
     readonly Google.Android.Material.Button.MaterialButton syncButton;
+    readonly FrameLayout autofillBannerHost;
     string scope = "all";
     string? category;
 
@@ -51,7 +53,7 @@ sealed class ItemsPage
         var account = App.Settings.Accounts.FirstOrDefault()?.Name ?? "";
         var avatar = Ui.Initials(c, App.Session?.Data.Profile?.FullName is { Length: > 0 } n ? n : account, 32);
         avatar.TextSize = 13;
-        avatar.Click += (_, _) => a.ShowPage(3);
+        avatar.Click += (_, _) => a.ShowPage(2);
         avatar.ContentDescription = T("Réglages");
         var pill = Ui.H(c, 8, Ui.Icon(c, Resource.Drawable.ms_search, 24), search, syncButton, avatar);
         pill.Background = Ui.Round(c, Ui.ContainerHigh(c), 28);
@@ -82,7 +84,8 @@ sealed class ItemsPage
         Ui.Pad(empty, 32, 48, 32, 32);
         empty.Visibility = ViewStates.Gone;
 
-        var column = Ui.V(c, 0, pill, chipScroll, empty, list);
+        autofillBannerHost = new FrameLayout(c);
+        var column = Ui.V(c, 0, pill, autofillBannerHost, chipScroll, empty, list);
         list.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
 
         fab = new ExtendedFloatingActionButton(c, null, Resource.Attribute.extendedFloatingActionButtonMediumStyle) { Text = T("Nouveau") };
@@ -164,10 +167,33 @@ sealed class ItemsPage
         };
     }
 
+    void RefreshAutofillBanner()
+    {
+        autofillBannerHost.RemoveAllViews();
+        if (Flows.IsAutofillService(a) || App.Prefs.AutofillBannerDismissed) return;
+        var c = a;
+        var title = Ui.Text(c, T("Active le remplissage automatique"), Resource.Attribute.textAppearanceTitleSmallEmphasized);
+        var sub = Ui.Small(c, T("asukey proposera tes identifiants dans Chrome et les apps — le geste le plus utile sur téléphone."));
+        var actions = Ui.H(c, 8,
+            Ui.Button(c, T("Activer"), ButtonKind.Filled, Resource.Drawable.ms_keyboard, () => Flows.OpenAutofillSettings(a)),
+            Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake
+                ? Ui.Button(c, T("Clés d'accès"), ButtonKind.Tonal, Resource.Drawable.ms_passkey, () => Flows.OpenCredentialSettings(a))
+                : null,
+            Ui.Button(c, T("Plus tard"), ButtonKind.Text, click: () =>
+            {
+                App.Prefs.AutofillBannerDismissed = true;
+                App.SavePrefs();
+                RefreshAutofillBanner();
+            }));
+        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 8, title, sub, actions), 16, 16, 16, 12));
+        autofillBannerHost.AddView(Ui.Margins(card, c, 16, 0, 16, 8));
+    }
+
     /* ---------- Contenu ---------- */
     public void Refresh()
     {
         if (App.Session is not { } s) return;
+        RefreshAutofillBanner();
         var query = search.Text?.Trim() ?? "";
         var scoped = Scoped(s.Items).ToList();
 

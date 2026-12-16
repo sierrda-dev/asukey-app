@@ -12,20 +12,19 @@ using static Asukey.Droid.L10n;
 namespace Asukey.Droid.UI;
 
 /// <summary>
-/// Écran principal : Coffre, Sentinelle, Générateur, Réglages. Barre de navigation en bas sur téléphone, rail de
-/// navigation sur tablette ou téléphone pliable ouvert (600 dp et plus).
+/// Écran principal : Coffre, Sentinelle, Réglages. Barre du bas sur téléphone, rail sur tablette / pliable
+/// (≥ 600 dp). Le générateur n'est plus un onglet : sheet depuis Réglages ou l'éditeur (parcours mobile).
 /// </summary>
-[Activity(Name = "dev.sierrda.asukey.MainActivity", Label = "@string/app_name", Exported = true, LaunchMode = LaunchMode.SingleTop,
+[Activity(Name = "dev.sierrda.asukey.MainActivity", Label = "@string/app_name", Exported = false, LaunchMode = LaunchMode.SingleTop,
     Theme = "@style/Theme.Asukey", WindowSoftInputMode = SoftInput.AdjustResize, ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Orientation)]
 public sealed class MainActivity : BaseActivity
 {
     ItemsPage items = null!;
     WatchtowerPage watchtower = null!;
-    GeneratorPage generator = null!;
     SettingsPage settings = null!;
     FrameLayout content = null!;
     NavigationBarView nav = null!;
-    readonly View[] pages = new View[4];
+    readonly View[] pages = new View[3];
     int page;
     bool built;
 
@@ -35,9 +34,8 @@ public sealed class MainActivity : BaseActivity
         if (!App.IsUnlocked) return;
         items = new ItemsPage(this);
         watchtower = new WatchtowerPage(this);
-        generator = new GeneratorPage(this);
         settings = new SettingsPage(this);
-        pages[0] = items.View; pages[1] = watchtower.View; pages[2] = generator.View; pages[3] = settings.View;
+        pages[0] = items.View; pages[1] = watchtower.View; pages[2] = settings.View;
 
         content = new FrameLayout(this);
         foreach (var p in pages) { p.Visibility = ViewStates.Gone; content.AddView(p, new FrameLayout.LayoutParams(Ui.Match, Ui.Match)); }
@@ -47,8 +45,7 @@ public sealed class MainActivity : BaseActivity
         void Item(int id, string title, int icon) => nav.Menu.Add(0, id, id, title)!.SetIcon(icon);
         Item(0, T("Coffre"), Resource.Drawable.ms_lock);
         Item(1, T("Sentinelle"), Resource.Drawable.ms_shield);
-        Item(2, T("Générateur"), Resource.Drawable.ms_password);
-        Item(3, T("Réglages"), Resource.Drawable.ms_settings);
+        Item(2, T("Réglages"), Resource.Drawable.ms_settings);
         nav.ItemSelected += (_, e) => { Show(e.Item.ItemId); e.Handled = true; };
 
         View root;
@@ -109,7 +106,7 @@ public sealed class MainActivity : BaseActivity
         page = p;
         for (var i = 0; i < pages.Length; i++) pages[i].Visibility = i == p ? ViewStates.Visible : ViewStates.Gone;
         if (p == 1) watchtower.Refresh();
-        if (p == 3) settings.Refresh();
+        if (p == 2) settings.Refresh();
     }
 
     /// <summary>Liste filtrée (depuis la Sentinelle).</summary>
@@ -124,7 +121,7 @@ public sealed class MainActivity : BaseActivity
         if (!App.IsUnlocked) return;
         items.Refresh();
         if (page == 1) watchtower.Refresh();
-        if (page == 3) settings.Refresh();
+        if (page == 2) settings.Refresh();
         var alerts = App.Report()?.Alerts ?? 0;
         var badge = nav.GetOrCreateBadge(1);
         badge.Number = alerts;

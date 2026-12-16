@@ -94,7 +94,7 @@ sealed class SettingsPage
         Toggle(sec, T("Autoriser les captures d'écran"), T("Bloquées par défaut, aperçu masqué dans les apps récentes"), Resource.Drawable.ms_visibility, App.Prefs.AllowScreenshots, on =>
         {
             App.Prefs.AllowScreenshots = on; App.SavePrefs();
-            if (on) a.Window!.ClearFlags(WindowManagerFlags.Secure); else a.Window!.SetFlags(WindowManagerFlags.Secure, WindowManagerFlags.Secure);
+            a.ApplyScreenshotPolicy();
         });
         sec.Add(Ui.Row(c, T("Changer le mot de passe maître"), null, Resource.Drawable.ms_lock_reset, null, () => _ = Flows.ChangeMasterPasswordAsync(a)));
         sec.Add(Ui.Row(c, T("Clé secrète"), s.HasSecretKey ? T("Activée : chaque nouvel appareil la demande une fois") : T("Désactivée"), Resource.Drawable.ms_encrypted, null, () => _ = Flows.ToggleSecretKeyAsync(a)));
@@ -175,8 +175,10 @@ sealed class SettingsPage
             on => { App.Settings.ExpiryNotifications = on; App.SaveSettings(); });
         Section(T("Sentinelle"), watch);
 
-        // Générateur : alias e-mail
+        // Générateur (plus d'onglet dédié : sheet Expressive depuis Réglages)
         var gen = new Ui.Group(c);
+        gen.Add(Ui.Row(c, T("Ouvrir le générateur"), T("Mot de passe, phrase, nom d'utilisateur, alias"), Resource.Drawable.ms_password, Ui.Icon(c, Resource.Drawable.ms_chevron_right),
+            () => GeneratorSheet.Show(a)));
         gen.Add(Ui.Row(c, T("Service d'alias e-mail"), App.Settings.AliasService.Length > 0 ? EmailAliases.Label(App.Settings.AliasService) : T("Aucun"), Resource.Drawable.ms_alternate_email, null, () => _ = AliasServiceAsync()));
         gen.Add(Ui.Row(c, T("Adresse de base des alias « +site »"), App.Settings.AliasEmail.Length > 0 ? App.Settings.AliasEmail : T("Non définie"), Resource.Drawable.ms_mail, null, async () =>
         {
@@ -304,13 +306,40 @@ sealed class SettingsPage
         if (!synced && await Flows.ConfirmMasterPasswordAsync(a, T("Pour effacer le coffre de ce téléphone.")) == null) return;
         App.Lock();
         App.Biometric.Disable();
-        foreach (var f in new[] { App.VaultPath, App.VaultPath + ".bak" })
-            try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
-        try { if (Directory.Exists(App.VaultPath + ".pj")) Directory.Delete(App.VaultPath + ".pj", true); } catch (IOException) { }
+        WipeLocalVaultFiles();
+        App.Prefs.AppSites.Clear();
+        App.Prefs.TrustedLookalikes.Clear();
+        App.Prefs.BiometricAsked = false;
+        App.Prefs.AutofillBannerDismissed = false;
+        App.SavePrefs();
         App.Settings.Cloud = null;
         App.Settings.Accounts.Clear();
         App.SaveSettings();
         a.StartActivity(new Intent(a, typeof(OnboardingActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
         a.Finish();
+    }
+
+    /// <summary>Efface coffre, copies temporaires, clés secrètes et compteurs anti-rollback locaux.</summary>
+    static void WipeLocalVaultFiles()
+    {
+        var dir = App.DataDir;
+        foreach (var f in new[]
+                 {
+                     App.VaultPath, App.VaultPath + ".bak",
+                     Path.Combine(dir, "secret-keys.json"), Path.Combine(dir, "seen.json"),
+                 })
+            try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
+        try { if (Directory.Exists(App.VaultPath + ".pj")) Directory.Delete(App.VaultPath + ".pj", true); } catch (IOException) { }
+        try
+        {
+            foreach (var f in Directory.EnumerateFiles(Path.Combine(dir, "vault"), "*", SearchOption.TopDirectoryOnly))
+            {
+                var name = Path.GetFileName(f);
+                if (name.StartsWith(".ancien", StringComparison.Ordinal) || name.StartsWith(".avant", StringComparison.Ordinal)
+                    || name.Contains("telechargement", StringComparison.Ordinal) || name.EndsWith(".vault", StringComparison.OrdinalIgnoreCase))
+                    try { File.Delete(f); } catch (IOException) { }
+            }
+        }
+        catch (IOException) { }
     }
 }

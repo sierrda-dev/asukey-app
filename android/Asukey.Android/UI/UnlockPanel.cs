@@ -238,6 +238,7 @@ sealed class UnlockPanel
         Busy(true);
         try
         {
+            await App.Cloud.PullBeforeUnlockAsync();
             var s = await Task.Run(() => VaultSession.OpenWithRecovery(App.VaultPath, code));
             App.Open(s);
             Busy(false);
