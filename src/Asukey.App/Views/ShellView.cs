@@ -64,6 +64,8 @@ public sealed partial class ShellView : Grid
     private readonly List<(string Filter, string? Selected)> _history = [];
     private int _historyIndex = -1;
     private bool _navigating;
+    /// <summary>« Plus tard » sur le bandeau d'association navigateur : masqué jusqu'au prochain déverrouillage.</summary>
+    private bool _browserHintDismissed;
 
     private VaultSession S => _host.Session!;
     private string Query => Search.Text.Trim();

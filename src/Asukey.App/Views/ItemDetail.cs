@@ -48,7 +48,7 @@ public sealed class ItemDetail : Grid
             Content = Ui.H(8, Ui.Avatar(ownerName, ownerPhoto, 20), Ui.Text(ownerName, Theme.Body, wrap: false), sep, Ui.VaultTile(vault, 20), Ui.Text(vault?.Name ?? "", Theme.Body, wrap: false), Ui.Icon("\uE70D", 10, Theme.Ink2)),
             MinHeight = 32, Padding = new Thickness(8, 4, 10, 4), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,
         };
-        // Sans fond au repos (0.3.1) : seul le survol marque l'étiquette, comme « Partager » à droite.
+        // Sans fond au repos (0.3.1) : seul le survol marque l'étiquette, comme « Envoi sécurisé » à droite.
         Ui.Paint(place, Theme.Transparent, Theme.Hover, Theme.Ink);
         AutomationProperties.SetName(place, T("Emplacement : {0}, coffre {1}", ownerName, vault?.Name ?? ""));
         ToolTipService.SetToolTip(place, T("Emplacement"));
@@ -60,8 +60,9 @@ public sealed class ItemDetail : Grid
         var actions = Ui.H(4);
         if (it.DeletedAt == null)
         {
-            if (S.Policy.AllowSecureSend) actions.Children.Add(Ui.Subtle(T("Partager"), () => _ = SendAsync(), "\uE72D"));
-            if (canEdit) actions.Children.Add(Ui.Subtle(T("Modifier"), () => _ = _shell.EditAsync(it), "\uE70F")); // discret comme « Partager » (0.3.1)
+            // « Envoi sécurisé » (pas « Partager ») : évite la confusion avec le partage de coffre (sidebar Partage).
+            if (S.Policy.AllowSecureSend) actions.Children.Add(Ui.Subtle(T("Envoi sécurisé"), () => _ = SendAsync(), "\uE72D"));
+            if (canEdit) actions.Children.Add(Ui.Subtle(T("Modifier"), () => _ = _shell.EditAsync(it), "\uE70F")); // discret comme « Envoi sécurisé » (0.3.1)
             actions.Children.Add(MoreButton(canEdit));
         }
         else if (canEdit)
@@ -660,7 +661,7 @@ public sealed class ItemDetail : Grid
                 _host.NotifyUndo(T("« {0} » est dans la corbeille.", _it.Title), () => { _host.Session?.Restore(id); _shell.OpenItem(id); });
             });
         }
-        // Discret comme « Partager » et « Modifier » (0.3.1) : sans fond ni contour, survol seulement.
+        // Discret comme « Envoi sécurisé » et « Modifier » (0.3.1) : sans fond ni contour, survol seulement.
         var b = new Button
         {
             Content = Ui.Icon("", 15), Flyout = menu, MinHeight = 32, MinWidth = 36, Padding = new Thickness(10, 0, 10, 0),

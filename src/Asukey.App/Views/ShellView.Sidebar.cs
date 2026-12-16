@@ -121,24 +121,25 @@ public sealed partial class ShellView
                     share.Click += (_, _) => _ = ShareFlows.ShareExistingAsync(_host, this, vid);
                     ctx.Items.Add(share);
                 }
-                // Exporter ce coffre (0.1.8) : copie chiffrée à ranger ailleurs, ou CSV si la stratégie l'autorise.
+                // Exporter (un seul sous-menu) : copie chiffrée, KeePass, puis formats en clair si la stratégie l'autorise.
                 ctx.Items.Add(new MenuFlyoutSeparator());
-                var export = new MenuFlyoutItem { Text = T("Exporter une copie chiffrée…"), Icon = Ui.Icon("\uEDE1") };
-                export.Click += (_, _) => _ = VaultExportFlow.EncryptedAsync(_host, vid);
-                ctx.Items.Add(export);
-                // Vers d'autres gestionnaires (0.4.0) : base KeePass chiffrée, ou format d'échange CXF.
+                var export = new MenuFlyoutSubItem { Text = T("Exporter…"), Icon = Ui.Icon("\uEDE1") };
+                var enc = new MenuFlyoutItem { Text = T("Exporter une copie chiffrée…"), Icon = Ui.Icon("\uEDE1") };
+                enc.Click += (_, _) => _ = VaultExportFlow.EncryptedAsync(_host, vid);
+                export.Items.Add(enc);
                 var kdbx = new MenuFlyoutItem { Text = T("Exporter pour KeePass (.kdbx)…"), Icon = Ui.Icon("\uEDE1") };
                 kdbx.Click += (_, _) => _ = VaultExportFlow.KeePassAsync(_host, vid);
-                ctx.Items.Add(kdbx);
+                export.Items.Add(kdbx);
                 if (S.Policy.AllowPlainExport)
                 {
                     var cxf = new MenuFlyoutItem { Text = T("Exporter au format CXF (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
                     cxf.Click += (_, _) => _ = VaultExportFlow.CxfAsync(_host, vid);
-                    ctx.Items.Add(cxf);
+                    export.Items.Add(cxf);
                     var csv = new MenuFlyoutItem { Text = T("Exporter en CSV (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
                     csv.Click += (_, _) => _ = VaultExportFlow.CsvAsync(_host, vid);
-                    ctx.Items.Add(csv);
+                    export.Items.Add(csv);
                 }
+                ctx.Items.Add(export);
                 b.ContextFlyout = ctx;
             }
 
