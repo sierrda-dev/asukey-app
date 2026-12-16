@@ -1,5 +1,10 @@
 # Journal des versions Android
 
+## 0.4.4
+
+Polish UX Material 3 (recherche pilule, FAB étendu, pastilles colorées, cartes pastel, Sentinelle recentrée
+sur le score réel asukey). Strictement les capacités locales déjà présentes — pas de surface cloud inventée.
+
 ## 0.4.3
 
 Corrige le plantage immédiat au lancement d'un APK Debug installé hors IDE : les assemblies sont maintenant

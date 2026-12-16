@@ -59,14 +59,14 @@ static class NewItemSheet
             {
                 var k = cat;
                 var color = Ui.CategoryColor(cat);
-                var icon = Ui.Icon(a, Ui.CategoryIcon(cat), 28, Ui.Dark(a) ? Ui.Lighten(color) : color);
+                var icon = Ui.TintedCircle(a, Ui.CategoryIcon(cat), color, 48, 26);
                 var label = Ui.Small(a, Ui.CategoryLabel(cat), muted: false);
                 label.Gravity = GravityFlags.CenterHorizontal;
                 label.SetMaxLines(2);
-                var tile = Ui.V(a, 8, icon, label);
+                var tile = Ui.V(a, 10, icon, label);
                 tile.SetGravity(GravityFlags.Center);
                 Ui.Pad(tile, 8, 16, 8, 12);
-                var card = new MaterialCardView(a, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Ui.Dp(a, 20), Clickable = true, Focusable = true };
+                var card = new MaterialCardView(a, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Ui.Dp(a, 24), Clickable = true, Focusable = true, CardElevation = 0, StrokeWidth = 0 };
                 card.SetCardBackgroundColor(Ui.C(Ui.ContainerHigh(a)));
                 card.AddView(tile);
                 card.Click += (_, _) => Open(k);

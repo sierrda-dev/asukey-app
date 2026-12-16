@@ -315,12 +315,33 @@ static class Ui
         }
     }
 
-    /// <summary>Ligne : icône, titre, sous-titre et élément de fin (bouton, interrupteur…).</summary>
-    public static LinearLayout Row(Context c, string title, string? subtitle = null, int icon = 0, View? trailing = null, Action? click = null, int? iconColor = null, View? leading = null)
+    /// <summary>
+    /// Icône dans un disque teinté (réglages / catégories façon Material 3 « lively ») :
+    /// fond pastel + glyphe monochrome de la même teinte.
+    /// </summary>
+    public static View TintedCircle(Context c, int icon, int tint, int sizeDp = 40, int iconDp = 22)
     {
+        var frame = new FrameLayout(c) { LayoutParameters = new LinearLayout.LayoutParams(Dp(c, sizeDp), Dp(c, sizeDp)) };
+        frame.Background = Round(c, WithAlpha(tint, Dark(c) ? 0x55 : 0x28), sizeDp / 2f);
+        var iv = Icon(c, icon, iconDp, Dark(c) ? Lighten(tint) : tint);
+        frame.AddView(iv, new FrameLayout.LayoutParams(Dp(c, iconDp), Dp(c, iconDp), GravityFlags.Center));
+        return frame;
+    }
+
+    /// <summary>Fond pastel soft (bandeaux d'état) dérivé d'une teinte.</summary>
+    public static int Pastel(Context c, int tint) => WithAlpha(tint, Dark(c) ? 0x33 : 0x22);
+
+    /// <summary>Ligne : icône, titre, sous-titre et élément de fin (bouton, interrupteur…).</summary>
+    public static LinearLayout Row(Context c, string title, string? subtitle = null, int icon = 0, View? trailing = null, Action? click = null, int? iconColor = null, View? leading = null, bool tintedIcon = false)
+    {
+        View? lead = leading;
+        if (lead == null && icon != 0)
+            lead = tintedIcon && iconColor is int tint
+                ? TintedCircle(c, icon, tint)
+                : Icon(c, icon, 24, iconColor);
         var text = V(c, 2, OneLine(Body(c, title)), subtitle is { Length: > 0 } ? Small(c, subtitle) : null);
         text.LayoutParameters = Lp(0, Wrap, 1);
-        var row = H(c, 16, leading ?? (icon != 0 ? Icon(c, icon, 24, iconColor) : null), text, trailing);
+        var row = H(c, 16, lead, text, trailing);
         row.SetMinimumHeight(Dp(c, subtitle is { Length: > 0 } ? 72 : 56));
         Pad(row, 16, 10, trailing != null ? 8 : 16, 10);
         if (click != null) { row.Clickable = true; row.Focusable = true; row.Click += (_, _) => click(); }
@@ -328,12 +349,22 @@ static class Ui
     }
 
     /// <summary>Carte remplie, coins arrondis Expressive.</summary>
-    public static MaterialCardView Card(Context c, View content, int? color = null)
+    public static MaterialCardView Card(Context c, View content, int? color = null, float radiusDp = 24)
     {
-        var card = new MaterialCardView(c, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Dp(c, 24) };
+        var card = new MaterialCardView(c, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Dp(c, radiusDp) };
         card.SetCardBackgroundColor(C(color ?? Container(c)));
+        card.StrokeWidth = 0;
+        card.CardElevation = 0;
         card.AddView(content);
         return card;
+    }
+
+    /// <summary>Titre de section avec pastille colorée (listes / Sentinelle).</summary>
+    public static View SectionHeader(Context c, string title, int icon, int tint)
+    {
+        var label = Text(c, title, Resource.Attribute.textAppearanceTitleMediumEmphasized);
+        var row = H(c, 12, TintedCircle(c, icon, tint, 32, 18), label);
+        return Pad(row, 20, 16, 20, 8);
     }
 
     /* ---------- Messages et dialogues ---------- */

@@ -1,6 +1,6 @@
-# asukey pour Android 0.4.3
+# asukey pour Android 0.4.4
 
-Version Android d'asukey, alignée sur le cœur 0.4.2 (correctif packaging 0.4.3). L'app est écrite en C# avec .NET pour Android
+Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.4). L'app est écrite en C# avec .NET pour Android
 et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
 clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
 XAML ni MAUI.
@@ -68,3 +68,6 @@ déverrouillage par clé FIDO2, agent SSH, widgets. Le scan 2FA se fait via Phot
 - **0.4.3** : plantage au lancement d'un APK Debug sideloadé corrigé (`EmbedAssembliesIntoApk`) ; vérifié sur
   émulateur API 34 (démarrage jusqu'à l'onboarding). À poursuivre : biométrie, remplissage, clés d'accès,
   synchro avec le coffre Windows.
+- **0.4.4** : polish UX Material 3 (pastilles colorées, bandeau pastel Remplissage, hub Catégories, FAB
+  « Nouvel élément », Sentinelle score + robustesse + cartes d'alerte, menu profil Verrouiller / Réglages).
+  Compile à valider via artefact CI `android-debug-apk`.
