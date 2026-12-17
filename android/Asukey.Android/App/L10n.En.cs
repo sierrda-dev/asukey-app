@@ -6,6 +6,15 @@ static partial class L10n
     static readonly Dictionary<string, string> AndroidEn = new(StringComparer.Ordinal)
     {
         ["il y a {0} j"] = "{0} d ago",
+        ["Kit d'urgence pas encore créé"] = "Emergency kit not created yet",
+        ["Pour retrouver ton coffre si tu oublies ton mot de passe maître"] = "To get your vault back if you forget your master password",
+        ["Voir dans le coffre"] = "View in vault",
+        ["Afficher le mot de passe"] = "Show password",
+        ["Masquer le mot de passe"] = "Hide password",
+        ["Remplacer par un mot de passe robuste"] = "Replace with a strong password",
+        ["Change-le d'abord sur le site, puis enregistre-le ici."] = "Change it on the site first, then save it here.",
+        ["Mot de passe remplacé."] = "Password replaced.",
+        ["Fiche complète"] = "Full item",
         ["Échéances"] = "Due dates",
         ["Cartes et documents qui expirent bientôt"] = "Cards and documents expiring soon",
         ["{0} expire le {1:d MMMM}."] = "{0} expires on {1:MMMM d}.",

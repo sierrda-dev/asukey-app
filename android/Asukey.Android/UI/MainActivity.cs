@@ -189,7 +189,7 @@ public sealed class MainActivity : BaseActivity
         }
         page = p;
         for (var i = 0; i < pages.Length; i++) pages[i].Visibility = i == p ? ViewStates.Visible : ViewStates.Gone;
-        if (p == 1) watchtower.Refresh();
+        if (p == 1) { if (changing) watchtower.OnShown(); watchtower.Refresh(); }
         if (p == 2) settings.Refresh();
     }
 

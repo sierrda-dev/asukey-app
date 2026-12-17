@@ -33,6 +33,12 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   fondu (axe partagé horizontal, comme les Réglages d'Android) au lieu d'être reconstruite ligne par ligne ; le hub
   retrouve sa position. Le geste de retour (Android 14+) fait rétrécir la section sous le doigt avant de revenir.
   Dans le coffre, changer de catégorie ou de rubrique fait un fondu enchaîné au lieu de lignes qui sautent.
+- **Sentinelle** : cadran repris de Windows (arc de 270° gradué, dégradé bleu, repère triangulaire, score et
+  appréciation au centre) dont l'aiguille monte de 0 au score comme un compteur de vitesse en arrivant sur l'onglet.
+  Kit d'urgence rappelé par une simple ligne discrète au lieu d'une carte rouge avec un gros « 1 ». Dans « À regarder »,
+  chaque alerte se déplie sur place ; un élément ouvre une feuille avec l'identifiant, le mot de passe (à afficher,
+  copier), l'ouverture du site, le remplacement par un mot de passe robuste et « Ignorer cette alerte », sans quitter
+  la Sentinelle.
 
 ## 0.4.10
 
