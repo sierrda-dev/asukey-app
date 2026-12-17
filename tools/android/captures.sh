@@ -34,6 +34,8 @@ shot() { # $1 = dossier, $2 = nom
   # la création du coffre d'exemple dérive la clé, c'est lent sur émulateur), puis que l'écran se pose.
   for _ in $(seq 30); do top | grep -q CaptureActivity || break; sleep 1; done
   sleep 6
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1 || true
+  sleep 1
   # Journal : quel écran est au premier plan au moment de la capture.
   echo "$2 → $(top)"
   adb exec-out screencap -p > "$1/$2.png"
@@ -54,6 +56,8 @@ run() { # $1 = appareil, $2 = thème
 }
 
 adb shell settings put system screen_off_timeout 600000
+# Le lanceur de l'émulateur se fige parfois (« Pixel Launcher isn't responding ») : pas de fenêtre d'erreur sur les captures.
+adb shell settings put global hide_error_dialogs 1 || true
 adb shell svc power stayon true
 
 # Téléphone (taille de l'émulateur).
