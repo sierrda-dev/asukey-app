@@ -39,6 +39,25 @@ sealed class SettingsPage
         View = Ui.WideContent(a, scroll);
     }
 
+    /// <summary>
+    /// Garde la section ouverte et la position de défilement quand l'activité est recréée
+    /// (clair/sombre, couleurs, langue) : on reste sur la même page au lieu de revenir au menu.
+    /// </summary>
+    public void Save(Bundle outState)
+    {
+        if (section != null) outState.PutString("settings.section", section);
+        outState.PutInt("settings.scroll", scroll.ScrollY);
+    }
+
+    public void Restore(Bundle? state)
+    {
+        if (state?.GetString("settings.section") is not { Length: > 0 } key) return;
+        section = key;
+        var y = state.GetInt("settings.scroll", 0);
+        Refresh();
+        if (y > 0) scroll.Post(() => scroll.ScrollTo(0, y));
+    }
+
     /// <summary>Retour depuis un sous-écran ; false = laisser MainActivity gérer.</summary>
     public bool HandleBack()
     {

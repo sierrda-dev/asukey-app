@@ -27,6 +27,8 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   choix en cours coché, au lieu d'une boîte de dialogue ; les confirmations restent des dialogues.
 - **Déverrouillage et démarrage** : bouton principal de chaque écran plus grand (56 dp, texte 16 sp, taille « M »
   de Material 3 Expressive).
+- **Réglages** : changer clair/sombre, les couleurs ou la langue garde la page ouverte (Apparence) et sa position,
+  au lieu de revenir au menu des réglages.
 
 ## 0.4.10
 
