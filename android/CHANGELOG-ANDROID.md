@@ -13,6 +13,13 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 - **Détails Expressive** : anneau de la Sentinelle et barre de l'écran de démarrage ondulés, profil de l'écran de
   déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
 
+## 0.4.10
+
+Correctifs après vérification : les 14 textes ajoutés de 0.4.6 à 0.4.9 (code 2FA par photo ou collage,
+« Réparer », « Autres catégories », générateur) ont leur traduction anglaise. Pliable déplié ou replié :
+l'écran passe tout de suite de la barre du bas à la liste + fiche (et inversement) en gardant l'onglet et
+la fiche ouverts. ZXing.Net cité dans THIRD-PARTY-NOTICES.md ; la CI compile aussi le bundle Release (R8).
+
 ## 0.4.9
 
 Tablette / pliable : liste + fiche Coffre en `SlidingPaneLayout` (≥ 600 dp) ; Sentinelle et Réglages
