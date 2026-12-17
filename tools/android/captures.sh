@@ -8,6 +8,9 @@ APK="$1"; OUT="$2"
 PKG=dev.sierrda.asukey
 mkdir -p "$OUT"
 adb install -r -g "$APK" >/dev/null
+# L'app en français (langue de l'app seulement, Android 13+), comme pour Eric.
+adb shell cmd locale set-app-locales "$PKG" --locales fr-FR || true
+adb logcat -c
 
 SCREENS=(
   "setup"                       # crée le coffre d'exemple, puis la liste
@@ -25,7 +28,9 @@ SCREENS=(
 )
 
 shot() { # $1 = dossier, $2 = nom
-  sleep 4
+  sleep 5
+  # Journal : quel écran est au premier plan au moment de la capture.
+  echo "$2 → $(adb shell dumpsys activity activities | grep -m1 -o 'topResumedActivity=[^ ]* [^ ]* [^ ]*' || echo '?')"
   adb exec-out screencap -p > "$1/$2.png"
 }
 
@@ -35,7 +40,7 @@ run() { # $1 = appareil, $2 = thème
   local n=0
   for s in "${SCREENS[@]}"; do
     n=$((n + 1))
-    adb shell am start -W -n "$PKG/$PKG.CaptureActivity" -e screen "'$s'" >/dev/null
+    adb shell am start -W -n "$PKG/$PKG.CaptureActivity" -e screen "'$s'" | grep -E 'Error|Warning|Status' || true
     local name; name=$(printf '%02d-%s' "$n" "$(echo "$s" | iconv -f utf-8 -t ascii//TRANSLIT | tr ' :' '--' | tr -cd 'A-Za-z0-9-')")
     shot "$dir" "$name"
   done
@@ -57,4 +62,6 @@ run pliable clair
 run pliable sombre
 adb shell wm size reset
 adb shell wm density reset
+# Journal de l'app (erreurs .NET et lancements d'écrans) pour comprendre une capture inattendue.
+adb logcat -d -v time | grep -E "asukey|mono|DOTNET|AndroidRuntime|ActivityTaskManager: (START|Displayed)" > "$OUT/logcat.txt" || true
 ls -R "$OUT" | head -80
