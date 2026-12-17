@@ -3,6 +3,21 @@
 ## 0.4.2
 
 - **Sentinelle — Réparer ma sécurité** : le bouton « Réparer les alertes » ouvre un parcours guidé dans la Sentinelle (inspiré de Google Password Checkup). File d'attente ordonnée : mots de passe **compromis**, puis **réutilisés**, puis **faibles**. Pour chaque élément : générateur intégré (règles du site si connues), copie, « Changer sur le site », enregistrement et passage au suivant, ou Passer / Ignorer. Progression visible et résumé à la fin. Plus besoin d'enchaîner l'éditeur complet avec une confirmation entre chaque élément.
+- **« Envoi sécurisé »** : le bouton « Partager » de la fiche s'appelle désormais « Envoi sécurisé », pour ne plus le confondre avec le partage de coffres (Partage, dans la barre latérale).
+- **Connecter le navigateur** : tant qu'aucun navigateur n'est associé, un bandeau en haut de la liste propose « Connecter… » (ou « Plus tard », jusqu'au prochain déverrouillage).
+- **Réglages regroupés** : Protection (Sécurité, Confidentialité, Accès d'urgence), Données (avec le Mode voyage), Application (avec les Passkeys), et un nouveau groupe Avancé pour les Clés SSH et le Journal d'activité.
+- **Exporter un coffre** : dans le menu d'un coffre, un seul sous-menu « Exporter… » réunit la copie chiffrée, KeePass, CXF et CSV.
+- **Alias e-mail** : le choix du service (SimpleLogin, addy.io, Fastmail) apparaît bien dans Réglages › Générateur, avec « Alias du service d'e-mail » comme mode du nom d'utilisateur ; Réglages › Confidentialité indique s'il est activé.
+- **Corrections** (audit de la 0.4.1) : éléments déplacés entre coffres, recherche rapide au verrouillage, codes 2FA à 10 chiffres, clés d'accès et WebDAV plus sûrs.
+  - Déplacer un élément vers un autre coffre emporte ses pièces jointes, et un élément déplacé ne réapparaît plus dans l'ancien coffre après une synchronisation.
+  - La recherche rapide se ferme dès qu'asukey se verrouille.
+  - Codes 2FA à 10 chiffres corrects.
+  - Clés d'accès : un domaine public partagé (« github.io », « co.uk ») est refusé comme site ; les demandes du gestionnaire de passkeys de Windows sans signature vérifiable sont refusées.
+  - WebDAV : le mot de passe n'est jamais envoyé à un autre serveur que celui indiqué.
+  - Coffre partagé : un nom avec des caractères interdits par Windows donne quand même un fichier valide.
+  - Mise à jour intégrée : la fenêtre de progression ne reste plus affichée après une erreur.
+  - Synchronisation Google Drive : plus d'erreur quand deux pièces jointes portent le même nom.
+  - Ajouter une clé de sécurité déjà enregistrée l'indique clairement ; un lien « Créer une clé » sans https:// s'ouvre quand même ; un verrouillage pendant l'enregistrement du kit d'urgence est expliqué.
 - **Extension** : version 0.4.2 (Chrome, Edge, Firefox), alignée sur l'app (pas de changement fonctionnel dans l'extension).
 
 ## 0.4.1
