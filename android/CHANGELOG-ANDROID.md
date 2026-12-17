@@ -14,7 +14,8 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
 - **Base visuelle** : police Google Sans Flex (celle des apps Google, licence libre OFL) sur toute l'échelle
   typographique ; surfaces étagées comme les Réglages d'Android 16 (fond en retrait, cartes et groupes qui ressortent,
-  barre de recherche comprise) ; « 1 élément » au singulier.
+  barre de recherche comprise) ; « 1 élément » au singulier ; bandeau « Active le remplissage automatique » en
+  conseil (bleu, boutons courts) au lieu d'une alerte rouge dont le second bouton était écrasé.
 
 ## 0.4.10
 

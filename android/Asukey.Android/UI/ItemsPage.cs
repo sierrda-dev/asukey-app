@@ -417,24 +417,27 @@ sealed class ItemsPage
         autofillBannerHost.RemoveAllViews();
         if (Flows.IsAutofillService(a) || App.Prefs.AutofillBannerDismissed) return;
         var c = a;
-        var tint = Ui.Error(c);
+        // Conseil, pas une erreur : teinte principale, icône et titre sur une ligne, boutons courts (le libellé long
+        // écrasait le second bouton en français).
+        var tint = Ui.Primary(c);
+        var title = Ui.Text(c, T("Active le remplissage automatique"), Resource.Attribute.textAppearanceTitleSmallEmphasized);
+        title.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
         var head = Ui.H(c, 12,
-            Ui.TintedCircle(c, Resource.Drawable.ms_warning_fill, tint, 36, 20),
-            Ui.Fill(c),
+            Ui.TintedCircle(c, Resource.Drawable.ms_keyboard, tint, 36, 20),
+            title,
             Ui.IconButton(c, Resource.Drawable.ms_close, T("Masquer"), () =>
             {
                 App.Prefs.AutofillBannerDismissed = true;
                 App.SavePrefs();
                 RefreshAutofillBanner();
             }));
-        var title = Ui.Text(c, T("Active le remplissage automatique"), Resource.Attribute.textAppearanceTitleSmallEmphasized);
         var sub = Ui.Small(c, T("asukey proposera tes identifiants dans Chrome et les apps — le geste le plus utile sur téléphone."));
         var actions = Ui.H(c, 8,
-            Ui.Button(c, T("Activer le remplissage automatique"), ButtonKind.Filled, Resource.Drawable.ms_keyboard, () => Flows.OpenAutofillSettings(a)),
+            Ui.Button(c, T("Activer"), ButtonKind.Filled, click: () => Flows.OpenAutofillSettings(a)),
             Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake
                 ? Ui.Button(c, T("Clés d'accès"), ButtonKind.Tonal, Resource.Drawable.ms_passkey, () => Flows.OpenCredentialSettings(a))
                 : null);
-        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 8, head, title, sub, actions), 16, 14, 12, 14), Ui.Pastel(c, tint), 28);
+        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 8, head, Ui.Pad(Ui.V(c, 12, sub, actions), 48, 0, 8, 0)), 16, 12, 8, 16), Ui.Pastel(c, tint), 28);
         autofillBannerHost.AddView(Ui.Margins(card, c, 16, 0, 16, 8));
     }
 
