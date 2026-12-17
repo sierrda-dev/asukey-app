@@ -180,12 +180,15 @@ sealed class SettingsPage
     {
         col.AddView(Ui.LargeTitle(c, T("Réglages")));
 
+        // Compte à part, en tête : photo, nom et adresse ; tout le reste du compte est sur sa page.
         var p = s.Data.Profile ?? new Profile();
         var name = p.FullName.Length > 0 ? p.FullName : T("Ton profil");
+        col.AddView(Ui.SectionTitle(c, T("Compte")));
         var profile = new Ui.Group(c);
-        profile.Add(Ui.Row(c, name, p.Email.Length > 0 ? p.Email : T("Ajouter ton adresse e-mail"), leading: Ui.Initials(c, name, 48), trailing: Ui.Icon(c, Resource.Drawable.ms_edit, 20),
-            click: () => _ = EditProfileAsync()));
+        profile.Add(Ui.Row(c, name, p.Email.Length > 0 ? p.Email : T("Photo, nom, adresse e-mail"), leading: ProfilePhoto.Avatar(c, p, name, 56),
+            trailing: Ui.Icon(c, Resource.Drawable.ms_chevron_right, 22), click: () => OpenSection("account")));
         col.AddView(profile);
+        col.AddView(Ui.SectionTitle(c, T("Réglages de l'app")));
 
         // Remplissage + Sécurité en tête, puis le reste — mêmes familles qu'avant.
         var hub = new Ui.Group(c);
@@ -200,15 +203,8 @@ sealed class SettingsPage
         HubRow("gen", T("Générateur"), T("Mots de passe, alias e-mail"), Resource.Drawable.ms_password_fill, Tint.Gen);
         HubRow("look", T("Apparence"), T("Thème, couleurs, langue"), Resource.Drawable.ms_palette_fill, Tint.Look);
         HubRow("data", T("Données"), T("Importer, exporter, archive, corbeille"), Resource.Drawable.ms_inventory_2_fill, Tint.Data);
-        HubRow("account", T("Compte"), T("Verrouiller ce téléphone"), Resource.Drawable.ms_lock_fill, Tint.Account);
         HubRow("about", T("À propos"), T("Version {0}", App.Version), Resource.Drawable.ms_info_fill, Tint.About);
         col.AddView(hub);
-
-        // Action destructive isolée en bas du hub.
-        var danger = new Ui.Group(c);
-        danger.Add(Ui.Row(c, T("Oublier ce coffre sur ce téléphone"), T("Efface la copie locale ; ton coffre reste sur tes autres appareils et dans ton cloud"),
-            Resource.Drawable.ms_logout_fill, null, () => _ = ForgetAsync(), Ui.Error(c), tintedIcon: true));
-        col.AddView(Ui.Margins(danger, c, 0, 16, 0, 0));
     }
 
     void BuildSub(Context c, VaultSession s, string key)
@@ -243,7 +239,7 @@ sealed class SettingsPage
             case "gen": BuildGen(c); break;
             case "look": BuildLook(c); break;
             case "data": BuildData(c); break;
-            case "account": BuildAccount(c); break;
+            case "account": BuildAccount(c, s); break;
             case "about": BuildAbout(c); break;
             default: OpenSection(null); break;
         }
@@ -456,11 +452,40 @@ sealed class SettingsPage
         col.AddView(data);
     }
 
-    void BuildAccount(Context c)
+    void BuildAccount(Context c, VaultSession s)
     {
+        var p = s.Data.Profile ?? new Profile();
+        var name = p.FullName.Length > 0 ? p.FullName : T("Ton profil");
+
+        // Photo en grand, au centre, comme le compte Google dans les Réglages d'Android.
+        var avatar = ProfilePhoto.Avatar(c, p, name, 104);
+        if (avatar is TextView initials) initials.SetTextSize(Android.Util.ComplexUnitType.Sp, 36);
+        Ui.AsButton(avatar, T("Changer la photo du profil"));
+        avatar.Click += (_, _) => _ = ChangePhotoAsync();
+        var change = Ui.Button(c, p.Photo == null ? T("Ajouter une photo") : T("Changer la photo"), ButtonKind.Tonal, Resource.Drawable.ms_photo_camera, () => _ = ChangePhotoAsync());
+        var who = Ui.V(c, 12, avatar, Ui.Text(c, name, Resource.Attribute.textAppearanceHeadlineSmall), change);
+        who.SetGravity(GravityFlags.CenterHorizontal);
+        col.AddView(Ui.Pad(who, 16, 8, 16, 8));
+
+        col.AddView(Ui.SectionTitle(c, T("Tes informations")));
+        var info = new Ui.Group(c);
+        info.Add(Ui.Row(c, T("Nom"), p.FullName.Length > 0 ? p.FullName : T("Ajouter"), Resource.Drawable.ms_person, null, () => _ = EditProfileAsync(), Tint.Account, tintedIcon: true));
+        info.Add(Ui.Row(c, T("Adresse e-mail"), p.Email.Length > 0 ? p.Email : T("Ajouter"), Resource.Drawable.ms_mail, null, () => _ = EditProfileAsync(), Tint.Account, tintedIcon: true));
+        info.Add(Ui.Row(c, T("Téléphone"), p.Phone.Length > 0 ? p.Phone : T("Ajouter"), Resource.Drawable.ms_call, null, () => _ = EditProfileAsync(), Tint.Account, tintedIcon: true));
+        col.AddView(info);
+        col.AddView(Ui.Pad(Ui.Small(c, T("Gardés chiffrés dans ton coffre et synchronisés avec tes autres appareils. Pas de compte asukey.")), 32, 8, 32, 0));
+
+        col.AddView(Ui.SectionTitle(c, T("Ce téléphone")));
         var acc = new Ui.Group(c);
         acc.Add(Ui.Row(c, T("Verrouiller maintenant"), null, Resource.Drawable.ms_lock_fill, null, App.Lock, Tint.Account, tintedIcon: true));
+        acc.Add(Ui.Row(c, T("Oublier ce coffre sur ce téléphone"), T("Efface la copie locale ; ton coffre reste sur tes autres appareils et dans ton cloud"),
+            Resource.Drawable.ms_logout_fill, null, () => _ = ForgetAsync(), Ui.Error(c), tintedIcon: true));
         col.AddView(acc);
+    }
+
+    async Task ChangePhotoAsync()
+    {
+        if (await ProfilePhoto.ChooseAsync(a)) Refresh();
     }
 
     void BuildAbout(Context c)

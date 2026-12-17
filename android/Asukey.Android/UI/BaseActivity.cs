@@ -132,9 +132,28 @@ public abstract class BaseActivity : AppCompatActivity
         return fileRequest.Task;
     }
 
+    TaskCompletionSource<(bool Ok, Intent? Data)>? genericRequest;
+    const int GenericCode = 4713;
+
+    /// <summary>Lance une activité système (appareil photo, sélecteur de photos…) et attend son résultat.</summary>
+    public Task<(bool Ok, Intent? Data)> ForResultAsync(Intent i)
+    {
+        genericRequest?.TrySetResult((false, null));
+        genericRequest = new();
+        try { StartActivityForResult(i, GenericCode); }
+        catch (ActivityNotFoundException) { genericRequest.TrySetResult((false, null)); }
+        return genericRequest.Task;
+    }
+
     protected override void OnActivityResult(int requestCode, Result resultCode, Intent? data)
     {
         base.OnActivityResult(requestCode, resultCode, data);
+        if (requestCode == GenericCode)
+        {
+            var g = genericRequest;
+            genericRequest = null;
+            g?.TrySetResult((resultCode == Result.Ok, data));
+        }
         if (requestCode is PickCode or CreateCode)
         {
             var tcs = fileRequest;

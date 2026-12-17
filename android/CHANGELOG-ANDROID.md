@@ -39,6 +39,11 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   chaque alerte se déplie sur place ; un élément ouvre une feuille avec l'identifiant, le mot de passe (à afficher,
   copier), l'ouverture du site, le remplacement par un mot de passe robuste et « Ignorer cette alerte », sans quitter
   la Sentinelle.
+- **Compte** : partie à part en tête des réglages (photo, nom, adresse). Sa page montre la photo en grand et permet de
+  la choisir dans la galerie (sélecteur de photos d'Android, Google Photos compris), avec l'appareil photo ou depuis
+  Google Drive et les fichiers, ou de la retirer ; recadrée en carré, 256 px, sans métadonnées, comme sur Windows, et
+  synchronisée avec le profil du coffre. Nom, adresse, téléphone, « Verrouiller maintenant » et « Oublier ce coffre »
+  y sont regroupés.
 
 ## 0.4.10
 
