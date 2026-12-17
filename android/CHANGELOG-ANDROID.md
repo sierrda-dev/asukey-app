@@ -23,6 +23,8 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   même famille) au lieu de la police machine à écrire d'Android ; les libellés des champs restent en police normale.
 - **Éditeur** : titre « Nouvel élément » avec la catégorie en sous-titre (il était coupé) ; champs remplis de la couleur
   des cartes, qui ressortent sur le fond ; bouton « Ajouter un champ » à sa taille au lieu de toute la largeur.
+- **Choix** : les listes de choix (rubrique, coffre, thème, langue, délai de verrouillage…) s'ouvrent en feuille du bas,
+  choix en cours coché, au lieu d'une boîte de dialogue ; les confirmations restent des dialogues.
 
 ## 0.4.10
 
