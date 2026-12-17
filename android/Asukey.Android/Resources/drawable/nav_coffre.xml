@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Navigation : outlined au repos, filled à la sélection (Material 3). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:drawable="@drawable/ms_lock_fill" android:state_checked="true" />
+  <item android:drawable="@drawable/ms_lock_fill" android:state_selected="true" />
+  <item android:drawable="@drawable/ms_lock" />
+</selector>

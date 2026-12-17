@@ -144,26 +144,26 @@ sealed class WatchtowerPage
             card.Click += (_, _) => a.ShowList("watch:" + kind, title);
             issueHost.AddView(card);
         }
-        AddIssue("breached", T("Mots de passe compromis"), T("Apparus dans une fuite de données connue"), Resource.Drawable.ms_error, Ui.Error(c));
-        AddIssue("weak", T("Mots de passe faibles"), T("Faciles à deviner"), Resource.Drawable.ms_warning, Ui.Error(c));
-        AddIssue("reused", T("Mots de passe réutilisés"), T("Un même mot de passe sur plusieurs sites"), Resource.Drawable.ms_file_copy, Ui.Warn(c));
-        AddIssue("twofa", T("2FA disponible"), T("Ces sites proposent un code à usage unique"), Resource.Drawable.ms_schedule, Ui.StepTwoFactor(c));
-        AddIssue("passkey", T("Clés d'accès possibles"), T("Connexion sans mot de passe sur ces sites"), Resource.Drawable.ms_passkey, Ui.Good(c));
-        AddIssue("insecure", T("Sites non sécurisés"), T("Adresse en http:// sans chiffrement"), Resource.Drawable.ms_link_off, Ui.Warn(c));
-        AddIssue("old", T("Mots de passe anciens"), T("Pas changés depuis plus d'un an"), Resource.Drawable.ms_history, Ui.Muted(c));
-        AddIssue("expiring", T("Expirent bientôt"), T("Cartes, documents et clés"), Resource.Drawable.ms_calendar_month, Ui.Warn(c));
-        AddIssue("duplicate", T("Doublons"), T("Même site et même identifiant"), Resource.Drawable.ms_content_copy, Ui.Muted(c));
-        AddIssue("ignored", T("Alertes ignorées"), T("Tu les as écartées"), Resource.Drawable.ms_visibility_off, Ui.Muted(c));
+        AddIssue("breached", T("Mots de passe compromis"), T("Apparus dans une fuite de données connue"), Resource.Drawable.ms_error_fill, Ui.Error(c));
+        AddIssue("weak", T("Mots de passe faibles"), T("Faciles à deviner"), Resource.Drawable.ms_warning_fill, Ui.Error(c));
+        AddIssue("reused", T("Mots de passe réutilisés"), T("Un même mot de passe sur plusieurs sites"), Resource.Drawable.ms_file_copy_fill, Ui.Warn(c));
+        AddIssue("twofa", T("2FA disponible"), T("Ces sites proposent un code à usage unique"), Resource.Drawable.ms_schedule_fill, Ui.StepTwoFactor(c));
+        AddIssue("passkey", T("Clés d'accès possibles"), T("Connexion sans mot de passe sur ces sites"), Resource.Drawable.ms_passkey_fill, Ui.Good(c));
+        AddIssue("insecure", T("Sites non sécurisés"), T("Adresse en http:// sans chiffrement"), Resource.Drawable.ms_link_off_fill, Ui.Warn(c));
+        AddIssue("old", T("Mots de passe anciens"), T("Pas changés depuis plus d'un an"), Resource.Drawable.ms_history_fill, Ui.Muted(c));
+        AddIssue("expiring", T("Expirent bientôt"), T("Cartes, documents et clés"), Resource.Drawable.ms_calendar_month_fill, Ui.Warn(c));
+        AddIssue("duplicate", T("Doublons"), T("Même site et même identifiant"), Resource.Drawable.ms_content_copy_fill, Ui.Muted(c));
+        AddIssue("ignored", T("Alertes ignorées"), T("Tu les as écartées"), Resource.Drawable.ms_visibility_off_fill, Ui.Muted(c));
         if (issueHost.ChildCount == 0)
         {
-            var ok = Ui.Card(c, Ui.Pad(Ui.H(c, 16, Ui.TintedCircle(c, Resource.Drawable.ms_verified_user, Ui.Good(c), 48, 26),
+            var ok = Ui.Card(c, Ui.Pad(Ui.H(c, 16, Ui.TintedCircle(c, Resource.Drawable.ms_verified_user_fill, Ui.Good(c), 48, 26),
                 Ui.V(c, 2, Ui.Title(c, T("Tout va bien")), Ui.Small(c, T("Aucune alerte pour le moment.")))), 20, 20, 20, 20),
                 Ui.Pastel(c, Ui.Good(c)), 24);
             col.AddView(Ui.Margins(ok, c, 16, 12, 16, 0));
         }
         else
         {
-            col.AddView(Ui.SectionHeader(c, T("À regarder"), Resource.Drawable.ms_shield, Ui.Primary(c)));
+            col.AddView(Ui.SectionHeader(c, T("À regarder"), Resource.Drawable.ms_shield_fill, Ui.Primary(c)));
             col.AddView(Ui.Margins(issueHost, c, 16, 0, 16, 0));
         }
     }

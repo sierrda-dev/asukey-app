@@ -14,6 +14,11 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 - **Détails Expressive** : anneau de la Sentinelle et barre de l'écran de démarrage ondulés, profil de l'écran de
   déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
 
+## 0.4.5
+
+Icônes : Material Symbols Rounded filled pour pastilles (Coffre, Sentinelle, Réglages) et navigation bas
+outlined → filled à la sélection. Plus de glyphes texte / emoji dans les mockups de démo.
+
 ## 0.4.4
 
 Polish UX Material 3 (recherche pilule, FAB étendu, pastilles colorées, cartes pastel, Sentinelle recentrée
