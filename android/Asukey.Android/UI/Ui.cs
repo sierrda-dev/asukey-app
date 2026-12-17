@@ -429,6 +429,29 @@ static class Ui
         return Pad(tv, 16, 4, 16, 4);
     }
 
+    /// <summary>
+    /// Sur largeur ≥ 600 dp, centre <paramref name="content"/> avec largeur max (~840 dp).
+    /// Téléphone : renvoie le contenu tel quel (pas de redesign).
+    /// </summary>
+    public static View WideContent(Context c, View content, int maxDp = 840)
+    {
+        if ((c.Resources?.Configuration?.ScreenWidthDp ?? 0) < 600) return content;
+        var outer = new FrameLayout(c);
+        var maxPx = Dp(c, maxDp);
+        content.LayoutParameters = new FrameLayout.LayoutParams(Match, Match, GravityFlags.CenterHorizontal);
+        outer.AddView(content);
+        outer.LayoutChange += (_, e) =>
+        {
+            var w = Math.Min(Math.Max(0, e.Right - e.Left), maxPx);
+            if (content.LayoutParameters is FrameLayout.LayoutParams lp && lp.Width != w)
+            {
+                lp.Width = w;
+                content.LayoutParameters = lp;
+            }
+        };
+        return outer;
+    }
+
     /// <summary>Carte remplie, coins arrondis Expressive.</summary>
     public static MaterialCardView Card(Context c, View content, int? color = null, float radiusDp = 24)
     {

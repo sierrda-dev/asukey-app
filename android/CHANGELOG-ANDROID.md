@@ -1,5 +1,11 @@
 # Journal des versions Android
 
+## 0.4.9
+
+Tablette / pliable : liste + fiche Coffre en `SlidingPaneLayout` (≥ 600 dp) ; Sentinelle et Réglages
+centrés (largeur max ~840 dp). Téléphone inchangé (fiche en activité plein écran). Capacités produit
+inchangées.
+
 ## 0.4.8
 
 Réglages en hub (mêmes familles, Remplissage / Sécurité en tête, Oublier isolé) avec sous-écrans ;

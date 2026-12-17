@@ -399,5 +399,7 @@ static partial class L10n
         ["Importer, exporter, archive, corbeille"] = "Import, export, archive, trash",
         ["Verrouiller ce téléphone"] = "Lock this phone",
         ["Score de sécurité : {0} sur 100, {1}"] = "Security score: {0} out of 100, {1}",
+        ["Sélectionne un élément"] = "Select an item",
+        ["La fiche s'affiche ici, à côté de la liste."] = "The details show here, beside the list.",
     };
 }

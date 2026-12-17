@@ -7,8 +7,8 @@
     <AssemblyName>asukey</AssemblyName>
     <ApplicationId>dev.sierrda.asukey</ApplicationId>
     <ApplicationTitle>asukey</ApplicationTitle>
-    <ApplicationDisplayVersion>0.4.8</ApplicationDisplayVersion>
-    <ApplicationVersion>8</ApplicationVersion>
+    <ApplicationDisplayVersion>0.4.9</ApplicationDisplayVersion>
+    <ApplicationVersion>9</ApplicationVersion>
     <!-- Réglages propres à Android (DroidPrefs) lus par réflexion : à garder avec le découpage. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <!--
@@ -28,6 +28,7 @@
     <AndroidEnableProfiledAot>true</AndroidEnableProfiledAot>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Xamarin.AndroidX.SlidingPaneLayout" Version="1.2.0.25" />
     <PackageReference Include="Xamarin.Google.Android.Material" Version="1.14.0.6" />
     <PackageReference Include="Xamarin.AndroidX.Biometric" Version="1.1.0.33" />
     <PackageReference Include="Xamarin.AndroidX.Browser" Version="1.10.0.1" />

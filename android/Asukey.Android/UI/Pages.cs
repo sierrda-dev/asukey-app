@@ -30,7 +30,7 @@ sealed class WatchtowerPage
         Ui.Pad(col, 0, 16, 0, 32);
         var scroll = new ScrollView(a);
         scroll.AddView(col);
-        View = scroll;
+        View = Ui.WideContent(a, scroll);
     }
 
     public static IReadOnlyCollection<string> ListFor(WatchtowerReport r, string kind) => kind switch
