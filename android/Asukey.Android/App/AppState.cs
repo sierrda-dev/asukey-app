@@ -34,7 +34,7 @@ static class App
         DefaultRequestHeaders = { { "User-Agent", "asukey-android/" + Version } },
     };
 
-    public const string Version = "0.4.6";
+    public const string Version = "0.4.7";
 
     /// <summary>Le coffre a changé (modification ici, synchro reçue) : les écrans se mettent à jour.</summary>
     public static event Action? Changed;
@@ -197,6 +197,8 @@ sealed class DroidPrefs
     public bool InlineSuggestions { get; set; } = true;
     /// <summary>Bandeau « Active le remplissage » masqué volontairement (jusqu'à activation système).</summary>
     public bool AutofillBannerDismissed { get; set; }
+    /// <summary>Requêtes récentes de la SearchView du coffre (locales, max 8).</summary>
+    public List<string> RecentSearches { get; set; } = [];
     /// <summary>Applications Android associées à un site, ajoutées quand tu choisis un identifiant pour une app.</summary>
     public Dictionary<string, string> AppSites { get; set; } = [];
     /// <summary>Sites signalés comme trompeurs que tu as marqués « C'est bien le bon site ».</summary>

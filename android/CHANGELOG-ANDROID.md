@@ -1,5 +1,11 @@
 # Journal des versions Android
 
+## 0.4.7
+
+Recherche coffre : SearchBar + SearchView Material 3 (historique local, sync / avatar en
+actions, collapse au retour). Overlay remplissage : poignée, coins Expressive, lignes pick
+alignées avatar, RemoteViews plus aérées, états vides du picker avec CTA. Capacités inchangées.
+
 ## 0.4.6
 
 Polish UX rapide Material 3 : états vides contextualisés (recherche, filtres, corbeille, Sentinelle),
