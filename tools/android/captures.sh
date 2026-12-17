@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Captures d'écran de l'app Android sur un émulateur (CI, job « android-screens », ou en local avec adb).
+# Usage : tools/android/captures.sh <apk Debug> <dossier de sortie>
+# Le coffre d'exemple (Camille Martin, données fictives) est créé par CaptureActivity, présente seulement en Debug.
+# Sortie : <dossier>/<appareil>-<thème>/<nn>-<écran>.png, téléphone puis pliable déplié, clair puis sombre.
+set -euo pipefail
+APK="$1"; OUT="$2"
+PKG=dev.sierrda.asukey
+mkdir -p "$OUT"
+adb install -r -g "$APK" >/dev/null
+
+SCREENS=(
+  "setup"                       # crée le coffre d'exemple, puis la liste
+  "list"
+  "item:Nébula Mail"
+  "item:Banque Horizon"
+  "item:Carte Visa"
+  "edit:Nébula Mail"
+  "new"
+  "new-sheet"
+  "generator"
+  "watchtower"
+  "settings"
+  "unlock"
+)
+
+shot() { # $1 = dossier, $2 = nom
+  sleep 4
+  adb exec-out screencap -p > "$1/$2.png"
+}
+
+run() { # $1 = appareil, $2 = thème
+  local dir="$OUT/$1-$2"; mkdir -p "$dir"
+  adb shell cmd uimode night "$([ "$2" = sombre ] && echo yes || echo no)"
+  local n=0
+  for s in "${SCREENS[@]}"; do
+    n=$((n + 1))
+    adb shell am start -W -n "$PKG/$PKG.CaptureActivity" -e screen "'$s'" >/dev/null
+    local name; name=$(printf '%02d-%s' "$n" "$(echo "$s" | iconv -f utf-8 -t ascii//TRANSLIT | tr ' :' '--' | tr -cd 'A-Za-z0-9-')")
+    shot "$dir" "$name"
+  done
+  adb shell am force-stop "$PKG"
+}
+
+adb shell settings put system screen_off_timeout 600000
+adb shell svc power stayon true
+
+# Téléphone (taille de l'émulateur).
+run telephone clair
+run telephone sombre
+
+# Pliable déplié : écran de Pixel Fold ouvert (2208 × 1840 px, 420 dpi ≈ 840 dp de large).
+adb shell wm size 1840x2208
+adb shell wm density 420
+sleep 3
+run pliable clair
+run pliable sombre
+adb shell wm size reset
+adb shell wm density reset
+ls -R "$OUT" | head -80
