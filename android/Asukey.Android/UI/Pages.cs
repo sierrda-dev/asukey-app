@@ -106,11 +106,16 @@ sealed class WatchtowerPage
             intent.PutExtra(Android.Content.Intent.ExtraText, text);
             a.StartActivity(Android.Content.Intent.CreateChooser(intent, T("Partager mon score")));
         });
-        var headerInner = Ui.V(c, 12, ringBox,
-            Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)),
-            share);
+        var scoreDesc = T("Score de sécurité : {0} sur 100, {1}", r.Score, T(r.Verdict));
+        ringBox.ContentDescription = scoreDesc;
+        score.ImportantForAccessibility = ImportantForAccessibility.No;
+        verdictLabel.ImportantForAccessibility = ImportantForAccessibility.No;
+        ring.ImportantForAccessibility = ImportantForAccessibility.No;
+        var analyzed = Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total));
+        var headerInner = Ui.V(c, 12, ringBox, analyzed, share);
         headerInner.SetGravity(GravityFlags.CenterHorizontal);
         var header = Ui.Card(c, Ui.Pad(headerInner, 20, 24, 20, 20), radiusDp: 28);
+        header.ContentDescription = $"{scoreDesc}. {T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)}";
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
 
         var bar = Ui.H(c, 3);
@@ -150,8 +155,10 @@ sealed class WatchtowerPage
             body.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
             var row = Ui.H(c, 16, count, body, Ui.TintedCircle(c, icon, tint, 44, 22));
             var card = Ui.Card(c, Ui.Pad(row, 18, 16, 14, 16), Ui.Pastel(c, tint), 24);
-            card.Clickable = true; card.Focusable = true;
             card.Click += (_, _) => a.ShowList("watch:" + kind, title);
+            Ui.AsButton(card, $"{n}, {title}, {sub}");
+            count.ImportantForAccessibility = ImportantForAccessibility.No;
+            body.ImportantForAccessibility = ImportantForAccessibility.No;
             issueHost.AddView(card);
         }
         AddIssue("breached", T("Mots de passe compromis"), T("Apparus dans une fuite de données connue"), Resource.Drawable.ms_error_fill, Ui.Error(c));

@@ -40,17 +40,20 @@ public abstract class OverlayActivity : BaseActivity
         var scroll = new ScrollView(this) { FillViewport = false };
         scroll.AddView(host);
         var sheet = Ui.V(this, 0);
-        // Poignée de drag Material (feuille bas).
-        var handle = new View(this) { ContentDescription = T("Fermer") };
-        handle.Background = Ui.Round(this, Ui.Muted(this), 2);
-        handle.LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(this, 36), Ui.Dp(this, 4))
+        // Poignée visuelle 36×4, cible tactile ≥ 48 dp (a11y).
+        var handleHit = new FrameLayout(this)
         {
-            Gravity = GravityFlags.CenterHorizontal,
-            TopMargin = Ui.Dp(this, 10),
-            BottomMargin = Ui.Dp(this, 4),
+            ContentDescription = T("Fermer"),
+            Clickable = true,
+            Focusable = true,
+            LayoutParameters = new LinearLayout.LayoutParams(Ui.Match, Ui.Dp(this, 48)),
         };
-        handle.Click += (_, _) => Cancel();
-        sheet.AddView(handle);
+        var handle = new View(this);
+        handle.Background = Ui.Round(this, Ui.Muted(this), 2);
+        handle.ImportantForAccessibility = ImportantForAccessibility.No;
+        handleHit.AddView(handle, new FrameLayout.LayoutParams(Ui.Dp(this, 36), Ui.Dp(this, 4), GravityFlags.Center));
+        handleHit.Click += (_, _) => Cancel();
+        sheet.AddView(handleHit);
         sheet.AddView(scroll, new LinearLayout.LayoutParams(Ui.Match, Ui.Wrap));
         card.AddView(sheet);
         var w = Math.Min(Ui.Dp(this, 560), Resources!.DisplayMetrics!.WidthPixels - Ui.Dp(this, 16));
@@ -59,7 +62,9 @@ public abstract class OverlayActivity : BaseActivity
         SetContentView(root);
         OnBack(Cancel);
         card.TranslationY = Ui.Dp(this, 48); card.Alpha = 0;
-        card.Animate()!.TranslationY(0).Alpha(1).SetDuration(220).Start();
+        if (!Ui.ReduceMotion(this))
+            card.Animate()!.TranslationY(0).Alpha(1).SetDuration(180).Start();
+        else { card.TranslationY = 0; card.Alpha = 1; }
     }
 
     /// <summary>Remplace le contenu de la feuille.</summary>
