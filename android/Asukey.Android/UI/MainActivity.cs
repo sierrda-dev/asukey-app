@@ -95,12 +95,27 @@ public sealed class MainActivity : BaseActivity
         });
         // Après une bascule téléphone ↔ tablette (voir OnConfigurationChanged) : même onglet, même fiche.
         var restoredPage = savedInstanceState?.GetInt("page", -1) ?? -1;
-        ShowPage((restoredPage is >= 0 and <= 2) ? restoredPage : (Intent?.GetStringExtra("page") == "watchtower" ? 1 : 0));
+        ShowPage((restoredPage is >= 0 and <= 2) ? restoredPage : PageFor(Intent));
         Refresh();
+        OpenFromIntent(Intent);
         if (savedInstanceState?.GetString("detail") is { Length: > 0 } detailId && restoredPage == 0 && !OpenItemDetail(detailId)
             && App.Session?.Get(detailId) != null)
             StartActivity(new Intent(this, typeof(ItemActivity)).PutExtra("id", detailId));
         RequestNotifications();
+    }
+
+    static int PageFor(Intent? i) => i?.GetStringExtra("page") switch { "watchtower" => 1, "settings" => 2, _ => 0 };
+
+    /// <summary>Ouvre une fiche (« item ») ou une feuille (« sheet ») demandée par l'intent : liens internes et captures.</summary>
+    void OpenFromIntent(Intent? i)
+    {
+        if (i?.GetStringExtra("item") is { Length: > 0 } id && App.Session?.Get(id) != null && !OpenItemDetail(id))
+            StartActivity(new Intent(this, typeof(ItemActivity)).PutExtra("id", id));
+        switch (i?.GetStringExtra("sheet"))
+        {
+            case "new-sheet": NewItemSheet.Show(this); break;
+            case "generator": GeneratorSheet.Show(this); break;
+        }
     }
 
     protected override void OnSaveInstanceState(Bundle outState)
@@ -125,7 +140,9 @@ public sealed class MainActivity : BaseActivity
     protected override void OnNewIntent(Intent? intent)
     {
         base.OnNewIntent(intent);
-        if (built && intent?.GetStringExtra("page") == "watchtower") ShowPage(1);
+        if (!built || intent == null) return;
+        if (intent.GetStringExtra("page") != null) ShowPage(PageFor(intent));
+        OpenFromIntent(intent);
     }
 
     protected override void OnDestroy()
