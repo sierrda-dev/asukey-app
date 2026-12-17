@@ -1,6 +1,6 @@
 # Journal des versions Android
 
-## Prochaine version
+## 0.4.11
 
 Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 
