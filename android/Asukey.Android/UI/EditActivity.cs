@@ -58,7 +58,8 @@ public sealed class EditActivity : BaseActivity
         }
         signIn = item.Field("signin");
 
-        var toolbar = new MaterialToolbar(this) { Title = isNew ? T("Nouvel élément · {0}", Ui.CategoryLabel(item.Category)) : T("Modifier") };
+        // Titre court + catégorie en sous-titre : « Nouvel élément · Identifiant » était coupé à côté d'Enregistrer.
+        var toolbar = new MaterialToolbar(this) { Title = isNew ? T("Nouvel élément") : T("Modifier"), Subtitle = Ui.CategoryLabel(item.Category) };
         toolbar.SetNavigationIcon(Resource.Drawable.ms_close);
         toolbar.NavigationContentDescription = T("Fermer");
         toolbar.NavigationClick += (_, _) => _ = CloseAsync();
@@ -107,7 +108,9 @@ public sealed class EditActivity : BaseActivity
         customBox = Ui.V(c, 12);
         body.AddView(customBox);
         foreach (var cf in item.Custom) AddCustom(cf);
-        body.AddView(Ui.Button(c, T("Ajouter un champ"), ButtonKind.Tonal, Resource.Drawable.ms_add, () => _ = NewCustomAsync()));
+        var addField = Ui.Button(c, T("Ajouter un champ"), ButtonKind.Tonal, Resource.Drawable.ms_add, () => _ = NewCustomAsync());
+        addField.LayoutParameters = Ui.Lp(Ui.Wrap, Ui.Wrap);
+        body.AddView(addField);
 
         body.AddView(Ui.Field(c, T("Notes"), out notesEdit, item.Notes, multiline: true));
 

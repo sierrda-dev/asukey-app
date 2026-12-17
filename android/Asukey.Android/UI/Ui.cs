@@ -368,6 +368,8 @@ static class Ui
     public static TextInputLayout Field(Context c, string hint, out TextInputEditText edit, string value = "", bool secret = false, bool multiline = false, InputTypes? input = null, string? helper = null)
     {
         var layout = new TextInputLayout(c, null, Resource.Attribute.textInputOutlinedStyle) { Hint = hint };
+        // Champ plein sur la surface en retrait des pages : il ressort comme les cartes (voir Page / Raised).
+        layout.BoxBackgroundColor = Raised(c);
         edit = new TextInputEditText(layout.Context!);
         edit.Text = value;
         if (secret)
