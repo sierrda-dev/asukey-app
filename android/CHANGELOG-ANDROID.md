@@ -1,5 +1,11 @@
 # Journal des versions Android
 
+## 0.4.8
+
+Réglages en hub (mêmes familles, Remplissage / Sécurité en tête, Oublier isolé) avec sous-écrans ;
+transitions FadeThrough entre onglets et SharedAxis à l'ouverture d'une section ; accessibilité
+TalkBack (descriptions de lignes, score Sentinelle, cibles ≥ 48 dp). Capacités produit inchangées.
+
 ## 0.4.7
 
 Recherche coffre : SearchBar + SearchView Material 3 (historique local, sync / avatar en

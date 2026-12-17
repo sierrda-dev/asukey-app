@@ -53,8 +53,13 @@ sealed class ItemsPage
         Ui.Margins(searchBar, c, 16, 8, 16, 8);
         syncButton = Ui.IconButton(c, Resource.Drawable.ms_sync, T("Synchroniser"), () => _ = SyncAsync());
         var account = App.Settings.Accounts.FirstOrDefault()?.Name ?? "";
-        avatar = Ui.Initials(c, App.Session?.Data.Profile?.FullName is { Length: > 0 } n ? n : account, 32);
-        avatar.TextSize = 13;
+        // Disque 40 dp dans une cible tactile 48 dp (TalkBack / doigt).
+        avatar = Ui.Initials(c, App.Session?.Data.Profile?.FullName is { Length: > 0 } n ? n : account, 40);
+        avatar.TextSize = 14;
+        avatar.SetMinimumWidth(Ui.Dp(c, 48));
+        avatar.SetMinimumHeight(Ui.Dp(c, 48));
+        avatar.Clickable = true;
+        avatar.Focusable = true;
         avatar.Click += (_, _) => ShowAccountMenu(avatar);
         avatar.ContentDescription = T("Profil et verrouillage");
         var endActions = Ui.H(c, 4, syncButton, avatar);
@@ -596,9 +601,10 @@ sealed class ItemsPage
         var text = Ui.V(c, 2, title, sub);
         text.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
         var trailing = Ui.H(c, 6);
-        if (App.Report() is { } r && (r.Breached.Contains(it.Id) || r.Weak.Contains(it.Id) || r.Reused.Contains(it.Id)))
+        var alert = App.Report() is { } r && (r.Breached.Contains(it.Id) || r.Weak.Contains(it.Id) || r.Reused.Contains(it.Id));
+        if (alert)
         {
-            var dot = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 10), Ui.Dp(c, 10)), ContentDescription = T("Alerte de la Sentinelle") };
+            var dot = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 10), Ui.Dp(c, 10)), ImportantForAccessibility = ImportantForAccessibility.No };
             dot.Background = Ui.Round(c, Ui.Error(c), 5);
             trailing.AddView(dot);
         }
@@ -606,13 +612,17 @@ sealed class ItemsPage
         var row = Ui.H(c, 16, Ui.Avatar(c, it, 44), text, trailing);
         row.SetMinimumHeight(Ui.Dp(c, 72));
         Ui.Pad(row, 16, 12, 16, 12);
-        row.Clickable = true; row.Focusable = true;
         var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
         row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Container(c), top, top, bottom, bottom));
         row.ClipToOutline = true;
         var id = it.Id;
         row.Click += (_, _) => ItemActions.OpenItem(c, id);
         row.LongClick += (_, _) => { row.PerformHapticFeedback(FeedbackConstants.LongPress); if (App.Session?.Get(id) is { } x) ItemActions.QuickSheet(a, x); };
+        var desc = scope == "trash" ? $"{it.Title}, {T("Supprimé le {0}", Date(it.DeletedAt ?? 0))}" : $"{it.Title}, {Search.Subtitle(it)}";
+        if (alert) desc += $", {T("Alerte de la Sentinelle")}";
+        Ui.AsButton(row, desc);
+        title.ImportantForAccessibility = ImportantForAccessibility.No;
+        sub.ImportantForAccessibility = ImportantForAccessibility.No;
         var lp = new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap);
         lp.SetMargins(Ui.Dp(c, 16), (edges & 1) != 0 ? 0 : Ui.Dp(c, 2), Ui.Dp(c, 16), 0);
         row.LayoutParameters = lp;
