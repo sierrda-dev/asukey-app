@@ -24,20 +24,34 @@ sealed class SettingsPage
 {
     readonly MainActivity a;
     public View View { get; }
-    readonly ScrollView scroll;
-    readonly LinearLayout col;
+    /// <summary>Contient la page affichée ; une nouvelle page remplace l'ancienne d'un seul bloc (axe partagé X).</summary>
+    readonly FrameLayout host;
+    ScrollView scroll;
+    LinearLayout col;
     /// <summary>null = hub ; sinon clé de section (fill, security, …).</summary>
     string? section;
+    /// <summary>Position dans le hub, retrouvée en revenant d'une section.</summary>
+    int hubScrollY;
 
     public SettingsPage(MainActivity a)
     {
         this.a = a;
-        col = Ui.V(a, 0);
-        Ui.Pad(col, 0, 16, 0, 40);
-        scroll = new ScrollView(a);
-        scroll.AddView(col);
-        View = Ui.WideContent(a, scroll);
+        host = new FrameLayout(a);
+        (scroll, col) = NewPage();
+        host.AddView(scroll);
+        View = Ui.WideContent(a, host);
     }
+
+    (ScrollView, LinearLayout) NewPage()
+    {
+        var c = Ui.V(a, 0);
+        Ui.Pad(c, 0, 16, 0, 40);
+        var sv = new ScrollView(a) { LayoutParameters = new FrameLayout.LayoutParams(Ui.Match, Ui.Match) };
+        sv.AddView(c);
+        return (sv, c);
+    }
+
+    public bool InSection => section != null;
 
     /// <summary>
     /// Garde la section ouverte et la position de défilement quand l'activité est recréée
@@ -47,12 +61,14 @@ sealed class SettingsPage
     {
         if (section != null) outState.PutString("settings.section", section);
         outState.PutInt("settings.scroll", scroll.ScrollY);
+        outState.PutInt("settings.hub", section == null ? scroll.ScrollY : hubScrollY);
     }
 
     public void Restore(Bundle? state)
     {
         if (state?.GetString("settings.section") is not { Length: > 0 } key) return;
         section = key;
+        hubScrollY = state.GetInt("settings.hub", 0);
         var y = state.GetInt("settings.scroll", 0);
         Refresh();
         if (y > 0) scroll.Post(() => scroll.ScrollTo(0, y));
@@ -108,18 +124,47 @@ sealed class SettingsPage
         600 => T("Après 10 minutes"), 3600 => T("Après 1 heure"), -1 => T("Jamais (déconseillé)"), _ => T("Après {0} s", s),
     };
 
+    /// <summary>
+    /// Ouvre une section ou revient au hub comme les Réglages d'Android : la page entière glisse et se fond
+    /// (axe partagé horizontal de Material 3), d'un seul bloc, au lieu d'être reconstruite ligne par ligne sur place.
+    /// </summary>
     void OpenSection(string? key)
     {
         var forward = key != null;
-        if (!Ui.ReduceMotion(a))
-        {
-            var t = new MaterialSharedAxis(MaterialSharedAxis.Z, forward);
-            t.SetDuration(200);
-            TransitionManager.BeginDelayedTransition(scroll, t);
-        }
+        if (forward && section == null) hubScrollY = scroll.ScrollY;
+        var old = scroll;
+        (scroll, col) = NewPage();
         section = key;
         Refresh();
-        scroll.ScrollTo(0, 0);
+        var y = forward ? 0 : hubScrollY;
+        if (y > 0) scroll.Post(() => scroll.ScrollTo(0, y));
+        if (!Ui.ReduceMotion(a))
+        {
+            var t = new MaterialSharedAxis(MaterialSharedAxis.X, forward);
+            TransitionManager.BeginDelayedTransition(host, t);
+        }
+        host.RemoveView(old);
+        host.AddView(scroll);
+    }
+
+    /* ---------- Retour prédictif (Android 14+) : la section suit le geste avant de céder la place au hub ---------- */
+
+    public void BackProgress(float progress, bool fromLeft)
+    {
+        if (section == null || Ui.ReduceMotion(a)) return;
+        // Repère Material : la page rétrécit jusqu'à 90 % et glisse un peu vers le bord opposé au geste.
+        var p = Math.Clamp(progress, 0f, 1f);
+        var shift = Ui.Dp(a, 24) * p;
+        scroll.PivotX = scroll.Width / 2f; scroll.PivotY = scroll.Height / 2f;
+        scroll.ScaleX = scroll.ScaleY = 1f - 0.1f * p;
+        scroll.TranslationX = fromLeft ? shift : -shift;
+        scroll.Alpha = 1f - 0.3f * p;
+    }
+
+    public void BackCancelled()
+    {
+        if (section == null) return;
+        scroll.Animate()!.ScaleX(1f).ScaleY(1f).TranslationX(0f).Alpha(1f).SetDuration(200).Start();
     }
 
     public void Refresh()

@@ -29,6 +29,10 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   de Material 3 Expressive).
 - **Réglages** : changer clair/sombre, les couleurs ou la langue garde la page ouverte (Apparence) et sa position,
   au lieu de revenir au menu des réglages.
+- **Mouvement plus souple** : dans les réglages, la section s'ouvre et se referme d'un seul bloc en glissant et en
+  fondu (axe partagé horizontal, comme les Réglages d'Android) au lieu d'être reconstruite ligne par ligne ; le hub
+  retrouve sa position. Le geste de retour (Android 14+) fait rétrécir la section sous le doigt avant de revenir.
+  Dans le coffre, changer de catégorie ou de rubrique fait un fondu enchaîné au lieu de lignes qui sautent.
 
 ## 0.4.10
 

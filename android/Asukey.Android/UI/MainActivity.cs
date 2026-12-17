@@ -92,7 +92,10 @@ public sealed class MainActivity : BaseActivity
             if (page == 2 && settings.HandleBack()) return;
             if (page != 0) { ShowPage(0); return; }
             MoveTaskToBack(true);
-        });
+        },
+        // Retour prédictif : une section des réglages suit le geste avant de revenir au hub.
+        progress: (p, left) => { if (page == 2) settings.BackProgress(p, left); },
+        cancelled: () => { if (page == 2) settings.BackCancelled(); });
         // Après une bascule téléphone ↔ tablette (voir OnConfigurationChanged) : même onglet, même fiche.
         var restoredPage = savedInstanceState?.GetInt("page", -1) ?? -1;
         settings.Restore(savedInstanceState);
