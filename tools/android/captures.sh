@@ -45,8 +45,8 @@ run() { # $1 = appareil, $2 = thème
   local n=0
   for s in "${SCREENS[@]}"; do
     n=$((n + 1))
-    # Nouvelle tâche à chaque fois : sinon Android ramène la tâche existante sans relancer CaptureActivity.
-    adb shell am start -W --activity-new-task --activity-clear-task -n "$PKG/$PKG.CaptureActivity" -e screen "'$s'" | grep -E 'Error|Warning|Status' || true
+    # Nouvelle tâche à chaque fois (NEW_TASK | CLEAR_TASK) : sinon Android ramène la tâche existante sans relancer CaptureActivity.
+    adb shell am start -W -f 0x10008000 -n "$PKG/$PKG.CaptureActivity" -e screen "'$s'" | grep -E 'Error|Warning|Status' || true
     local name; name=$(printf '%02d-%s' "$n" "$(echo "$s" | iconv -f utf-8 -t ascii//TRANSLIT | tr ' :' '--' | tr -cd 'A-Za-z0-9-')")
     shot "$dir" "$name"
   done
