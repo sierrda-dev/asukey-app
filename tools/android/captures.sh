@@ -33,7 +33,7 @@ shot() { # $1 = dossier, $2 = nom
   # CaptureActivity (transparente) prépare le coffre puis passe la main : on attend qu'elle ait disparu (30 s max,
   # la création du coffre d'exemple dérive la clé, c'est lent sur émulateur), puis que l'écran se pose.
   for _ in $(seq 30); do top | grep -q CaptureActivity || break; sleep 1; done
-  sleep 3
+  sleep 6
   # Journal : quel écran est au premier plan au moment de la capture.
   echo "$2 → $(top)"
   adb exec-out screencap -p > "$1/$2.png"
