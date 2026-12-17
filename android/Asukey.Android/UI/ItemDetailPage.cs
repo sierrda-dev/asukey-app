@@ -244,8 +244,17 @@ sealed class ItemDetailPage
 
     View Chip(string text, int icon)
     {
-        var chip = new Chip(a, null, Resource.Attribute.chipStyle) { Text = text, Clickable = false };
-        if (icon != 0) { chip.SetChipIconResource(icon); chip.ChipIconVisible = true; }
+        // Étiquette pleine et tonale (pas de contour) : informative, pas un bouton.
+        var chip = new Chip(a, null, Resource.Attribute.chipStyle) { Text = text, Clickable = false, Focusable = false };
+        chip.ChipStrokeWidth = 0;
+        chip.ChipBackgroundColor = Android.Content.Res.ColorStateList.ValueOf(Ui.C(Ui.Attr(a, Resource.Attribute.colorSecondaryContainer)));
+        chip.SetTextColor(Ui.C(Ui.Attr(a, Resource.Attribute.colorOnSecondaryContainer)));
+        if (icon != 0)
+        {
+            chip.SetChipIconResource(icon);
+            chip.ChipIconVisible = true;
+            chip.ChipIconTint = Android.Content.Res.ColorStateList.ValueOf(Ui.C(Ui.Attr(a, Resource.Attribute.colorOnSecondaryContainer)));
+        }
         return chip;
     }
 
@@ -277,7 +286,7 @@ sealed class ItemDetailPage
         var shown = !secret;
         var valueView = Ui.Body(c, "");
         valueView.SetTextIsSelectable(false);
-        if (secret || kind == FieldKind.Totp) valueView.Typeface = Typeface.Monospace;
+        if (secret || kind == FieldKind.Totp) Ui.UseMono(valueView);
         var labelView = Ui.Small(c, label);
         var text = Ui.V(c, 2, labelView, valueView);
         text.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);

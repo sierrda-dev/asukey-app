@@ -39,7 +39,7 @@ sealed class GeneratorView
         this.host = host;
         var c = a;
         output = Ui.Text(c, "", Resource.Attribute.textAppearanceHeadlineSmall);
-        output.Typeface = Typeface.Monospace;
+        Ui.UseMono(output);
         output.SetTextIsSelectable(true);
         output.SetMinLines(2);
         meter = new StrengthMeter(c);

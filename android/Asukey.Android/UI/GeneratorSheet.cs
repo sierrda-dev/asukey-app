@@ -18,7 +18,7 @@ static class GeneratorSheet
         var sheet = new BottomSheetDialog(a);
         var gen = new GeneratorView(a);
         var userOut = Ui.Text(a, "", Resource.Attribute.textAppearanceTitleLarge);
-        userOut.Typeface = Typeface.Monospace;
+        Ui.UseMono(userOut);
         userOut.SetTextIsSelectable(true);
         var modes = new MaterialButtonToggleGroup(a, null, Resource.Attribute.materialButtonToggleGroupStyle) { SingleSelection = true, SelectionRequired = true };
         foreach (var (id, label) in new[] { (1, T("Mots")), (2, T("Aléatoire")), (3, T("Alias e-mail")) })

@@ -172,7 +172,7 @@ public sealed class OnboardingActivity : BaseActivity
     void StepKit()
     {
         var code = Ui.Text(this, recoveryCode, Resource.Attribute.textAppearanceTitleLargeEmphasized);
-        code.Typeface = Android.Graphics.Typeface.Monospace;
+        Ui.UseMono(code);
         code.SetTextIsSelectable(true);
         var card = Ui.Card(this, Ui.Pad(Ui.V(this, 8, Ui.Label(this, T("Code de récupération")), code,
             Ui.Small(this, T("Avec ce code, tu peux rouvrir ton coffre si tu oublies ton mot de passe maître."))), 20, 20, 20, 20));
