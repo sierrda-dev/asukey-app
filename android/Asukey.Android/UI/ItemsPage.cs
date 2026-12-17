@@ -7,6 +7,7 @@ using Android.Views.InputMethods;
 using Android.Widget;
 using AndroidX.CoordinatorLayout.Widget;
 using AndroidX.RecyclerView.Widget;
+using AndroidX.SlidingPaneLayout.Widget;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Google.Android.Material.AppBar;
@@ -21,6 +22,7 @@ namespace Asukey.Droid.UI;
 /// <summary>
 /// Liste du coffre : SearchBar / SearchView Material 3, rubriques (tout, favoris, coffres, tags, archive,
 /// corbeille, alertes Sentinelle), filtres par catégorie, liste segmentée et bouton « Nouvel élément ».
+/// Sur largeur ≥ 600 dp : <see cref="SlidingPaneLayout"/> liste + fiche (<see cref="ItemDetailPage"/>).
 /// </summary>
 sealed class ItemsPage
 {
@@ -38,6 +40,10 @@ sealed class ItemsPage
     readonly LinearLayout empty;
     readonly ExtendedFloatingActionButton fab;
     readonly FrameLayout autofillBannerHost;
+    readonly bool wide;
+    readonly SlidingPaneLayout? pane = null;
+    readonly FrameLayout? detailHost = null;
+    ItemDetailPage? detail;
     string scope = "all";
     string? category;
     string query = "";
@@ -143,17 +149,80 @@ sealed class ItemsPage
         coord.AddView(body, bodyLp);
         coord.AddView(searchView, new CoordinatorLayout.LayoutParams(Ui.Match, Ui.Match));
 
-        View = new FrameLayout(c);
-        View.AddView(coord, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+        var listRoot = new FrameLayout(c);
+        listRoot.AddView(coord, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
         var fabLp = new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Bottom | GravityFlags.End);
         fabLp.SetMargins(0, 0, Ui.Dp(c, 16), Ui.Dp(c, 16));
-        View.AddView(fab, fabLp);
+        listRoot.AddView(fab, fabLp);
+
+        wide = (c.Resources?.Configuration?.ScreenWidthDp ?? 0) >= 600;
+        if (wide)
+        {
+            detailHost = new FrameLayout(c);
+            detailHost.SetBackgroundColor(Ui.C(Ui.Surface(c)));
+            ShowDetailPlaceholder();
+            pane = new SlidingPaneLayout(c);
+            // Liste ~360 dp, fiche flexible — côte à côte dès que la largeur le permet.
+            pane.AddView(listRoot, new SlidingPaneLayout.LayoutParams(Ui.Dp(c, 360), Ui.Match) { Weight = 1 });
+            pane.AddView(detailHost, new SlidingPaneLayout.LayoutParams(Ui.Dp(c, 480), Ui.Match) { Weight = 1 });
+            View = new FrameLayout(c);
+            View.AddView(pane, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+        }
+        else
+            View = listRoot;
 
         App.Cloud.StatusChanged += UpdateSync;
         UpdateSync();
     }
 
-    public void Detach() => App.Cloud.StatusChanged -= UpdateSync;
+    public void Detach()
+    {
+        App.Cloud.StatusChanged -= UpdateSync;
+        detail?.Detach();
+        detail = null;
+    }
+
+    public void OnHostResume() => detail?.StartTicker();
+    public void OnHostPause() => detail?.StopTicker();
+
+    /// <summary>Tablette : affiche la fiche dans le volet détail. False sur téléphone (ouvrir ItemActivity).</summary>
+    public bool ShowDetail(string id)
+    {
+        if (!wide || detailHost == null || pane == null) return false;
+        if (detail == null)
+        {
+            detail = new ItemDetailPage(a, id, CloseDetail);
+            detailHost.RemoveAllViews();
+            detailHost.AddView(detail.View, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+            detail.StartTicker();
+        }
+        else
+            detail.Show(id);
+        // Mode une seule colonne : refermer le volet liste pour montrer la fiche.
+        if (pane.IsSlideable && pane.IsOpen) pane.ClosePane();
+        return true;
+    }
+
+    void CloseDetail()
+    {
+        detail?.Detach();
+        detail = null;
+        if (detailHost != null) ShowDetailPlaceholder();
+        if (pane is { IsSlideable: true } p && !p.IsOpen) p.OpenPane();
+    }
+
+    void ShowDetailPlaceholder()
+    {
+        if (detailHost == null) return;
+        detailHost.RemoveAllViews();
+        var hint = Ui.V(a, 8,
+            Ui.TintedCircle(a, Resource.Drawable.ms_lock_fill, Ui.Primary(a), 56, 28),
+            Ui.Title(a, T("Sélectionne un élément")),
+            Ui.Small(a, T("La fiche s'affiche ici, à côté de la liste.")));
+        hint.SetGravity(GravityFlags.CenterHorizontal);
+        var card = Ui.Pad(hint, 24, 48, 24, 24);
+        detailHost.AddView(card, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Center));
+    }
 
     void UpdateSync()
     {
@@ -632,6 +701,13 @@ sealed class ItemsPage
     public bool HandleBack()
     {
         if (searchView.IsShowing) { searchView.Hide(); return true; }
+        if (detail != null)
+        {
+            // Une colonne : rouvrir la liste ; deux colonnes : vider la fiche.
+            if (pane is { IsSlideable: true } p && !p.IsOpen) p.OpenPane();
+            CloseDetail();
+            return true;
+        }
         if (query.Length > 0) { ClearQuery(); return true; }
         if (scope != "all" || category != null) { SetScope("all", T("Tous les éléments")); return true; }
         return false;

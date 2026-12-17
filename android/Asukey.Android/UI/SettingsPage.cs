@@ -36,7 +36,7 @@ sealed class SettingsPage
         Ui.Pad(col, 0, 16, 0, 40);
         scroll = new ScrollView(a);
         scroll.AddView(col);
-        View = scroll;
+        View = Ui.WideContent(a, scroll);
     }
 
     /// <summary>Retour depuis un sous-écran ; false = laisser MainActivity gérer.</summary>
