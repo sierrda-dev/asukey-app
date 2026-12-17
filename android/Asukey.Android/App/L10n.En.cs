@@ -314,7 +314,7 @@ static partial class L10n
         ["Couleurs"] = "Colors",
         ["Couleurs du fond d'écran (Material You)"] = "Wallpaper colors (Material You)",
         ["Téléchargés depuis chaque site, sans service tiers"] = "Downloaded from each site, no third-party service",
-        ["1Password, Bitwarden, KeePass, Proton Pass, navigateurs…"] = "1Password, Bitwarden, KeePass, Proton Pass, browsers…",
+        ["Fichiers d'autres gestionnaires, KeePass, navigateurs…"] = "Files from other managers, KeePass, browsers…",
         ["Exporter"] = "Export",
         ["asukey chiffré, KeePass, CXF, CSV"] = "Encrypted asukey, KeePass, CXF, CSV",
         ["Verrouiller maintenant"] = "Lock now",

@@ -192,7 +192,7 @@ sealed class ItemsPage
         var c = a;
         var tint = Ui.Error(c);
         var head = Ui.H(c, 12,
-            Ui.TintedCircle(c, Resource.Drawable.ms_warning, tint, 36, 20),
+            Ui.TintedCircle(c, Resource.Drawable.ms_warning_fill, tint, 36, 20),
             Ui.Fill(c),
             Ui.IconButton(c, Resource.Drawable.ms_close, T("Masquer"), () =>
             {
@@ -250,7 +250,7 @@ sealed class ItemsPage
         // Hub « Catégories » (coffre local) quand on parcourt tout sans filtre.
         if (scope == "all" && category == null && query.Length == 0 && cats.Count > 0)
         {
-            entries.Add(new Entry(T("Catégories"), null, 0, Resource.Drawable.ms_apps, Ui.Primary(a)));
+            entries.Add(new Entry(T("Catégories"), null, 0, Resource.Drawable.ms_apps_fill, Ui.Primary(a)));
             for (var i = 0; i < cats.Count; i++)
             {
                 var cat = cats[i];
@@ -260,12 +260,12 @@ sealed class ItemsPage
             }
         }
 
-        if (scope == "trash") Section(T("Supprimés récemment"), shown.OrderByDescending(i => i.DeletedAt), Resource.Drawable.ms_delete, Ui.Muted(a));
-        else if (query.Length > 0) Section(T("{0} résultats", shown.Count), shown.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, cmp), Resource.Drawable.ms_search, Ui.Primary(a));
+        if (scope == "trash") Section(T("Supprimés récemment"), shown.OrderByDescending(i => i.DeletedAt), Resource.Drawable.ms_delete_fill, Ui.Muted(a));
+        else if (query.Length > 0) Section(T("{0} résultats", shown.Count), shown.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, cmp), Resource.Drawable.ms_search_fill, Ui.Primary(a));
         else if (scope == "all" && category == null)
         {
             Section(T("Favoris"), shown.Where(i => i.Fav).OrderBy(i => i.Title, cmp), Resource.Drawable.ms_star_fill, Ui.StepTwoFactor(a));
-            Section(T("Tous les éléments"), shown.OrderBy(i => i.Title, cmp), Resource.Drawable.ms_lock, Ui.Primary(a));
+            Section(T("Tous les éléments"), shown.OrderBy(i => i.Title, cmp), Resource.Drawable.ms_lock_fill, Ui.Primary(a));
         }
         else Section(null, shown.OrderBy(i => i.Title, cmp));
         adapter.Set(entries);
@@ -275,7 +275,7 @@ sealed class ItemsPage
         if (shown.Count == 0)
         {
             var nothing = s.Items.All(i => !i.IsActive);
-            empty.AddView(Ui.Icon(a, query.Length > 0 ? Resource.Drawable.ms_search : scope == "trash" ? Resource.Drawable.ms_delete : Resource.Drawable.ms_lock, 56, Ui.Primary(a)));
+            empty.AddView(Ui.Icon(a, query.Length > 0 ? Resource.Drawable.ms_search_fill : scope == "trash" ? Resource.Drawable.ms_delete_fill : Resource.Drawable.ms_lock_fill, 56, Ui.Primary(a)));
             var title = Ui.Headline(a, query.Length > 0 ? T("Aucun résultat") : nothing ? T("Ton coffre est vide") : scope == "trash" ? T("La corbeille est vide") : T("Rien ici"));
             title.Gravity = GravityFlags.CenterHorizontal;
             empty.AddView(title);

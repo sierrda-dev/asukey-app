@@ -1,5 +1,10 @@
 # Journal des versions Android
 
+## 0.4.5
+
+Icônes : Material Symbols Rounded filled pour pastilles (Coffre, Sentinelle, Réglages) et navigation bas
+outlined → filled à la sélection. Plus de glyphes texte / emoji dans les mockups de démo.
+
 ## 0.4.4
 
 Polish UX Material 3 (recherche pilule, FAB étendu, pastilles colorées, cartes pastel, Sentinelle recentrée
