@@ -95,6 +95,7 @@ public sealed class MainActivity : BaseActivity
         });
         // Après une bascule téléphone ↔ tablette (voir OnConfigurationChanged) : même onglet, même fiche.
         var restoredPage = savedInstanceState?.GetInt("page", -1) ?? -1;
+        settings.Restore(savedInstanceState);
         ShowPage((restoredPage is >= 0 and <= 2) ? restoredPage : PageFor(Intent));
         Refresh();
         OpenFromIntent(Intent);
@@ -123,6 +124,7 @@ public sealed class MainActivity : BaseActivity
         base.OnSaveInstanceState(outState);
         if (!built) return;
         outState.PutInt("page", page);
+        settings.Save(outState);
         if (items.OpenDetailId is { } id) outState.PutString("detail", id);
     }
 
