@@ -3,138 +3,138 @@
   <!-- Échelle typographique Material 3 Expressive en Google Sans Flex : mêmes tailles et interlignes que Material,
        seule la police change. Les variantes « Emphasized » passent d'un cran plus gras (500 → 600, 400 → 500). -->
   <style name="TextAppearance.Asukey.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.DisplayLarge.Emphasized" parent="TextAppearance.Material3.DisplayLarge.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.DisplayMedium.Emphasized" parent="TextAppearance.Material3.DisplayMedium.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.DisplaySmall.Emphasized" parent="TextAppearance.Material3.DisplaySmall.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.HeadlineLarge.Emphasized" parent="TextAppearance.Material3.HeadlineLarge.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.HeadlineMedium.Emphasized" parent="TextAppearance.Material3.HeadlineMedium.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.HeadlineSmall.Emphasized" parent="TextAppearance.Material3.HeadlineSmall.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.TitleLarge.Emphasized" parent="TextAppearance.Material3.TitleLarge.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
   </style>
   <style name="TextAppearance.Asukey.TitleMedium.Emphasized" parent="TextAppearance.Material3.TitleMedium.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_semibold</item>
-    <item name="android:fontFamily">@font/google_sans_flex_semibold</item>
+    <item name="fontFamily">@font/gsf_semibold</item>
+    <item name="android:fontFamily">@font/gsf_semibold</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
   </style>
   <style name="TextAppearance.Asukey.TitleSmall.Emphasized" parent="TextAppearance.Material3.TitleSmall.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_semibold</item>
-    <item name="android:fontFamily">@font/google_sans_flex_semibold</item>
+    <item name="fontFamily">@font/gsf_semibold</item>
+    <item name="android:fontFamily">@font/gsf_semibold</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.BodyLarge.Emphasized" parent="TextAppearance.Material3.BodyLarge.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.BodyMedium.Emphasized" parent="TextAppearance.Material3.BodyMedium.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.BodySmall" parent="TextAppearance.Material3.BodySmall">
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
   </style>
   <style name="TextAppearance.Asukey.BodySmall.Emphasized" parent="TextAppearance.Material3.BodySmall.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
   </style>
   <style name="TextAppearance.Asukey.LabelLarge.Emphasized" parent="TextAppearance.Material3.LabelLarge.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_semibold</item>
-    <item name="android:fontFamily">@font/google_sans_flex_semibold</item>
+    <item name="fontFamily">@font/gsf_semibold</item>
+    <item name="android:fontFamily">@font/gsf_semibold</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
   </style>
   <style name="TextAppearance.Asukey.LabelMedium.Emphasized" parent="TextAppearance.Material3.LabelMedium.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_semibold</item>
-    <item name="android:fontFamily">@font/google_sans_flex_semibold</item>
+    <item name="fontFamily">@font/gsf_semibold</item>
+    <item name="android:fontFamily">@font/gsf_semibold</item>
     <item name="android:textStyle">normal</item>
   </style>
   <style name="TextAppearance.Asukey.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
-    <item name="fontFamily">@font/google_sans_flex_medium</item>
-    <item name="android:fontFamily">@font/google_sans_flex_medium</item>
+    <item name="fontFamily">@font/gsf_medium</item>
+    <item name="android:fontFamily">@font/gsf_medium</item>
   </style>
   <style name="TextAppearance.Asukey.LabelSmall.Emphasized" parent="TextAppearance.Material3.LabelSmall.Emphasized">
-    <item name="fontFamily">@font/google_sans_flex_semibold</item>
-    <item name="android:fontFamily">@font/google_sans_flex_semibold</item>
+    <item name="fontFamily">@font/gsf_semibold</item>
+    <item name="android:fontFamily">@font/gsf_semibold</item>
     <item name="android:textStyle">normal</item>
   </style>
 </resources>
