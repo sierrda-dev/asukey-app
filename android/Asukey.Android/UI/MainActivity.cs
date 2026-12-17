@@ -44,10 +44,11 @@ public sealed class MainActivity : BaseActivity
         nav = wide ? new NavigationRailView(this) : new BottomNavigationView(this);
         // Pilule Material 3 sur l'onglet actif + libellés toujours visibles.
         nav.LabelVisibilityMode = NavigationBarView.LabelVisibilityLabeled;
+        // Sélecteurs outlined → filled (état sélectionné), Material 3.
         void Item(int id, string title, int icon) => nav.Menu.Add(0, id, id, title)!.SetIcon(icon);
-        Item(0, T("Coffre"), Resource.Drawable.ms_lock);
-        Item(1, T("Sentinelle"), Resource.Drawable.ms_shield);
-        Item(2, T("Réglages"), Resource.Drawable.ms_settings);
+        Item(0, T("Coffre"), Resource.Drawable.nav_coffre);
+        Item(1, T("Sentinelle"), Resource.Drawable.nav_sentinelle);
+        Item(2, T("Réglages"), Resource.Drawable.nav_reglages);
         nav.ItemSelected += (_, e) => { Show(e.Item.ItemId); e.Handled = true; };
 
         View root;

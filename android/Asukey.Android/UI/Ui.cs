@@ -71,12 +71,13 @@ static class Ui
     public static int Good(Context c) => StepPasskey(c);
     public static int Warn(Context c) => StepPassword(c);
 
+    /// <summary>Icônes de catégorie en Material Symbols Rounded filled (pastilles / chips Material 3).</summary>
     public static int CategoryIcon(string c) => c switch
     {
-        "login" => Resource.Drawable.ms_key, "password" => Resource.Drawable.ms_password, "card" => Resource.Drawable.ms_credit_card,
-        "note" => Resource.Drawable.ms_sticky_note_2, "identity" => Resource.Drawable.ms_badge, "wifi" => Resource.Drawable.ms_wifi,
-        "bank" => Resource.Drawable.ms_account_balance, "apikey" => Resource.Drawable.ms_api, "sshkey" => Resource.Drawable.ms_terminal,
-        "document" => Resource.Drawable.ms_description, "environment" => Resource.Drawable.ms_dns, _ => Resource.Drawable.ms_key,
+        "login" => Resource.Drawable.ms_key_fill, "password" => Resource.Drawable.ms_password_fill, "card" => Resource.Drawable.ms_credit_card_fill,
+        "note" => Resource.Drawable.ms_sticky_note_2_fill, "identity" => Resource.Drawable.ms_badge_fill, "wifi" => Resource.Drawable.ms_wifi_fill,
+        "bank" => Resource.Drawable.ms_account_balance_fill, "apikey" => Resource.Drawable.ms_api_fill, "sshkey" => Resource.Drawable.ms_terminal_fill,
+        "document" => Resource.Drawable.ms_description_fill, "environment" => Resource.Drawable.ms_dns_fill, _ => Resource.Drawable.ms_key_fill,
     };
 
     public static string CategoryLabel(string c) => c switch
@@ -86,12 +87,13 @@ static class Ui
         "sshkey" => T("Clé SSH"), "document" => T("Document"), "environment" => T("Environnement"), _ => c,
     };
 
+    /// <summary>Icônes de coffre filled (pastilles Réglages › Coffres).</summary>
     public static int VaultIcon(string key) => key switch
     {
-        "briefcase" => Resource.Drawable.ms_work, "home" => Resource.Drawable.ms_home, "people" => Resource.Drawable.ms_group,
-        "heart" => Resource.Drawable.ms_favorite, "card" => Resource.Drawable.ms_credit_card, "code" => Resource.Drawable.ms_code,
-        "game" => Resource.Drawable.ms_sports_esports, "plane" => Resource.Drawable.ms_flight, "school" => Resource.Drawable.ms_school,
-        "star" => Resource.Drawable.ms_star, "shield" => Resource.Drawable.ms_shield, _ => Resource.Drawable.ms_lock,
+        "briefcase" => Resource.Drawable.ms_work_fill, "home" => Resource.Drawable.ms_home_fill, "people" => Resource.Drawable.ms_group_fill,
+        "heart" => Resource.Drawable.ms_favorite_fill, "card" => Resource.Drawable.ms_credit_card_fill, "code" => Resource.Drawable.ms_code_fill,
+        "game" => Resource.Drawable.ms_sports_esports_fill, "plane" => Resource.Drawable.ms_flight_fill, "school" => Resource.Drawable.ms_school_fill,
+        "star" => Resource.Drawable.ms_star_fill, "shield" => Resource.Drawable.ms_shield_fill, _ => Resource.Drawable.ms_lock_fill,
     };
 
     public static int ParseColor(string? hex, int fallback)
@@ -216,6 +218,8 @@ static class Ui
         var iv = new ImageView(c) { LayoutParameters = new LinearLayout.LayoutParams(Dp(c, sizeDp), Dp(c, sizeDp)) };
         iv.SetImageResource(res);
         iv.ImageTintList = ColorStateList.ValueOf(C(color ?? Muted(c)));
+        // Glyphe décoratif : le libellé adjacent porte le sens (a11y).
+        iv.ImportantForAccessibility = ImportantForAccessibility.No;
         return iv;
     }
 
