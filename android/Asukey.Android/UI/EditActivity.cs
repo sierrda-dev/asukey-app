@@ -73,7 +73,7 @@ public sealed class EditActivity : BaseActivity
         scroll.AddView(body);
         var root = Ui.V(this, 0, toolbar, scroll);
         scroll.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
-        root.SetBackgroundColor(Ui.C(Ui.Surface(this)));
+        root.SetBackgroundColor(Ui.C(Ui.Page(this)));
         Ui.Insets(root, top: true, bottom: true, ime: true);
         SetContentView(root);
 
@@ -87,7 +87,7 @@ public sealed class EditActivity : BaseActivity
     {
         var c = this;
         var title = Ui.Field(c, T("Titre"), out titleEdit, item.Title);
-        titleEdit.SetTextAppearance(Ui.ResId(c, Resource.Attribute.textAppearanceTitleLarge));
+        Ui.SetAppearance(titleEdit, Ui.ResId(c, Resource.Attribute.textAppearanceTitleLarge));
         body.AddView(title);
 
         // Coffre où l'élément est rangé.

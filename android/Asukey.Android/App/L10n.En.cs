@@ -298,6 +298,7 @@ static partial class L10n
         ["Arrêter la synchronisation ?"] = "Stop syncing?",
         ["Ce téléphone ne recevra plus les modifications de tes autres appareils."] = "This phone will no longer receive changes from your other devices.",
         ["Partagé · {0} éléments"] = "Shared · {0} items",
+        ["Partagé · 1 élément"] = "Shared · 1 item",
         ["Les coffres partagés se gèrent depuis asukey pour Windows."] = "Shared vaults are managed from asukey for Windows.",
         ["Afficher ses éléments"] = "Show its items",
         ["Renommer et couleur"] = "Rename and color",

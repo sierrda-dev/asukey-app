@@ -276,7 +276,7 @@ sealed class SettingsPage
             var vv = v;
             var count = s.Items.Count(i => i.IsActive && i.VaultId == v.Id);
             var tint = Ui.ParseColor(v.Color, Tint.Vaults);
-            vaults.Add(Ui.Row(c, v.Name, v.Shared ? T("Partagé · {0} éléments", count) : T("{0} éléments", count), Ui.VaultIcon(v.IconKey), null, async () =>
+            vaults.Add(Ui.Row(c, v.Name, v.Shared ? (count == 1 ? T("Partagé · 1 élément") : T("Partagé · {0} éléments", count)) : count == 1 ? T("1 élément") : T("{0} éléments", count), Ui.VaultIcon(v.IconKey), null, async () =>
             {
                 if (v.Shared) { await Ui.InfoAsync(c, v.Name, T("Les coffres partagés se gèrent depuis asukey pour Windows.")); return; }
                 var i = await Ui.ChoiceAsync(c, vv.Name, [T("Afficher ses éléments"), T("Renommer et couleur"), T("Supprimer")]);

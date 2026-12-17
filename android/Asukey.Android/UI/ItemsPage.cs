@@ -60,6 +60,7 @@ sealed class ItemsPage
 
         // SearchBar Material 3 + SearchView plein écran (retour prédictif natif).
         searchBar = new SearchBar(c) { Hint = T("Rechercher dans asukey") };
+        searchBar.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Ui.C(Ui.Raised(c)));
         searchBar.LayoutParameters = new AppBarLayout.LayoutParams(Ui.Match, Ui.Wrap);
         Ui.Margins(searchBar, c, 16, 8, 16, 8);
         syncButton = Ui.IconButton(c, Resource.Drawable.ms_sync, T("Synchroniser"), () => _ = SyncAsync());
@@ -81,7 +82,7 @@ sealed class ItemsPage
         searchBar.AddView(endActions, new AndroidX.AppCompat.Widget.Toolbar.LayoutParams(Ui.Wrap, Ui.Wrap, (int)(GravityFlags.End | GravityFlags.CenterVertical)));
 
         var appBar = new AppBarLayout(c);
-        appBar.SetBackgroundColor(Ui.C(Ui.Surface(c)));
+        appBar.SetBackgroundColor(Ui.C(Ui.Page(c)));
         appBar.AddView(searchBar);
 
         searchView = new MaterialSearchView(c) { Hint = T("Rechercher dans asukey"), AutoShowKeyboard = true };
@@ -174,7 +175,7 @@ sealed class ItemsPage
         if (wide)
         {
             detailHost = new FrameLayout(c);
-            detailHost.SetBackgroundColor(Ui.C(Ui.Surface(c)));
+            detailHost.SetBackgroundColor(Ui.C(Ui.Page(c)));
             ShowDetailPlaceholder();
             pane = new SlidingPaneLayout(c);
             // Liste ~360 dp, fiche flexible — côte à côte dès que la largeur le permet.
@@ -416,24 +417,27 @@ sealed class ItemsPage
         autofillBannerHost.RemoveAllViews();
         if (Flows.IsAutofillService(a) || App.Prefs.AutofillBannerDismissed) return;
         var c = a;
-        var tint = Ui.Error(c);
+        // Conseil, pas une erreur : teinte principale, icône et titre sur une ligne, boutons courts (le libellé long
+        // écrasait le second bouton en français).
+        var tint = Ui.Primary(c);
+        var title = Ui.Text(c, T("Active le remplissage automatique"), Resource.Attribute.textAppearanceTitleSmallEmphasized);
+        title.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
         var head = Ui.H(c, 12,
-            Ui.TintedCircle(c, Resource.Drawable.ms_warning_fill, tint, 36, 20),
-            Ui.Fill(c),
+            Ui.TintedCircle(c, Resource.Drawable.ms_keyboard, tint, 36, 20),
+            title,
             Ui.IconButton(c, Resource.Drawable.ms_close, T("Masquer"), () =>
             {
                 App.Prefs.AutofillBannerDismissed = true;
                 App.SavePrefs();
                 RefreshAutofillBanner();
             }));
-        var title = Ui.Text(c, T("Active le remplissage automatique"), Resource.Attribute.textAppearanceTitleSmallEmphasized);
         var sub = Ui.Small(c, T("asukey proposera tes identifiants dans Chrome et les apps — le geste le plus utile sur téléphone."));
         var actions = Ui.H(c, 8,
-            Ui.Button(c, T("Activer le remplissage automatique"), ButtonKind.Filled, Resource.Drawable.ms_keyboard, () => Flows.OpenAutofillSettings(a)),
+            Ui.Button(c, T("Activer"), ButtonKind.Filled, click: () => Flows.OpenAutofillSettings(a)),
             Build.VERSION.SdkInt >= BuildVersionCodes.UpsideDownCake
                 ? Ui.Button(c, T("Clés d'accès"), ButtonKind.Tonal, Resource.Drawable.ms_passkey, () => Flows.OpenCredentialSettings(a))
                 : null);
-        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 8, head, title, sub, actions), 16, 14, 12, 14), Ui.Pastel(c, tint), 28);
+        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 8, head, Ui.Pad(Ui.V(c, 12, sub, actions), 48, 0, 8, 0)), 16, 12, 8, 16), Ui.Pastel(c, tint), 28);
         autofillBannerHost.AddView(Ui.Margins(card, c, 16, 0, 16, 8));
     }
 
@@ -763,7 +767,7 @@ sealed class ItemsPage
     {
         var c = a;
         var title = Ui.OneLine(Ui.Text(c, label, Resource.Attribute.textAppearanceTitleMediumEmphasized));
-        var sub = Ui.OneLine(Ui.Small(c, T("{0} éléments", count)));
+        var sub = Ui.OneLine(Ui.Small(c, count == 1 ? T("1 élément") : T("{0} éléments", count)));
         var text = Ui.V(c, 2, title, sub);
         text.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
         var row = Ui.H(c, 16, Ui.TintedCircle(c, icon, tint), text, Ui.Icon(c, Resource.Drawable.ms_chevron_right, 20));
@@ -771,7 +775,7 @@ sealed class ItemsPage
         Ui.Pad(row, 16, 10, 12, 10);
         row.Clickable = true; row.Focusable = true;
         var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
-        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Container(c), top, top, bottom, bottom));
+        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Raised(c), top, top, bottom, bottom));
         row.ClipToOutline = true;
         row.Click += (_, _) => { category = cat; Refresh(); };
         var lp = new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap);
@@ -801,7 +805,7 @@ sealed class ItemsPage
         Ui.Pad(row, 16, 12, 16, 12);
         Ui.PressScale(row);
         var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
-        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Container(c), top, top, bottom, bottom));
+        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Raised(c), top, top, bottom, bottom));
         row.ClipToOutline = true;
         var id = it.Id;
         row.Click += (_, _) => ItemActions.OpenItem(c, id);

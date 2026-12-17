@@ -81,7 +81,7 @@ public sealed class MainActivity : BaseActivity
             shell.AddView(Ui.StatusBarProtection(this), new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap, GravityFlags.Top));
             root = shell;
         }
-        root.SetBackgroundColor(Ui.C(Ui.Surface(this)));
+        root.SetBackgroundColor(Ui.C(Ui.Page(this)));
         SetContentView(root);
         built = true;
 

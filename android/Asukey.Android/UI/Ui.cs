@@ -53,6 +53,14 @@ static class Ui
     public static int Surface(Context c) => Attr(c, Resource.Attribute.colorSurface);
     public static int Container(Context c) => Attr(c, Resource.Attribute.colorSurfaceContainer);
     public static int ContainerHigh(Context c) => Attr(c, Resource.Attribute.colorSurfaceContainerHigh);
+
+    /* Surfaces étagées (comme les Réglages d'Android 16) : le fond de page est un cran en retrait et les cartes,
+       groupes et la barre de recherche ressortent. Clair : fond gris bleuté, cartes blanches. Sombre : fond presque
+       noir, cartes un cran plus claires. Les couleurs viennent du thème, donc suivent aussi Material You. */
+    /// <summary>Fond des pages (liste, fiche, éditeur, Sentinelle, Réglages).</summary>
+    public static int Page(Context c) => Dark(c) ? Surface(c) : Container(c);
+    /// <summary>Cartes et groupes de lignes posés sur <see cref="Page"/>.</summary>
+    public static int Raised(Context c) => Dark(c) ? ContainerHigh(c) : Attr(c, Resource.Attribute.colorSurfaceContainerLowest);
     public static int Error(Context c) => Attr(c, Resource.Attribute.colorError);
     public static bool Dark(Context c) => (c.Resources!.Configuration!.UiMode & UiMode.NightMask) == UiMode.NightYes;
 
@@ -240,7 +248,7 @@ static class Ui
     public static View StatusBarProtection(Context c)
     {
         var scrim = new View(c);
-        scrim.SetBackgroundColor(C(Surface(c)));
+        scrim.SetBackgroundColor(C(Page(c)));
         scrim.LayoutParameters = new FrameLayout.LayoutParams(Match, 0);
         ViewCompat.SetOnApplyWindowInsetsListener(scrim, new InsetsListener((view, insets) =>
         {
@@ -263,10 +271,25 @@ static class Ui
     {
         var tv = new TextView(c) { Text = text };
         var res = ResId(c, appearanceAttr);
-        if (res != 0) TextViewCompat.SetTextAppearance(tv, res);
+        if (res != 0) SetAppearance(tv, res);
         tv.SetTextColor(C(color ?? OnSurface(c)));
         if (bold) tv.SetTypeface(Typeface.Create(tv.Typeface, TypefaceStyle.Bold), TypefaceStyle.Bold);
         return tv;
+    }
+
+    /// <summary>
+    /// Applique un style de texte, police comprise. TextView.setTextAppearance ignore la police d'un style quand
+    /// c'est une ressource (res/font) : on la charge nous-mêmes, sinon le texte reste en Roboto.
+    /// </summary>
+    public static void SetAppearance(TextView tv, int styleRes)
+    {
+        TextViewCompat.SetTextAppearance(tv, styleRes);
+        using var a = tv.Context!.ObtainStyledAttributes(styleRes, [Resource.Attribute.fontFamily, Android.Resource.Attribute.FontFamily]);
+        var font = a.GetResourceId(0, 0);
+        if (font == 0) font = a.GetResourceId(1, 0);
+        if (font == 0) return;
+        try { if (tv.Context.Resources!.GetFont(font) is { } tf) tv.Typeface = tf; }
+        catch (Android.Content.Res.Resources.NotFoundException) { }
     }
 
     public static TextView Display(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceDisplaySmallEmphasized);
@@ -360,7 +383,7 @@ static class Ui
         public Group(Context c, int? color = null) : base(c)
         {
             Orientation = Android.Widget.Orientation.Vertical;
-            this.color = color ?? Container(c);
+            this.color = color ?? Raised(c);
             LayoutParameters = Margins(new View(c), c, 16, 0, 16, 0).LayoutParameters;
         }
 
@@ -499,7 +522,7 @@ static class Ui
     public static MaterialCardView Card(Context c, View content, int? color = null, float radiusDp = 24)
     {
         var card = new MaterialCardView(c, null, Resource.Attribute.materialCardViewFilledStyle) { Radius = Dp(c, radiusDp) };
-        card.SetCardBackgroundColor(C(color ?? Container(c)));
+        card.SetCardBackgroundColor(C(color ?? Raised(c)));
         card.StrokeWidth = 0;
         card.CardElevation = 0;
         card.AddView(content);
