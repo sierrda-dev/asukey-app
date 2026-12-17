@@ -1,5 +1,12 @@
 # Journal des versions Android
 
+## 0.4.6
+
+Polish UX rapide Material 3 : états vides contextualisés (recherche, filtres, corbeille, Sentinelle),
+rythme typographique des lignes Réglages, titres larges Sentinelle / Réglages, biométrie en CTA
+primaire à l'unlock, thème en boutons segmentés avec aperçu, Sentinelle zéro élément / tout vert,
+et insets bord à bord (barre d'état + zones de geste). Capacités produit inchangées.
+
 ## 0.4.5
 
 Icônes : Material Symbols Rounded filled pour pastilles (Coffre, Sentinelle, Réglages) et navigation bas

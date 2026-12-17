@@ -34,7 +34,7 @@ static class App
         DefaultRequestHeaders = { { "User-Agent", "asukey-android/" + Version } },
     };
 
-    public const string Version = "0.4.5";
+    public const string Version = "0.4.6";
 
     /// <summary>Le coffre a changé (modification ici, synchro reçue) : les écrans se mettent à jour.</summary>
     public static event Action? Changed;

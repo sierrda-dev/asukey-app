@@ -272,21 +272,115 @@ sealed class ItemsPage
 
         empty.RemoveAllViews();
         empty.Visibility = shown.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
-        if (shown.Count == 0)
+        list.Visibility = shown.Count == 0 ? ViewStates.Gone : ViewStates.Visible;
+        if (shown.Count == 0) FillEmpty(s, query, scoped.Count);
+    }
+
+    void FillEmpty(Asukey.Core.Vault.VaultSession s, string query, int scopedCount)
+    {
+        var nothing = s.Items.All(i => !i.IsActive);
+        var watch = scope.StartsWith("watch:", StringComparison.Ordinal);
+
+        int icon;
+        string title, subtitle;
+        if (query.Length > 0)
         {
-            var nothing = s.Items.All(i => !i.IsActive);
-            empty.AddView(Ui.Icon(a, query.Length > 0 ? Resource.Drawable.ms_search_fill : scope == "trash" ? Resource.Drawable.ms_delete_fill : Resource.Drawable.ms_lock_fill, 56, Ui.Primary(a)));
-            var title = Ui.Headline(a, query.Length > 0 ? T("Aucun résultat") : nothing ? T("Ton coffre est vide") : scope == "trash" ? T("La corbeille est vide") : T("Rien ici"));
-            title.Gravity = GravityFlags.CenterHorizontal;
-            empty.AddView(title);
-            if (nothing && query.Length == 0)
-            {
-                var sub = Ui.Body(a, T("Ajoute ton premier identifiant, ou importe ceux de ton navigateur ou d'un autre gestionnaire."), muted: true);
-                sub.Gravity = GravityFlags.CenterHorizontal;
-                empty.AddView(sub);
-                empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Filled, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
-                empty.AddView(Ui.Button(a, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)));
-            }
+            icon = Resource.Drawable.ms_search_fill;
+            title = T("Aucun résultat");
+            subtitle = T("Aucun élément ne correspond à « {0} ». Essaie un autre mot, ou efface la recherche.", query);
+        }
+        else if (nothing)
+        {
+            icon = Resource.Drawable.ms_lock_fill;
+            title = T("Ton coffre est vide");
+            subtitle = T("Ajoute ton premier identifiant, ou importe ceux de ton navigateur ou d'un autre gestionnaire.");
+        }
+        else if (category != null)
+        {
+            icon = Ui.CategoryIcon(category);
+            title = T("Aucun « {0} » ici", Ui.CategoryLabel(category));
+            subtitle = T("Change de catégorie, ou affiche tous les éléments du coffre.");
+        }
+        else if (scope == "trash")
+        {
+            icon = Resource.Drawable.ms_delete_fill;
+            title = T("La corbeille est vide");
+            subtitle = T("Les éléments supprimés apparaissent ici pendant un temps, puis disparaissent.");
+        }
+        else if (scope == "archive")
+        {
+            icon = Resource.Drawable.ms_inventory_2_fill;
+            title = T("L'archive est vide");
+            subtitle = T("Archive un élément depuis sa fiche pour le ranger sans le supprimer.");
+        }
+        else if (scope == "fav")
+        {
+            icon = Resource.Drawable.ms_star_fill;
+            title = T("Aucun favori");
+            subtitle = T("Marque d'une étoile les éléments que tu ouvres souvent.");
+        }
+        else if (scope == "passkeys")
+        {
+            icon = Resource.Drawable.ms_passkey_fill;
+            title = T("Aucune clé d'accès");
+            subtitle = T("Les clés d'accès créées sur tes sites s'afficheront ici.");
+        }
+        else if (watch)
+        {
+            icon = Resource.Drawable.ms_verified_user_fill;
+            title = T("Rien à corriger ici");
+            subtitle = T("Cette alerte de la Sentinelle est vide. Tu peux tout afficher, ou lancer une réparation.");
+        }
+        else if (scopedCount == 0)
+        {
+            icon = Resource.Drawable.ms_lock_fill;
+            title = T("Rien ici");
+            subtitle = T("Ce filtre ne contient aucun élément pour le moment.");
+        }
+        else
+        {
+            icon = Resource.Drawable.ms_lock_fill;
+            title = T("Rien ici");
+            subtitle = T("Aucun élément dans cette vue.");
+        }
+
+        empty.AddView(Ui.TintedCircle(a, icon, Ui.Primary(a), 72, 36));
+        var titleTv = Ui.Headline(a, title);
+        titleTv.Gravity = GravityFlags.CenterHorizontal;
+        empty.AddView(titleTv);
+        var sub = Ui.Body(a, subtitle, muted: true);
+        sub.Gravity = GravityFlags.CenterHorizontal;
+        empty.AddView(sub);
+
+        if (query.Length > 0)
+        {
+            empty.AddView(Ui.Button(a, T("Effacer la recherche"), ButtonKind.Filled, Resource.Drawable.ms_close, () => { search.Text = ""; }));
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Tonal, click: () => SetScope("all", T("Tous les éléments"))));
+        }
+        else if (nothing)
+        {
+            empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Filled, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
+            empty.AddView(Ui.Button(a, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)));
+        }
+        else if (category != null)
+        {
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Filled, click: () => { category = null; Refresh(); }));
+            empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Tonal, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
+        }
+        else if (watch)
+        {
+            empty.AddView(Ui.Button(a, T("Réparer"), ButtonKind.Filled, Resource.Drawable.ms_restart_alt, () => a.ShowPage(1)));
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Tonal, click: () => SetScope("all", T("Tous les éléments"))));
+        }
+        else if (scope is "trash" or "archive" or "fav" or "passkeys" || scope.StartsWith("vault:", StringComparison.Ordinal) || scope.StartsWith("tag:", StringComparison.Ordinal))
+        {
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Filled, click: () => SetScope("all", T("Tous les éléments"))));
+            if (scope is not ("trash" or "archive"))
+                empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Tonal, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
+        }
+        else
+        {
+            empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Filled, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
         }
     }
 

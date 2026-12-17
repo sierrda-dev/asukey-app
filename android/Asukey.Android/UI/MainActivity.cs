@@ -58,15 +58,25 @@ public sealed class MainActivity : BaseActivity
             nav.LayoutParameters = new LinearLayout.LayoutParams(Ui.Wrap, Ui.Match);
             content.LayoutParameters = Ui.Lp(0, Ui.Match, 1);
             row.SetGravity(GravityFlags.Top);
-            root = row;
-            Ui.Insets(row, top: true, bottom: true, ime: true);
+            // Tablette : rail + contenu ; bas = barres + gestes.
+            Ui.Insets(nav, top: true, bottom: true);
+            Ui.Insets(content, top: true, bottom: true, ime: true, sides: false);
+            var shell = new FrameLayout(this);
+            shell.AddView(row, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+            shell.AddView(Ui.StatusBarProtection(this), new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap, GravityFlags.Top));
+            root = shell;
         }
         else
         {
             var col = Ui.V(this, 0, content, nav);
             content.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
+            // Contenu sous la barre d'état (protection surface) ; nav hors zone de geste.
             Ui.Insets(content, top: true, bottom: false, ime: true);
-            root = col;
+            Ui.Insets(nav, top: false, bottom: true, sides: false);
+            var shell = new FrameLayout(this);
+            shell.AddView(col, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+            shell.AddView(Ui.StatusBarProtection(this), new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap, GravityFlags.Top));
+            root = shell;
         }
         root.SetBackgroundColor(Ui.C(Ui.Surface(this)));
         SetContentView(root);
