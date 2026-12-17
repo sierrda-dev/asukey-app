@@ -182,6 +182,9 @@ sealed class ItemsPage
         detail = null;
     }
 
+    /// <summary>Élément ouvert dans le volet détail (tablette), ou null.</summary>
+    public string? OpenDetailId => detail?.ItemId;
+
     public void OnHostResume() => detail?.StartTicker();
     public void OnHostPause() => detail?.StopTicker();
 

@@ -29,6 +29,7 @@ public sealed class MainActivity : BaseActivity
     readonly View[] pages = new View[3];
     int page;
     bool built;
+    bool wide;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -42,7 +43,7 @@ public sealed class MainActivity : BaseActivity
         content = new FrameLayout(this);
         foreach (var p in pages) { p.Visibility = ViewStates.Gone; content.AddView(p, new FrameLayout.LayoutParams(Ui.Match, Ui.Match)); }
 
-        var wide = Resources!.Configuration!.ScreenWidthDp >= 600;
+        wide = Resources!.Configuration!.ScreenWidthDp >= 600;
         nav = wide ? new NavigationRailView(this) : new BottomNavigationView(this);
         // Pilule Material 3 sur l'onglet actif + libellés toujours visibles.
         nav.LabelVisibilityMode = NavigationBarView.LabelVisibilityLabeled;
@@ -92,9 +93,33 @@ public sealed class MainActivity : BaseActivity
             if (page != 0) { ShowPage(0); return; }
             MoveTaskToBack(true);
         });
-        ShowPage(Intent?.GetStringExtra("page") == "watchtower" ? 1 : 0);
+        // Après une bascule téléphone ↔ tablette (voir OnConfigurationChanged) : même onglet, même fiche.
+        var restoredPage = savedInstanceState?.GetInt("page", -1) ?? -1;
+        ShowPage((restoredPage is >= 0 and <= 2) ? restoredPage : (Intent?.GetStringExtra("page") == "watchtower" ? 1 : 0));
         Refresh();
+        if (savedInstanceState?.GetString("detail") is { Length: > 0 } detailId && restoredPage == 0 && !OpenItemDetail(detailId)
+            && App.Session?.Get(detailId) != null)
+            StartActivity(new Intent(this, typeof(ItemActivity)).PutExtra("id", detailId));
         RequestNotifications();
+    }
+
+    protected override void OnSaveInstanceState(Bundle outState)
+    {
+        base.OnSaveInstanceState(outState);
+        if (!built) return;
+        outState.PutInt("page", page);
+        if (items.OpenDetailId is { } id) outState.PutString("detail", id);
+    }
+
+    /// <summary>
+    /// L'activité gère elle-même la rotation (pas de reconstruction). Mais si la largeur franchit 600 dp
+    /// (pliable déplié ou replié, fenêtre redimensionnée), barre du bas ↔ rail et liste seule ↔ liste + fiche :
+    /// on reconstruit l'écran, en gardant l'onglet et la fiche ouverte.
+    /// </summary>
+    public override void OnConfigurationChanged(Android.Content.Res.Configuration newConfig)
+    {
+        base.OnConfigurationChanged(newConfig);
+        if (built && (newConfig.ScreenWidthDp >= 600) != wide) Recreate();
     }
 
     protected override void OnNewIntent(Intent? intent)

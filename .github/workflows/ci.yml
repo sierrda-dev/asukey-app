@@ -108,7 +108,7 @@ jobs:
           if-no-files-found: error
 
   android-apk:
-    name: Android (APK Debug)
+    name: Android (APK Debug et bundle Release)
     runs-on: ubuntu-latest
     needs: core
     steps:
@@ -128,6 +128,9 @@ jobs:
           dotnet build android/Asukey.Android/Asukey.Android.csproj -c Debug
           -p:EmbedAssembliesIntoApk=true
           -p:AndroidStoreUncompressedFileExtensions=.so
+      - name: Bundle Play Store (Release, R8, découpage ; signé avec la clé de débogage, la vraie signature se fait chez l'éditeur)
+        # Vérifie que R8 et le découpage passent : c'est la configuration publiée, pas celle du job Debug.
+        run: dotnet build android/Asukey.Android/Asukey.Android.csproj -c Release
       - uses: actions/upload-artifact@v7
         with:
           name: android-debug-apk
