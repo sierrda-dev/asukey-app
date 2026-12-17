@@ -154,6 +154,9 @@ public sealed class AsukeyAutofillService : AutofillService
         rv.SetTextViewText(Resource.Id.autofill_subtitle, subtitle ?? "");
         rv.SetViewVisibility(Resource.Id.autofill_subtitle, string.IsNullOrEmpty(subtitle) ? Android.Views.ViewStates.Gone : Android.Views.ViewStates.Visible);
         rv.SetImageViewResource(Resource.Id.autofill_icon, icon);
+        // Glyphe teinté sur pastille circulaire (Material 3, menu système / inline).
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            rv.SetColorStateList(Resource.Id.autofill_icon, "setImageTintList", Android.Content.Res.ColorStateList.ValueOf(new Android.Graphics.Color(unchecked((int)0xFF005AC1))));
         return rv;
     }
 

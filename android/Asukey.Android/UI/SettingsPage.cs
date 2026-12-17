@@ -369,6 +369,7 @@ sealed class SettingsPage
         App.Prefs.TrustedLookalikes.Clear();
         App.Prefs.BiometricAsked = false;
         App.Prefs.AutofillBannerDismissed = false;
+        App.Prefs.RecentSearches.Clear();
         App.SavePrefs();
         App.Settings.Cloud = null;
         App.Settings.Accounts.Clear();

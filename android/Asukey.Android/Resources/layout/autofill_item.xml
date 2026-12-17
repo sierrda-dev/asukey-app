@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ligne de la liste déroulante du remplissage automatique (dessinée par Android, d'où les RemoteViews). -->
+<!-- Ligne menu / inline du remplissage automatique (RemoteViews) : avatar circulaire + titre / sous-titre. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="horizontal" android:gravity="center_vertical"
-    android:minHeight="56dp" android:paddingStart="16dp" android:paddingEnd="16dp"
-    android:paddingTop="8dp" android:paddingBottom="8dp">
-  <ImageView android:id="@+id/autofill_icon" android:layout_width="24dp" android:layout_height="24dp"
-      android:layout_marginEnd="16dp" android:importantForAccessibility="no" />
+    android:minHeight="64dp" android:paddingStart="16dp" android:paddingEnd="16dp"
+    android:paddingTop="10dp" android:paddingBottom="10dp">
+  <FrameLayout android:layout_width="40dp" android:layout_height="40dp"
+      android:layout_marginEnd="14dp">
+    <View android:id="@+id/autofill_icon_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:background="@drawable/autofill_icon_circle" />
+    <ImageView android:id="@+id/autofill_icon" android:layout_width="22dp" android:layout_height="22dp"
+        android:layout_gravity="center" android:importantForAccessibility="no" />
+  </FrameLayout>
   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
       android:orientation="vertical">
     <TextView android:id="@+id/autofill_title" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:maxLines="1" android:ellipsize="end" android:textSize="16sp"
+        android:maxLines="1" android:ellipsize="end" android:textSize="16sp" android:textStyle="bold"
         android:textColor="?android:attr/textColorPrimary" />
     <TextView android:id="@+id/autofill_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:maxLines="1" android:ellipsize="end" android:textSize="14sp"
+        android:maxLines="1" android:ellipsize="end" android:textSize="13sp"
+        android:layout_marginTop="2dp"
         android:textColor="?android:attr/textColorSecondary" />
   </LinearLayout>
 </LinearLayout>
