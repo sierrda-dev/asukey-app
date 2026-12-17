@@ -7,6 +7,7 @@ using Android.Util;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Core.View;
+using AndroidX.Core.View.Accessibility;
 using AndroidX.Core.Widget;
 using Asukey.Core.Model;
 using Google.Android.Material.Button;
@@ -418,8 +419,50 @@ static class Ui
         var row = H(c, 16, lead, text, trailing);
         row.SetMinimumHeight(Dp(c, subtitle is { Length: > 0 } ? 72 : 56));
         Pad(row, 16, 12, trailing != null ? 8 : 16, 12);
-        if (click != null) { row.Clickable = true; row.Focusable = true; row.Click += (_, _) => click(); PressScale(row, 0.98f); }
+        if (click != null)
+        {
+            row.Clickable = true;
+            row.Focusable = true;
+            row.Click += (_, _) => click();
+            // Une seule annonce TalkBack (titre + sous-titre) ; rôle bouton.
+            row.ContentDescription = subtitle is { Length: > 0 } ? $"{title}, {subtitle}" : title;
+            titleTv.ImportantForAccessibility = ImportantForAccessibility.No;
+            if (subTv != null) subTv.ImportantForAccessibility = ImportantForAccessibility.No;
+            ViewCompat.SetAccessibilityDelegate(row, ButtonRole);
+            PressScale(row, 0.98f);
+        }
         return row;
+    }
+
+    /// <summary>True si l'utilisateur a désactivé les animations système (durée = 0).</summary>
+    public static bool ReduceMotion(Context c)
+    {
+        try
+        {
+            return Android.Provider.Settings.Global.GetFloat(c.ContentResolver!,
+                Android.Provider.Settings.Global.AnimatorDurationScale, 1f) == 0f;
+        }
+        catch (Java.Lang.Throwable) { return false; }
+    }
+
+    /// <summary>Annonce une carte / ligne cliquable comme un bouton (TalkBack).</summary>
+    public static void AsButton(View v, string description)
+    {
+        v.Clickable = true;
+        v.Focusable = true;
+        v.ContentDescription = description;
+        ViewCompat.SetAccessibilityDelegate(v, ButtonRole);
+    }
+
+    static readonly AccessibilityDelegateCompat ButtonRole = new ButtonRoleA11y();
+
+    sealed class ButtonRoleA11y : AccessibilityDelegateCompat
+    {
+        public override void OnInitializeAccessibilityNodeInfo(View? host, AccessibilityNodeInfoCompat? info)
+        {
+            base.OnInitializeAccessibilityNodeInfo(host, info);
+            if (info != null) info.ClassName = "android.widget.Button";
+        }
     }
 
     /// <summary>Titre large Material 3 (écrans Sentinelle / Réglages), scrollable avec le contenu.</summary>

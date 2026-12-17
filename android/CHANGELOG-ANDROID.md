@@ -14,6 +14,12 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 - **Détails Expressive** : anneau de la Sentinelle et barre de l'écran de démarrage ondulés, profil de l'écran de
   déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
 
+## 0.4.8
+
+Réglages en hub (mêmes familles, Remplissage / Sécurité en tête, Oublier isolé) avec sous-écrans ;
+transitions FadeThrough entre onglets et SharedAxis à l'ouverture d'une section ; accessibilité
+TalkBack (descriptions de lignes, score Sentinelle, cibles ≥ 48 dp). Capacités produit inchangées.
+
 ## 0.4.7
 
 Recherche coffre : SearchBar + SearchView Material 3 (historique local, sync / avatar en

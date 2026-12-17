@@ -4,9 +4,11 @@ using Android.Content.PM;
 using Android.OS;
 using Android.Views;
 using Android.Widget;
+using AndroidX.Transitions;
 using Google.Android.Material.BottomNavigation;
 using Google.Android.Material.Navigation;
 using Google.Android.Material.NavigationRail;
+using Google.Android.Material.Transition;
 using static Asukey.Droid.L10n;
 
 namespace Asukey.Droid.UI;
@@ -86,6 +88,7 @@ public sealed class MainActivity : BaseActivity
         OnBack(() =>
         {
             if (page == 0 && items.HandleBack()) return;
+            if (page == 2 && settings.HandleBack()) return;
             if (page != 0) { ShowPage(0); return; }
             MoveTaskToBack(true);
         });
@@ -116,9 +119,13 @@ public sealed class MainActivity : BaseActivity
 
     void Show(int p)
     {
-        // « Fondu enchaîné » de Material 3 entre les onglets (l'ancien s'efface, le nouveau grandit légèrement).
-        if (p != page && pages[p].Visibility != ViewStates.Visible)
-            AndroidX.Transitions.TransitionManager.BeginDelayedTransition(content, new Google.Android.Material.Transition.MaterialFadeThrough());
+        var changing = p != page;
+        if (changing && built && pages[p].Visibility != ViewStates.Visible && !Ui.ReduceMotion(this))
+        {
+            var t = new MaterialFadeThrough();
+            t.SetDuration(180);
+            TransitionManager.BeginDelayedTransition(content, t);
+        }
         page = p;
         for (var i = 0; i < pages.Length; i++) pages[i].Visibility = i == p ? ViewStates.Visible : ViewStates.Gone;
         if (p == 1) watchtower.Refresh();
