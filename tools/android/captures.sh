@@ -27,10 +27,15 @@ SCREENS=(
   "unlock"
 )
 
+top() { adb shell dumpsys activity activities | grep -m1 -o 'topResumedActivity=[^ ]* [^ ]* [^ ]*' || echo '?'; }
+
 shot() { # $1 = dossier, $2 = nom
-  sleep 5
+  # CaptureActivity (transparente) prépare le coffre puis passe la main : on attend qu'elle ait disparu (30 s max,
+  # la création du coffre d'exemple dérive la clé, c'est lent sur émulateur), puis que l'écran se pose.
+  for _ in $(seq 30); do top | grep -q CaptureActivity || break; sleep 1; done
+  sleep 6
   # Journal : quel écran est au premier plan au moment de la capture.
-  echo "$2 → $(adb shell dumpsys activity activities | grep -m1 -o 'topResumedActivity=[^ ]* [^ ]* [^ ]*' || echo '?')"
+  echo "$2 → $(top)"
   adb exec-out screencap -p > "$1/$2.png"
 }
 
@@ -40,7 +45,8 @@ run() { # $1 = appareil, $2 = thème
   local n=0
   for s in "${SCREENS[@]}"; do
     n=$((n + 1))
-    adb shell am start -W -n "$PKG/$PKG.CaptureActivity" -e screen "'$s'" | grep -E 'Error|Warning|Status' || true
+    # Nouvelle tâche à chaque fois : sinon Android ramène la tâche existante sans relancer CaptureActivity.
+    adb shell am start -W --activity-new-task --activity-clear-task -n "$PKG/$PKG.CaptureActivity" -e screen "'$s'" | grep -E 'Error|Warning|Status' || true
     local name; name=$(printf '%02d-%s' "$n" "$(echo "$s" | iconv -f utf-8 -t ascii//TRANSLIT | tr ' :' '--' | tr -cd 'A-Za-z0-9-')")
     shot "$dir" "$name"
   done
