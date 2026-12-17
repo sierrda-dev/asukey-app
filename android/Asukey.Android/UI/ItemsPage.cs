@@ -131,7 +131,10 @@ sealed class ItemsPage
 
         adapter = new Adapter(this);
         list = new RecyclerView(c);
-        list.SetLayoutManager(new LinearLayoutManager(c));
+        // Deux colonnes : les catégories en tuiles côte à côte, tout le reste sur la largeur entière.
+        var grid = new GridLayoutManager(c, 2);
+        grid.SetSpanSizeLookup(new Spans(i => adapter!.At(i).browseCat != null ? 1 : 2));
+        list.SetLayoutManager(grid);
         list.SetAdapter(adapter);
         new ItemTouchHelper(new SwipeToCopy(this)).AttachToRecyclerView(list);
         list.SetClipToPadding(false);
@@ -154,7 +157,7 @@ sealed class ItemsPage
         var body = new FrameLayout(c);
         body.AddView(column, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
 
-        fab = new ExtendedFloatingActionButton(c, null, Resource.Attribute.extendedFloatingActionButtonMediumStyle) { Text = T("Nouvel élément") };
+        fab = new ExtendedFloatingActionButton(c, null, Resource.Attribute.extendedFloatingActionButtonSmallStyle) { Text = T("Nouvel élément") };
         fab.SetIconResource(Resource.Drawable.ms_add);
         fab.Click += (_, _) => NewItemSheet.Show(a);
         list.AddOnScrollListener(new ScrollShrink(fab));
@@ -346,6 +349,11 @@ sealed class ItemsPage
         Ui.Snack(View, msg ?? T("Coffre synchronisé avec {0}", Asukey.Core.Sync.CloudApps.Name(App.Settings.Cloud?.Provider ?? "")));
     }
 
+    sealed class Spans(Func<int, int> size) : GridLayoutManager.SpanSizeLookup
+    {
+        public override int GetSpanSize(int position) => size(position);
+    }
+
     sealed class ScrollShrink(ExtendedFloatingActionButton fab) : RecyclerView.OnScrollListener
     {
         public override void OnScrolled(RecyclerView recyclerView, int dx, int dy)
@@ -452,7 +460,9 @@ sealed class ItemsPage
         var cats = Categories.All.Where(cat => scoped.Any(i => i.Category == cat)).ToList();
         if (category != null && !cats.Contains(category)) category = null;
         while (chips.ChildCount > 1) chips.RemoveViewAt(1);
-        foreach (var cat in cats)
+        // Accueil du coffre : la grille des catégories suffit, pas de puces en double au-dessus.
+        var home = scope == "all" && category == null && query.Length == 0;
+        foreach (var cat in home ? [] : cats)
         {
             var chip = new Chip(a, null, Resource.Attribute.chipStyle) { Text = Ui.CategoryLabel(cat), Checkable = true, Checked = cat == category };
             chip.SetChipIconResource(Ui.CategoryIcon(cat));
@@ -484,7 +494,7 @@ sealed class ItemsPage
             {
                 var cat = cats[i];
                 var count = scoped.Count(x => x.Category == cat);
-                entries.Add(new Entry(null, null, (i == 0 ? 1 : 0) | (i == cats.Count - 1 ? 2 : 0),
+                entries.Add(new Entry(null, null, i % 2,
                     Ui.CategoryIcon(cat), Ui.CategoryColor(cat), browseCat: cat, browseLabel: Ui.CategoryLabel(cat), browseCount: count));
             }
         }
@@ -763,25 +773,29 @@ sealed class ItemsPage
         }
     }
 
-    View CategoryRow(string cat, string label, int count, int icon, int tint, int edges)
+    /// <summary>Tuile de catégorie (grille de deux colonnes) : pastille teintée, nom et nombre d'éléments.</summary>
+    View CategoryRow(string cat, string label, int count, int icon, int tint, int column)
     {
         var c = a;
-        var title = Ui.OneLine(Ui.Text(c, label, Resource.Attribute.textAppearanceTitleMediumEmphasized));
-        var sub = Ui.OneLine(Ui.Small(c, count == 1 ? T("1 élément") : T("{0} éléments", count)));
+        var countText = count == 1 ? T("1 élément") : T("{0} éléments", count);
+        var title = Ui.OneLine(Ui.Text(c, label, Resource.Attribute.textAppearanceTitleSmallEmphasized));
+        var sub = Ui.OneLine(Ui.Text(c, countText, Resource.Attribute.textAppearanceBodySmall, Ui.Muted(c)));
         var text = Ui.V(c, 2, title, sub);
         text.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
-        var row = Ui.H(c, 16, Ui.TintedCircle(c, icon, tint), text, Ui.Icon(c, Resource.Drawable.ms_chevron_right, 20));
-        row.SetMinimumHeight(Ui.Dp(c, 64));
-        Ui.Pad(row, 16, 10, 12, 10);
-        row.Clickable = true; row.Focusable = true;
-        var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
-        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Raised(c), top, top, bottom, bottom));
-        row.ClipToOutline = true;
-        row.Click += (_, _) => { category = cat; Refresh(); };
+        var tile = Ui.H(c, 12, Ui.TintedCircle(c, icon, tint, 36, 20), text);
+        tile.SetMinimumHeight(Ui.Dp(c, 64));
+        Ui.Pad(tile, 12, 10, 12, 10);
+        tile.Background = Ui.Pressable(c, Ui.Round(c, Ui.Raised(c), 20));
+        tile.ClipToOutline = true;
+        Ui.PressScale(tile);
+        Ui.AsButton(tile, $"{label}, {countText}");
+        title.ImportantForAccessibility = ImportantForAccessibility.No;
+        sub.ImportantForAccessibility = ImportantForAccessibility.No;
+        tile.Click += (_, _) => { category = cat; Refresh(); };
         var lp = new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap);
-        lp.SetMargins(Ui.Dp(c, 16), (edges & 1) != 0 ? 0 : Ui.Dp(c, 2), Ui.Dp(c, 16), 0);
-        row.LayoutParameters = lp;
-        return row;
+        lp.SetMargins(Ui.Dp(c, column == 0 ? 16 : 4), Ui.Dp(c, 4), Ui.Dp(c, column == 0 ? 4 : 16), Ui.Dp(c, 4));
+        tile.LayoutParameters = lp;
+        return tile;
     }
 
     View RowFor(VaultItem it, int edges)
