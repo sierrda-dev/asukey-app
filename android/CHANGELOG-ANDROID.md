@@ -1,5 +1,18 @@
 # Journal des versions Android
 
+## Prochaine version
+
+Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
+
+- **Fiche** : barre d'outils flottante en bas (copier l'identifiant, le mot de passe ou le code 2FA, ouvrir le site) et
+  bouton Modifier à côté ; elles se cachent quand on fait défiler.
+- **Liste** : glisser une ligne vers la droite copie le mot de passe, vers la gauche l'identifiant (astuce montrée une
+  fois) ; tirer la liste vers le bas synchronise ; les lignes s'animent quand la liste change et se tassent sous le doigt.
+- **Mouvement** : transitions « axe partagé » vers la fiche et l'éditeur (sauf animations réduites), fondu enchaîné entre les onglets, logo animé
+  au démarrage, indicateur de synchro en formes qui se transforment.
+- **Détails Expressive** : anneau de la Sentinelle et barre de l'écran de démarrage ondulés, profil de l'écran de
+  déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
+
 ## 0.4.10
 
 Correctifs après vérification : les 14 textes ajoutés de 0.4.6 à 0.4.9 (code 2FA par photo ou collage,

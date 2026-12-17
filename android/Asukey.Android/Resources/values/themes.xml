@@ -31,10 +31,11 @@
     <item name="android:windowLayoutInDisplayCutoutMode">always</item>
   </style>
 
-  <!-- Écran de démarrage (Android 12+) : logo sur fond de surface, puis Theme.Asukey. -->
+  <!-- Écran de démarrage (Android 12+) : logo animé (la serrure se forme) sur fond de surface, puis Theme.Asukey. -->
   <style name="Theme.Asukey.Starting" parent="Theme.Asukey">
     <item name="android:windowSplashScreenBackground">@color/m3_surface</item>
-    <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo_animated</item>
+    <item name="android:windowSplashScreenAnimationDuration">600</item>
   </style>
 
   <!-- Fenêtres appelées par le remplissage automatique et les clés d'accès : feuille posée sur l'app d'origine. -->

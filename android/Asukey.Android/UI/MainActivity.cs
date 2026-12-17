@@ -159,7 +159,7 @@ public sealed class MainActivity : BaseActivity
     void Show(int p)
     {
         var changing = p != page;
-        if (changing && built && !Ui.ReduceMotion(this))
+        if (changing && built && pages[p].Visibility != ViewStates.Visible && !Ui.ReduceMotion(this))
         {
             var t = new MaterialFadeThrough();
             t.SetDuration(180);

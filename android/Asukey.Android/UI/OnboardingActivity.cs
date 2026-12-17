@@ -41,6 +41,11 @@ public sealed class OnboardingActivity : BaseActivity
         base.OnCreate(savedInstanceState);
         progress = new LinearProgressIndicator(this) { Max = 4, Visibility = ViewStates.Invisible };
         progress.TrackCornerRadius = Ui.Dp(this, 4);
+        // Barre ondulée de Material 3 Expressive : la vague avance avec les étapes.
+        progress.TrackThickness = Ui.Dp(this, 4);
+        progress.WaveAmplitude = Ui.Dp(this, 3);
+        progress.SetWavelength(Ui.Dp(this, 24));
+        progress.WaveSpeed = Ui.Dp(this, 12);
         stage = new FrameLayout(this);
         var scroll = new ScrollView(this) { FillViewport = true };
         scroll.AddView(stage, new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap));

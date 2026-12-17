@@ -65,6 +65,8 @@ sealed class UnlockPanel
     readonly TextView status;
     readonly bool bioPrimary;
     bool busy, passwordShown;
+    readonly TextView avatar;
+    Android.Animation.ObjectAnimator? spin;
 
     public UnlockPanel(FragmentActivity activity, Action unlocked, bool compact = false)
     {
@@ -77,6 +79,10 @@ sealed class UnlockPanel
 
         var avatar = Ui.Initials(c, name, compact ? 56 : 88);
         avatar.TextSize = compact ? 22 : 34;
+        // Forme « cookie » de Material 3 Expressive (comme l'écran de verrouillage d'Android 16) ; elle tourne
+        // doucement pendant le déchiffrement.
+        avatar.Background = Ui.Cookie(c, Ui.Attr(c, Resource.Attribute.colorPrimaryContainer));
+        this.avatar = avatar;
         var title = Ui.Headline(c, T("Bonjour {0}", name.Split(' ')[0]));
         if (name == "asukey") title.Text = T("Déverrouille ton coffre");
         title.Gravity = GravityFlags.CenterHorizontal;
@@ -159,6 +165,16 @@ sealed class UnlockPanel
     {
         busy = on;
         loading.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
+        spin?.Cancel();
+        if (on)
+        {
+            // Seule la forme tourne : les initiales restent droites (rotation du fond, pas de la vue).
+            spin = Android.Animation.ObjectAnimator.OfInt(avatar.Background, "level", 0, 10000)!;
+            spin.SetDuration(6000);
+            spin.RepeatCount = Android.Animation.ValueAnimator.Infinite;
+            spin.SetInterpolator(new Android.Views.Animations.LinearInterpolator());
+            spin.Start();
+        }
         unlockButton.Enabled = biometricPrimary.Enabled = usePasswordLink.Enabled = password.Enabled = !on;
     }
 

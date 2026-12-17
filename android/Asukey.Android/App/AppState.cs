@@ -193,6 +193,8 @@ sealed class DroidPrefs
     public bool AllowScreenshots { get; set; }
     public bool BiometricAsked { get; set; }
     public bool NotificationsAsked { get; set; }
+    /// <summary>Astuce « glisser pour copier » déjà montrée une fois dans la liste.</summary>
+    public bool SwipeHintShown { get; set; }
     /// <summary>Suggestions du remplissage automatique dans la barre du clavier (Android 11+).</summary>
     public bool InlineSuggestions { get; set; } = true;
     /// <summary>Bandeau « Active le remplissage » masqué volontairement (jusqu'à activation système).</summary>

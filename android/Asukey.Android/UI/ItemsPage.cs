@@ -13,7 +13,9 @@ using Asukey.Core.Security;
 using Google.Android.Material.AppBar;
 using Google.Android.Material.Chip;
 using Google.Android.Material.FloatingActionButton;
+using Google.Android.Material.LoadingIndicator;
 using Google.Android.Material.Search;
+using AndroidX.SwipeRefreshLayout.Widget;
 using MaterialSearchView = Google.Android.Material.Search.SearchView;
 using static Asukey.Droid.L10n;
 
@@ -21,7 +23,8 @@ namespace Asukey.Droid.UI;
 
 /// <summary>
 /// Liste du coffre : SearchBar / SearchView Material 3, rubriques (tout, favoris, coffres, tags, archive,
-/// corbeille, alertes Sentinelle), filtres par catégorie, liste segmentée et bouton « Nouvel élément ».
+/// corbeille, alertes Sentinelle), filtres par catégorie, liste segmentée et bouton « Nouvel élément ». Glisser une
+/// ligne vers la droite copie le mot de passe, vers la gauche l'identifiant ; tirer la liste vers le bas synchronise.
 /// Sur largeur ≥ 600 dp : <see cref="SlidingPaneLayout"/> liste + fiche (<see cref="ItemDetailPage"/>).
 /// </summary>
 sealed class ItemsPage
@@ -32,6 +35,8 @@ sealed class ItemsPage
     readonly MaterialSearchView searchView;
     readonly LinearLayout searchContent;
     readonly Google.Android.Material.Button.MaterialButton syncButton;
+    readonly LoadingIndicator syncing;
+    readonly SwipeRefreshLayout pull;
     readonly TextView avatar;
     readonly ChipGroup chips;
     readonly Chip scopeChip;
@@ -68,7 +73,10 @@ sealed class ItemsPage
         avatar.Focusable = true;
         avatar.Click += (_, _) => ShowAccountMenu(avatar);
         avatar.ContentDescription = T("Profil et verrouillage");
-        var endActions = Ui.H(c, 4, syncButton, avatar);
+        // Pendant la synchro, l'indicateur Expressive (formes qui se transforment) remplace le bouton.
+        syncing = new LoadingIndicator(c) { Visibility = ViewStates.Gone, ContentDescription = T("Synchronisation…") };
+        syncing.LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 40), Ui.Dp(c, 40));
+        var endActions = Ui.H(c, 4, syncButton, syncing, avatar);
         Ui.Pad(endActions, 0, 0, 8, 0);
         searchBar.AddView(endActions, new AndroidX.AppCompat.Widget.Toolbar.LayoutParams(Ui.Wrap, Ui.Wrap, (int)(GravityFlags.End | GravityFlags.CenterVertical)));
 
@@ -124,6 +132,7 @@ sealed class ItemsPage
         list = new RecyclerView(c);
         list.SetLayoutManager(new LinearLayoutManager(c));
         list.SetAdapter(adapter);
+        new ItemTouchHelper(new SwipeToCopy(this)).AttachToRecyclerView(list);
         list.SetClipToPadding(false);
         Ui.Pad(list, 0, 4, 0, 96);
 
@@ -133,8 +142,14 @@ sealed class ItemsPage
         empty.Visibility = ViewStates.Gone;
 
         autofillBannerHost = new FrameLayout(c);
-        var column = Ui.V(c, 0, autofillBannerHost, chipScroll, empty, list);
-        list.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
+        // Tirer pour synchroniser (seulement avec un coffre en ligne).
+        pull = new SwipeRefreshLayout(c);
+        pull.AddView(list, new ViewGroup.LayoutParams(Ui.Match, Ui.Match));
+        pull.SetColorSchemeColors(Ui.Primary(c));
+        pull.SetProgressBackgroundColorSchemeColor(Ui.ContainerHigh(c));
+        pull.Refresh += async (_, _) => { await SyncAsync(); pull.Refreshing = false; };
+        var column = Ui.V(c, 0, autofillBannerHost, chipScroll, empty, pull);
+        pull.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
         var body = new FrameLayout(c);
         body.AddView(column, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
 
@@ -229,8 +244,10 @@ sealed class ItemsPage
 
     void UpdateSync()
     {
-        syncButton.Visibility = App.Settings.Cloud == null ? ViewStates.Gone : ViewStates.Visible;
-        syncButton.Alpha = App.Cloud.Busy ? 0.4f : 1f;
+        var cloud = App.Settings.Cloud != null;
+        pull.Enabled = cloud;
+        syncing.Visibility = cloud && App.Cloud.Busy && !pull.Refreshing ? ViewStates.Visible : ViewStates.Gone;
+        syncButton.Visibility = cloud && syncing.Visibility != ViewStates.Visible ? ViewStates.Visible : ViewStates.Gone;
         if (App.Settings.Cloud?.LastError is { Length: > 0 }) syncButton.SetIconResource(Resource.Drawable.ms_cloud_off);
         else syncButton.SetIconResource(Resource.Drawable.ms_sync);
     }
@@ -477,6 +494,13 @@ sealed class ItemsPage
         }
         else Section(null, shown.OrderBy(i => i.Title, cmp));
         adapter.Set(entries);
+        if (!App.Prefs.SwipeHintShown && shown.Any(i => i.Field("password").Length > 0))
+        {
+            // Une seule fois : faire découvrir le geste.
+            App.Prefs.SwipeHintShown = true;
+            App.SavePrefs();
+            View.PostDelayed(() => Ui.Snack(View, T("Astuce : glisse une ligne vers la droite pour copier le mot de passe, vers la gauche pour l'identifiant.")), 600);
+        }
 
         empty.RemoveAllViews();
         empty.Visibility = shown.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
@@ -606,7 +630,15 @@ sealed class ItemsPage
     sealed class Adapter(ItemsPage page) : RecyclerView.Adapter
     {
         List<Entry> entries = [];
-        public void Set(List<Entry> e) { entries = e; NotifyDataSetChanged(); }
+        /// <summary>Remplace la liste en animant seulement ce qui change (ajouts, suppressions, déplacements).</summary>
+        public void Set(List<Entry> e)
+        {
+            var old = entries;
+            entries = e;
+            DiffUtil.CalculateDiff(new Diff(old, e), detectMoves: true).DispatchUpdatesTo(this);
+        }
+
+        public Entry At(int position) => entries[position];
         public override int ItemCount => entries.Count;
         public override int GetItemViewType(int position)
         {
@@ -641,6 +673,89 @@ sealed class ItemsPage
                 return;
             }
             box.AddView(page.RowFor(e.Item!, e.Edges));
+        }
+    }
+
+    sealed class Diff(List<Entry> before, List<Entry> after) : DiffUtil.Callback
+    {
+        public override int OldListSize => before.Count;
+        public override int NewListSize => after.Count;
+        public override bool AreItemsTheSame(int o, int n) => before[o].Header != null ? before[o].Header == after[n].Header
+            : before[o].browseCat != null ? before[o].browseCat == after[n].browseCat
+            : after[n].Item != null && after[n].Item!.Id == before[o].Item?.Id;
+        public override bool AreContentsTheSame(int o, int n)
+        {
+            var (a, b) = (before[o], after[n]);
+            return a.Header == b.Header && a.Edges == b.Edges && a.browseCat == b.browseCat && a.browseCount == b.browseCount && a.Item?.Updated == b.Item?.Updated && a.Item?.Fav == b.Item?.Fav
+                && a.Item?.Title == b.Item?.Title
+                && (a.Item == null || Search.Subtitle(a.Item) == Search.Subtitle(b.Item!));
+        }
+    }
+
+    /* ---------- Glisser pour copier ---------- */
+
+    /// <summary>
+    /// Glisser une ligne : vers la droite, copie du mot de passe (fond bleu) ; vers la gauche, copie de l'identifiant
+    /// ou de l'adresse e-mail (fond tertiaire). La ligne revient aussitôt en place, avec une vibration de confirmation.
+    /// </summary>
+    sealed class SwipeToCopy(ItemsPage page) : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.Left | ItemTouchHelper.Right)
+    {
+        readonly Paint paint = new() { AntiAlias = true };
+        bool armed;
+
+        static string User(VaultItem it) => it.Field("username") is { Length: > 0 } u ? u : it.Field("email");
+
+        public override int GetSwipeDirs(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder)
+        {
+            var pos = viewHolder.BindingAdapterPosition;
+            if (pos < 0 || page.scope == "trash" || page.adapter.At(pos).Item is not { } it) return 0;
+            return (it.Field("password").Length > 0 ? ItemTouchHelper.Right : 0) | (User(it).Length > 0 ? ItemTouchHelper.Left : 0);
+        }
+
+        public override bool OnMove(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder, RecyclerView.ViewHolder target) => false;
+
+        public override float GetSwipeThreshold(RecyclerView.ViewHolder viewHolder) => 0.3f;
+
+        public override void OnSwiped(RecyclerView.ViewHolder viewHolder, int direction)
+        {
+            var pos = viewHolder.BindingAdapterPosition;
+            if (pos < 0) return;
+            page.adapter.NotifyItemChanged(pos);
+            if (page.adapter.At(pos).Item is not { } it) return;
+            var anchor = page.View;
+            if (direction == ItemTouchHelper.Right) ItemActions.Copy(anchor, it, T("Mot de passe"), it.Field("password"), true);
+            else ItemActions.Copy(anchor, it, it.Field("username").Length > 0 ? T("Identifiant") : T("Adresse e-mail"), User(it), false);
+        }
+
+        public override void OnChildDraw(Canvas c, RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder, float dX, float dY, int actionState, bool isCurrentlyActive)
+        {
+            var v = viewHolder.ItemView;
+            var ctx = v.Context!;
+            if (dX != 0 && v is ViewGroup g && g.ChildCount > 0 && g.GetChildAt(0) is { } row)
+            {
+                var right = dX > 0;
+                var reached = Math.Abs(dX) >= v.Width * 0.3f;
+                // Vibration légère au passage du seuil, comme les listes d'Android 16.
+                if (reached != armed && isCurrentlyActive)
+                {
+                    armed = reached;
+                    if (reached) v.PerformHapticFeedback(OperatingSystem.IsAndroidVersionAtLeast(34) ? FeedbackConstants.GestureThresholdActivate : FeedbackConstants.ClockTick);
+                }
+                var bg = Ui.Attr(ctx, right ? Resource.Attribute.colorPrimaryContainer : Resource.Attribute.colorTertiaryContainer);
+                var fg = Ui.Attr(ctx, right ? Resource.Attribute.colorOnPrimaryContainer : Resource.Attribute.colorOnTertiaryContainer);
+                float l = v.Left + row.Left, t = v.Top + row.Top, r = v.Left + row.Right, b = v.Top + row.Bottom;
+                paint.Color = Ui.C(reached ? bg : Ui.WithAlpha(bg, 0xB0));
+                var radius = Ui.Dp(ctx, 20);
+                c.DrawRoundRect(l, t, r, b, radius, radius, paint);
+                var icon = ctx.GetDrawable(right ? Resource.Drawable.ms_password : Resource.Drawable.ms_person)!.Mutate()!;
+                icon.SetTint(fg);
+                var size = Ui.Dp(ctx, reached ? 28 : 24);
+                var cy = (int)((t + b) / 2);
+                var x = right ? (int)l + Ui.Dp(ctx, 24) : (int)r - Ui.Dp(ctx, 24) - size;
+                icon.SetBounds(x, cy - size / 2, x + size, cy + size / 2);
+                icon.Draw(c);
+            }
+            base.OnChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
         }
     }
 
@@ -684,6 +799,7 @@ sealed class ItemsPage
         var row = Ui.H(c, 16, Ui.Avatar(c, it, 44), text, trailing);
         row.SetMinimumHeight(Ui.Dp(c, 72));
         Ui.Pad(row, 16, 12, 16, 12);
+        Ui.PressScale(row);
         var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
         row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Container(c), top, top, bottom, bottom));
         row.ClipToOutline = true;

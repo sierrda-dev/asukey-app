@@ -13,7 +13,10 @@ using Asukey.Core.Security;
 using Asukey.Core.Tools;
 using Asukey.Core.Vault;
 using Google.Android.Material.AppBar;
+using Google.Android.Material.Behavior;
 using Google.Android.Material.Chip;
+using Google.Android.Material.FloatingActionButton;
+using Google.Android.Material.FloatingToolbar;
 using Google.Android.Material.ProgressIndicator;
 using static Asukey.Droid.L10n;
 
@@ -35,6 +38,7 @@ sealed class ItemDetailPage
     LinearLayout body = null!;
     MaterialToolbar toolbar = null!;
     CollapsingToolbarLayout collapsing = null!;
+    readonly LinearLayout dock;
     readonly Handler ticker = new(Looper.MainLooper!);
     readonly List<Action> perSecond = [];
     Java.Lang.Runnable? tick;
@@ -64,9 +68,18 @@ sealed class ItemDetailPage
 
         var scroll = new NestedScrollView(a);
         body = Ui.V(a, 0);
-        Ui.Pad(body, 0, 8, 0, 48);
+        Ui.Pad(body, 0, 8, 0, 120);
         scroll.AddView(body);
         coord.AddView(scroll, new CoordinatorLayout.LayoutParams(Ui.Match, Ui.Match) { Behavior = new AppBarLayout.ScrollingViewBehavior() });
+
+        // Barre d'outils flottante (Material 3 Expressive) et bouton Modifier : se cachent quand on descend.
+        dock = Ui.H(a, 12);
+        var hide = new HideViewOnScrollBehavior();
+        hide.SetViewEdge(HideViewOnScrollBehavior.EdgeBottom);
+        coord.AddView(dock, new CoordinatorLayout.LayoutParams(Ui.Wrap, Ui.Wrap)
+        {
+            Gravity = (int)(GravityFlags.Bottom | GravityFlags.CenterHorizontal), BottomMargin = Ui.Dp(a, 16), Behavior = hide,
+        });
         View = coord;
         built = true;
         App.Changed += Build;
@@ -173,6 +186,60 @@ sealed class ItemDetailPage
 
         Attachments(it, canEdit);
         Details(it, canEdit);
+        BuildDock(it, canEdit);
+    }
+
+    /* ---------- Barre d'outils flottante ---------- */
+
+    /// <summary>
+    /// Les gestes les plus fréquents à portée de pouce : copier l'identifiant, le mot de passe, le code 2FA, ouvrir le
+    /// site (ou les premiers champs utiles des autres catégories), et le bouton Modifier à côté, comme les apps Google.
+    /// </summary>
+    void BuildDock(VaultItem it, bool canEdit)
+    {
+        dock.RemoveAllViews();
+        var actions = new List<View>();
+        if (it.DeletedAt == null)
+        {
+            foreach (var d in FieldDefs.For(it.Category))
+            {
+                if (actions.Count == 3) break;
+                if (d.Kind is FieldKind.SignIn or FieldKind.Url or FieldKind.Multiline) continue;
+                if (d.Key == "email" && it.Field("username").Length > 0) continue;
+                var raw = d.Kind == FieldKind.Totp ? Search.TotpSource(it) : it.Field(d.Key);
+                if (raw.Length == 0) continue;
+                var def = d;
+                var icon = def.Key switch
+                {
+                    "username" => Resource.Drawable.ms_person, "email" => Resource.Drawable.ms_mail, "number" => Resource.Drawable.ms_credit_card,
+                    "iban" => Resource.Drawable.ms_account_balance, "ssid" => Resource.Drawable.ms_wifi,
+                    _ => def.Kind == FieldKind.Totp ? Resource.Drawable.ms_timer : FieldDefs.IsSecret(def) ? Resource.Drawable.ms_password : Resource.Drawable.ms_content_copy,
+                };
+                actions.Add(Ui.IconButton(a, icon, T("Copier : {0}", def.Label), () =>
+                {
+                    var v = def.Kind == FieldKind.Totp ? Search.Totp(raw)?.Code ?? "" : def.Key is "number" or "iban" ? raw.Replace(" ", "", StringComparison.Ordinal) : raw;
+                    if (v.Length > 0) ItemActions.Copy(body, it, def.Label, v, FieldDefs.IsSecret(def));
+                }));
+            }
+            if (it.Field("url") is { Length: > 0 } url)
+                actions.Add(Ui.IconButton(a, Resource.Drawable.ms_open_in_new, T("Ouvrir le site"), () => Flows.OpenUrl(a, url)));
+        }
+        if (actions.Count > 0)
+        {
+            var bar = new FloatingToolbarLayout(a);
+            var row = Ui.H(a, 4, [.. actions]);
+            Ui.Pad(row, 8, 8, 8, 8);
+            bar.AddView(row);
+            dock.AddView(bar);
+        }
+        if (canEdit && it.DeletedAt == null)
+        {
+            var fab = new FloatingActionButton(a) { ContentDescription = T("Modifier"), TooltipText = T("Modifier") };
+            fab.SetImageResource(Resource.Drawable.ms_edit);
+            fab.Click += (_, _) => ItemActions.Edit(a, it.Id);
+            dock.AddView(fab);
+        }
+        dock.Visibility = dock.ChildCount > 0 ? ViewStates.Visible : ViewStates.Gone;
     }
 
     View Chip(string text, int icon)
@@ -541,7 +608,6 @@ sealed class ItemDetailPage
         m.Clear();
         if (!canEdit || it.DeletedAt != null) return;
         m.Add(0, 1, 0, it.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"))!.SetIcon(it.Fav ? Resource.Drawable.ms_star_fill : Resource.Drawable.ms_star)!.SetShowAsAction(ShowAsAction.Always);
-        m.Add(0, 2, 1, T("Modifier"))!.SetIcon(Resource.Drawable.ms_edit)!.SetShowAsAction(ShowAsAction.Always);
         m.Add(0, 3, 2, T("Dupliquer"));
         m.Add(0, 4, 3, T("Déplacer vers un autre coffre"));
         m.Add(0, 5, 4, it.Archived == true ? T("Désarchiver") : T("Archiver"));

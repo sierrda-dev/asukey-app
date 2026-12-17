@@ -129,6 +129,48 @@ static class Ui
         v.Clickable = true;
     }
 
+    /// <summary>
+    /// Pression « Expressive » : la ligne se tasse légèrement sous le doigt puis revient avec un petit rebond, comme
+    /// les listes et boutons de Material 3 Expressive.
+    /// </summary>
+    public static void PressScale(View v, float scale = 0.97f)
+    {
+        static Android.Animation.Animator To(View v, float s, long ms, Android.Animation.ITimeInterpolator i)
+        {
+            var a = Android.Animation.ObjectAnimator.OfPropertyValuesHolder(v,
+                Android.Animation.PropertyValuesHolder.OfFloat("scaleX", s)!, Android.Animation.PropertyValuesHolder.OfFloat("scaleY", s)!)!;
+            a.SetDuration(ms);
+            a.SetInterpolator(i);
+            return a;
+        }
+        var states = new Android.Animation.StateListAnimator();
+        states.AddState([Android.Resource.Attribute.StatePressed], To(v, scale, 120, new Android.Views.Animations.DecelerateInterpolator()));
+        states.AddState([], To(v, 1f, 350, new Android.Views.Animations.OvershootInterpolator(2.5f)));
+        v.StateListAnimator = states;
+    }
+
+    /// <summary>
+    /// Fond en forme de « cookie » à 9 lobes (formes Material 3 Expressive), qui peut tourner sur lui-même : le
+    /// niveau du drawable (0 à 10 000) donne l'angle.
+    /// </summary>
+    public static Drawable Cookie(Context c, int color)
+    {
+        // Contour polaire r(θ) = 0,9 + 0,1·cos(9θ) dans un carré de 100 : neuf lobes arrondis (MaterialShapes est interne).
+        var path = new Android.Graphics.Path();
+        for (var i = 0; i <= 360; i++)
+        {
+            var t = i * Math.PI / 180;
+            var r = 50 * (0.9 + 0.1 * Math.Cos(9 * t));
+            float x = (float)(50 + r * Math.Cos(t)), y = (float)(50 + r * Math.Sin(t));
+            if (i == 0) path.MoveTo(x, y); else path.LineTo(x, y);
+        }
+        path.Close();
+        var shape = new ShapeDrawable(new Android.Graphics.Drawables.Shapes.PathShape(path, 100, 100));
+        shape.Paint!.Color = C(color);
+        shape.Paint.AntiAlias = true;
+        return new RotateDrawable { Drawable = shape, FromDegrees = 0, ToDegrees = 360, PivotX = 0.5f, PivotY = 0.5f, PivotXRelative = true, PivotYRelative = true };
+    }
+
     /* ---------- Mise en page ---------- */
     public static LinearLayout V(Context c, int spacing = 0, params View?[] kids) => Box(c, Android.Widget.Orientation.Vertical, spacing, kids);
     public static LinearLayout H(Context c, int spacing = 0, params View?[] kids)
@@ -387,6 +429,7 @@ static class Ui
             titleTv.ImportantForAccessibility = ImportantForAccessibility.No;
             if (subTv != null) subTv.ImportantForAccessibility = ImportantForAccessibility.No;
             ViewCompat.SetAccessibilityDelegate(row, ButtonRole);
+            PressScale(row, 0.98f);
         }
         return row;
     }

@@ -34,6 +34,8 @@
     <PackageReference Include="Xamarin.AndroidX.Browser" Version="1.10.0.1" />
     <PackageReference Include="Xamarin.AndroidX.Credentials" Version="1.6.0.1" />
     <PackageReference Include="Xamarin.AndroidX.Autofill" Version="1.3.0.4" />
+    <!-- Tirer pour synchroniser dans la liste du coffre. -->
+    <PackageReference Include="Xamarin.AndroidX.SwipeRefreshLayout" Version="1.2.0.3" />
     <!-- Décodage QR 2FA depuis le Photo Picker (sans caméra / sans Play Services Code Scanner). -->
     <PackageReference Include="ZXing.Net" Version="0.16.10" />
   </ItemGroup>

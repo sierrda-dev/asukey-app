@@ -11,6 +11,7 @@ namespace Asukey.Droid.UI;
 [Activity(Label = "", Theme = "@style/Theme.Asukey")]
 public sealed class ItemActivity : BaseActivity
 {
+    protected override bool SharedAxis => true;
     ItemDetailPage? detail;
 
     protected override void OnCreate(Bundle? savedInstanceState)

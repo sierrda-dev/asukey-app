@@ -83,7 +83,9 @@ sealed class WatchtowerPage
             Max = 100, IndicatorSize = Ui.Dp(c, 148), TrackThickness = Ui.Dp(c, 12),
             Indeterminate = false,
         };
-        ring.SetProgressCompat(r.Score, true);
+        ring.WaveAmplitude = Ui.Dp(c, 3);
+        ring.SetWavelength(Ui.Dp(c, 22));
+        ring.SetProgressCompat(r.Total == 0 ? 0 : r.Score, true);
         var color = r.Score >= 75 ? Ui.Good(c) : r.Score >= 55 ? Ui.StepTwoFactor(c) : r.Score >= 35 ? Ui.Warn(c) : Ui.Error(c);
         ring.SetIndicatorColor(color);
         ring.TrackColor = Ui.WithAlpha(color, Ui.Dark(c) ? 0x33 : 0x22);
