@@ -54,9 +54,9 @@ sealed class ItemDetailPage
         this.onClose = onClose;
 
         var coord = new CoordinatorLayout(a);
-        coord.SetBackgroundColor(Ui.C(Ui.Surface(a)));
+        coord.SetBackgroundColor(Ui.C(Ui.Page(a)));
         var appbar = new AppBarLayout(a);
-        appbar.SetBackgroundColor(Ui.C(Ui.Surface(a)));
+        appbar.SetBackgroundColor(Ui.C(Ui.Page(a)));
         collapsing = new CollapsingToolbarLayout(a, null, Resource.Attribute.collapsingToolbarLayoutLargeStyle);
         toolbar = new MaterialToolbar(a);
         toolbar.SetNavigationIcon(Resource.Drawable.ms_arrow_back);
