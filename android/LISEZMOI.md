@@ -1,6 +1,6 @@
-# asukey pour Android 0.4.9
+# asukey pour Android 0.4.10
 
-Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.9). L'app est écrite en C# avec .NET pour Android
+Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.10). L'app est écrite en C# avec .NET pour Android
 et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
 clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
 XAML ni MAUI. Les pastilles et la navigation utilisent **Material Symbols Rounded** (filled / outlined).

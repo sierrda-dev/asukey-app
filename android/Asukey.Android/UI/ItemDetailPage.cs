@@ -28,6 +28,9 @@ sealed class ItemDetailPage
     readonly BaseActivity a;
     readonly Action onClose;
     string id;
+
+    /// <summary>Élément affiché (pour le rouvrir après un changement de disposition).</summary>
+    public string ItemId => id;
     public View View { get; }
     LinearLayout body = null!;
     MaterialToolbar toolbar = null!;
