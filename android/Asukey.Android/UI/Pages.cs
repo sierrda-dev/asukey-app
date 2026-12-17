@@ -20,6 +20,10 @@ sealed class WatchtowerPage
     public View View { get; }
     readonly LinearLayout col;
     List<RepairStep>? repairQueue;
+    /// <summary>Dernier score montré par le cadran ; null = repartir de 0 (arrivée sur l'onglet).</summary>
+    int? shownScore;
+    /// <summary>Catégories d'alertes dépliées dans « À regarder ».</summary>
+    readonly HashSet<string> expanded = [];
     int repairIndex, repairFixed;
     string proposed = "";
 
@@ -32,6 +36,9 @@ sealed class WatchtowerPage
         scroll.AddView(col);
         View = Ui.WideContent(a, scroll);
     }
+
+    /// <summary>À l'arrivée sur l'onglet : le cadran repart de 0.</summary>
+    public void OnShown() => shownScore = null;
 
     public static IReadOnlyCollection<string> ListFor(WatchtowerReport r, string kind) => kind switch
     {
@@ -49,18 +56,6 @@ sealed class WatchtowerPage
         col.AddView(Ui.LargeTitle(c, T("Sentinelle")));
         col.AddView(Ui.Pad(Ui.Small(c, T("Santé du coffre local — analyse sur cet appareil, rien ne quitte ton téléphone.")), 16, 0, 16, 8));
 
-        if (App.Session is { } s && !s.HasRecovery)
-        {
-            var recovery = Ui.Card(c, Ui.Pad(Ui.H(c, 16,
-                Ui.Text(c, "1", Resource.Attribute.textAppearanceDisplaySmallEmphasized, Ui.Error(c)),
-                Ui.V(c, 4,
-                    Ui.Title(c, T("Clé de récupération manquante")),
-                    Ui.Small(c, T("Crée ton kit d'urgence. Sans clé de récupération, un mot de passe maître oublié est irrécupérable.")),
-                    Ui.Button(c, T("Créer le kit…"), ButtonKind.Tonal, Resource.Drawable.ms_emergency, () => _ = Flows.NewRecoveryCodeAsync(a)))), 18, 16, 18, 16),
-                Ui.Pastel(c, Ui.Error(c)), 24);
-            col.AddView(Ui.Margins(recovery, c, 16, 8, 16, 0));
-        }
-
         // Premier passage : aucun mot de passe analysé → carte pédagogique + CTA coffre / import.
         if (r.Total == 0)
         {
@@ -77,28 +72,10 @@ sealed class WatchtowerPage
             return;
         }
 
-        // Score Sentinelle réel (0–100 + verdict) — présentation type jauge, données asukey uniquement.
-        var ring = new CircularProgressIndicator(c, null, Resource.Attribute.circularProgressIndicatorStyle)
-        {
-            Max = 100, IndicatorSize = Ui.Dp(c, 148), TrackThickness = Ui.Dp(c, 12),
-            Indeterminate = false,
-        };
-        ring.WaveAmplitude = Ui.Dp(c, 3);
-        ring.SetWavelength(Ui.Dp(c, 22));
-        ring.SetProgressCompat(r.Total == 0 ? 0 : r.Score, true);
-        var color = r.Score >= 75 ? Ui.Good(c) : r.Score >= 55 ? Ui.StepTwoFactor(c) : r.Score >= 35 ? Ui.Warn(c) : Ui.Error(c);
-        ring.SetIndicatorColor(color);
-        ring.TrackColor = Ui.WithAlpha(color, Ui.Dark(c) ? 0x33 : 0x22);
-        var score = Ui.Text(c, r.Score.ToString(Culture), Resource.Attribute.textAppearanceDisplaySmallEmphasized);
-        score.Gravity = GravityFlags.Center;
-        var verdictLabel = Ui.Text(c, T(r.Verdict).ToUpper(Culture),
-            Resource.Attribute.textAppearanceLabelLargeEmphasized, Ui.Muted(c));
-        verdictLabel.Gravity = GravityFlags.Center;
-        var center = Ui.V(c, 0, score, verdictLabel);
-        center.SetGravity(GravityFlags.CenterHorizontal);
-        var ringBox = new FrameLayout(c);
-        ringBox.AddView(ring, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Center));
-        ringBox.AddView(center, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Center));
+        // Cadran repris de Windows : l'aiguille part de 0 (ou du dernier score affiché) et monte jusqu'au score.
+        var dial = new ScoreDial(c, r.Score, T(r.Verdict).ToUpper(Culture), shownScore ?? 0);
+        shownScore = r.Score;
+        dial.LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 200), Ui.Dp(c, 200));
         var share = Ui.Button(c, T("Partager mon score"), ButtonKind.Outlined, Resource.Drawable.ms_share, () =>
         {
             var text = T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).",
@@ -109,16 +86,21 @@ sealed class WatchtowerPage
             a.StartActivity(Android.Content.Intent.CreateChooser(intent, T("Partager mon score")));
         });
         var scoreDesc = T("Score de sécurité : {0} sur 100, {1}", r.Score, T(r.Verdict));
-        ringBox.ContentDescription = scoreDesc;
-        score.ImportantForAccessibility = ImportantForAccessibility.No;
-        verdictLabel.ImportantForAccessibility = ImportantForAccessibility.No;
-        ring.ImportantForAccessibility = ImportantForAccessibility.No;
         var analyzed = Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total));
-        var headerInner = Ui.V(c, 12, ringBox, analyzed, share);
+        var headerInner = Ui.V(c, 8, dial, analyzed, share);
         headerInner.SetGravity(GravityFlags.CenterHorizontal);
         var header = Ui.Card(c, Ui.Pad(headerInner, 20, 24, 20, 20), radiusDp: 28);
         header.ContentDescription = $"{scoreDesc}. {T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)}";
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
+
+        // Kit d'urgence : simple rappel discret (ligne de réglage), pas une alerte rouge.
+        if (App.Session is { } ks && !ks.HasRecovery)
+        {
+            var kit = new Ui.Group(c);
+            kit.Add(Ui.Row(c, T("Kit d'urgence pas encore créé"), T("Pour retrouver ton coffre si tu oublies ton mot de passe maître"),
+                Resource.Drawable.ms_emergency, Ui.Icon(c, Resource.Drawable.ms_chevron_right, 22), () => _ = Flows.NewRecoveryCodeAsync(a), Ui.Muted(c)));
+            col.AddView(Ui.Margins(kit, c, 0, 12, 0, 0));
+        }
 
         var bar = Ui.H(c, 3);
         var palette = new[] { Ui.Good(c), Ui.Lighten(Ui.Good(c)), Ui.StepTwoFactor(c), Ui.Warn(c), Ui.Error(c) };
@@ -148,17 +130,50 @@ sealed class WatchtowerPage
         var issueHost = Ui.V(c, 10);
         void AddIssue(string kind, string title, string sub, int icon, int tint)
         {
-            var n = ListFor(r, kind).Count;
+            var ids = ListFor(r, kind);
+            var n = ids.Count;
             if (n == 0) return;
-            var count = Ui.Text(c, n.ToString(Culture), Resource.Attribute.textAppearanceDisplaySmallEmphasized, tint);
-            count.SetMinWidth(Ui.Dp(c, 40));
+            var open = expanded.Contains(kind);
+            var count = Ui.Text(c, n.ToString(Culture), Resource.Attribute.textAppearanceHeadlineSmallEmphasized, tint);
+            count.SetMinWidth(Ui.Dp(c, 36));
             count.Gravity = GravityFlags.Center;
-            var body = Ui.V(c, 4, Ui.Title(c, title), Ui.Small(c, sub));
+            var body = Ui.V(c, 2, Ui.Title(c, title), Ui.Small(c, sub));
             body.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
-            var row = Ui.H(c, 16, count, body, Ui.TintedCircle(c, icon, tint, 44, 22));
-            var card = Ui.Card(c, Ui.Pad(row, 18, 16, 14, 16), Ui.Pastel(c, tint), 24);
-            card.Click += (_, _) => a.ShowList("watch:" + kind, title);
-            Ui.AsButton(card, $"{n}, {title}, {sub}");
+            var chevron = Ui.Icon(c, Resource.Drawable.ms_keyboard_arrow_down, 24, Ui.Muted(c));
+            chevron.Rotation = open ? 180 : 0;
+            var head = Ui.H(c, 14, count, body, chevron);
+            head.SetGravity(GravityFlags.CenterVertical);
+            Ui.Pad(head, 18, 14, 14, 14);
+            var inner = Ui.V(c, 0, head);
+            // Dépliée : les éléments concernés, chacun ouvre une feuille avec le mot de passe sans quitter la Sentinelle.
+            var list = Ui.V(c, 0);
+            list.Visibility = open ? ViewStates.Visible : ViewStates.Gone;
+            if (open && App.Session is { } ss)
+                foreach (var id in ids)
+                {
+                    if (ss.Get(id) is not { } it) continue;
+                    var row = Ui.Row(c, it.Title.Length > 0 ? it.Title : T("Sans titre"), Search.Subtitle(it), leading: Ui.Avatar(c, it, 36),
+                        trailing: Ui.Icon(c, Resource.Drawable.ms_chevron_right, 20, Ui.Muted(c)), click: () => WatchSheet.Show(a, it, kind));
+                    list.AddView(row);
+                }
+            if (open && n > 0) list.AddView(Ui.Pad(Ui.Button(c, T("Voir dans le coffre"), ButtonKind.Text, Resource.Drawable.ms_open_in_new,
+                () => a.ShowList("watch:" + kind, title)), 8, 0, 8, 8));
+            inner.AddView(list);
+            var card = Ui.Card(c, inner, Ui.Pastel(c, tint), 24);
+            Ui.AsButton(head, $"{n}, {title}, {sub}");
+            head.Click += (_, _) =>
+            {
+                if (!expanded.Add(kind)) expanded.Remove(kind);
+                if (!Ui.ReduceMotion(a))
+                {
+                    var t = new AndroidX.Transitions.AutoTransition();
+                    t.SetDuration(250);
+                    t.SetInterpolator(new Android.Views.Animations.PathInterpolator(0.2f, 0f, 0f, 1f));
+                    AndroidX.Transitions.TransitionManager.BeginDelayedTransition((ViewGroup)View, t);
+                }
+                Refresh();
+            };
+            head.StateDescription = open ? T("Déplié") : T("Replié");
             count.ImportantForAccessibility = ImportantForAccessibility.No;
             body.ImportantForAccessibility = ImportantForAccessibility.No;
             issueHost.AddView(card);
