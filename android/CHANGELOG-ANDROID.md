@@ -25,6 +25,8 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   des cartes, qui ressortent sur le fond ; bouton « Ajouter un champ » à sa taille au lieu de toute la largeur.
 - **Choix** : les listes de choix (rubrique, coffre, thème, langue, délai de verrouillage…) s'ouvrent en feuille du bas,
   choix en cours coché, au lieu d'une boîte de dialogue ; les confirmations restent des dialogues.
+- **Déverrouillage et démarrage** : bouton principal de chaque écran plus grand (56 dp, texte 16 sp, taille « M »
+  de Material 3 Expressive).
 
 ## 0.4.10
 

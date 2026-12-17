@@ -349,6 +349,23 @@ static class Ui
         return b;
     }
 
+    /// <summary>
+    /// Bouton principal d'un écran plein (déverrouiller, étapes du démarrage) : taille « M » de Material 3 Expressive,
+    /// 56 dp de haut et texte plus grand, pour qu'on sache tout de suite quoi toucher.
+    /// </summary>
+    public static MaterialButton Large(MaterialButton b)
+    {
+        var c = b.Context!;
+        b.SetMinHeight(Dp(c, 56));
+        b.InsetTop = b.InsetBottom = 0;
+        b.CornerRadius = Dp(c, 28);
+        // Taille et police seulement : un style de texte complet remplacerait aussi la couleur du bouton.
+        b.TextSize = 16;
+        b.Typeface = c.Resources!.GetFont(Resource.Font.google_sans_flex_medium);
+        b.SetPadding(Dp(c, 24), 0, Dp(c, 24), 0);
+        return b;
+    }
+
     public static MaterialButton IconButton(Context c, int icon, string description, Action? click = null, ButtonKind kind = ButtonKind.Text)
     {
         var attr = kind switch
