@@ -17,7 +17,7 @@ SCREENS=(
   "list"
   "item:Nébula Mail"
   "item:Banque Horizon"
-  "item:Carte Visa"
+  "item:Carte Horizon Visa"
   "edit:Nébula Mail"
   "new"
   "new-sheet"
