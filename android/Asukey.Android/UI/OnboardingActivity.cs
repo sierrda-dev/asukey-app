@@ -92,7 +92,7 @@ public sealed class OnboardingActivity : BaseActivity
     {
         var title = Ui.Display(this, T("Bienvenue dans asukey"));
         var sub = Ui.Body(this, T("Tes mots de passe, tes clés d'accès et tes codes 2FA, chiffrés sur ton téléphone et synchronisés avec tes autres appareils."), muted: true);
-        var create = Ui.Button(this, T("Créer mon coffre"), ButtonKind.Filled, 0, () => Show(StepProfile));
+        var create = Ui.Large(Ui.Button(this, T("Créer mon coffre"), ButtonKind.Filled, 0, () => Show(StepProfile)));
         create.LayoutParameters = Ui.Lp(Ui.Match, Ui.Dp(this, 56));
         var existing = Ui.Button(this, T("J'ai déjà un coffre asukey"), ButtonKind.Tonal, Resource.Drawable.ms_cloud, () => Show(FindExisting));
         existing.LayoutParameters = Ui.Lp(Ui.Match, Ui.Dp(this, 56));
@@ -106,12 +106,12 @@ public sealed class OnboardingActivity : BaseActivity
         var first = Ui.Field(this, T("Prénom"), out var firstEdit, profile.FirstName, input: InputTypes.ClassText | InputTypes.TextVariationPersonName | InputTypes.TextFlagCapWords);
         var last = Ui.Field(this, T("Nom"), out var lastEdit, profile.LastName, input: InputTypes.ClassText | InputTypes.TextVariationPersonName | InputTypes.TextFlagCapWords);
         var mail = Ui.Field(this, T("Adresse e-mail (facultatif)"), out var mailEdit, profile.Email, input: InputTypes.ClassText | InputTypes.TextVariationEmailAddress);
-        var next = Ui.Button(this, T("Continuer"), ButtonKind.Filled, 0, () =>
+        var next = Ui.Large(Ui.Button(this, T("Continuer"), ButtonKind.Filled, 0, () =>
         {
             if (string.IsNullOrWhiteSpace(firstEdit.Text)) { first.Error = T("Ton prénom s'affiche sur l'écran de verrouillage."); return; }
             profile.FirstName = firstEdit.Text!.Trim(); profile.LastName = lastEdit.Text?.Trim() ?? ""; profile.Email = mailEdit.Text?.Trim() ?? "";
             Show(StepPassword);
-        });
+        }));
         Set(1, Ui.Label(this, T("Étape 1 sur 4")), Ui.Headline(this, T("Faisons connaissance")),
             Ui.Body(this, T("Ton nom reste dans ton coffre chiffré. Il sert à te reconnaître sur l'écran de verrouillage et dans les partages."), muted: true),
             first, last, mail, Ui.Space(this, 8), End(next));
@@ -140,7 +140,7 @@ public sealed class OnboardingActivity : BaseActivity
         });
         var loading = new LoadingIndicator(this) { Visibility = ViewStates.Gone };
         Google.Android.Material.Button.MaterialButton next = null!;
-        next = Ui.Button(this, T("Créer mon coffre"), ButtonKind.Filled, 0, async () =>
+        next = Ui.Large(Ui.Button(this, T("Créer mon coffre"), ButtonKind.Filled, 0, async () =>
         {
             var p = pwEdit.Text ?? "";
             try { Policy.Default.CheckMasterPassword(p); }
@@ -162,7 +162,7 @@ public sealed class OnboardingActivity : BaseActivity
                 pw.Error = e.Message;
                 next.Enabled = true; loading.Visibility = ViewStates.Gone;
             }
-        });
+        }));
         Set(2, Ui.Label(this, T("Étape 2 sur 4")), Ui.Headline(this, T("Ton mot de passe maître")),
             Ui.Body(this, T("C'est le seul mot de passe à retenir. Personne ne peut le retrouver à ta place, pas même asukey : choisis une phrase longue que tu n'utilises nulle part ailleurs."), muted: true),
             pw, meter.View, confirm, suggest, loading, End(next));
@@ -177,7 +177,7 @@ public sealed class OnboardingActivity : BaseActivity
         var card = Ui.Card(this, Ui.Pad(Ui.V(this, 8, Ui.Label(this, T("Code de récupération")), code,
             Ui.Small(this, T("Avec ce code, tu peux rouvrir ton coffre si tu oublies ton mot de passe maître."))), 20, 20, 20, 20));
         var save = Ui.Button(this, T("Enregistrer le kit d'urgence (PDF)"), ButtonKind.Tonal, Resource.Drawable.ms_download, () => _ = Flows.SaveEmergencyKitAsync(this, recoveryCode));
-        var next = Ui.Button(this, T("C'est noté"), ButtonKind.Filled, 0, () => Show(StepSync));
+        var next = Ui.Large(Ui.Button(this, T("C'est noté"), ButtonKind.Filled, 0, () => Show(StepSync)));
         Set(3, Ui.Label(this, T("Étape 3 sur 4")), Ui.Headline(this, T("Ton kit d'urgence")),
             Ui.Body(this, T("Imprime-le ou range-le en lieu sûr, hors de ce téléphone. Sans ton mot de passe ni ce code, ton coffre est perdu pour de bon."), muted: true),
             card, save, Ui.Space(this, 8), End(next));
@@ -219,12 +219,12 @@ public sealed class OnboardingActivity : BaseActivity
             })
             : null;
         var autofill = Ui.Button(this, T("Utiliser asukey pour remplir les mots de passe"), ButtonKind.Tonal, Resource.Drawable.ms_keyboard, () => Flows.OpenAutofillSettings(this));
-        var go = Ui.Button(this, T("Ouvrir mon coffre"), ButtonKind.Filled, 0, () =>
+        var go = Ui.Large(Ui.Button(this, T("Ouvrir mon coffre"), ButtonKind.Filled, 0, () =>
         {
             App.Prefs.BiometricAsked = true; App.SavePrefs();
             StartActivity(new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
             Finish();
-        });
+        }));
         go.LayoutParameters = Ui.Lp(Ui.Match, Ui.Dp(this, 56));
         progress.Visibility = ViewStates.Invisible;
         Set(4, Ui.Space(this, 24), Logo(this, 72), Ui.Headline(this, T("Ton coffre est prêt")),

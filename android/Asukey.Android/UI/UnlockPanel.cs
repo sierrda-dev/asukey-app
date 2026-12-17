@@ -99,9 +99,9 @@ sealed class UnlockPanel
             helper: T("Elle est dans ton kit d'urgence. Elle ne sera demandée qu'une fois sur ce téléphone."));
         secretLayout.Visibility = ViewStates.Gone;
 
-        unlockButton = Ui.Button(c, T("Déverrouiller"), ButtonKind.Filled, 0, () => _ = UnlockWithPasswordAsync());
+        unlockButton = Ui.Large(Ui.Button(c, T("Déverrouiller"), ButtonKind.Filled, 0, () => _ = UnlockWithPasswordAsync()));
         unlockButton.LayoutParameters = Ui.Lp();
-        biometricPrimary = Ui.Button(c, T("Déverrouiller avec l'empreinte ou le visage"), ButtonKind.Filled, Resource.Drawable.ms_fingerprint_fill, StartBiometric);
+        biometricPrimary = Ui.Large(Ui.Button(c, T("Déverrouiller avec l'empreinte ou le visage"), ButtonKind.Filled, Resource.Drawable.ms_fingerprint_fill, StartBiometric));
         biometricPrimary.LayoutParameters = Ui.Lp();
         usePasswordLink = Ui.Button(c, T("Utiliser le mot de passe maître"), ButtonKind.Text, 0, ShowPasswordForm);
         usePasswordLink.LayoutParameters = Ui.Lp();

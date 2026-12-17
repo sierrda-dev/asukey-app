@@ -349,6 +349,23 @@ static class Ui
         return b;
     }
 
+    /// <summary>
+    /// Bouton principal d'un écran plein (déverrouiller, étapes du démarrage) : taille « M » de Material 3 Expressive,
+    /// 56 dp de haut et texte plus grand, pour qu'on sache tout de suite quoi toucher.
+    /// </summary>
+    public static MaterialButton Large(MaterialButton b)
+    {
+        var c = b.Context!;
+        b.SetMinHeight(Dp(c, 56));
+        b.InsetTop = b.InsetBottom = 0;
+        b.CornerRadius = Dp(c, 28);
+        // Taille et police seulement : un style de texte complet remplacerait aussi la couleur du bouton.
+        b.TextSize = 16;
+        b.Typeface = c.Resources!.GetFont(Resource.Font.google_sans_flex_medium);
+        b.SetPadding(Dp(c, 24), 0, Dp(c, 24), 0);
+        return b;
+    }
+
     public static MaterialButton IconButton(Context c, int icon, string description, Action? click = null, ButtonKind kind = ButtonKind.Text)
     {
         var attr = kind switch
@@ -368,6 +385,8 @@ static class Ui
     public static TextInputLayout Field(Context c, string hint, out TextInputEditText edit, string value = "", bool secret = false, bool multiline = false, InputTypes? input = null, string? helper = null)
     {
         var layout = new TextInputLayout(c, null, Resource.Attribute.textInputOutlinedStyle) { Hint = hint };
+        // Champ plein sur la surface en retrait des pages : il ressort comme les cartes (voir Page / Raised).
+        layout.BoxBackgroundColor = Raised(c);
         edit = new TextInputEditText(layout.Context!);
         edit.Text = value;
         if (secret)
@@ -600,17 +619,30 @@ static class Ui
         return tcs.Task;
     }
 
+    /// <summary>
+    /// Choix dans une liste : feuille du bas (Material 3) plutôt qu'une boîte de dialogue, comme les apps Google.
+    /// Le choix en cours est coché. Renvoie l'index choisi, ou -1 si la feuille est fermée sans choisir.
+    /// </summary>
     public static Task<int> ChoiceAsync(Context c, string title, IReadOnlyList<string> items, int selected = -1)
     {
         var tcs = new TaskCompletionSource<int>();
-        var b = new MaterialAlertDialogBuilder(c).SetTitle(title)!;
-        if (selected >= 0)
-            b.SetSingleChoiceItems(items.ToArray(), selected, (s, e) => { tcs.TrySetResult(e.Which); ((AndroidX.AppCompat.App.AlertDialog)s!).Dismiss(); });
-        else
-            b.SetItems(items.ToArray(), (_, e) => tcs.TrySetResult(e.Which));
-        b.SetNegativeButton(T("Annuler"), (_, _) => tcs.TrySetResult(-1));
-        b.SetOnCancelListener(new CancelListener(() => tcs.TrySetResult(-1)));
-        b.Show();
+        var sheet = new Google.Android.Material.BottomSheet.BottomSheetDialog(c);
+        var group = new Group(c, ContainerHigh(c));
+        for (var i = 0; i < items.Count; i++)
+        {
+            var k = i;
+            var check = i == selected ? Icon(c, Resource.Drawable.ms_check, 24, Primary(c)) : null;
+            var row = group.Add(Row(c, items[i], trailing: check, click: () => { tcs.TrySetResult(k); sheet.Dismiss(); }));
+            if (i == selected) row.Selected = true;
+        }
+        var header = Pad(Text(c, title, Resource.Attribute.textAppearanceTitleLarge), 24, 4, 24, 16);
+        group.LayoutParameters = Lp();
+        Margins(group, c, 16, 0, 16, 24);
+        var scroll = new AndroidX.Core.Widget.NestedScrollView(c);
+        scroll.AddView(V(c, 0, header, group));
+        sheet.SetContentView(scroll);
+        sheet.DismissEvent += (_, _) => tcs.TrySetResult(-1);
+        sheet.Show();
         return tcs.Task;
     }
 

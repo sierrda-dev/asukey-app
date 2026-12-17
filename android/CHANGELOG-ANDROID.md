@@ -21,6 +21,12 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 - **Fiche** : catégorie, coffre et étiquettes en pastilles pleines (plus de contour, ce ne sont pas des boutons) ;
   titres de section alignés sur le texte des lignes. Mots de passe et codes 2FA en Google Sans Code (chasse fixe de la
   même famille) au lieu de la police machine à écrire d'Android ; les libellés des champs restent en police normale.
+- **Éditeur** : titre « Nouvel élément » avec la catégorie en sous-titre (il était coupé) ; champs remplis de la couleur
+  des cartes, qui ressortent sur le fond ; bouton « Ajouter un champ » à sa taille au lieu de toute la largeur.
+- **Choix** : les listes de choix (rubrique, coffre, thème, langue, délai de verrouillage…) s'ouvrent en feuille du bas,
+  choix en cours coché, au lieu d'une boîte de dialogue ; les confirmations restent des dialogues.
+- **Déverrouillage et démarrage** : bouton principal de chaque écran plus grand (56 dp, texte 16 sp, taille « M »
+  de Material 3 Expressive).
 
 ## 0.4.10
 
