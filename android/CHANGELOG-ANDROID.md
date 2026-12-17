@@ -44,6 +44,9 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   Google Drive et les fichiers, ou de la retirer ; recadrée en carré, 256 px, sans métadonnées, comme sur Windows, et
   synchronisée avec le profil du coffre. Nom, adresse, téléphone, « Verrouiller maintenant » et « Oublier ce coffre »
   y sont regroupés.
+- **Synchronisation** : tant que l'app est ouverte, synchro toutes les 60 secondes comme sur Windows (en plus du
+  retour au premier plan et de l'envoi 4 s après une modification) ; arrêtée en arrière-plan. L'APK de test de la CI
+  propose OneDrive, Google Drive et Dropbox quand les identifiants sont dans les secrets du dépôt.
 
 ## 0.4.10
 
