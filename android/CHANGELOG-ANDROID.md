@@ -14,6 +14,19 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
 - **Détails Expressive** : anneau de la Sentinelle et barre de l'écran de démarrage ondulés, profil de l'écran de
   déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
 
+## 0.4.7
+
+Recherche coffre : SearchBar + SearchView Material 3 (historique local, sync / avatar en
+actions, collapse au retour). Overlay remplissage : poignée, coins Expressive, lignes pick
+alignées avatar, RemoteViews plus aérées, états vides du picker avec CTA. Capacités inchangées.
+
+## 0.4.6
+
+Polish UX rapide Material 3 : états vides contextualisés (recherche, filtres, corbeille, Sentinelle),
+rythme typographique des lignes Réglages, titres larges Sentinelle / Réglages, biométrie en CTA
+primaire à l'unlock, thème en boutons segmentés avec aperçu, Sentinelle zéro élément / tout vert,
+et insets bord à bord (barre d'état + zones de geste). Capacités produit inchangées.
+
 ## 0.4.5
 
 Icônes : Material Symbols Rounded filled pour pastilles (Coffre, Sentinelle, Réglages) et navigation bas

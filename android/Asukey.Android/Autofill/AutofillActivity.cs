@@ -112,13 +112,32 @@ public sealed class AutofillActivity : OverlayActivity
             var all = s.Items.Where(AutofillMatch.Usable);
             var shown = (q.Trim().Length == 0 ? AutofillMatch.Find(form).Concat(all.OrderByDescending(i => i.Fav).ThenByDescending(i => i.Updated)) : all.Where(i => Search.Matches(i, q)))
                 .DistinctBy(i => i.Id).Take(40).ToList();
-            if (shown.Count == 0) { list.AddView(Ui.Pad(Ui.Body(this, L10n.T("Aucun identifiant trouvé."), muted: true), 16, 16, 16, 16)); return; }
+            if (shown.Count == 0)
+            {
+                var empty = Ui.V(this, 12);
+                empty.SetGravity(GravityFlags.CenterHorizontal);
+                empty.AddView(Ui.TintedCircle(this, Resource.Drawable.ms_search_fill, Ui.Primary(this), 56, 28));
+                var title = Ui.Title(this, q.Trim().Length == 0 ? L10n.T("Aucune correspondance") : L10n.T("Aucun identifiant trouvé."));
+                title.Gravity = GravityFlags.CenterHorizontal;
+                empty.AddView(title);
+                var sub = Ui.Small(this, q.Trim().Length == 0
+                    ? L10n.T("Aucun identifiant pour ce site. Recherche dans tout le coffre.")
+                    : L10n.T("Essaie un autre mot, ou efface la recherche."));
+                sub.Gravity = GravityFlags.CenterHorizontal;
+                empty.AddView(sub);
+                if (q.Trim().Length > 0)
+                    empty.AddView(Ui.Button(this, L10n.T("Effacer la recherche"), ButtonKind.Filled, Resource.Drawable.ms_close, () => { edit.Text = ""; }));
+                else
+                    empty.AddView(Ui.Button(this, L10n.T("Rechercher"), ButtonKind.Filled, Resource.Drawable.ms_search, () => edit.RequestFocus()));
+                list.AddView(Ui.Pad(empty, 16, 16, 16, 8));
+                return;
+            }
             foreach (var it in shown)
             {
                 var user = AutofillMatch.UserOf(it);
                 var row = Ui.Row(this, it.Title, user.Length > 0 ? user : Watchtower.HostOf(it.Field("url")), leading: Ui.Avatar(this, it, 40),
                     click: () => ReturnDataset(it, askIfOther: true));
-                row.Background = Ui.Pressable(this, Ui.Round(this, Ui.Attr(this, Resource.Attribute.colorSurfaceContainerHighest), Ui.Dp(this, 16)));
+                row.Background = Ui.Pressable(this, Ui.Round(this, Ui.Attr(this, Resource.Attribute.colorSurfaceContainerHighest), 16));
                 list.AddView(row);
             }
         }

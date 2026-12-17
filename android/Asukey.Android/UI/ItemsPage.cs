@@ -5,69 +5,106 @@ using Android.Text;
 using Android.Views;
 using Android.Views.InputMethods;
 using Android.Widget;
+using AndroidX.CoordinatorLayout.Widget;
 using AndroidX.RecyclerView.Widget;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
+using Google.Android.Material.AppBar;
 using Google.Android.Material.Chip;
 using Google.Android.Material.FloatingActionButton;
 using Google.Android.Material.LoadingIndicator;
+using Google.Android.Material.Search;
 using AndroidX.SwipeRefreshLayout.Widget;
+using MaterialSearchView = Google.Android.Material.Search.SearchView;
 using static Asukey.Droid.L10n;
 
 namespace Asukey.Droid.UI;
 
 /// <summary>
-/// Liste du coffre : barre de recherche en pilule, rubriques (tout, favoris, coffres, tags, archive, corbeille,
-/// alertes de la Sentinelle), filtres par catégorie, liste segmentée et bouton « Nouvel élément ». Glisser une ligne
-/// vers la droite copie le mot de passe, vers la gauche l'identifiant ; tirer la liste vers le bas synchronise.
+/// Liste du coffre : SearchBar / SearchView Material 3, rubriques (tout, favoris, coffres, tags, archive,
+/// corbeille, alertes Sentinelle), filtres par catégorie, liste segmentée et bouton « Nouvel élément ». Glisser une
+/// ligne vers la droite copie le mot de passe, vers la gauche l'identifiant ; tirer la liste vers le bas synchronise.
 /// </summary>
 sealed class ItemsPage
 {
     readonly MainActivity a;
     public FrameLayout View { get; }
-    readonly EditText search;
+    readonly SearchBar searchBar;
+    readonly MaterialSearchView searchView;
+    readonly LinearLayout searchContent;
+    readonly Google.Android.Material.Button.MaterialButton syncButton;
+    readonly LoadingIndicator syncing;
+    readonly SwipeRefreshLayout pull;
+    readonly TextView avatar;
     readonly ChipGroup chips;
     readonly Chip scopeChip;
     readonly RecyclerView list;
     readonly Adapter adapter;
     readonly LinearLayout empty;
     readonly ExtendedFloatingActionButton fab;
-    readonly Google.Android.Material.Button.MaterialButton syncButton;
-    readonly LoadingIndicator syncing;
-    readonly SwipeRefreshLayout pull;
     readonly FrameLayout autofillBannerHost;
     string scope = "all";
     string? category;
+    string query = "";
 
     public ItemsPage(MainActivity a)
     {
         this.a = a;
         var c = a;
 
-        // Barre de recherche en pilule (Material 3) : recherche, synchro, profil.
-        search = new EditText(c) { Hint = T("Rechercher dans asukey"), Background = null };
-        search.SetSingleLine(true);
-        search.ImeOptions = ImeAction.Search;
-        search.SetTextAppearance(Ui.ResId(c, Resource.Attribute.textAppearanceBodyLarge));
-        search.SetTextColor(Ui.C(Ui.OnSurface(c)));
-        search.SetHintTextColor(Ui.C(Ui.Muted(c)));
-        search.ImportantForAutofill = ImportantForAutofill.No;
-        search.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
-        search.TextChanged += (_, _) => Refresh();
+        // SearchBar Material 3 + SearchView plein écran (retour prédictif natif).
+        searchBar = new SearchBar(c) { Hint = T("Rechercher dans asukey") };
+        searchBar.LayoutParameters = new AppBarLayout.LayoutParams(Ui.Match, Ui.Wrap);
+        Ui.Margins(searchBar, c, 16, 8, 16, 8);
         syncButton = Ui.IconButton(c, Resource.Drawable.ms_sync, T("Synchroniser"), () => _ = SyncAsync());
         var account = App.Settings.Accounts.FirstOrDefault()?.Name ?? "";
-        var avatar = Ui.Initials(c, App.Session?.Data.Profile?.FullName is { Length: > 0 } n ? n : account, 32);
+        avatar = Ui.Initials(c, App.Session?.Data.Profile?.FullName is { Length: > 0 } n ? n : account, 32);
         avatar.TextSize = 13;
         avatar.Click += (_, _) => ShowAccountMenu(avatar);
         avatar.ContentDescription = T("Profil et verrouillage");
         // Pendant la synchro, l'indicateur Expressive (formes qui se transforment) remplace le bouton.
         syncing = new LoadingIndicator(c) { Visibility = ViewStates.Gone, ContentDescription = T("Synchronisation…") };
         syncing.LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 40), Ui.Dp(c, 40));
-        var pill = Ui.H(c, 8, Ui.Icon(c, Resource.Drawable.ms_search, 24), search, syncButton, syncing, avatar);
-        pill.Background = Ui.Round(c, Ui.ContainerHigh(c), 28);
-        pill.SetMinimumHeight(Ui.Dp(c, 56));
-        Ui.Pad(pill, 16, 0, 12, 0);
-        Ui.Margins(pill, c, 16, 8, 16, 8);
+        var endActions = Ui.H(c, 4, syncButton, syncing, avatar);
+        Ui.Pad(endActions, 0, 0, 8, 0);
+        searchBar.AddView(endActions, new AndroidX.AppCompat.Widget.Toolbar.LayoutParams(Ui.Wrap, Ui.Wrap, (int)(GravityFlags.End | GravityFlags.CenterVertical)));
+
+        var appBar = new AppBarLayout(c);
+        appBar.SetBackgroundColor(Ui.C(Ui.Surface(c)));
+        appBar.AddView(searchBar);
+
+        searchView = new MaterialSearchView(c) { Hint = T("Rechercher dans asukey"), AutoShowKeyboard = true };
+        searchView.SetupWithSearchBar(searchBar);
+        searchContent = Ui.V(c, 8);
+        Ui.Pad(searchContent, 0, 8, 0, 24);
+        searchView.AddView(searchContent, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+        searchView.EditText!.ImportantForAutofill = ImportantForAutofill.No;
+        searchView.EditText.ImeOptions = ImeAction.Search;
+        searchView.EditText.TextChanged += (_, _) =>
+        {
+            query = searchView.EditText.Text?.Trim() ?? "";
+            searchBar.Text = query;
+            RefreshSearchPanel();
+            Refresh();
+        };
+        searchView.EditText.EditorAction += (_, e) =>
+        {
+            if (e.ActionId != ImeAction.Search) return;
+            RememberQuery(query);
+            searchView.Hide();
+            e.Handled = true;
+        };
+        searchView.AddTransitionListener(new SearchTransition((_, _, to) =>
+        {
+            if (to == MaterialSearchView.TransitionState.Hidden)
+            {
+                RememberQuery(query);
+                searchBar.Text = query;
+                Refresh();
+            }
+            else if (to == MaterialSearchView.TransitionState.Showing)
+                RefreshSearchPanel();
+        }));
 
         // Rubrique (menu) et catégories.
         scopeChip = new Chip(c, null, Resource.Attribute.chipStyle) { Text = T("Tous les éléments") };
@@ -93,23 +130,31 @@ sealed class ItemsPage
         Ui.Pad(empty, 32, 48, 32, 32);
         empty.Visibility = ViewStates.Gone;
 
+        autofillBannerHost = new FrameLayout(c);
         // Tirer pour synchroniser (seulement avec un coffre en ligne).
         pull = new SwipeRefreshLayout(c);
         pull.AddView(list, new ViewGroup.LayoutParams(Ui.Match, Ui.Match));
         pull.SetColorSchemeColors(Ui.Primary(c));
         pull.SetProgressBackgroundColorSchemeColor(Ui.ContainerHigh(c));
         pull.Refresh += async (_, _) => { await SyncAsync(); pull.Refreshing = false; };
-        autofillBannerHost = new FrameLayout(c);
-        var column = Ui.V(c, 0, pill, autofillBannerHost, chipScroll, empty, pull);
+        var column = Ui.V(c, 0, autofillBannerHost, chipScroll, empty, pull);
         pull.LayoutParameters = Ui.Lp(Ui.Match, 0, 1);
+        var body = new FrameLayout(c);
+        body.AddView(column, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
 
         fab = new ExtendedFloatingActionButton(c, null, Resource.Attribute.extendedFloatingActionButtonMediumStyle) { Text = T("Nouvel élément") };
         fab.SetIconResource(Resource.Drawable.ms_add);
         fab.Click += (_, _) => NewItemSheet.Show(a);
         list.AddOnScrollListener(new ScrollShrink(fab));
 
+        var coord = new CoordinatorLayout(c);
+        coord.AddView(appBar, new CoordinatorLayout.LayoutParams(Ui.Match, Ui.Wrap));
+        var bodyLp = new CoordinatorLayout.LayoutParams(Ui.Match, Ui.Match) { Behavior = new AppBarLayout.ScrollingViewBehavior() };
+        coord.AddView(body, bodyLp);
+        coord.AddView(searchView, new CoordinatorLayout.LayoutParams(Ui.Match, Ui.Match));
+
         View = new FrameLayout(c);
-        View.AddView(column, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+        View.AddView(coord, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
         var fabLp = new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Bottom | GravityFlags.End);
         fabLp.SetMargins(0, 0, Ui.Dp(c, 16), Ui.Dp(c, 16));
         View.AddView(fab, fabLp);
@@ -128,6 +173,93 @@ sealed class ItemsPage
         syncButton.Visibility = cloud && syncing.Visibility != ViewStates.Visible ? ViewStates.Visible : ViewStates.Gone;
         if (App.Settings.Cloud?.LastError is { Length: > 0 }) syncButton.SetIconResource(Resource.Drawable.ms_cloud_off);
         else syncButton.SetIconResource(Resource.Drawable.ms_sync);
+    }
+
+    void RememberQuery(string q)
+    {
+        q = q.Trim();
+        if (q.Length < 2) return;
+        var list = App.Prefs.RecentSearches;
+        list.RemoveAll(x => string.Equals(x, q, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, q);
+        while (list.Count > 8) list.RemoveAt(list.Count - 1);
+        App.SavePrefs();
+    }
+
+    void ClearQuery()
+    {
+        query = "";
+        searchBar.Text = "";
+        searchView.SetText("");
+        RefreshSearchPanel();
+        Refresh();
+    }
+
+    void ApplyRecent(string q)
+    {
+        query = q;
+        searchView.SetText(q);
+        searchBar.Text = q;
+        RememberQuery(q);
+        Refresh();
+    }
+
+    void RefreshSearchPanel()
+    {
+        searchContent.RemoveAllViews();
+        if (query.Length == 0)
+        {
+            var recents = App.Prefs.RecentSearches;
+            if (recents.Count == 0)
+            {
+                searchContent.AddView(Ui.Pad(Ui.Small(a, T("Tape un site, un identifiant ou un tag.")), 20, 16, 20, 8));
+                return;
+            }
+            searchContent.AddView(Ui.SectionHeader(a, T("Récentes"), Resource.Drawable.ms_history_fill, Ui.Primary(a)));
+            var group = new Ui.Group(a);
+            foreach (var r in recents.ToList())
+            {
+                var term = r;
+                group.Add(Ui.Row(a, term, null, Resource.Drawable.ms_history_fill, Ui.IconButton(a, Resource.Drawable.ms_close, T("Retirer"), () =>
+                {
+                    App.Prefs.RecentSearches.Remove(term);
+                    App.SavePrefs();
+                    RefreshSearchPanel();
+                }), () => ApplyRecent(term), Ui.Primary(a), tintedIcon: true));
+            }
+            searchContent.AddView(group);
+            searchContent.AddView(Ui.Margins(Ui.Button(a, T("Effacer l'historique"), ButtonKind.Text, click: () =>
+            {
+                App.Prefs.RecentSearches.Clear();
+                App.SavePrefs();
+                RefreshSearchPanel();
+            }), a, 16, 8, 16, 0));
+            return;
+        }
+
+        // Aperçu live des résultats dans le SearchView (le coffre filtre en parallèle).
+        if (App.Session is not { } s) return;
+        var matches = Scoped(s.Items).Where(i => category == null || i.Category == category).Where(i => Search.Matches(i, query)).Take(12).ToList();
+        searchContent.AddView(Ui.SectionHeader(a, matches.Count == 0 ? T("Aucun résultat") : T("{0} résultats", matches.Count), Resource.Drawable.ms_search_fill, Ui.Primary(a)));
+        if (matches.Count == 0)
+        {
+            searchContent.AddView(Ui.Margins(Ui.Button(a, T("Effacer la recherche"), ButtonKind.Filled, Resource.Drawable.ms_close, ClearQuery), a, 16, 8, 16, 0));
+            return;
+        }
+        var g = new Ui.Group(a);
+        foreach (var it in matches)
+        {
+            var id = it.Id;
+            g.Add(Ui.Row(a, it.Title, Search.Subtitle(it), leading: Ui.Avatar(a, it, 40),
+                click: () => { RememberQuery(query); searchView.Hide(); ItemActions.OpenItem(a, id); }));
+        }
+        searchContent.AddView(g);
+    }
+
+    sealed class SearchTransition(Action<MaterialSearchView, MaterialSearchView.TransitionState?, MaterialSearchView.TransitionState?> on) : Java.Lang.Object, MaterialSearchView.ITransitionListener
+    {
+        public void OnStateChanged(MaterialSearchView searchView, MaterialSearchView.TransitionState previousState, MaterialSearchView.TransitionState newState)
+            => on(searchView, previousState, newState);
     }
 
     async Task SyncAsync()
@@ -233,7 +365,6 @@ sealed class ItemsPage
     {
         if (App.Session is not { } s) return;
         RefreshAutofillBanner();
-        var query = search.Text?.Trim() ?? "";
         var scoped = Scoped(s.Items).ToList();
 
         // Puces de catégories présentes dans la rubrique (icônes teintées).
@@ -296,21 +427,115 @@ sealed class ItemsPage
 
         empty.RemoveAllViews();
         empty.Visibility = shown.Count == 0 ? ViewStates.Visible : ViewStates.Gone;
-        if (shown.Count == 0)
+        list.Visibility = shown.Count == 0 ? ViewStates.Gone : ViewStates.Visible;
+        if (shown.Count == 0) FillEmpty(s, query, scoped.Count);
+    }
+
+    void FillEmpty(Asukey.Core.Vault.VaultSession s, string query, int scopedCount)
+    {
+        var nothing = s.Items.All(i => !i.IsActive);
+        var watch = scope.StartsWith("watch:", StringComparison.Ordinal);
+
+        int icon;
+        string title, subtitle;
+        if (query.Length > 0)
         {
-            var nothing = s.Items.All(i => !i.IsActive);
-            empty.AddView(Ui.Icon(a, query.Length > 0 ? Resource.Drawable.ms_search_fill : scope == "trash" ? Resource.Drawable.ms_delete_fill : Resource.Drawable.ms_lock_fill, 56, Ui.Primary(a)));
-            var title = Ui.Headline(a, query.Length > 0 ? T("Aucun résultat") : nothing ? T("Ton coffre est vide") : scope == "trash" ? T("La corbeille est vide") : T("Rien ici"));
-            title.Gravity = GravityFlags.CenterHorizontal;
-            empty.AddView(title);
-            if (nothing && query.Length == 0)
-            {
-                var sub = Ui.Body(a, T("Ajoute ton premier identifiant, ou importe ceux de ton navigateur ou d'un autre gestionnaire."), muted: true);
-                sub.Gravity = GravityFlags.CenterHorizontal;
-                empty.AddView(sub);
-                empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Filled, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
-                empty.AddView(Ui.Button(a, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)));
-            }
+            icon = Resource.Drawable.ms_search_fill;
+            title = T("Aucun résultat");
+            subtitle = T("Aucun élément ne correspond à « {0} ». Essaie un autre mot, ou efface la recherche.", query);
+        }
+        else if (nothing)
+        {
+            icon = Resource.Drawable.ms_lock_fill;
+            title = T("Ton coffre est vide");
+            subtitle = T("Ajoute ton premier identifiant, ou importe ceux de ton navigateur ou d'un autre gestionnaire.");
+        }
+        else if (category != null)
+        {
+            icon = Ui.CategoryIcon(category);
+            title = T("Aucun « {0} » ici", Ui.CategoryLabel(category));
+            subtitle = T("Change de catégorie, ou affiche tous les éléments du coffre.");
+        }
+        else if (scope == "trash")
+        {
+            icon = Resource.Drawable.ms_delete_fill;
+            title = T("La corbeille est vide");
+            subtitle = T("Les éléments supprimés apparaissent ici pendant un temps, puis disparaissent.");
+        }
+        else if (scope == "archive")
+        {
+            icon = Resource.Drawable.ms_inventory_2_fill;
+            title = T("L'archive est vide");
+            subtitle = T("Archive un élément depuis sa fiche pour le ranger sans le supprimer.");
+        }
+        else if (scope == "fav")
+        {
+            icon = Resource.Drawable.ms_star_fill;
+            title = T("Aucun favori");
+            subtitle = T("Marque d'une étoile les éléments que tu ouvres souvent.");
+        }
+        else if (scope == "passkeys")
+        {
+            icon = Resource.Drawable.ms_passkey_fill;
+            title = T("Aucune clé d'accès");
+            subtitle = T("Les clés d'accès créées sur tes sites s'afficheront ici.");
+        }
+        else if (watch)
+        {
+            icon = Resource.Drawable.ms_verified_user_fill;
+            title = T("Rien à corriger ici");
+            subtitle = T("Cette alerte de la Sentinelle est vide. Tu peux tout afficher, ou lancer une réparation.");
+        }
+        else if (scopedCount == 0)
+        {
+            icon = Resource.Drawable.ms_lock_fill;
+            title = T("Rien ici");
+            subtitle = T("Ce filtre ne contient aucun élément pour le moment.");
+        }
+        else
+        {
+            icon = Resource.Drawable.ms_lock_fill;
+            title = T("Rien ici");
+            subtitle = T("Aucun élément dans cette vue.");
+        }
+
+        empty.AddView(Ui.TintedCircle(a, icon, Ui.Primary(a), 72, 36));
+        var titleTv = Ui.Headline(a, title);
+        titleTv.Gravity = GravityFlags.CenterHorizontal;
+        empty.AddView(titleTv);
+        var sub = Ui.Body(a, subtitle, muted: true);
+        sub.Gravity = GravityFlags.CenterHorizontal;
+        empty.AddView(sub);
+
+        if (query.Length > 0)
+        {
+            empty.AddView(Ui.Button(a, T("Effacer la recherche"), ButtonKind.Filled, Resource.Drawable.ms_close, ClearQuery));
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Tonal, click: () => SetScope("all", T("Tous les éléments"))));
+        }
+        else if (nothing)
+        {
+            empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Filled, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
+            empty.AddView(Ui.Button(a, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)));
+        }
+        else if (category != null)
+        {
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Filled, click: () => { category = null; Refresh(); }));
+            empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Tonal, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
+        }
+        else if (watch)
+        {
+            empty.AddView(Ui.Button(a, T("Réparer"), ButtonKind.Filled, Resource.Drawable.ms_restart_alt, () => a.ShowPage(1)));
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Tonal, click: () => SetScope("all", T("Tous les éléments"))));
+        }
+        else if (scope is "trash" or "archive" or "fav" or "passkeys" || scope.StartsWith("vault:", StringComparison.Ordinal) || scope.StartsWith("tag:", StringComparison.Ordinal))
+        {
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Filled, click: () => SetScope("all", T("Tous les éléments"))));
+            if (scope is not ("trash" or "archive"))
+                empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Tonal, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
+        }
+        else
+        {
+            empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Filled, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
         }
     }
 
@@ -512,7 +737,8 @@ sealed class ItemsPage
 
     public bool HandleBack()
     {
-        if (search.Text?.Length > 0) { search.Text = ""; return true; }
+        if (searchView.IsShowing) { searchView.Hide(); return true; }
+        if (query.Length > 0) { ClearQuery(); return true; }
         if (scope != "all" || category != null) { SetScope("all", T("Tous les éléments")); return true; }
         return false;
     }

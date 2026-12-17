@@ -46,8 +46,36 @@ sealed class WatchtowerPage
         col.RemoveAllViews();
         if (App.Report() is not { } r) return;
         var c = a;
-        col.AddView(Ui.Pad(Ui.Headline(c, T("Sentinelle")), 16, 0, 16, 0));
+        col.AddView(Ui.LargeTitle(c, T("Sentinelle")));
         col.AddView(Ui.Pad(Ui.Small(c, T("Santé du coffre local — analyse sur cet appareil, rien ne quitte ton téléphone.")), 16, 0, 16, 8));
+
+        if (App.Session is { } s && !s.HasRecovery)
+        {
+            var recovery = Ui.Card(c, Ui.Pad(Ui.H(c, 16,
+                Ui.Text(c, "1", Resource.Attribute.textAppearanceDisplaySmallEmphasized, Ui.Error(c)),
+                Ui.V(c, 4,
+                    Ui.Title(c, T("Clé de récupération manquante")),
+                    Ui.Small(c, T("Crée ton kit d'urgence. Sans clé de récupération, un mot de passe maître oublié est irrécupérable.")),
+                    Ui.Button(c, T("Créer le kit…"), ButtonKind.Tonal, Resource.Drawable.ms_emergency, () => _ = Flows.NewRecoveryCodeAsync(a)))), 18, 16, 18, 16),
+                Ui.Pastel(c, Ui.Error(c)), 24);
+            col.AddView(Ui.Margins(recovery, c, 16, 8, 16, 0));
+        }
+
+        // Premier passage : aucun mot de passe analysé → carte pédagogique + CTA coffre / import.
+        if (r.Total == 0)
+        {
+            var zero = Ui.Card(c, Ui.Pad(Ui.V(c, 12,
+                Ui.H(c, 12, Ui.TintedCircle(c, Resource.Drawable.ms_shield_fill, Ui.Primary(c), 48, 26),
+                    Ui.V(c, 4,
+                        Ui.Title(c, T("Ajoute des identifiants pour obtenir un score")),
+                        Ui.Small(c, T("La Sentinelle analyse les mots de passe de ton coffre local. Rien ne quitte ton téléphone.")))),
+                Ui.H(c, 8,
+                    Ui.Button(c, T("Ouvrir le coffre"), ButtonKind.Filled, Resource.Drawable.ms_lock_fill, () => a.ShowPage(0)),
+                    Ui.Button(c, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)))), 20, 20, 20, 20),
+                Ui.Pastel(c, Ui.Primary(c)), 28);
+            col.AddView(Ui.Margins(zero, c, 16, 8, 16, 0));
+            return;
+        }
 
         // Score Sentinelle réel (0–100 + verdict) — présentation type jauge, données asukey uniquement.
         var ring = new CircularProgressIndicator(c, null, Resource.Attribute.circularProgressIndicatorStyle)
@@ -61,9 +89,9 @@ sealed class WatchtowerPage
         var color = r.Score >= 75 ? Ui.Good(c) : r.Score >= 55 ? Ui.StepTwoFactor(c) : r.Score >= 35 ? Ui.Warn(c) : Ui.Error(c);
         ring.SetIndicatorColor(color);
         ring.TrackColor = Ui.WithAlpha(color, Ui.Dark(c) ? 0x33 : 0x22);
-        var score = Ui.Text(c, r.Total == 0 ? "—" : r.Score.ToString(Culture), Resource.Attribute.textAppearanceDisplaySmallEmphasized);
+        var score = Ui.Text(c, r.Score.ToString(Culture), Resource.Attribute.textAppearanceDisplaySmallEmphasized);
         score.Gravity = GravityFlags.Center;
-        var verdictLabel = Ui.Text(c, r.Total == 0 ? T("PAS DE SCORE") : T(r.Verdict).ToUpper(Culture),
+        var verdictLabel = Ui.Text(c, T(r.Verdict).ToUpper(Culture),
             Resource.Attribute.textAppearanceLabelLargeEmphasized, Ui.Muted(c));
         verdictLabel.Gravity = GravityFlags.Center;
         var center = Ui.V(c, 0, score, verdictLabel);
@@ -80,7 +108,6 @@ sealed class WatchtowerPage
             intent.PutExtra(Android.Content.Intent.ExtraText, text);
             a.StartActivity(Android.Content.Intent.CreateChooser(intent, T("Partager mon score")));
         });
-        share.Visibility = r.Total == 0 ? ViewStates.Gone : ViewStates.Visible;
         var headerInner = Ui.V(c, 12, ringBox,
             Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)),
             share);
@@ -88,39 +115,24 @@ sealed class WatchtowerPage
         var header = Ui.Card(c, Ui.Pad(headerInner, 20, 24, 20, 20), radiusDp: 28);
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
 
-        if (r.Total > 0)
+        var bar = Ui.H(c, 3);
+        var palette = new[] { Ui.Good(c), Ui.Lighten(Ui.Good(c)), Ui.StepTwoFactor(c), Ui.Warn(c), Ui.Error(c) };
+        for (var i = 0; i < 5; i++)
         {
-            var bar = Ui.H(c, 3);
-            var palette = new[] { Ui.Good(c), Ui.Lighten(Ui.Good(c)), Ui.StepTwoFactor(c), Ui.Warn(c), Ui.Error(c) };
-            for (var i = 0; i < 5; i++)
-            {
-                if (r.StrengthBuckets[i] == 0) continue;
-                var seg = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(0, Ui.Dp(c, 14), r.StrengthBuckets[i]) };
-                seg.Background = Ui.Round(c, palette[i], 8);
-                bar.AddView(seg);
-            }
-            var legend = Ui.Small(c, string.Join("  ·  ", Enumerable.Range(0, 5).Where(i => r.StrengthBuckets[i] > 0).Select(i => $"{T(WatchtowerReport.BucketLabels[i])} {r.StrengthBuckets[i]}")));
-            var strength = Ui.Card(c, Ui.Pad(Ui.V(c, 12,
-                Ui.Title(c, T("Robustesse globale des mots de passe")),
-                bar, legend), 18, 16, 18, 16), Ui.Pastel(c, Ui.Primary(c)), 24);
-            col.AddView(Ui.Margins(strength, c, 16, 12, 16, 0));
+            if (r.StrengthBuckets[i] == 0) continue;
+            var seg = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(0, Ui.Dp(c, 14), r.StrengthBuckets[i]) };
+            seg.Background = Ui.Round(c, palette[i], 8);
+            bar.AddView(seg);
         }
+        var legend = Ui.Small(c, string.Join("  ·  ", Enumerable.Range(0, 5).Where(i => r.StrengthBuckets[i] > 0).Select(i => $"{T(WatchtowerReport.BucketLabels[i])} {r.StrengthBuckets[i]}")));
+        var strength = Ui.Card(c, Ui.Pad(Ui.V(c, 12,
+            Ui.Title(c, T("Robustesse globale des mots de passe")),
+            bar, legend), 18, 16, 18, 16), Ui.Pastel(c, Ui.Primary(c)), 24);
+        col.AddView(Ui.Margins(strength, c, 16, 12, 16, 0));
 
-        if (App.Session is { } s)
+        if (App.Session is { } session)
         {
-            if (!s.HasRecovery)
-            {
-                var recovery = Ui.Card(c, Ui.Pad(Ui.H(c, 16,
-                    Ui.Text(c, "1", Resource.Attribute.textAppearanceDisplaySmallEmphasized, Ui.Error(c)),
-                    Ui.V(c, 4,
-                        Ui.Title(c, T("Clé de récupération manquante")),
-                        Ui.Small(c, T("Crée ton kit d'urgence. Sans clé de récupération, un mot de passe maître oublié est irrécupérable.")),
-                        Ui.Button(c, T("Créer le kit…"), ButtonKind.Tonal, Resource.Drawable.ms_emergency, () => _ = Flows.NewRecoveryCodeAsync(a)))), 18, 16, 18, 16),
-                    Ui.Pastel(c, Ui.Error(c)), 24);
-                col.AddView(Ui.Margins(recovery, c, 16, 12, 16, 0));
-            }
-
-            var queue = Watchtower.RepairQueue(r, s.Get, s.CanEdit);
+            var queue = Watchtower.RepairQueue(r, session.Get, session.CanEdit);
             if (queue.Count > 0)
                 col.AddView(Ui.Margins(Ui.Button(c, T("Réparer {0} alerte(s)", queue.Count), ButtonKind.Filled, Resource.Drawable.ms_restart_alt, StartRepair), c, 16, 12, 16, 0));
         }
@@ -156,9 +168,11 @@ sealed class WatchtowerPage
         AddIssue("ignored", T("Alertes ignorées"), T("Tu les as écartées"), Resource.Drawable.ms_visibility_off_fill, Ui.Muted(c));
         if (issueHost.ChildCount == 0)
         {
-            var ok = Ui.Card(c, Ui.Pad(Ui.H(c, 16, Ui.TintedCircle(c, Resource.Drawable.ms_verified_user_fill, Ui.Good(c), 48, 26),
-                Ui.V(c, 2, Ui.Title(c, T("Tout va bien")), Ui.Small(c, T("Aucune alerte pour le moment.")))), 20, 20, 20, 20),
-                Ui.Pastel(c, Ui.Good(c)), 24);
+            var okInner = Ui.V(c, 8,
+                Ui.H(c, 16, Ui.TintedCircle(c, Resource.Drawable.ms_verified_user_fill, Ui.Good(c), 48, 26),
+                    Ui.V(c, 4, Ui.Title(c, T("Tout va bien")), Ui.Small(c, T("Aucune alerte pour le moment.")))),
+                Ui.Button(c, T("Voir le coffre"), ButtonKind.Text, Resource.Drawable.ms_lock_fill, () => a.ShowPage(0)));
+            var ok = Ui.Card(c, Ui.Pad(okInner, 20, 20, 20, 12), Ui.Pastel(c, Ui.Good(c)), 24);
             col.AddView(Ui.Margins(ok, c, 16, 12, 16, 0));
         }
         else

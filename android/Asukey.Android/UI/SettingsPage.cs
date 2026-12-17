@@ -7,6 +7,7 @@ using Asukey.Core.Model;
 using Asukey.Core.Sync;
 using Asukey.Core.Tools;
 using Asukey.Droid.Security;
+using Google.Android.Material.Button;
 using Google.Android.Material.MaterialSwitch;
 using static Asukey.Droid.L10n;
 
@@ -76,7 +77,7 @@ sealed class SettingsPage
         col.RemoveAllViews();
         if (App.Session is not { } s) return;
         var c = a;
-        col.AddView(Ui.Pad(Ui.Headline(c, T("Réglages")), 16, 0, 16, 8));
+        col.AddView(Ui.LargeTitle(c, T("Réglages")));
 
         // Profil
         var p = s.Data.Profile ?? new Profile();
@@ -205,19 +206,51 @@ sealed class SettingsPage
         }, Tint.Gen, tintedIcon: true));
         Section(T("Générateur"), gen);
 
-        // Apparence
-        var look = new Ui.Group(c);
-        string ThemeLabel(string t) => t switch { "light" => T("Clair"), "dark" => T("Sombre"), _ => T("Selon le système") };
-        look.Add(Ui.Row(c, T("Thème"), ThemeLabel(App.Settings.Theme), Resource.Drawable.ms_dark_mode_fill, null, async () =>
+        // Apparence — thème en boutons segmentés Material 3 + aperçu couleurs
+        col.AddView(Ui.SectionTitle(c, T("Apparence")));
+        var themeCard = Ui.V(c, 12);
+        themeCard.AddView(Ui.H(c, 12, Ui.TintedCircle(c, Resource.Drawable.ms_dark_mode_fill, Tint.Look), Ui.Title(c, T("Thème"))));
+        var themeGroup = new MaterialButtonToggleGroup(c, null, Resource.Attribute.materialButtonToggleGroupStyle)
         {
-            var opts = new[] { "system", "light", "dark" };
-            var i = await Ui.ChoiceAsync(c, T("Thème"), opts.Select(ThemeLabel).ToList(), Array.IndexOf(opts, App.Settings.Theme));
-            if (i < 0) return;
-            App.Settings.Theme = opts[i]; App.SaveSettings();
+            SingleSelection = true, SelectionRequired = true,
+        };
+        var themeOpts = new (int Id, string Key, string Label)[]
+        {
+            (1, "system", T("Système")), (2, "light", T("Clair")), (3, "dark", T("Sombre")),
+        };
+        foreach (var (id, _, label) in themeOpts)
+        {
+            var b = new MaterialButton(c, null, Resource.Attribute.materialButtonOutlinedStyle) { Id = id, Text = label };
+            themeGroup.AddView(b, new LinearLayout.LayoutParams(0, Ui.Wrap, 1));
+        }
+        themeGroup.LayoutParameters = Ui.Lp();
+        var currentThemeId = App.Settings.Theme switch { "light" => 2, "dark" => 3, _ => 1 };
+        themeGroup.Check(currentThemeId);
+        themeGroup.ButtonChecked += (_, e) =>
+        {
+            if (!e.P2) return;
+            var key = e.P1 switch { 2 => "light", 3 => "dark", _ => "system" };
+            if (App.Settings.Theme == key) return;
+            App.Settings.Theme = key; App.SaveSettings();
             ((MainApplication)a.Application!).ApplyTheme();
-        }, Tint.Look, tintedIcon: true));
+        };
+        themeCard.AddView(themeGroup);
+        // Mini-aperçu surface / primary (même options qu'avant).
+        var preview = Ui.H(c, 8,
+            ColorSwatch(c, Ui.Surface(c), T("Surface")),
+            ColorSwatch(c, Ui.Container(c), T("Conteneur")),
+            ColorSwatch(c, Ui.Primary(c), T("Primaire")));
+        themeCard.AddView(preview);
+        col.AddView(Ui.Margins(Ui.Card(c, Ui.Pad(themeCard, 16, 16, 16, 16), radiusDp: 20), c, 16, 0, 16, 0));
+
+        var look = new Ui.Group(c);
         if (Build.VERSION.SdkInt >= BuildVersionCodes.S)
-            look.Add(Ui.Row(c, T("Couleurs"), App.Prefs.Colors == "wallpaper" ? T("Couleurs du fond d'écran (Material You)") : T("Bleu asukey"), Resource.Drawable.ms_palette_fill, null, async () =>
+        {
+            var colorPreview = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 28), Ui.Dp(c, 28)) };
+            colorPreview.Background = Ui.Round(c, Ui.Primary(c), 14);
+            colorPreview.ContentDescription = T("Aperçu des couleurs");
+            look.Add(Ui.Row(c, T("Couleurs"), App.Prefs.Colors == "wallpaper" ? T("Couleurs du fond d'écran (Material You)") : T("Bleu asukey"),
+                Resource.Drawable.ms_palette_fill, colorPreview, async () =>
             {
                 var i = await Ui.ChoiceAsync(c, T("Couleurs"), [T("Bleu asukey"), T("Couleurs du fond d'écran (Material You)")], App.Prefs.Colors == "wallpaper" ? 1 : 0);
                 if (i < 0) return;
@@ -225,6 +258,7 @@ sealed class SettingsPage
                 ((MainApplication)a.Application!).ApplyTheme();
                 a.Recreate();
             }, Tint.Look, tintedIcon: true));
+        }
         Toggle(look, T("Logos des sites"), T("Téléchargés depuis chaque site, sans service tiers"), Resource.Drawable.ms_language_fill, App.Settings.SiteLogos,
             on => { App.Settings.SiteLogos = on; App.SaveSettings(); if (!on) SiteLogos.Clear(); App.RaiseChanged(); }, Tint.Look);
         look.Add(Ui.Row(c, T("Langue"), App.Settings.Language switch { "fr" => "Français", "en" => "English", _ => T("Selon le système") }, Resource.Drawable.ms_translate_fill, null, async () =>
@@ -236,7 +270,7 @@ sealed class SettingsPage
             L10n.Apply(App.Settings.Language);
             a.Recreate();
         }, Tint.Look, tintedIcon: true));
-        Section(T("Apparence"), look);
+        col.AddView(look);
 
         // Données
         var data = new Ui.Group(c);
@@ -257,6 +291,13 @@ sealed class SettingsPage
         about.Add(Ui.Row(c, T("asukey pour Android"), T("Version {0}", App.Version), Resource.Drawable.ms_info_fill, null, () => Flows.OpenUrl(c, "https://asukey.com"), Tint.About, tintedIcon: true));
         about.Add(Ui.Row(c, T("Licences"), T("Material Symbols, listes publiques et bibliothèques utilisées"), Resource.Drawable.ms_description_fill, null, () => _ = Ui.InfoAsync(c, T("Licences"), Licenses), Tint.About, tintedIcon: true));
         Section(T("À propos"), about);
+    }
+
+    static View ColorSwatch(Context c, int color, string label)
+    {
+        var swatch = new View(c) { LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 36), Ui.Dp(c, 36)), ContentDescription = label };
+        swatch.Background = Ui.Round(c, color, 12);
+        return swatch;
     }
 
     const string Licenses =
@@ -328,6 +369,7 @@ sealed class SettingsPage
         App.Prefs.TrustedLookalikes.Clear();
         App.Prefs.BiometricAsked = false;
         App.Prefs.AutofillBannerDismissed = false;
+        App.Prefs.RecentSearches.Clear();
         App.SavePrefs();
         App.Settings.Cloud = null;
         App.Settings.Accounts.Clear();

@@ -213,17 +213,43 @@ static class Ui
     public static View Space(Context c, int dp) => new(c) { LayoutParameters = new LinearLayout.LayoutParams(Dp(c, dp), Dp(c, dp)) };
     public static View Fill(Context c) => new(c) { LayoutParameters = new LinearLayout.LayoutParams(0, 1, 1) };
 
-    /// <summary>Marges des barres système (affichage bord à bord) et du clavier.</summary>
+    /// <summary>
+    /// Marges des barres système (affichage bord à bord), découpes et zones de geste, plus clavier.
+    /// Le bas combine barres système et gestes pour garder FAB / nav hors de la zone de swipe.
+    /// </summary>
     public static void Insets(View v, bool top, bool bottom, bool ime = false, bool sides = true)
     {
         int l = v.PaddingLeft, t = v.PaddingTop, r = v.PaddingRight, b = v.PaddingBottom;
         ViewCompat.SetOnApplyWindowInsetsListener(v, new InsetsListener((view, insets) =>
         {
-            var types = WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout() | (ime ? WindowInsetsCompat.Type.Ime() : 0);
-            var i = insets.GetInsets(types)!;
-            view.SetPadding(l + (sides ? i.Left : 0), t + (top ? i.Top : 0), r + (sides ? i.Right : 0), b + (bottom ? i.Bottom : 0));
+            var bars = WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout() | (ime ? WindowInsetsCompat.Type.Ime() : 0);
+            var i = insets.GetInsets(bars)!;
+            var bottomPad = 0;
+            if (bottom)
+            {
+                var gestures = insets.GetInsets(WindowInsetsCompat.Type.SystemGestures())!;
+                bottomPad = Math.Max(i.Bottom, gestures.Bottom);
+            }
+            view.SetPadding(l + (sides ? i.Left : 0), t + (top ? i.Top : 0), r + (sides ? i.Right : 0), b + bottomPad);
             return insets;
         }));
+    }
+
+    /// <summary>Bandeau surface sous la barre d'état : le scroll peut passer derrière, le contenu reste lisible.</summary>
+    public static View StatusBarProtection(Context c)
+    {
+        var scrim = new View(c);
+        scrim.SetBackgroundColor(C(Surface(c)));
+        scrim.LayoutParameters = new FrameLayout.LayoutParams(Match, 0);
+        ViewCompat.SetOnApplyWindowInsetsListener(scrim, new InsetsListener((view, insets) =>
+        {
+            var top = insets.GetInsets(WindowInsetsCompat.Type.SystemBars() | WindowInsetsCompat.Type.DisplayCutout())!.Top;
+            var lp = (FrameLayout.LayoutParams)view.LayoutParameters!;
+            lp.Height = top;
+            view.LayoutParameters = lp;
+            return insets;
+        }));
+        return scrim;
     }
 
     sealed class InsetsListener(Func<View, WindowInsetsCompat, WindowInsetsCompat> f) : Java.Lang.Object, IOnApplyWindowInsetsListener
@@ -377,7 +403,7 @@ static class Ui
     /// <summary>Fond pastel soft (bandeaux d'état) dérivé d'une teinte.</summary>
     public static int Pastel(Context c, int tint) => WithAlpha(tint, Dark(c) ? 0x33 : 0x22);
 
-    /// <summary>Ligne : icône, titre, sous-titre et élément de fin (bouton, interrupteur…).</summary>
+    /// <summary>Ligne : icône, titre (titleMedium), sous-titre (bodyMedium muted) et élément de fin.</summary>
     public static LinearLayout Row(Context c, string title, string? subtitle = null, int icon = 0, View? trailing = null, Action? click = null, int? iconColor = null, View? leading = null, bool tintedIcon = false)
     {
         View? lead = leading;
@@ -385,13 +411,22 @@ static class Ui
             lead = tintedIcon && iconColor is int tint
                 ? TintedCircle(c, icon, tint)
                 : Icon(c, icon, 24, iconColor);
-        var text = V(c, 2, OneLine(Body(c, title)), subtitle is { Length: > 0 } ? Small(c, subtitle) : null);
+        var titleTv = OneLine(Text(c, title, Resource.Attribute.textAppearanceTitleMediumEmphasized));
+        var subTv = subtitle is { Length: > 0 } ? OneLine(Small(c, subtitle)) : null;
+        var text = V(c, 4, titleTv, subTv);
         text.LayoutParameters = Lp(0, Wrap, 1);
         var row = H(c, 16, lead, text, trailing);
         row.SetMinimumHeight(Dp(c, subtitle is { Length: > 0 } ? 72 : 56));
-        Pad(row, 16, 10, trailing != null ? 8 : 16, 10);
+        Pad(row, 16, 12, trailing != null ? 8 : 16, 12);
         if (click != null) { row.Clickable = true; row.Focusable = true; row.Click += (_, _) => click(); PressScale(row, 0.98f); }
         return row;
+    }
+
+    /// <summary>Titre large Material 3 (écrans Sentinelle / Réglages), scrollable avec le contenu.</summary>
+    public static TextView LargeTitle(Context c, string t)
+    {
+        var tv = Text(c, t, Resource.Attribute.textAppearanceHeadlineLarge);
+        return Pad(tv, 16, 4, 16, 4);
     }
 
     /// <summary>Carte remplie, coins arrondis Expressive.</summary>
