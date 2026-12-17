@@ -60,6 +60,7 @@ public sealed class MainApplication : Application
                 if (backgroundSince != 0 && delay >= 0 && SystemClock.ElapsedRealtime() - backgroundSince >= delay * 1000L) App.Lock();
                 backgroundSince = 0;
                 App.Cloud.Tick();
+                App.Cloud.StartHeartbeat();
             }
         }
 
@@ -68,6 +69,7 @@ public sealed class MainApplication : Application
             if (--started == 0 && !activity.IsChangingConfigurations)
             {
                 backgroundSince = SystemClock.ElapsedRealtime();
+                App.Cloud.StopHeartbeat();
                 if (App.Prefs.LockAfterSeconds == 0) App.Lock();
             }
         }

@@ -195,10 +195,34 @@ sealed class CloudService
         main.PostDelayed(pending, 4000);
     }
 
-    /// <summary>Appelé à chaque retour au premier plan : une synchro par minute au plus.</summary>
+    Java.Lang.Runnable? heartbeat;
+
+    /// <summary>
+    /// App au premier plan : synchro toutes les 60 secondes, comme sur Windows, pour voir arriver sans rien faire
+    /// ce qui a été ajouté sur un autre appareil. Arrêtée dès que l'app passe en arrière-plan (pas de batterie gâchée).
+    /// </summary>
+    public void StartHeartbeat()
+    {
+        StopHeartbeat();
+        heartbeat = new Java.Lang.Runnable(() =>
+        {
+            if (App.IsUnlocked) Tick();
+            if (heartbeat != null) main.PostDelayed(heartbeat, 60_000);
+        });
+        main.PostDelayed(heartbeat, 60_000);
+    }
+
+    public void StopHeartbeat()
+    {
+        if (heartbeat == null) return;
+        main.RemoveCallbacks(heartbeat);
+        heartbeat = null;
+    }
+
+    /// <summary>Appelé à chaque retour au premier plan et toutes les minutes ensuite : une synchro par minute au plus.</summary>
     public void Tick()
     {
-        if (Link != null && !Busy && DateTime.UtcNow - lastRun > TimeSpan.FromSeconds(60)) _ = SyncNowAsync(quiet: true);
+        if (Link != null && !Busy && DateTime.UtcNow - lastRun > TimeSpan.FromSeconds(55)) _ = SyncNowAsync(quiet: true);
     }
 
     /// <summary>Synchronise maintenant. Renvoie un message d'erreur lisible, ou null.</summary>

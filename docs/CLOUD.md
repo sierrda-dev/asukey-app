@@ -9,6 +9,12 @@ toi (0.2.0) : il n'est ni sur GitHub (`.gitignore`) ni dans les archives d'asuke
 renseigné, Réglages › Synchronisation l'indique « pas encore activé » ; le mode « via l'application du service »
 reste disponible.
 
+**APK de test de la CI (Android)** : la CI ne voit pas ton fichier local. Pour que l'APK propose aussi OneDrive,
+Google Drive et Dropbox, mets les mêmes valeurs dans les secrets du dépôt (GitHub › Settings › Secrets and variables ›
+Actions) : `ASUKEY_ONEDRIVE_CLIENT_ID`, `ASUKEY_GOOGLE_CLIENT_ID`, `ASUKEY_GOOGLE_CLIENT_SECRET`, `ASUKEY_DROPBOX_APP_KEY`.
+`tools/ci/cloud-ids.sh` les écrit dans les fichiers `*.Local.cs` le temps de la compilation, sans jamais les ajouter
+au dépôt. Un secret absent laisse simplement le service « pas encore activé ».
+
 Adresse de retour à déclarer partout : **`http://localhost:47921/`** (Google : `http://127.0.0.1:47921/`).
 
 ## OneDrive (Microsoft)
