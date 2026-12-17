@@ -118,7 +118,7 @@ static class Flows
         if (await ConfirmMasterPasswordAsync(a, T("Un nouveau code de récupération remplacera l'ancien.")) == null) return;
         var code = s.SetupRecovery();
         var tv = Ui.Text(a, code, Resource.Attribute.textAppearanceTitleLargeEmphasized);
-        tv.Typeface = Android.Graphics.Typeface.Monospace;
+        Ui.UseMono(tv);
         tv.SetTextIsSelectable(true);
         var box = Ui.V(a, 12, Ui.Body(a, T("Note ce code ou enregistre le kit d'urgence : il ne sera plus affiché."), muted: true), tv);
         Ui.Pad(box, 24, 8, 24, 0);
@@ -147,7 +147,7 @@ static class Flows
         string key;
         using (Wait(a, T("Chiffrement du coffre…"))) key = await s.EnableSecretKeyAsync(pw2);
         var tv = Ui.Text(a, key, Resource.Attribute.textAppearanceTitleMediumEmphasized);
-        tv.Typeface = Android.Graphics.Typeface.Monospace;
+        Ui.UseMono(tv);
         tv.SetTextIsSelectable(true);
         var box = Ui.V(a, 12, Ui.Body(a, T("Garde-la avec ton kit d'urgence : refais le kit maintenant pour qu'il la contienne."), muted: true), tv);
         Ui.Pad(box, 24, 8, 24, 0);

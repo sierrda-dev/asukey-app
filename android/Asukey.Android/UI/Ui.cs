@@ -296,6 +296,19 @@ static class Ui
         catch (Android.Content.Res.Resources.NotFoundException) { }
     }
 
+    static Typeface? mono;
+    /// <summary>
+    /// Chasse fixe des mots de passe, codes 2FA et clés : Google Sans Code, de la même famille que le texte. Sur un
+    /// champ de saisie, le libellé et l'aide restent dans la police du texte (sinon ils passent aussi en chasse fixe).
+    /// </summary>
+    public static void UseMono(TextView tv)
+    {
+        mono ??= tv.Context!.Resources!.GetFont(Resource.Font.google_sans_code);
+        tv.Typeface = mono;
+        for (var p = tv.Parent; p != null; p = p.Parent)
+            if (p is TextInputLayout til) { til.Typeface = tv.Context!.Resources!.GetFont(Resource.Font.google_sans_flex_regular); break; }
+    }
+
     public static TextView Display(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceDisplaySmallEmphasized);
     public static TextView Headline(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceHeadlineSmallEmphasized);
     public static TextView Title(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceTitleMediumEmphasized);
@@ -306,7 +319,8 @@ static class Ui
     public static TextView OneLine(TextView tv) { tv.SetMaxLines(1); tv.Ellipsize = TextUtils.TruncateAt.End; return tv; }
 
     /// <summary>Titre de section au-dessus d'un groupe de lignes.</summary>
-    public static TextView SectionTitle(Context c, string t) => Pad(Label(c, t), 20, 20, 20, 8);
+    /// <remarks>Aligné sur le texte des lignes en dessous (marge du groupe 16 dp + marge intérieure 16 dp).</remarks>
+    public static TextView SectionTitle(Context c, string t) => Pad(Label(c, t), 32, 20, 32, 8);
 
     /* ---------- Icônes et boutons ---------- */
     public static ImageView Icon(Context c, int res, int sizeDp = 24, int? color = null)
@@ -359,7 +373,6 @@ static class Ui
         if (secret)
         {
             edit.InputType = InputTypes.ClassText | InputTypes.TextVariationPassword;
-            edit.Typeface = Typeface.Monospace;
             layout.EndIconMode = TextInputLayout.EndIconPasswordToggle;
         }
         else if (multiline)
@@ -371,6 +384,7 @@ static class Ui
         else edit.InputType = input ?? (InputTypes.ClassText | InputTypes.TextFlagCapSentences);
         if (helper != null) layout.HelperText = helper;
         layout.AddView(edit, new LinearLayout.LayoutParams(Match, Wrap));
+        if (secret) UseMono(edit); // une fois dans le cadre : le libellé reste dans la police du texte
         layout.LayoutParameters = Lp();
         return layout;
     }

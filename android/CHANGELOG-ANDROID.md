@@ -18,6 +18,9 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   conseil (bleu, boutons courts) au lieu d'une alerte rouge dont le second bouton était écrasé.
 - **Liste du coffre** : catégories en grille de deux colonnes (moitié moins de hauteur) au lieu d'une longue liste,
   sans puces de catégorie en double au-dessus ; bouton « Nouvel élément » plus petit, qui se réduit en « + » au défilement.
+- **Fiche** : catégorie, coffre et étiquettes en pastilles pleines (plus de contour, ce ne sont pas des boutons) ;
+  titres de section alignés sur le texte des lignes. Mots de passe et codes 2FA en Google Sans Code (chasse fixe de la
+  même famille) au lieu de la police machine à écrire d'Android ; les libellés des champs restent en police normale.
 
 ## 0.4.10
 

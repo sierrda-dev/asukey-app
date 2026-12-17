@@ -178,7 +178,7 @@ public sealed class EditActivity : BaseActivity
                     {
                         visible = !visible;
                         e.InputType = InputTypes.ClassText | (visible ? InputTypes.TextVariationVisiblePassword : InputTypes.TextVariationPassword);
-                        e.Typeface = Android.Graphics.Typeface.Monospace;
+                        Ui.UseMono(e);
                         layout.StartIconDrawable = GetDrawable(visible ? Resource.Drawable.ms_visibility_off : Resource.Drawable.ms_visibility);
                         e.SetSelection(e.Text?.Length ?? 0);
                     }));
@@ -209,7 +209,7 @@ public sealed class EditActivity : BaseActivity
                 {
                     layout = Ui.Field(c, d.Label, out edit, value, input: InputTypes.ClassText | InputTypes.TextFlagNoSuggestions | InputTypes.TextVariationVisiblePassword,
                         helper: T("Clé de configuration du site, ou lien otpauth://"));
-                    edit.Typeface = Android.Graphics.Typeface.Monospace;
+                    Ui.UseMono(edit);
                     var totpEdit = edit;
                     layout.EndIconMode = TextInputLayout.EndIconCustom;
                     layout.EndIconDrawable = GetDrawable(Resource.Drawable.ms_qr_code_scanner);

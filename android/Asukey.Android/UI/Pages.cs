@@ -272,7 +272,7 @@ sealed class WatchtowerPage
         };
 
         var preview = Ui.Text(c, proposed, Resource.Attribute.textAppearanceTitleMedium);
-        preview.Typeface = Typeface.Monospace;
+        Ui.UseMono(preview);
         preview.SetTextIsSelectable(true);
         var st = Strength.Evaluate(proposed);
         var strength = Ui.Small(c, $"{T(st.Label)} · {st.Bits} bits");
