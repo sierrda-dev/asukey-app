@@ -288,6 +288,10 @@ static class Ui
         var font = a.GetResourceId(0, 0);
         if (font == 0) font = a.GetResourceId(1, 0);
         if (font == 0) return;
+        // On charge directement le fichier de la graisse voulue : via la famille XML, Android retombait sur le 400.
+        if (font == Resource.Font.gsf_text) font = Resource.Font.google_sans_flex_regular;
+        else if (font == Resource.Font.gsf_medium) font = Resource.Font.google_sans_flex_medium;
+        else if (font == Resource.Font.gsf_semibold) font = Resource.Font.google_sans_flex_semibold;
         try { if (tv.Context.Resources!.GetFont(font) is { } tf) tv.Typeface = tf; }
         catch (Android.Content.Res.Resources.NotFoundException) { }
     }

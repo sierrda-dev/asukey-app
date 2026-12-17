@@ -26,8 +26,8 @@
     <item name="colorOutline">@color/m3_outline</item>
     <item name="colorOutlineVariant">@color/m3_outline_variant</item>
     <!-- Typographie : Google Sans Flex partout (voir values/type.xml). -->
-    <item name="fontFamily">@font/google_sans_flex</item>
-    <item name="android:fontFamily">@font/google_sans_flex</item>
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
     <item name="textAppearanceDisplayLarge">@style/TextAppearance.Asukey.DisplayLarge</item>
     <item name="textAppearanceDisplayLargeEmphasized">@style/TextAppearance.Asukey.DisplayLarge.Emphasized</item>
     <item name="textAppearanceDisplayMedium">@style/TextAppearance.Asukey.DisplayMedium</item>

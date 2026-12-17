@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Captures d'écran de l'app Android sur un émulateur (CI, job « android-screens », ou en local avec adb).
+# Captures d'écran de l'app Android sur un émulateur ou un téléphone branché (adb), à lancer à la main.
 # Usage : tools/android/captures.sh <apk Debug> <dossier de sortie>
 # Le coffre d'exemple (Camille Martin, données fictives) est créé par CaptureActivity, présente seulement en Debug.
 # Sortie : <dossier>/<appareil>-<thème>/<nn>-<écran>.png, téléphone puis pliable déplié, clair puis sombre.

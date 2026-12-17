@@ -16,6 +16,8 @@ Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
   typographique ; surfaces étagées comme les Réglages d'Android 16 (fond en retrait, cartes et groupes qui ressortent,
   barre de recherche comprise) ; « 1 élément » au singulier ; bandeau « Active le remplissage automatique » en
   conseil (bleu, boutons courts) au lieu d'une alerte rouge dont le second bouton était écrasé.
+- **Liste du coffre** : catégories en grille de deux colonnes (moitié moins de hauteur) au lieu d'une longue liste,
+  sans puces de catégorie en double au-dessus ; bouton « Nouvel élément » plus petit, qui se réduit en « + » au défilement.
 
 ## 0.4.10
 
