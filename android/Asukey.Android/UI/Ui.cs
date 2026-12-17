@@ -271,10 +271,25 @@ static class Ui
     {
         var tv = new TextView(c) { Text = text };
         var res = ResId(c, appearanceAttr);
-        if (res != 0) TextViewCompat.SetTextAppearance(tv, res);
+        if (res != 0) SetAppearance(tv, res);
         tv.SetTextColor(C(color ?? OnSurface(c)));
         if (bold) tv.SetTypeface(Typeface.Create(tv.Typeface, TypefaceStyle.Bold), TypefaceStyle.Bold);
         return tv;
+    }
+
+    /// <summary>
+    /// Applique un style de texte, police comprise. TextView.setTextAppearance ignore la police d'un style quand
+    /// c'est une ressource (res/font) : on la charge nous-mêmes, sinon le texte reste en Roboto.
+    /// </summary>
+    public static void SetAppearance(TextView tv, int styleRes)
+    {
+        TextViewCompat.SetTextAppearance(tv, styleRes);
+        using var a = tv.Context!.ObtainStyledAttributes(styleRes, [Resource.Attribute.fontFamily, Android.Resource.Attribute.FontFamily]);
+        var font = a.GetResourceId(0, 0);
+        if (font == 0) font = a.GetResourceId(1, 0);
+        if (font == 0) return;
+        try { if (tv.Context.Resources!.GetFont(font) is { } tf) tv.Typeface = tf; }
+        catch (Android.Content.Res.Resources.NotFoundException) { }
     }
 
     public static TextView Display(Context c, string t) => Text(c, t, Resource.Attribute.textAppearanceDisplaySmallEmphasized);

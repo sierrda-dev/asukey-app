@@ -87,7 +87,7 @@ public sealed class EditActivity : BaseActivity
     {
         var c = this;
         var title = Ui.Field(c, T("Titre"), out titleEdit, item.Title);
-        titleEdit.SetTextAppearance(Ui.ResId(c, Resource.Attribute.textAppearanceTitleLarge));
+        Ui.SetAppearance(titleEdit, Ui.ResId(c, Resource.Attribute.textAppearanceTitleLarge));
         body.AddView(title);
 
         // Coffre où l'élément est rangé.
