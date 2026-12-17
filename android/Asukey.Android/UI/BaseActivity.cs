@@ -44,12 +44,11 @@ public abstract class BaseActivity : AppCompatActivity
 
     /// <summary>
     /// Transitions « axe partagé » (Material 3) : l'écran glisse de 8 % en apparaissant, l'ancien part dans l'autre
-    /// sens. Pas quand l'écran est posé à côté de la liste (grand écran) : Activity Embedding anime alors le volet.
+    /// sens. Désactivées si l'utilisateur a réduit les animations du système.
     /// </summary>
     void SetUpSharedAxis()
     {
-        try { if (AndroidX.Window.Embedding.ActivityEmbeddingController.GetInstance(this).IsActivityEmbedded(this)) return; }
-        catch (Java.Lang.Exception) { }
+        if (Ui.ReduceMotion(this)) return;
         slides = true;
         if (OperatingSystem.IsAndroidVersionAtLeast(34))
         {

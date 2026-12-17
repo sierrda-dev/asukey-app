@@ -112,10 +112,24 @@ public sealed class MainActivity : BaseActivity
     protected override void OnResume()
     {
         base.OnResume();
-        if (built && App.IsUnlocked) Refresh();
+        if (built && App.IsUnlocked) { items.OnHostResume(); Refresh(); }
+    }
+
+    protected override void OnPause()
+    {
+        if (built) items.OnHostPause();
+        base.OnPause();
     }
 
     public void ShowPage(int p) => nav.SelectedItemId = p;
+
+    /// <summary>Tablette : fiche dans le SlidingPane du Coffre. False sur téléphone.</summary>
+    public bool OpenItemDetail(string id)
+    {
+        if (!items.ShowDetail(id)) return false;
+        ShowPage(0);
+        return true;
+    }
 
     void Show(int p)
     {

@@ -2,7 +2,6 @@ using Android.App;
 using Android.OS;
 using Android.Runtime;
 using AndroidX.AppCompat.App;
-using AndroidX.Window.Embedding;
 using Google.Android.Material.Color;
 
 namespace Asukey.Droid;
@@ -22,20 +21,8 @@ public sealed class MainApplication : Application
         ApplyTheme();
         RegisterActivityLifecycleCallbacks(new AutoLock());
         Notifications.CreateChannels(this);
-        EnableSplits();
     }
 
-    /// <summary>Liste et fiche côte à côte sur grand écran (Resources/xml/split_rules.xml), si l'appareil le permet.</summary>
-    void EnableSplits()
-    {
-        try
-        {
-            var rules = RuleController.GetInstance(this);
-            rules.ClearRules();
-            foreach (var rule in RuleController.ParseRules(this, Resource.Xml.split_rules)) rules.AddRule(rule);
-        }
-        catch (Java.Lang.Exception) { }
-    }
 
     /// <summary>
     /// Clair, sombre ou selon le système ; couleurs Material 3 calculées depuis le bleu d'asukey (#0570EB), ou depuis

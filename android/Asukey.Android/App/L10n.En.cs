@@ -399,10 +399,11 @@ static partial class L10n
         ["Importer, exporter, archive, corbeille"] = "Import, export, archive, trash",
         ["Verrouiller ce téléphone"] = "Lock this phone",
         ["Score de sécurité : {0} sur 100, {1}"] = "Security score: {0} out of 100, {1}",
+        ["Sélectionne un élément"] = "Select an item",
+        ["La fiche s'affiche ici, à côté de la liste."] = "The details show here, beside the list.",
         // Interface Material 3 Expressive (déc. 2026).
         ["Copier : {0}"] = "Copy: {0}",
         ["Synchronisation…"] = "Syncing…",
-        ["Choisis un élément dans la liste pour l'afficher ici."] = "Choose an item from the list to show it here.",
         ["Astuce : glisse une ligne vers la droite pour copier le mot de passe, vers la gauche pour l'identifiant."] = "Tip: swipe a row right to copy the password, left to copy the username.",
     };
 }

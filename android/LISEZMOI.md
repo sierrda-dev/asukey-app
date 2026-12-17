@@ -1,6 +1,6 @@
-# asukey pour Android 0.4.8
+# asukey pour Android 0.4.9
 
-Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.8). L'app est écrite en C# avec .NET pour Android
+Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.9). L'app est écrite en C# avec .NET pour Android
 et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
 clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
 XAML ni MAUI. Les pastilles et la navigation utilisent **Material Symbols Rounded** (filled / outlined).
@@ -50,7 +50,7 @@ XAML ni MAUI. Les pastilles et la navigation utilisent **Material Symbols Rounde
   `/.well-known/assetlinks.json` du site.
 - **Navigation** : Coffre · Sentinelle · Réglages (générateur en feuille Material, pas en onglet) ; rail ≥ 600 dp.
 - **Apparence** : couleurs d'asukey (bleu #0570EB) ou du fond d'écran (Material You), clair/sombre/système, icône
-  thématique, geste « retour » prédictif, tablettes et pliables (liste et fiche côte à côte au-delà de 840 dp). Barre d'outils flottante dans la fiche, glisser pour copier, tirer pour synchroniser,
+  thématique, geste « retour » prédictif, tablettes et pliables. Barre d'outils flottante dans la fiche, glisser pour copier, tirer pour synchroniser,
   transitions et indicateurs Material 3 Expressive.
 - **Sécurité** : captures d'écran bloquées par défaut, presse-papiers marqué sensible et vidé après le délai des
   réglages, aucune sauvegarde Android du coffre.

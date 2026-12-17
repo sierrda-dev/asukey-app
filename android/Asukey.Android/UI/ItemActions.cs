@@ -71,7 +71,12 @@ static class ItemActions
         if (secret) App.Session?.LogAccess(action, it, label);
     }
 
-    public static void OpenItem(Context c, string id) => c.StartActivity(new Intent(c, typeof(ItemActivity)).PutExtra("id", id));
+    /// <summary>Sur tablette (MainActivity large), ouvre la fiche dans le volet ; sinon activité plein écran.</summary>
+    public static void OpenItem(Context c, string id)
+    {
+        if (c is MainActivity main && main.OpenItemDetail(id)) return;
+        c.StartActivity(new Intent(c, typeof(ItemActivity)).PutExtra("id", id));
+    }
 
     public static void Edit(Context c, string id) => c.StartActivity(new Intent(c, typeof(EditActivity)).PutExtra("id", id));
 
