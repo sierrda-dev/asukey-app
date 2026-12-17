@@ -93,9 +93,11 @@ public abstract class BaseActivity : AppCompatActivity
     }
 
     /// <summary>Intercepte le retour (geste prédictif compris) tant que le rappel renvoyé est actif.</summary>
-    protected OnBackPressedCallback OnBack(Action handle, bool enabled = true)
+    /// <param name="progress">Suit le geste de retour prédictif (0 → 1, true si le geste part du bord gauche).</param>
+    /// <param name="cancelled">Geste abandonné : remettre l'écran en place.</param>
+    protected OnBackPressedCallback OnBack(Action handle, bool enabled = true, Action<float, bool>? progress = null, Action? cancelled = null)
     {
-        var cb = new BackCallback(handle) { Enabled = enabled };
+        var cb = new BackCallback(handle, progress, cancelled) { Enabled = enabled };
         OnBackPressedDispatcher.AddCallback(this, cb);
         return cb;
     }
@@ -167,8 +169,10 @@ public abstract class BaseActivity : AppCompatActivity
         return uri.LastPathSegment ?? "fichier";
     }
 
-    sealed class BackCallback(Action handle) : OnBackPressedCallback(true)
+    sealed class BackCallback(Action handle, Action<float, bool>? progress, Action? cancelled) : OnBackPressedCallback(true)
     {
         public override void HandleOnBackPressed() => handle();
+        public override void HandleOnBackProgressed(BackEventCompat e) => progress?.Invoke(e.Progress, e.SwipeEdge == BackEventCompat.EdgeLeft);
+        public override void HandleOnBackCancelled() => cancelled?.Invoke();
     }
 }

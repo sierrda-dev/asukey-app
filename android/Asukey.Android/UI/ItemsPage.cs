@@ -366,11 +366,30 @@ sealed class ItemsPage
     /* ---------- Rubriques ---------- */
 
     /// <summary>Ouvre la liste sur une rubrique (« watch:weak » depuis la Sentinelle, par exemple).</summary>
-    public void SetScope(string s, string label)
+    public void SetScope(string s, string label) => Navigate(() =>
     {
         scope = s; category = null;
         scopeChip.Text = label;
-        Refresh();
+    });
+
+    /// <summary>
+    /// Changement de rubrique ou de catégorie : tout le contenu change, donc « fondu enchaîné » de Material 3
+    /// (l'ancienne liste s'efface en 90 ms, la nouvelle apparaît en 210 ms en grandissant de 92 à 100 %)
+    /// au lieu de lignes qui sautent d'une liste à l'autre.
+    /// </summary>
+    void Navigate(Action change)
+    {
+        if (Ui.ReduceMotion(a) || !list.IsAttachedToWindow) { change(); Refresh(); return; }
+        list.Animate()!.Cancel();
+        list.Animate()!.Alpha(0f).SetDuration(90).SetInterpolator(new Android.Views.Animations.LinearInterpolator()).WithEndAction(new Java.Lang.Runnable(() =>
+        {
+            change();
+            Refresh();
+            list.ScrollToPosition(0);
+            list.ScaleX = list.ScaleY = 0.92f;
+            list.Animate()!.Alpha(1f).ScaleX(1f).ScaleY(1f).SetDuration(210)
+                .SetInterpolator(new AndroidX.Interpolator.View.Animation.LinearOutSlowInInterpolator()).Start();
+        }))!.Start();
     }
 
     async Task PickScopeAsync()
@@ -470,7 +489,7 @@ sealed class ItemsPage
             chip.CheckedIconVisible = false;
             chip.ChipIconTint = Android.Content.Res.ColorStateList.ValueOf(Ui.C(Ui.CategoryColor(cat)));
             var k = cat;
-            chip.Click += (_, _) => { category = category == k ? null : k; Refresh(); };
+            chip.Click += (_, _) => Navigate(() => category = category == k ? null : k);
             chips.AddView(chip);
         }
 
@@ -610,7 +629,7 @@ sealed class ItemsPage
         }
         else if (category != null)
         {
-            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Filled, click: () => { category = null; Refresh(); }));
+            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Filled, click: () => Navigate(() => category = null)));
             empty.AddView(Ui.Button(a, T("Nouvel élément"), ButtonKind.Tonal, Resource.Drawable.ms_add, () => NewItemSheet.Show(a)));
         }
         else if (watch)
@@ -791,7 +810,7 @@ sealed class ItemsPage
         Ui.AsButton(tile, $"{label}, {countText}");
         title.ImportantForAccessibility = ImportantForAccessibility.No;
         sub.ImportantForAccessibility = ImportantForAccessibility.No;
-        tile.Click += (_, _) => { category = cat; Refresh(); };
+        tile.Click += (_, _) => Navigate(() => category = cat);
         var lp = new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap);
         lp.SetMargins(Ui.Dp(c, column == 0 ? 16 : 4), Ui.Dp(c, 4), Ui.Dp(c, column == 0 ? 4 : 16), Ui.Dp(c, 4));
         tile.LayoutParameters = lp;
