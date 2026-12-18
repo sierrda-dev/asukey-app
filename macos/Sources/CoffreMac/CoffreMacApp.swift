@@ -39,7 +39,8 @@ struct CoffreMacApp: App {
                 Divider()
                 Button("Ouvrir un autre coffre…") { model.forgetVault() }
             }
-            CommandGroup(after: .selectAll) {
+            // Après Couper/Copier/Coller/Tout sélectionner (pas de placement `.selectAll` : invalide → échec swift test).
+            CommandGroup(after: .pasteboard) {
                 Button("Tout sélectionner") { model.selectAllVisible() }
                     .keyboardShortcut("a")
                     .disabled(model.phase != .unlocked || model.filter == .sentinel)
