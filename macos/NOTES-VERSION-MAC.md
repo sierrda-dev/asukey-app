@@ -3,6 +3,14 @@
 Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encore disponible.
 À remettre dans docs/CHANGELOG.md le jour de sa sortie.
 
+## Prévu (travail du 18 décembre 2026) : premier polish UX Sequoia
+
+- Onglet **Compte** dans Réglages : prénom, nom, photo, emplacement du fichier .vault ; pied de barre latérale et bouton barre d'outils y mènent.
+- Recherche dans la barre d'outils (⌘F), sous-titre « N résultats », états vides avec tuile bleue asukey et actions utiles.
+- Fiche vide et anneau de verrouillage aux couleurs de la marque (logo + bleu #0570EB) ; fenêtre par défaut 1120×720.
+- Sentinelle : message « Tout est en ordre » quand il n'y a rien à corriger ; texte clair si le coffre n'a pas encore de mots de passe.
+- Export CSV : libellé sans citer d'autres produits.
+
 ## Prévu (travail du 15 décembre 2026) : l'interface Mac rattrape la 0.4.1 Windows
 
 - **Sécurité de connexion** en « Parcours » sur chaque identifiant : mot de passe, 2FA, clé d'accès, trois étapes reliées qui prennent leur couleur une fois configurées ; une seule suggestion, la 2FA des sites qui la proposent (clic droit › Ne plus proposer).
