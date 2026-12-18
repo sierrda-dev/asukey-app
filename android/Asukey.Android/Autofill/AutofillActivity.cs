@@ -81,8 +81,9 @@ public sealed class AutofillActivity : OverlayActivity
     void ReturnResponse()
     {
         var datasets = AsukeyAutofillService.Datasets(this, form, new InlineSlots(this, null));
+        if (datasets.Count == 0) { Cancel(); return; } // carte ou identité demandée, aucune dans le coffre
         // Un seul identifiant pour ce site : rempli tout de suite, sans repasser par la liste.
-        var matches = AutofillMatch.Find(form);
+        var matches = form.Kind == FormKind.Login ? AutofillMatch.Find(form) : [];
         if (matches.Count == 1 && AsukeyAutofillService.Values(form, matches[0]) is { Count: > 0 })
         {
             ReturnDataset(matches[0], askIfOther: false);

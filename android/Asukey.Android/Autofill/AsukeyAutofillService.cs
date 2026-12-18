@@ -8,6 +8,7 @@ using Android.Widget;
 using Android.Views.InputMethods;
 using AndroidX.AutoFill.Inline;
 using AndroidX.AutoFill.Inline.V1;
+using Asukey.Core.Bridge;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 
@@ -73,7 +74,9 @@ public sealed class AsukeyAutofillService : AutofillService
         }
         else
         {
-            foreach (var ds in Datasets(c, form, inline)) response.AddDataset(ds);
+            var datasets = Datasets(c, form, inline);
+            if (datasets.Count == 0) return null; // carte ou identité demandée, aucune dans le coffre
+            foreach (var ds in datasets) response.AddDataset(ds);
         }
 
         if (SaveInfoFor(form) is { } save) response.SetSaveInfo(save);
@@ -83,6 +86,7 @@ public sealed class AsukeyAutofillService : AutofillService
     /// <summary>Lignes proposées, coffre ouvert : identifiants du site, puis « Rechercher dans asukey ».</summary>
     internal static List<Dataset> Datasets(Context c, ParsedForm form, InlineSlots inline)
     {
+        if (form.Kind != FormKind.Login) return FillDatasets(c, form, inline);
         var list = new List<Dataset>();
         var items = AutofillMatch.Find(form);
         foreach (var it in items)
@@ -128,6 +132,39 @@ public sealed class AsukeyAutofillService : AutofillService
             };
             if (!string.IsNullOrEmpty(v)) r.Add((f.Id, AutofillValue.ForText(v)));
         }
+        return r;
+    }
+
+    /// <summary>
+    /// Formulaire de paiement ou d'adresse : cartes ou identités du coffre, celle choisie par défaut dans le profil en
+    /// tête, comme l'extension sur Windows. Pages web en https seulement (jamais une carte vers une page en clair).
+    /// </summary>
+    static List<Dataset> FillDatasets(Context c, ParsedForm form, InlineSlots inline)
+    {
+        var list = new List<Dataset>();
+        if (App.Session is not { } s || (form.WebDomain != null && form.WebScheme != "https")) return list;
+        var category = form.Kind == FormKind.Card ? Categories.Card : Categories.Identity;
+        var icon = form.Kind == FormKind.Card ? Resource.Drawable.ms_credit_card : Resource.Drawable.ms_badge;
+        var preferred = s.DefaultFill(category)?.Id;
+        var items = s.Items.Where(i => i.IsActive && i.Category == category)
+            .OrderByDescending(i => i.Id == preferred).ThenByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(10);
+        foreach (var it in items)
+        {
+            var values = FillValues(form, it);
+            if (values.Count == 0) continue;
+            var sub = FormFill.Summary(it);
+            list.Add(Build(Row(c, it.Title, sub, icon), inline.Next(c, it.Title, sub.Length > 0 ? sub : null, icon), values, null, it.Id));
+        }
+        return list;
+    }
+
+    /// <summary>Valeurs d'une carte ou d'une identité pour les champs reconnus du formulaire.</summary>
+    internal static List<(AutofillId Id, AutofillValue? Value)> FillValues(ParsedForm form, VaultItem it)
+    {
+        var r = new List<(AutofillId, AutofillValue?)>();
+        foreach (var f in form.Fields)
+            if (f.Kind is FieldKind.Card or FieldKind.Identity && f.Slot != null && FormFill.Value(it, f.Slot, f.MaxLength) is { } v)
+                r.Add((f.Id, AutofillValue.ForText(v)));
         return r;
     }
 
