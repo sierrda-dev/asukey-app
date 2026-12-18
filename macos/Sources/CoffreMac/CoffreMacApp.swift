@@ -29,7 +29,9 @@ struct CoffreMacApp: App {
                     .disabled(model.phase != .unlocked)
             }
             CommandMenu("asukey") {
+                // ⇧⌘, : Réglages › Compte (dédié ; ⌘, reste le raccourci système des Réglages).
                 Button("Compte…") { ProfileFooter.openSettings(tab: "compte") }
+                    .keyboardShortcut(",", modifiers: [.command, .shift])
                     .disabled(model.phase != .unlocked)
                 Button("Verrouiller") { model.lock() }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
@@ -37,7 +39,7 @@ struct CoffreMacApp: App {
                 Divider()
                 Button("Ouvrir un autre coffre…") { model.forgetVault() }
             }
-            // .pasteboard : Select All n'existe pas dans CommandGroupPlacement (régression Mac wave 2 / #54).
+            // Après Couper/Copier/Coller/Tout sélectionner (pas de placement `.selectAll` : invalide → échec swift test).
             CommandGroup(after: .pasteboard) {
                 Button("Tout sélectionner") { model.selectAllVisible() }
                     .keyboardShortcut("a")
@@ -130,18 +132,30 @@ struct RootView: View {
                 HStack(spacing: 12) {
                     Text(t).font(.callout)
                     if let undo = model.toastUndo {
-                        Button(undo.label) { undo.perform(); model.toast = nil; model.toastUndo = nil }
-                            .buttonStyle(.borderless).font(.callout.weight(.semibold))
+                        Button(undo.label) {
+                            undo.perform()
+                            withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                                model.toast = nil
+                                model.toastUndo = nil
+                            }
+                        }
+                        .buttonStyle(.borderless).font(.callout.weight(.semibold))
                     }
                 }
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .shadow(radius: 8, y: 2)
-                    .padding(.bottom, 24)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+                .padding(.bottom, 24)
+                .transition(.asymmetric(
+                    insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)),
+                    removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .bottom))
+                ))
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityLabel(t)
             }
         }
-        .animation(.easeOut(duration: 0.2), value: model.toast)
+        // Animation discrète (wave 3) : ressort amorti, sans rebond visible.
+        .animation(.spring(response: 0.34, dampingFraction: 0.88), value: model.toast)
         .alert("asukey", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }

@@ -9,6 +9,12 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 18 décembre 2026) : polish UX wave 3 (P2)
+
+- Toast et fiche vide : animations discrètes (ressort amorti, fondu / léger décalage).
+- Menu asukey › Compte… avec raccourci **⇧⌘,** (Réglages › Compte).
+- Réglages › Apparence : aperçu live (mini-liste) des pastilles accent / barre latérale / densité / thème.
+
 ## Prévu (travail du 18 décembre 2026) : polish UX wave 2 (P1)
 
 - **Accès rapide** dans la barre de menus (MenuBarExtra) : chercher un élément et copier le mot de passe sans ouvrir la fenêtre principale.
