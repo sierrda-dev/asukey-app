@@ -1,4 +1,4 @@
-using Asukey.App.Services;
+﻿using Asukey.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -127,7 +127,7 @@ public sealed partial class ShellView
             "fav" => T("Favoris"),
             "expiring" => T("Expire bientôt"),
             "archived" => T("Archives"),
-            "trash" => T("Supprimés récemment"),
+            "trash" => T("Corbeille"), // même nom sur toutes les apps (0.4.2)
             _ when _filter.StartsWith("vault:", StringComparison.Ordinal) => S.Vaults.FirstOrDefault(v => v.Id == _filter[6..])?.Name ?? "",
             _ when _filter.StartsWith("tag:", StringComparison.Ordinal) => _filter[4..],
             _ when _filter.StartsWith("cat:", StringComparison.Ordinal) => Ui.CategoryLabel(_filter[4..]),
