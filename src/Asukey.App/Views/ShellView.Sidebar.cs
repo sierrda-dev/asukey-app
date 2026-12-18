@@ -70,103 +70,72 @@ public sealed partial class ShellView
         Side(_side, T("Favoris"), "", "fav", count: S.Items.Count(i => i.IsActive && i.Fav));
         Side(_side, T("Sentinelle"), "", "watchtower", alerts: CurrentReport()?.Alerts ?? 0);
         if (Expiring().Count > 0) Side(_side, T("Expire bientôt"), "", "expiring", alerts: Expiring().Count, iconColor: Theme.Warn);
-        // Partage (0.1.5.2) : page d'accueil du partage ; pastille si un coffre partagé demande une action.
-        if (S.Policy.AllowSharing)
-            Side(_side, T("Partage"), "\uE716", "sharing", alerts: S.Vaults.Count(v => v.Shared && v.Status is "missing" or "invalid" or "waiting"));
         // Rubrique « Développeur » retirée de la barre latérale (0.1.5.1).
 
-        // Coffres, sous le nom du propriétaire (« ÉRIC ROSIER »), avec + pour en créer un.
-        var addVault = SideIconButton("", T("Nouveau coffre…"));
+        // Trois groupes (0.4.2) : mes coffres, coffres partagés, épinglés ; chacun se replie.
+        var addVault = SideIconButton("\uE710", T("Nouveau coffre…"));
         addVault.Width = 26; addVault.Height = 26;
         addVault.Click += (_, _) => _ = VaultDialogs.CreateAsync(_host);
-        SectionHeader(T("Coffres"), _vaultsOpen, () => { _vaultsOpen = !_vaultsOpen; BuildSidebar(); }, addVault);
+        SectionHeader(T("Mes coffres"), _vaultsOpen, () => { _vaultsOpen = !_vaultsOpen; BuildSidebar(); }, addVault);
         if (_vaultsOpen)
-            foreach (var v in S.Vaults)
-            {
-                var problem = v.Status is "revoked" or "missing" or "invalid" or "waiting";
-                var vid0 = v.Id;
-                var b = Side(_side, v.Name, Ui.VaultGlyph(v.IconKey), "vault:" + v.Id, vaultColor: Theme.Parse(v.Color), shared: v.Shared, warning: problem, count: S.Items.Count(i => i.IsActive && i.VaultId == vid0));
-                if (problem) ToolTipService.SetToolTip(b, v.Status switch
-                {
-                    "revoked" => T("Accès retiré"),
-                    "waiting" => T("En attente de confirmation par {0}", v.OwnerName ?? "?"),
-                    "invalid" => T("Fichier partagé illisible ou modifié"),
-                    _ => T("Fichier partagé introuvable"),
-                });
-                else if (v.Shared) ToolTipService.SetToolTip(b, T("Coffre partagé · {0}", v.Role switch
-                {
-                    "viewer" => T("Lecture seule"),
-                    "pending" => T("Lecture seule en attendant la confirmation"),
-                    _ => v.IsOwner ? T("Propriétaire") : T("Modification"),
-                }));
-                var ctx = new MenuFlyout();
-                var manage = new MenuFlyoutItem { Text = T("Gérer le coffre…"), Icon = Ui.Icon("") };
-                var vid = v.Id; manage.Click += (_, _) => _ = VaultDialogs.ManageAsync(_host, vid);
-                ctx.Items.Add(manage);
-                if (!v.Shared || v.Status == "ok")
-                {
-                    var look = new MenuFlyoutItem { Text = T("Couleur et icône…"), Icon = Ui.Icon("\uE790") };
-                    look.Click += (_, _) => _ = VaultDialogs.LookAsync(_host, vid);
-                    ctx.Items.Add(look);
-                }
-                if (S.Policy.AllowSharing && v.Shared && v.IsOwner && v.Status == "ok")
-                {
-                    var invite = new MenuFlyoutItem { Text = T("Inviter…"), Icon = Ui.Icon("\uE8FA") };
-                    invite.Click += (_, _) => _ = ShareFlows.InviteAsync(_host, vid);
-                    ctx.Items.Add(invite);
-                }
-                else if (S.Policy.AllowSharing && !v.Shared)
-                {
-                    var share = new MenuFlyoutItem { Text = T("Partager ce coffre…"), Icon = Ui.Icon("\uE72D") };
-                    share.Click += (_, _) => _ = ShareFlows.ShareExistingAsync(_host, this, vid);
-                    ctx.Items.Add(share);
-                }
-                // Exporter (un seul sous-menu) : copie chiffrée, KeePass, puis formats en clair si la stratégie l'autorise.
-                ctx.Items.Add(new MenuFlyoutSeparator());
-                var export = new MenuFlyoutSubItem { Text = T("Exporter…"), Icon = Ui.Icon("\uEDE1") };
-                var enc = new MenuFlyoutItem { Text = T("Exporter une copie chiffrée…"), Icon = Ui.Icon("\uEDE1") };
-                enc.Click += (_, _) => _ = VaultExportFlow.EncryptedAsync(_host, vid);
-                export.Items.Add(enc);
-                var kdbx = new MenuFlyoutItem { Text = T("Exporter pour KeePass (.kdbx)…"), Icon = Ui.Icon("\uEDE1") };
-                kdbx.Click += (_, _) => _ = VaultExportFlow.KeePassAsync(_host, vid);
-                export.Items.Add(kdbx);
-                if (S.Policy.AllowPlainExport)
-                {
-                    var cxf = new MenuFlyoutItem { Text = T("Exporter au format CXF (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
-                    cxf.Click += (_, _) => _ = VaultExportFlow.CxfAsync(_host, vid);
-                    export.Items.Add(cxf);
-                    var csv = new MenuFlyoutItem { Text = T("Exporter en CSV (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
-                    csv.Click += (_, _) => _ = VaultExportFlow.CsvAsync(_host, vid);
-                    export.Items.Add(csv);
-                }
-                ctx.Items.Add(export);
-                b.ContextFlyout = ctx;
-            }
+            foreach (var v in S.Vaults.Where(v => !v.Shared)) VaultEntry(v);
 
-        // Catégories (0.1.5.1, Réglages › Apparence › Toujours afficher dans la barre latérale)
-        if (_host.Settings.SidebarCategories)
+        // Partagés : les coffres partagés (invitations en attente comprises) ; la page Partage s'ouvre depuis l'en-tête.
+        var shared = S.Vaults.Where(v => v.Shared).ToList();
+        if (S.Policy.AllowSharing || shared.Count > 0)
         {
-            var used = Categories.All.Select(c => (c, n: S.Items.Count(i => i.IsActive && i.Category == c))).Where(x => x.n > 0).ToList();
-            if (used.Count > 0)
+            Button? manage = null;
+            if (S.Policy.AllowSharing)
             {
-                SectionHeader(T("Catégories"), _categoriesOpen, () => { _categoriesOpen = !_categoriesOpen; BuildSidebar(); });
-                if (_categoriesOpen)
-                    foreach (var (c, n) in used)
-                        Side(_side, Ui.CategoryLabel(c), Ui.CategoryGlyph(c), "cat:" + c, iconColor: new SolidColorBrush(Theme.CategoryColor(c)), count: n, tile: true);
+                var waiting = shared.Count(v => v.Status is "missing" or "invalid" or "waiting");
+                manage = SideIconButton("\uE716", waiting > 0 ? T("Partage · {0} à régler", waiting) : T("Partage"));
+                manage.Width = 26; manage.Height = 26;
+                if (waiting > 0) manage.Content = Ui.Icon("\uE716", 15, Theme.Warn);
+                manage.Click += (_, _) => Navigate("sharing");
+            }
+            SectionHeader(T("Partagés"), _sharedOpen, () => { _sharedOpen = !_sharedOpen; BuildSidebar(); }, manage);
+            if (_sharedOpen)
+            {
+                foreach (var v in shared) VaultEntry(v);
+                if (shared.Count == 0) Side(_side, T("Partager un coffre…"), "\uE72D", "sharing");
             }
         }
 
-        // Tags
-        var tags = S.Items.Where(i => i.IsActive).SelectMany(i => i.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase).OrderBy(t => t, StringComparer.Create(Culture, true)).ToList();
-        if (tags.Count > 0 && _host.Settings.SidebarTags)
+        // Épinglés : tags et catégories choisis avec le +, à la place des sections Catégories et Tags.
+        var pin = SideIconButton("\uE718", T("Épingler un tag ou une catégorie"));
+        pin.Width = 26; pin.Height = 26;
+        pin.Flyout = PinMenu();
+        SectionHeader(T("Épinglés"), _pinsOpen, () => { _pinsOpen = !_pinsOpen; BuildSidebar(); }, pin);
+        if (_pinsOpen)
         {
-            SectionHeader(T("Tags"), _tagsOpen, () => { _tagsOpen = !_tagsOpen; BuildSidebar(); });
-            if (_tagsOpen)
-                foreach (var t in tags)
+            var shown = 0;
+            foreach (var key in Pins())
+            {
+                Button? b = null;
+                if (key.StartsWith("tag:", StringComparison.Ordinal))
                 {
-                    var tag = t;
-                    Side(_side, t, "", "tag:" + t, iconColor: Theme.Tag, count: S.Items.Count(i => i.IsActive && i.Tags.Contains(tag, StringComparer.CurrentCultureIgnoreCase)));
+                    var tag = key[4..];
+                    var n = S.Items.Count(i => i.IsActive && i.Tags.Contains(tag, StringComparer.CurrentCultureIgnoreCase));
+                    if (n > 0) b = Side(_side, tag, "\uE8EC", key, iconColor: Theme.Tag, count: n);
                 }
+                else if (key.StartsWith("cat:", StringComparison.Ordinal))
+                {
+                    var c = key[4..];
+                    var n = S.Items.Count(i => i.IsActive && i.Category == c);
+                    if (n > 0) b = Side(_side, Ui.CategoryLabel(c), Ui.CategoryGlyph(c), key, iconColor: new SolidColorBrush(Theme.CategoryColor(c)), count: n, tile: true);
+                }
+                if (b == null) continue;
+                shown++;
+                var unpin = new MenuFlyoutItem { Text = T("Retirer des épinglés"), Icon = Ui.Icon("\uE711") };
+                var k = key; unpin.Click += (_, _) => TogglePin(k);
+                b.ContextFlyout = new MenuFlyout { Items = { unpin } };
+            }
+            if (shown == 0)
+                _side.Children.Add(new TextBlock
+                {
+                    Text = T("Épingle un tag ou une catégorie avec le bouton ci-dessus pour l'avoir à un clic."),
+                    FontSize = Theme.Caption, Foreground = Theme.SideMuted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12, 2, 12, 4),
+                });
         }
 
         // Bas de la barre
@@ -187,6 +156,126 @@ public sealed partial class ShellView
         Side(_sideBottom, T("Supprimés récemment"), "", "trash", count: S.Items.Count(i => i.DeletedAt != null));
         _sideBottom.Children.Add(new Border { Height = 1, Background = Theme.Soft(Theme.SideText, 0x1A), Margin = new Thickness(4, 8, 4, 6) });
         _sideBottom.Children.Add(ProfileButton());
+    }
+
+    /// <summary>Un coffre dans la barre latérale : tuile de sa couleur, état du partage, menu contextuel.</summary>
+    private void VaultEntry(VaultView v)
+    {
+        var problem = v.Status is "revoked" or "missing" or "invalid" or "waiting";
+        var vid0 = v.Id;
+        var b = Side(_side, v.Name, Ui.VaultGlyph(v.IconKey), "vault:" + v.Id, vaultColor: Theme.Parse(v.Color), shared: v.Shared, warning: problem, count: S.Items.Count(i => i.IsActive && i.VaultId == vid0));
+        if (problem) ToolTipService.SetToolTip(b, v.Status switch
+        {
+            "revoked" => T("Accès retiré"),
+            "waiting" => T("En attente de confirmation par {0}", v.OwnerName ?? "?"),
+            "invalid" => T("Fichier partagé illisible ou modifié"),
+            _ => T("Fichier partagé introuvable"),
+        });
+        else if (v.Shared) ToolTipService.SetToolTip(b, T("Coffre partagé · {0}", v.Role switch
+        {
+            "viewer" => T("Lecture seule"),
+            "pending" => T("Lecture seule en attendant la confirmation"),
+            _ => v.IsOwner ? T("Propriétaire") : T("Modification"),
+        }));
+        var ctx = new MenuFlyout();
+        var manage = new MenuFlyoutItem { Text = T("Gérer le coffre…"), Icon = Ui.Icon("") };
+        var vid = v.Id; manage.Click += (_, _) => _ = VaultDialogs.ManageAsync(_host, vid);
+        ctx.Items.Add(manage);
+        if (!v.Shared || v.Status == "ok")
+        {
+            var look = new MenuFlyoutItem { Text = T("Couleur et icône…"), Icon = Ui.Icon("\uE790") };
+            look.Click += (_, _) => _ = VaultDialogs.LookAsync(_host, vid);
+            ctx.Items.Add(look);
+        }
+        if (S.Policy.AllowSharing && v.Shared && v.IsOwner && v.Status == "ok")
+        {
+            var invite = new MenuFlyoutItem { Text = T("Inviter…"), Icon = Ui.Icon("\uE8FA") };
+            invite.Click += (_, _) => _ = ShareFlows.InviteAsync(_host, vid);
+            ctx.Items.Add(invite);
+        }
+        else if (S.Policy.AllowSharing && !v.Shared)
+        {
+            var share = new MenuFlyoutItem { Text = T("Partager ce coffre…"), Icon = Ui.Icon("\uE72D") };
+            share.Click += (_, _) => _ = ShareFlows.ShareExistingAsync(_host, this, vid);
+            ctx.Items.Add(share);
+        }
+        // Exporter (un seul sous-menu) : copie chiffrée, KeePass, puis formats en clair si la stratégie l'autorise.
+        ctx.Items.Add(new MenuFlyoutSeparator());
+        var export = new MenuFlyoutSubItem { Text = T("Exporter…"), Icon = Ui.Icon("\uEDE1") };
+        var enc = new MenuFlyoutItem { Text = T("Exporter une copie chiffrée…"), Icon = Ui.Icon("\uEDE1") };
+        enc.Click += (_, _) => _ = VaultExportFlow.EncryptedAsync(_host, vid);
+        export.Items.Add(enc);
+        var kdbx = new MenuFlyoutItem { Text = T("Exporter pour KeePass (.kdbx)…"), Icon = Ui.Icon("\uEDE1") };
+        kdbx.Click += (_, _) => _ = VaultExportFlow.KeePassAsync(_host, vid);
+        export.Items.Add(kdbx);
+        if (S.Policy.AllowPlainExport)
+        {
+            var cxf = new MenuFlyoutItem { Text = T("Exporter au format CXF (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
+            cxf.Click += (_, _) => _ = VaultExportFlow.CxfAsync(_host, vid);
+            export.Items.Add(cxf);
+            var csv = new MenuFlyoutItem { Text = T("Exporter en CSV (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
+            csv.Click += (_, _) => _ = VaultExportFlow.CsvAsync(_host, vid);
+            export.Items.Add(csv);
+        }
+        ctx.Items.Add(export);
+        b.ContextFlyout = ctx;
+    }
+
+    /// <summary>Épinglés (0.4.2), semés une fois depuis les anciennes options « Catégories » et « Tags ».</summary>
+    private List<string> Pins()
+    {
+        var st = _host.Settings;
+        if (st.SidebarPins == null)
+        {
+            var seed = new List<string>();
+            if (st.SidebarCategories)
+                seed.AddRange(Categories.All.Where(c => S.Items.Any(i => i.IsActive && i.Category == c)).Select(c => "cat:" + c));
+            if (st.SidebarTags)
+                seed.AddRange(AllTags().Select(t => "tag:" + t));
+            st.SidebarPins = seed;
+            _host.SaveSettings();
+        }
+        return st.SidebarPins;
+    }
+
+    private List<string> AllTags() => S.Items.Where(i => i.IsActive).SelectMany(i => i.Tags).Distinct(StringComparer.CurrentCultureIgnoreCase)
+        .OrderBy(t => t, StringComparer.Create(Culture, true)).ToList();
+
+    private void TogglePin(string key)
+    {
+        var pins = Pins();
+        var at = pins.FindIndex(p => string.Equals(p, key, StringComparison.CurrentCultureIgnoreCase));
+        if (at >= 0) pins.RemoveAt(at); else pins.Add(key);
+        _host.SaveSettings();
+        BuildSidebar();
+    }
+
+    /// <summary>Menu du bouton d'épinglage : catégories présentes puis tags, cochés s'ils sont épinglés ; recalculé à chaque ouverture.</summary>
+    private MenuFlyout PinMenu()
+    {
+        var m = new MenuFlyout();
+        void Fill()
+        {
+            m.Items.Clear();
+            var pins = Pins();
+            bool Pinned(string k) => pins.Contains(k, StringComparer.CurrentCultureIgnoreCase);
+            ToggleMenuFlyoutItem Toggle(string text, string key, IconElement icon)
+            {
+                var mi = new ToggleMenuFlyoutItem { Text = text, Icon = icon, IsChecked = Pinned(key) };
+                mi.Click += (_, _) => TogglePin(key);
+                return mi;
+            }
+            var cats = Categories.All.Where(c => S.Items.Any(i => i.IsActive && i.Category == c)).ToList();
+            foreach (var c in cats)
+                m.Items.Add(Toggle(Ui.CategoryLabel(c), "cat:" + c, Ui.Icon(Ui.CategoryGlyph(c), 16, new SolidColorBrush(Theme.CategoryColor(c)))));
+            var tags = AllTags();
+            if (cats.Count > 0 && tags.Count > 0) m.Items.Add(new MenuFlyoutSeparator());
+            foreach (var t in tags) m.Items.Add(Toggle(t, "tag:" + t, Ui.Icon("\uE8EC", 16, Theme.Tag)));
+            if (m.Items.Count == 0) m.Items.Add(new MenuFlyoutItem { Text = T("Rien à épingler pour l'instant"), IsEnabled = false });
+        }
+        Fill(); // un menu vide ne s'ouvrirait pas
+        m.Opening += (_, _) => Fill();
+        return m;
     }
 
     /// <summary>Reconstruit la barre latérale (après une modification du compte).</summary>
