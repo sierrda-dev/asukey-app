@@ -4,16 +4,17 @@ import Foundation
 /// « importé » et le nom du dossier d'origine.
 public enum Importers {
     public enum Format: String, CaseIterable, Identifiable {
-        case csv, bitwarden, onePux
+        case csv, bitwarden, onePux, cxf
         public var id: String { rawValue }
         public var label: String {
             switch self {
             case .csv: return "CSV (navigateurs et exports courants)"
             case .bitwarden: return "JSON non chiffré (.json)"
             case .onePux: return "Archive .1pux"
+            case .cxf: return "Format d'échange CXF (.json)"
             }
         }
-        public var fileExtension: String { self == .csv ? "csv" : self == .bitwarden ? "json" : "1pux" }
+        public var fileExtension: String { self == .csv ? "csv" : self == .onePux ? "1pux" : "json" }
     }
 
     private static func new(_ category: String, _ title: String) -> JSON {
@@ -42,6 +43,11 @@ public enum Importers {
         it["custom"] = .array((it["custom"]?.array ?? []) + [.object(["id": .string(Bytes.newId()), "label": .string(label), "value": .string(value), "type": .string(type)])])
     }
 
+    static func isCxf(_ data: Data) -> Bool {
+        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        return o["accounts"] is [Any] && o["items"] == nil
+    }
+
     public static func read(_ format: Format, file: URL) throws -> ImportResult {
         switch format {
         case .csv:
@@ -50,8 +56,11 @@ public enum Importers {
                 throw VaultError("IMPORT", "Fichier CSV illisible")
             }
             return try csv(text)
-        case .bitwarden:
-            return try bitwarden(try Data(contentsOf: file))
+        case .bitwarden, .cxf:
+            // Un fichier .json peut être l'un ou l'autre : le CXF se reconnaît à sa liste « accounts ».
+            let data = try Data(contentsOf: file)
+            if format == .cxf || isCxf(data) { return try Cxf.read(data) }
+            return try bitwarden(data)
         case .onePux:
             let dir = try Zip.extract(file)
             defer { try? FileManager.default.removeItem(at: dir) }

@@ -20,9 +20,45 @@ enum AppGroup {
 
     static var container: URL? { enabled ? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) : nil }
 
-    /// Copie chiffrée du coffre, lue par le remplissage automatique quand le fichier d'origine n'est pas joignable
-    /// (OneDrive pas encore synchronisé…). Elle reste chiffrée exactement comme le fichier d'origine.
-    static var cachedVault: URL? { container?.appendingPathComponent("Library/Caches/coffre.vault") }
+    /// Copie chiffrée du coffre (voir LocalCache), dans le groupe d'apps pour que le remplissage automatique la lise.
+    static var cachedVault: URL? { container?.appendingPathComponent("Library/Application Support/asukey/coffre.vault") }
+}
+
+/// Copie locale du coffre, chiffrée exactement comme le fichier d'origine (mêmes clés : elle ne s'ouvre qu'avec le
+/// mot de passe maître ou Face ID). Elle sert quand le fichier n'est pas joignable (métro, avion, OneDrive ou pCloud
+/// qui n'a pas encore téléchargé le fichier) : le coffre s'ouvre alors en lecture seule. Elle est mise à jour après
+/// chaque ouverture, enregistrement et synchronisation, protégée par le chiffrement de l'iPhone (illisible quand il
+/// est verrouillé) et exclue des sauvegardes.
+enum LocalCache {
+    static var url: URL {
+        if let shared = AppGroup.cachedVault { return shared }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent("asukey/coffre.vault")
+    }
+
+    static var exists: Bool { FileManager.default.fileExists(atPath: url.path) }
+
+    /// Date de la dernière copie (affichée en mode hors ligne).
+    static var date: Date? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date }
+
+    /// Recopie le fichier d'origine (déjà chiffré), hors du fil principal : la lecture peut attendre le réseau.
+    static func update(from source: URL) async {
+        await Task.detached(priority: .utility) {
+            guard let data = try? CoordinatedIO.read(source), !data.isEmpty else { return }
+            store(data)
+        }.value
+    }
+
+    static func store(_ data: Data) {
+        var dest = url
+        try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard (try? data.write(to: dest, options: [.atomic, .completeFileProtection])) != nil else { return }
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? dest.setResourceValues(values)
+    }
+
+    static func remove() { try? FileManager.default.removeItem(at: url) }
 }
 
 /// Emplacement du coffre choisi dans l'app Fichiers (OneDrive, Dropbox, iCloud Drive, Sur mon iPhone) : un signet
@@ -34,8 +70,25 @@ enum VaultLocation {
     static var isSet: Bool { AppGroup.defaults.data(forKey: bookmarkKey) != nil }
     static var name: String { AppGroup.defaults.string(forKey: nameKey) ?? "" }
 
+    /// Garde un signet vers le fichier. Avec pCloud (et d'autres services), le fichier choisi dans Fichiers n'est
+    /// souvent qu'un emplacement réservé tant qu'il n'a pas été téléchargé : le signet échoue alors avec « le fichier
+    /// n'existe pas ». On le crée donc après une lecture coordonnée (qui le télécharge), et on essaie aussi l'adresse
+    /// donnée par le coordinateur et un signet minimal.
     static func remember(_ url: URL) throws {
-        let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        var lastError: Error?
+        func attempt(_ u: URL, _ options: URL.BookmarkCreationOptions) -> Data? {
+            do { return try u.bookmarkData(options: options, includingResourceValuesForKeys: nil, relativeTo: nil) }
+            catch { lastError = error; return nil }
+        }
+        var data = attempt(url, []) ?? attempt(url, [.minimalBookmark])
+        if data == nil {
+            var coordError: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordError) { u in
+                data = attempt(u, []) ?? attempt(u, [.minimalBookmark])
+            }
+            if let coordError { lastError = coordError }
+        }
+        guard let data else { throw lastError ?? CocoaError(.fileNoSuchFile) }
         AppGroup.defaults.set(data, forKey: bookmarkKey)
         AppGroup.defaults.set(url.lastPathComponent, forKey: nameKey)
     }
@@ -43,7 +96,7 @@ enum VaultLocation {
     static func forget() {
         AppGroup.defaults.removeObject(forKey: bookmarkKey)
         AppGroup.defaults.removeObject(forKey: nameKey)
-        if let c = AppGroup.cachedVault { try? FileManager.default.removeItem(at: c) }
+        LocalCache.remove()
     }
 
     /// Adresse du coffre avec l'accès ouvert ; nil si le signet ne mène plus à rien.
@@ -54,6 +107,53 @@ enum VaultLocation {
         _ = url.startAccessingSecurityScopedResource()
         if stale { try? remember(url) }
         return url
+    }
+}
+
+/// Dossier synchronisé autorisé (0.3.0) : sur iPhone, le signet du coffre ne donne accès qu'à ce fichier. Pour
+/// les coffres partagés (fichiers .coffre-partage) et les pièces jointes (dossier « …vault.pj »), il faut l'accès au
+/// dossier qui les contient, choisi une fois dans Fichiers (par exemple pCloud › asukey).
+enum FolderAccess {
+    private static let bookmarkKey = "folderBookmark"
+    private static var current: URL?
+
+    static var isSet: Bool { AppGroup.defaults.data(forKey: bookmarkKey) != nil }
+    static var name: String? { isSet ? AppGroup.defaults.string(forKey: "folderName") : nil }
+
+    static func remember(_ url: URL) throws {
+        _ = url.startAccessingSecurityScopedResource()
+        let data = try url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        AppGroup.defaults.set(data, forKey: bookmarkKey)
+        AppGroup.defaults.set(url.lastPathComponent, forKey: "folderName")
+        current?.stopAccessingSecurityScopedResource()
+        current = url
+    }
+
+    @discardableResult
+    static func resolve() -> URL? {
+        if let current { return current }
+        guard let data = AppGroup.defaults.data(forKey: bookmarkKey) else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return nil }
+        _ = url.startAccessingSecurityScopedResource()
+        current = url
+        if stale { try? remember(url) }
+        return url
+    }
+
+    static func forget() {
+        current?.stopAccessingSecurityScopedResource()
+        current = nil
+        AppGroup.defaults.removeObject(forKey: bookmarkKey)
+        AppGroup.defaults.removeObject(forKey: "folderName")
+    }
+
+    /// Le dossier autorisé contient-il ce fichier ?
+    static func covers(_ file: URL?) -> Bool {
+        guard let file, let folder = resolve() else { return false }
+        let f = file.resolvingSymlinksInPath().standardizedFileURL.path
+        let d = folder.resolvingSymlinksInPath().standardizedFileURL.path
+        return f.hasPrefix(d.hasSuffix("/") ? d : d + "/")
     }
 }
 

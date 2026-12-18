@@ -64,6 +64,8 @@ final class AutoFillModel: ObservableObject {
     @Published var items: [Item] = []
     @Published var error: String?
     @Published var busy = false
+    /// Alerte de site trompeur (Windows 0.4.0) : la page imite un site du coffre sans en être un.
+    @Published var lookalike: LookalikeHit?
     var hosts: [String] = []
     var wantedId: String?
     var complete: (String, String) -> Void = { _, _ in }
@@ -81,13 +83,15 @@ final class AutoFillModel: ObservableObject {
         if canUseBiometry { Task { await unlockWithBiometry() } }
     }
 
-    /// Fichier d'origine si joignable, sinon la copie chiffrée laissée par l'app.
-    private func candidates() -> [URL] { [url, AppGroup.cachedVault].compactMap { $0 } }
+    /// Fichier d'origine si joignable (le plus à jour), sinon la copie chiffrée laissée par l'app (LocalCache).
+    private func candidates() -> [URL] { [url, LocalCache.exists ? LocalCache.url : nil].compactMap { $0 } }
 
     func unlockWithBiometry() async {
         guard let key = await Keychain.dataKey(reason: "Remplir avec asukey") else { return }
         for u in candidates() {
-            if let v = try? Vault.open(url: u, dataKey: key, allowOlder: true) { opened(v); return }
+            // Hors du fil principal : la lecture du fichier d'origine peut attendre OneDrive ou pCloud.
+            let v = await Task.detached(priority: .userInitiated) { try? Vault.open(url: u, dataKey: key, allowOlder: true) }.value
+            if let v { opened(v); return }
         }
         error = "Coffre introuvable : ouvre l'app asukey une fois pour le préparer."
     }
@@ -110,6 +114,11 @@ final class AutoFillModel: ObservableObject {
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         unlocked = true
         error = nil
+        // Sur l'appareil, à partir des adresses du coffre (tous les éléments, pas seulement ceux qui ont un mot de passe).
+        if !items.contains(where: matches) {
+            let saved = v.items.filter { $0.isActive && !$0.host.isEmpty }.map { (host: $0.host, title: $0.title) }
+            lookalike = hosts.lazy.compactMap { Lookalike.check($0, saved: saved) }.first
+        }
         if let id = wantedId, let it = items.first(where: { $0.id == id }) { fill(it) }
     }
 
@@ -127,6 +136,8 @@ final class AutoFillModel: ObservableObject {
 /// Interface de l'extension : déverrouillage en verre, puis identifiants du site en premier.
 struct AutoFillView: View {
     @EnvironmentObject var model: AutoFillModel
+    /// Élément choisi malgré l'alerte de site trompeur : confirmation demandée avant de remplir.
+    @State private var risky: Item?
     @State private var password = ""
     @State private var query = ""
     @FocusState private var focused: Bool
@@ -195,12 +206,28 @@ struct AutoFillView: View {
 
     private var list: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
-        let filtered = q.isEmpty ? model.items : model.items.filter {
-            [$0.title, model.user($0), $0.host].contains { $0.localizedCaseInsensitiveContains(q) }
+        let fq = SearchText.fold(q)
+        let filtered = q.isEmpty ? model.items : model.items.filter { it in
+            [it.title, model.user(it), it.host].contains { SearchText.fold($0).contains(fq) }
         }
         let suggested = filtered.filter { model.matches($0) }
         let others = filtered.filter { !model.matches($0) }
         return List {
+            if let hit = model.lookalike, let page = model.hosts.first {
+                Section {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.red)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Site peut-être trompeur").font(.headline)
+                            Text("\(page) n'est pas \(hit.site). \(hit.message) Ne remplis rien si tu n'es pas sûr de l'adresse.")
+                                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                }
+                .listRowBackground(Color.red.opacity(0.12))
+            }
             if !suggested.isEmpty {
                 Section(model.hosts.first.map { "Pour \($0)" } ?? "Suggestions") {
                     ForEach(suggested) { row($0) }
@@ -212,10 +239,17 @@ struct AutoFillView: View {
         }
         .scrollContentBackground(.hidden)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher")
+        .confirmationDialog("Remplir sur ce site ?", isPresented: Binding(get: { risky != nil }, set: { if !$0 { risky = nil } }),
+                            titleVisibility: .visible, presenting: risky) { item in
+            Button("Remplir quand même", role: .destructive) { model.fill(item) }
+            Button("Annuler", role: .cancel) {}
+        } message: { item in
+            Text("« \(item.title) » est enregistré pour \(item.host), pas pour \(model.hosts.first ?? "ce site"). Un site qui imite un autre sert souvent à voler des mots de passe.")
+        }
     }
 
     private func row(_ item: Item) -> some View {
-        Button { model.fill(item) } label: {
+        Button { if model.lookalike != nil && !model.matches(item) { risky = item } else { model.fill(item) } } label: {
             HStack(spacing: 12) {
                 ItemIcon(item: item, size: 40)
                 VStack(alignment: .leading, spacing: 2) {

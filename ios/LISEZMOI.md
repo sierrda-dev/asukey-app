@@ -1,6 +1,6 @@
-# asukey pour iPhone — 0.0.1 (version de test)
+# asukey pour iPhone — 0.4.1
 
-Le même coffre que sur le PC, ouvert depuis OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26.
+Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
 Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone.
@@ -31,12 +31,14 @@ Le schéma lance l'app en configuration **Release** : sans optimisation, la dér
 
 ## Ouvrir ton coffre du PC
 
-1. Sur le PC, ton fichier `.vault` doit être dans un dossier synchronisé (par exemple `OneDrive\Documents\Coffre`).
-2. Sur l'iPhone, installe l'app **OneDrive** (ou Dropbox) et connecte-toi. Dans l'app **Fichiers**, OneDrive doit apparaître dans « Emplacements » (sinon : Fichiers › ⋯ › Modifier › active OneDrive).
+1. Sur le PC, ton fichier `.vault` doit être dans un dossier synchronisé (pCloud Drive, `OneDrive\Documents\asukey`…).
+2. Sur l'iPhone, installe l'app **pCloud** (ou OneDrive, Dropbox) et connecte-toi. Dans l'app **Fichiers**, pCloud doit apparaître dans « Emplacements » (sinon : Fichiers › ⋯ › Modifier › active pCloud).
 3. Dans asukey : **Ouvrir mon coffre** › choisis le fichier `.vault` › mot de passe maître (et clé secrète la première fois si ton coffre en a une).
 4. asukey propose ensuite Face ID.
 
-Les modifications faites sur l'iPhone sont écrites dans le même fichier : OneDrive les envoie au PC, et inversement (fusion élément par élément, comme entre deux PC).
+Les modifications faites sur l'iPhone sont écrites dans le même fichier : pCloud ou OneDrive les envoie au PC, et inversement (fusion élément par élément, comme entre deux PC). asukey demande la dernière version du fichier au retour dans l'app et quand tu tires la liste vers le bas.
+
+**Hors ligne** : asukey garde sur l'iPhone une copie du coffre, chiffrée exactement comme le fichier (illisible sans ton mot de passe maître ou Face ID, exclue des sauvegardes). Si le fichier est injoignable (avion, métro, fichier pas encore téléchargé par pCloud), le coffre s'ouvre depuis cette copie, **en lecture seule**, avec un bandeau orange ; asukey se reconnecte tout seul au fichier dès qu'il redevient lisible.
 
 ## Version « asukey + remplissage » (compte Apple Developer payant)
 
@@ -48,15 +50,108 @@ Les modifications faites sur l'iPhone sont écrites dans le même fichier : OneD
 
 Le remplissage automatique lit le coffre en lecture seule, après Face ID. Il ne connaît que la liste des sites et des noms d'utilisateur fournie à iOS ; les mots de passe restent dans le coffre chiffré.
 
-## Contenu de 0.0.1
+## Nouveautés de 0.4.1 (au niveau de Windows 0.4.1)
+
+**Interface plus nette**
+- **Nouveau logo** (la serrure) sur l'écran de verrouillage, l'accueil et le remplissage ; icône de l'app mise à jour.
+- **Bleu d'asukey #0570EB** partout (boutons, liens, sélection), comme sous Windows et sur Mac.
+- **Robustesse** en pastille teintée avec une jauge de 4 traits, libellés des champs dans le violet de Windows, en clair et en sombre.
+- **Recherche sans accents** : « eleve » trouve « Élève », dans les éléments, catégories, coffres, tags et dans le remplissage.
+- **Confirmation avant d'abandonner** une saisie en cours (« Abandonner tes modifications ? »).
+
+**Sécurité de connexion en « Parcours »** en haut de la fiche d'un identifiant : mot de passe, 2FA, clé d'accès, trois étapes reliées qui prennent leur couleur une fois configurées (orange, jaune, vert). Quand le site propose la 2FA, l'étape est un « + » bleu : un toucher ouvre l'éditeur, un appui long propose « Ne plus proposer ». La 2FA et les clés d'accès disponibles ne s'affichent plus en alerte dans la fiche.
+
+**Changer le mot de passe sur le site** (menu ⋯ d'un identifiant, alertes de la Sentinelle) : la page exacte du site d'après la liste publique d'Apple, sinon l'adresse standard si le site la gère vraiment, à défaut sa page d'accueil.
+
+**Alias e-mail** (Réglages › Générateur) : SimpleLogin, addy.io ou Fastmail. Un bouton à côté de l'adresse e-mail dans l'éditeur crée une adresse pour ce site chez le service ; le jeton d'API reste dans le trousseau de l'iPhone.
+
+**Alerte de site trompeur** dans le remplissage automatique : quand la page imite un site du coffre (lettres d'un autre alphabet, une lettre de différence, nom glissé dans une autre adresse), asukey l'affiche en rouge et demande confirmation avant de remplir. Tout se calcule sur l'iPhone.
+
+**CXF** (Réglages › Données) : export au format d'échange des gestionnaires (identifiants, clés d'accès, codes 2FA, cartes, Wi-Fi, notes) et import, reconnu tout seul dans un fichier .json.
+
+**Cœur partagé (dossier macos)** : `Lookalike.swift`, `EmailAliases.swift`, `Cxf.swift` (le Mac peut aussi importer un CXF), tests `IPhone041Tests.swift`.
+
+Pas encore sur iPhone : déverrouillage par clé de sécurité FIDO2 (Face ID reste le déverrouillage rapide), export KeePass (KDBX), échange direct avec l'app Mots de passe d'iOS 26.
+
+## Nouveautés de 0.3.0 (équité avec Windows 0.3.0)
+
+La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Windows. Dans Xcode, cible **asukey-iOS** › General › **Version** : 0.3.0 (le fichier du projet n'est pas livré, pour ne pas écraser tes réglages).
+
+**Coffres et partage** (Réglages › Coffres et partage, ou Éléments › Coffres)
+- Créer un coffre, changer son nom, sa couleur et son icône (mêmes 8 couleurs et 12 icônes que Windows), le supprimer, le marquer « sûr pour le voyage ».
+- Coffres partagés : rejoindre un fichier .coffre-partage (avec vérification de l'empreinte du propriétaire), partager un coffre dans un dossier synchronisé, inviter avec un code de partage, changer le rôle ou retirer un membre, quitter ou arrêter le partage. Mon code de partage et mon empreinte sont affichés pour les envoyer.
+- **Dossier du coffre** (Réglages › Synchronisation) : sur iPhone, l'accès au fichier du coffre ne donne pas accès à ses voisins. Choisis une fois le dossier qui le contient (par exemple pCloud › asukey) pour les pièces jointes et les coffres partagés.
+
+**Liste et fiche**
+- **Sélection multiple** (« Sélectionner » en haut d'une liste) : favoris, tag, déplacement, archives, corbeille ; dans la corbeille, restaurer ou supprimer définitivement. La barre d'onglets laisse la place aux actions, comme dans Fichiers.
+- **Pièces jointes chiffrées** (50 Mo) : ouvrir dans l'aperçu d'iOS, ajouter depuis Fichiers ou Photos, supprimer. Même format que Windows (fichiers « .vault.pj »).
+- **Anciens mots de passe** : les 20 derniers, à copier ou afficher.
+- **« Se connecte avec »** (Google, Apple, Microsoft…) pour les identifiants, affiché dans la liste quand il n'y a pas de nom d'utilisateur.
+- **Wi-Fi** : code QR à montrer pour partager le réseau.
+- **Copié sur place** : le libellé devient « ✓ Copié » en vert pendant 1,5 s.
+- Alertes de la Sentinelle en haut de la fiche, avec **Changer le mot de passe** (page standard du site) et **Ignorer**.
+
+**Création assistée** (comme Windows 0.1.9) : en tapant le titre d'un identifiant, asukey propose les services connus (plus de 190, sans accents ni espaces : « credit agri ») ou l'adresse tapée (« exemple.fr ») ; le titre se remplit d'après l'adresse ; un identifiant oublié est signalé à l'enregistrement. Les dates d'expiration se choisissent dans le calendrier.
+
+**Sentinelle complète** : mêmes alertes et même score que Windows : compromis, faibles, réutilisés, **2FA disponible**, **sites non sécurisés (http)**, **échéances** (cartes, pièces d'identité, documents, clés), **anciens** (plus d'un an), **passkeys disponibles**, doublons ; pastille de gravité (Urgent, À faire, Conseil, Rangement) ; balayer un élément pour **ignorer** l'alerte ou ouvrir la page de changement de mot de passe ; liste des alertes ignorées. **Rappels d'échéance** en option (Réglages › Confidentialité), sans nom d'élément sur l'écran verrouillé.
+
+**Données** (Réglages › Données)
+- **Importer** : 1Password (.1pux), Bitwarden (JSON), CSV (Mots de passe d'Apple, Chrome, Firefox, LastPass, Dashlane…).
+- **Exporter en CSV** (feuille de partage, fichier effacé ensuite) et **journal d'activité** (recherche, export CSV).
+- **Sauvegardes** quotidiennes sur l'iPhone (Fichiers › Sur mon iPhone › asukey › Sauvegardes, 30 gardées), sauvegarde immédiate, partage, restauration.
+- **Mode voyage** : archive chiffrée rangée dans le dossier de ton choix, puis réintégrée au retour.
+- **Kit d'urgence** : PDF à imprimer avec la clé de récupération.
+
+**Mode présentation** (menu du compte ou Réglages › Sécurité) : aucun secret ne peut s'afficher, copier fonctionne toujours ; contour ambré. Il s'active **tout seul** pendant un enregistrement de l'écran, une recopie AirPlay ou un partage d'écran.
+
+**Profil** : prénom, nom et photo (menu du compte › Profil, ou en haut des Réglages), synchronisés avec les autres appareils.
+
+**Actions rapides** de l'icône (maintenir le doigt sur asukey) : Rechercher, Générer un mot de passe, Nouvel identifiant. Elles attendent le déverrouillage.
+
+**Cœur partagé (dossier macos)**
+- Archives zip sans l'outil « ditto » sur iPhone (`ZipLite.swift`) : sauvegardes, Mode voyage et import .1pux fonctionnent enfin sur iPhone.
+- `Vault+Mobile.swift` : icône des coffres, profil, alertes ignorées, pièces jointes, catalogue des services, échéances.
+- Sentinelle : nouvelles alertes et score de Windows (aussi sur Mac).
+- Champ « se connecte avec » ajouté aux identifiants (aussi sur Mac).
+- Nouveaux tests : `Tests/CoffreKitTests/MobileTests.swift` (`swift test` dans le dossier macos).
+
+## 0.1.0
+
+**Design revu d'après 1Password et la version Windows**
+- **Logos des sites**, comme sous Windows : téléchargés directement depuis chaque site (jamais par un service tiers), gardés sur l'iPhone ; à défaut, deux lettres sur fond pastel (« Je » pour Jellyfin). Réglages › Apparence.
+- **Accueil** : carte Profil, puis cartes repliables (chevron bleu) : alertes, champs épinglés, favoris, **Récemment créé**, **Fréquemment utilisé**, consultés récemment. Bouton de personnalisation en haut à droite, à côté de « + ».
+- **Éléments** : Tous les éléments, cartes repliables Coffres, Catégories, Tags, puis Favoris, Archives, Supprimés récemment.
+- **Fiche** : profil et coffre en haut (le coffre se change d'un toucher), grand logo, libellés violets, ⋯ rond à côté de chaque champ, robustesse « Fantastique ○ » à côté du mot de passe, passkeys, sites web hors de la carte (nom du site en bleu), « Dernière modification » dépliable.
+- **Sentinelle** : cadran du score à graduations, « Partager mon score », barre de robustesse globale (Fantastique … Très faible, mêmes paliers que Windows), une carte par alerte.
+- **Recherche** : écran d'accueil épuré, résultats par coffres, catégories, tags et éléments.
+- **Réglages** en pages (Général, Apparence, Sécurité, Confidentialité, Remplissage automatique, Synchronisation, À propos), avec icônes pastel.
+- Liquid Glass : barres et boutons ronds en verre, photo du profil sans verre, menus et feuilles natifs d'iOS 26 ; le contenu reste sur les fonds du système.
+
+**Interface organisée comme 1Password pour iPhone**
+- Barre d'onglets en verre : **Accueil**, **Éléments**, **Sentinelle** (pastille du nombre de mots de passe à revoir) et **Recherche** à part, comme les apps d'iOS 26.
+- **Accueil personnalisable** (bouton « Personnaliser l'accueil » en bas) : alertes de la Sentinelle, champs épinglés, favoris, consultés récemment, ajoutés récemment ; afficher, masquer, réordonner.
+- **Champs épinglés** : maintiens le doigt sur un champ d'une fiche › « Épingler à l'accueil » ; un toucher sur l'accueil le copie (code 2FA toujours à jour).
+- **Compte en haut à gauche** (ta photo) : réglages, générateur, synchronisation, verrouillage ; **« + »** en haut à droite ouvre le choix de la catégorie.
+- **Fiche** en liste groupée : un toucher copie un champ ; maintenir le doigt : Copier, Afficher, **Afficher en grand** (caractères numérotés), Épingler à l'accueil, Ouvrir le site. « Modifier » en haut à droite ; menu ⋯ : favoris, **Dupliquer**, **Déplacer…**, historique, archiver, supprimer.
+- Contenu sur les fonds du système ; le verre (Liquid Glass) est réservé aux barres, boutons et commandes, comme le recommande Apple.
+
+- **Hors ligne** : copie chiffrée du coffre sur l'iPhone, ouverture en lecture seule quand le fichier est injoignable, reconnexion automatique.
+- **Synchronisation plus fiable** : asukey demande la dernière version à pCloud ou OneDrive au retour dans l'app et en tirant la liste, sans bloquer l'écran ; état « Synchronisé il y a… » sous le nom du coffre.
+- **Enregistrement sûr** : si le fichier ne peut pas être écrit, la modification est gardée et réécrite automatiquement (toutes les 5 secondes, et au verrouillage).
+- **Sentinelle** : score de sécurité, mots de passe faibles, réutilisés, comptes en double, et vérification facultative des fuites (Have I Been Pwned, k-anonymat).
+- **Historique des versions** de chaque élément (menu ⋯ › Historique des versions…) : remettre une version précédente.
+- **Icônes et couleurs des coffres** choisies sous Windows 0.2.0.
+- Balayer un élément vers la droite copie son mot de passe.
+- Ouverture du coffre par Face ID hors du fil principal : plus de gel pendant que pCloud télécharge le fichier.
+
+## Contenu
 
 - Écran d'accueil, écran de verrouillage (photo du profil ou logo, Face ID, mot de passe maître, clé secrète).
-- Onglets en verre : Coffre (même rubriques que la barre latérale Windows : tous les éléments, favoris, catégories, coffres, tags, archives, supprimés récemment), Favoris, Générateur, Réglages, Recherche.
-- Fiche d'un élément : champs avec copie d'un toucher, mots de passe masqués, robustesse, codes 2FA, notes, tags.
+- Onglets en verre : Accueil, Éléments (mêmes rubriques que la barre latérale Windows : tous les éléments, favoris, catégories, coffres, tags, archives, supprimés récemment), Sentinelle, Recherche.
+- Fiche d'un élément : champs avec copie d'un toucher, mots de passe masqués, robustesse, codes 2FA, notes, tags, historique des versions.
 - Création et modification de tous les types d'éléments, champs personnalisés, générateur de mots de passe (aléatoire, mémorisable, code PIN).
 - Favoris, archives, corbeille (restaurer, supprimer définitivement).
 - Presse-papiers : les secrets copiés s'effacent après le délai choisi et ne passent pas sur les autres appareils Apple.
 - Verrouillage automatique en arrière-plan, contenu masqué dans le sélecteur d'apps.
-- Synchronisation toutes les 5 secondes et en tirant la liste vers le bas.
 
-Pas encore sur iPhone : coffres partagés (leurs éléments n'apparaissent pas encore), passkeys, pièces jointes, Sentinelle, sauvegardes, Mode voyage, réglages du profil.
+Pas encore sur iPhone : coffres partagés (leurs éléments n'apparaissent pas encore), passkeys, pièces jointes, sauvegardes, Mode voyage, réglages du profil. Ces données sont conservées intactes dans le fichier et restent utilisables depuis Windows.

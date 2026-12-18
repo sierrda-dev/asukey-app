@@ -1,229 +1,758 @@
 import CoffreKit
+import CoreImage.CIFilterBuiltins
+import PhotosUI
+import QuickLook
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
-/// Fiche d'un élément : champs dans une carte en verre, copie d'un toucher, mots de passe masqués (œil),
-/// code 2FA qui défile, notes, tags, date de modification (comme la fiche de la version Windows).
+/// Fiche d'un élément, comme 1Password : profil et coffre en haut (le coffre se change d'un toucher), logo et titre,
+/// champs dans une carte — libellé coloré au-dessus de la valeur, un toucher copie, ⋯ ouvre les actions du champ
+/// (copier, afficher, afficher en grand, épingler à l'accueil) —, sites web, notes, tags, dernière modification.
+/// « Modifier » et ⋯ en verre en haut à droite.
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
     let itemId: String
+    @State private var showDates = false
+    @State private var preview: URL?
+    @State private var opening: String?
+    @State private var pickFile = false
+    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var showPhotoPicker = false
+    @State private var wifiQR = false
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Group {
-            if let item = model.item(itemId) {
-                content(item)
-            } else {
-                ContentUnavailableView("Élément introuvable", systemImage: "questionmark.square.dashed",
-                                       description: Text("Il a peut-être été supprimé sur un autre appareil."))
-            }
+        if let item = model.item(itemId) {
+            content(item)
+                .onAppear { model.viewed(item) }
+        } else {
+            ContentUnavailableView("Élément introuvable", systemImage: "questionmark.square.dashed",
+                                   description: Text("Il a peut-être été supprimé sur un autre appareil."))
         }
-        .background(AmbientBackground())
     }
 
     private func content(_ item: Item) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header(item)
-
-                let fields = item.category.fields.filter { !item.field($0.key).isEmpty }
-                if !fields.isEmpty || !item.custom.isEmpty {
-                    VStack(spacing: 0) {
-                        ForEach(Array(fields.enumerated()), id: \.offset) { i, f in
-                            if f.key == "totp" {
-                                TotpRow(raw: item.field("totp"))
-                            } else {
-                                FieldRow(label: f.label, value: item.field(f.key), secret: f.secret, isURL: f.key == "url", strength: f.key == "password")
-                            }
-                            if i < fields.count - 1 || !item.custom.isEmpty { Divider().padding(.leading, 18) }
-                        }
-                        ForEach(Array(item.custom.enumerated()), id: \.offset) { i, c in
-                            if c.type == "totp" { TotpRow(raw: c.value) }
-                            else { FieldRow(label: c.label.lowercased(), value: c.value, secret: c.isSecret, isURL: c.type == "url", strength: false) }
-                            if i < item.custom.count - 1 { Divider().padding(.leading, 18) }
+        let main = item.category.fields.filter { !item.field($0.key).isEmpty && $0.key != "url" }
+        let custom = item.custom.filter { !$0.value.isEmpty }
+        let urls = custom.filter { $0.type == "url" }
+        let otherCustom = custom.filter { $0.type != "url" }
+        let passkeys = item.json["passkeys"]?.array ?? []
+        return List {
+            Section {
+                VStack(alignment: .leading, spacing: 18) {
+                    ownerRow(item)
+                    HStack(spacing: 18) {
+                        ItemIcon(item: item, size: 64)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(item.title).font(.title2.weight(.bold)).textSelection(.enabled).lineLimit(3)
+                            status(item)
                         }
                     }
-                    .glassCard()
                 }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 4, trailing: 6))
+            }
 
-                if !item.notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("notes").font(.caption).foregroundStyle(Theme.accent)
+            // Sécurité de connexion (« Parcours », Windows 0.4.1) : mot de passe, 2FA, clé d'accès.
+            if let sec = SignInSecurity(item) {
+                Section {
+                    SignInPath(item: item, security: sec, canEdit: model.canEdit(item) && item.deletedAt == nil)
+                }
+            }
+
+            if !main.isEmpty || !passkeys.isEmpty {
+                Section {
+                    ForEach(Array(main.enumerated()), id: \.offset) { _, f in
+                        if f.key == "totp" {
+                            TotpRow(item: item, field: "totp", label: "code 2FA", raw: item.field("totp"))
+                        } else {
+                            FieldRow(item: item, field: f.key, label: f.label, value: item.field(f.key), secret: f.secret,
+                                     isURL: false, strength: f.key == "password")
+                        }
+                        if f.key == "username" || (f.key == "email" && item.field("username").isEmpty) {
+                            ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in PasskeyRow(passkey: pk) }
+                        }
+                    }
+                    if item.field("username").isEmpty && item.field("email").isEmpty {
+                        ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in PasskeyRow(passkey: pk) }
+                    }
+                }
+            }
+
+            // Sites web : hors de la carte, comme 1Password.
+            if !item.field("url").isEmpty || !urls.isEmpty {
+                Section {
+                    if !item.field("url").isEmpty {
+                        FieldRow(item: item, field: "url", label: "site web", value: item.field("url"), secret: false, isURL: true, strength: false)
+                    }
+                    ForEach(urls) { c in
+                        FieldRow(item: item, field: c.id, label: c.label.isEmpty ? "site web" : c.label, value: c.value, secret: false, isURL: true, strength: false)
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+
+            if !otherCustom.isEmpty {
+                Section {
+                    ForEach(otherCustom) { c in
+                        if c.type == "totp" {
+                            TotpRow(item: item, field: c.id, label: c.label.isEmpty ? "code 2FA" : c.label, raw: c.value)
+                        } else {
+                            FieldRow(item: item, field: c.id, label: c.label.isEmpty ? "champ" : c.label, value: c.value,
+                                     secret: c.isSecret, isURL: false, strength: false)
+                        }
+                    }
+                }
+            }
+
+            alertsSection(item)
+
+            if item.category == .wifi && !item.field("ssid").isEmpty {
+                Section {
+                    Button { wifiQR = true } label: { Label("Partager le Wi-Fi par code QR", systemImage: "qrcode") }
+                        .disabled(model.hidesSecrets)
+                } footer: {
+                    if model.hidesSecrets { Text("Masqué en mode présentation : le code contient le mot de passe.") }
+                }
+            }
+
+            attachmentsSection(item)
+
+            if !(item.json["history"]?.array ?? []).isEmpty {
+                Section {
+                    NavigationLink {
+                        PasswordHistoryView(itemId: item.id)
+                    } label: {
+                        Label("Anciens mots de passe (\(item.json["history"]?.array?.count ?? 0))", systemImage: "clock.arrow.circlepath")
+                    }
+                }
+            }
+
+            if !item.notes.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("notes").font(.subheadline).foregroundStyle(Theme.label)
                         Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(18)
-                    .glassCard()
+                    .padding(.vertical, 4)
                 }
+            }
 
-                if !item.tags.isEmpty {
+            if !item.tags.isEmpty {
+                Section {
                     ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
+                        HStack(spacing: 8) {
                             ForEach(item.tags, id: \.self) { t in
-                                NavigationLink(value: Route.filter(.tag(t))) {
-                                    Label(t, systemImage: "tag").font(.callout)
-                                }
-                                .buttonStyle(.glass)
+                                NavigationLink(value: Route.filter(.tag(t))) { Label(t, systemImage: "tag.fill").font(.subheadline) }
+                                    .buttonStyle(.glass)
+                                    .tint(Theme.pastel(t))
                             }
                         }
+                        .padding(.vertical, 2)
                     }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 6))
                 }
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Modifié le \(Theme.date(item.updated))")
-                    if let by = item.json["by"]?.string, !by.isEmpty { Text("par \(by)") }
-                    if item.json["passkeys"]?.array?.isEmpty == false || item.json["attachments"]?.array?.isEmpty == false {
-                        Text("Les passkeys et pièces jointes de cet élément sont conservées ; elles s'utilisent depuis la version Windows pour l'instant.")
-                    }
-                }
-                .font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
             }
-            .padding(.horizontal, 18).padding(.vertical, 12)
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if item.deletedAt == nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(item.fav ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: item.fav ? "star.fill" : "star") { model.toggleFavorite(item) }
-                        .tint(item.fav ? .yellow : nil)
+
+            Section {
+                DisclosureGroup(isExpanded: $showDates) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Créé le \(Theme.longDate(item.created))")
+                        if let by = item.json["by"]?.string, !by.isEmpty { Text("Modifié par \(by)") }
+                        if !(item.json["versions"]?.array ?? []).isEmpty {
+                            Button("Historique des versions…") { model.versionsFor = item }
+                                .foregroundStyle(Theme.accent)
+                        }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                } label: {
+                    Text("Dernière modification \(Theme.longDate(item.updated))")
+                        .font(.subheadline).foregroundStyle(.primary).lineLimit(1)
                 }
+                .tint(.secondary)
+                .listRowBackground(Color.clear)
+            }
+        }
+        .listSectionSpacing(16)
+        .navigationBarTitleDisplayMode(.inline)
+        .quickLookPreview($preview)
+        .onChange(of: preview) { old, new in if new == nil { AppModel.eraseTemporary(old) } }
+        .fileImporter(isPresented: $pickFile, allowedContentTypes: [.item]) { result in
+            if case .success(let url) = result { model.addAttachment(item, file: url) }
+        }
+        .photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto, matching: .any(of: [.images, .screenshots]))
+        .onChange(of: pickedPhoto) { _, p in
+            guard let p else { return }
+            Task {
+                if let data = try? await p.loadTransferable(type: Data.self) {
+                    let type = p.supportedContentTypes.first
+                    let ext = type?.preferredFilenameExtension ?? "jpg"
+                    model.addAttachment(item, name: "Photo \(Date().formatted(.iso8601.year().month().day())).\(ext)", data: data,
+                                        mime: type?.preferredMIMEType ?? "image/jpeg")
+                }
+                pickedPhoto = nil
+            }
+        }
+        .sheet(isPresented: $wifiQR) { WifiQRSheet(item: item) }
+        .toolbar {
+            if item.deletedAt == nil && model.canEdit(item) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { model.edit(item) } label: { Label("Modifier", systemImage: "pencil").labelStyle(.titleAndIcon) }
+                        .tint(Theme.accent)
+                }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Plus d'actions", systemImage: "ellipsis") { ItemMenu(item: item) }
             }
-            if item.deletedAt == nil && model.canEdit(item) {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Modifier") { model.edit(item) }.buttonStyle(.glassProminent)
-                }
-            }
         }
     }
 
-    private func header(_ item: Item) -> some View {
-        HStack(spacing: 16) {
-            ItemIcon(item: item, size: 64)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(item.title).font(.title2.weight(.bold)).textSelection(.enabled).lineLimit(3)
-                HStack(spacing: 6) {
-                    Text(item.category.label)
-                    if let ref = model.vaultRef(item.vaultId), (model.vault?.vaults.count ?? 0) > 1 || ref.shared {
-                        Text("·")
-                        Circle().fill(Theme.hex(ref.color)).frame(width: 8, height: 8)
-                        Text(ref.name)
+    /// « Profil | Coffre ⌄ » : le coffre se change d'un toucher (déplacement), comme 1Password.
+    private func ownerRow(_ item: Item) -> some View {
+        HStack(spacing: 10) {
+            Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 24)
+            Text((model.vault?.profileName).flatMap { $0.isEmpty ? nil : $0 } ?? "Moi").lineLimit(1)
+            Divider().frame(height: 22)
+            if let ref = model.vaultRef(item.vaultId) {
+                let dest = model.canEdit(item) && item.deletedAt == nil ? model.destinations(for: item) : []
+                Menu {
+                    Section("Déplacer vers") {
+                        ForEach(dest) { d in
+                            Button(d.name, systemImage: Theme.vaultSymbol(d)) { model.move(item, to: d.id) }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        VaultIcon(ref: ref, size: 24)
+                        Text(ref.name).foregroundStyle(.primary).lineLimit(1)
+                        if !dest.isEmpty { Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary) }
                     }
                 }
-                .font(.subheadline).foregroundStyle(.secondary)
-                if item.deletedAt != nil {
-                    Label("Dans la corbeille", systemImage: "trash").font(.caption.weight(.medium)).foregroundStyle(.red)
-                } else if item.archived {
-                    Label("Archivé", systemImage: "archivebox").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                } else if !model.canEdit(item) {
-                    Label("Lecture seule", systemImage: "lock").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                }
+                .disabled(dest.isEmpty)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.vertical, 6)
+        .font(.body)
+    }
+
+    @ViewBuilder
+    private func status(_ item: Item) -> some View {
+        if item.deletedAt != nil {
+            Label("Dans la corbeille", systemImage: "trash").font(.caption.weight(.medium)).foregroundStyle(.red)
+        } else if item.archived {
+            Label("Archivé", systemImage: "archivebox").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        } else if model.offline {
+            Label("Hors ligne · lecture seule", systemImage: "icloud.slash").font(.caption.weight(.medium)).foregroundStyle(.orange)
+        } else if !model.canEdit(item) {
+            Label("Lecture seule", systemImage: "lock").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        } else if item.fav {
+            Label("Favori", systemImage: "star.fill").font(.caption.weight(.medium)).foregroundStyle(.orange)
+        }
     }
 }
 
-/// Ligne d'un champ : libellé en couleur d'accent, valeur ; toucher copie, œil pour afficher un secret.
+/// Sécurité de connexion d'un identifiant (« Parcours », Windows 0.4.1, comme sur Mac) : le niveau et sa phrase,
+/// puis trois étapes reliées (mot de passe, 2FA, clé d'accès). Une étape configurée prend sa couleur (mot de passe
+/// orange, 2FA jaune, clé d'accès vert) avec une coche ; une étape absente reste un cercle en pointillé gris.
+/// L'étape à ajouter, s'il y en a une, est un cercle en pointillé bleu avec un « + » : un toucher ouvre l'éditeur,
+/// un appui long propose « Ne plus proposer ». Rien à faire au niveau maximal.
+struct SignInPath: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    let security: SignInSecurity
+    let canEdit: Bool
+
+    private struct Step { let label: String; let on: Bool; let color: Color; let state: String }
+
+    var body: some View {
+        let offer = canEdit ? security.offer(ignored: item.ignored) : .nothing
+        let steps = [
+            Step(label: "Mot de passe", on: security.hasPassword, color: Theme.stepPassword,
+                 state: security.hasPassword ? "Mot de passe enregistré" : "Pas de mot de passe"),
+            Step(label: "2FA", on: security.hasTwoFactor, color: Theme.stepTwoFactor,
+                 state: security.hasTwoFactor ? "2FA activée" : offer == .twoFactor ? "2FA possible sur ce site" : "2FA non configurée"),
+            Step(label: "Clé d'accès", on: security.hasPasskey, color: Theme.stepPasskey,
+                 state: security.hasPasskey ? "Clé d'accès enregistrée" : "Pas de clé d'accès"),
+        ]
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(security.title).font(.headline)
+                Text(offer == .twoFactor ? "Ce site propose un code à usage unique : ajoute-le pour renforcer la connexion." : security.line)
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            HStack(alignment: .top, spacing: 0) {
+                stepView(steps[0], action: false)
+                link(steps, 1)
+                stepView(steps[1], action: offer == .twoFactor)
+                link(steps, 2)
+                stepView(steps[2], action: false)
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Sécurité de connexion : \(security.title)")
+    }
+
+    @ViewBuilder
+    private func stepView(_ s: Step, action: Bool) -> some View {
+        let column = VStack(spacing: 6) {
+            ZStack {
+                if s.on {
+                    Circle().fill(s.color.opacity(0.16))
+                    Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(s.color)
+                } else {
+                    Circle().strokeBorder(action ? Theme.accent : Color.secondary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                    if action { Image(systemName: "plus").font(.system(size: 14, weight: .bold)).foregroundStyle(Theme.accent) }
+                }
+            }
+            .frame(width: 34, height: 34)
+            Text(s.label).font(.caption.weight(s.on || action ? .semibold : .regular))
+                .foregroundStyle(s.on ? Color.primary : action ? Theme.accent : Color.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(width: 84)
+
+        if action {
+            Button { model.edit(item) } label: { column.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Activer la 2FA")
+                .accessibilityHint("Active la 2FA dans les réglages du site, puis ajoute son code dans cet élément.")
+                .contextMenu {
+                    Button("Ajouter le code 2FA", systemImage: "plus") { model.edit(item) }
+                    Button("Ne plus proposer", systemImage: "eye.slash") { model.setIgnored(item, kind: "twofa", true) }
+                }
+        } else {
+            column.accessibilityElement(children: .ignore).accessibilityLabel(s.state)
+        }
+    }
+
+    /// Trait entre deux étapes : coloré quand l'étape de droite est configurée, en dégradé si celle de gauche l'est aussi.
+    private func link(_ steps: [Step], _ right: Int) -> some View {
+        let r = steps[right], l = steps[right - 1]
+        let fill: AnyShapeStyle = r.on
+            ? AnyShapeStyle(LinearGradient(colors: [l.on ? l.color : r.color, r.color], startPoint: .leading, endPoint: .trailing))
+            : AnyShapeStyle(Color.secondary.opacity(0.25))
+        return Capsule().fill(fill).frame(height: 2).frame(maxWidth: .infinity).padding(.top, 16).padding(.horizontal, -22)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Bouton ⋯ d'un champ (cercle gris), comme 1Password.
+struct FieldMenuLabel: View {
+    var body: some View {
+        Image(systemName: "ellipsis")
+            .font(.body.weight(.bold))
+            .foregroundStyle(.secondary)
+            .frame(width: 34, height: 34)
+            .background(Circle().fill(Color(.tertiarySystemFill)))
+            .contentShape(Circle())
+    }
+}
+
+/// Ligne d'un champ : libellé coloré au-dessus de la valeur. Un toucher sur la valeur copie ; ⋯ ouvre les actions.
 struct FieldRow: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.openURL) private var openURL
+    let item: Item
+    let field: String
     let label: String
     let value: String
     let secret: Bool
     let isURL: Bool
     let strength: Bool
     @State private var revealed = false
+    /// « Copié » à la place du libellé pendant 1,5 s, comme la fiche Windows 0.3.0.
+    @State private var copied = false
+
+    private var url: URL? { isURL ? URL(string: value.contains("://") ? value : "https://" + value) : nil }
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(label).font(.caption).foregroundStyle(Theme.accent)
-                Group {
-                    if secret && !revealed {
-                        Text(String(repeating: "•", count: min(max(value.count, 8), 16)))
-                    } else if secret && strength {
-                        coloredPassword(value)
-                    } else {
-                        Text(value)
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Group {
+                        if copied { Label("Copié", systemImage: "checkmark").foregroundStyle(.green) }
+                        else { Text(label).foregroundStyle(Theme.label) }
+                    }
+                    .font(.subheadline)
+                    .contentTransition(.opacity)
+                    valueView
+                }
+                Spacer(minLength: 4)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { if isURL, let url { openURL(url) } else { copy() } }
+
+            if strength && !value.isEmpty {
+                StrengthBadge(password: value)
+                Divider().frame(height: 28)
+            }
+            Menu {
+                Button("Copier", systemImage: "doc.on.doc") { copy() }
+                if secret && !model.hidesSecrets {
+                    Button(revealed ? "Masquer" : "Afficher", systemImage: revealed ? "eye.slash" : "eye") { withAnimation(.snappy) { revealed.toggle() } }
+                }
+                if !(secret && model.hidesSecrets) {
+                    Button("Afficher en grand", systemImage: "textformat.size") {
+                        model.largeType = .init(label: "\(Theme.capitalized(label)) · \(item.title)", value: value)
                     }
                 }
-                .font(secret ? .system(.body, design: .monospaced) : .body)
-                .lineLimit(revealed || !secret ? nil : 1)
-                .textSelection(.enabled)
-                if strength && !value.isEmpty { StrengthBar(password: value).padding(.top, 4).frame(maxWidth: 220) }
-            }
-            Spacer(minLength: 4)
-            if secret {
-                Button { withAnimation(.snappy) { revealed.toggle() } } label: {
-                    Image(systemName: revealed ? "eye.slash" : "eye").frame(width: 22, height: 22)
+                if let url { Button("Ouvrir le site", systemImage: "safari") { openURL(url) } }
+                if item.isActive {
+                    Divider()
+                    Button(model.isPinned(item.id, field) ? "Retirer de l'accueil" : "Épingler à l'accueil",
+                           systemImage: model.isPinned(item.id, field) ? "pin.slash" : "pin") { model.togglePin(item.id, field) }
                 }
-                .buttonStyle(.glass).buttonBorderShape(.circle)
-                .accessibilityLabel(revealed ? "Masquer" : "Afficher")
-            }
-            if isURL, let u = URL(string: value.contains("://") ? value : "https://" + value) {
-                Button { openURL(u) } label: { Image(systemName: "safari").frame(width: 22, height: 22) }
-                    .buttonStyle(.glass).buttonBorderShape(.circle)
-                    .accessibilityLabel("Ouvrir le site")
-            }
-            Button { copy() } label: { Image(systemName: "doc.on.doc").frame(width: 22, height: 22) }
-                .buttonStyle(.glass).buttonBorderShape(.circle)
-                .accessibilityLabel("Copier")
+            } label: { FieldMenuLabel() }
+            .accessibilityLabel("Actions pour \(label)")
         }
-        .padding(.horizontal, 18).padding(.vertical, 12)
-        .contentShape(Rectangle())
-        .onTapGesture { copy() }
-        .contextMenu {
-            Button("Copier", systemImage: "doc.on.doc") { copy() }
-            if secret { Button(revealed ? "Masquer" : "Afficher", systemImage: revealed ? "eye.slash" : "eye") { revealed.toggle() } }
+        .padding(.vertical, 4)
+        .accessibilityAction(named: isURL ? "Ouvrir le site" : "Copier") { if isURL, let url { openURL(url) } else { copy() } }
+    }
+
+    @ViewBuilder private var valueView: some View {
+        if secret && (!revealed || model.hidesSecrets) {
+            Text(String(repeating: "•", count: min(max(value.count, 8), 12)))
+                .font(.system(.title3, design: .monospaced).weight(.heavy))
+                .kerning(1)
+                .lineLimit(1)
+        } else if secret {
+            coloredPassword(value).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+        } else if isURL {
+            urlText(value).lineLimit(1).truncationMode(.tail)
+        } else {
+            Text(value).font(.body).textSelection(.enabled)
         }
     }
 
-    private func copy() { model.copy(value, secret: secret, what: "\(Theme.capitalized(label)) copié") }
+    /// Adresse avec le nom du site en bleu, le reste en gris, comme 1Password.
+    private func urlText(_ s: String) -> Text {
+        let full = s.contains("://") ? s : "https://" + s
+        guard let comps = URLComponents(string: full), let host = comps.host, let r = full.range(of: host) else { return Text(s) }
+        let before = String(full[..<r.lowerBound]), after = String(full[r.upperBound...])
+        return Text(before).foregroundStyle(.secondary) + Text(host).foregroundStyle(Theme.accent) + Text(after).foregroundStyle(.secondary)
+    }
+
+    private func copy() {
+        model.copy(value, secret: secret, what: "\(Theme.capitalized(label)) copié")
+        withAnimation(.snappy) { copied = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { withAnimation(.snappy) { copied = false } }
+    }
+}
+
+/// Passkey enregistrée pour cet identifiant (utilisée par le remplissage, version payante).
+struct PasskeyRow: View {
+    let passkey: JSON
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("passkey").font(.subheadline).foregroundStyle(Theme.label)
+                let created = passkey["created"]?.int64 ?? 0
+                Text(created > 0 ? "créée le \(Date(timeIntervalSince1970: Double(created) / 1000).formatted(date: .abbreviated, time: .omitted))" : (passkey["rpId"]?.string ?? ""))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "person.badge.key.fill").font(.title3).foregroundStyle(Theme.label)
+        }
+        .padding(.vertical, 4)
+        .listRowBackground(LinearGradient(colors: [Color(.secondarySystemGroupedBackground), Theme.purple.opacity(0.14)], startPoint: .leading, endPoint: .trailing))
+        .accessibilityElement(children: .combine)
+    }
 }
 
 /// Code 2FA qui se renouvelle, avec le temps restant (anneau).
 struct TotpRow: View {
     @EnvironmentObject var model: AppModel
+    let item: Item
+    let field: String
+    let label: String
     let raw: String
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let r = try? Totp.code(raw, at: ctx.date)
             let period = (try? Totp.parse(raw).period) ?? 30
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("code 2FA").font(.caption).foregroundStyle(Theme.accent)
+            HStack(spacing: 10) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(label).font(.subheadline).foregroundStyle(Theme.label)
+                        if let r {
+                            Text(model.hidesSecrets ? "••• •••" : Theme.spaced(r.code)).font(.system(.title3, design: .monospaced).weight(.semibold))
+                                .contentTransition(.numericText())
+                        } else {
+                            Text("Clé 2FA illisible").foregroundStyle(.red)
+                        }
+                    }
+                    Spacer()
                     if let r {
-                        Text(Theme.spaced(r.code)).font(.system(.title2, design: .monospaced).weight(.semibold))
-                            .contentTransition(.numericText())
-                    } else {
-                        Text("Clé 2FA illisible").foregroundStyle(.red)
+                        ZStack {
+                            Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 3)
+                            Circle().trim(from: 0, to: CGFloat(r.secondsLeft) / CGFloat(period))
+                                .stroke(r.secondsLeft <= 5 ? Color.red : Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                                .animation(.linear(duration: 1), value: r.secondsLeft)
+                            Text("\(r.secondsLeft)").font(.caption2.monospacedDigit())
+                        }
+                        .frame(width: 30, height: 30)
+                        .accessibilityLabel("\(r.secondsLeft) secondes restantes")
                     }
                 }
-                Spacer()
-                if let r {
-                    ZStack {
-                        Circle().stroke(Color.secondary.opacity(0.2), lineWidth: 3)
-                        Circle().trim(from: 0, to: CGFloat(r.secondsLeft) / CGFloat(period))
-                            .stroke(r.secondsLeft <= 5 ? Color.red : Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
-                            .animation(.linear(duration: 1), value: r.secondsLeft)
-                        Text("\(r.secondsLeft)").font(.caption2.monospacedDigit())
+                .contentShape(Rectangle())
+                .onTapGesture { if let r { model.copy(r.code, secret: true, what: "Code copié") } }
+                Menu {
+                    if let r {
+                        Button("Copier", systemImage: "doc.on.doc") { model.copy(r.code, secret: true, what: "Code copié") }
+                        if !model.hidesSecrets {
+                            Button("Afficher en grand", systemImage: "textformat.size") {
+                                model.largeType = .init(label: "Code 2FA · \(item.title)", value: r.code)
+                            }
+                        }
                     }
-                    .frame(width: 30, height: 30)
-                    Button { model.copy(r.code, secret: true, what: "Code copié") } label: { Image(systemName: "doc.on.doc").frame(width: 22, height: 22) }
-                        .buttonStyle(.glass).buttonBorderShape(.circle)
-                        .accessibilityLabel("Copier le code")
+                    if item.isActive {
+                        Button(model.isPinned(item.id, field) ? "Retirer de l'accueil" : "Épingler à l'accueil",
+                               systemImage: model.isPinned(item.id, field) ? "pin.slash" : "pin") { model.togglePin(item.id, field) }
+                    }
+                } label: { FieldMenuLabel() }
+                .accessibilityLabel("Actions pour \(label)")
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+/// Valeur en grand, caractère par caractère numéroté (chiffres en bleu, symboles en rouge), comme « Afficher en
+/// grand » sous Windows : pour recopier un mot de passe sur un autre appareil.
+struct LargeTypeView: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let value: AppModel.LargeTypeValue
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                let chars = model.hidesSecrets ? [] : Array(value.value)
+                if model.hidesSecrets {
+                    ContentUnavailableView("Masqué en mode présentation", systemImage: "eye.slash")
+                        .padding(.top, 80)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 52), spacing: 8)], spacing: 10) {
+                    ForEach(Array(chars.enumerated()), id: \.offset) { i, ch in
+                        VStack(spacing: 4) {
+                            Text(String(ch))
+                                .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(color(ch))
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                            Text("\(i + 1)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 6)
+                        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 12))
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(18)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle(value.label)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { dismiss() } } }
+        }
+        .onDisappear { model.largeType = nil }
+    }
+
+    private func color(_ ch: Character) -> Color {
+        if ch.isASCII && ch.isNumber { return Theme.accent }
+        if !ch.isLetter && !ch.isNumber { return .red }
+        return .primary
+    }
+}
+
+
+// MARK: 0.3.0 : alertes, pièces jointes, anciens mots de passe, Wi-Fi
+
+extension ItemDetailView {
+    /// Alertes de la Sentinelle pour cet élément, avec « Changer le mot de passe » (page standard du site), comme
+    /// Mots de passe d'Apple et 1Password.
+    @ViewBuilder
+    func alertsSection(_ item: Item) -> some View {
+        let r = model.sentinel
+        // La 2FA et la clé d'accès disponibles sont dans le Parcours de connexion : pas de deuxième encadré ici.
+        let kinds = SentinelView.Kind.allCases.filter { k in k != .twofa && k != .passkey && k.items(r).contains { $0.id == item.id } }
+        if !kinds.isEmpty && item.deletedAt == nil {
+            Section {
+                ForEach(kinds, id: \.self) { k in
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: k.symbol).foregroundStyle(k.color).font(.title3).frame(width: 28)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(k.title).font(.subheadline.weight(.semibold))
+                            if k == .expiring, let d = Sentinel.expiry(of: item) {
+                                Text(d < Date() ? "Expiré depuis le \(d.formatted(date: .long, time: .omitted))" : "Expire le \(d.formatted(date: .long, time: .omitted))")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            HStack(spacing: 16) {
+                                if k.needsNewPassword && model.canChangePassword(item) {
+                                    Button("Changer le mot de passe") { model.openChangePassword(item) }
+                                }
+                                if model.canEdit(item) {
+                                    Button("Ignorer") { model.setIgnored(item, kind: k.ignoreKey, true) }.foregroundStyle(.secondary)
+                                }
+                            }
+                            .font(.caption.weight(.semibold))
+                            .buttonStyle(.borderless)
+                            .padding(.top, 2)
+                        }
+                    }
+                    .padding(.vertical, 2)
                 }
             }
-            .padding(.horizontal, 18).padding(.vertical, 12)
-            .contentShape(Rectangle())
-            .onTapGesture { if let r { model.copy(r.code, secret: true, what: "Code copié") } }
+            .listRowBackground(Color.orange.opacity(0.08))
         }
+    }
+
+    @ViewBuilder
+    func attachmentsSection(_ item: Item) -> some View {
+        let list = item.attachments
+        let editable = item.deletedAt == nil && model.canEdit(item)
+        if !list.isEmpty || editable {
+            Section {
+                ForEach(list) { a in
+                    Button {
+                        guard opening == nil else { return }
+                        opening = a.id
+                        Task { preview = await model.openAttachment(item, a); opening = nil }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: AttachmentIcon.symbol(a.mime, a.name)).font(.title3).foregroundStyle(Theme.accent).frame(width: 30)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
+                                Text(ByteCountFormatter.string(fromByteCount: a.size, countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if opening == a.id { ProgressView() }
+                        }
+                    }
+                    .swipeActions {
+                        if editable {
+                            Button("Supprimer", systemImage: "trash", role: .destructive) { model.removeAttachment(item, a) }
+                        }
+                    }
+                }
+                if editable {
+                    Menu {
+                        Button("Depuis Fichiers…", systemImage: "folder") { pickFile = true }
+                        Button("Depuis Photos…", systemImage: "photo") { showPhotoPicker = true }
+                    } label: {
+                        Label("Ajouter une pièce jointe", systemImage: "paperclip")
+                    }
+                }
+            } header: {
+                if !list.isEmpty { Text("Pièces jointes") }
+            } footer: {
+                if editable && list.isEmpty { Text("Fichiers chiffrés dans le coffre, 50 Mo au plus : copie de passeport, contrat, facture…") }
+            }
+        }
+    }
+}
+
+enum AttachmentIcon {
+    static func symbol(_ mime: String, _ name: String) -> String {
+        let ext = (name as NSString).pathExtension.lowercased()
+        if mime.hasPrefix("image/") { return "photo" }
+        if mime == "application/pdf" || ext == "pdf" { return "doc.richtext" }
+        if mime.hasPrefix("text/") { return "doc.text" }
+        if ["zip", "7z", "rar"].contains(ext) { return "doc.zipper" }
+        return "doc"
+    }
+}
+
+/// Anciens mots de passe (20 au plus), du plus récent au plus ancien : un toucher copie.
+struct PasswordHistoryView: View {
+    @EnvironmentObject var model: AppModel
+    let itemId: String
+    @State private var revealed = Set<Int>()
+
+    var body: some View {
+        let entries = Array((model.item(itemId)?.json["history"]?.array ?? []).enumerated()).reversed()
+        List {
+            Section {
+                ForEach(Array(entries), id: \.offset) { i, e in
+                    let value = e["v"]?.string ?? ""
+                    let when = e["t"]?.int64 ?? 0
+                    Button { model.copy(value, secret: true, what: "Ancien mot de passe copié") } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Group {
+                                if revealed.contains(i) && !model.hidesSecrets { coloredPassword(value) } else { Text(String(repeating: "•", count: 12)) }
+                            }
+                            .font(.system(.body, design: .monospaced))
+                            .foregroundStyle(.primary)
+                            Text("Remplacé le \(Theme.date(when))").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .swipeActions {
+                        if !model.hidesSecrets {
+                            Button(revealed.contains(i) ? "Masquer" : "Afficher", systemImage: revealed.contains(i) ? "eye.slash" : "eye") {
+                                if revealed.contains(i) { revealed.remove(i) } else { revealed.insert(i) }
+                            }
+                            .tint(.gray)
+                        }
+                    }
+                }
+            } footer: {
+                Text("Un toucher copie. Balaie vers la gauche pour afficher. asukey garde les 20 derniers mots de passe de chaque élément.")
+            }
+        }
+        .navigationTitle("Anciens mots de passe")
+    }
+}
+
+/// Code QR du réseau Wi-Fi (format WIFI: reconnu par l'appareil photo d'iOS et d'Android), comme Mots de passe d'Apple.
+struct WifiQRSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let item: Item
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                if let img = qr {
+                    Image(uiImage: img).interpolation(.none).resizable().scaledToFit()
+                        .frame(maxWidth: 280)
+                        .padding(20)
+                        .background(.white, in: .rect(cornerRadius: 24))
+                        .accessibilityLabel("Code QR du réseau \(item.field("ssid"))")
+                }
+                Text(item.field("ssid")).font(.title2.weight(.bold))
+                Text("Vise ce code avec l'appareil photo d'un téléphone pour rejoindre le réseau.")
+                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Wi-Fi")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { dismiss() } } }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var qr: UIImage? {
+        func esc(_ s: String) -> String {
+            var out = ""
+            for ch in s { if "\\;,:\"".contains(ch) { out.append("\\") }; out.append(ch) }
+            return out
+        }
+        let sec = item.field("security").uppercased()
+        let type = item.field("password").isEmpty ? "nopass" : sec.contains("WEP") ? "WEP" : "WPA"
+        let text = "WIFI:T:\(type);S:\(esc(item.field("ssid")));P:\(esc(item.field("password")));;"
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(text.utf8)
+        f.correctionLevel = "M"
+        guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 10, y: 10)),
+              let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
+        return UIImage(cgImage: cg)
     }
 }

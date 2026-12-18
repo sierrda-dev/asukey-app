@@ -86,6 +86,24 @@ jobs:
         working-directory: macos
         run: swift build -c release
 
+  ios-app:
+    name: Application iPhone (Xcode, simulateur iOS)
+    runs-on: macos-26
+    needs: core
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version de Xcode
+        run: xcodebuild -version
+      # Sans signature : la CI vérifie que l'app et l'extension de remplissage se compilent (Swift + SwiftUI iOS 26).
+      - name: asukey (app seule)
+        run: |
+          xcodebuild -project ios/asukey.xcodeproj -scheme asukey -configuration Release \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: asukey + remplissage (app et extension AutoFill)
+        run: |
+          xcodebuild -project ios/asukey.xcodeproj -scheme 'asukey + remplissage' -configuration Release \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet build
+
   windows-app:
     name: Application Windows 11 (WinUI 3, MSIX non signé)
     runs-on: windows-latest

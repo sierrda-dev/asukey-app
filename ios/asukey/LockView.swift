@@ -66,7 +66,7 @@ struct LockView: View {
             Circle()
                 .trim(from: 0, to: 0.75)
                 .stroke(AngularGradient(colors: [failed ? .red : Theme.blue, Theme.purple, .clear], center: .center), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                .frame(width: 132, height: 132)
+                .frame(width: 148, height: 148)
                 .rotationEffect(.degrees(busy ? 360 : 0))
                 .animation(busy ? .linear(duration: 1.1).repeatForever(autoreverses: false) : .easeOut(duration: 0.3), value: busy)
                 .opacity(busy || failed ? 1 : 0)
@@ -75,7 +75,7 @@ struct LockView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(112), style: .continuous))
                     .accessibilityLabel("Photo du profil")
             } else {
-                LogoMark(size: 116)
+                LogoMark(size: 108)
             }
         }
     }
@@ -159,7 +159,7 @@ struct LockView: View {
     }
 }
 
-/// Premier lancement : ouvrir le coffre du PC (synchronisé par OneDrive, Dropbox ou iCloud Drive) ou en créer un.
+/// Premier lancement : ouvrir le coffre du PC (synchronisé par pCloud, OneDrive, Dropbox ou iCloud Drive) ou en créer un.
 struct WelcomeView: View {
     @EnvironmentObject var model: AppModel
     @State private var importing = false
@@ -176,8 +176,8 @@ struct WelcomeView: View {
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 8)
                 Spacer()
                 VStack(alignment: .leading, spacing: 12) {
-                    step("1", "Sur ton PC, ton coffre (fichier .vault) doit être dans un dossier synchronisé : OneDrive, Dropbox ou iCloud Drive.")
-                    step("2", "Sur cet iPhone, installe l'app du service (OneDrive…) et connecte-toi.")
+                    step("1", "Sur ton PC, ton coffre (fichier .vault) doit être dans un dossier synchronisé : pCloud, OneDrive, Dropbox ou iCloud Drive.")
+                    step("2", "Sur cet iPhone, installe l'app du service (pCloud, OneDrive…) et connecte-toi.")
                     step("3", "Touche « Ouvrir mon coffre » et choisis le fichier .vault dans Fichiers.")
                 }
                 .padding(20)
@@ -185,9 +185,17 @@ struct WelcomeView: View {
                 GlassEffectContainer(spacing: 12) {
                     VStack(spacing: 12) {
                         Button { importing = true } label: {
-                            Label("Ouvrir mon coffre", systemImage: "folder").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                            Group {
+                                if model.importing {
+                                    HStack(spacing: 8) { ProgressView(); Text("Téléchargement du coffre…") }
+                                } else {
+                                    Label("Ouvrir mon coffre", systemImage: "folder")
+                                }
+                            }
+                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
                         .buttonStyle(.glassProminent).controlSize(.large)
+                        .disabled(model.importing)
                         Button { creating = true } label: {
                             Text("Créer un nouveau coffre").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
@@ -200,7 +208,7 @@ struct WelcomeView: View {
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "vault") ?? .data, .data], allowsMultipleSelection: false) { result in
             switch result {
-            case .success(let urls): if let u = urls.first { model.choose(existing: u) }
+            case .success(let urls): if let u = urls.first { Task { await model.choose(existing: u) } }
             case .failure(let e): model.error = e.readable
             }
         }
@@ -236,7 +244,7 @@ struct CreateVaultView: View {
                     SecureField("Confirme le mot de passe maître", text: $confirm).textContentType(.newPassword)
                     if !password.isEmpty { StrengthBar(password: password).padding(.vertical, 4) }
                 } footer: {
-                    Text("Ce mot de passe ne peut pas être récupéré : note-le en lieu sûr. Le coffre est créé dans Fichiers › Sur mon iPhone › asukey ; tu pourras le déplacer vers OneDrive pour le retrouver sur ton PC.")
+                    Text("Ce mot de passe ne peut pas être récupéré : note-le en lieu sûr. Le coffre est créé dans Fichiers › Sur mon iPhone › asukey ; tu pourras le déplacer vers pCloud ou OneDrive pour le retrouver sur ton PC.")
                 }
             }
             .navigationTitle("Nouveau coffre")
