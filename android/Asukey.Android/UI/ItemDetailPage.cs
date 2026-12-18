@@ -615,14 +615,16 @@ sealed class ItemDetailPage
     {
         var m = toolbar.Menu!;
         m.Clear();
+        toolbar.MenuItemClick -= OnMenu;
+        toolbar.MenuItemClick += OnMenu;
+        // Lecture seule aussi (coffre partagé) : on peut toujours recopier un mot de passe à la main.
+        if (it.DeletedAt == null && LargeType.Fields(it).Count > 0) m.Add(0, 7, 1, T("Afficher en grand"));
         if (!canEdit || it.DeletedAt != null) return;
         m.Add(0, 1, 0, it.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"))!.SetIcon(it.Fav ? Resource.Drawable.ms_star_fill : Resource.Drawable.ms_star)!.SetShowAsAction(ShowAsAction.Always);
         m.Add(0, 3, 2, T("Dupliquer"));
         m.Add(0, 4, 3, T("Déplacer vers un autre coffre"));
         m.Add(0, 5, 4, it.Archived == true ? T("Désarchiver") : T("Archiver"));
         m.Add(0, 6, 5, T("Mettre à la corbeille"));
-        toolbar.MenuItemClick -= OnMenu;
-        toolbar.MenuItemClick += OnMenu;
     }
 
     async void OnMenu(object? sender, AndroidX.AppCompat.Widget.Toolbar.MenuItemClickEventArgs e)
@@ -646,6 +648,7 @@ sealed class ItemDetailPage
                 }
                 break;
             case 5: S.Archive(it.Id, it.Archived != true); break;
+            case 7: await LargeType.OfferAsync(a, it); break;
             case 6:
                 S.Trash(it.Id);
                 onClose();

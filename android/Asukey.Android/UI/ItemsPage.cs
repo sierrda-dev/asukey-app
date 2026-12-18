@@ -41,7 +41,7 @@ sealed class ItemsPage
     readonly TextView avatar;
     readonly ChipGroup chips;
     static bool hintShownThisRun; // une astuce par lancement au plus
-    readonly Chip scopeChip;
+    readonly Chip scopeChip, sortChip;
     readonly RecyclerView list;
     readonly Adapter adapter;
     readonly LinearLayout empty;
@@ -135,8 +135,14 @@ sealed class ItemsPage
             if (scope == "all") _ = PickScopeAsync();
             else SetScope("all", T("Tous les éléments"));
         }));
+        // Tri (0.4.2), comme le bouton « Trier » de Windows : titre, date de modification ou de création.
+        sortChip = new Chip(c, null, Resource.Attribute.chipStyle);
+        sortChip.SetChipIconResource(Resource.Drawable.ms_swap_vert);
+        sortChip.ChipIconVisible = true;
+        sortChip.Click += (_, _) => _ = PickSortAsync();
         chips = new ChipGroup(c) { SingleLine = true };
         chips.AddView(scopeChip);
+        chips.AddView(sortChip);
         var chipScroll = new HorizontalScrollView(c) { HorizontalScrollBarEnabled = false };
         chipScroll.AddView(Ui.Pad(chips, 16, 0, 16, 0));
 
@@ -416,6 +422,23 @@ sealed class ItemsPage
     /// Feuille « Afficher » (0.4.2), mêmes groupes que la barre latérale de Windows : rubriques, mes coffres,
     /// partagés, épinglés, tags, puis archives et corbeille. Appui long sur un tag : l'épingler ou le retirer.
     /// </summary>
+    static string SortLabel(string sort) => sort switch
+    {
+        "title" => T("Titre"),
+        "created" => T("Date de création"),
+        _ => T("Date de modification"),
+    };
+
+    async Task PickSortAsync()
+    {
+        string[] keys = ["title", "updated", "created"];
+        var i = await Ui.ChoiceAsync(a, T("Trier"), keys.Select(SortLabel).ToList(), Array.IndexOf(keys, App.Prefs.Sort));
+        if (i < 0 || keys[i] == App.Prefs.Sort) return;
+        App.Prefs.Sort = keys[i];
+        App.SavePrefs();
+        Refresh();
+    }
+
     async Task PickScopeAsync()
     {
         if (App.Session is not { } s) return;
@@ -526,7 +549,10 @@ sealed class ItemsPage
         // Puces de catégories présentes dans la rubrique (icônes teintées).
         var cats = Categories.All.Where(cat => scoped.Any(i => i.Category == cat)).ToList();
         if (category != null && !cats.Contains(category)) category = null;
-        while (chips.ChildCount > 1) chips.RemoveViewAt(1);
+        while (chips.ChildCount > 2) chips.RemoveViewAt(2);
+        sortChip.Text = SortLabel(App.Prefs.Sort);
+        sortChip.ContentDescription = T("Trier") + " : " + sortChip.Text;
+        sortChip.Visibility = scope == "trash" ? ViewStates.Gone : ViewStates.Visible;
         // Accueil du coffre : la grille des catégories suffit, pas de puces en double au-dessus.
         var home = scope == "all" && category == null && query.Length == 0;
         foreach (var cat in home ? [] : cats)
@@ -572,14 +598,29 @@ sealed class ItemsPage
             }
         }
 
+        var sort = App.Prefs.Sort;
+        IEnumerable<VaultItem> Sorted(IEnumerable<VaultItem> items) => sort switch
+        {
+            "title" => items.OrderBy(i => i.Title, cmp),
+            "created" => items.OrderByDescending(i => i.Created),
+            _ => items.OrderByDescending(i => i.Updated),
+        };
+        // Tri par date : un groupe par mois (« décembre 2026 »), comme sur Windows.
+        void ByMonth(IEnumerable<VaultItem> items)
+        {
+            foreach (var g in Sorted(items).GroupBy(i => DateTimeOffset.FromUnixTimeMilliseconds(sort == "created" && i.Created > 0 ? i.Created : i.Updated).ToLocalTime().ToString("MMMM yyyy", Culture)))
+                Section(Culture.TextInfo.ToTitleCase(g.Key), g, Resource.Drawable.ms_schedule_fill, Ui.Muted(a));
+        }
         if (scope == "trash") Section(T("Corbeille"), shown.OrderByDescending(i => i.DeletedAt), Resource.Drawable.ms_delete_fill, Ui.Muted(a));
-        else if (query.Length > 0) Section(T("{0} résultats", shown.Count), shown.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, cmp), Resource.Drawable.ms_search_fill, Ui.Primary(a));
+        else if (query.Length > 0) Section(T("{0} résultats", shown.Count), Sorted(shown).OrderByDescending(i => i.Fav), Resource.Drawable.ms_search_fill, Ui.Primary(a));
         else if (scope == "all" && category == null)
         {
-            Section(T("Favoris"), shown.Where(i => i.Fav).OrderBy(i => i.Title, cmp), Resource.Drawable.ms_star_fill, Ui.StepTwoFactor(a));
-            Section(T("Tous les éléments"), shown.OrderBy(i => i.Title, cmp), Resource.Drawable.ms_lock_fill, Ui.Primary(a));
+            Section(T("Favoris"), Sorted(shown.Where(i => i.Fav)), Resource.Drawable.ms_star_fill, Ui.StepTwoFactor(a));
+            if (sort == "title") Section(T("Tous les éléments"), Sorted(shown), Resource.Drawable.ms_lock_fill, Ui.Primary(a));
+            else ByMonth(shown);
         }
-        else Section(null, shown.OrderBy(i => i.Title, cmp));
+        else if (sort == "title") Section(null, Sorted(shown));
+        else ByMonth(shown);
         adapter.Set(entries);
         if (!App.Prefs.SwipeHintShown && shown.Any(i => i.Field("password").Length > 0))
         {
