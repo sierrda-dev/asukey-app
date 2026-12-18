@@ -323,9 +323,18 @@ static class Ui
     public static TextView SectionTitle(Context c, string t) => Pad(Label(c, t), 32, 20, 32, 8);
 
     /* ---------- Icônes et boutons ---------- */
+    /// <summary>
+    /// Glyphe Material Symbols vectoriel : taille optique fixe, FitCenter (pas d'étirement),
+    /// anti-aliasing logiciel pour rester net sur densités elevées.
+    /// </summary>
     public static ImageView Icon(Context c, int res, int sizeDp = 24, int? color = null)
     {
-        var iv = new ImageView(c) { LayoutParameters = new LinearLayout.LayoutParams(Dp(c, sizeDp), Dp(c, sizeDp)) };
+        var px = Dp(c, sizeDp);
+        var iv = new ImageView(c) { LayoutParameters = new LinearLayout.LayoutParams(px, px) };
+        iv.SetScaleType(ImageView.ScaleType.FitCenter);
+        iv.SetAdjustViewBounds(true);
+        // Vecteurs Material Symbols : rendu logiciel = contours nets (évite le flou GPU sur petits glyphes).
+        iv.SetLayerType(LayerType.Software, null);
         iv.SetImageResource(res);
         iv.ImageTintList = ColorStateList.ValueOf(C(color ?? Muted(c)));
         // Glyphe décoratif : le libellé adjacent porte le sens (a11y).
@@ -344,7 +353,11 @@ static class Ui
             _ => Resource.Attribute.materialButtonStyle,
         };
         var b = new MaterialButton(c, null, attr) { Text = text };
-        if (icon != 0) b.SetIconResource(icon);
+        if (icon != 0)
+        {
+            b.SetIconResource(icon);
+            b.IconSize = Dp(c, 24);
+        }
         if (click != null) b.Click += (_, _) => click();
         return b;
     }
@@ -377,6 +390,9 @@ static class Ui
         };
         var b = new MaterialButton(c, null, attr) { ContentDescription = description, TooltipText = description };
         b.SetIconResource(icon);
+        // 24 dp : taille Material Symbols standard (évite le sous-échantillonnage flou des icônes trop petites).
+        b.IconSize = Dp(c, 24);
+        b.IconPadding = 0;
         if (click != null) b.Click += (_, _) => click();
         return b;
     }
@@ -452,8 +468,9 @@ static class Ui
     /// Icône dans un disque teinté (réglages / catégories façon Material 3 « lively ») :
     /// fond pastel + glyphe monochrome de la même teinte.
     /// </summary>
-    public static View TintedCircle(Context c, int icon, int tint, int sizeDp = 40, int iconDp = 22)
+    public static View TintedCircle(Context c, int icon, int tint, int sizeDp = 40, int iconDp = 24)
     {
+        // Glyphe 24 dp dans un disque 40 dp : proportion Material Symbols (avant : 22 dp, un peu trop petit / flou).
         var frame = new FrameLayout(c) { LayoutParameters = new LinearLayout.LayoutParams(Dp(c, sizeDp), Dp(c, sizeDp)) };
         frame.Background = Round(c, WithAlpha(tint, Dark(c) ? 0x55 : 0x28), sizeDp / 2f);
         var iv = Icon(c, icon, iconDp, Dark(c) ? Lighten(tint) : tint);
@@ -587,7 +604,7 @@ static class Ui
     public static View SectionHeader(Context c, string title, int icon, int tint)
     {
         var label = Text(c, title, Resource.Attribute.textAppearanceTitleMediumEmphasized);
-        var row = H(c, 12, TintedCircle(c, icon, tint, 32, 18), label);
+        var row = H(c, 12, TintedCircle(c, icon, tint, 32, 20), label);
         return Pad(row, 20, 16, 20, 8);
     }
 

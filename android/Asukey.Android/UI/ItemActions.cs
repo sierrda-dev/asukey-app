@@ -58,7 +58,10 @@ static class ItemActions
         if (secret) App.Session?.LogAccess(action, it, label);
     }
 
-    /// <summary>Sur tablette (MainActivity large), ouvre la fiche dans le volet ; sinon activité plein écran.</summary>
+    /// <summary>
+    /// Ouvre la fiche dans le shell de <see cref="MainActivity"/> (volet tablette ou overlay téléphone,
+    /// barre de navigation visible). Hors MainActivity : activité plein écran (autofill, etc.).
+    /// </summary>
     public static void OpenItem(Context c, string id)
     {
         if (c is MainActivity main && main.OpenItemDetail(id)) return;
