@@ -22,7 +22,16 @@ final class AppModel: ObservableObject {
     @Published private(set) var items: [Item] = []
     @Published var filter: Filter = .all
     @Published var search = ""
-    @Published var selection: String?
+    /// Sélection de la liste (⌘-clic / ⇧-clic pour plusieurs ; actions groupées dès 2).
+    @Published var selections: Set<String> = []
+    /// Dernier élément cliqué seul (compatibilité menus / détail).
+    var selection: String? {
+        get { selections.count == 1 ? selections.first : nil }
+        set {
+            if let newValue { selections = [newValue] }
+            else { selections = [] }
+        }
+    }
     @Published var error: String?
     @Published var toast: String?
     /// Action proposée avec le message (« Annuler »), le temps qu'il reste affiché.
@@ -194,7 +203,7 @@ final class AppModel: ObservableObject {
         guard phase == .unlocked else { return }
         vault = nil
         items = []
-        selection = nil
+        selections = []
         editing = nil
         Strength.clearCache()
         Pwned.clearCache()
@@ -231,8 +240,11 @@ final class AppModel: ObservableObject {
 
     var filtered: [Item] { list(for: filter, query: search) }
 
+    /// Filtres avancés présents dans le champ de recherche (`tag:`, `cat:`, `coffre:`).
+    var searchQuery: SearchQuery { SearchText.parse(search) }
+
     func list(for filter: Filter, query: String = "") -> [Item] {
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let parsed = SearchText.parse(query)
         var list: [Item]
         switch filter {
         case .all, .sentinel: list = items.filter { $0.isActive }
@@ -243,14 +255,45 @@ final class AppModel: ObservableObject {
         case .vault(let id): list = items.filter { $0.isActive && $0.vaultId == id }
         case .tag(let t): list = items.filter { $0.isActive && $0.tags.contains(t) }
         }
+        if let tag = parsed.tag {
+            let folded = SearchText.fold(tag)
+            list = list.filter { $0.tags.contains { SearchText.fold($0) == folded } }
+        }
+        if let cat = parsed.category {
+            list = list.filter { $0.category == cat }
+        }
+        if let vaultName = parsed.vault {
+            let folded = SearchText.fold(vaultName)
+            let ids = Set((vault?.vaults ?? []).filter { SearchText.fold($0.name).contains(folded) || SearchText.fold($0.id) == folded }.map(\.id))
+            list = list.filter { ids.contains($0.vaultId) }
+        }
         // Sans tenir compte des accents ni de la casse, chaque mot cherché devant apparaître (0.4.1).
-        if !q.isEmpty { list = list.filter { SearchText.matches($0, q) } }
+        if !parsed.text.trimmingCharacters(in: .whitespaces).isEmpty {
+            list = list.filter { SearchText.matches($0, parsed.text) }
+        }
         return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
     var tags: [String] { Array(Set(items.filter { $0.isActive }.flatMap { $0.tags })).sorted() }
 
     func count(_ f: Filter) -> Int { list(for: f).count }
+
+    /// Éléments sélectionnés encore visibles (après recherche / filtre).
+    var selectedItems: [Item] {
+        let shown = Set(filtered.map(\.id))
+        return items.filter { selections.contains($0.id) && shown.contains($0.id) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var bulkActive: Bool { selectedItems.count > 1 }
+
+    func clearSelection() { selections = [] }
+
+    func selectAllVisible() {
+        let ids = filtered.map(\.id)
+        guard !ids.isEmpty else { return }
+        selections = Set(ids)
+    }
 
     // MARK: Modifications
 
@@ -264,7 +307,7 @@ final class AppModel: ObservableObject {
 
     func save(_ item: Item) {
         perform { try $0.upsert(item) }
-        selection = item.id
+        selections = [item.id]
         editing = nil
     }
 
@@ -282,14 +325,75 @@ final class AppModel: ObservableObject {
     }
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
-    func trash(_ item: Item) { perform { try $0.moveToTrash(item.id) }; if selection == item.id { selection = nil } }
+    func trash(_ item: Item) { perform { try $0.moveToTrash(item.id) }; selections.remove(item.id) }
     func restore(_ item: Item) { perform { try $0.restore(item.id) } }
     func archive(_ item: Item, _ on: Bool) {
         perform { try $0.setArchived(item.id, on) }
-        if on && selection == item.id && filter != .archive { selection = nil }
+        if on && filter != .archive { selections.remove(item.id) }
         show(on ? "Élément archivé" : "Élément sorti des archives")
     }
-    func purge(_ item: Item) { perform { try $0.purge(item.id) }; if selection == item.id { selection = nil } }
+    func purge(_ item: Item) { perform { try $0.purge(item.id) }; selections.remove(item.id) }
+
+    // MARK: Actions groupées
+
+    private func editable(_ items: [Item]) -> [Item] {
+        items.filter { vault?.canEdit($0.vaultId) ?? false }
+    }
+
+    func bulkFavorite(_ on: Bool) {
+        let list = editable(selectedItems)
+        guard !list.isEmpty else { return }
+        perform { v in for it in list { try v.setFavorite(it.id, on) } }
+        show(on ? "Ajoutés aux favoris" : "Retirés des favoris")
+    }
+
+    func bulkTrash() {
+        let list = editable(selectedItems.filter { $0.deletedAt == nil })
+        guard !list.isEmpty else { return }
+        let ids = list.map(\.id)
+        perform { v in for id in ids { try v.moveToTrash(id) } }
+        selections.subtract(ids)
+        show(ids.count == 1 ? "Élément dans la corbeille" : "\(ids.count) éléments dans la corbeille")
+    }
+
+    func bulkRestore() {
+        let list = editable(selectedItems.filter { $0.deletedAt != nil })
+        guard !list.isEmpty else { return }
+        perform { v in for it in list { try v.restore(it.id) } }
+        show(list.count == 1 ? "Élément restauré" : "\(list.count) éléments restaurés")
+    }
+
+    func bulkPurge() {
+        let list = editable(selectedItems.filter { $0.deletedAt != nil })
+        guard !list.isEmpty else { return }
+        let ids = list.map(\.id)
+        perform { v in for id in ids { try v.purge(id) } }
+        selections.subtract(ids)
+        show(ids.count == 1 ? "Élément supprimé" : "\(ids.count) éléments supprimés")
+    }
+
+    func bulkArchive(_ on: Bool) {
+        let list = editable(selectedItems.filter { $0.deletedAt == nil })
+        guard !list.isEmpty else { return }
+        perform { v in for it in list { try v.setArchived(it.id, on) } }
+        if on && filter != .archive { selections.subtract(list.map(\.id)) }
+        show(on ? "Éléments archivés" : "Éléments sortis des archives")
+    }
+
+    func bulkAddTag(_ tag: String) {
+        let clean = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let list = editable(selectedItems.filter { $0.deletedAt == nil && !$0.tags.contains { SearchText.fold($0) == SearchText.fold(clean) } })
+        guard !list.isEmpty else { return }
+        perform { v in
+            for it in list {
+                var copy = it
+                copy.tags = it.tags + [clean]
+                try v.upsert(copy)
+            }
+        }
+        show("Tag « \(clean) » ajouté")
+    }
 
     private func perform(_ action: (Vault) throws -> Void) {
         guard let v = vault else { return }

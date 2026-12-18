@@ -3,9 +3,11 @@ import CoffreKit
 import SwiftUI
 
 /// Création ou modification d'un élément (feuille). Le mot de passe propose « Créer un nouveau mot de passe ».
+/// Densité Sequoia (Apparence) et aperçu Parcours pendant la saisie 2FA (wave 2).
 struct ItemEditorView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("density") private var density = "comfortable"
     let original: Item
     let isNew: Bool
     @State private var item: Item
@@ -15,6 +17,8 @@ struct ItemEditorView: View {
     @State private var showGenerator = false
     /// Le pied demande « Abandonner ? » au lieu de fermer (0.4.1, comme Windows).
     @State private var confirmDiscard = false
+
+    private var compact: Bool { density == "compact" }
 
     init(original: Item, isNew: Bool) {
         self.original = original
@@ -27,15 +31,39 @@ struct ItemEditorView: View {
         _tagsText = State(initialValue: original.tags.joined(separator: ", "))
     }
 
+    /// Brouillon pour l'aperçu Parcours (mots de passe / 2FA / clé d'accès déjà sur l'élément).
+    private var draftItem: Item {
+        var it = item
+        for (k, v) in fieldValues { it.setField(k, v) }
+        it.custom = custom
+        // Conserve les clés d'accès déjà enregistrées (non éditables ici).
+        if original.json["passkeys"] != nil { it.json["passkeys"] = original.json["passkeys"] }
+        return it
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                ItemIcon(item: item, size: 40)
-                TextField(item.category.label, text: $item.title).textFieldStyle(.plain).font(.title2.weight(.semibold))
+            HStack(spacing: compact ? 10 : 12) {
+                ItemIcon(item: draftItem, size: compact ? 32 : 40)
+                TextField(item.category.label, text: $item.title)
+                    .textFieldStyle(.plain)
+                    .font(compact ? .title3.weight(.semibold) : .title2.weight(.semibold))
             }
-            .padding(20)
+            .padding(compact ? 14 : 20)
             Divider()
             Form {
+                if item.category == .login, let sec = SignInSecurity(draftItem) {
+                    Section {
+                        SignInPath(item: draftItem, security: sec, canEdit: false)
+                            .listRowInsets(EdgeInsets(top: compact ? 6 : 10, leading: 0, bottom: compact ? 6 : 10, trailing: 0))
+                            .accessibilityLabel("Aperçu Parcours : \(sec.title)")
+                    } header: {
+                        Text("Parcours")
+                    } footer: {
+                        Text("Aperçu pendant la saisie : le niveau monte dès qu'un mot de passe ou un code 2FA est renseigné.")
+                            .font(.caption)
+                    }
+                }
                 Section {
                     ForEach(Array(item.category.fields.enumerated()), id: \.offset) { _, f in
                         if f.key == "password" {
@@ -48,6 +76,17 @@ struct ItemEditorView: View {
                                     }
                             }
                             if let pw = fieldValues["password"], !pw.isEmpty { StrengthBadge(password: pw) }
+                        } else if f.key == "totp" {
+                            SecureOrPlainField(label: f.label, text: binding(f.key))
+                            if let raw = fieldValues["totp"], !raw.isEmpty, let code = try? Totp.code(raw) {
+                                HStack(spacing: 8) {
+                                    Text("Aperçu").font(.caption).foregroundStyle(.secondary)
+                                    Text(code.code.count == 6 ? String(code.code.prefix(3)) + " " + String(code.code.suffix(3)) : code.code)
+                                        .font(.system(.body, design: .monospaced).weight(.medium))
+                                    Text("· \(code.secondsLeft) s").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                }
+                                .accessibilityLabel("Aperçu du code 2FA : \(code.code), \(code.secondsLeft) secondes")
+                            }
                         } else if f.secret {
                             SecureOrPlainField(label: f.label, text: binding(f.key))
                         } else if f.key == "address" || f.key == "publicKey" {
@@ -60,7 +99,7 @@ struct ItemEditorView: View {
                 Section("Champs personnalisés") {
                     ForEach($custom) { $c in
                         HStack {
-                            TextField("libellé", text: $c.label).frame(width: 160)
+                            TextField("libellé", text: $c.label).frame(width: compact ? 120 : 160)
                             if c.isSecret { SecureOrPlainField(label: "valeur", text: $c.value) }
                             else { TextField("valeur", text: $c.value) }
                             Button { custom.removeAll { $0.id == c.id } } label: { Image(systemName: "minus.circle.fill") }
@@ -75,7 +114,7 @@ struct ItemEditorView: View {
                     .fixedSize()
                 }
                 Section("Notes") {
-                    TextEditor(text: $item.notes).font(.body).frame(minHeight: 90)
+                    TextEditor(text: $item.notes).font(.body).frame(minHeight: compact ? 64 : 90)
                 }
                 Section {
                     TextField("tags (séparés par des virgules)", text: $tagsText)
@@ -87,6 +126,7 @@ struct ItemEditorView: View {
                 }
             }
             .formStyle(.grouped)
+            .controlSize(compact ? .small : .regular)
             Divider()
             Group {
                 if confirmDiscard {
@@ -110,11 +150,11 @@ struct ItemEditorView: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(compact ? 12 : 16)
             .transition(.opacity)
         }
         .interactiveDismissDisabled(dirty)
-        .frame(width: 560, height: 620)
+        .frame(width: compact ? 520 : 560, height: compact ? 560 : 640)
     }
 
     /// Quelque chose a-t-il été saisi ou changé depuis l'ouverture ?

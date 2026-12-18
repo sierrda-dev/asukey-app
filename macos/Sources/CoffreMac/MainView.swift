@@ -19,15 +19,17 @@ struct MainView: View {
                 ItemList().navigationSplitViewColumnWidth(min: 280, ideal: 330)
             }
         } detail: {
-            if let id = model.selection, let item = model.items.first(where: { $0.id == id }) {
+            if model.bulkActive {
+                BulkDetailView()
+            } else if let id = model.selections.first, let item = model.items.first(where: { $0.id == id }) {
                 ItemDetailView(item: item)
             } else {
                 EmptyDetail()
             }
         }
         // Recherche dans la barre d'outils (Sequoia / NavigationSplitView à 3 colonnes) : plus visible que
-        // dans la seule barre latérale, et ⌘F ouvre le champ.
-        .searchable(text: $model.search, placement: .toolbar, prompt: "Rechercher dans asukey")
+        // dans la seule barre latérale, et ⌘F ouvre le champ. Filtres : tag:… cat:… coffre:…
+        .searchable(text: $model.search, placement: .toolbar, prompt: "Rechercher · tag: · cat: · coffre:")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -40,7 +42,7 @@ struct MainView: View {
             ToolbarItem(placement: .automatic) {
                 Button { ProfileFooter.openSettings(tab: "compte") } label: {
                     Label("Compte", systemImage: "person.crop.circle")
-                }.help("Compte et coffre (⌘,)")
+                }.help("Compte et coffre")
             }
             ToolbarItem(placement: .automatic) {
                 Button { model.lock() } label: { Label("Verrouiller", systemImage: "lock") }.help("Verrouiller (⇧⌘L)")
@@ -51,7 +53,12 @@ struct MainView: View {
         }
         .sheet(item: $model.versionsFor) { item in VersionsView(item: item) }
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
-        .onChange(of: model.search) { q in if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all } }
+        .onChange(of: model.search) { q in
+            if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all }
+            // Sélection hors résultats : on retire les éléments qui ne matchent plus.
+            let keep = Set(model.filtered.map(\.id))
+            model.selections = model.selections.intersection(keep)
+        }
         // Fenêtre étroite (0.4.1, comme Windows) : sous 1000 points, la barre latérale se range d'elle-même pour laisser
         // la place à la liste et à la fiche ; elle revient quand la fenêtre s'élargit. Le bouton de la barre d'outils
         // l'ouvre à tout moment.
@@ -78,7 +85,7 @@ struct Sidebar: View {
     @AppStorage("sidebarColor") private var sidebarColor = ""
 
     var body: some View {
-        List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f; model.selection = nil } })) {
+        List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f; model.clearSelection() } })) {
             Section("Bibliothèque") {
                 row("Tous les éléments", "square.grid.2x2", .all)
                 row("Favoris", "star", .favorites)
@@ -150,33 +157,44 @@ struct ItemList: View {
 
     var body: some View {
         let list = model.filtered
-        List(selection: $model.selection) {
-            ForEach(list) { item in
-                HStack(spacing: density == "compact" ? 9 : 12) {
-                    ItemIcon(item: item, size: density == "compact" ? 24 : 32)
-                    if density == "compact" {
-                        Text(item.title).font(.body.weight(.semibold)).lineLimit(1)
-                        Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                    } else {
-                        VStack(alignment: .leading, spacing: 2) {
+        VStack(spacing: 0) {
+            if model.searchQuery.hasFilters {
+                SearchFilterBar()
+            }
+            List(selection: $model.selections) {
+                ForEach(list) { item in
+                    HStack(spacing: density == "compact" ? 9 : 12) {
+                        ItemIcon(item: item, size: density == "compact" ? 24 : 32)
+                        if density == "compact" {
                             Text(item.title).font(.body.weight(.semibold)).lineLimit(1)
                             Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                        } else {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.title).font(.body.weight(.semibold)).lineLimit(1)
+                                Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                            }
                         }
                     }
+                    .padding(.vertical, density == "compact" ? 0 : 3)
+                    .tag(item.id)
+                    .contextMenu { ItemMenu(item: item) }
                 }
-                .padding(.vertical, density == "compact" ? 0 : 3)
-                .tag(item.id)
-                .contextMenu { ItemMenu(item: item) }
             }
-        }
-        .overlay {
-            if list.isEmpty { EmptyList() }
+            .overlay {
+                if list.isEmpty { EmptyList() }
+            }
         }
         .navigationTitle(title)
         .navigationSubtitle(subtitle(list.count))
+        .onExitCommand {
+            if model.bulkActive { model.clearSelection() }
+        }
     }
 
     private func subtitle(_ n: Int) -> String {
+        if model.bulkActive {
+            return "\(model.selectedItems.count) sélectionnés"
+        }
         if !model.search.trimmingCharacters(in: .whitespaces).isEmpty {
             return n == 1 ? "1 résultat" : "\(n) résultats"
         }
@@ -194,6 +212,155 @@ struct ItemList: View {
         case .vault(let id): return model.vault?.vaults.first { $0.id == id }?.name ?? "asukey"
         case .tag(let t): return t
         }
+    }
+}
+
+/// Puces des filtres avancés présents dans le champ (`tag:`, `cat:`, `coffre:`).
+struct SearchFilterBar: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let q = model.searchQuery
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                if let tag = q.tag {
+                    chip("tag:\(tag)", systemImage: "tag") { removeToken(prefix: "tag:") }
+                }
+                if let cat = q.category {
+                    chip("cat:\(cat.label.lowercased())", systemImage: Theme.symbol(cat)) {
+                        removeToken(prefixes: ["catégorie:", "categorie:", "cat:"])
+                    }
+                }
+                if let vault = q.vault {
+                    chip("coffre:\(vault)", systemImage: "archivebox") { removeToken(prefix: "coffre:") }
+                }
+                Text("⌘-clic pour multi-sélection").font(.caption2).foregroundStyle(.tertiary).padding(.leading, 4)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+        }
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.6))
+    }
+
+    private func chip(_ title: String, systemImage: String, clear: @escaping () -> Void) -> some View {
+        Button(action: clear) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 8).padding(.vertical, 4)
+                .background(Capsule().fill(Theme.asukeyBlue.opacity(0.12)))
+        }
+        .buttonStyle(.plain)
+        .help("Retirer ce filtre")
+        .accessibilityLabel("Filtre \(title), retirer")
+    }
+
+    private func removeToken(prefix: String) { removeToken(prefixes: [prefix]) }
+
+    private func removeToken(prefixes: [String]) {
+        let parts = model.search.split(whereSeparator: { $0.isWhitespace }).filter { token in
+            let t = SearchText.fold(String(token))
+            return !prefixes.contains { t.hasPrefix(SearchText.fold($0)) }
+        }
+        model.search = parts.joined(separator: " ")
+    }
+}
+
+/// Actions groupées quand plusieurs éléments sont sélectionnés (favoris, tag, archives, corbeille).
+struct BulkDetailView: View {
+    @EnvironmentObject var model: AppModel
+    @State private var tagDraft = ""
+    @State private var confirmPurge = false
+
+    var body: some View {
+        let items = model.selectedItems
+        let editable = items.filter { model.vault?.canEdit($0.vaultId) ?? false }
+        let inTrash = items.allSatisfy { $0.deletedAt != nil }
+        let allFav = editable.allSatisfy(\.fav)
+        let allArchived = editable.allSatisfy(\.archived)
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(items.count) éléments sélectionnés").font(.title2.weight(.bold))
+                    Text("⌘-clic : ajouter ou retirer · ⇧-clic : plage · Échap : annuler")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                if editable.count < items.count {
+                    Label("\(items.count - editable.count) élément(s) en lecture seule ne seront pas modifiés.", systemImage: "exclamationmark.triangle")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    if inTrash {
+                        bulkRow("Restaurer", "Les éléments reviennent dans leur coffre.", "arrow.uturn.backward") {
+                            model.bulkRestore()
+                        }
+                        bulkRow("Supprimer définitivement", "Impossible à annuler.", "trash", danger: true) {
+                            confirmPurge = true
+                        }
+                    } else {
+                        bulkRow(allFav ? "Retirer des favoris" : "Ajouter aux favoris",
+                                "Ils apparaîtront dans Favoris.", allFav ? "star.slash" : "star") {
+                            model.bulkFavorite(!allFav)
+                        }
+                        HStack(spacing: 8) {
+                            TextField("Ajouter un tag…", text: $tagDraft)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(maxWidth: 220)
+                            Button("Ajouter") {
+                                model.bulkAddTag(tagDraft)
+                                tagDraft = ""
+                            }
+                            .disabled(tagDraft.trimmingCharacters(in: .whitespaces).isEmpty || editable.isEmpty)
+                        }
+                        .padding(.vertical, 4)
+                        bulkRow(allArchived ? "Sortir des archives" : "Archiver",
+                                "Les éléments archivés restent dans le coffre.", "archivebox") {
+                            model.bulkArchive(!allArchived)
+                        }
+                        bulkRow("Mettre à la corbeille", "Récupérables dans la corbeille.", "trash", danger: true) {
+                            model.bulkTrash()
+                        }
+                    }
+                }
+                Button("Tout désélectionner") { model.clearSelection() }
+                    .buttonStyle(.borderless)
+                    .padding(.top, 8)
+            }
+            .padding(28)
+            .frame(maxWidth: 560, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .confirmationDialog("Supprimer \(editable.count) éléments définitivement ?", isPresented: $confirmPurge) {
+            Button("Supprimer", role: .destructive) { model.bulkPurge() }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible.")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(items.count) éléments sélectionnés")
+    }
+
+    private func bulkRow(_ title: String, _ desc: String, _ symbol: String, danger: Bool = false, action: @escaping () -> Void) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(danger ? Color.red : Theme.asukeyBlue)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill((danger ? Color.red : Theme.asukeyBlue).opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold))
+                Text(desc).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if danger {
+                Button("Supprimer", role: .destructive, action: action)
+                    .disabled(model.selectedItems.filter { model.vault?.canEdit($0.vaultId) ?? false }.isEmpty)
+            } else {
+                Button("Appliquer", action: action)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(model.selectedItems.filter { model.vault?.canEdit($0.vaultId) ?? false }.isEmpty)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
     }
 }
 

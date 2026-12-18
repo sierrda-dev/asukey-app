@@ -200,7 +200,8 @@ struct SignInPath: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Sécurité de connexion : \(security.title)")
+        .accessibilityLabel("Sécurité de connexion : \(security.title). \(security.line). \(steps.map(\.state).joined(separator: ". "))")
+        .accessibilityHint("Appuie pour le détail des étapes")
     }
 
     private func tfaState(_ offer: SignInSecurity.Offer) -> String {
@@ -292,13 +293,33 @@ struct FieldRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { copyNow() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) : \(secret && !revealed ? "masqué" : value)")
+        .accessibilityHint("Appuie pour copier")
+        .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: "Copier") { copyNow() }
+        .modifier(SecretRevealAction(secret: secret, revealed: $revealed))
     }
 
     private func copyNow() {
         model.copy(value, secret: secret, what: "\(label.prefix(1).uppercased() + String(label.dropFirst())) copié")
         withAnimation(.easeOut(duration: 0.15)) { copied = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { withAnimation(.easeOut(duration: 0.2)) { copied = false } }
+    }
+}
+
+/// Action VoiceOver « Afficher / Masquer » pour les champs secrets.
+private struct SecretRevealAction: ViewModifier {
+    let secret: Bool
+    @Binding var revealed: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if secret {
+            content.accessibilityAction(named: revealed ? "Masquer" : "Afficher") { revealed.toggle() }
+        } else {
+            content
+        }
     }
 }
 
@@ -342,7 +363,17 @@ struct TotpRow: View {
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .onTapGesture { copy() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(totpAccessibilityLabel(at: ctx.date))
+            .accessibilityHint("Appuie pour copier le code")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Copier") { copy() }
         }
+    }
+
+    private func totpAccessibilityLabel(at date: Date) -> String {
+        guard let r = try? Totp.code(raw, at: date) else { return "Code 2FA illisible" }
+        return "Code 2FA \(r.code), \(r.secondsLeft) secondes restantes"
     }
 
     /// Copie le code du moment (pas celui de l'affichage précédent).

@@ -10,7 +10,10 @@ struct SentinelView: View {
         let r = report
         let tfa = model.items.filter { $0.isActive && SignInSecurity($0)?.offer(ignored: $0.ignored) == .twoFactor }
         let issues = r.weak.count + r.reused.count + r.duplicates.count + tfa.count + (model.breachCheck ? r.breached.count : 0)
-        List(selection: $model.selection) {
+        List(selection: Binding(
+            get: { model.selections.first },
+            set: { model.selection = $0 }
+        )) {
             Section {
                 HStack(spacing: 16) {
                     ZStack {
