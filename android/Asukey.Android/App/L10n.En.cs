@@ -445,5 +445,6 @@ static partial class L10n
         ["Copier : {0}"] = "Copy: {0}",
         ["Synchronisation…"] = "Syncing…",
         ["Astuce : glisse une ligne vers la droite pour copier le mot de passe, vers la gauche pour l'identifiant."] = "Tip: swipe a row right to copy the password, left to copy the username.",
+        ["Réponse"] = "Answer",
     };
 }
