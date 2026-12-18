@@ -85,6 +85,7 @@ static class ItemActions
             if (Search.Totp(Search.TotpSource(it)) is { } now) Copy(anchor, it, T("Code 2FA"), now.Code, true);
         }, Search.Spaced(otp.Code));
         if (it.Category == "card" && it.Field("number") is { Length: > 0 } num) Add(T("Copier le numéro"), Resource.Drawable.ms_credit_card, () => Copy(anchor, it, T("Numéro"), num.Replace(" ", "", StringComparison.Ordinal), true));
+        if (it.DeletedAt == null && LargeType.Fields(it).Count > 0) Add(T("Afficher en grand"), Resource.Drawable.ms_text_fields, () => _ = LargeType.OfferAsync(a, it));
         if (it.Field("url") is { Length: > 0 } url) Add(T("Ouvrir le site"), Resource.Drawable.ms_open_in_new, () => Flows.OpenUrl(a, url), Watchtower.HostOf(url));
         if (s.CanEdit(it.VaultId) && it.DeletedAt == null)
         {
