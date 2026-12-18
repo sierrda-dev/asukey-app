@@ -1569,5 +1569,11 @@ public static partial class Strings
         ["Rien à épingler pour l'instant"] = "Nothing to pin yet",
         ["Barre latérale"] = "Sidebar",
         ["Pour avoir un tag ou une catégorie à un clic, épingle-le avec le bouton du groupe « Épinglés »."] = "To keep a tag or a category one click away, pin it with the button of the “Pinned” group.",
+        ["Copier l'identifiant"] = "Copy username",
+        ["Clés d'accès possibles"] = "Possible passkeys",
+        ["Mots de passe anciens"] = "Old passwords",
+        ["Doublons"] = "Duplicates",
+        ["Réparer {0} alerte(s)"] = "Fix {0} alert(s)",
+        ["Ajouter un chiffre"] = "Add a digit",
     };
 }

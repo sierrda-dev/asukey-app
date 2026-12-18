@@ -128,7 +128,7 @@ internal static class PasswordGenerator
                 case "memorable":
                     options.Children.Add(Row(T("Mots"), Count(3, 10, words, v => words = v)));
                     options.Children.Add(Row(T("Majuscules"), Switch(capitalize, v => capitalize = v)));
-                    options.Children.Add(Row(T("Ajouter un nombre"), Switch(number, v => number = v), line: false));
+                    options.Children.Add(Row(T("Ajouter un chiffre"), Switch(number, v => number = v), line: false));
                     break;
                 case "pin":
                     options.Children.Add(Row(T("Chiffres"), Count(4, 12, pinLength, v => pinLength = v), line: false));
@@ -142,7 +142,7 @@ internal static class PasswordGenerator
         }
 
         var type = new ComboBox { MinWidth = 190 };
-        foreach (var (k, label) in new[] { ("random", T("Mot de passe aléatoire")), ("memorable", T("Mémorisable")), ("pin", T("Code PIN")) })
+        foreach (var (k, label) in new[] { ("random", T("Aléatoire")), ("memorable", T("Mots")), ("pin", T("Code PIN")) })
             type.Items.Add(new ComboBoxItem { Content = label, Tag = k });
         type.SelectedIndex = mode switch { "memorable" => 1, "pin" => 2, _ => 0 };
         type.SelectionChanged += (_, _) => { mode = (string)((ComboBoxItem)type.SelectedItem).Tag; BuildOptions(); Regenerate(); };
