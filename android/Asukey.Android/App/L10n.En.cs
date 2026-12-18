@@ -5,9 +5,6 @@ static partial class L10n
     /// <summary>Traductions anglaises des textes propres à Android (absents de la table commune).</summary>
     static readonly Dictionary<string, string> AndroidEn = new(StringComparer.Ordinal)
     {
-        // Recherche dans les réglages.
-        ["Rechercher dans les réglages"] = "Search settings",
-        ["Aucun réglage pour « {0} »."] = "No setting matches “{0}”.",
         ["il y a {0} j"] = "{0} d ago",
         ["Galerie"] = "Gallery",
         ["Tes photos et Google Photos"] = "Your photos and Google Photos",
@@ -18,6 +15,9 @@ static partial class L10n
         ["Cette image ne peut pas servir de photo."] = "This image can't be used as a photo.",
         ["Photo, nom, adresse e-mail"] = "Photo, name, email address",
         ["Réglages de l'app"] = "App settings",
+        // Recherche dans les réglages.
+        ["Rechercher dans les réglages"] = "Search settings",
+        ["Aucun réglage pour « {0} »."] = "No setting matches “{0}”.",
         ["Changer la photo du profil"] = "Change profile photo",
         ["Ajouter une photo"] = "Add a photo",
         ["Tes informations"] = "Your details",
