@@ -45,7 +45,7 @@ public sealed partial class ShellView : Grid
     private List<object> _entries = [];
     private List<string> _itemIds = [];                       // éléments affichés, dans l'ordre
     private readonly Dictionary<string, int> _entryIndex = [];   // identifiant → position dans _entries
-    private readonly Dictionary<string, (long Updated, string Text)> _searchText = []; // texte de recherche préparé
+    private readonly ItemSearch _itemSearch = new(Ui.CategoryLabel); // recherche commune à toutes les apps (0.4.2)
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _searchTimer;
     private bool _reportDirty = true, _reportInFlight;
     private int _reportGeneration;
