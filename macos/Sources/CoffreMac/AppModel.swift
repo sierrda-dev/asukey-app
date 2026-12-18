@@ -422,11 +422,18 @@ final class AppModel: ObservableObject {
     }
 
     func show(_ message: String, undo: ToastAction? = nil) {
-        toast = message
-        toastUndo = undo
+        // Assigne sous animation pour que le toast entre / sorte proprement (wave 3).
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+            toast = message
+            toastUndo = undo
+        }
         let m = message
         DispatchQueue.main.asyncAfter(deadline: .now() + (undo == nil ? 2.5 : 5)) { [weak self] in
-            if self?.toast == m { self?.toast = nil; self?.toastUndo = nil }
+            guard let self, self.toast == m else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                self.toast = nil
+                self.toastUndo = nil
+            }
         }
     }
 

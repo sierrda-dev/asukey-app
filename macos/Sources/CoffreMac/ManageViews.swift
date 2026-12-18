@@ -372,8 +372,96 @@ struct AppearanceTab: View {
                 Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Color(red: 0.04, green: 0.42, blue: 0.95))
                 Text("Boutons, sélection et liens.").font(.caption).foregroundStyle(.secondary)
             }
+            // Aperçu live des pastilles (wave 3) : mini-liste qui suit accent / barre latérale / densité.
+            Section("Aperçu") {
+                AppearanceListPreview(accentHex: accent, sidebarHex: sidebarColor, density: density, theme: theme)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                Text("La sélection et la barre latérale se mettent à jour dès que tu changes une pastille.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Mini-liste factice pour prévisualiser accent, couleur de barre latérale et densité (Réglages › Apparence).
+struct AppearanceListPreview: View {
+    let accentHex: String
+    let sidebarHex: String
+    let density: String
+    let theme: String
+
+    private var accent: Color { accentHex.isEmpty ? Theme.asukeyBlue : Theme.hex(accentHex) }
+    private var compact: Bool { density == "compact" }
+    private var iconSize: CGFloat { compact ? 22 : 28 }
+    private var rowPad: CGFloat { compact ? 4 : 7 }
+
+    private var previewScheme: ColorScheme? {
+        switch theme {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+                Label("Tous les éléments", systemImage: "tray.full")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accent)
+                Label("Identifiants", systemImage: "key.fill").font(.caption2).foregroundStyle(.secondary)
+                Label("Notes", systemImage: "note.text").font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 12)
+            .frame(width: 118, alignment: .leading)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(sidebarHex.isEmpty ? Color(nsColor: .controlBackgroundColor) : Theme.hex(sidebarHex))
+            .environment(\.colorScheme, sidebarHex.isEmpty ? (previewScheme ?? .light) : (Theme.isDark(sidebarHex) ? .dark : .light))
+
+            Divider()
+
+            VStack(spacing: 0) {
+                previewRow(title: "Banque en ligne", subtitle: "identifiant · perso", selected: true)
+                Divider().padding(.leading, iconSize + 14)
+                previewRow(title: "Messagerie", subtitle: "identifiant", selected: false)
+                Divider().padding(.leading, iconSize + 14)
+                previewRow(title: "Note personnelle", subtitle: "note", selected: false)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .textBackgroundColor))
+        }
+        .frame(height: compact ? 118 : 138)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+        .tint(accent)
+        .environment(\.colorScheme, previewScheme ?? .light)
+        .animation(.easeOut(duration: 0.18), value: accentHex)
+        .animation(.easeOut(duration: 0.18), value: sidebarHex)
+        .animation(.easeOut(duration: 0.18), value: density)
+        .animation(.easeOut(duration: 0.18), value: theme)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Aperçu de la liste avec la couleur d'accent et la barre latérale choisies")
+    }
+
+    private func previewRow(title: String, subtitle: String, selected: Bool) -> some View {
+        HStack(spacing: compact ? 8 : 10) {
+            RoundedRectangle(cornerRadius: Theme.tileRadius(iconSize), style: .continuous)
+                .fill(accent.gradient)
+                .frame(width: iconSize, height: iconSize)
+                .overlay(
+                    Text(String(title.prefix(1))).font(.system(size: iconSize * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                )
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(compact ? .caption.weight(.semibold) : .callout.weight(.semibold)).lineLimit(1)
+                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, rowPad)
+        .background(selected ? accent.opacity(0.16) : Color.clear)
     }
 }
 

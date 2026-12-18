@@ -19,13 +19,25 @@ struct MainView: View {
                 ItemList().navigationSplitViewColumnWidth(min: 280, ideal: 330)
             }
         } detail: {
-            if model.bulkActive {
-                BulkDetailView()
-            } else if let id = model.selections.first, let item = model.items.first(where: { $0.id == id }) {
-                ItemDetailView(item: item)
-            } else {
-                EmptyDetail()
+            // Transition discrète fiche ↔ vide (wave 3) : fondu + léger décalage, sans bruit.
+            Group {
+                if model.bulkActive {
+                    BulkDetailView()
+                        .transition(.opacity)
+                } else if let id = model.selections.first, let item = model.items.first(where: { $0.id == id }) {
+                    ItemDetailView(item: item)
+                        .id(item.id)
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .move(edge: .trailing)),
+                            removal: .opacity
+                        ))
+                } else {
+                    EmptyDetail()
+                        .transition(.opacity.combined(with: .scale(scale: 0.985)))
+                }
             }
+            .animation(.easeOut(duration: 0.22), value: model.selections)
+            .animation(.easeOut(duration: 0.22), value: model.bulkActive)
         }
         // Recherche dans la barre d'outils (Sequoia / NavigationSplitView à 3 colonnes) : plus visible que
         // dans la seule barre latérale, et ⌘F ouvre le champ. Filtres : tag:… cat:… coffre:…
@@ -42,7 +54,7 @@ struct MainView: View {
             ToolbarItem(placement: .automatic) {
                 Button { ProfileFooter.openSettings(tab: "compte") } label: {
                     Label("Compte", systemImage: "person.crop.circle")
-                }.help("Compte et coffre")
+                }.help("Compte et coffre (⇧⌘,)")
             }
             ToolbarItem(placement: .automatic) {
                 Button { model.lock() } label: { Label("Verrouiller", systemImage: "lock") }.help("Verrouiller (⇧⌘L)")
@@ -522,6 +534,7 @@ struct ItemMenu: View {
 /// Fiche vide : marque asukey (logo + bleu) et invitation à choisir ou créer un élément.
 struct EmptyDetail: View {
     @EnvironmentObject var model: AppModel
+    @State private var appeared = false
 
     var body: some View {
         VStack(spacing: 18) {
@@ -532,8 +545,9 @@ struct EmptyDetail: View {
                     .stroke(LinearGradient(colors: [Theme.asukeyBlue, Theme.hex("#2A8BFF")], startPoint: .leading, endPoint: .trailing),
                             style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .frame(width: 132, height: 132)
-                    .rotationEffect(.degrees(-90))
+                    .rotationEffect(.degrees(appeared ? -90 : -140))
                 LogoTile(size: 72)
+                    .scaleEffect(appeared ? 1 : 0.92)
             }
             Text("Sélectionne un élément").font(.title3.weight(.semibold))
             Text("Choisis un élément dans la liste, ou crée ton premier identifiant.").font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -544,6 +558,14 @@ struct EmptyDetail: View {
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(appeared ? 1 : 0)
+        .offset(y: appeared ? 0 : 10)
+        .onAppear {
+            // Entrée douce une seule fois par apparition de la fiche vide.
+            appeared = false
+            withAnimation(.easeOut(duration: 0.38)) { appeared = true }
+        }
+        .onDisappear { appeared = false }
     }
 }
 
