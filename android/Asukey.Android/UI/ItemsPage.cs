@@ -553,7 +553,7 @@ sealed class ItemsPage
             }
         }
 
-        if (scope == "trash") Section(T("Supprimés récemment"), shown.OrderByDescending(i => i.DeletedAt), Resource.Drawable.ms_delete_fill, Ui.Muted(a));
+        if (scope == "trash") Section(T("Corbeille"), shown.OrderByDescending(i => i.DeletedAt), Resource.Drawable.ms_delete_fill, Ui.Muted(a));
         else if (query.Length > 0) Section(T("{0} résultats", shown.Count), shown.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, cmp), Resource.Drawable.ms_search_fill, Ui.Primary(a));
         else if (scope == "all" && category == null)
         {
@@ -610,7 +610,7 @@ sealed class ItemsPage
         else if (scope == "archive")
         {
             icon = Resource.Drawable.ms_inventory_2_fill;
-            title = T("L'archive est vide");
+            title = T("Aucun élément archivé");
             subtitle = T("Archive un élément depuis sa fiche pour le ranger sans le supprimer.");
         }
         else if (scope == "fav")

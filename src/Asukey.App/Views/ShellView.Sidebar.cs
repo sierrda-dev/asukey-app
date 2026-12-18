@@ -153,7 +153,7 @@ public sealed partial class ShellView
             _sideBottom.Children.Add(travel);
         }
         Side(_sideBottom, T("Archives"), "", "archived", count: S.Items.Count(i => i.Archived == true && i.DeletedAt == null));
-        Side(_sideBottom, T("Supprimés récemment"), "", "trash", count: S.Items.Count(i => i.DeletedAt != null));
+        Side(_sideBottom, T("Corbeille"), "", "trash", count: S.Items.Count(i => i.DeletedAt != null));
         _sideBottom.Children.Add(new Border { Height = 1, Background = Theme.Soft(Theme.SideText, 0x1A), Margin = new Thickness(4, 8, 4, 6) });
         _sideBottom.Children.Add(ProfileButton());
     }

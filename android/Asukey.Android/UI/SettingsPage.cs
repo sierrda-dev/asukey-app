@@ -1,4 +1,4 @@
-using Android.Content;
+﻿using Android.Content;
 using Android.OS;
 using Android.Text;
 using Android.Views;
@@ -447,7 +447,7 @@ sealed class SettingsPage
         var data = new Ui.Group(c);
         data.Add(Ui.Row(c, T("Importer"), T("Fichiers d'autres gestionnaires, KeePass, navigateurs…"), Resource.Drawable.ms_upload_file_fill, null, () => _ = Flows.ImportAsync(a), Tint.Data, tintedIcon: true));
         data.Add(Ui.Row(c, T("Exporter"), T("asukey chiffré, KeePass, CXF, CSV"), Resource.Drawable.ms_download_fill, null, () => _ = Flows.ExportAsync(a), Tint.Data, tintedIcon: true));
-        data.Add(Ui.Row(c, T("Archive"), null, Resource.Drawable.ms_inventory_2_fill, null, () => a.ShowList("archive", T("Archive")), Tint.Data, tintedIcon: true));
+        data.Add(Ui.Row(c, T("Archives"), null, Resource.Drawable.ms_inventory_2_fill, null, () => a.ShowList("archive", T("Archives")), Tint.Data, tintedIcon: true));
         data.Add(Ui.Row(c, T("Corbeille"), null, Resource.Drawable.ms_delete_fill, null, () => a.ShowList("trash", T("Corbeille")), Tint.Data, tintedIcon: true));
         col.AddView(data);
     }
