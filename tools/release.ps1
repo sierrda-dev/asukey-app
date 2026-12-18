@@ -7,10 +7,12 @@
 # Mises à jour : le script prépare aussi
 #   release\site\              à mettre à la racine du dépôt sierrda-dev/asukey (GitHub Pages) : version.json signé,
 #                               asukey.cer, index.html, journal, confidentialité
-#   release\github-release\    LE SEUL fichier de la version GitHub v<version> : le kit. asukey le télécharge
-#                               lui-même pour se mettre à jour, après avoir vérifié son empreinte signée.
+#   release\github-release\    fichiers de la version GitHub v<version> : le kit Windows, et le dmg Mac s'il est
+#                               présent (macos\dist\ ou -MacDmg). asukey télécharge le sien après vérification
+#                               d'empreinte signée. version.json porte alors aussi « mac » + SHA-256.
 #   Bouton Microsoft Store en tête du site, du README du dépôt et des notes : packaging\microsoft-store.txt (ID Store).
 # Avec -Publish (GitHub CLI « gh » connecté), les deux sont publiés automatiquement.
+# Mac : docs\MAC-PUBLICATION.md (signature Developer ID, notarisation, alignement de version le jour J).
 #
 # Résultat : release\asukey-<version>-kit.zip, à envoyer tel quel (e-mail, WeTransfer, clé USB, OneDrive…).
 # Contenu du kit (rien d'autre, pas de version portable) :
@@ -30,7 +32,18 @@
 #
 # Liste des suffixes publics (0.1.8) : mise à jour automatique avant chaque version (tools\psl\update.ps1), pour
 # l'application et l'extension. Sans connexion, la liste déjà intégrée est gardée. -NoPsl pour ne pas la toucher.
-param([switch]$Arm64, [switch]$Publish, [switch]$NoReadyToRun, [switch]$NoSmokeTest, [switch]$NoPsl, [switch]$SansCloud)
+param(
+    [switch]$Arm64,
+    [switch]$Publish,
+    [switch]$NoReadyToRun,
+    [switch]$NoSmokeTest,
+    [switch]$NoPsl,
+    [switch]$SansCloud,
+    # Chemin du dmg Mac (sinon cherche macos\dist\asukey-*-mac.dmg puis Téléchargements).
+    [string]$MacDmg = '',
+    # Refuse de publier sans dmg Mac (jour de sortie Mac).
+    [switch]$RequireMac
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -211,8 +224,55 @@ $assets = Join-Path $out 'github-release'
 New-Item -ItemType Directory -Force $site, $assets | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding $false
 
-# Un seul fichier dans la version GitHub : le kit. asukey le télécharge pour se mettre à jour.
+# Kit Windows : asukey le télécharge pour se mettre à jour.
 Copy-Item "$out\asukey-$version-kit.zip" $assets
+
+# dmg Mac (facultatif) : produit sur un Mac (macos/scripts/build-app.sh), puis joint à la version GitHub.
+# Sans dmg, version.json n'a pas de champ « mac » : le client Mac n'offre pas de mise à jour.
+function Find-MacDmg {
+    param([string]$Preferred, [string]$Root, [string]$Version)
+    if ($Preferred) {
+        if (-not (Test-Path -LiteralPath $Preferred)) { throw "dmg Mac introuvable : $Preferred" }
+        return (Resolve-Path -LiteralPath $Preferred).Path
+    }
+    $dist = Join-Path $Root 'macos\dist'
+    $candidates = @()
+    if (Test-Path $dist) {
+        $candidates += Get-ChildItem -Path $dist -Filter 'asukey-*-mac.dmg' -ErrorAction SilentlyContinue
+    }
+    $downloads = [IO.Path]::Combine($env:USERPROFILE, 'Downloads')
+    if (Test-Path $downloads) {
+        $candidates += Get-ChildItem -Path $downloads -Filter 'asukey-*-mac.dmg' -ErrorAction SilentlyContinue
+    }
+    if (-not $candidates) { return $null }
+    $exact = $candidates | Where-Object { $_.Name -eq "asukey-$Version-mac.dmg" } | Select-Object -First 1
+    if ($exact) { return $exact.FullName }
+    return ($candidates | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+}
+$macDmgPath = Find-MacDmg -Preferred $MacDmg -Root $root -Version $version
+$macAssetName = $null
+if ($macDmgPath) {
+    $macAssetName = [IO.Path]::GetFileName($macDmgPath)
+    if ($macAssetName -notmatch '^asukey-.+-mac\.dmg$') {
+        throw "Le dmg Mac doit s'appeler asukey-<version>-mac.dmg (reçu : $macAssetName)."
+    }
+    Copy-Item -LiteralPath $macDmgPath -Destination (Join-Path $assets $macAssetName) -Force
+    Write-Host "dmg Mac joint : $macAssetName" -ForegroundColor Green
+    $macPlist = Join-Path $root 'macos\Resources\Info.plist'
+    if (Test-Path $macPlist) {
+        $plistText = [IO.File]::ReadAllText($macPlist)
+        if ($plistText -match '<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>') {
+            $macVer = $Matches[1]
+            if ($macVer -ne $version) {
+                Write-Warning "Info.plist Mac = $macVer, Directory.Build.props = $version. Le jour de sortie Mac, aligne avec macos/scripts/sync-version.sh (voir docs/MAC-PUBLICATION.md)."
+            }
+        }
+    }
+} elseif ($RequireMac) {
+    throw "Aucun dmg Mac (macos\dist\asukey-$version-mac.dmg ou -MacDmg). Voir docs\MAC-PUBLICATION.md."
+} else {
+    Write-Warning "Pas de dmg Mac : version.json sans champ « mac » (site sans bouton macOS). Pour l'exiger : -RequireMac."
+}
 
 # Microsoft Store (0.1.9) : installation conseillée en premier, quand l'identifiant est renseigné.
 $storeId = (Get-Content "$root\packaging\microsoft-store.txt" -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -First 1)
@@ -243,6 +303,9 @@ $info = [ordered]@{
     version = $version; date = (Get-Date -Format 'yyyy-MM-dd'); notes = $notes
     kit = "$releaseUrl/asukey-$version-kit.zip"; download = "https://github.com/$repo/releases/latest"; minimum = ''
 }
+if ($macAssetName) {
+    $info.mac = "$releaseUrl/$macAssetName"
+}
 # Empreinte SHA-256 de chaque fichier publié (0.1.5) : couverte par la signature.
 $hashes = [ordered]@{}
 Get-ChildItem $assets | Sort-Object Name | ForEach-Object { $hashes[$_.Name] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower() }
@@ -259,10 +322,11 @@ Write-Host "version.json signé (version.sig)"
 $notesHtml = ($notes | ForEach-Object { '<li>' + [Net.WebUtility]::HtmlEncode($_) + '</li>' }) -join "`n"
 $page = Get-Content "$root\packaging\index.html" -Raw -Encoding UTF8
 $storeHtml = if ($storeUrl) { "<a class=""btn"" href=""$storeUrl"">Installer depuis le Microsoft Store</a>" } else { '' }
+$macHtml = if ($macAssetName) { "<a class=""btn alt"" href=""$releaseUrl/$macAssetName"">Télécharger pour macOS</a>" } else { '' }
 # Validation Google Search Console (branding de l'application Google Drive) : packaging\google-site-verification.txt.
 $google = Get-Content "$root\packaging\google-site-verification.txt" -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -First 1
 $googleHtml = if ($google) { "<meta name=""google-site-verification"" content=""$([Net.WebUtility]::HtmlEncode($google.Trim()))"">`n" } else { '' }
-$page = $page.Replace('{{VERSION}}', $version).Replace('{{RELEASE}}', $releaseUrl).Replace('{{NOTES}}', $notesHtml).Replace('{{STORE}}', $storeHtml).Replace('{{GOOGLE}}', $googleHtml)
+$page = $page.Replace('{{VERSION}}', $version).Replace('{{RELEASE}}', $releaseUrl).Replace('{{NOTES}}', $notesHtml).Replace('{{STORE}}', $storeHtml).Replace('{{MAC}}', $macHtml).Replace('{{GOOGLE}}', $googleHtml)
 [IO.File]::WriteAllText("$site\index.html", $page, $utf8)
 [IO.File]::WriteAllText("$site\.nojekyll", '', $utf8)
 # Git ne doit modifier aucun fichier du site (fins de ligne) : version.json est servi tel qu'il a été signé.
@@ -272,7 +336,8 @@ Copy-Item "$root\docs\CHANGELOG.md" "$site\CHANGELOG.md"
 Copy-Item "$root\packaging\confidentialite.html" "$site\confidentialite.html"   # adresse demandée par le Microsoft Store
 Copy-Item "$root\docs\TERMS.md" "$site\CONDITIONS.md"   # lien « Conditions d'utilisation » de Réglages › À propos (0.1.6)
 $readme = Get-Content "$root\packaging\README-depot.md" -Raw -Encoding UTF8
-$readme = $readme.Replace('{{VERSION}}', $version).Replace('{{DATE}}', (Get-Date -Format 'd MMMM yyyy')).Replace('{{SITE}}', $siteUrl).Replace('{{RELEASE}}', $releaseUrl).Replace('{{REPO}}', $repo).Replace('{{NOTES}}', $sectionMd).Replace('{{STORE}}', $(if ($storeUrl) { "- **Installer** : [Microsoft Store]($storeUrl) (conseillé : mises à jour automatiques)" } else { '' }))
+$macReadme = if ($macAssetName) { "- **macOS** : [asukey $version pour Mac]($releaseUrl/$macAssetName) (`.dmg`, notarisé si disponible)" } else { '' }
+$readme = $readme.Replace('{{VERSION}}', $version).Replace('{{DATE}}', (Get-Date -Format 'd MMMM yyyy')).Replace('{{SITE}}', $siteUrl).Replace('{{RELEASE}}', $releaseUrl).Replace('{{REPO}}', $repo).Replace('{{NOTES}}', $sectionMd).Replace('{{STORE}}', $(if ($storeUrl) { "- **Installer** : [Microsoft Store]($storeUrl) (conseillé : mises à jour automatiques)" } else { '' })).Replace('{{MAC}}', $macReadme)
 [IO.File]::WriteAllText("$site\README.md", $readme, $utf8)
 
 if ($Publish) {
@@ -288,7 +353,7 @@ $sectionMd
 
 $(if ($storeUrl) { "- **Conseillé : [Microsoft Store]($storeUrl)**. Aucun avertissement de Windows, mises à jour automatiques.`n" })- **asukey 0.1.6.1 ou plus récent déjà installé** : asukey te propose cette version tout seul (au déverrouillage, une fois par jour), ou Réglages › À propos › **Rechercher une mise à jour**. Il télécharge le kit, vérifie son empreinte et s'installe.
 - **Première installation, ou version plus ancienne** : télécharge **asukey-$version-kit.zip**, clic droit › Extraire tout, puis double-clic sur **Installer asukey**. Ton coffre et tes réglages sont conservés.
-
+$(if ($macAssetName) { "- **macOS** : télécharge **$macAssetName**, ouvre le disque, glisse asukey dans Applications. Déjà installé : asukey sur Mac propose aussi la mise à jour (empreinte SHA-256 vérifiée).`n" })
 Page de téléchargement : $siteUrl · Journal de toutes les versions : https://github.com/$repo/blob/main/CHANGELOG.md
 
 ## Empreintes SHA-256
@@ -346,9 +411,10 @@ catch { Write-Warning "Paquets de l'extension non créés : $($_.Exception.Messa
 Write-Host ""
 Write-Host "Kit prêt : $out\asukey-$version-kit.zip" -ForegroundColor Green
 Write-Host "Envoie ce zip. Chez la personne : extraire, puis double-cliquer « Installer asukey »."
+if ($macAssetName) { Write-Host "dmg Mac prêt : $assets\$macAssetName" -ForegroundColor Green }
 if (-not $Publish) {
     Write-Host ""
-    Write-Host "Mises à jour : crée sur GitHub une version « v$version » avec le kit (release\github-release)," -ForegroundColor Yellow
+    Write-Host "Mises à jour : crée sur GitHub une version « v$version » avec les fichiers de release\github-release," -ForegroundColor Yellow
     Write-Host "puis dépose le contenu de release\site à la racine du dépôt (ou relance avec -Publish)." -ForegroundColor Yellow
 }
 Start-Process explorer.exe $out

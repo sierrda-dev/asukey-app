@@ -56,6 +56,8 @@ par un asukey officiel. C'est voulu.
   - `windows-msix-x64` / `windows-msix-ARM64` — MSIX Release non signés (essai local ; kit officiel via
     `tools/release.ps1`) ;
   - `extension` — zips des boutiques (Chrome, Edge, Firefox).
+- Workflow manuel `.github/workflows/mac-dmg.yml` : artefact `asukey-mac-dmg` (ad hoc sans secrets Apple ;
+  notarié si `ASUKEY_MAC_*` sont configurés — `docs/MAC-PUBLICATION.md`).
 
 ### Vérifier une version publiée
 

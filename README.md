@@ -6,7 +6,7 @@ Gestionnaire de mots de passe **local** pour Windows 11, chiffré de bout en bou
 |---|---|---|
 | Application Windows 11 | `src/Asukey.App` | WinUI 3 (Windows App SDK 1.8), .NET 10 LTS, MSIX, Mica |
 | Cœur (chiffrement, coffre, partage, imports…) | `src/Asukey.Core` | .NET 10, **aucune dépendance externe** |
-| Application macOS (en préparation, non publiée) | `macos` | SwiftUI, macOS 13+, même format de coffre — voir macos/README.md |
+| Application macOS (en préparation, non publiée) | `macos` | SwiftUI, macOS 13+, même format de coffre — macos/README.md · publication : docs/MAC-PUBLICATION.md |
 | Extension Chrome / Edge / Firefox | `extension` | Manifest V3 |
 | Tests | `tests`, `macos/Tests` | 153 tests du cœur (dont vecteurs Wycheproof et différentiels), tests JavaScript, `swift test` pour le Mac, 2 tests de bout en bout dans Chrome — tout lancer : `tools\tests.ps1` |
 

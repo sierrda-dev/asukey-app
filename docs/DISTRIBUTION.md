@@ -77,6 +77,14 @@ Champ facultatif `minimum` de `version.json` : une version en dessous est signal
 - Tests sur Windows 11 23H2/24H2/25H2, x64 et ARM64, avec et sans Windows Hello.
 - Relecture juridique de PRIVACY.md et TERMS.md ; choix de licence.
 
+## 6. macOS (dmg + notarisation)
+
+Voir **[docs/MAC-PUBLICATION.md](MAC-PUBLICATION.md)** : Developer ID, notarisation, secrets GitHub
+(`ASUKEY_MAC_*`), `macos/scripts/build-app.sh`, branchement du dmg dans `tools/release.ps1`
+(`mac` + SHA-256 dans `version.json`), alignement de version le jour J (`sync-version.sh`).
+
+Sans dmg, `-Publish` reste Windows-only. Jour de sortie Mac : `-RequireMac`.
+
 ## Microsoft Store (0.1.5)
 
 Voir docs/STORE.md : `tools\store.ps1` produit le paquet du Store, à côté de la version GitHub.

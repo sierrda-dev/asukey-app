@@ -3,6 +3,12 @@
 Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encore disponible.
 À remettre dans docs/CHANGELOG.md le jour de sa sortie.
 
+**Jour J (P0)** — voir aussi `docs/MAC-PUBLICATION.md` :
+
+1. `macos/scripts/sync-version.sh` (Info.plist = version produit dans `Directory.Build.props`).
+2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
+3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
+
 ## Prévu (travail du 18 décembre 2026) : premier polish UX Sequoia
 
 - Onglet **Compte** dans Réglages : prénom, nom, photo, emplacement du fichier .vault ; pied de barre latérale et bouton barre d'outils y mènent.
