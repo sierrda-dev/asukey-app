@@ -28,7 +28,15 @@ public final class CredentialProviderViewController: ASCredentialProviderViewCon
             )
         }
         if #available(macOS 14.0, *) {
-            model.completePasskey = { [weak self] credential in
+            model.onPasskeyAssertion = { [weak self] userHandle, relyingParty, signature, clientDataHash, authenticatorData, credentialID in
+                let credential = ASPasskeyAssertionCredential(
+                    userHandle: userHandle,
+                    relyingParty: relyingParty,
+                    signature: signature,
+                    clientDataHash: clientDataHash,
+                    authenticatorData: authenticatorData,
+                    credentialID: credentialID
+                )
                 self?.extensionContext.completeAssertionRequest(using: credential, completionHandler: nil)
             }
         }
@@ -64,9 +72,17 @@ public final class CredentialProviderViewController: ASCredentialProviderViewCon
     }
 
     @available(macOS 14.0, *)
-    public override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier], requestParameters: any ASCredentialRequest) {
+    public override func prepareCredentialList(
+        for serviceIdentifiers: [ASCredentialServiceIdentifier],
+        requestParameters: ASPasskeyCredentialRequestParameters
+    ) {
         prepareCredentialList(for: serviceIdentifiers)
-        applyPasskeyRequest(requestParameters)
+        model.passkeyChallenge = PasskeyChallenge(
+            clientDataHash: requestParameters.clientDataHash,
+            relyingPartyIdentifier: requestParameters.relyingPartyIdentifier,
+            allowedCredentials: requestParameters.allowedCredentials
+        )
+        model.start()
     }
 
     @available(macOS 14.0, *)
@@ -78,24 +94,18 @@ public final class CredentialProviderViewController: ASCredentialProviderViewCon
 
     @available(macOS 14.0, *)
     public override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
-        applyPasskeyRequest(credentialRequest)
-        if let pwd = credentialRequest as? ASPasswordCredentialRequest {
+        if let passkey = credentialRequest as? ASPasskeyCredentialRequest,
+           let identity = passkey.credentialIdentity as? ASPasskeyCredentialIdentity {
+            model.passkeyChallenge = PasskeyChallenge(
+                clientDataHash: passkey.clientDataHash,
+                relyingPartyIdentifier: identity.relyingPartyIdentifier,
+                allowedCredentials: [identity.credentialID]
+            )
+            model.wantedPasskeyId = identity.credentialID
+        } else if let pwd = credentialRequest as? ASPasswordCredentialRequest {
             model.wantedId = pwd.credentialIdentity.recordIdentifier
         }
         model.start()
-    }
-
-    @available(macOS 14.0, *)
-    private func applyPasskeyRequest(_ request: any ASCredentialRequest) {
-        guard let passkey = request as? ASPasskeyCredentialRequest else { return }
-        model.passkeyChallenge = PasskeyChallenge(
-            clientDataHash: passkey.clientDataHash,
-            relyingPartyIdentifier: passkey.relyingPartyIdentifier,
-            allowedCredentials: passkey.allowedCredentials
-        )
-        if let identity = passkey.credentialIdentity as? ASPasskeyCredentialIdentity {
-            model.wantedPasskeyId = identity.credentialID
-        }
     }
 }
 
@@ -107,6 +117,9 @@ public struct PasskeyChallenge {
 }
 
 /// État de l'extension : verrouillée, ouverte ; éléments du site.
+///
+/// Les types passkey (macOS 14+) sont évités dans les signatures stockées : callback à six `Data`/`String`
+/// pour rester compilable avec le deployment target 13 du paquet.
 @MainActor
 public final class AutoFillModel: ObservableObject {
     @Published public var unlocked = false
@@ -118,7 +131,8 @@ public final class AutoFillModel: ObservableObject {
     public var wantedPasskeyId: Data?
     public var passkeyChallenge: PasskeyChallenge?
     public var completePassword: (String, String) -> Void = { _, _ in }
-    public var completePasskey: ((ASPasskeyAssertionCredential) -> Void)?
+    /// (userHandle, relyingParty, signature, clientDataHash, authenticatorData, credentialID)
+    public var onPasskeyAssertion: ((Data, String, Data, Data, Data, Data) -> Void)?
     public var cancel: () -> Void = {}
     private var vaultURL: URL?
     private var started = false
@@ -203,11 +217,11 @@ public final class AutoFillModel: ObservableObject {
     }
 
     public func fillPasskey(_ record: PasskeyRecord) {
-        guard #available(macOS 14.0, *), let challenge = passkeyChallenge else {
+        guard let challenge = passkeyChallenge else {
             error = "Les clés d'accès système demandent macOS 14 ou plus récent."
             return
         }
-        guard let completePasskey else {
+        guard let onPasskeyAssertion else {
             error = "Remplissage des clés d'accès indisponible dans cette version."
             return
         }
@@ -221,15 +235,14 @@ public final class AutoFillModel: ObservableObject {
                 throw VaultError("PASSKEY", "Identifiant de clé d'accès illisible")
             }
             let userHandle = Data(base64URLEncoded: assertion.userHandle) ?? Data(assertion.userHandle.utf8)
-            let credential = ASPasskeyAssertionCredential(
-                userHandle: userHandle,
-                relyingParty: record.rpId,
-                signature: assertion.signature,
-                clientDataHash: challenge.clientDataHash,
-                authenticatorData: assertion.authenticatorData,
-                credentialID: credId
+            onPasskeyAssertion(
+                userHandle,
+                record.rpId,
+                assertion.signature,
+                challenge.clientDataHash,
+                assertion.authenticatorData,
+                credId
             )
-            completePasskey(credential)
         } catch {
             self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
