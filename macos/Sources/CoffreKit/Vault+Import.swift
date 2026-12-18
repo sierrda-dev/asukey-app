@@ -8,10 +8,10 @@ public enum Importers {
         public var id: String { rawValue }
         public var label: String {
             switch self {
-            case .csv: return "CSV (Chrome, Safari, Firefox, Edge, LastPass, Dashlane, NordPass, 1Password, Bitwarden…)"
-            case .bitwarden: return "Bitwarden (JSON non chiffré)"
-            case .onePux: return "1Password (.1pux)"
-            case .cxf: return "CXF, format d'échange (Apple Mots de passe, asukey, Bitwarden, 1Password…)"
+            case .csv: return "CSV (navigateurs et exports courants)"
+            case .bitwarden: return "JSON non chiffré (.json)"
+            case .onePux: return "Archive .1pux"
+            case .cxf: return "Format d'échange CXF (.json)"
             }
         }
         public var fileExtension: String { self == .csv ? "csv" : self == .onePux ? "1pux" : "json" }

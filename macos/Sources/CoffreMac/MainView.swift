@@ -25,7 +25,9 @@ struct MainView: View {
                 EmptyDetail()
             }
         }
-        .searchable(text: $model.search, placement: .sidebar, prompt: "Rechercher dans asukey")
+        // Recherche dans la barre d'outils (Sequoia / NavigationSplitView à 3 colonnes) : plus visible que
+        // dans la seule barre latérale, et ⌘F ouvre le champ.
+        .searchable(text: $model.search, placement: .toolbar, prompt: "Rechercher dans asukey")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -34,6 +36,11 @@ struct MainView: View {
                     }
                 } label: { Label("Nouvel élément", systemImage: "plus") } primaryAction: { model.newItem(.login) }
                 .help("Nouvel élément (⌘N : identifiant)")
+            }
+            ToolbarItem(placement: .automatic) {
+                Button { ProfileFooter.openSettings(tab: "compte") } label: {
+                    Label("Compte", systemImage: "person.crop.circle")
+                }.help("Compte et coffre (⌘,)")
             }
             ToolbarItem(placement: .automatic) {
                 Button { model.lock() } label: { Label("Verrouiller", systemImage: "lock") }.help("Verrouiller (⇧⌘L)")
@@ -72,7 +79,7 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f; model.selection = nil } })) {
-            Section {
+            Section("Bibliothèque") {
                 row("Tous les éléments", "square.grid.2x2", .all)
                 row("Favoris", "star", .favorites)
                 row("Sentinelle", "shield.lefthalf.filled", .sentinel)
@@ -166,7 +173,14 @@ struct ItemList: View {
             if list.isEmpty { EmptyList() }
         }
         .navigationTitle(title)
-        .navigationSubtitle(list.count == 1 ? "1 élément" : "\(list.count) éléments")
+        .navigationSubtitle(subtitle(list.count))
+    }
+
+    private func subtitle(_ n: Int) -> String {
+        if !model.search.trimmingCharacters(in: .whitespaces).isEmpty {
+            return n == 1 ? "1 résultat" : "\(n) résultats"
+        }
+        return n == 1 ? "1 élément" : "\(n) éléments"
     }
 
     private var title: String {
@@ -183,13 +197,18 @@ struct ItemList: View {
     }
 }
 
-/// Liste vide (comme Windows 0.3.1) : une phrase qui dit pourquoi, et l'action utile tout de suite.
+/// Liste vide : une phrase qui dit pourquoi, et l'action utile tout de suite (Material / gestionnaire moderne).
 struct EmptyList: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 30, weight: .light)).foregroundStyle(.tertiary)
+        VStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Theme.asukeyBlue.opacity(0.08))
+                    .frame(width: 56, height: 56)
+                Image(systemName: symbol).font(.system(size: 24, weight: .medium)).foregroundStyle(Theme.asukeyBlue.opacity(0.85))
+            }
             Text(title).font(.headline)
             if let line { Text(line).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
             HStack(spacing: 8) {
@@ -210,8 +229,8 @@ struct EmptyList: View {
             }
             .padding(.top, 4)
         }
-        .padding(24)
-        .frame(maxWidth: 320)
+        .padding(28)
+        .frame(maxWidth: 340)
     }
 
     private var isVaultOrTag: Bool {
@@ -261,24 +280,37 @@ struct ProfileFooter: View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 10) {
-                Avatar(name: name, photo: photo, size: 28)
-                Text(name.isEmpty ? "asukey" : name).font(.body.weight(.semibold)).lineLimit(1)
-                Spacer(minLength: 0)
+                Button { Self.openSettings(tab: "compte") } label: {
+                    HStack(spacing: 10) {
+                        Avatar(name: name, photo: photo, size: 28)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(name.isEmpty ? "Mon compte" : name).font(.body.weight(.semibold)).lineLimit(1)
+                            Text("Compte et réglages").font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Ouvrir le compte")
                 Menu {
-                    Button("Réglages…") { Self.openSettings() }
+                    Button("Compte…") { Self.openSettings(tab: "compte") }
+                    Button("Réglages…") { Self.openSettings(tab: "securite") }
                     Button("Rechercher une mise à jour…") { Task { await model.checkForUpdates(manual: true) } }
                     Divider()
                     Button("Verrouiller") { model.lock() }
                 } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                .help("Réglages, mises à jour, verrouillage")
+                .help("Compte, réglages, mises à jour, verrouillage")
             }
             .padding(.horizontal, 14).padding(.vertical, 10)
         }
     }
 
     /// Fenêtre Réglages (macOS 13 : showPreferencesWindow, macOS 14 et plus : showSettingsWindow).
-    static func openSettings() {
+    /// `tab` : identifiant d'onglet (`compte`, `securite`, `general`, `apparence`, `coffres`, `outils`).
+    static func openSettings(tab: String? = nil) {
+        if let tab { UserDefaults.standard.set(tab, forKey: "settingsTab") }
         if #available(macOS 14, *) { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
         else { NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil) }
     }
@@ -320,22 +352,30 @@ struct ItemMenu: View {
     }
 }
 
-/// Fiche vide : composition abstraite (anneaux, formes arrondies), comme la version Windows.
+/// Fiche vide : marque asukey (logo + bleu) et invitation à choisir ou créer un élément.
 struct EmptyDetail: View {
+    @EnvironmentObject var model: AppModel
+
     var body: some View {
         VStack(spacing: 18) {
             ZStack {
-                Circle().fill(Color.accentColor.opacity(0.07)).frame(width: 230, height: 230)
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.purple.opacity(0.14)).frame(width: 80, height: 80).rotationEffect(.degrees(-18)).offset(x: -95, y: -55)
-                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.teal.opacity(0.16)).frame(width: 60, height: 60).rotationEffect(.degrees(14)).offset(x: 95, y: 70)
-                Circle().strokeBorder(Color.accentColor.opacity(0.25), lineWidth: 10).frame(width: 140, height: 140)
-                Circle().trim(from: 0, to: 0.25).stroke(LinearGradient(colors: [.accentColor, .purple], startPoint: .leading, endPoint: .trailing), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    .frame(width: 140, height: 140).rotationEffect(.degrees(-90))
-                Circle().fill(LinearGradient(colors: [.accentColor, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)).frame(width: 74, height: 74)
-                    .overlay(Image(systemName: "lock.fill").font(.system(size: 28, weight: .semibold)).foregroundStyle(.white))
+                Circle().fill(Theme.asukeyBlue.opacity(0.07)).frame(width: 210, height: 210)
+                Circle().strokeBorder(Theme.asukeyBlue.opacity(0.18), lineWidth: 8).frame(width: 132, height: 132)
+                Circle().trim(from: 0, to: 0.28)
+                    .stroke(LinearGradient(colors: [Theme.asukeyBlue, Theme.hex("#2A8BFF")], startPoint: .leading, endPoint: .trailing),
+                            style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .frame(width: 132, height: 132)
+                    .rotationEffect(.degrees(-90))
+                LogoTile(size: 72)
             }
-            Text("Sélectionne un élément").font(.title3).foregroundStyle(.secondary)
+            Text("Sélectionne un élément").font(.title3.weight(.semibold))
+            Text("Choisis un élément dans la liste, ou crée ton premier identifiant.").font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button("Nouvel identifiant") { model.newItem(.login) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding(.top, 2)
         }
+        .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
