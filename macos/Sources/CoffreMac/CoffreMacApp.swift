@@ -13,6 +13,7 @@ struct CoffreMacApp: App {
                 .environmentObject(model)
                 .frame(minWidth: 640, minHeight: 520)
         }
+        .defaultSize(width: 1120, height: 720)
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(after: .appInfo) {

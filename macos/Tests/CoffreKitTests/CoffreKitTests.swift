@@ -119,6 +119,23 @@ final class CoffreKitTests: XCTestCase {
         XCTAssertEqual(again.activeItems.map { $0.title }, ["Test"])
     }
 
+    func testUpdateProfile() async throws {
+        let url = try copy("simple.vault")
+        let pw = try text("password.txt")
+        let v = try await Vault.open(url: url, password: pw)
+        XCTAssertEqual(v.profileName, "Éric Test")
+        try v.updateProfile(firstName: "Camille", lastName: "Martin", photo: "data:image/png;base64,aaa")
+        XCTAssertEqual(v.profileFirstName, "Camille")
+        XCTAssertEqual(v.profileLastName, "Martin")
+        XCTAssertEqual(v.profileName, "Camille Martin")
+        XCTAssertEqual(v.profilePhoto, "data:image/png;base64,aaa")
+        try v.updateProfile(firstName: "Camille", lastName: "Martin", photo: "")
+        XCTAssertNil(v.profilePhoto)
+        let again = try await Vault.open(url: url, password: pw)
+        XCTAssertEqual(again.profileName, "Camille Martin")
+        XCTAssertNil(again.profilePhoto)
+    }
+
     func testCanonicalJson() {
         let j: JSON = .object(["b": .number(1), "a": .object(["z": .string("é\"\n"), "y": .bool(true)]), "c": .number(65536)])
         XCTAssertEqual(j.canonical(), #"{"a":{"y":true,"z":"é\"\n"},"b":1,"c":65536}"#)
