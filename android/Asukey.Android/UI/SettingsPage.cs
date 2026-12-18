@@ -4,6 +4,7 @@ using Android.Text;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Transitions;
+using Asukey.Core.Bridge;
 using Asukey.Core.Model;
 using Asukey.Core.Sync;
 using Asukey.Core.Tools;
@@ -475,12 +476,41 @@ sealed class SettingsPage
         col.AddView(info);
         col.AddView(Ui.Pad(Ui.Small(c, T("Gardés chiffrés dans ton coffre et synchronisés avec tes autres appareils. Pas de compte asukey.")), 32, 8, 32, 0));
 
+        // Identité et carte proposées en premier dans les formulaires (même réglage que le profil sur Windows).
+        col.AddView(Ui.SectionTitle(c, T("Remplissage des formulaires")));
+        var fill = new Ui.Group(c);
+        fill.Add(DefaultFillRow(c, s, Categories.Identity, T("Identité par défaut"), T("Aucune identité"), Resource.Drawable.ms_badge));
+        fill.Add(DefaultFillRow(c, s, Categories.Card, T("Carte de paiement par défaut"), T("Aucune carte"), Resource.Drawable.ms_credit_card));
+        col.AddView(fill);
+        col.AddView(Ui.Pad(Ui.Small(c, T("Proposées en premier dans les formulaires d'adresse et de paiement, dans les apps et les navigateurs.")), 32, 8, 32, 0));
+
         col.AddView(Ui.SectionTitle(c, T("Ce téléphone")));
         var acc = new Ui.Group(c);
         acc.Add(Ui.Row(c, T("Verrouiller maintenant"), null, Resource.Drawable.ms_lock_fill, null, App.Lock, Tint.Account, tintedIcon: true));
         acc.Add(Ui.Row(c, T("Oublier ce coffre sur ce téléphone"), T("Efface la copie locale ; ton coffre reste sur tes autres appareils et dans ton cloud"),
             Resource.Drawable.ms_logout_fill, null, () => _ = ForgetAsync(), Ui.Error(c), tintedIcon: true));
         col.AddView(acc);
+    }
+
+    /// <summary>Ligne « Identité / Carte par défaut » : choisir parmi celles du coffre, ou en créer une s'il n'y en a aucune.</summary>
+    LinearLayout DefaultFillRow(Context c, VaultSession s, string category, string title, string none, int icon)
+    {
+        var current = s.DefaultFill(category);
+        return Ui.Row(c, title, current?.Title ?? none, icon, null, async () =>
+        {
+            var items = s.Items.Where(i => i.IsActive && i.Category == category)
+                .OrderByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (items.Count == 0)
+            {
+                a.StartActivity(new Android.Content.Intent(a, typeof(EditActivity)).PutExtra("category", category));
+                return;
+            }
+            var labels = items.Select(i => FormFill.Summary(i) is { Length: > 0 } sub ? $"{i.Title} · {sub}" : i.Title).ToList();
+            var pick = await Ui.ChoiceAsync(c, title, labels, items.FindIndex(i => i.Id == current?.Id));
+            if (pick < 0) return;
+            s.SetDefaultFill(category, items[pick].Id);
+            Refresh();
+        }, Tint.Account, tintedIcon: true);
     }
 
     async Task ChangePhotoAsync()
