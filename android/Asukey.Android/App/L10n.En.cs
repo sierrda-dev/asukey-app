@@ -5,6 +5,9 @@ static partial class L10n
     /// <summary>Traductions anglaises des textes propres à Android (absents de la table commune).</summary>
     static readonly Dictionary<string, string> AndroidEn = new(StringComparer.Ordinal)
     {
+        // Recherche dans les réglages.
+        ["Rechercher dans les réglages"] = "Search settings",
+        ["Aucun réglage pour « {0} »."] = "No setting matches “{0}”.",
         ["il y a {0} j"] = "{0} d ago",
         ["Galerie"] = "Gallery",
         ["Tes photos et Google Photos"] = "Your photos and Google Photos",

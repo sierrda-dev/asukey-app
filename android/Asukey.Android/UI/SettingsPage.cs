@@ -180,6 +180,14 @@ sealed class SettingsPage
     void BuildHub(Context c, VaultSession s)
     {
         col.AddView(Ui.LargeTitle(c, T("Réglages")));
+        col.AddView(SearchBox(c, s));
+        var full = col;
+        // Pendant une recherche, le hub laisse la place aux résultats (même page, pas de nouvel écran).
+        hubBody = col = Ui.V(c, 0);
+        full.AddView(hubBody);
+        results = Ui.V(c, 0);
+        results.Visibility = ViewStates.Gone;
+        full.AddView(results);
 
         // Compte à part, en tête : photo, nom et adresse ; tout le reste du compte est sur sa page.
         var p = s.Data.Profile ?? new Profile();
@@ -193,19 +201,169 @@ sealed class SettingsPage
 
         // Remplissage + Sécurité en tête, puis le reste — mêmes familles qu'avant.
         var hub = new Ui.Group(c);
-        void HubRow(string key, string title, string sub, int icon, int tint) =>
+        foreach (var (key, title, sub, icon, tint) in HubSections())
             hub.Add(Ui.Row(c, title, sub, icon, Ui.Icon(c, Resource.Drawable.ms_chevron_right, 22), () => OpenSection(key), tint, tintedIcon: true));
-
-        HubRow("fill", T("Remplissage"), T("Service, clavier, enregistrement"), Resource.Drawable.ms_keyboard_fill, Tint.Fill);
-        HubRow("security", T("Sécurité"), T("Biométrie, verrouillage, kit d'urgence"), Resource.Drawable.ms_fingerprint_fill, Tint.Security);
-        HubRow("sync", T("Synchronisation"), T("Cloud perso — pas de compte asukey"), Resource.Drawable.ms_cloud_sync_fill, Tint.Sync);
-        HubRow("vaults", T("Coffres"), T("Organiser et créer des coffres"), Resource.Drawable.ms_folder, Tint.Vaults);
-        HubRow("watch", T("Sentinelle"), T("Fuites, clés d'accès, échéances"), Resource.Drawable.ms_shield_fill, Tint.Watch);
-        HubRow("gen", T("Générateur"), T("Mots de passe, alias e-mail"), Resource.Drawable.ms_password_fill, Tint.Gen);
-        HubRow("look", T("Apparence"), T("Thème, couleurs, langue"), Resource.Drawable.ms_palette_fill, Tint.Look);
-        HubRow("data", T("Importer et exporter"), T("Autres gestionnaires, KeePass, CXF, CSV"), Resource.Drawable.ms_inventory_2_fill, Tint.Data);
-        HubRow("about", T("À propos"), T("Version {0}", App.Version), Resource.Drawable.ms_info_fill, Tint.About);
         col.AddView(hub);
+        col = full;
+        if (query.Length > 0) ShowResults(c, s);
+    }
+
+    /// <summary>Familles du hub : clé, titre, résumé, icône, couleur (le compte est à part, en tête).</summary>
+    static (string Key, string Title, string Sub, int Icon, int Tint)[] HubSections() =>
+    [
+        ("fill", T("Remplissage"), T("Service, clavier, enregistrement"), Resource.Drawable.ms_keyboard_fill, Tint.Fill),
+        ("security", T("Sécurité"), T("Biométrie, verrouillage, kit d'urgence"), Resource.Drawable.ms_fingerprint_fill, Tint.Security),
+        ("sync", T("Synchronisation"), T("Cloud perso — pas de compte asukey"), Resource.Drawable.ms_cloud_sync_fill, Tint.Sync),
+        ("vaults", T("Coffres"), T("Organiser et créer des coffres"), Resource.Drawable.ms_folder, Tint.Vaults),
+        ("watch", T("Sentinelle"), T("Fuites, clés d'accès, échéances"), Resource.Drawable.ms_shield_fill, Tint.Watch),
+        ("gen", T("Générateur"), T("Mots de passe, alias e-mail"), Resource.Drawable.ms_password_fill, Tint.Gen),
+        ("look", T("Apparence"), T("Thème, couleurs, langue"), Resource.Drawable.ms_palette_fill, Tint.Look),
+        ("data", T("Importer et exporter"), T("Autres gestionnaires, KeePass, CXF, CSV"), Resource.Drawable.ms_inventory_2_fill, Tint.Data),
+        ("about", T("À propos"), T("Version {0}", App.Version), Resource.Drawable.ms_info_fill, Tint.About),
+    ];
+
+    /* ---------- Recherche dans les réglages (comme le bouton « Données » de Google Health) ---------- */
+    string query = "";
+    LinearLayout? hubBody, results;
+
+    /// <summary>Champ « Rechercher dans les réglages » en pilule, sous le titre du hub.</summary>
+    View SearchBox(Context c, VaultSession s)
+    {
+        var edit = new EditText(c)
+        {
+            Hint = T("Rechercher dans les réglages"),
+            Background = null,
+            InputType = InputTypes.ClassText | InputTypes.TextFlagNoSuggestions,
+            ImeOptions = Android.Views.InputMethods.ImeAction.Search,
+        };
+        edit.SetSingleLine(true);
+        Ui.SetAppearance(edit, Ui.ResId(c, Resource.Attribute.textAppearanceBodyLarge));
+        edit.SetTextColor(Ui.C(Ui.OnSurface(c)));
+        edit.SetHintTextColor(Ui.C(Ui.Muted(c)));
+        edit.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        edit.Text = query;
+        var clear = Ui.IconButton(c, Resource.Drawable.ms_close, T("Effacer la recherche"), () => edit.Text = "");
+        clear.Visibility = query.Length > 0 ? ViewStates.Visible : ViewStates.Gone;
+        var row = Ui.H(c, 12, Ui.Icon(c, Resource.Drawable.ms_search, 24, Ui.Muted(c)), edit, clear);
+        row.SetGravity(GravityFlags.CenterVertical);
+        row.SetMinimumHeight(Ui.Dp(c, 56));
+        Ui.Pad(row, 16, 0, 4, 0);
+        row.Background = Ui.Round(c, Ui.Raised(c), 28);
+        row.Click += (_, _) => { edit.RequestFocus(); Keyboard(edit, true); };
+        edit.TextChanged += (_, _) =>
+        {
+            var q = edit.Text ?? "";
+            if (q == query) return;
+            query = q;
+            clear.Visibility = q.Length > 0 ? ViewStates.Visible : ViewStates.Gone;
+            ShowResults(c, s);
+        };
+        edit.EditorAction += (_, e) => { Keyboard(edit, false); e.Handled = true; };
+        return Ui.Margins(row, c, 16, 8, 16, 8);
+    }
+
+    /// <summary>Résultats : chaque réglage qui contient tous les mots tapés (sans accents), avec sa famille.</summary>
+    void ShowResults(Context c, VaultSession s)
+    {
+        if (hubBody == null || results == null) return;
+        var searching = query.Trim().Length > 0;
+        if (!Ui.ReduceMotion(a)) TransitionManager.BeginDelayedTransition((ViewGroup)hubBody.Parent!, new MaterialFadeThrough().SetDuration(150));
+        hubBody.Visibility = searching ? ViewStates.Gone : ViewStates.Visible;
+        results.Visibility = searching ? ViewStates.Visible : ViewStates.Gone;
+        results.RemoveAllViews();
+        if (!searching) return;
+        var terms = ItemSearch.Terms(query);
+        var hits = Index(c, s).Where(e => ItemSearch.Contains(ItemSearch.Fold($"{e.Title} {e.Sub} {e.SectionTitle}"), terms)).Take(30).ToList();
+        if (hits.Count == 0)
+        {
+            results.AddView(Ui.Pad(Ui.Small(c, T("Aucun réglage pour « {0} ».", query.Trim())), 32, 16, 32, 0));
+            return;
+        }
+        var g = new Ui.Group(c);
+        foreach (var h in hits)
+            g.Add(Ui.Row(c, h.Title, h.Title == h.SectionTitle ? h.Sub : $"{h.SectionTitle} › {h.Sub ?? h.Title}", h.Icon,
+                Ui.Icon(c, Resource.Drawable.ms_chevron_right, 22), () => OpenFromSearch(h.Key, h.Title == h.SectionTitle ? null : h.Title), h.Tint, tintedIcon: true));
+        results.AddView(g);
+    }
+
+    /// <summary>
+    /// Tous les réglages : les familles du hub et, pour chacune, les lignes de sa page (construite à blanc, sans
+    /// l'afficher). Rien à tenir à jour à la main quand on ajoute un réglage.
+    /// </summary>
+    List<(string Key, string SectionTitle, string Title, string? Sub, int Icon, int Tint)> Index(Context c, VaultSession s)
+    {
+        var list = new List<(string, string, string, string?, int, int)>();
+        var sections = HubSections().ToList();
+        sections.Insert(0, ("account", T("Compte"), T("Photo, nom, adresse e-mail"), Resource.Drawable.ms_person, Tint.Account));
+        var keep = col;
+        try
+        {
+            foreach (var (key, title, sub, icon, tint) in sections)
+            {
+                list.Add((key, title, title, sub, icon, tint));
+                col = new LinearLayout(c);
+                BuildSection(c, s, key);
+                foreach (var g in Groups(col))
+                    for (var i = 0; i < g.ChildCount; i++)
+                    {
+                        var texts = Texts(g.GetChildAt(i)!).ToList();
+                        if (texts.Count > 0) list.Add((key, title, texts[0], texts.Count > 1 ? texts[1] : null, icon, tint));
+                    }
+            }
+        }
+        finally { col = keep; }
+        return list;
+
+        static IEnumerable<Ui.Group> Groups(View v)
+        {
+            if (v is Ui.Group g) { yield return g; yield break; }
+            if (v is ViewGroup vg)
+                for (var i = 0; i < vg.ChildCount; i++)
+                    foreach (var x in Groups(vg.GetChildAt(i)!)) yield return x;
+        }
+        // Titre et sous-titre d'une ligne : les textes que la ligne annonce elle-même à TalkBack (pas les initiales d'un avatar).
+        static IEnumerable<string> Texts(View v)
+        {
+            if (v is TextView tv and not CompoundButton && tv.ImportantForAccessibility == ImportantForAccessibility.No && tv.Text is { Length: > 0 } t) yield return t;
+            if (v is ViewGroup vg)
+                for (var i = 0; i < vg.ChildCount; i++)
+                    foreach (var x in Texts(vg.GetChildAt(i)!)) yield return x;
+        }
+    }
+
+    static void Keyboard(View v, bool show)
+    {
+        var im = (Android.Views.InputMethods.InputMethodManager)v.Context!.GetSystemService(Context.InputMethodService)!;
+        if (show) im.ShowSoftInput(v, Android.Views.InputMethods.ShowFlags.Implicit);
+        else im.HideSoftInputFromWindow(v.WindowToken, Android.Views.InputMethods.HideSoftInputFlags.None);
+    }
+
+    /// <summary>Ouvre la page du réglage trouvé, le fait défiler à l'écran et le signale d'un bref surlignage.</summary>
+    void OpenFromSearch(string key, string? title)
+    {
+        if (a.CurrentFocus is { } f) Keyboard(f, false);
+        query = "";
+        OpenSection(key);
+        if (title == null) return;
+        var target = FindRow(col, title);
+        if (target == null) return;
+        scroll.PostDelayed(() =>
+        {
+            var y = 0;
+            for (View? v = target; v != null && v != col; v = v.Parent as View) y += v.Top;
+            scroll.SmoothScrollTo(0, Math.Max(0, y - Ui.Dp(a, 96)));
+            target.Pressed = true;
+            target.PostDelayed(() => target.Pressed = false, 650);
+        }, 350);
+
+        static View? FindRow(View v, string title)
+        {
+            if (v.Parent is Ui.Group && v.Clickable && (v.ContentDescription ?? "").StartsWith(title, StringComparison.Ordinal)) return v;
+            if (v is ViewGroup vg)
+                for (var i = 0; i < vg.ChildCount; i++)
+                    if (FindRow(vg.GetChildAt(i)!, title) is { } hit) return hit;
+            return null;
+        }
     }
 
     void BuildSub(Context c, VaultSession s, string key)
@@ -230,6 +388,11 @@ sealed class SettingsPage
         Ui.Pad(head, 4, 0, 8, 0);
         col.AddView(head);
 
+        BuildSection(c, s, key);
+    }
+
+    void BuildSection(Context c, VaultSession s, string key)
+    {
         switch (key)
         {
             case "fill": BuildFill(c); break;
