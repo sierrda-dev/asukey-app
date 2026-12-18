@@ -1543,5 +1543,7 @@ public static partial class Strings
         ["Ce jeton Fastmail n'autorise pas les adresses masquées (Masked Email)."] = "This Fastmail token doesn't allow Masked Email.",
         ["erreur"] = "error",
         ["adresse non créée"] = "address not created",
+        ["Afficher tous les coffres"] = "Show all vaults",
+        ["Chercher dans tous les coffres"] = "Search all vaults",
     };
 }

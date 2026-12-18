@@ -1,4 +1,4 @@
-namespace Asukey.Droid;
+﻿namespace Asukey.Droid;
 
 static partial class L10n
 {
@@ -80,6 +80,8 @@ static partial class L10n
         ["Ajouter un champ"] = "Add a field",
         ["Mot de passe (aucun service)"] = "Password (no service)",
         ["Afficher"] = "Show",
+        ["Afficher tous les éléments"] = "Show all items",
+        ["Chercher dans tous les coffres"] = "Search all vaults",
         ["Créer un alias e-mail"] = "Create an email alias",
         ["Clé de configuration du site, ou lien otpauth://"] = "Site setup key, or otpauth:// link",
         ["Type de champ"] = "Field type",

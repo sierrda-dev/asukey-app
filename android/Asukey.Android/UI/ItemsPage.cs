@@ -1,4 +1,4 @@
-using Android.Content;
+﻿using Android.Content;
 using Android.Graphics;
 using Android.OS;
 using Android.Text;
@@ -123,7 +123,12 @@ sealed class ItemsPage
         scopeChip.SetCloseIconResource(Resource.Drawable.ms_arrow_drop_down);
         scopeChip.CloseIconVisible = true;
         scopeChip.Click += (_, _) => _ = PickScopeAsync();
-        scopeChip.SetOnCloseIconClickListener(new ClickListener(() => _ = PickScopeAsync()));
+        // Rubrique en puce (0.4.2) : la croix revient à tous les éléments en gardant la recherche et la catégorie.
+        scopeChip.SetOnCloseIconClickListener(new ClickListener(() =>
+        {
+            if (scope == "all") _ = PickScopeAsync();
+            else SetScope("all", T("Tous les éléments"));
+        }));
         chips = new ChipGroup(c) { SingleLine = true };
         chips.AddView(scopeChip);
         var chipScroll = new HorizontalScrollView(c) { HorizontalScrollBarEnabled = false };
@@ -368,8 +373,10 @@ sealed class ItemsPage
     /// <summary>Ouvre la liste sur une rubrique (« watch:weak » depuis la Sentinelle, par exemple).</summary>
     public void SetScope(string s, string label) => Navigate(() =>
     {
-        scope = s; category = null;
+        scope = s; // la catégorie reste (0.4.2), sauf si la nouvelle rubrique n'en contient pas (Refresh)
         scopeChip.Text = label;
+        scopeChip.SetCloseIconResource(s == "all" ? Resource.Drawable.ms_arrow_drop_down : Resource.Drawable.ms_close);
+        scopeChip.CloseIconContentDescription = s == "all" ? T("Afficher") : T("Afficher tous les éléments");
     });
 
     /// <summary>
@@ -620,7 +627,9 @@ sealed class ItemsPage
         if (query.Length > 0)
         {
             empty.AddView(Ui.Button(a, T("Effacer la recherche"), ButtonKind.Filled, Resource.Drawable.ms_close, ClearQuery));
-            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Tonal, click: () => SetScope("all", T("Tous les éléments"))));
+            if (scope != "all" || category != null)
+                empty.AddView(Ui.Button(a, scope.StartsWith("vault:", StringComparison.Ordinal) ? T("Chercher dans tous les coffres") : T("Tout afficher"), ButtonKind.Tonal,
+                    click: () => { category = null; SetScope("all", T("Tous les éléments")); }));
         }
         else if (nothing)
         {

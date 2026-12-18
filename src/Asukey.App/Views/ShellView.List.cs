@@ -100,6 +100,18 @@ public sealed partial class ShellView
                 buttons.Margin = new Thickness(0, 10, 0, 0);
                 empty.Children.Add(buttons);
             }
+            // Filtres qui restent (0.4.2) : de quoi élargir d'un clic quand ils ne laissent plus rien.
+            var widen = new List<UIElement>();
+            if (_category != null)
+                widen.Add(Ui.Subtle(T("Toutes les catégories"), () => { _category = null; UpdateCategoryButton(); RefreshList(); }));
+            if (Query.Length > 0 && _filter.StartsWith("vault:", StringComparison.Ordinal) && S.Vaults.Count > 1)
+                widen.Add(Ui.Subtle(T("Chercher dans tous les coffres"), () => Navigate("all")));
+            if (widen.Count > 0)
+            {
+                var row = Ui.H(8, widen.ToArray());
+                row.Margin = new Thickness(0, 10, 0, 0);
+                empty.Children.Add(row);
+            }
             foreach (var c in empty.Children) if (c is FrameworkElement fe) fe.HorizontalAlignment = HorizontalAlignment.Center;
             ((TextBlock)empty.Children[2]).TextAlignment = TextAlignment.Center;
             empty.Margin = new Thickness(24, 60, 24, 24);
