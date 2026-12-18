@@ -14,7 +14,7 @@
 </head>
 <body>
 <h1>Politique de confidentialité</h1>
-<p class="sub">asukey, gestionnaire de mots de passe pour Windows · Dernière mise à jour : 20 novembre 2026</p>
+<p class="sub">asukey, gestionnaire de mots de passe pour Windows · Dernière mise à jour : 18 décembre 2026</p>
 
 <p><b>Responsable</b> : sierrda-dev, éditeur d'asukey. Contact : <a href="https://github.com/sierrda-dev/asukey/issues">github.com/sierrda-dev/asukey/issues</a>.</p>
 
@@ -22,9 +22,9 @@
 <p>asukey fonctionne <b>entièrement sur ton ordinateur</b>. L'éditeur ne collecte, ne reçoit et ne stocke <b>aucune</b> donnée : ni mots de passe, ni profil, ni statistiques d'utilisation, ni rapports d'erreur.</p>
 <ul>
   <li>Le coffre (mots de passe, profil, photo, journal d'activité) est un fichier chiffré que tu enregistres où tu veux.</li>
-  <li>Les réglages, non secrets, sont dans <code>%LOCALAPPDATA%\Coffre</code> (dossier propre à l'application quand elle est installée par paquet ou par le Microsoft Store). Si l'option est activée (Réglages › Sécurité), ils contiennent une copie de ta photo de profil pour l'écran de verrouillage ; jamais ton nom.</li>
-  <li>Un journal technique local (<code>coffre.log</code>) ne contient jamais de secret.</li>
-  <li>Gestionnaire de passkeys de Windows (0.1.8, désactivé par défaut) : si tu l'actives, asukey donne à Windows la liste de tes passkeys <strong>sans leur clé privée</strong> (site, identifiant de la passkey, nom d'utilisateur) pour qu'il te les propose dans les navigateurs. Cette liste reste sur l'ordinateur et Windows l'efface quand tu désactives l'option.</li>
+  <li>Les réglages, non secrets, sont dans <code>%LOCALAPPDATA%\asukey</code> (dossier propre à l'application quand elle est installée par paquet ou par le Microsoft Store). Si l'option est activée (Réglages › Sécurité), ils contiennent une copie de ta photo de profil pour l'écran de verrouillage ; jamais ton nom.</li>
+  <li>Un journal technique local (<code>asukey.log</code>) ne contient jamais de secret.</li>
+  <li>Gestionnaire de passkeys de Windows (0.1.8, désactivé par défaut) : si tu l'actives, asukey donne à Windows la liste de tes passkeys <strong>sans leur clé privée</strong> (site, identifiant de la passkey, nom d'utilisateur) pour qu'il te les propose dans les navigateurs. Cette liste reste sur l'ordinateur et Windows l'efface quand tu désactives l'option. Les clés privées ne quittent jamais le coffre.</li>
 </ul>
 
 <h2>Connexions réseau</h2>
@@ -32,8 +32,10 @@
   <tr><th>Fonction</th><th>Destination</th><th>Données envoyées</th><th>Activation</th></tr>
   <tr><td>Vérification des fuites</td><td>api.pwnedpasswords.com</td><td>5 premiers caractères de l'empreinte SHA-1 de chaque mot de passe (k-anonymat) : le mot de passe ne quitte jamais l'ordinateur</td><td>désactivée par défaut</td></tr>
   <tr><td>Mises à jour (version téléchargée sur ce site)</td><td>sierrda-dev.github.io</td><td>aucune donnée personnelle (adresse IP vue par GitHub)</td><td>une fois par jour, désactivable ; aucune dans la version du Microsoft Store</td></tr>
-  <tr><td>Logos des sites</td><td>chaque site enregistré dans un identifiant, directement (sans service tiers)</td><td>aucune donnée du coffre : seulement la demande de la page d'accueil et de l'icône du site (adresse IP vue par le site)</td><td>activé par défaut, désactivable (Réglages › Apparence)</td></tr>
+  <tr><td>Logos des sites</td><td>chaque site enregistré dans un identifiant, directement (sans service tiers)</td><td>aucune donnée du coffre : seulement la demande de la page d'accueil et de l'icône du site (adresse IP vue par le site)</td><td>activé par défaut, désactivable (Réglages › Confidentialité)</td></tr>
   <tr><td>Sites qui acceptent les clés d'accès</td><td>passkeys-api.2fa.directory (liste publique de 2factorauth, CC BY 4.0)</td><td>rien : la liste entière, la même pour tout le monde, est téléchargée au plus une fois par semaine ; la comparaison avec tes sites se fait sur l'ordinateur</td><td>activé par défaut, désactivable (Réglages › Confidentialité)</td></tr>
+  <tr><td>Alias e-mail</td><td>SimpleLogin, addy.io, Fastmail, ou ton serveur auto-hébergé</td><td>le nom du site (dans la note de l'alias) et ton jeton d'API ; rien d'autre du coffre. Le jeton reste sur l'ordinateur, protégé par Windows (DPAPI)</td><td>seulement si tu choisis un service (Réglages › Générateur), et seulement quand tu demandes un alias</td></tr>
+  <tr><td>Changer sur le site</td><td>le site de l'identifiant (page d'accueil ou <code>/.well-known/change-password</code>)</td><td>aucune donnée du coffre : seulement la demande de l'adresse de la page de changement, sans cookie ni identifiant</td><td>seulement quand tu cliques « Changer sur le site »</td></tr>
   <tr><td>Extension du navigateur</td><td>127.0.0.1 (ton ordinateur)</td><td>adresse du site visité, identifiants demandés</td><td>après association</td></tr>
   <tr><td>Synchronisation directe avec OneDrive, Google Drive, Dropbox ou un serveur WebDAV</td><td>le service que tu choisis (Microsoft, Google, Dropbox, ou le serveur WebDAV dont tu donnes l'adresse)</td><td>le fichier du coffre, déjà chiffré (et ses pièces jointes chiffrées) : le service ne peut pas le lire. Les jetons de connexion et le mot de passe WebDAV restent sur ton ordinateur, protégés par Windows (DPAPI)</td><td>seulement si tu connectes un compte (Réglages › Synchronisation) ; déconnexion à tout moment</td></tr>
 </table>
