@@ -27,7 +27,7 @@ public sealed partial class ShellView : Grid
     // Barre latérale
     private readonly StackPanel _side = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 7, 10, 12) }; // 1re rubrique centrée sur l'en-tête de la liste (0.1.6)
     private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, 12) };
-    private bool _vaultsOpen = true, _tagsOpen = true, _categoriesOpen = true;
+    private bool _vaultsOpen = true, _sharedOpen = true, _pinsOpen = true; // groupes de la barre latérale (0.4.2)
 
     // Barre d'outils
     public TextBox Search { get; } = new() { MaxWidth = 520, Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 6, 10, 0), CornerRadius = new CornerRadius(4), FontSize = Theme.Body };
