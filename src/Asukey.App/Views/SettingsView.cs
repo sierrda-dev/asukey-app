@@ -215,7 +215,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     [
         ["Sécurité", "Confidentialité", "Accès d'urgence"],
         ["Synchronisation", "Sauvegardes", "Importer et exporter", "Mode voyage", "Partage"],
-        ["Navigateur", "Passkeys", "Générateur", "Apparence"],
+        ["Navigateur", "Clés d'accès", "Générateur", "Apparence"],
         ["Clés SSH", "Journal d'activité"],
     ];
 
@@ -252,7 +252,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     {
         return new (string Name, string Glyph, uint Rgb)[]
         {
-            (T("Sécurité"), "\uE72E", 0xD9822B), (T("Passkeys"), "\uE8D7", 0x0A66F0), (T("Confidentialité"), "\uE72E", 0x0D9488), (T("Navigateur"), "\uE774", 0x6B7280),
+            (T("Sécurité"), "\uE72E", 0xD9822B), (T("Clés d'accès"), "\uE8D7", 0x0A66F0), (T("Confidentialité"), "\uE72E", 0x0D9488), (T("Navigateur"), "\uE774", 0x6B7280),
             (T("Mode voyage"), "\uE709", 0x0EA5E9), (T("Synchronisation"), "\uE895", 0x0D9488), (T("Sauvegardes"), "\uE74E", 0x4F46E5),
             (T("Importer et exporter"), "\uE896", 0x16A34A), (T("Partage"), "\uE72D", 0x9333EA), (T("Accès d'urgence"), "\uEA18", 0xDC2626),
             (T("Clés SSH"), "\uE8D7", 0xCA8A04), (T("Journal d'activité"), "\uE81C", 0x475569),
@@ -339,7 +339,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         BuildPrivacy(st);
 
         /* ---------- Passkeys de Windows (0.1.8) ---------- */
-        Section(T("Passkeys"));
+        Section(T("Clés d'accès"));
         if (!PasskeyProvider.Supported)
             Row(T("Gestionnaire de passkeys de Windows"), T("Nécessite Windows 11 avec la mise à jour de novembre 2025 ou plus récente."), Ui.Text(T("Non disponible"), 13, muted: true));
         else

@@ -174,12 +174,12 @@ public sealed class OnboardingActivity : BaseActivity
         var code = Ui.Text(this, recoveryCode, Resource.Attribute.textAppearanceTitleLargeEmphasized);
         Ui.UseMono(code);
         code.SetTextIsSelectable(true);
-        var card = Ui.Card(this, Ui.Pad(Ui.V(this, 8, Ui.Label(this, T("Code de récupération")), code,
-            Ui.Small(this, T("Avec ce code, tu peux rouvrir ton coffre si tu oublies ton mot de passe maître."))), 20, 20, 20, 20));
+        var card = Ui.Card(this, Ui.Pad(Ui.V(this, 8, Ui.Label(this, T("Clé de récupération")), code,
+            Ui.Small(this, T("Avec cette clé, tu peux rouvrir ton coffre si tu oublies ton mot de passe maître."))), 20, 20, 20, 20));
         var save = Ui.Button(this, T("Enregistrer le kit d'urgence (PDF)"), ButtonKind.Tonal, Resource.Drawable.ms_download, () => _ = Flows.SaveEmergencyKitAsync(this, recoveryCode));
         var next = Ui.Large(Ui.Button(this, T("C'est noté"), ButtonKind.Filled, 0, () => Show(StepSync)));
         Set(3, Ui.Label(this, T("Étape 3 sur 4")), Ui.Headline(this, T("Ton kit d'urgence")),
-            Ui.Body(this, T("Imprime-le ou range-le en lieu sûr, hors de ce téléphone. Sans ton mot de passe ni ce code, ton coffre est perdu pour de bon."), muted: true),
+            Ui.Body(this, T("Imprime-le ou range-le en lieu sûr, hors de ce téléphone. Sans ton mot de passe ni cette clé, ton coffre est perdu pour de bon."), muted: true),
             card, save, Ui.Space(this, 8), End(next));
     }
 

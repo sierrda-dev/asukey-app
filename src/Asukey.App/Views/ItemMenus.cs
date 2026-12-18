@@ -88,7 +88,7 @@ internal static class ItemMenus
             var canEdit = s.CanEdit(cur.VaultId);
 
             // Actions rapides (icônes)
-            if (cur.Field("username") is { Length: > 0 } user) f.PrimaryCommands.Add(Quick(T("Copier le nom d'utilisateur"), "\uE77B", () => host.Copy(user, cur, "username")));
+            if (cur.Field("username") is { Length: > 0 } user) f.PrimaryCommands.Add(Quick(T("Copier l'identifiant"), "\uE77B", () => host.Copy(user, cur, "username")));
             if (cur.Field("password") is { Length: > 0 } pw) f.PrimaryCommands.Add(Quick(T("Copier le mot de passe"), "\uE8C8", () => host.Copy(pw, cur, "password")));
             if (cur.Field("totp") is { Length: > 0 } otp)
                 f.PrimaryCommands.Add(Quick(T("Copier le code 2FA"), "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.Notify(T("Clé 2FA non reconnue.")); } }));

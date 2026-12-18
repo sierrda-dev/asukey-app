@@ -65,7 +65,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         {
             var urgent = report.Breached.Count + report.Reused.Count + report.Weak.Count;
             if (urgent > 0)
-                actions.Children.Add(Ui.Button(T("Réparer les alertes"), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
+                actions.Children.Add(Ui.Button(T("Réparer {0} alerte(s)", urgent), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
             var shareScore = new HyperlinkButton { Content = T("Partager mon score"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center };
             shareScore.Click += (_, _) => _host.CopyPublic(
                 T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).", report.Score, T(report.Verdict), report.Total, report.Alerts),
@@ -142,11 +142,11 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         Tile(report.Reused.Count, T("Mots de passe réutilisés"), T("Mots de passe utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques."), "", red, show, () => List(T("Mots de passe réutilisés"), "", report.Reused, "reused"));
         Tile(report.Weak.Count, T("Mots de passe faibles"), T("Mots de passe faciles à deviner. Remplace-les par des mots de passe robustes."), "", red, show, () => List(T("Mots de passe faibles"), "", report.Weak, "weak"));
         Tile(report.Insecure.Count, T("Sites non sécurisés"), T("Sites en http:// : ce que tu y saisis circule en clair."), "", red, show, () => List(T("Sites non sécurisés"), "", report.Insecure, "insecure"));
-        Tile(report.Duplicates.Count, T("Éléments avec doublons"), T("Éléments identiques. Supprime les doublons."), "", grey, show, () => List(T("Éléments avec doublons"), "", report.Duplicates, "duplicate"));
-        Tile(report.PasskeyAvailable.Count, T("Clés d'accès disponibles"), T("Ces sites acceptent les passkeys, plus sûres que les mots de passe."), "", purple, show, () => List(T("Clés d'accès disponibles"), "", report.PasskeyAvailable, "passkey"));
+        Tile(report.Duplicates.Count, T("Doublons"), T("Éléments identiques. Supprime les doublons."), "", grey, show, () => List(T("Doublons"), "", report.Duplicates, "duplicate"));
+        Tile(report.PasskeyAvailable.Count, T("Clés d'accès possibles"), T("Ces sites acceptent les passkeys, plus sûres que les mots de passe."), "", purple, show, () => List(T("Clés d'accès possibles"), "", report.PasskeyAvailable, "passkey"));
         Tile(report.TwoFactor.Count, T("2FA disponible"), T("Sites qui proposent la 2FA, pas encore configurée."), "", purple, show, () => List(T("2FA disponible"), "", report.TwoFactor, "twofa"));
         Tile(report.Expiring.Count, T("Expirent bientôt"), T("Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."), "", amber, show, () => List(T("Expirent bientôt"), "", report.Expiring, "expiring"));
-        Tile(report.Old.Count, T("Anciens mots de passe"), T("Inchangés depuis plus d'un an."), "", amber, show, () => List(T("Anciens mots de passe"), "", report.Old, "old"));
+        Tile(report.Old.Count, T("Mots de passe anciens"), T("Inchangés depuis plus d'un an."), "", amber, show, () => List(T("Mots de passe anciens"), "", report.Old, "old"));
         // Dernière ligne incomplète (0.2.0) : la dernière tuile prend la place restante, plutôt qu'une carte seule
         // au milieu d'un grand vide.
         if (tiles.Children.Count % 3 != 0 && tiles.Children[^1] is Border lastTile)
@@ -292,8 +292,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private static string KindLabel(string kind) => kind switch
     {
         "breached" => T("Mots de passe compromis"), "reused" => T("Mots de passe réutilisés"), "weak" => T("Mots de passe faibles"),
-        "insecure" => T("Sites non sécurisés"), "duplicate" => T("Éléments avec doublons"), "passkey" => T("Clés d'accès disponibles"),
-        "twofa" => T("2FA disponible"), "expiring" => T("Expirent bientôt"), "old" => T("Anciens mots de passe"), _ => kind,
+        "insecure" => T("Sites non sécurisés"), "duplicate" => T("Doublons"), "passkey" => T("Clés d'accès possibles"),
+        "twofa" => T("2FA disponible"), "expiring" => T("Expirent bientôt"), "old" => T("Mots de passe anciens"), _ => kind,
     };
 
     private Button ItemRow(string id, FrameworkElement? action)
