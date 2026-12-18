@@ -1,5 +1,12 @@
 # Journal des versions Android
 
+## 0.4.12
+
+- **Sentinelle** : corrige le plantage à l'ouverture de l'onglet (le FadeThrough d'onglet capturait le rebuild
+  de la page et le Stagger mettait les vues à Alpha=0 pendant la transition). Le fondu ne cible plus que les
+  coquilles d'onglet ; la cascade part après la frame en cours. Lectures `ValueAnimator` et historique de score
+  renforcés.
+
 ## 0.4.11
 
 Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :

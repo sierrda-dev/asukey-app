@@ -7,8 +7,8 @@
     <AssemblyName>asukey</AssemblyName>
     <ApplicationId>dev.sierrda.asukey</ApplicationId>
     <ApplicationTitle>asukey</ApplicationTitle>
-    <ApplicationDisplayVersion>0.4.11</ApplicationDisplayVersion>
-    <ApplicationVersion>11</ApplicationVersion>
+    <ApplicationDisplayVersion>0.4.12</ApplicationDisplayVersion>
+    <ApplicationVersion>12</ApplicationVersion>
     <!-- Réglages propres à Android (DroidPrefs) lus par réflexion : à garder avec le découpage. -->
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <!--

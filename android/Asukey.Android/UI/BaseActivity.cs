@@ -150,7 +150,10 @@ public abstract class BaseActivity : AppCompatActivity
         fade.SetDuration(300);
         fade.StartDelay = 50; // laisse le temps à la première image du nouvel écran
         fade.SetInterpolator(new Android.Views.Animations.PathInterpolator(0.2f, 0f, 0f, 1f));
-        fade.Update += (_, e) => shot.SetAlpha((int)e.Animation.AnimatedValue!);
+        fade.Update += (_, e) =>
+        {
+            if (e.Animation?.AnimatedValue is Java.Lang.Number n) shot.SetAlpha(n.IntValue());
+        };
         fade.AnimationEnd += (_, _) => { decor.Overlay.Remove(shot); bmp.Recycle(); };
         fade.Start();
     }

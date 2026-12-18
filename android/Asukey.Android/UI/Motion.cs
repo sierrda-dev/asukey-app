@@ -18,9 +18,13 @@ static class Motion
         var anim = Android.Animation.ValueAnimator.OfInt(from, to)!;
         anim.SetDuration(600);
         anim.SetInterpolator(new Android.Views.Animations.PathInterpolator(0.05f, 0.7f, 0.1f, 1f));
-        anim.Update += (_, e) => tv.Text = format((int)e.Animation.AnimatedValue!);
+        anim.Update += (_, e) =>
+        {
+            // AnimatedValue est un Java.Lang.Integer : un cast (int) sur Object null plante.
+            if (e.Animation?.AnimatedValue is Java.Lang.Number n) tv.Text = format(n.IntValue());
+        };
         // Lancé à l'affichage : sinon le compteur a fini avant que l'écran soit visible.
-        tv.Post(() => anim.Start());
+        tv.Post(() => { if (tv.IsAttachedToWindow) anim.Start(); });
     }
 
     /// <summary>

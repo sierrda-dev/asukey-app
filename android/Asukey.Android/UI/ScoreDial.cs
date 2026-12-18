@@ -66,7 +66,10 @@ sealed class ScoreDial : View
         anim.SetDuration(600 + (long)(8 * (score - value)));
         anim.StartDelay = 120;
         anim.SetInterpolator(new PathInterpolator(0.05f, 0.7f, 0.1f, 1f));
-        anim.Update += (_, e) => { value = (float)e.Animation.AnimatedValue!; Invalidate(); };
+        anim.Update += (_, e) =>
+        {
+            if (e.Animation?.AnimatedValue is Java.Lang.Number n) { value = n.FloatValue(); Invalidate(); }
+        };
         anim.Start();
     }
 
