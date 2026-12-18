@@ -85,6 +85,9 @@ jobs:
       - name: Application Mac (SwiftUI) compilée
         working-directory: macos
         run: swift build -c release
+      - name: Credential Provider (bibliothèque, sans signature Apple)
+        working-directory: macos
+        run: swift build -c release --product CoffreAutoFill
 
   windows-app:
     name: Application Windows 11 (WinUI 3, MSIX non signé)

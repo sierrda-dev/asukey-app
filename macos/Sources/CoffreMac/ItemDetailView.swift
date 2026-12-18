@@ -52,7 +52,7 @@ struct ItemDetailView: View {
                                     Spacer()
                                 }
                                 .padding(.horizontal, 16).padding(.vertical, 10)
-                                .help("Utilisable depuis asukey pour Windows et son extension de navigateur.")
+                                .help("Utilisable via le remplissage système une fois l'extension Credential Provider installée (voir docs/MAC-AUTOFILL.md), ou depuis asukey pour Windows.")
                                 if i < passkeys.count - 1 { Divider().padding(.leading, 56) }
                             }
                         }
@@ -79,13 +79,31 @@ struct ItemDetailView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Modifié le \(Date(timeIntervalSince1970: Double(item.updated) / 1000).formatted(date: .long, time: .shortened))")
-                    if item.json["attachments"]?.array?.isEmpty == false {
-                        Text("Les pièces jointes de cet élément sont conservées ; elles s'ouvrent depuis la version Windows pour l'instant.")
+                let attachments = item.attachments
+                if !attachments.isEmpty || (canEdit && item.deletedAt == nil) {
+                    Section2(title: "Pièces jointes") {
+                        Card {
+                            ForEach(Array(attachments.enumerated()), id: \.element.id) { i, att in
+                                AttachmentRow(item: item, attachment: att, canEdit: canEdit && item.deletedAt == nil)
+                                if i < attachments.count - 1 || (canEdit && item.deletedAt == nil) {
+                                    Divider().padding(.leading, 16)
+                                }
+                            }
+                            if canEdit && item.deletedAt == nil {
+                                Button { model.addAttachment(to: item) } label: {
+                                    Label("Ajouter une pièce jointe", systemImage: "paperclip")
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 16).padding(.vertical, 12)
+                                }
+                                .buttonStyle(.plain)
+                                .help("50 Mo au plus, chiffrée comme le reste du coffre")
+                            }
+                        }
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+
+                Text("Modifié le \(Date(timeIntervalSince1970: Double(item.updated) / 1000).formatted(date: .long, time: .shortened))")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 28).padding(.vertical, 24)
             .frame(maxWidth: 680, alignment: .leading)
@@ -127,6 +145,48 @@ struct ItemDetailView: View {
             Menu { ItemMenu(item: item) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Plus d'actions")
         }
+    }
+}
+
+/// Ligne de pièce jointe : ouvrir, enregistrer, retirer.
+struct AttachmentRow: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    let attachment: AttachmentRef
+    let canEdit: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "paperclip")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.asukeyBlue)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Theme.asukeyBlue.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(attachment.name).lineLimit(1)
+                Text(byteLabel(attachment.size))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Ouvrir") { model.openAttachment(item, attachment) }
+                .buttonStyle(.borderless)
+            Button("Enregistrer…") { model.exportAttachment(item, attachment) }
+                .buttonStyle(.borderless)
+            if canEdit {
+                Button(role: .destructive) { model.removeAttachment(item, attachment) } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .help("Retirer")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    private func byteLabel(_ n: Int) -> String {
+        if n < 1024 { return "\(n) o" }
+        if n < 1024 * 1024 { return String(format: "%.0f Ko", Double(n) / 1024) }
+        return String(format: "%.1f Mo", Double(n) / (1024 * 1024))
     }
 }
 

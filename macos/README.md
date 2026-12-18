@@ -80,6 +80,14 @@ Ouvrir ou créer un coffre ; déverrouiller par mot de passe, clé secrète (tro
 éditeur ; partage de coffres ; import / export ; Mode voyage ; kit d’urgence ; sauvegardes ; journal ; mises à jour
 signées via `version.json`.
 
-**Pas encore sur Mac** : extension de navigateur, remplissage système (Credential Provider) / passkeys au
-runtime, pièces jointes utilisables, barre de menu. Ces données restent **conservées** dans le fichier et
-utilisables depuis Windows.
+**Pièces jointes** : ouvrir, enregistrer, ajouter, retirer depuis la fiche (même chiffrement que Windows).
+
+**Remplissage système** : le code du Credential Provider (mots de passe + assertions passkey) est dans
+`Sources/CoffreAutoFill/` et compile en CI. L’appex **n’est pas** dans le dmg ad hoc : il faut un compte
+Apple Developer payant pour l’embarquer — voir [docs/MAC-AUTOFILL.md](../docs/MAC-AUTOFILL.md).
+
+**Identifiant de bundle** : `dev.sierrda.asukey` (aligné sur iOS). Les entrées trousseau de l’ancien
+`com.sierrda.coffre` sont migrées automatiquement.
+
+**Pas encore sur Mac sans compte Apple** : appex Credential Provider installable, notarisation / Developer ID.
+L’extension de navigateur Mac n’existe pas encore.
