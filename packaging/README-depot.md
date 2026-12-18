@@ -5,6 +5,7 @@ Gestionnaire de mots de passe **local** pour Windows 11, chiffré de bout en bou
 **Dernière version : {{VERSION}}** ({{DATE}})
 
 {{STORE}}
+{{MAC}}
 - **Télécharger** : [{{SITE}}]({{SITE}}) (kit d'installation)
 - **Déjà installé** (0.1.2 ou plus récent) : asukey propose les mises à jour tout seul.
 - **Toutes les versions** : [Releases](https://github.com/{{REPO}}/releases) · [Journal des versions](CHANGELOG.md)

@@ -1,0 +1,37 @@
+#!/bin/bash
+# Aligne CFBundleShortVersionString / CFBundleVersion de macos/Resources/Info.plist
+# sur Directory.Build.props (version produit Windows / site). À lancer le jour de sortie Mac.
+#
+#   macos/scripts/sync-version.sh           # applique
+#   macos/scripts/sync-version.sh --check   # échoue si désaligné (CI / pré-flight)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+PLIST="$ROOT/macos/Resources/Info.plist"
+PROPS="$ROOT/Directory.Build.props"
+
+VERSION=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' "$PROPS" | head -1)
+if [ -z "$VERSION" ]; then
+  echo "Version introuvable dans Directory.Build.props" >&2
+  exit 1
+fi
+
+CURRENT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST" 2>/dev/null || true)
+if [ "${1:-}" = "--check" ]; then
+  if [ "$CURRENT" != "$VERSION" ]; then
+    echo "Info.plist Mac = ${CURRENT:-?} ; Directory.Build.props = $VERSION" >&2
+    echo "Lance macos/scripts/sync-version.sh avant la sortie Mac." >&2
+    exit 1
+  fi
+  echo "Versions alignées : $VERSION"
+  exit 0
+fi
+
+if [ "$CURRENT" = "$VERSION" ]; then
+  echo "Déjà aligné : $VERSION"
+  exit 0
+fi
+
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$PLIST"
+echo "Info.plist : $CURRENT → $VERSION"
+echo "Ensuite : mets à jour macos/NOTES-VERSION-MAC.md → docs/CHANGELOG.md (jour J), puis build-app.sh."

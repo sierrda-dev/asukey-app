@@ -1,12 +1,22 @@
 #!/bin/bash
 # Construit asukey.app (Apple Silicon + Intel) puis asukey-<version>-mac.dmg dans macos/dist.
 #
-#   scripts/build-app.sh                 signature « ad hoc » (sans compte Apple : Gatekeeper demandera
-#                                        « Ouvrir quand même » au premier lancement)
-#   DEVELOPER_ID="Developer ID Application: Nom (TEAMID)" NOTARY_PROFILE=coffre scripts/build-app.sh
-#                                        signature Developer ID + notarisation Apple (dmg sans avertissement)
+#   scripts/build-app.sh
+#       signature « ad hoc » (sans compte Apple : Gatekeeper demandera « Ouvrir quand même »)
 #
-# Le profil de notarisation se crée une fois :  xcrun notarytool store-credentials coffre --apple-id … --team-id …
+#   DEVELOPER_ID="Developer ID Application: Nom (TEAMID)" NOTARY_PROFILE=asukey scripts/build-app.sh
+#       signature Developer ID + notarisation via profil keychain (local Mac)
+#
+#   DEVELOPER_ID="…" APPLE_API_KEY_ID=… APPLE_API_ISSUER=… APPLE_API_KEY_PATH=/chemin/AuthKey_….p8 \
+#       scripts/build-app.sh
+#       même chose avec une clé API App Store Connect (CI / GitHub Actions)
+#
+# Options d'environnement :
+#   SKIP_TESTS=1     saute swift test (CI déjà testée ailleurs)
+#   SKIP_NOTARY=1    signe Developer ID mais ne soumet pas à Apple
+#   NOTARY_PROFILE   nom du profil « xcrun notarytool store-credentials » (local)
+#
+# Voir docs/MAC-PUBLICATION.md pour le compte Apple, les secrets GitHub et le jour de sortie.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -15,7 +25,9 @@ DIST=dist
 APP="$DIST/asukey.app"
 DMG="$DIST/asukey-$VERSION-mac.dmg"
 
-if [ -d Tests/CoffreKitTests ]; then
+if [ "${SKIP_TESTS:-}" = "1" ]; then
+  echo "› Tests : sautés (SKIP_TESTS=1)"
+elif [ -d Tests/CoffreKitTests ]; then
   echo "› Tests"
   swift test
 else
@@ -61,11 +73,33 @@ hdiutil create -volname "asukey $VERSION" -srcfolder "$STAGE" -ov -format UDZO "
 rm -rf "$STAGE"
 [ -n "${DEVELOPER_ID:-}" ] && codesign --force --timestamp --sign "$DEVELOPER_ID" "$DMG"
 
-if [ -n "${DEVELOPER_ID:-}" ] && [ -n "${NOTARY_PROFILE:-}" ]; then
-  echo "› Notarisation (quelques minutes)"
-  xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+notarize_dmg() {
+  if [ -n "${NOTARY_PROFILE:-}" ]; then
+    echo "› Notarisation (profil keychain « $NOTARY_PROFILE »)"
+    xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+  elif [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ] && [ -n "${APPLE_API_KEY_PATH:-}" ]; then
+    echo "› Notarisation (clé API App Store Connect)"
+    if [ ! -f "$APPLE_API_KEY_PATH" ]; then
+      echo "APPLE_API_KEY_PATH introuvable : $APPLE_API_KEY_PATH" >&2
+      exit 1
+    fi
+    xcrun notarytool submit "$DMG" \
+      --key "$APPLE_API_KEY_PATH" \
+      --key-id "$APPLE_API_KEY_ID" \
+      --issuer "$APPLE_API_ISSUER" \
+      --wait
+  else
+    echo "› Notarisation : DEVELOPER_ID présent, mais ni NOTARY_PROFILE ni APPLE_API_* — dmg signé seulement" >&2
+    return 0
+  fi
   xcrun stapler staple "$DMG"
   spctl -a -t open --context context:primary-signature -v "$DMG" || true
+}
+
+if [ -n "${DEVELOPER_ID:-}" ] && [ "${SKIP_NOTARY:-}" != "1" ]; then
+  notarize_dmg
+elif [ -n "${DEVELOPER_ID:-}" ]; then
+  echo "› Notarisation sautée (SKIP_NOTARY=1)"
 fi
 
 shasum -a 256 "$DMG"
