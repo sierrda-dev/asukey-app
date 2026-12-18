@@ -17,7 +17,7 @@ public sealed partial class ShellView
 {
     private void ShowEmptyDetail()
     {
-        _otpTimer?.Stop(); _selected = null; _multi.Clear();
+        StopOtpTimers(); _selected = null; _multi.Clear();
         HighlightSelection();
         if (_narrowDetail) { _narrowDetail = false; ApplyBrowseLayout(); } // fenêtre étroite : rien à afficher, la liste revient
         // Zone utile (0.2.0) : l'illustration, une invitation, trois raccourcis et les éléments ouverts récemment.

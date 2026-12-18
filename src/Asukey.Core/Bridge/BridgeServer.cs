@@ -117,8 +117,11 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     {
         var token = Enc.B64Url(Enc.Random(32));
         var now = Clock.Now();
-        host.Settings.Browsers.Add(new PairedBrowser { Id = Enc.Id(), Name = name, Hash = Sha(token), Created = now, LastUsed = now });
-        host.SaveSettings();
+        lock (_gate)
+        {
+            host.Settings.Browsers.Add(new PairedBrowser { Id = Enc.Id(), Name = name, Hash = Sha(token), Created = now, LastUsed = now });
+            host.SaveSettings();
+        }
         return token;
     }
 
@@ -184,12 +187,18 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     {
         if (authorization is null || !authorization.StartsWith("Bearer ", StringComparison.Ordinal)) return null;
         var h = Encoding.ASCII.GetBytes(Sha(authorization[7..]));
-        var b = host.Settings.Browsers.FirstOrDefault(x => CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(x.Hash), h));
-        if (b != null && Clock.Now() - b.LastUsed > 60_000) { b.LastUsed = Clock.Now(); host.SaveSettings(); }
-        return b;
+        lock (_gate)
+        {
+            var b = host.Settings.Browsers.FirstOrDefault(x => CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(x.Hash), h));
+            if (b != null && Clock.Now() - b.LastUsed > 60_000) { b.LastUsed = Clock.Now(); host.SaveSettings(); }
+            return b;
+        }
     }
 
-    public void Revoke(string id) { host.Settings.Browsers.RemoveAll(b => b.Id == id); host.SaveSettings(); }
+    public void Revoke(string id)
+    {
+        lock (_gate) { host.Settings.Browsers.RemoveAll(b => b.Id == id); host.SaveSettings(); }
+    }
 
     /* ---------------- Routes ---------------- */
     private VaultSession S => host.Session ?? throw new BridgeException("LOCKED");

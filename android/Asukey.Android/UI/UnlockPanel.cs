@@ -59,10 +59,14 @@ sealed class UnlockPanel
     public LinearLayout View { get; }
     readonly TextInputLayout passwordLayout, secretLayout;
     readonly TextInputEditText password, secret;
-    readonly MaterialButton unlockButton, biometricButton;
+    readonly MaterialButton unlockButton, biometricPrimary, usePasswordLink;
+    readonly LinearLayout passwordBlock;
     readonly LoadingIndicator loading;
     readonly TextView status;
-    bool busy;
+    readonly bool bioPrimary;
+    bool busy, passwordShown;
+    readonly TextView avatar;
+    Android.Animation.ObjectAnimator? spin;
 
     public UnlockPanel(FragmentActivity activity, Action unlocked, bool compact = false)
     {
@@ -71,9 +75,14 @@ sealed class UnlockPanel
         var c = activity;
         var account = App.Settings.Accounts.FirstOrDefault();
         var name = account?.Name is { Length: > 0 } n ? n : "asukey";
+        bioPrimary = App.Biometric.IsEnrolled && BiometricUnlock.IsAvailable(c);
 
         var avatar = Ui.Initials(c, name, compact ? 56 : 88);
         avatar.TextSize = compact ? 22 : 34;
+        // Forme « cookie » de Material 3 Expressive (comme l'écran de verrouillage d'Android 16) ; elle tourne
+        // doucement pendant le déchiffrement.
+        avatar.Background = Ui.Cookie(c, Ui.Attr(c, Resource.Attribute.colorPrimaryContainer));
+        this.avatar = avatar;
         var title = Ui.Headline(c, T("Bonjour {0}", name.Split(' ')[0]));
         if (name == "asukey") title.Text = T("Déverrouille ton coffre");
         title.Gravity = GravityFlags.CenterHorizontal;
@@ -90,12 +99,25 @@ sealed class UnlockPanel
             helper: T("Elle est dans ton kit d'urgence. Elle ne sera demandée qu'une fois sur ce téléphone."));
         secretLayout.Visibility = ViewStates.Gone;
 
-        unlockButton = Ui.Button(c, T("Déverrouiller"), ButtonKind.Filled, 0, () => _ = UnlockWithPasswordAsync());
-        unlockButton.LayoutParameters = Ui.Lp(0, Ui.Dp(c, 56), 1);
-        biometricButton = Ui.IconButton(c, Resource.Drawable.ms_fingerprint, T("Déverrouiller avec la biométrie"), StartBiometric, ButtonKind.Tonal);
-        biometricButton.LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, 56), Ui.Dp(c, 56));
-        biometricButton.Visibility = App.Biometric.IsEnrolled && BiometricUnlock.IsAvailable(c) ? ViewStates.Visible : ViewStates.Gone;
-        var buttons = Ui.H(c, 8, unlockButton, biometricButton);
+        unlockButton = Ui.Large(Ui.Button(c, T("Déverrouiller"), ButtonKind.Filled, 0, () => _ = UnlockWithPasswordAsync()));
+        unlockButton.LayoutParameters = Ui.Lp();
+        biometricPrimary = Ui.Large(Ui.Button(c, T("Déverrouiller avec l'empreinte ou le visage"), ButtonKind.Filled, Resource.Drawable.ms_fingerprint_fill, StartBiometric));
+        biometricPrimary.LayoutParameters = Ui.Lp();
+        usePasswordLink = Ui.Button(c, T("Utiliser le mot de passe maître"), ButtonKind.Text, 0, ShowPasswordForm);
+        usePasswordLink.LayoutParameters = Ui.Lp();
+
+        passwordBlock = Ui.V(c, 12, passwordLayout, secretLayout, unlockButton);
+        if (bioPrimary)
+        {
+            passwordBlock.Visibility = ViewStates.Gone;
+            biometricPrimary.Visibility = ViewStates.Visible;
+            usePasswordLink.Visibility = ViewStates.Visible;
+        }
+        else
+        {
+            biometricPrimary.Visibility = ViewStates.Gone;
+            usePasswordLink.Visibility = ViewStates.Gone;
+        }
 
         loading = new LoadingIndicator(c) { Visibility = ViewStates.Gone };
         var loadingRow = new FrameLayout(c);
@@ -107,12 +129,22 @@ sealed class UnlockPanel
 
         var forgot = Ui.Button(c, T("Mot de passe oublié ?"), ButtonKind.Text, 0, () => _ = RecoverAsync());
 
-        View = Ui.V(c, 16, Center(avatar), title, email, Ui.Space(c, compact ? 0 : 8), passwordLayout, secretLayout, buttons, loadingRow, status, compact ? null : forgot);
+        View = Ui.V(c, 16, Center(avatar), title, email, Ui.Space(c, compact ? 0 : 8),
+            biometricPrimary, usePasswordLink, passwordBlock, loadingRow, status, compact ? null : forgot);
         View.SetGravity(GravityFlags.CenterHorizontal);
 
         password.EditorAction += (_, e) => { if (e.ActionId == ImeAction.Done) { _ = UnlockWithPasswordAsync(); e.Handled = true; } };
         password.TextChanged += (_, _) => passwordLayout.Error = null;
         secret.TextChanged += (_, _) => secretLayout.Error = null;
+    }
+
+    void ShowPasswordForm()
+    {
+        passwordShown = true;
+        passwordBlock.Visibility = ViewStates.Visible;
+        usePasswordLink.Visibility = ViewStates.Gone;
+        // Biométrie reste disponible en second plan (bouton rempli au-dessus).
+        password.RequestFocus();
     }
 
     static View Center(View v)
@@ -133,14 +165,24 @@ sealed class UnlockPanel
     {
         busy = on;
         loading.Visibility = on ? ViewStates.Visible : ViewStates.Gone;
-        unlockButton.Enabled = biometricButton.Enabled = password.Enabled = !on;
+        spin?.Cancel();
+        if (on)
+        {
+            // Seule la forme tourne : les initiales restent droites (rotation du fond, pas de la vue).
+            spin = Android.Animation.ObjectAnimator.OfInt(avatar.Background, "level", 0, 10000)!;
+            spin.SetDuration(6000);
+            spin.RepeatCount = Android.Animation.ValueAnimator.Infinite;
+            spin.SetInterpolator(new Android.Views.Animations.LinearInterpolator());
+            spin.Start();
+        }
+        unlockButton.Enabled = biometricPrimary.Enabled = usePasswordLink.Enabled = password.Enabled = !on;
     }
 
     /// <summary>Propose la biométrie dès l'affichage, si elle est activée.</summary>
     public void AutoPrompt()
     {
-        if (!busy && biometricButton.Visibility == ViewStates.Visible) StartBiometric();
-        else password.RequestFocus();
+        if (!busy && bioPrimary && biometricPrimary.Visibility == ViewStates.Visible) StartBiometric();
+        else if (!bioPrimary || passwordShown) password.RequestFocus();
     }
 
     void StartBiometric()
@@ -148,13 +190,23 @@ sealed class UnlockPanel
         if (busy) return;
         App.Biometric.Unlock(activity,
             done: key => _ = UnlockWithKeyAsync(key),
-            cancelled: () => password.RequestFocus(),
+            cancelled: () =>
+            {
+                if (!passwordShown) ShowPasswordForm();
+                else password.RequestFocus();
+            },
             invalidated: () =>
             {
-                biometricButton.Visibility = ViewStates.Gone;
+                biometricPrimary.Visibility = ViewStates.Gone;
+                usePasswordLink.Visibility = ViewStates.Gone;
+                ShowPasswordForm();
                 passwordLayout.Error = T("La biométrie de ce téléphone a changé : saisis ton mot de passe, puis réactive-la dans Réglages.");
             },
-            error: msg => passwordLayout.Error = msg);
+            error: msg =>
+            {
+                if (!passwordShown) ShowPasswordForm();
+                passwordLayout.Error = msg;
+            });
     }
 
     async Task UnlockWithKeyAsync(byte[] key)
@@ -165,7 +217,9 @@ sealed class UnlockPanel
         if (ok) { unlocked(); return; }
         // Mot de passe changé sur un autre appareil : la clé enregistrée ne sert plus.
         App.Biometric.Disable();
-        biometricButton.Visibility = ViewStates.Gone;
+        biometricPrimary.Visibility = ViewStates.Gone;
+        usePasswordLink.Visibility = ViewStates.Gone;
+        ShowPasswordForm();
         passwordLayout.Error = T("Ton mot de passe a changé sur un autre appareil : saisis-le pour réactiver la biométrie.");
     }
 
@@ -232,12 +286,13 @@ sealed class UnlockPanel
     /// <summary>Code de récupération du kit d'urgence : ouvre le coffre puis oblige à choisir un nouveau mot de passe.</summary>
     async Task RecoverAsync()
     {
-        var code = await Ui.PromptAsync(activity, T("Code de récupération"), T("Code du kit d'urgence"),
-            message: T("Saisis le code de récupération imprimé dans ton kit d'urgence. Tu choisiras ensuite un nouveau mot de passe maître."));
+        var code = await Ui.PromptAsync(activity, T("Clé de récupération"), T("Clé du kit d'urgence"),
+            message: T("Saisis la clé de récupération imprimée dans ton kit d'urgence. Tu choisiras ensuite un nouveau mot de passe maître."));
         if (string.IsNullOrWhiteSpace(code)) return;
         Busy(true);
         try
         {
+            await App.Cloud.PullBeforeUnlockAsync();
             var s = await Task.Run(() => VaultSession.OpenWithRecovery(App.VaultPath, code));
             App.Open(s);
             Busy(false);
@@ -247,7 +302,7 @@ sealed class UnlockPanel
         catch (Exception e) when (e is VaultException or VaultRollbackException or IOException or FormatException)
         {
             Busy(false);
-            await Ui.InfoAsync(activity, T("Code refusé"), e is VaultException ve && ve.Code != "NO_RECOVERY" ? T("Ce code ne correspond pas à ce coffre.") : e.Message);
+            await Ui.InfoAsync(activity, T("Clé refusée"), e is VaultException ve && ve.Code != "NO_RECOVERY" ? T("Cette clé ne correspond pas à ce coffre.") : e.Message);
         }
     }
 }

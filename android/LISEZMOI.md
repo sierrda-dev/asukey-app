@@ -1,9 +1,9 @@
-# asukey pour Android 0.4.1
+# asukey pour Android 0.4.12
 
-Première version Android d'asukey, au même niveau que Windows 0.4.1. L'app est écrite en C# avec .NET pour Android
+Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.12). L'app est écrite en C# avec .NET pour Android
 et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
 clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
-XAML ni MAUI.
+XAML ni MAUI. Les pastilles et la navigation utilisent **Material Symbols Rounded** (filled / outlined).
 
 ## Ouvrir et compiler
 
@@ -11,7 +11,9 @@ XAML ni MAUI.
   ne contient pas le projet Android, pour ne pas mélanger.
 - Visual Studio 2026 avec la charge de travail « Développement .NET Multi-platform App UI » (elle installe le SDK
   Android et la charge `android`). En ligne de commande : `dotnet workload install android`, puis
-  `dotnet build android/Asukey.Android -c Debug` (APK) ou `-c Release` (bundle `.aab` pour le Play Store).
+  `dotnet build android/Asukey.Android -c Debug` (APK sideloadable, assemblies embarquées) ou `-c Release`
+  (bundle `.aab` pour le Play Store).
+  Sur GitHub Actions, chaque push `main` / PR publie l'artefact `android-debug-apk` (APK Debug sideloadable).
 - Cible : `net10.0-android` (API 36), Android 11 minimum (API 30). Pour passer à .NET 11 et Android 17, remplacer
   `net10.0-android` par `net11.0-android` dans `Asukey.Android.csproj` : rien d'autre à changer.
 - Identifiant de l'app : `dev.sierrda.asukey`. Pour le Play Store, signer avec une clé d'upload (Visual Studio ›
@@ -46,21 +48,27 @@ XAML ni MAUI.
   Windows : une clé créée sur le téléphone sert sur le PC et inversement. Vérifications : navigateurs reconnus par
   la liste officielle de Google (livrée dans l'app, rafraîchie chaque semaine) ; apps autorisées par le fichier
   `/.well-known/assetlinks.json` du site.
+- **Navigation** : Coffre · Sentinelle · Réglages (générateur en feuille Material, pas en onglet) ; rail ≥ 600 dp.
 - **Apparence** : couleurs d'asukey (bleu #0570EB) ou du fond d'écran (Material You), clair/sombre/système, icône
-  thématique, geste « retour » prédictif, tablettes et pliables (rail de navigation au-delà de 600 dp).
+  thématique, geste « retour » prédictif, tablettes et pliables. Barre d'outils flottante dans la fiche, glisser pour copier, tirer pour synchroniser,
+  transitions et indicateurs Material 3 Expressive.
 - **Sécurité** : captures d'écran bloquées par défaut, presse-papiers marqué sensible et vidé après le délai des
   réglages, aucune sauvegarde Android du coffre.
 
 ## Pas encore dans cette version
 
 Gestion des coffres partagés (lecture seule sur Android), Envoi sécurisé, mode voyage, accès d'urgence,
-déverrouillage par clé FIDO2, scan de QR code 2FA, agent SSH, widgets.
+déverrouillage par clé FIDO2, agent SSH, widgets. Le scan 2FA se fait via Photo Picker / collage otpauth://
+(scan caméra live Google Code Scanner prévu ensuite).
 
 ## État des vérifications
 
 - Compilé sans erreur ni avertissement (Debug et Release, analyseurs actifs, `TreatWarningsAsErrors`), avec le
   SDK .NET 10 et la charge Android 36.1.2. L'APK et le `.aab` sont produits.
-- Tests du cœur : 149/149 passés, dont 2 nouveaux pour les clés d'accès Android (`tests/Asukey.Tests/V041AndroidTests.cs`).
-- **Pas encore lancé sur un téléphone ni un émulateur.** À vérifier en priorité : écran de démarrage, déverrouillage
-  biométrique, remplissage dans Chrome et dans une app, création et utilisation d'une clé d'accès (par exemple sur
-  webauthn.io), synchronisation avec le coffre Windows.
+- Tests du cœur : 153/153 passés (dont les tests clés d'accès Android).
+- **0.4.3** : plantage au lancement d'un APK Debug sideloadé corrigé (`EmbedAssembliesIntoApk`) ; vérifié sur
+  émulateur API 34 (démarrage jusqu'à l'onboarding). À poursuivre : biométrie, remplissage, clés d'accès,
+  synchro avec le coffre Windows.
+- **0.4.4** : polish UX Material 3 (pastilles colorées, bandeau pastel Remplissage, hub Catégories, FAB
+  « Nouvel élément », Sentinelle score + robustesse + cartes d'alerte, menu profil Verrouiller / Réglages).
+  Compile à valider via artefact CI `android-debug-apk`.

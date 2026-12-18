@@ -25,16 +25,50 @@
     <item name="colorSurfaceContainerHighest">@color/m3_surface_container_highest</item>
     <item name="colorOutline">@color/m3_outline</item>
     <item name="colorOutlineVariant">@color/m3_outline_variant</item>
+    <!-- Typographie : Google Sans Flex partout (voir values/type.xml). -->
+    <item name="fontFamily">@font/gsf_text</item>
+    <item name="android:fontFamily">@font/gsf_text</item>
+    <item name="textAppearanceDisplayLarge">@style/TextAppearance.Asukey.DisplayLarge</item>
+    <item name="textAppearanceDisplayLargeEmphasized">@style/TextAppearance.Asukey.DisplayLarge.Emphasized</item>
+    <item name="textAppearanceDisplayMedium">@style/TextAppearance.Asukey.DisplayMedium</item>
+    <item name="textAppearanceDisplayMediumEmphasized">@style/TextAppearance.Asukey.DisplayMedium.Emphasized</item>
+    <item name="textAppearanceDisplaySmall">@style/TextAppearance.Asukey.DisplaySmall</item>
+    <item name="textAppearanceDisplaySmallEmphasized">@style/TextAppearance.Asukey.DisplaySmall.Emphasized</item>
+    <item name="textAppearanceHeadlineLarge">@style/TextAppearance.Asukey.HeadlineLarge</item>
+    <item name="textAppearanceHeadlineLargeEmphasized">@style/TextAppearance.Asukey.HeadlineLarge.Emphasized</item>
+    <item name="textAppearanceHeadlineMedium">@style/TextAppearance.Asukey.HeadlineMedium</item>
+    <item name="textAppearanceHeadlineMediumEmphasized">@style/TextAppearance.Asukey.HeadlineMedium.Emphasized</item>
+    <item name="textAppearanceHeadlineSmall">@style/TextAppearance.Asukey.HeadlineSmall</item>
+    <item name="textAppearanceHeadlineSmallEmphasized">@style/TextAppearance.Asukey.HeadlineSmall.Emphasized</item>
+    <item name="textAppearanceTitleLarge">@style/TextAppearance.Asukey.TitleLarge</item>
+    <item name="textAppearanceTitleLargeEmphasized">@style/TextAppearance.Asukey.TitleLarge.Emphasized</item>
+    <item name="textAppearanceTitleMedium">@style/TextAppearance.Asukey.TitleMedium</item>
+    <item name="textAppearanceTitleMediumEmphasized">@style/TextAppearance.Asukey.TitleMedium.Emphasized</item>
+    <item name="textAppearanceTitleSmall">@style/TextAppearance.Asukey.TitleSmall</item>
+    <item name="textAppearanceTitleSmallEmphasized">@style/TextAppearance.Asukey.TitleSmall.Emphasized</item>
+    <item name="textAppearanceBodyLarge">@style/TextAppearance.Asukey.BodyLarge</item>
+    <item name="textAppearanceBodyLargeEmphasized">@style/TextAppearance.Asukey.BodyLarge.Emphasized</item>
+    <item name="textAppearanceBodyMedium">@style/TextAppearance.Asukey.BodyMedium</item>
+    <item name="textAppearanceBodyMediumEmphasized">@style/TextAppearance.Asukey.BodyMedium.Emphasized</item>
+    <item name="textAppearanceBodySmall">@style/TextAppearance.Asukey.BodySmall</item>
+    <item name="textAppearanceBodySmallEmphasized">@style/TextAppearance.Asukey.BodySmall.Emphasized</item>
+    <item name="textAppearanceLabelLarge">@style/TextAppearance.Asukey.LabelLarge</item>
+    <item name="textAppearanceLabelLargeEmphasized">@style/TextAppearance.Asukey.LabelLarge.Emphasized</item>
+    <item name="textAppearanceLabelMedium">@style/TextAppearance.Asukey.LabelMedium</item>
+    <item name="textAppearanceLabelMediumEmphasized">@style/TextAppearance.Asukey.LabelMedium.Emphasized</item>
+    <item name="textAppearanceLabelSmall">@style/TextAppearance.Asukey.LabelSmall</item>
+    <item name="textAppearanceLabelSmallEmphasized">@style/TextAppearance.Asukey.LabelSmall.Emphasized</item>
     <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
     <item name="android:navigationBarColor">@android:color/transparent</item>
     <item name="android:statusBarColor">@android:color/transparent</item>
     <item name="android:windowLayoutInDisplayCutoutMode">always</item>
   </style>
 
-  <!-- Écran de démarrage (Android 12+) : logo sur fond de surface, puis Theme.Asukey. -->
+  <!-- Écran de démarrage (Android 12+) : logo animé (la serrure se forme) sur fond de surface, puis Theme.Asukey. -->
   <style name="Theme.Asukey.Starting" parent="Theme.Asukey">
     <item name="android:windowSplashScreenBackground">@color/m3_surface</item>
-    <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo_animated</item>
+    <item name="android:windowSplashScreenAnimationDuration">600</item>
   </style>
 
   <!-- Fenêtres appelées par le remplissage automatique et les clés d'accès : feuille posée sur l'app d'origine. -->

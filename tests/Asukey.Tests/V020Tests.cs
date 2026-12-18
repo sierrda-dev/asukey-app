@@ -156,7 +156,12 @@ public static class V020Tests
         Assert.False(System.Text.RegularExpressions.Regex.IsMatch(apps, "[0-9a-f]{8}-[0-9a-f]{4}-|GOCSPX|apps\\.googleusercontent", System.Text.RegularExpressions.RegexOptions.IgnoreCase), "CloudApps.cs public sans identifiant");
         Assert.True(Read(".gitignore").Contains("CloudApps.Local.cs", StringComparison.Ordinal), "CloudApps.Local.cs ignoré par Git");
         var ci = Read(".github/workflows/ci.yml");
-        Assert.False(ci.Contains("{{ secrets", StringComparison.Ordinal), "la CI n'utilise aucun secret");
+        // Seuls secrets admis (choix d'Eric, déc. 2026) : les identifiants publics des applications cloud, pour l'APK de
+        // test Android. Jamais de clé de signature ni d'autre secret ; ils ne sont écrits que dans les *.Local.cs ignorés.
+        string[] allowed = ["ASUKEY_ONEDRIVE_CLIENT_ID", "ASUKEY_GOOGLE_CLIENT_ID", "ASUKEY_GOOGLE_CLIENT_SECRET", "ASUKEY_DROPBOX_APP_KEY"];
+        var used = System.Text.RegularExpressions.Regex.Matches(ci, @"\{\{\s*secrets\.(\w+)").Select(m => m.Groups[1].Value).Distinct().ToList();
+        Assert.True(used.All(allowed.Contains), "la CI n'utilise aucun autre secret que les identifiants cloud : " + string.Join(", ", used));
+        Assert.False(System.Text.RegularExpressions.Regex.IsMatch(ci, @"\{\{\s*secrets\s*\[|toJSON\(\s*secrets"), "aucun accès global aux secrets");
         Assert.False(ci.Contains(".pfx", StringComparison.OrdinalIgnoreCase), "la CI ne signe rien");
         foreach (var script in new[] { "tools/release.ps1", "tools/store.ps1" })
             Assert.True(Read(script).Contains("CloudApps.Local.cs", StringComparison.Ordinal), "publication refusée sans identifiants cloud : " + script);

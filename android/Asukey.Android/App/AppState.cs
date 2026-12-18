@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Android.Content;
 using Android.OS;
 using Asukey.Core.Model;
@@ -34,7 +34,7 @@ static class App
         DefaultRequestHeaders = { { "User-Agent", "asukey-android/" + Version } },
     };
 
-    public const string Version = "0.4.1";
+    public const string Version = "0.4.11";
 
     /// <summary>Le coffre a changé (modification ici, synchro reçue) : les écrans se mettent à jour.</summary>
     public static event Action? Changed;
@@ -86,7 +86,28 @@ static class App
     /// <summary>Coffre ouvert : synchronisation, rapport de la Sentinelle recalculé à la demande.</summary>
     public static void Open(VaultSession s)
     {
-        Session?.Dispose();
+        // Remplacer une session : attendre la synchro en cours pour ne pas Dispose pendant un Encrypt.
+        var previous = Session;
+        Session = null;
+        report = null;
+        if (previous != null)
+        {
+            Cloud.CancelPending();
+            _ = ReplaceSessionAsync(previous, s);
+            return;
+        }
+        Attach(s);
+    }
+
+    static async Task ReplaceSessionAsync(VaultSession previous, VaultSession next)
+    {
+        await Cloud.DrainAsync().ConfigureAwait(false);
+        previous.Dispose();
+        main.Post(() => Attach(next));
+    }
+
+    static void Attach(VaultSession s)
+    {
         Session = s;
         report = null;
         Biometric.ForgetIfOtherVault(s.SeenKey);
@@ -101,24 +122,36 @@ static class App
         _ = Cloud.SyncNowAsync(quiet: true);
         _ = RefreshPasskeyDirectoryAsync();
         Notifications.CheckExpiry();
+        main.Post(() => Changed?.Invoke());
     }
 
     /// <summary>Signale un changement fait sans passer par Save (filtre, rapport).</summary>
     public static void RaiseChanged() => main.Post(() => Changed?.Invoke());
 
+    /// <summary>
+    /// Verrouille sans bloquer le thread UI : la DEK n'est zéroée qu'après la synchro en cours
+    /// (sinon risque de corruption du fichier .vault).
+    /// </summary>
     public static void Lock()
     {
         if (Session is not { } s) return;
         Session = null;
         report = null;
         Breaches = null;
-        s.Dispose();
+        Cloud.CancelPending();
         Strength.ClearCache();
         SecureClipboard.ClearIfOurs();
         try { var share = Path.Combine(Context.CacheDir!.AbsolutePath, "partage"); if (Directory.Exists(share)) Directory.Delete(share, true); }
         catch (IOException) { }
-        _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées, coffre verrouillé
         main.Post(() => Locked?.Invoke());
+        _ = FinalizeLockAsync(s);
+    }
+
+    static async Task FinalizeLockAsync(VaultSession s)
+    {
+        await Cloud.DrainAsync().ConfigureAwait(false);
+        s.Dispose();
+        _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées, coffre verrouillé
     }
 
     /// <summary>Rapport de la Sentinelle (calculé une fois par modification du coffre).</summary>
@@ -160,12 +193,26 @@ sealed class DroidPrefs
     public bool AllowScreenshots { get; set; }
     public bool BiometricAsked { get; set; }
     public bool NotificationsAsked { get; set; }
+    /// <summary>Astuce « glisser pour copier » déjà montrée une fois dans la liste.</summary>
+    public bool SwipeHintShown { get; set; }
+    /// <summary>Astuce « Afficher » (choisir un coffre, épingler un tag) déjà montrée (0.4.2).</summary>
+    public bool NavHintShown { get; set; }
+    /// <summary>Tri de la liste, comme le bouton « Trier » de Windows : updated (par défaut, comme Windows), title ou created (0.4.2).</summary>
+    public string Sort { get; set; } = "updated";
     /// <summary>Suggestions du remplissage automatique dans la barre du clavier (Android 11+).</summary>
     public bool InlineSuggestions { get; set; } = true;
+    /// <summary>Bandeau « Active le remplissage » masqué volontairement (jusqu'à activation système).</summary>
+    public bool AutofillBannerDismissed { get; set; }
+    /// <summary>Requêtes récentes de la SearchView du coffre (locales, max 8).</summary>
+    public List<string> RecentSearches { get; set; } = [];
+    /// <summary>Tags épinglés en tête de la feuille « Afficher » (0.4.2), dans l'ordre d'épinglage.</summary>
+    public List<string> PinnedTags { get; set; } = [];
     /// <summary>Applications Android associées à un site, ajoutées quand tu choisis un identifiant pour une app.</summary>
     public Dictionary<string, string> AppSites { get; set; } = [];
     /// <summary>Sites signalés comme trompeurs que tu as marqués « C'est bien le bon site ».</summary>
     public List<string> TrustedLookalikes { get; set; } = [];
+    /// <summary>Score de la Sentinelle par jour (« yyyy-MM-dd » → 0-100), 90 jours au plus, pour la courbe d'évolution.</summary>
+    public Dictionary<string, int> ScoreHistory { get; set; } = [];
 
     [System.Text.Json.Serialization.JsonIgnore] public string FilePath { get; private set; } = "";
 

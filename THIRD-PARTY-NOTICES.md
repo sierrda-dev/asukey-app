@@ -11,6 +11,9 @@ leurs propres licences, toutes compatibles avec la GPLv3.
 | Public Suffix List | `src/Asukey.Core/Bridge/public_suffix_list.dat`, `extension/psl.js` | MPL 2.0 |
 | Vecteurs Wycheproof (tests seulement) | `tests/Asukey.Tests/Vectors/wycheproof_*.json` | Apache 2.0 |
 | AndroidX, Material Components (Android) | `android/` (paquets NuGet) | Apache 2.0 |
+| ZXing.Net (lecture des QR codes 2FA, Android) | `android/` (paquet NuGet) | Apache 2.0 |
+| Police Google Sans Flex (Android) | `android/Asukey.Android/Resources/font` | SIL OFL 1.1 ([licence](tools/android/OFL-google-sans-flex.txt)) |
+| Police Google Sans Code (Android) | `android/Asukey.Android/Resources/font` | SIL OFL 1.1 ([licence](tools/android/OFL-google-sans-code.txt)) |
 | hash-wasm (génération des vecteurs de test, non livré) | `tools/vectors` | MIT |
 
 Les noms et logos de services tiers (OneDrive, Google Drive, Dropbox, 1Password, Bitwarden…) appartiennent à leurs

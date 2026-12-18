@@ -115,14 +115,14 @@ static class Flows
     public static async Task NewRecoveryCodeAsync(BaseActivity a)
     {
         if (App.Session is not { } s) return;
-        if (await ConfirmMasterPasswordAsync(a, T("Un nouveau code de récupération remplacera l'ancien.")) == null) return;
+        if (await ConfirmMasterPasswordAsync(a, T("Une nouvelle clé de récupération remplacera l'ancienne.")) == null) return;
         var code = s.SetupRecovery();
         var tv = Ui.Text(a, code, Resource.Attribute.textAppearanceTitleLargeEmphasized);
-        tv.Typeface = Android.Graphics.Typeface.Monospace;
+        Ui.UseMono(tv);
         tv.SetTextIsSelectable(true);
-        var box = Ui.V(a, 12, Ui.Body(a, T("Note ce code ou enregistre le kit d'urgence : il ne sera plus affiché."), muted: true), tv);
+        var box = Ui.V(a, 12, Ui.Body(a, T("Note cette clé ou enregistre le kit d'urgence : elle ne sera plus affichée."), muted: true), tv);
         Ui.Pad(box, 24, 8, 24, 0);
-        new MaterialAlertDialogBuilder(a).SetTitle(T("Nouveau code de récupération"))!.SetView(box)!
+        new MaterialAlertDialogBuilder(a).SetTitle(T("Nouvelle clé de récupération"))!.SetView(box)!
             .SetPositiveButton(T("Enregistrer le kit (PDF)"), (_, _) => _ = SaveEmergencyKitAsync(a, code))!
             .SetNegativeButton(T("Fermer"), (_, _) => { })!.Show();
     }
@@ -147,7 +147,7 @@ static class Flows
         string key;
         using (Wait(a, T("Chiffrement du coffre…"))) key = await s.EnableSecretKeyAsync(pw2);
         var tv = Ui.Text(a, key, Resource.Attribute.textAppearanceTitleMediumEmphasized);
-        tv.Typeface = Android.Graphics.Typeface.Monospace;
+        Ui.UseMono(tv);
         tv.SetTextIsSelectable(true);
         var box = Ui.V(a, 12, Ui.Body(a, T("Garde-la avec ton kit d'urgence : refais le kit maintenant pour qu'il la contienne."), muted: true), tv);
         Ui.Pad(box, 24, 8, 24, 0);
@@ -222,8 +222,9 @@ static class Flows
     public static bool IsAutofillService(Context c)
     {
         if (Build.VERSION.SdkInt < BuildVersionCodes.O) return false;
-        var am = (AutofillManager?)c.GetSystemService(Java.Lang.Class.FromType(typeof(AutofillManager)));
-        return am?.HasEnabledAutofillServices == true;
+        // Réglage système : « package/classe » du service actif — plus fiable que HasEnabledAutofillServices.
+        var active = Android.Provider.Settings.Secure.GetString(c.ContentResolver, "autofill_service");
+        return !string.IsNullOrEmpty(active) && active.StartsWith(c.PackageName!, StringComparison.Ordinal);
     }
 
     public static void OpenAutofillSettings(Activity a)

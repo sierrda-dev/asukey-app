@@ -9,9 +9,13 @@ using Asukey.Core.Security;
 namespace Asukey.Droid.Autofill;
 
 /// <summary>Nature d'un champ de formulaire reconnu.</summary>
-enum FieldKind { Username, Password, NewPassword, Otp }
+enum FieldKind { Username, Password, NewPassword, Otp, Card, Identity }
 
-sealed record FormField(AutofillId Id, FieldKind Kind, string Value, bool Focused);
+/// <summary>Champ reconnu. Slot = emplacement d'une carte ou d'une identité (FormFill), ou l'e-mail / téléphone d'un identifiant.</summary>
+sealed record FormField(AutofillId Id, FieldKind Kind, string Value, bool Focused, string? Slot = null, int MaxLength = 0);
+
+/// <summary>Ce que le formulaire demande : un identifiant, une carte bancaire ou une identité (adresse, nom…).</summary>
+enum FormKind { Login, Card, Identity }
 
 /// <summary>
 /// Formulaire de connexion lu dans la structure d'une app ou d'une page : champs reconnus, domaine web (navigateurs)
@@ -30,6 +34,12 @@ sealed class ParsedForm
     public AutofillId[] Ids => [.. Fields.Select(f => f.Id)];
     public bool HasPassword => Fields.Any(f => f.Kind is FieldKind.Password or FieldKind.NewPassword);
     public bool IsSignUp => Fields.Any(f => f.Kind == FieldKind.NewPassword) && !Fields.Any(f => f.Kind == FieldKind.Password);
+
+    /// <summary>Carte ou identité seulement sans mot de passe : un formulaire de connexion reste un formulaire de connexion.</summary>
+    public FormKind Kind => HasPassword ? FormKind.Login
+        : Fields.Any(f => f.Kind == FieldKind.Card) ? FormKind.Card
+        : Fields.Any(f => f.Kind == FieldKind.Identity) ? FormKind.Identity
+        : FormKind.Login;
 
     /// <summary>Origine https de la page (navigateurs) ou null pour une app native.</summary>
     public string? Origin => WebDomain is { Length: > 0 } d ? $"{(WebScheme is "http" ? "http" : "https")}://{d}" : null;
@@ -55,17 +65,22 @@ sealed class ParsedForm
     public static ParsedForm Parse(AssistStructure structure)
     {
         var form = new ParsedForm { Package = structure.ActivityComponent?.PackageName ?? "" };
-        var texts = new List<(AssistStructure.ViewNode Node, FieldKind? Kind)>();
+        var texts = new List<(AssistStructure.ViewNode Node, (FieldKind Kind, string? Slot)? Kind)>();
         for (var i = 0; i < structure.WindowNodeCount; i++)
             if (structure.GetWindowNodeAt(i)?.RootViewNode is { } root) Walk(root, form, texts);
 
         foreach (var (node, kind) in texts)
-            if (kind is { } k && node.AutofillId is { } id) form.Fields.Add(new FormField(id, k, Value(node), node.IsFocused));
+            if (kind is { } k && node.AutofillId is { } id) form.Fields.Add(new FormField(id, k.Kind, Value(node), node.IsFocused, k.Slot, MaxLength(node)));
+
+        // Formulaire d'adresse ou de paiement (sans mot de passe) : son e-mail et son téléphone sont ceux de l'identité.
+        if (form.Kind is FormKind.Card or FormKind.Identity)
+            for (var i = 0; i < form.Fields.Count; i++)
+                if (form.Fields[i] is { Kind: FieldKind.Username, Slot: FormFill.Email or FormFill.Tel } f) form.Fields[i] = f with { Kind = FieldKind.Identity };
 
         // Pas de champ d'identifiant reconnu : le champ texte juste avant le premier mot de passe.
         if (form.HasPassword && !form.Of(FieldKind.Username).Any())
         {
-            var first = texts.FindIndex(t => t.Kind is FieldKind.Password or FieldKind.NewPassword);
+            var first = texts.FindIndex(t => t.Kind?.Kind is FieldKind.Password or FieldKind.NewPassword);
             for (var i = first - 1; i >= 0; i--)
                 if (texts[i].Kind == null && texts[i].Node.AutofillId is { } id)
                 {
@@ -77,9 +92,11 @@ sealed class ParsedForm
         return form;
     }
 
+    static int MaxLength(AssistStructure.ViewNode n) => OperatingSystem.IsAndroidVersionAtLeast(28) && n.MaxTextLength > 0 ? n.MaxTextLength : 0;
+
     static string Value(AssistStructure.ViewNode n) => n.AutofillValue is { IsText: true } v ? v.TextValue ?? "" : n.Text ?? "";
 
-    static void Walk(AssistStructure.ViewNode node, ParsedForm form, List<(AssistStructure.ViewNode, FieldKind?)> texts)
+    static void Walk(AssistStructure.ViewNode node, ParsedForm form, List<(AssistStructure.ViewNode, (FieldKind, string?)?)> texts)
     {
         if (node.WebDomain is { Length: > 0 } d && form.WebDomain == null)
         {
@@ -97,16 +114,35 @@ sealed class ParsedForm
     static readonly string[] OtpWords = ["otp", "totp", "2fa", "mfa", "onetimecode", "one-time-code", "verification", "verificationcode", "authcode", "codesecurite", "code"];
     static readonly string[] SearchWords = ["search", "recherche", "query", "q", "find", "filter"];
 
-    static FieldKind? Classify(AssistStructure.ViewNode n)
+    /// <summary>Indices Android (View.AUTOFILL_HINT_*, androidx HintConstants) des cartes et des identités.</summary>
+    static readonly Dictionary<string, string> HintSlots = new(StringComparer.Ordinal)
+    {
+        ["creditcardnumber"] = FormFill.CardNumber, ["creditcardsecuritycode"] = FormFill.CardCsc,
+        ["creditcardexpirationdate"] = FormFill.CardExp, ["creditcardexpirationmonth"] = FormFill.CardExpMonth,
+        ["creditcardexpirationyear"] = FormFill.CardExpYear,
+        ["name"] = FormFill.Name, ["personname"] = FormFill.Name, ["persongivenname"] = FormFill.GivenName, ["personfamilyname"] = FormFill.FamilyName,
+        ["postalcode"] = FormFill.PostalCode, ["addresslocality"] = FormFill.City, ["addresscountry"] = FormFill.Country,
+        ["streetaddress"] = FormFill.Line1, ["postaladdress"] = FormFill.Line1, ["extendedaddress"] = FormFill.Line2, ["birthdatefull"] = FormFill.Birthday,
+    };
+
+    static (FieldKind, string?)? Slotted(string? slot) => slot == null ? null
+        : FormFill.IsCard(slot) ? (FieldKind.Card, slot)
+        : slot is FormFill.Email or FormFill.Tel ? (FieldKind.Username, slot)
+        : (FieldKind.Identity, slot);
+
+    static (FieldKind, string?)? Classify(AssistStructure.ViewNode n)
     {
         // 1. Indices déclarés par l'app.
         foreach (var raw in n.GetAutofillHints() ?? [])
         {
             var h = raw.ToLowerInvariant();
-            if (h.Contains("newpassword", StringComparison.Ordinal) || h == "new-password") return FieldKind.NewPassword;
-            if (h.Contains("password", StringComparison.Ordinal)) return FieldKind.Password;
-            if (h.Contains("otp", StringComparison.Ordinal) || h == "one-time-code") return FieldKind.Otp;
-            if (h is "username" or "emailaddress" or "email" or "phone" or "phonenumber" or "newusername") return FieldKind.Username;
+            if (h.Contains("newpassword", StringComparison.Ordinal) || h == "new-password") return (FieldKind.NewPassword, null);
+            if (h.Contains("password", StringComparison.Ordinal)) return (FieldKind.Password, null);
+            if (h.Contains("otp", StringComparison.Ordinal) || h == "one-time-code") return (FieldKind.Otp, null);
+            if (h is "emailaddress" or "email") return (FieldKind.Username, FormFill.Email);
+            if (h is "phone" or "phonenumber") return (FieldKind.Username, FormFill.Tel);
+            if (h is "username" or "newusername") return (FieldKind.Username, null);
+            if ((HintSlots.GetValueOrDefault(h) ?? FormFill.SlotOfAutocomplete(h)) is { } hs) return Slotted(hs);
         }
         // 2. Attributs HTML (pages dans un navigateur ou une WebView).
         string type = "", auto = "", names = "";
@@ -121,30 +157,36 @@ sealed class ParsedForm
                 else if (key is "name" or "id" or "placeholder" or "aria-label") names += " " + val;
             }
             if (type is "hidden" or "submit" or "button" or "checkbox" or "radio" or "search") return null;
-            if (auto.Contains("new-password", StringComparison.Ordinal)) return FieldKind.NewPassword;
-            if (auto.Contains("current-password", StringComparison.Ordinal)) return FieldKind.Password;
-            if (auto.Contains("one-time-code", StringComparison.Ordinal)) return FieldKind.Otp;
-            if (auto.Contains("username", StringComparison.Ordinal) || auto.Contains("email", StringComparison.Ordinal)) return FieldKind.Username;
-            if (type == "password") return Has(names, ["new", "nouveau", "confirm", "register", "signup"]) ? FieldKind.NewPassword : FieldKind.Password;
-            if (type is "email") return FieldKind.Username;
+            if (auto.Contains("new-password", StringComparison.Ordinal)) return (FieldKind.NewPassword, null);
+            if (auto.Contains("current-password", StringComparison.Ordinal)) return (FieldKind.Password, null);
+            if (auto.Contains("one-time-code", StringComparison.Ordinal)) return (FieldKind.Otp, null);
+            if (auto.Contains("username", StringComparison.Ordinal)) return (FieldKind.Username, null);
+            if (FormFill.SlotOfAutocomplete(auto) is { } slot) return Slotted(slot);
+            if (type == "password") return (Has(names, ["new", "nouveau", "confirm", "register", "signup"]) ? FieldKind.NewPassword : FieldKind.Password, null);
+            if (type is "email") return (FieldKind.Username, FormFill.Email);
+            if (type is "tel") return (FieldKind.Username, FormFill.Tel);
         }
         // 3. Type de saisie.
         var input = n.InputType;
         var cls = input & InputTypes.MaskClass;
         var variation = input & InputTypes.MaskVariation;
         if (cls == InputTypes.ClassText && (variation == InputTypes.TextVariationPassword || variation == InputTypes.TextVariationWebPassword || variation == InputTypes.TextVariationVisiblePassword))
-            return FieldKind.Password;
-        if (cls == InputTypes.ClassNumber && variation == InputTypes.NumberVariationPassword) return FieldKind.Password;
+            return (FieldKind.Password, null);
+        if (cls == InputTypes.ClassNumber && variation == InputTypes.NumberVariationPassword) return (FieldKind.Password, null);
         if (cls == InputTypes.ClassText && (variation == InputTypes.TextVariationEmailAddress || variation == InputTypes.TextVariationWebEmailAddress))
-            return FieldKind.Username;
+            return (FieldKind.Username, FormFill.Email);
         // 4. Mots-clés de l'identifiant du champ et de son indication.
-        var words = Fold($"{names} {n.IdEntry} {n.Hint} {n.ContentDescription}");
+        var label = $"{names} {n.IdEntry} {n.Hint} {n.ContentDescription}";
+        var words = Fold(label);
         if (words.Trim().Length == 0) return null;
         if (Has(words, SearchWords) && !Has(words, UserWords)) return null;
-        if (Has(words, PasswordWords)) return FieldKind.Password;
-        if (Has(words, OtpWords) && (cls == InputTypes.ClassNumber || Has(words, ["otp", "2fa", "totp", "mfa", "authenticator", "authentification"]))) return FieldKind.Otp;
-        if (Has(words, UserWords)) return FieldKind.Username;
-        return null;
+        if (Has(words, PasswordWords)) return (FieldKind.Password, null);
+        // Carte et adresse avant le code à usage unique : « cryptogramme », « code postal » ne sont pas des codes 2FA.
+        var guess = FormFill.SlotOfWords(label);
+        if (guess != null && (FormFill.IsCard(guess) || guess is not (FormFill.Name or FormFill.Email or FormFill.Tel) && !Has(words, UserWords))) return Slotted(guess);
+        if (Has(words, OtpWords) && (cls == InputTypes.ClassNumber || Has(words, ["otp", "2fa", "totp", "mfa", "authenticator", "authentification"]))) return (FieldKind.Otp, null);
+        if (Has(words, UserWords)) return (FieldKind.Username, guess is FormFill.Email or FormFill.Tel ? guess : null);
+        return Slotted(guess);
     }
 
     static string Fold(string s) => UI.Search.Fold(s).Replace(" ", "_", StringComparison.Ordinal);
@@ -180,20 +222,21 @@ static class AutofillMatch
         if (form.Origin is { } origin) found = items.Where(i => BridgeServer.Matches(i, origin));
         else
         {
-            // App native : site appris lors d'un choix précédent, sinon nom du site présent dans le nom du paquet
-            // (« com.paypal.android.p2pmobile » ↔ paypal.com). Jamais pour un paquet de moins de 4 lettres.
+            // App native : uniquement l'association apprise (choix explicite « Rechercher dans asukey »).
+            // Plus d'heuristique sur le nom du paquet (com.paypal… ↔ paypal.com) : trop facile à imiter.
             var learnt = App.Prefs.AppSites.TryGetValue(form.Package, out var host) ? host : null;
             string? learntItem = null;
             if (learnt != null && learnt.StartsWith("item:", StringComparison.Ordinal)) { learntItem = learnt[5..]; learnt = null; }
-            var parts = form.Package.ToLowerInvariant().Split('.', StringSplitOptions.RemoveEmptyEntries);
-            found = items.Where(i => i.Id == learntItem || AutofillRules.Urls(i).Any(u =>
+            found = items.Where(i =>
             {
-                var h = Watchtower.HostOf(u.Url);
-                if (h.Length == 0 || u.Mode == AutofillRules.Never) return false;
-                if (learnt != null && AutofillRules.HostMatches(h, learnt, null)) return true;
-                var label = AutofillRules.SiteOf(h).Split('.')[0];
-                return label.Length >= 4 && parts.Skip(1).Contains(label, StringComparer.Ordinal);
-            }));
+                if (i.Id == learntItem) return true;
+                if (learnt == null) return false;
+                return AutofillRules.Urls(i).Any(u =>
+                {
+                    var h = Watchtower.HostOf(u.Url);
+                    return h.Length > 0 && u.Mode != AutofillRules.Never && AutofillRules.HostMatches(h, learnt, null);
+                });
+            });
         }
         return [.. found.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(20)];
     }

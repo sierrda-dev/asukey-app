@@ -25,7 +25,6 @@ public sealed partial class ShellView
             _ => S.Items.Where(i => i.IsActive),
         };
         if (_filter == "fav") items = items.Where(i => i.Fav);
-        else if (_filter == "dev") items = items.Where(i => i.Category is Categories.SshKey or Categories.ApiKey or Categories.Environment);
         else if (_filter == "expiring") { var ids = Expiring().Select(x => x.Item.Id).ToHashSet(); items = items.Where(i => ids.Contains(i.Id)); }
         else if (_filter.StartsWith("vault:", StringComparison.Ordinal)) items = items.Where(i => i.VaultId == _filter[6..]);
         else if (_filter.StartsWith("tag:", StringComparison.Ordinal)) items = items.Where(i => i.Tags.Contains(_filter[4..], StringComparer.CurrentCultureIgnoreCase));
@@ -38,7 +37,7 @@ public sealed partial class ShellView
         var q = Query;
         var items = Scope();
         if (_category != null) items = items.Where(i => i.Category == _category);
-        if (q.Length > 0) items = items.Where(i => Ui.Matches(SearchText(i), q)); // sans accents ni majuscules (0.3.1)
+        if (q.Length > 0) items = items.Where(i => _itemSearch.Matches(i, q)); // sans accents ni majuscules, tous les mots (0.4.2)
         return (_sort switch
         {
             "updated" => items.OrderByDescending(i => i.Updated),
@@ -47,19 +46,17 @@ public sealed partial class ShellView
         }).ToList();
     }
 
-    /// <summary>Texte cherché d'un élément (titre, identifiant, e-mail, site, tags, notes), préparé une fois par version de l'élément.</summary>
-    private string SearchText(VaultItem i)
-    {
-        if (_searchText.TryGetValue(i.Id, out var c) && c.Updated == i.Updated) return c.Text;
-        var text = string.Join('\n', i.Title, i.Field("username"), i.Field("email"), i.Field("signin"), Watchtower.HostOf(i.Field("url")), string.Join('\n', i.Tags), i.Notes);
-        _searchText[i.Id] = (i.Updated, text);
-        return text;
-    }
-
-    /// <summary>Brouillons laissés par un verrouillage pendant une saisie (0.0.6).</summary>
+    /// <summary>Brouillons laissés par un verrouillage pendant une saisie (0.0.6), et bandeau d'association navigateur.</summary>
     private void BuildDrafts()
     {
         _drafts.Children.Clear();
+        // Association navigateur : visible tant qu'aucun navigateur n'est lié (remplissage = parcours critique).
+        if (!_browserHintDismissed && _host.Settings.BrowserBridge && _host.Settings.Browsers.Count == 0)
+        {
+            var connect = Ui.Button(T("Connecter…"), () => _ = ConnectBrowserAsync(), accent: true);
+            var later = Ui.Subtle(T("Plus tard"), () => { _browserHintDismissed = true; BuildDrafts(); });
+            _drafts.Children.Add(Ui.Banner(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), "info", Ui.H(8, connect, later)));
+        }
         foreach (var d in S.Drafts.ToList())
         {
             var draft = d;
@@ -75,6 +72,12 @@ public sealed partial class ShellView
         }
     }
 
+    private async Task ConnectBrowserAsync()
+    {
+        await ExtensionsDialog.ShowAsync(_host);
+        BuildDrafts();
+    }
+
     private void RefreshList()
     {
         var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -86,7 +89,7 @@ public sealed partial class ShellView
         {
             var empty = Ui.V(8,
                 Ui.Icon(Query.Length > 0 ? "" : _filter == "trash" ? "" : "", 40, Theme.Line2),
-                Ui.Heading(Query.Length > 0 ? T("Aucun résultat") : _filter == "trash" ? T("Rien n'a été supprimé récemment.") : T("Aucun élément"), 16),
+                Ui.Heading(Query.Length > 0 ? T("Aucun résultat") : _filter == "trash" ? T("La corbeille est vide") : T("Aucun élément"), 16),
                 Ui.Text(Query.Length > 0 ? T("Rien ne correspond à « {0} ».", Query) : _filter == "trash" ? "" : T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), 13, muted: true));
             // Liste vide (0.3.1) : les deux actions sous la main, plutôt qu'un renvoi vers les réglages.
             if (Query.Length == 0 && _filter is not ("trash" or "archived"))
@@ -96,6 +99,18 @@ public sealed partial class ShellView
                 var buttons = Ui.H(8, create, import);
                 buttons.Margin = new Thickness(0, 10, 0, 0);
                 empty.Children.Add(buttons);
+            }
+            // Filtres qui restent (0.4.2) : de quoi élargir d'un clic quand ils ne laissent plus rien.
+            var widen = new List<UIElement>();
+            if (_category != null)
+                widen.Add(Ui.Subtle(T("Toutes les catégories"), () => { _category = null; UpdateCategoryButton(); RefreshList(); }));
+            if (Query.Length > 0 && _filter.StartsWith("vault:", StringComparison.Ordinal) && S.Vaults.Count > 1)
+                widen.Add(Ui.Subtle(T("Chercher dans tous les coffres"), () => Navigate("all")));
+            if (widen.Count > 0)
+            {
+                var row = Ui.H(8, widen.ToArray());
+                row.Margin = new Thickness(0, 10, 0, 0);
+                empty.Children.Add(row);
             }
             foreach (var c in empty.Children) if (c is FrameworkElement fe) fe.HorizontalAlignment = HorizontalAlignment.Center;
             ((TextBlock)empty.Children[2]).TextAlignment = TextAlignment.Center;

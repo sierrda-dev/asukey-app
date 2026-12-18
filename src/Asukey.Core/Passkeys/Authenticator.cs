@@ -58,6 +58,8 @@ public static partial class Authenticator
         var rp = (string.IsNullOrEmpty(rpId) ? host : rpId).ToLowerInvariant();
         if (!(host == rp || host.EndsWith("." + rp, StringComparison.Ordinal))) throw new PasskeyException("RPID");
         if (rp != "localhost" && !rp.Contains('.', StringComparison.Ordinal)) throw new PasskeyException("RPID");
+        // Comme Ctap.CheckRpId : refuser un suffixe public (« co.uk », « github.io ») comme rpId.
+        if (rp != "localhost" && Bridge.PublicSuffixList.IsPublicSuffix(rp)) throw new PasskeyException("RPID");
         return rp;
     }
 

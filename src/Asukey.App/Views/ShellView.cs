@@ -27,7 +27,7 @@ public sealed partial class ShellView : Grid
     // Barre latérale
     private readonly StackPanel _side = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 7, 10, 12) }; // 1re rubrique centrée sur l'en-tête de la liste (0.1.6)
     private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, 12) };
-    private bool _vaultsOpen = true, _tagsOpen = true, _categoriesOpen = true;
+    private bool _vaultsOpen = true, _sharedOpen = true, _pinsOpen = true; // groupes de la barre latérale (0.4.2)
 
     // Barre d'outils
     public TextBox Search { get; } = new() { MaxWidth = 520, Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 6, 10, 0), CornerRadius = new CornerRadius(4), FontSize = Theme.Body };
@@ -45,12 +45,13 @@ public sealed partial class ShellView : Grid
     private List<object> _entries = [];
     private List<string> _itemIds = [];                       // éléments affichés, dans l'ordre
     private readonly Dictionary<string, int> _entryIndex = [];   // identifiant → position dans _entries
-    private readonly Dictionary<string, (long Updated, string Text)> _searchText = []; // texte de recherche préparé
+    private readonly ItemSearch _itemSearch = new(Ui.CategoryLabel); // recherche commune à toutes les apps (0.4.2)
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _searchTimer;
     private bool _reportDirty = true, _reportInFlight;
     private int _reportGeneration;
     private readonly ScrollViewer _rowsScroll = new();
     private readonly Button _categoryButton;
+    private readonly Button _vaultChip = new() { Padding = new Thickness(10, 4, 8, 4), CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed }; // coffre en puce (0.4.2)
     private readonly StackPanel _drafts = new() { Spacing = 6, Padding = new Thickness(14, 0, 14, 6) };
     private readonly ContentControl _detail = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
 
@@ -60,10 +61,12 @@ public sealed partial class ShellView : Grid
     private string _sort = "updated";    // updated (groupes par mois) | title | created
     private string? _selected;
     private WatchtowerReport? _report;
-    private DispatcherTimerSlim? _otpTimer;
+    private readonly List<DispatcherTimerSlim> _otpTimers = [];
     private readonly List<(string Filter, string? Selected)> _history = [];
     private int _historyIndex = -1;
     private bool _navigating;
+    /// <summary>« Plus tard » sur le bandeau d'association navigateur : masqué jusqu'au prochain déverrouillage.</summary>
+    private bool _browserHintDismissed;
 
     private VaultSession S => _host.Session!;
     private string Query => Search.Text.Trim();
@@ -247,7 +250,9 @@ public sealed partial class ShellView : Grid
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _categoryButton = new Button { Padding = new Thickness(6, 6, 8, 6), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         Ui.Paint(_categoryButton, Theme.Transparent, Theme.Hover, Theme.Ink);
-        listHead.Children.Add(_categoryButton);
+        // Filtres de la liste (0.4.2) : catégorie, puis le coffre ouvert en puce qu'on retire d'un clic.
+        _vaultChip.Click += (_, _) => Navigate("all");
+        listHead.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _categoryButton, _vaultChip } });
         var find = Ui.IconButton("", T("Rechercher dans la liste (Ctrl+F)"), FocusSearch, Theme.Ink2);
         find.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(find, 1); listHead.Children.Add(find);
@@ -268,7 +273,7 @@ public sealed partial class ShellView : Grid
         AutomationProperties.SetName(_repeater, T("Éléments"));
         Grid.SetColumn(_main, 1); Grid.SetRow(_main, 1); Children.Add(_main);
 
-        _window.SetDragRegion(drag, appMenu, hidePane, paneMenu, showPane, _back, _forward, Search, help, newItem);
+        _window.SetDragRegion(drag, appMenu, hidePane, paneMenu, showPane, _back, _forward, Search, helpArea, help, _presentingPill, newItem);
         InitSidebarPane();
         InitNarrow(); // fenêtre étroite (0.4.1)
 
@@ -296,7 +301,7 @@ public sealed partial class ShellView : Grid
         _host.DataChanged += OnDataChanged;
         _host.PresentingChanged += OnPresentingChanged;
         KeyboardAccelerators.Add(Accel(VirtualKey.P, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _host.SetPresenting(!_host.Presenting)));
-        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; _host.PresentingChanged -= OnPresentingChanged; _otpTimer?.Stop(); _searchTimer?.Stop(); _reportGeneration++; };
+        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; _host.PresentingChanged -= OnPresentingChanged; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
         Loaded += async (_, _) =>
         {
             _window.RefreshRegions();
@@ -313,6 +318,11 @@ public sealed partial class ShellView : Grid
             {
                 try { await _host.EnableHelloAsync(); }
                 catch (Exception e) when (e is OperationCanceledException or NotSupportedException or InvalidOperationException) { await Dialogs.ErrorAsync(e.Message); }
+            }
+            if (!S.MustChangePassword && !_host.Settings.NavTipsShown)
+            {
+                await Task.Delay(800); // la barre latérale et la liste ont leur taille
+                ShowNavTips();
             }
         };
 
@@ -407,9 +417,15 @@ public sealed partial class ShellView : Grid
         _multi.Clear();
         _selected = id;
         HighlightSelection();
-        _otpTimer?.Stop();
-        _detail.Content = new ItemDetail(_host, it, this, t => _otpTimer = t);
+        StopOtpTimers();
+        _detail.Content = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
         Record(record);
+    }
+
+    private void StopOtpTimers()
+    {
+        foreach (var t in _otpTimers) t.Stop();
+        _otpTimers.Clear();
     }
 
     public async Task<EditorResult> NewItemAsync(string category, string? vaultId = null, Asukey.Core.Tools.CatalogEntry? service = null, bool canGoBack = false)

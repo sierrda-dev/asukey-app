@@ -1,4 +1,4 @@
-# asukey 0.4.1
+# asukey 0.4.2
 
 Gestionnaire de mots de passe **local** pour Windows 11, chiffré de bout en bout, sans compte en ligne.
 
@@ -8,7 +8,7 @@ Gestionnaire de mots de passe **local** pour Windows 11, chiffré de bout en bou
 | Cœur (chiffrement, coffre, partage, imports…) | `src/Asukey.Core` | .NET 10, **aucune dépendance externe** |
 | Application macOS (en préparation, non publiée) | `macos` | SwiftUI, macOS 13+, même format de coffre — voir macos/README.md |
 | Extension Chrome / Edge / Firefox | `extension` | Manifest V3 |
-| Tests | `tests`, `macos/Tests` | 112 tests du cœur (dont vecteurs Wycheproof et différentiels), tests JavaScript, `swift test` pour le Mac, 2 tests de bout en bout dans Chrome — tout lancer : `tools\tests.ps1` |
+| Tests | `tests`, `macos/Tests` | 153 tests du cœur (dont vecteurs Wycheproof et différentiels), tests JavaScript, `swift test` pour le Mac, 2 tests de bout en bout dans Chrome — tout lancer : `tools\tests.ps1` |
 
 ## Distribuer asukey à d'autres personnes
 
@@ -55,7 +55,7 @@ dotnet run --project tests/Asukey.Tests          # tests du cœur
 dotnet publish src/Asukey.App -c Release -r win-x64 -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true   # paquet MSIX
 ```
 
-La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, produit les MSIX x64/ARM64 non signés et le paquet de l'extension, sans aucun secret. Détails, synchronisation cloud et vérification d'une version publiée : [docs/COMPILER.md](docs/COMPILER.md).
+La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, et publie en artefacts (chaque push `main` et chaque PR) : APK Android Debug, MSIX Windows x64/ARM64 non signés, paquets d'extension — sans aucun secret. Détails : [docs/COMPILER.md](docs/COMPILER.md).
 
 Extension : [Chrome Web Store](https://chromewebstore.google.com/detail/enifbmdemcmalcmdpbhpjjenhoaepmhc) (Chrome, Brave) · [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/logfbppofeiooccdndjnipidfghlnnbp) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/asukey-mots-de-passe/), puis Réglages › Navigateur › Générer un code dans asukey. Pour développer : `chrome://extensions` → Mode développeur → « Charger l'extension non empaquetée » → dossier `extension`.
 

@@ -31,10 +31,15 @@ public sealed class AutofillActivity : OverlayActivity
     internal static Intent FillIntent(Context c, string mode, string? site = null)
         => new Intent(c, typeof(AutofillActivity)).PutExtra("mode", mode).PutExtra("site", site ?? "");
 
-    internal static Intent SaveIntent(Context c, ParsedForm f) => new Intent(c, typeof(AutofillActivity))
-        .PutExtra("mode", ModeSave).PutExtra("user", f.Username).PutExtra("password", f.Password)
-        .PutExtra("domain", f.WebDomain ?? "").PutExtra("scheme", f.WebScheme).PutExtra("package", f.Package)
-        .PutExtra("signup", f.IsSignUp);
+    /// <summary>Enregistrement : seul un jeton opaque voyage dans l'Intent (pas le mot de passe).</summary>
+    internal static Intent SaveIntent(Context c, ParsedForm f)
+    {
+        var token = AutofillSaveStore.Put(new AutofillSaveStore.Entry(
+            f.Username, f.Password, f.WebDomain, f.WebScheme, f.Package, f.IsSignUp));
+        return new Intent(c, typeof(AutofillActivity)).PutExtra("mode", ModeSave).PutExtra("saveToken", token);
+    }
+
+    AutofillSaveStore.Entry? save;
 
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -42,11 +47,13 @@ public sealed class AutofillActivity : OverlayActivity
         mode = Intent?.GetStringExtra("mode") ?? ModePick;
         if (mode == ModeSave)
         {
+            save = AutofillSaveStore.Take(Intent!.GetIntExtra("saveToken", 0));
+            if (save == null) { Cancel(); return; }
             form = new ParsedForm
             {
-                WebDomain = Intent!.GetStringExtra("domain") is { Length: > 0 } d ? d : null,
-                WebScheme = Intent.GetStringExtra("scheme") ?? "https",
-                Package = Intent.GetStringExtra("package") ?? "",
+                WebDomain = save.Domain is { Length: > 0 } d ? d : null,
+                WebScheme = save.Scheme.Length > 0 ? save.Scheme : "https",
+                Package = save.Package,
             };
             RequireUnlock(ShowSave);
             return;
@@ -74,8 +81,9 @@ public sealed class AutofillActivity : OverlayActivity
     void ReturnResponse()
     {
         var datasets = AsukeyAutofillService.Datasets(this, form, new InlineSlots(this, null));
+        if (datasets.Count == 0) { Cancel(); return; } // carte ou identité demandée, aucune dans le coffre
         // Un seul identifiant pour ce site : rempli tout de suite, sans repasser par la liste.
-        var matches = AutofillMatch.Find(form);
+        var matches = form.Kind == FormKind.Login ? AutofillMatch.Find(form) : [];
         if (matches.Count == 1 && AsukeyAutofillService.Values(form, matches[0]) is { Count: > 0 })
         {
             ReturnDataset(matches[0], askIfOther: false);
@@ -105,13 +113,32 @@ public sealed class AutofillActivity : OverlayActivity
             var all = s.Items.Where(AutofillMatch.Usable);
             var shown = (q.Trim().Length == 0 ? AutofillMatch.Find(form).Concat(all.OrderByDescending(i => i.Fav).ThenByDescending(i => i.Updated)) : all.Where(i => Search.Matches(i, q)))
                 .DistinctBy(i => i.Id).Take(40).ToList();
-            if (shown.Count == 0) { list.AddView(Ui.Pad(Ui.Body(this, L10n.T("Aucun identifiant trouvé."), muted: true), 16, 16, 16, 16)); return; }
+            if (shown.Count == 0)
+            {
+                var empty = Ui.V(this, 12);
+                empty.SetGravity(GravityFlags.CenterHorizontal);
+                empty.AddView(Ui.TintedCircle(this, Resource.Drawable.ms_search_fill, Ui.Primary(this), 56, 28));
+                var title = Ui.Title(this, q.Trim().Length == 0 ? L10n.T("Aucune correspondance") : L10n.T("Aucun identifiant trouvé."));
+                title.Gravity = GravityFlags.CenterHorizontal;
+                empty.AddView(title);
+                var sub = Ui.Small(this, q.Trim().Length == 0
+                    ? L10n.T("Aucun identifiant pour ce site. Recherche dans tout le coffre.")
+                    : L10n.T("Essaie un autre mot, ou efface la recherche."));
+                sub.Gravity = GravityFlags.CenterHorizontal;
+                empty.AddView(sub);
+                if (q.Trim().Length > 0)
+                    empty.AddView(Ui.Button(this, L10n.T("Effacer la recherche"), ButtonKind.Filled, Resource.Drawable.ms_close, () => { edit.Text = ""; }));
+                else
+                    empty.AddView(Ui.Button(this, L10n.T("Rechercher"), ButtonKind.Filled, Resource.Drawable.ms_search, () => edit.RequestFocus()));
+                list.AddView(Ui.Pad(empty, 16, 16, 16, 8));
+                return;
+            }
             foreach (var it in shown)
             {
                 var user = AutofillMatch.UserOf(it);
                 var row = Ui.Row(this, it.Title, user.Length > 0 ? user : Watchtower.HostOf(it.Field("url")), leading: Ui.Avatar(this, it, 40),
                     click: () => ReturnDataset(it, askIfOther: true));
-                row.Background = Ui.Pressable(this, Ui.Round(this, Ui.Attr(this, Resource.Attribute.colorSurfaceContainerHighest), Ui.Dp(this, 16)));
+                row.Background = Ui.Pressable(this, Ui.Round(this, Ui.Attr(this, Resource.Attribute.colorSurfaceContainerHighest), 16));
                 list.AddView(row);
             }
         }
@@ -176,8 +203,8 @@ public sealed class AutofillActivity : OverlayActivity
     void ShowSave()
     {
         var s = App.Session!;
-        var user = Intent?.GetStringExtra("user") ?? "";
-        var pw = Intent?.GetStringExtra("password") ?? "";
+        var user = save?.User ?? "";
+        var pw = save?.Password ?? "";
         if (pw.Length == 0) { Cancel(); return; }
         var name = form.DisplayName(this);
         var cands = AutofillMatch.Find(form);

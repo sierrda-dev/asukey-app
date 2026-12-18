@@ -11,15 +11,22 @@ namespace Asukey.App.Views;
 /// <summary>
 /// Watchtower (0.1.0) : titre, explication et « Partager mon score », cadran du score
 /// à droite ; barre de robustesse globale ; grandes tuiles (nombre, titre, explication, icône pâle) avec
-/// « Afficher les éléments → » ; alertes ignorées ; analyse pour développeurs.
+/// « Afficher les éléments → » ; alertes ignorées. Depuis 0.4.2 : parcours guidé « Réparer les alertes »
+/// (file compromis → réutilisés → faibles, générateur intégré).
 /// </summary>
-public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
+public sealed partial class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
 {
     private readonly AppHost _host;
     private readonly ShellView _shell;
     private readonly StackPanel _detail = new() { Spacing = 8 };
     private WatchtowerReport _report;
     private IReadOnlyDictionary<string, int>? _breaches;
+
+    // Parcours guidé (0.4.2) : file d'attente visible dans la Sentinelle, pas seulement l'éditeur en boucle.
+    private List<RepairStep>? _repairQueue;
+    private int _repairIndex;
+    private int _repairFixed;
+    private string _proposed = "";
 
     public WatchtowerView(AppHost host, ShellView shell, WatchtowerReport report, IReadOnlyDictionary<string, int>? breaches = null)
     {
@@ -38,6 +45,8 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
 
     private void Build()
     {
+        if (_repairQueue != null) { BuildRepair(); return; }
+
         var s = _host.Session!;
         var report = _report;
         var empty = report.Total == 0;
@@ -51,10 +60,18 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
             Ui.H(12, Ui.Icon("", 26, Theme.Ink2), Ui.Heading(T("Sentinelle"), 28)),
             new TextBlock { Text = T("Alertes sur la sécurité de tes éléments. L'analyse est faite sur cet ordinateur."), FontSize = Theme.Body, Foreground = Theme.Ink2, TextWrapping = TextWrapping.Wrap, MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20 });
         var actions = Ui.H(8);
+        // Réparer d'abord (parcours guidé) ; partager le score reste un lien secondaire.
         if (!empty)
-            actions.Children.Add(Ui.Button(T("Partager mon score"), () => _host.CopyPublic(
+        {
+            var urgent = report.Breached.Count + report.Reused.Count + report.Weak.Count;
+            if (urgent > 0)
+                actions.Children.Add(Ui.Button(T("Réparer {0} alerte(s)", urgent), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
+            var shareScore = new HyperlinkButton { Content = T("Partager mon score"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center };
+            shareScore.Click += (_, _) => _host.CopyPublic(
                 T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).", report.Score, T(report.Verdict), report.Total, report.Alerts),
-                T("Score copié. Il ne contient aucune information sur tes éléments.")), glyph: ""));
+                T("Score copié. Il ne contient aucune information sur tes éléments."));
+            actions.Children.Add(shareScore);
+        }
         if (_host.Settings.BreachCheck)
         {
             var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
@@ -66,11 +83,12 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
                     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
                     var pws = s.Items.Where(i => i.IsActive && i.Field("password").Length > 0).Select(i => i.Field("password")).Distinct().ToList();
                     var found = await new Hibp(http).CheckAsync(pws);
+                    if (_host.Session is not { } now) return;
                     _breaches = found;
                     Rebuild();
                     // Résultat annoncé (0.1.8) : la page se reconstruit sans rien dire sinon.
                     var leaked = found.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
-                    var items = s.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
+                    var items = now.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
                     if (leaked.Count == 0)
                         await Dialogs.InfoAsync(T("Aucune fuite détectée"), T("Aucun de tes {0} mots de passe n'apparaît dans les fuites de données connues.", pws.Count));
                     else
@@ -124,11 +142,11 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
         Tile(report.Reused.Count, T("Mots de passe réutilisés"), T("Mots de passe utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques."), "", red, show, () => List(T("Mots de passe réutilisés"), "", report.Reused, "reused"));
         Tile(report.Weak.Count, T("Mots de passe faibles"), T("Mots de passe faciles à deviner. Remplace-les par des mots de passe robustes."), "", red, show, () => List(T("Mots de passe faibles"), "", report.Weak, "weak"));
         Tile(report.Insecure.Count, T("Sites non sécurisés"), T("Sites en http:// : ce que tu y saisis circule en clair."), "", red, show, () => List(T("Sites non sécurisés"), "", report.Insecure, "insecure"));
-        Tile(report.Duplicates.Count, T("Éléments avec doublons"), T("Éléments identiques. Supprime les doublons."), "", grey, show, () => List(T("Éléments avec doublons"), "", report.Duplicates, "duplicate"));
-        Tile(report.PasskeyAvailable.Count, T("Clés d'accès disponibles"), T("Ces sites acceptent les passkeys, plus sûres que les mots de passe."), "", purple, show, () => List(T("Clés d'accès disponibles"), "", report.PasskeyAvailable, "passkey"));
+        Tile(report.Duplicates.Count, T("Doublons"), T("Éléments identiques. Supprime les doublons."), "", grey, show, () => List(T("Doublons"), "", report.Duplicates, "duplicate"));
+        Tile(report.PasskeyAvailable.Count, T("Clés d'accès possibles"), T("Ces sites acceptent les passkeys, plus sûres que les mots de passe."), "", purple, show, () => List(T("Clés d'accès possibles"), "", report.PasskeyAvailable, "passkey"));
         Tile(report.TwoFactor.Count, T("2FA disponible"), T("Sites qui proposent la 2FA, pas encore configurée."), "", purple, show, () => List(T("2FA disponible"), "", report.TwoFactor, "twofa"));
         Tile(report.Expiring.Count, T("Expirent bientôt"), T("Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."), "", amber, show, () => List(T("Expirent bientôt"), "", report.Expiring, "expiring"));
-        Tile(report.Old.Count, T("Anciens mots de passe"), T("Inchangés depuis plus d'un an."), "", amber, show, () => List(T("Anciens mots de passe"), "", report.Old, "old"));
+        Tile(report.Old.Count, T("Mots de passe anciens"), T("Inchangés depuis plus d'un an."), "", amber, show, () => List(T("Mots de passe anciens"), "", report.Old, "old"));
         // Dernière ligne incomplète (0.2.0) : la dernière tuile prend la place restante, plutôt qu'une carte seule
         // au milieu d'un grand vide.
         if (tiles.Children.Count % 3 != 0 && tiles.Children[^1] is Border lastTile)
@@ -274,8 +292,8 @@ public sealed class WatchtowerView : UserControl // ScrollViewer est scellé dan
     private static string KindLabel(string kind) => kind switch
     {
         "breached" => T("Mots de passe compromis"), "reused" => T("Mots de passe réutilisés"), "weak" => T("Mots de passe faibles"),
-        "insecure" => T("Sites non sécurisés"), "duplicate" => T("Éléments avec doublons"), "passkey" => T("Clés d'accès disponibles"),
-        "twofa" => T("2FA disponible"), "expiring" => T("Expirent bientôt"), "old" => T("Anciens mots de passe"), _ => kind,
+        "insecure" => T("Sites non sécurisés"), "duplicate" => T("Doublons"), "passkey" => T("Clés d'accès possibles"),
+        "twofa" => T("2FA disponible"), "expiring" => T("Expirent bientôt"), "old" => T("Mots de passe anciens"), _ => kind,
     };
 
     private Button ItemRow(string id, FrameworkElement? action)

@@ -125,12 +125,12 @@ public static unsafe class V018ComTests
             var cancel = (delegate* unmanaged<nint, WEBAUTHN_PLUGIN_CANCEL_OPERATION_REQUEST*, int>)(*(nint**)itf)[5];
             Assert.Equal(0, cancel(itf, &c), "CancelOperation"); Assert.Equal(tx, handler.Cancelled, "annulation transmise");
 
-            // Sans clé de signature fournie par Windows, la requête passe (journalisée).
+            // Sans clé de signature fournie par Windows : refus (fail-closed), comme une requête non signée.
             var open = new FakeHandler(null);
             var unk2 = new PluginFactory(open).ComPointer();
             Marshal.QueryInterface(unk2, in iidFactory, out var pf2);
             nint itf2 = 0; ((delegate* unmanaged<nint, nint, Guid*, nint*, int>)(*(nint**)pf2)[3])(pf2, 0, &iid, &itf2);
-            Assert.Equal(0, Call(itf2, 3, mc, [], out _), "sans clé de signature");
+            Assert.Equal(HResults.NTE_BAD_SIGNATURE, Call(itf2, 3, mc, [], out _), "sans clé de signature");
             Marshal.Release(itf2); Marshal.Release(pf2); Marshal.Release(unk2);
         }
         finally

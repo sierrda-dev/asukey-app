@@ -60,7 +60,12 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Build();
     }
 
-    private void Save() => _host.SaveSettings();
+    private void Save()
+    {
+        _host.SaveSettings();
+        // Autres rubriques en cache : invalider (un réglage d'une page peut en affecter une autre).
+        foreach (var k in _pages.Keys.Where(k => k != _current).ToList()) _pages.Remove(k);
+    }
     private void Section(string title, bool heading = true)
     {
         _sections.Add(title);
@@ -166,8 +171,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private void BuildNav()
     {
         _nav.Children.Clear();
-        // Rubriques regroupées sous des intertitres (0.2.0), comme Paramètres de Windows : Protection, Données,
-        // Application, puis « À propos » à part. Une rubrique inconnue des groupes va dans Application.
+        // Rubriques regroupées sous des intertitres : Protection, Données, Application, Avancé, puis « À propos ».
+        // Une rubrique inconnue des groupes va dans Application.
         string? lastGroup = null;
         foreach (var name in _sections.OrderBy(NavOrder))
         {
@@ -205,11 +210,13 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         }
     }
 
+    // Groupes (revue UX) : Protection → Données → Application → Avancé (SSH, journal).
     private static readonly string[][] NavGroups =
     [
-        ["Sécurité", "Confidentialité", "Passkeys", "Accès d'urgence", "Clés SSH", "Mode voyage"],
-        ["Synchronisation", "Sauvegardes", "Importer et exporter", "Partage"],
-        ["Navigateur", "Générateur", "Apparence", "Journal d'activité"],
+        ["Sécurité", "Confidentialité", "Accès d'urgence"],
+        ["Synchronisation", "Sauvegardes", "Importer et exporter", "Mode voyage", "Partage"],
+        ["Navigateur", "Clés d'accès", "Générateur", "Apparence"],
+        ["Clés SSH", "Journal d'activité"],
     ];
 
     private static int NavOrder(string section)
@@ -227,7 +234,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     {
         < 100 => T("Protection"),
         < 200 => T("Données"),
-        < 1000 => T("Application"),
+        < 300 => T("Application"),
+        < 1000 => T("Avancé"),
         _ => "",
     };
 
@@ -244,7 +252,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     {
         return new (string Name, string Glyph, uint Rgb)[]
         {
-            (T("Profil"), "\uE77B", 0x2F6FE4), (T("Sécurité"), "\uE72E", 0xD9822B), (T("Passkeys"), "\uE8D7", 0x0A66F0), (T("Confidentialité"), "\uE72E", 0x0D9488), (T("Navigateur"), "\uE774", 0x6B7280),
+            (T("Sécurité"), "\uE72E", 0xD9822B), (T("Clés d'accès"), "\uE8D7", 0x0A66F0), (T("Confidentialité"), "\uE72E", 0x0D9488), (T("Navigateur"), "\uE774", 0x6B7280),
             (T("Mode voyage"), "\uE709", 0x0EA5E9), (T("Synchronisation"), "\uE895", 0x0D9488), (T("Sauvegardes"), "\uE74E", 0x4F46E5),
             (T("Importer et exporter"), "\uE896", 0x16A34A), (T("Partage"), "\uE72D", 0x9333EA), (T("Accès d'urgence"), "\uEA18", 0xDC2626),
             (T("Clés SSH"), "\uE8D7", 0xCA8A04), (T("Journal d'activité"), "\uE81C", 0x475569),
@@ -331,7 +339,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         BuildPrivacy(st);
 
         /* ---------- Passkeys de Windows (0.1.8) ---------- */
-        Section(T("Passkeys"));
+        Section(T("Clés d'accès"));
         if (!PasskeyProvider.Supported)
             Row(T("Gestionnaire de passkeys de Windows"), T("Nécessite Windows 11 avec la mise à jour de novembre 2025 ou plus récente."), Ui.Text(T("Non disponible"), 13, muted: true));
         else
@@ -483,10 +491,11 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             if (await Dialogs.GeneratorAsync(st.Generator, o => { st.Generator = o; Save(); }) != null) _host.Notify(T("Préférences du générateur enregistrées."));
         }));
         Row(T("Noms d'utilisateur"), T("Proposés à la création d'un compte."),
-            Ui.Combo(new[] { ("words", T("Deux mots et un nombre")), ("random", T("Caractères aléatoires")), ("alias", T("Alias de mon e-mail")) }, st.UsernameMode, v => { st.UsernameMode = v; Save(); }));
+            Ui.Combo(new[] { ("words", T("Deux mots et un nombre")), ("random", T("Caractères aléatoires")), ("alias", T("Alias de mon e-mail")), ("service", T("Alias du service d'e-mail")) }, st.UsernameMode, v => { st.UsernameMode = v; Save(); }));
         var alias = new TextBox { Text = st.AliasEmail, PlaceholderText = "prenom@exemple.fr", Width = 260 };
         alias.LostFocus += (_, _) => { st.AliasEmail = alias.Text.Trim(); Save(); };
         Row(T("Adresse de base des alias"), T("Crée des adresses « prenom+site@exemple.fr ». Les messages arrivent dans ta boîte et tu sais quel site a divulgué ton adresse."), alias);
+        BuildAliasSettings(st);
 
         Section(T("Apparence"));
         BuildAppearance(st);

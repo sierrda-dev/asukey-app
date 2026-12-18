@@ -1,5 +1,115 @@
 # Journal des versions Android
 
+## 0.4.12
+
+- **Sentinelle** : corrige le plantage à l'ouverture de l'onglet (le FadeThrough d'onglet capturait le rebuild
+  de la page et le Stagger mettait les vues à Alpha=0 pendant la transition). Le fondu ne cible plus que les
+  coquilles d'onglet ; la cascade part après la frame en cours. Lectures `ValueAnimator` et historique de score
+  renforcés.
+
+## 0.4.11
+
+Interface plus moderne, dans l'esprit des apps Google (Material 3 Expressive) :
+
+- **Fiche** : barre d'outils flottante en bas (copier l'identifiant, le mot de passe ou le code 2FA, ouvrir le site) et
+  bouton Modifier à côté ; elles se cachent quand on fait défiler.
+- **Liste** : glisser une ligne vers la droite copie le mot de passe, vers la gauche l'identifiant (astuce montrée une
+  fois) ; tirer la liste vers le bas synchronise ; les lignes s'animent quand la liste change et se tassent sous le doigt.
+- **Mouvement** : transitions « axe partagé » vers la fiche et l'éditeur (sauf animations réduites), fondu enchaîné entre les onglets, logo animé
+  au démarrage, indicateur de synchro en formes qui se transforment.
+- **Détails Expressive** : anneau de la Sentinelle et barre de l'écran de démarrage ondulés, profil de l'écran de
+  déverrouillage en forme de « cookie » qui tourne pendant le déchiffrement.
+- **Base visuelle** : police Google Sans Flex (celle des apps Google, licence libre OFL) sur toute l'échelle
+  typographique ; surfaces étagées comme les Réglages d'Android 16 (fond en retrait, cartes et groupes qui ressortent,
+  barre de recherche comprise) ; « 1 élément » au singulier ; bandeau « Active le remplissage automatique » en
+  conseil (bleu, boutons courts) au lieu d'une alerte rouge dont le second bouton était écrasé.
+- **Liste du coffre** : catégories en grille de deux colonnes (moitié moins de hauteur) au lieu d'une longue liste,
+  sans puces de catégorie en double au-dessus ; bouton « Nouvel élément » plus petit, qui se réduit en « + » au défilement.
+- **Fiche** : catégorie, coffre et étiquettes en pastilles pleines (plus de contour, ce ne sont pas des boutons) ;
+  titres de section alignés sur le texte des lignes. Mots de passe et codes 2FA en Google Sans Code (chasse fixe de la
+  même famille) au lieu de la police machine à écrire d'Android ; les libellés des champs restent en police normale.
+- **Éditeur** : titre « Nouvel élément » avec la catégorie en sous-titre (il était coupé) ; champs remplis de la couleur
+  des cartes, qui ressortent sur le fond ; bouton « Ajouter un champ » à sa taille au lieu de toute la largeur.
+- **Choix** : les listes de choix (rubrique, coffre, thème, langue, délai de verrouillage…) s'ouvrent en feuille du bas,
+  choix en cours coché, au lieu d'une boîte de dialogue ; les confirmations restent des dialogues.
+- **Déverrouillage et démarrage** : bouton principal de chaque écran plus grand (56 dp, texte 16 sp, taille « M »
+  de Material 3 Expressive).
+- **Réglages** : changer clair/sombre, les couleurs ou la langue garde la page ouverte (Apparence) et sa position,
+  au lieu de revenir au menu des réglages.
+- **Mouvement plus souple** : dans les réglages, la section s'ouvre et se referme d'un seul bloc en glissant et en
+  fondu (axe partagé horizontal, comme les Réglages d'Android) au lieu d'être reconstruite ligne par ligne ; le hub
+  retrouve sa position. Le geste de retour (Android 14+) fait rétrécir la section sous le doigt avant de revenir.
+  Dans le coffre, changer de catégorie ou de rubrique fait un fondu enchaîné au lieu de lignes qui sautent.
+- **Sentinelle** : cadran repris de Windows (arc de 270° gradué, dégradé bleu, repère triangulaire, score et
+  appréciation au centre) dont l'aiguille monte de 0 au score comme un compteur de vitesse en arrivant sur l'onglet.
+  Kit d'urgence rappelé par une simple ligne discrète au lieu d'une carte rouge avec un gros « 1 ». Dans « À regarder »,
+  chaque alerte se déplie sur place ; un élément ouvre une feuille avec l'identifiant, le mot de passe (à afficher,
+  copier), l'ouverture du site, le remplacement par un mot de passe robuste et « Ignorer cette alerte », sans quitter
+  la Sentinelle.
+- **Compte** : partie à part en tête des réglages (photo, nom, adresse). Sa page montre la photo en grand et permet de
+  la choisir dans la galerie (sélecteur de photos d'Android, Google Photos compris), avec l'appareil photo ou depuis
+  Google Drive et les fichiers, ou de la retirer ; recadrée en carré, 256 px, sans métadonnées, comme sur Windows, et
+  synchronisée avec le profil du coffre. Nom, adresse, téléphone, « Verrouiller maintenant » et « Oublier ce coffre »
+  y sont regroupés.
+- **Synchronisation** : tant que l'app est ouverte, synchro toutes les 60 secondes comme sur Windows (en plus du
+  retour au premier plan et de l'envoi 4 s après une modification) ; arrêtée en arrière-plan. L'APK de test de la CI
+  propose OneDrive, Google Drive et Dropbox quand les identifiants sont dans les secrets du dépôt.
+
+## 0.4.10
+
+Correctifs après vérification : les 14 textes ajoutés de 0.4.6 à 0.4.9 (code 2FA par photo ou collage,
+« Réparer », « Autres catégories », générateur) ont leur traduction anglaise. Pliable déplié ou replié :
+l'écran passe tout de suite de la barre du bas à la liste + fiche (et inversement) en gardant l'onglet et
+la fiche ouverts. ZXing.Net cité dans THIRD-PARTY-NOTICES.md ; la CI compile aussi le bundle Release (R8).
+
+## 0.4.9
+
+Tablette / pliable : liste + fiche Coffre en `SlidingPaneLayout` (≥ 600 dp) ; Sentinelle et Réglages
+centrés (largeur max ~840 dp). Téléphone inchangé (fiche en activité plein écran). Capacités produit
+inchangées.
+
+## 0.4.8
+
+Réglages en hub (mêmes familles, Remplissage / Sécurité en tête, Oublier isolé) avec sous-écrans ;
+transitions FadeThrough entre onglets et SharedAxis à l'ouverture d'une section ; accessibilité
+TalkBack (descriptions de lignes, score Sentinelle, cibles ≥ 48 dp). Capacités produit inchangées.
+
+## 0.4.7
+
+Recherche coffre : SearchBar + SearchView Material 3 (historique local, sync / avatar en
+actions, collapse au retour). Overlay remplissage : poignée, coins Expressive, lignes pick
+alignées avatar, RemoteViews plus aérées, états vides du picker avec CTA. Capacités inchangées.
+
+## 0.4.6
+
+Polish UX rapide Material 3 : états vides contextualisés (recherche, filtres, corbeille, Sentinelle),
+rythme typographique des lignes Réglages, titres larges Sentinelle / Réglages, biométrie en CTA
+primaire à l'unlock, thème en boutons segmentés avec aperçu, Sentinelle zéro élément / tout vert,
+et insets bord à bord (barre d'état + zones de geste). Capacités produit inchangées.
+
+## 0.4.5
+
+Icônes : Material Symbols Rounded filled pour pastilles (Coffre, Sentinelle, Réglages) et navigation bas
+outlined → filled à la sélection. Plus de glyphes texte / emoji dans les mockups de démo.
+
+## 0.4.4
+
+Polish UX Material 3 (recherche pilule, FAB étendu, pastilles colorées, cartes pastel, Sentinelle recentrée
+sur le score réel asukey). Strictement les capacités locales déjà présentes — pas de surface cloud inventée.
+
+## 0.4.3
+
+Corrige le plantage immédiat au lancement d'un APK Debug installé hors IDE : les assemblies sont maintenant
+toujours embarquées dans l'APK (`EmbedAssembliesIntoApk`), au lieu du mode Fast Deployment qui ne fonctionne
+qu'avec un déploiement Visual Studio / `dotnet build -t:Run` ; les `.so` natives sont stockées non compressées.
+
+## 0.4.2
+
+Correctifs d'intégrité et de surface (synchro vs verrouillage, save autofill sans secret dans les Intent,
+passkeys `clientDataHash`, match apps natives, Asset Links, oubli du coffre, `MainActivity` non exportée).
+UX mobile : navigation Coffre · Sentinelle · Réglages (générateur en feuille), bandeau Remplissage,
+parcours « Réparer » Sentinelle, NewItem hiérarchisé, QR 2FA via Photo Picker / collage.
+
 ## 0.4.1
 
 Première version Android : coffre complet, synchronisation avec Windows et Mac, Sentinelle, générateur et alias

@@ -23,6 +23,7 @@ public sealed class MainApplication : Application
         Notifications.CreateChannels(this);
     }
 
+
     /// <summary>
     /// Clair, sombre ou selon le système ; couleurs Material 3 calculées depuis le bleu d'asukey (#0570EB), ou depuis
     /// le fond d'écran (Material You) si tu le choisis. Android 11 : palette fixe de colors.xml.
@@ -59,6 +60,7 @@ public sealed class MainApplication : Application
                 if (backgroundSince != 0 && delay >= 0 && SystemClock.ElapsedRealtime() - backgroundSince >= delay * 1000L) App.Lock();
                 backgroundSince = 0;
                 App.Cloud.Tick();
+                App.Cloud.StartHeartbeat();
             }
         }
 
@@ -67,6 +69,7 @@ public sealed class MainApplication : Application
             if (--started == 0 && !activity.IsChangingConfigurations)
             {
                 backgroundSince = SystemClock.ElapsedRealtime();
+                App.Cloud.StopHeartbeat();
                 if (App.Prefs.LockAfterSeconds == 0) App.Lock();
             }
         }

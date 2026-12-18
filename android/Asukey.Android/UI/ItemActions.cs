@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text;
 using Android.Content;
 using Android.Views;
@@ -11,27 +11,14 @@ using static Asukey.Droid.L10n;
 
 namespace Asukey.Droid.UI;
 
-/// <summary>Recherche sans tenir compte des accents ni de la casse (comme Windows, Ui.Matches).</summary>
+/// <summary>Recherche commune à toutes les apps (Asukey.Core.Model.ItemSearch, 0.4.2) et sous-titres des lignes.</summary>
 static class Search
 {
-    public static string Fold(string? s)
-    {
-        if (string.IsNullOrEmpty(s)) return "";
-        var d = s.Normalize(NormalizationForm.FormD);
-        var b = new StringBuilder(d.Length);
-        foreach (var ch in d) if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) b.Append(char.ToLowerInvariant(ch));
-        return b.ToString();
-    }
+    static readonly ItemSearch Index = new(Ui.CategoryLabel);
 
-    public static bool Matches(VaultItem it, string query)
-    {
-        if (query.Length == 0) return true;
-        var q = Fold(query);
-        return Fold(it.Title).Contains(q, StringComparison.Ordinal) || Fold(it.Field("username")).Contains(q, StringComparison.Ordinal)
-            || Fold(it.Field("email")).Contains(q, StringComparison.Ordinal) || Fold(it.Field("url")).Contains(q, StringComparison.Ordinal)
-            || it.Tags.Any(t => Fold(t).Contains(q, StringComparison.Ordinal)) || Fold(Ui.CategoryLabel(it.Category)).Contains(q, StringComparison.Ordinal)
-            || it.Custom.Any(c => c.Type is "url" or "email" or "text" && Fold(c.Value).Contains(q, StringComparison.Ordinal));
-    }
+    public static string Fold(string? s) => ItemSearch.Fold(s);
+
+    public static bool Matches(VaultItem it, string query) => Index.Matches(it, query);
 
     /// <summary>Sous-titre d'une ligne : identifiant, adresse, site ou catégorie.</summary>
     public static string Subtitle(VaultItem it) => it.Category switch
@@ -71,7 +58,12 @@ static class ItemActions
         if (secret) App.Session?.LogAccess(action, it, label);
     }
 
-    public static void OpenItem(Context c, string id) => c.StartActivity(new Intent(c, typeof(ItemActivity)).PutExtra("id", id));
+    /// <summary>Sur tablette (MainActivity large), ouvre la fiche dans le volet ; sinon activité plein écran.</summary>
+    public static void OpenItem(Context c, string id)
+    {
+        if (c is MainActivity main && main.OpenItemDetail(id)) return;
+        c.StartActivity(new Intent(c, typeof(ItemActivity)).PutExtra("id", id));
+    }
 
     public static void Edit(Context c, string id) => c.StartActivity(new Intent(c, typeof(EditActivity)).PutExtra("id", id));
 
@@ -93,6 +85,7 @@ static class ItemActions
             if (Search.Totp(Search.TotpSource(it)) is { } now) Copy(anchor, it, T("Code 2FA"), now.Code, true);
         }, Search.Spaced(otp.Code));
         if (it.Category == "card" && it.Field("number") is { Length: > 0 } num) Add(T("Copier le numéro"), Resource.Drawable.ms_credit_card, () => Copy(anchor, it, T("Numéro"), num.Replace(" ", "", StringComparison.Ordinal), true));
+        if (it.DeletedAt == null && LargeType.Fields(it).Count > 0) Add(T("Afficher en grand"), Resource.Drawable.ms_text_fields, () => _ = LargeType.OfferAsync(a, it));
         if (it.Field("url") is { Length: > 0 } url) Add(T("Ouvrir le site"), Resource.Drawable.ms_open_in_new, () => Flows.OpenUrl(a, url), Watchtower.HostOf(url));
         if (s.CanEdit(it.VaultId) && it.DeletedAt == null)
         {

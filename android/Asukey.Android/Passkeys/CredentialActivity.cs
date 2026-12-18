@@ -83,15 +83,28 @@ public sealed class CredentialActivity : OverlayActivity
             var m = PasskeyStore.ById(App.Session!, Intent!.GetStringExtra("id") ?? "") ?? throw new PasskeyException("NOT_FOUND");
             var challenge = (string?)json["challenge"] ?? throw new PasskeyException("REQUEST");
 
-            var clientJson = Authenticator.ClientDataJson("webauthn.get", challenge, caller.Origin, caller.IsBrowser ? null : caller.Package);
-            var hash = option.GetClientDataHash() is { Length: 32 } given ? given : SHA256.HashData(Encoding.UTF8.GetBytes(clientJson));
+            // Navigateur privilégié : Android fournit clientDataHash — on signe dessus et on met un placeholder
+            // pour clientDataJSON (doc Credential Manager). App native : on assemble clientDataJSON soi-même.
+            byte[] hash;
+            string clientDataB64;
+            if (option.GetClientDataHash() is { Length: 32 } given)
+            {
+                hash = given;
+                clientDataB64 = Enc.B64Url(Encoding.UTF8.GetBytes("placeholder"));
+            }
+            else
+            {
+                var clientJson = Authenticator.ClientDataJson("webauthn.get", challenge, caller.Origin, caller.IsBrowser ? null : caller.Package);
+                hash = SHA256.HashData(Encoding.UTF8.GetBytes(clientJson));
+                clientDataB64 = Enc.B64Url(Encoding.UTF8.GetBytes(clientJson));
+            }
             var (authData, sig) = Authenticator.AssertRaw(m.Passkey, rpId, hash);
             var response = new JsonObject
             {
                 ["id"] = m.Passkey.Id, ["rawId"] = m.Passkey.Id, ["type"] = "public-key", ["authenticatorAttachment"] = "platform",
                 ["response"] = new JsonObject
                 {
-                    ["clientDataJSON"] = Enc.B64Url(Encoding.UTF8.GetBytes(clientJson)),
+                    ["clientDataJSON"] = clientDataB64,
                     ["authenticatorData"] = Enc.B64Url(authData),
                     ["signature"] = Enc.B64Url(sig),
                     ["userHandle"] = m.Passkey.UserId,
@@ -110,7 +123,15 @@ public sealed class CredentialActivity : OverlayActivity
     {
         var it = App.Session!.Get(Intent?.GetStringExtra("id") ?? "");
         if (it == null || !AutofillMatch.Usable(it)) { Fail(new PasskeyException("NOT_FOUND"), create: false); return; }
-        App.Session.LogAccess("autofill", it, PendingIntentHandler.RetrieveProviderGetCredentialRequest(Intent!)?.CallingAppInfo?.PackageName);
+        var pkg = PendingIntentHandler.RetrieveProviderGetCredentialRequest(Intent!)?.CallingAppInfo?.PackageName ?? "";
+        // Ne servir un mot de passe que si l'app a été associée explicitement (ou match web déjà vérifié en amont).
+        if (pkg.Length > 0)
+        {
+            var form = new ParsedForm { Package = pkg };
+            if (!AutofillMatch.Find(form).Any(i => i.Id == it.Id))
+            { Fail(new PasskeyException("APP_NOT_LINKED"), create: false); return; }
+        }
+        App.Session.LogAccess("autofill", it, pkg);
         var data = new Intent();
         PendingIntentHandler.SetGetCredentialResponse(data, new GetCredentialResponse(new PasswordCredential(AutofillMatch.UserOf(it), it.Field("password"))));
         Done(data);
@@ -148,14 +169,22 @@ public sealed class CredentialActivity : OverlayActivity
                 try
                 {
                     var made = Authenticator.CreateRaw(rpId, rpName, userId, userName, display);
-                    var clientJson = Authenticator.ClientDataJson("webauthn.create", challenge, caller.Origin, caller.IsBrowser ? null : caller.Package);
+                    // Même règle que Get : hash navigateur → placeholder ; sinon clientDataJSON local.
+                    string clientDataB64;
+                    if (call.GetClientDataHash() is { Length: 32 })
+                        clientDataB64 = Enc.B64Url(Encoding.UTF8.GetBytes("placeholder"));
+                    else
+                    {
+                        var clientJson = Authenticator.ClientDataJson("webauthn.create", challenge, caller.Origin, caller.IsBrowser ? null : caller.Package);
+                        clientDataB64 = Enc.B64Url(Encoding.UTF8.GetBytes(clientJson));
+                    }
                     var item = PasskeyStore.Save(App.Session!, made.Record);
                     var response = new JsonObject
                     {
                         ["id"] = made.Record.Id, ["rawId"] = made.Record.Id, ["type"] = "public-key", ["authenticatorAttachment"] = "platform",
                         ["response"] = new JsonObject
                         {
-                            ["clientDataJSON"] = Enc.B64Url(Encoding.UTF8.GetBytes(clientJson)),
+                            ["clientDataJSON"] = clientDataB64,
                             ["attestationObject"] = Enc.B64Url(made.AttestationObject),
                             ["authenticatorData"] = Enc.B64Url(made.AuthenticatorData),
                             ["publicKey"] = Enc.B64Url(made.PublicKey),
