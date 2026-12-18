@@ -494,6 +494,23 @@ static class Ui
         return row;
     }
 
+    /// <summary>
+    /// « Fondu enchaîné » Material 3 sur une zone dont tout le contenu change (fiche du volet tablette, par
+    /// exemple) : l'ancien contenu s'efface en 90 ms, le nouveau apparaît en 210 ms en grandissant de 92 à 100 %.
+    /// </summary>
+    public static void FadeThrough(View v, Action change)
+    {
+        if (ReduceMotion(v.Context!) || !v.IsAttachedToWindow || v.Width == 0) { change(); return; }
+        v.Animate()!.Cancel();
+        v.Animate()!.Alpha(0f).SetDuration(90).SetInterpolator(new Android.Views.Animations.LinearInterpolator()).WithEndAction(new Java.Lang.Runnable(() =>
+        {
+            change();
+            v.ScaleX = v.ScaleY = 0.92f;
+            v.Animate()!.Alpha(1f).ScaleX(1f).ScaleY(1f).SetDuration(210)
+                .SetInterpolator(new AndroidX.Interpolator.View.Animation.LinearOutSlowInInterpolator()).Start();
+        }))!.Start();
+    }
+
     /// <summary>True si l'utilisateur a désactivé les animations système (durée = 0).</summary>
     public static bool ReduceMotion(Context c)
     {

@@ -403,6 +403,7 @@ sealed class SettingsPage
             var key = e.P1 switch { 2 => "light", 3 => "dark", _ => "system" };
             if (App.Settings.Theme == key) return;
             App.Settings.Theme = key; App.SaveSettings();
+            a.TakeSnapshot(); // AppCompat reconstruit l'écran : fondu clair ↔ sombre au lieu d'un flash
             ((MainApplication)a.Application!).ApplyTheme();
         };
         themeCard.AddView(themeGroup);
@@ -426,7 +427,7 @@ sealed class SettingsPage
                 if (i < 0) return;
                 App.Prefs.Colors = i == 1 ? "wallpaper" : "asukey"; App.SavePrefs();
                 ((MainApplication)a.Application!).ApplyTheme();
-                a.Recreate();
+                a.RecreateSmoothly();
             }, Tint.Look, tintedIcon: true));
         }
         Toggle(look, T("Logos des sites"), T("Téléchargés depuis chaque site, sans service tiers"), Resource.Drawable.ms_language_fill, App.Settings.SiteLogos,
@@ -438,7 +439,7 @@ sealed class SettingsPage
             if (i < 0) return;
             App.Settings.Language = opts[i]; App.SaveSettings();
             L10n.Apply(App.Settings.Language);
-            a.Recreate();
+            a.RecreateSmoothly();
         }, Tint.Look, tintedIcon: true));
         col.AddView(look);
     }
@@ -605,8 +606,7 @@ sealed class SettingsPage
         App.Settings.Cloud = null;
         App.Settings.Accounts.Clear();
         App.SaveSettings();
-        a.StartActivity(new Intent(a, typeof(OnboardingActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
-        a.Finish();
+        a.SwitchTo(new Intent(a, typeof(OnboardingActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
     }
 
     /// <summary>Efface coffre, copies temporaires, clés secrètes et compteurs anti-rollback locaux.</summary>

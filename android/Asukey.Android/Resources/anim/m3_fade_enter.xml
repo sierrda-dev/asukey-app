@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- « Fondu enchaîné » de Material 3 entre écrans racine (verrou, coffre, accueil) : le nouvel écran apparaît en grandissant de 92 à 100 %. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false">
+  <scale android:fromXScale="0.92" android:toXScale="1" android:fromYScale="0.92" android:toYScale="1" android:pivotX="50%" android:pivotY="50%"
+      android:startOffset="90" android:duration="300" android:interpolator="@interpolator/m3_emphasized_decelerate" />
+  <alpha android:fromAlpha="0" android:toAlpha="1" android:startOffset="90" android:duration="210" android:interpolator="@android:interpolator/linear" />
+</set>

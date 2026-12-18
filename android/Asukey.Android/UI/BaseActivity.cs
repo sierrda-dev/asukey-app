@@ -88,8 +88,71 @@ public abstract class BaseActivity : AppCompatActivity
         if (IsFinishing) return;
         var i = new Intent(this, typeof(UnlockActivity));
         i.AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask);
+        SwitchTo(i);
+    }
+
+    /// <summary>
+    /// Passe d'un écran racine à un autre (verrou ↔ coffre, accueil → coffre) en « fondu enchaîné » Material 3,
+    /// au lieu de l'animation du système (ou d'aucune, avec ClearTask) qui faisait apparaître l'écran d'un coup.
+    /// </summary>
+    public void SwitchTo(Intent i)
+    {
         StartActivity(i);
         Finish();
+        if (Ui.ReduceMotion(this)) return;
+#pragma warning disable CA1422 // Encore pris en compte sur Android 14+ ; OverrideActivityTransition ne vise que cet écran.
+        OverridePendingTransition(Resource.Animation.m3_fade_enter, Resource.Animation.m3_fade_exit);
+#pragma warning restore CA1422
+    }
+
+    /* ---------- Reconstruction en fondu (thème, couleurs, langue) ---------- */
+    static Android.Graphics.Bitmap? snapshot;
+    static long snapshotAt;
+
+    /// <summary>
+    /// Photographie l'écran juste avant une reconstruction : le nouvel écran apparaît sous l'ancien qui s'efface
+    /// (300 ms), au lieu d'un écran qui clignote. À appeler aussi avant un changement clair/sombre, qu'AppCompat
+    /// reconstruit lui-même.
+    /// </summary>
+    public void TakeSnapshot()
+    {
+        snapshot?.Recycle();
+        snapshot = null;
+        if (Ui.ReduceMotion(this) || Window?.DecorView is not { Width: > 0, Height: > 0 } decor) return;
+        try
+        {
+            var bmp = Android.Graphics.Bitmap.CreateBitmap(decor.Width, decor.Height, Android.Graphics.Bitmap.Config.Argb8888!)!;
+            decor.Draw(new Android.Graphics.Canvas(bmp));
+            snapshot = bmp;
+            snapshotAt = SystemClock.ElapsedRealtime();
+        }
+        catch (Java.Lang.Throwable) { } // image matérielle dans l'écran, mémoire : pas de fondu, rien de grave
+    }
+
+    /// <summary><see cref="Activity.Recreate"/> en fondu.</summary>
+    public void RecreateSmoothly()
+    {
+        TakeSnapshot();
+        Recreate();
+    }
+
+    protected override void OnPostCreate(Bundle? savedInstanceState)
+    {
+        base.OnPostCreate(savedInstanceState);
+        var bmp = snapshot;
+        snapshot = null;
+        // Photo trop ancienne : le changement n'a pas reconstruit l'écran (thème « système » déjà actif, par exemple).
+        if (bmp == null || SystemClock.ElapsedRealtime() - snapshotAt > 2000 || Window?.DecorView is not { } decor) { bmp?.Recycle(); return; }
+        var shot = new Android.Graphics.Drawables.BitmapDrawable(Resources, bmp);
+        shot.SetBounds(0, 0, bmp.Width, bmp.Height);
+        decor.Overlay!.Add(shot);
+        var fade = Android.Animation.ValueAnimator.OfInt(255, 0)!;
+        fade.SetDuration(300);
+        fade.StartDelay = 50; // laisse le temps à la première image du nouvel écran
+        fade.SetInterpolator(new Android.Views.Animations.PathInterpolator(0.2f, 0f, 0f, 1f));
+        fade.Update += (_, e) => shot.SetAlpha((int)e.Animation.AnimatedValue!);
+        fade.AnimationEnd += (_, _) => { decor.Overlay.Remove(shot); bmp.Recycle(); };
+        fade.Start();
     }
 
     /// <summary>Intercepte le retour (geste prédictif compris) tant que le rappel renvoyé est actif.</summary>
