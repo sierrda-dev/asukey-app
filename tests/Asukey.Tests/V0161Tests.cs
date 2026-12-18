@@ -157,16 +157,19 @@ public static class V0161Tests
         Assert.False(File.Exists(Path.Combine(dir2, "kit.zip")), "kit modifié supprimé");
     }
 
-    [Test("Publication : un seul fichier sur GitHub (le kit), sans version portable ni .appinstaller")]
+    [Test("Publication : kit Windows sur GitHub, dmg Mac facultatif, sans version portable ni .appinstaller")]
     public static void SingleReleaseFile()
     {
         var root = SourceRoot();
         if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
         var script = File.ReadAllText(Path.Combine(root, "tools/release.ps1"));
         var toAssets = Regex.Matches(script, @"Copy-Item [^\n]*\$assets").Select(m => m.Value).ToList();
-        Assert.Equal(1, toAssets.Count, "fichiers joints à la version GitHub : " + string.Join(" | ", toAssets));
-        Assert.True(toAssets[0].Contains("kit.zip", StringComparison.Ordinal) && !toAssets[0].Contains(',', StringComparison.Ordinal), "le kit seul");
+        Assert.True(toAssets.Count is 1 or 2, "fichiers joints à la version GitHub : " + string.Join(" | ", toAssets));
+        Assert.True(toAssets.Any(l => l.Contains("kit.zip", StringComparison.Ordinal) && !l.Contains(',', StringComparison.Ordinal)), "le kit Windows");
+        if (toAssets.Count == 2)
+            Assert.True(toAssets.Any(l => l.Contains("macDmgPath", StringComparison.Ordinal) || l.Contains("mac.dmg", StringComparison.OrdinalIgnoreCase)), "second fichier : dmg Mac");
         Assert.True(script.Contains("kit = \"$releaseUrl/asukey-$version-kit.zip\"", StringComparison.Ordinal), "adresse du kit dans version.json");
+        Assert.True(script.Contains("$info.mac", StringComparison.Ordinal) || script.Contains("info.mac =", StringComparison.Ordinal), "champ mac dans version.json quand le dmg est présent");
         Assert.True(Regex.Count(script, "portable", RegexOptions.IgnoreCase) <= 1, "plus de version portable (seule la mention « pas de version portable »)");
         Assert.False(script.Contains("appinstaller", StringComparison.OrdinalIgnoreCase), "plus de fichier .appinstaller");
         Assert.False(File.Exists(Path.Combine(root, "tools/build-portable.ps1")), "script de version portable retiré");
