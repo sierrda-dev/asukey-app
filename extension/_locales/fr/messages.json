@@ -317,7 +317,7 @@
   "message": "Plus d'actions"
  },
  "popupCopyUser": {
-  "message": "Copier le nom d'utilisateur"
+  "message": "Copier l'identifiant"
  },
  "popupOtherSite": {
   "message": "Cet identifiant n'est pas enregistré pour le site ouvert"

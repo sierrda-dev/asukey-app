@@ -135,8 +135,8 @@ public sealed partial class ShellView
             }));
             var targets = S.Vaults.Where(v => S.CanEdit(v.Id)).ToList();
             if (targets.Count > 1)
-                panel.Children.Add(BulkRow(T("Déplacer vers un coffre"), T("Tous les éléments sélectionnés changent de coffre."), "", T("Choisir…"), () => MoveBulkAsync(editable, targets)));
-            panel.Children.Add(BulkRow(allArchived ? T("Sortir des archives") : T("Archiver"), T("Les éléments archivés restent dans le coffre, mais n'apparaissent plus dans la liste ni dans le remplissage."), "",
+                panel.Children.Add(BulkRow(T("Déplacer vers un autre coffre"), T("Tous les éléments sélectionnés changent de coffre."), "", T("Choisir…"), () => MoveBulkAsync(editable, targets)));
+            panel.Children.Add(BulkRow(allArchived ? T("Désarchiver") : T("Archiver"), T("Les éléments archivés restent dans le coffre, mais n'apparaissent plus dans la liste ni dans le remplissage."), "",
                 allArchived ? T("Désarchiver") : T("Archiver"), () => { foreach (var i in editable) S.Archive(i.Id, !allArchived); return AfterBulk(null); }));
             panel.Children.Add(BulkRow(T("Mettre à la corbeille"), T("Récupérables dans la corbeille."), "", T("Supprimer"), () =>
             {

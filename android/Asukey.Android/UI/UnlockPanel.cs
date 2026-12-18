@@ -286,8 +286,8 @@ sealed class UnlockPanel
     /// <summary>Code de récupération du kit d'urgence : ouvre le coffre puis oblige à choisir un nouveau mot de passe.</summary>
     async Task RecoverAsync()
     {
-        var code = await Ui.PromptAsync(activity, T("Code de récupération"), T("Code du kit d'urgence"),
-            message: T("Saisis le code de récupération imprimé dans ton kit d'urgence. Tu choisiras ensuite un nouveau mot de passe maître."));
+        var code = await Ui.PromptAsync(activity, T("Clé de récupération"), T("Clé du kit d'urgence"),
+            message: T("Saisis la clé de récupération imprimée dans ton kit d'urgence. Tu choisiras ensuite un nouveau mot de passe maître."));
         if (string.IsNullOrWhiteSpace(code)) return;
         Busy(true);
         try
@@ -302,7 +302,7 @@ sealed class UnlockPanel
         catch (Exception e) when (e is VaultException or VaultRollbackException or IOException or FormatException)
         {
             Busy(false);
-            await Ui.InfoAsync(activity, T("Code refusé"), e is VaultException ve && ve.Code != "NO_RECOVERY" ? T("Ce code ne correspond pas à ce coffre.") : e.Message);
+            await Ui.InfoAsync(activity, T("Clé refusée"), e is VaultException ve && ve.Code != "NO_RECOVERY" ? T("Cette clé ne correspond pas à ce coffre.") : e.Message);
         }
     }
 }
