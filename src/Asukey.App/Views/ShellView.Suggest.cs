@@ -136,7 +136,7 @@ public sealed partial class ShellView
             bool Starts(string text, string part) => text.Length > 0 && cmp.IsPrefix(text, part, loose);
 
             // Éléments : le titre qui commence par la saisie d'abord, puis le titre qui la contient, puis le reste.
-            var items = S.Items.Where(i => i.IsActive && Has(SearchText(i), q))
+            var items = S.Items.Where(i => i.IsActive && _itemSearch.Matches(i, q))
                 .OrderBy(i => Starts(i.Title, q) ? 0 : Has(i.Title, q) ? 1 : 2)
                 .ThenBy(i => i.Title, StringComparer.Create(CultureInfo.CurrentCulture, true))
                 .Take(MaxItemSuggestions).ToList();

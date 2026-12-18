@@ -24,6 +24,7 @@ public sealed class QuickAccessWindow : Window
 {
     private static QuickAccessWindow? _open;
     private readonly AppHost _host;
+    private static readonly ItemSearch Index = new(Ui.CategoryLabel); // recherche commune à toutes les apps (0.4.2)
     private readonly TextBox _search = new() { PlaceholderText = T("Rechercher un élément"), FontSize = 18, BorderThickness = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent), VerticalAlignment = VerticalAlignment.Center };
     private readonly StackPanel _rows = new() { Spacing = 2, Padding = new Thickness(8) };
     private readonly TextBlock _hint = new() { FontSize = Theme.Caption, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -99,8 +100,7 @@ public sealed class QuickAccessWindow : Window
         var items = s.Items.Where(i => i.IsActive);
         items = q.Length == 0
             ? items.OrderByDescending(i => i.Fav).ThenByDescending(i => s.Data.Audit.LastOrDefault(a => a.Id == i.Id)?.T ?? 0).Take(8)
-            : items.Where(i => Ui.Matches(i.Title, q) || Ui.Matches(i.Field("username"), q) // sans accents ni majuscules (0.3.1)
-                    || Ui.Matches(Watchtower.HostOf(i.Field("url")), q) || i.Tags.Any(t => Ui.Matches(t, q)))
+            : items.Where(i => Index.Matches(i, q)) // même recherche que la liste du coffre (0.4.2)
                 .OrderBy(i => Ui.StartsLike(i.Title, q) ? 0 : 1).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(30);
         var several = s.Vaults.Count > 1;
         foreach (var it in items)

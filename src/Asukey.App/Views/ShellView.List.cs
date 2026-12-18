@@ -37,22 +37,13 @@ public sealed partial class ShellView
         var q = Query;
         var items = Scope();
         if (_category != null) items = items.Where(i => i.Category == _category);
-        if (q.Length > 0) items = items.Where(i => Ui.Matches(SearchText(i), q)); // sans accents ni majuscules (0.3.1)
+        if (q.Length > 0) items = items.Where(i => _itemSearch.Matches(i, q)); // sans accents ni majuscules, tous les mots (0.4.2)
         return (_sort switch
         {
             "updated" => items.OrderByDescending(i => i.Updated),
             "created" => items.OrderByDescending(i => i.Created),
             _ => items.OrderBy(i => i.Title, StringComparer.Create(Culture, true)),
         }).ToList();
-    }
-
-    /// <summary>Texte cherché d'un élément (titre, identifiant, e-mail, site, tags, notes), préparé une fois par version de l'élément.</summary>
-    private string SearchText(VaultItem i)
-    {
-        if (_searchText.TryGetValue(i.Id, out var c) && c.Updated == i.Updated) return c.Text;
-        var text = string.Join('\n', i.Title, i.Field("username"), i.Field("email"), i.Field("signin"), Watchtower.HostOf(i.Field("url")), string.Join('\n', i.Tags), i.Notes);
-        _searchText[i.Id] = (i.Updated, text);
-        return text;
     }
 
     /// <summary>Brouillons laissés par un verrouillage pendant une saisie (0.0.6), et bandeau d'association navigateur.</summary>
