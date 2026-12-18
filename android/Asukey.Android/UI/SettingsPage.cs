@@ -4,6 +4,7 @@ using Android.Text;
 using Android.Views;
 using Android.Widget;
 using AndroidX.Transitions;
+using Asukey.Core.Bridge;
 using Asukey.Core.Model;
 using Asukey.Core.Sync;
 using Asukey.Core.Tools;
@@ -202,7 +203,7 @@ sealed class SettingsPage
         HubRow("watch", T("Sentinelle"), T("Fuites, clés d'accès, échéances"), Resource.Drawable.ms_shield_fill, Tint.Watch);
         HubRow("gen", T("Générateur"), T("Mots de passe, alias e-mail"), Resource.Drawable.ms_password_fill, Tint.Gen);
         HubRow("look", T("Apparence"), T("Thème, couleurs, langue"), Resource.Drawable.ms_palette_fill, Tint.Look);
-        HubRow("data", T("Données"), T("Importer, exporter, archive, corbeille"), Resource.Drawable.ms_inventory_2_fill, Tint.Data);
+        HubRow("data", T("Importer et exporter"), T("Autres gestionnaires, KeePass, CXF, CSV"), Resource.Drawable.ms_inventory_2_fill, Tint.Data);
         HubRow("about", T("À propos"), T("Version {0}", App.Version), Resource.Drawable.ms_info_fill, Tint.About);
         col.AddView(hub);
     }
@@ -218,7 +219,7 @@ sealed class SettingsPage
             "watch" => T("Sentinelle"),
             "gen" => T("Générateur"),
             "look" => T("Apparence"),
-            "data" => T("Données"),
+            "data" => T("Importer et exporter"),
             "account" => T("Compte"),
             "about" => T("À propos"),
             _ => T("Réglages"),
@@ -274,7 +275,7 @@ sealed class SettingsPage
         }, Tint.Security);
         sec.Add(Ui.Row(c, T("Changer le mot de passe maître"), null, Resource.Drawable.ms_lock_reset_fill, null, () => _ = Flows.ChangeMasterPasswordAsync(a), Tint.Security, tintedIcon: true));
         sec.Add(Ui.Row(c, T("Clé secrète"), s.HasSecretKey ? T("Activée : chaque nouvel appareil la demande une fois") : T("Désactivée"), Resource.Drawable.ms_encrypted_fill, null, () => _ = Flows.ToggleSecretKeyAsync(a), Tint.Security, tintedIcon: true));
-        sec.Add(Ui.Row(c, T("Kit d'urgence"), s.HasRecovery ? T("Nouveau code de récupération et PDF à imprimer") : T("Aucun code de récupération : crée-le maintenant"), Resource.Drawable.ms_emergency_fill, null, () => _ = Flows.NewRecoveryCodeAsync(a), Tint.Security, tintedIcon: true));
+        sec.Add(Ui.Row(c, T("Kit d'urgence"), s.HasRecovery ? T("Nouvelle clé de récupération et PDF à imprimer") : T("Aucune clé de récupération : crée-la maintenant"), Resource.Drawable.ms_emergency_fill, null, () => _ = Flows.NewRecoveryCodeAsync(a), Tint.Security, tintedIcon: true));
         col.AddView(sec);
     }
 
@@ -447,8 +448,6 @@ sealed class SettingsPage
         var data = new Ui.Group(c);
         data.Add(Ui.Row(c, T("Importer"), T("Fichiers d'autres gestionnaires, KeePass, navigateurs…"), Resource.Drawable.ms_upload_file_fill, null, () => _ = Flows.ImportAsync(a), Tint.Data, tintedIcon: true));
         data.Add(Ui.Row(c, T("Exporter"), T("asukey chiffré, KeePass, CXF, CSV"), Resource.Drawable.ms_download_fill, null, () => _ = Flows.ExportAsync(a), Tint.Data, tintedIcon: true));
-        data.Add(Ui.Row(c, T("Archives"), null, Resource.Drawable.ms_inventory_2_fill, null, () => a.ShowList("archive", T("Archives")), Tint.Data, tintedIcon: true));
-        data.Add(Ui.Row(c, T("Corbeille"), null, Resource.Drawable.ms_delete_fill, null, () => a.ShowList("trash", T("Corbeille")), Tint.Data, tintedIcon: true));
         col.AddView(data);
     }
 
@@ -475,12 +474,41 @@ sealed class SettingsPage
         col.AddView(info);
         col.AddView(Ui.Pad(Ui.Small(c, T("Gardés chiffrés dans ton coffre et synchronisés avec tes autres appareils. Pas de compte asukey.")), 32, 8, 32, 0));
 
+        // Identité et carte proposées en premier dans les formulaires (même réglage que le profil sur Windows).
+        col.AddView(Ui.SectionTitle(c, T("Remplissage des formulaires")));
+        var fill = new Ui.Group(c);
+        fill.Add(DefaultFillRow(c, s, Categories.Identity, T("Identité par défaut"), T("Aucune identité"), Resource.Drawable.ms_badge));
+        fill.Add(DefaultFillRow(c, s, Categories.Card, T("Carte de paiement par défaut"), T("Aucune carte"), Resource.Drawable.ms_credit_card));
+        col.AddView(fill);
+        col.AddView(Ui.Pad(Ui.Small(c, T("Proposées en premier dans les formulaires d'adresse et de paiement, dans les apps et les navigateurs.")), 32, 8, 32, 0));
+
         col.AddView(Ui.SectionTitle(c, T("Ce téléphone")));
         var acc = new Ui.Group(c);
         acc.Add(Ui.Row(c, T("Verrouiller maintenant"), null, Resource.Drawable.ms_lock_fill, null, App.Lock, Tint.Account, tintedIcon: true));
         acc.Add(Ui.Row(c, T("Oublier ce coffre sur ce téléphone"), T("Efface la copie locale ; ton coffre reste sur tes autres appareils et dans ton cloud"),
             Resource.Drawable.ms_logout_fill, null, () => _ = ForgetAsync(), Ui.Error(c), tintedIcon: true));
         col.AddView(acc);
+    }
+
+    /// <summary>Ligne « Identité / Carte par défaut » : choisir parmi celles du coffre, ou en créer une s'il n'y en a aucune.</summary>
+    LinearLayout DefaultFillRow(Context c, VaultSession s, string category, string title, string none, int icon)
+    {
+        var current = s.DefaultFill(category);
+        return Ui.Row(c, title, current?.Title ?? none, icon, null, async () =>
+        {
+            var items = s.Items.Where(i => i.IsActive && i.Category == category)
+                .OrderByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (items.Count == 0)
+            {
+                a.StartActivity(new Android.Content.Intent(a, typeof(EditActivity)).PutExtra("category", category));
+                return;
+            }
+            var labels = items.Select(i => FormFill.Summary(i) is { Length: > 0 } sub ? $"{i.Title} · {sub}" : i.Title).ToList();
+            var pick = await Ui.ChoiceAsync(c, title, labels, items.FindIndex(i => i.Id == current?.Id));
+            if (pick < 0) return;
+            s.SetDefaultFill(category, items[pick].Id);
+            Refresh();
+        }, Tint.Account, tintedIcon: true);
     }
 
     async Task ChangePhotoAsync()

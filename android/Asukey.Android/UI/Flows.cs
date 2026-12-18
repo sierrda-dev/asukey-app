@@ -115,14 +115,14 @@ static class Flows
     public static async Task NewRecoveryCodeAsync(BaseActivity a)
     {
         if (App.Session is not { } s) return;
-        if (await ConfirmMasterPasswordAsync(a, T("Un nouveau code de récupération remplacera l'ancien.")) == null) return;
+        if (await ConfirmMasterPasswordAsync(a, T("Une nouvelle clé de récupération remplacera l'ancienne.")) == null) return;
         var code = s.SetupRecovery();
         var tv = Ui.Text(a, code, Resource.Attribute.textAppearanceTitleLargeEmphasized);
         Ui.UseMono(tv);
         tv.SetTextIsSelectable(true);
-        var box = Ui.V(a, 12, Ui.Body(a, T("Note ce code ou enregistre le kit d'urgence : il ne sera plus affiché."), muted: true), tv);
+        var box = Ui.V(a, 12, Ui.Body(a, T("Note cette clé ou enregistre le kit d'urgence : elle ne sera plus affichée."), muted: true), tv);
         Ui.Pad(box, 24, 8, 24, 0);
-        new MaterialAlertDialogBuilder(a).SetTitle(T("Nouveau code de récupération"))!.SetView(box)!
+        new MaterialAlertDialogBuilder(a).SetTitle(T("Nouvelle clé de récupération"))!.SetView(box)!
             .SetPositiveButton(T("Enregistrer le kit (PDF)"), (_, _) => _ = SaveEmergencyKitAsync(a, code))!
             .SetNegativeButton(T("Fermer"), (_, _) => { })!.Show();
     }
