@@ -20,7 +20,7 @@ public sealed class UnlockActivity : BaseActivity
     {
         SetTheme(Resource.Style.Theme_Asukey);
         base.OnCreate(savedInstanceState);
-        if (!App.HasVault) { StartActivity(new Intent(this, typeof(OnboardingActivity))); Finish(); return; }
+        if (!App.HasVault) { SwitchTo(new Intent(this, typeof(OnboardingActivity))); return; }
         if (App.IsUnlocked) { OpenVault(); return; }
 
         panel = new UnlockPanel(this, OpenVault);
@@ -52,7 +52,6 @@ public sealed class UnlockActivity : BaseActivity
     {
         var i = new Intent(this, typeof(MainActivity));
         if (Intent?.Extras is { } extras) i.PutExtras(extras);
-        StartActivity(i);
-        Finish();
+        SwitchTo(i);
     }
 }

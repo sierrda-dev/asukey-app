@@ -217,15 +217,20 @@ sealed class ItemsPage
     public bool ShowDetail(string id)
     {
         if (!wide || detailHost == null || pane == null) return false;
-        if (detail == null)
+        if (detail?.ItemId == id) { if (pane.IsSlideable && pane.IsOpen) pane.ClosePane(); return true; }
+        // Fondu enchaîné : la fiche ne remplace plus l'ancienne d'un coup.
+        Ui.FadeThrough(detailHost, () =>
         {
-            detail = new ItemDetailPage(a, id, CloseDetail);
-            detailHost.RemoveAllViews();
-            detailHost.AddView(detail.View, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
-            detail.StartTicker();
-        }
-        else
-            detail.Show(id);
+            if (detail == null)
+            {
+                detail = new ItemDetailPage(a, id, CloseDetail);
+                detailHost.RemoveAllViews();
+                detailHost.AddView(detail.View, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+                detail.StartTicker();
+            }
+            else
+                detail.Show(id);
+        });
         // Mode une seule colonne : refermer le volet liste pour montrer la fiche.
         if (pane.IsSlideable && pane.IsOpen) pane.ClosePane();
         return true;
@@ -235,7 +240,7 @@ sealed class ItemsPage
     {
         detail?.Detach();
         detail = null;
-        if (detailHost != null) ShowDetailPlaceholder();
+        if (detailHost != null) Ui.FadeThrough(detailHost, ShowDetailPlaceholder);
         if (pane is { IsSlideable: true } p && !p.IsOpen) p.OpenPane();
     }
 

@@ -222,8 +222,7 @@ public sealed class OnboardingActivity : BaseActivity
         var go = Ui.Large(Ui.Button(this, T("Ouvrir mon coffre"), ButtonKind.Filled, 0, () =>
         {
             App.Prefs.BiometricAsked = true; App.SavePrefs();
-            StartActivity(new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
-            Finish();
+            SwitchTo(new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
         }));
         go.LayoutParameters = Ui.Lp(Ui.Match, Ui.Dp(this, 56));
         progress.Visibility = ViewStates.Invisible;
@@ -278,16 +277,14 @@ public sealed class OnboardingActivity : BaseActivity
             var s = await Task.Run(() => DemoVault.Create(App.VaultPath));
             App.Open(s);
             App.Prefs.BiometricAsked = true; App.SavePrefs();
-            StartActivity(new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
-            Finish();
+            SwitchTo(new Intent(this, typeof(MainActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
         }
         catch (Exception e) when (e is VaultException or IOException) { await Ui.InfoAsync(this, T("Erreur"), e.Message); }
     }
 
     void GoUnlock()
     {
-        StartActivity(new Intent(this, typeof(UnlockActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
-        Finish();
+        SwitchTo(new Intent(this, typeof(UnlockActivity)).AddFlags(ActivityFlags.ClearTask | ActivityFlags.NewTask));
     }
 }
 
