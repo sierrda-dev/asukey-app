@@ -39,6 +39,7 @@ sealed class ItemsPage
     readonly SwipeRefreshLayout pull;
     readonly TextView avatar;
     readonly ChipGroup chips;
+    static bool hintShownThisRun; // une astuce par lancement au plus
     readonly Chip scopeChip;
     readonly RecyclerView list;
     readonly Adapter adapter;
@@ -568,6 +569,16 @@ sealed class ItemsPage
             App.Prefs.SwipeHintShown = true;
             App.SavePrefs();
             View.PostDelayed(() => Ui.Snack(View, T("Astuce : glisse une ligne vers la droite pour copier le mot de passe, vers la gauche pour l'identifiant.")), 600);
+            hintShownThisRun = true;
+        }
+        else if (!App.Prefs.NavHintShown && !hintShownThisRun && query.Length == 0)
+        {
+            // Une seule fois, jamais juste après l'astuce du glissement (0.4.2) : la feuille « Afficher » et ses épinglés.
+            App.Prefs.NavHintShown = true;
+            App.SavePrefs();
+            hintShownThisRun = true;
+            View.PostDelayed(() => Ui.Snack(View, T("Astuce : touche la puce en haut de la liste pour choisir un coffre. Appui long sur un tag pour l'épingler."),
+                T("Voir"), () => _ = PickScopeAsync()), 600);
         }
 
         empty.RemoveAllViews();

@@ -319,6 +319,11 @@ public sealed partial class ShellView : Grid
                 try { await _host.EnableHelloAsync(); }
                 catch (Exception e) when (e is OperationCanceledException or NotSupportedException or InvalidOperationException) { await Dialogs.ErrorAsync(e.Message); }
             }
+            if (!S.MustChangePassword && !_host.Settings.NavTipsShown)
+            {
+                await Task.Delay(800); // la barre latérale et la liste ont leur taille
+                ShowNavTips();
+            }
         };
 
         Navigate("all");
