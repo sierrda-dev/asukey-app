@@ -11,6 +11,7 @@ using AndroidX.SlidingPaneLayout.Widget;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Google.Android.Material.AppBar;
+using Google.Android.Material.Card;
 using Google.Android.Material.Chip;
 using Google.Android.Material.FloatingActionButton;
 using Google.Android.Material.LoadingIndicator;
@@ -53,6 +54,10 @@ sealed class ItemsPage
     string scope = "all";
     string? category;
     string query = "";
+    /// <summary>Sélection multiple (0.4.2) : null hors sélection, sinon les éléments cochés.</summary>
+    HashSet<string>? selection;
+    List<VaultItem> shownItems = [];
+    readonly MaterialCardView selectionBar;
 
     public ItemsPage(MainActivity a)
     {
@@ -185,6 +190,13 @@ sealed class ItemsPage
         var fabLp = new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.Bottom | GravityFlags.End);
         fabLp.SetMargins(0, 0, Ui.Dp(c, 16), Ui.Dp(c, 16));
         listRoot.AddView(fab, fabLp);
+
+        // Barre de la sélection multiple, flottante en bas comme les actions groupées de Windows.
+        selectionBar = new MaterialCardView(c) { Visibility = ViewStates.Gone, CardElevation = Ui.Dp(c, 6), Radius = Ui.Dp(c, 28) };
+        selectionBar.SetCardBackgroundColor(Ui.C(Ui.ContainerHigh(c)));
+        var barLp = new FrameLayout.LayoutParams(Ui.Match, Ui.Wrap, GravityFlags.Bottom);
+        barLp.SetMargins(Ui.Dp(c, 12), 0, Ui.Dp(c, 12), Ui.Dp(c, 16));
+        listRoot.AddView(selectionBar, barLp);
 
         wide = (c.Resources?.Configuration?.ScreenWidthDp ?? 0) >= 600;
         if (wide)
@@ -556,6 +568,12 @@ sealed class ItemsPage
         }
 
         var shown = scoped.Where(i => category == null || i.Category == category).Where(i => Search.Matches(i, query)).ToList();
+        shownItems = shown;
+        if (selection != null)
+        {
+            selection.IntersectWith(shown.Select(i => i.Id));
+            if (selection.Count == 0) EndSelection(); else UpdateSelectionBar();
+        }
         var cmp = StringComparer.Create(Culture, ignoreCase: true);
         var entries = new List<Entry>();
         void Section(string? title, IEnumerable<VaultItem> items, int icon = 0, int tint = 0)
@@ -830,7 +848,7 @@ sealed class ItemsPage
         public override int GetSwipeDirs(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder)
         {
             var pos = viewHolder.BindingAdapterPosition;
-            if (pos < 0 || page.scope == "trash" || page.adapter.At(pos).Item is not { } it) return 0;
+            if (pos < 0 || page.scope == "trash" || page.selection != null || page.adapter.At(pos).Item is not { } it) return 0;
             return (it.Field("password").Length > 0 ? ItemTouchHelper.Right : 0) | (User(it).Length > 0 ? ItemTouchHelper.Left : 0);
         }
 
@@ -922,18 +940,22 @@ sealed class ItemsPage
             trailing.AddView(dot);
         }
         if (it.Fav) trailing.AddView(Ui.Icon(c, Resource.Drawable.ms_star_fill, 20, Ui.StepTwoFactor(c)));
-        var row = Ui.H(c, 16, Ui.Avatar(c, it, 44), text, trailing);
+        var selected = selection?.Contains(it.Id) == true;
+        var leading = selected ? Ui.TintedCircle(c, Resource.Drawable.ms_check, Ui.Primary(c), 44, 24) : Ui.Avatar(c, it, 44);
+        var row = Ui.H(c, 16, leading, text, trailing);
         row.SetMinimumHeight(Ui.Dp(c, 72));
         Ui.Pad(row, 16, 12, 16, 12);
         Ui.PressScale(row);
         var top = (edges & 1) != 0 ? 20f : 4f; var bottom = (edges & 2) != 0 ? 20f : 4f;
-        row.Background = Ui.Pressable(c, Ui.Shape(c, Ui.Raised(c), top, top, bottom, bottom));
+        row.Background = Ui.Pressable(c, Ui.Shape(c, selected ? Ui.Attr(c, Resource.Attribute.colorSecondaryContainer) : Ui.Raised(c), top, top, bottom, bottom));
         row.ClipToOutline = true;
         var id = it.Id;
-        row.Click += (_, _) => ItemActions.OpenItem(c, id);
-        row.LongClick += (_, _) => { row.PerformHapticFeedback(FeedbackConstants.LongPress); if (App.Session?.Get(id) is { } x) ItemActions.QuickSheet(a, x); };
+        row.Click += (_, _) => { if (selection != null) ToggleSelection(id); else ItemActions.OpenItem(c, id); };
+        // Appui long : sélection multiple, comme Ctrl+clic sur Windows (les actions rapides d'un élément restent dans « ⋮ »).
+        row.LongClick += (_, _) => { row.PerformHapticFeedback(FeedbackConstants.LongPress); ToggleSelection(id); };
         var desc = scope == "trash" ? $"{it.Title}, {T("Supprimé le {0}", Date(it.DeletedAt ?? 0))}" : $"{it.Title}, {Search.Subtitle(it)}";
         if (alert) desc += $", {T("Alerte de la Sentinelle")}";
+        if (selected) desc += $", {T("Sélectionnée")}";
         Ui.AsButton(row, desc);
         title.ImportantForAccessibility = ImportantForAccessibility.No;
         sub.ImportantForAccessibility = ImportantForAccessibility.No;
@@ -943,8 +965,190 @@ sealed class ItemsPage
         return row;
     }
 
+    /* ---------- Sélection multiple ---------- */
+
+    void ToggleSelection(string id)
+    {
+        selection ??= [];
+        if (!selection.Remove(id)) selection.Add(id);
+        if (selection.Count == 0) { EndSelection(); return; }
+        fab.Visibility = ViewStates.Gone;
+        UpdateSelectionBar();
+        adapter.NotifyDataSetChanged();
+    }
+
+    void EndSelection()
+    {
+        selection = null;
+        selectionBar.Visibility = ViewStates.Gone;
+        fab.Visibility = ViewStates.Visible;
+        adapter.NotifyDataSetChanged();
+    }
+
+    List<VaultItem> Selected() => App.Session is { } s && selection != null
+        ? [.. selection.Select(s.Get).OfType<VaultItem>()] : [];
+
+    /// <summary>Éléments modifiables de la sélection ; les autres (coffre partagé en lecture seule) sont signalés.</summary>
+    List<VaultItem> Editable()
+    {
+        var all = Selected();
+        var editable = all.Where(i => App.Session!.CanEdit(i.VaultId)).ToList();
+        if (editable.Count < all.Count)
+            Ui.Snack(View, T("{0} élément(s) en lecture seule (coffre partagé) ne seront pas modifiés.", all.Count - editable.Count));
+        return editable;
+    }
+
+    void UpdateSelectionBar()
+    {
+        var c = a;
+        var n = selection?.Count ?? 0;
+        var count = Ui.OneLine(Ui.Text(c, n == 1 ? T("1 élément sélectionné") : T("{0} éléments sélectionnés", n), Resource.Attribute.textAppearanceTitleSmallEmphasized));
+        count.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        var row = Ui.H(c, 0, Ui.IconButton(c, Resource.Drawable.ms_close, T("Tout désélectionner"), EndSelection), count);
+        if (scope == "trash")
+        {
+            row.AddView(Ui.IconButton(c, Resource.Drawable.ms_restore_from_trash, T("Restaurer"), () => Bulk(items =>
+            {
+                foreach (var i in items) App.Session!.Restore(i.Id);
+                return T("{0} éléments restaurés.", items.Count);
+            })));
+            row.AddView(Ui.IconButton(c, Resource.Drawable.ms_delete_forever, T("Supprimer définitivement"), () => _ = PurgeSelectionAsync()));
+        }
+        else
+        {
+            var sel = Selected();
+            var allFav = sel.Count > 0 && sel.All(i => i.Fav);
+            row.AddView(Ui.IconButton(c, allFav ? Resource.Drawable.ms_star_fill : Resource.Drawable.ms_star, allFav ? T("Retirer des favoris") : T("Ajouter aux favoris"), () => Bulk(items =>
+            {
+                foreach (var i in items) App.Session!.SetFavorite(i.Id, !allFav);
+                return null;
+            })));
+            row.AddView(Ui.IconButton(c, Resource.Drawable.ms_label, T("Ajouter un tag"), () => _ = TagSelectionAsync()));
+            row.AddView(Ui.IconButton(c, Resource.Drawable.ms_drive_file_move, T("Déplacer vers un autre coffre"), () => _ = MoveSelectionAsync()));
+            row.AddView(Ui.IconButton(c, Resource.Drawable.ms_delete, T("Mettre à la corbeille"), TrashSelection));
+            View? more = null;
+            more = Ui.IconButton(c, Resource.Drawable.ms_more_vert, T("Plus d'actions"), () => SelectionMenu(more!));
+            row.AddView(more);
+        }
+        Ui.Pad(row, 4, 4, 4, 4);
+        selectionBar.RemoveAllViews();
+        selectionBar.AddView(row);
+        selectionBar.Visibility = ViewStates.Visible;
+    }
+
+    /// <summary>« ⋮ » : tout sélectionner, archiver ; pour un seul élément, ses actions rapides habituelles.</summary>
+    void SelectionMenu(View anchor)
+    {
+        var sel = Selected();
+        var allArchived = sel.Count > 0 && sel.All(i => i.Archived == true);
+        var popup = new AndroidX.AppCompat.Widget.PopupMenu(a, anchor);
+        popup.Menu.Add(0, 1, 0, T("Tout sélectionner"));
+        popup.Menu.Add(0, 2, 1, allArchived ? T("Désarchiver") : T("Archiver"));
+        if (sel.Count == 1) popup.Menu.Add(0, 3, 2, T("Plus d'actions"));
+        popup.MenuItemClick += (_, e) =>
+        {
+            switch (e.Item!.ItemId)
+            {
+                case 1:
+                    selection = [.. shownItems.Select(i => i.Id)];
+                    UpdateSelectionBar();
+                    adapter.NotifyDataSetChanged();
+                    break;
+                case 2:
+                    Bulk(items =>
+                    {
+                        foreach (var i in items) App.Session!.Archive(i.Id, !allArchived);
+                        return null;
+                    });
+                    break;
+                case 3:
+                    var it = sel[0];
+                    EndSelection();
+                    ItemActions.QuickSheet(a, it);
+                    break;
+            }
+        };
+        popup.Show();
+    }
+
+    /// <summary>Applique une action aux éléments modifiables, puis quitte la sélection et affiche le message éventuel.</summary>
+    void Bulk(Func<List<VaultItem>, string?> act)
+    {
+        var items = Editable();
+        if (items.Count == 0) return;
+        string? message;
+        try { message = act(items); }
+        catch (Asukey.Core.Vault.VaultException e) { message = e.Message; }
+        EndSelection();
+        if (message != null) Ui.Snack(View, message);
+    }
+
+    void TrashSelection()
+    {
+        var items = Editable();
+        if (items.Count == 0) return;
+        var ids = items.Select(i => i.Id).ToList();
+        foreach (var id in ids) App.Session!.Trash(id);
+        EndSelection();
+        Ui.Snack(View, ids.Count == 1 ? T("« {0} » mis à la corbeille", items[0].Title) : T("{0} éléments dans la corbeille.", ids.Count), T("Annuler"), () =>
+        {
+            if (App.Session is { } s) foreach (var id in ids) s.Restore(id);
+        });
+    }
+
+    async Task TagSelectionAsync()
+    {
+        var items = Editable();
+        if (items.Count == 0) return;
+        var tag = (await Ui.PromptAsync(a, T("Ajouter un tag"), T("Tag"), ok: T("Ajouter")))?.Trim();
+        if (string.IsNullOrEmpty(tag)) return;
+        foreach (var i in items.Where(i => !i.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)))
+        {
+            var copy = i.Clone();
+            copy.Tags.Add(tag);
+            App.Session!.Upsert(copy);
+        }
+        EndSelection();
+        Ui.Snack(View, T("Tag « {0} » ajouté à {1} éléments.", tag, items.Count));
+    }
+
+    async Task MoveSelectionAsync()
+    {
+        var items = Editable();
+        if (items.Count == 0 || App.Session is not { } s) return;
+        var sources = items.Select(i => i.VaultId).Distinct().ToList();
+        if (await Flows.PickVaultAsync(a, sources.Count == 1 ? sources[0] : null) is not { } target) return;
+        var vault = s.Vaults.FirstOrDefault(v => v.Id == target);
+        var moving = items.Where(i => i.VaultId != target).ToList();
+        if (moving.Count == 0) { EndSelection(); return; }
+        if (vault?.Shared == true && !await Ui.ConfirmAsync(a, T("Déplacer vers « {0} » ?", vault.Name),
+                T("Les membres de ce coffre partagé pourront voir ces {0} éléments.", moving.Count), T("Déplacer"))) return;
+        foreach (var i in moving)
+        {
+            var copy = i.Clone();
+            copy.VaultId = target;
+            s.Upsert(copy);
+        }
+        EndSelection();
+        Ui.Snack(View, T("{0} éléments déplacés vers {1}.", moving.Count, App.VaultName(target)));
+    }
+
+    async Task PurgeSelectionAsync()
+    {
+        var items = Editable();
+        if (items.Count == 0) return;
+        if (!await Ui.ConfirmAsync(a, T("Supprimer {0} éléments définitivement ?", items.Count),
+                T("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible."), T("Supprimer"), destructive: true)) return;
+        Bulk(list =>
+        {
+            foreach (var i in list) App.Session!.Purge(i.Id);
+            return T("{0} éléments supprimés.", list.Count);
+        });
+    }
+
     public bool HandleBack()
     {
+        if (selection != null) { EndSelection(); return true; }
         if (searchView.IsShowing) { searchView.Hide(); return true; }
         if (detail != null)
         {
