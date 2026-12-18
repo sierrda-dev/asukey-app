@@ -1,5 +1,18 @@
 # Journal des versions Android
 
+## 0.4.13
+
+Retours UX appareil (Material 3 / gestionnaire de mots de passe moderne) :
+
+- **Compte / profil** : plus de bouton « Ajouter une photo » à part — un petit glyphe appareil photo sur l'avatar
+  vide (et sur la photo) ouvre le choix. Terminologie unifiée sur **Ton profil** (hub, page, dialogue) ; « Tes
+  informations » retiré pour éviter le double libellé.
+- **Recherche** : léger press sur la barre, cascade / fondu à l'ouverture du panneau ; ouvrir un résultat attend la
+  fermeture de la SearchView puis glisse la fiche (plus de saut).
+- **Navigation** : la barre du bas reste visible sur les sous-écrans du coffre — la fiche s'ouvre en overlay dans le
+  shell (téléphone), comme le volet sur tablette, au lieu d'une activité plein écran.
+- **Icônes** : Material Symbols plus nets (FitCenter, rendu logiciel, taille 24 dp cohérente sur boutons et pastilles).
+
 ## 0.4.12
 
 - **Sentinelle** : corrige le plantage à l'ouverture de l'onglet (le FadeThrough d'onglet capturait le rebuild

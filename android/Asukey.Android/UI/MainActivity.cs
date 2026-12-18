@@ -102,9 +102,8 @@ public sealed class MainActivity : BaseActivity
         ShowPage((restoredPage is >= 0 and <= 2) ? restoredPage : PageFor(Intent));
         Refresh();
         OpenFromIntent(Intent);
-        if (savedInstanceState?.GetString("detail") is { Length: > 0 } detailId && restoredPage == 0 && !OpenItemDetail(detailId)
-            && App.Session?.Get(detailId) != null)
-            StartActivity(new Intent(this, typeof(ItemActivity)).PutExtra("id", detailId));
+        if (savedInstanceState?.GetString("detail") is { Length: > 0 } detailId && restoredPage == 0)
+            OpenItemDetail(detailId);
         RequestNotifications();
     }
 
@@ -113,8 +112,8 @@ public sealed class MainActivity : BaseActivity
     /// <summary>Ouvre une fiche (« item ») ou une feuille (« sheet ») demandée par l'intent : liens internes et captures.</summary>
     void OpenFromIntent(Intent? i)
     {
-        if (i?.GetStringExtra("item") is { Length: > 0 } id && App.Session?.Get(id) != null && !OpenItemDetail(id))
-            StartActivity(new Intent(this, typeof(ItemActivity)).PutExtra("id", id));
+        if (i?.GetStringExtra("item") is { Length: > 0 } id && App.Session?.Get(id) != null)
+            OpenItemDetail(id);
         switch (i?.GetStringExtra("sheet"))
         {
             case "new-sheet": NewItemSheet.Show(this); break;
@@ -170,7 +169,7 @@ public sealed class MainActivity : BaseActivity
 
     public void ShowPage(int p) => nav.SelectedItemId = p;
 
-    /// <summary>Tablette : fiche dans le SlidingPane du Coffre. False sur téléphone.</summary>
+    /// <summary>Fiche dans le shell du Coffre (volet tablette ou overlay téléphone). False hors coffre prêt.</summary>
     public bool OpenItemDetail(string id)
     {
         if (!items.ShowDetail(id)) return false;

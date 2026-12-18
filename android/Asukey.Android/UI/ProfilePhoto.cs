@@ -21,20 +21,43 @@ static class ProfilePhoto
 {
     const int Size = 256;
 
-    /// <summary>Pastille ronde du profil : la photo si elle existe, sinon les initiales.</summary>
-    public static View Avatar(Context c, Profile? p, string name, int sizeDp)
+    /// <summary>
+    /// Pastille ronde du profil : la photo si elle existe, sinon les initiales.
+    /// Avec <paramref name="editable"/>, un petit glyphe appareil photo en bas à droite invite à choisir une photo
+    /// (surtout visible sur l'avatar vide — plus besoin d'un bouton « Ajouter une photo » à part).
+    /// </summary>
+    public static View Avatar(Context c, Profile? p, string name, int sizeDp, bool editable = false)
     {
+        View face;
         if (Decode(p?.Photo) is { } bmp)
         {
-            var iv = new ImageView(c) { LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, sizeDp), Ui.Dp(c, sizeDp)) };
+            var iv = new ImageView(c) { LayoutParameters = new FrameLayout.LayoutParams(Ui.Dp(c, sizeDp), Ui.Dp(c, sizeDp)) };
             iv.SetScaleType(ImageView.ScaleType.CenterCrop);
             iv.SetImageBitmap(bmp);
             iv.Background = Ui.Round(c, Ui.Container(c), sizeDp / 2f);
             iv.ClipToOutline = true;
             iv.ContentDescription = T("Photo du profil");
-            return iv;
+            face = iv;
         }
-        return Ui.Initials(c, name, sizeDp);
+        else face = Ui.Initials(c, name, sizeDp);
+
+        if (!editable) return face;
+
+        var frame = new FrameLayout(c) { LayoutParameters = new LinearLayout.LayoutParams(Ui.Dp(c, sizeDp), Ui.Dp(c, sizeDp)) };
+        frame.AddView(face, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+        // Pastille tonale Material : glyphe 18 dp dans un disque 28 dp, ancrée en bas à droite.
+        var badgeSize = Ui.Dp(c, 28);
+        var badge = new FrameLayout(c);
+        badge.Background = Ui.Round(c, Ui.Attr(c, Resource.Attribute.colorSecondaryContainer), 14);
+        badge.Elevation = Ui.Dp(c, 2);
+        var cam = Ui.Icon(c, Resource.Drawable.ms_photo_camera, 16, Ui.Attr(c, Resource.Attribute.colorOnSecondaryContainer));
+        badge.AddView(cam, new FrameLayout.LayoutParams(Ui.Dp(c, 16), Ui.Dp(c, 16), GravityFlags.Center));
+        var badgeLp = new FrameLayout.LayoutParams(badgeSize, badgeSize, GravityFlags.Bottom | GravityFlags.End);
+        badgeLp.SetMargins(0, 0, Ui.Dp(c, -2), Ui.Dp(c, -2));
+        frame.AddView(badge, badgeLp);
+        frame.SetClipToPadding(false);
+        frame.SetClipChildren(false);
+        return frame;
     }
 
     static Bitmap? Decode(string? dataUrl)

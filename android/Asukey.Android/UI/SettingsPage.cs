@@ -189,10 +189,10 @@ sealed class SettingsPage
         results.Visibility = ViewStates.Gone;
         full.AddView(results);
 
-        // Compte à part, en tête : photo, nom et adresse ; tout le reste du compte est sur sa page.
+        // Profil à part, en tête : photo, nom et adresse ; le détail est sur la page « Ton profil ».
         var p = s.Data.Profile ?? new Profile();
         var name = p.FullName.Length > 0 ? p.FullName : T("Ton profil");
-        col.AddView(Ui.SectionTitle(c, T("Compte")));
+        col.AddView(Ui.SectionTitle(c, T("Ton profil")));
         var profile = new Ui.Group(c);
         profile.Add(Ui.Row(c, name, p.Email.Length > 0 ? p.Email : T("Photo, nom, adresse e-mail"), leading: ProfilePhoto.Avatar(c, p, name, 56),
             trailing: Ui.Icon(c, Resource.Drawable.ms_chevron_right, 22), click: () => OpenSection("account")));
@@ -294,7 +294,7 @@ sealed class SettingsPage
     {
         var list = new List<(string, string, string, string?, int, int)>();
         var sections = HubSections().ToList();
-        sections.Insert(0, ("account", T("Compte"), T("Photo, nom, adresse e-mail"), Resource.Drawable.ms_person, Tint.Account));
+        sections.Insert(0, ("account", T("Ton profil"), T("Photo, nom, adresse e-mail"), Resource.Drawable.ms_person, Tint.Account));
         var keep = col;
         try
         {
@@ -378,7 +378,7 @@ sealed class SettingsPage
             "gen" => T("Générateur"),
             "look" => T("Apparence"),
             "data" => T("Importer et exporter"),
-            "account" => T("Compte"),
+            "account" => T("Ton profil"),
             "about" => T("À propos"),
             _ => T("Réglages"),
         };
@@ -620,17 +620,16 @@ sealed class SettingsPage
         var p = s.Data.Profile ?? new Profile();
         var name = p.FullName.Length > 0 ? p.FullName : T("Ton profil");
 
-        // Photo en grand, au centre, comme le compte Google dans les Réglages d'Android.
-        var avatar = ProfilePhoto.Avatar(c, p, name, 104);
-        if (avatar is TextView initials) initials.SetTextSize(Android.Util.ComplexUnitType.Sp, 36);
-        Ui.AsButton(avatar, T("Changer la photo du profil"));
+        // Photo en grand, au centre : le glyphe appareil photo sur l'avatar vide remplace le bouton « Ajouter une photo ».
+        var avatar = ProfilePhoto.Avatar(c, p, name, 104, editable: true);
+        if (FindInitials(avatar) is { } initials) initials.SetTextSize(Android.Util.ComplexUnitType.Sp, 36);
+        Ui.AsButton(avatar, p.Photo == null ? T("Ajouter une photo") : T("Changer la photo du profil"));
         avatar.Click += (_, _) => _ = ChangePhotoAsync();
-        var change = Ui.Button(c, p.Photo == null ? T("Ajouter une photo") : T("Changer la photo"), ButtonKind.Tonal, Resource.Drawable.ms_photo_camera, () => _ = ChangePhotoAsync());
-        var who = Ui.V(c, 12, avatar, Ui.Text(c, name, Resource.Attribute.textAppearanceHeadlineSmall), change);
+        var who = Ui.V(c, 12, avatar, Ui.Text(c, name, Resource.Attribute.textAppearanceHeadlineSmall));
         who.SetGravity(GravityFlags.CenterHorizontal);
         col.AddView(Ui.Pad(who, 16, 8, 16, 8));
 
-        col.AddView(Ui.SectionTitle(c, T("Tes informations")));
+        // Un seul terme : « Ton profil » (page + dialogue d'édition) — plus de « Tes informations » en parallèle.
         var info = new Ui.Group(c);
         info.Add(Ui.Row(c, T("Nom"), p.FullName.Length > 0 ? p.FullName : T("Ajouter"), Resource.Drawable.ms_person, null, () => _ = EditProfileAsync(), Tint.Account, tintedIcon: true));
         info.Add(Ui.Row(c, T("Adresse e-mail"), p.Email.Length > 0 ? p.Email : T("Ajouter"), Resource.Drawable.ms_mail, null, () => _ = EditProfileAsync(), Tint.Account, tintedIcon: true));
@@ -678,6 +677,16 @@ sealed class SettingsPage
     async Task ChangePhotoAsync()
     {
         if (await ProfilePhoto.ChooseAsync(a)) Refresh();
+    }
+
+    /// <summary>Retrouve le TextView d'initiales sous un éventuel cadre badge photo.</summary>
+    static TextView? FindInitials(View v)
+    {
+        if (v is TextView tv) return tv;
+        if (v is ViewGroup vg)
+            for (var i = 0; i < vg.ChildCount; i++)
+                if (FindInitials(vg.GetChildAt(i)!) is { } hit) return hit;
+        return null;
     }
 
     void BuildAbout(Context c)
