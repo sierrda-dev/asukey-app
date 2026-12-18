@@ -23,22 +23,11 @@ extension Vault {
         try save()
     }
 
-    public var profileFirstName: String { data["profile"]?["firstName"]?.string ?? "" }
-    public var profileLastName: String { data["profile"]?["lastName"]?.string ?? "" }
-
     /// Prénom, nom et photo (adresse data: d'une image JPEG, comme sous Windows ; "" retire la photo, nil la garde).
+    /// Même écriture que `updateProfile` (Mac), noms limités à 80 caractères.
     public func setProfile(firstName: String, lastName: String, photo: String?) throws {
         func clean(_ s: String) -> String { String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)) }
-        edit { d in
-            var p = d["profile"]?.object ?? [:]
-            p["firstName"] = .string(clean(firstName))
-            p["lastName"] = .string(clean(lastName))
-            if let photo { p["photo"] = photo.isEmpty ? nil : .string(photo) }
-            p["updated"] = .number(Double(Bytes.nowMs()))
-            d["profile"] = .object(p)
-        }
-        audit("profile")
-        try save()
+        try updateProfile(firstName: clean(firstName), lastName: clean(lastName), photo: photo)
     }
 
     /// Recherche de nouveau les fichiers des coffres partagés (après un accès accordé à un dossier sur iPhone).
