@@ -29,11 +29,21 @@ struct CoffreMacApp: App {
                     .disabled(model.phase != .unlocked)
             }
             CommandMenu("asukey") {
+                Button("Compte…") { ProfileFooter.openSettings(tab: "compte") }
+                    .disabled(model.phase != .unlocked)
                 Button("Verrouiller") { model.lock() }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .disabled(model.phase != .unlocked)
                 Divider()
                 Button("Ouvrir un autre coffre…") { model.forgetVault() }
+            }
+            CommandGroup(after: .selectAll) {
+                Button("Tout sélectionner") { model.selectAllVisible() }
+                    .keyboardShortcut("a")
+                    .disabled(model.phase != .unlocked || model.filter == .sentinel)
+                Button("Tout désélectionner") { model.clearSelection() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                    .disabled(model.phase != .unlocked || model.selections.isEmpty)
             }
             // Menu Élément (0.4.1) : les actions de la fiche au clavier, sur l'élément sélectionné.
             CommandMenu("Élément") {
@@ -71,6 +81,16 @@ struct CoffreMacApp: App {
         Settings {
             SettingsView().environmentObject(model)
         }
+
+        // Accès rapide : icône dans la barre de menus (équivalent Windows).
+        MenuBarExtra {
+            QuickAccessView()
+                .environmentObject(model)
+        } label: {
+            Image(systemName: model.phase == .unlocked ? "lock.open.fill" : "lock.fill")
+                .accessibilityLabel("asukey — accès rapide")
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
