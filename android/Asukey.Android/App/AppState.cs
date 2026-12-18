@@ -211,6 +211,8 @@ sealed class DroidPrefs
     public Dictionary<string, string> AppSites { get; set; } = [];
     /// <summary>Sites signalés comme trompeurs que tu as marqués « C'est bien le bon site ».</summary>
     public List<string> TrustedLookalikes { get; set; } = [];
+    /// <summary>Score de la Sentinelle par jour (« yyyy-MM-dd » → 0-100), 90 jours au plus, pour la courbe d'évolution.</summary>
+    public Dictionary<string, int> ScoreHistory { get; set; } = [];
 
     [System.Text.Json.Serialization.JsonIgnore] public string FilePath { get; private set; } = "";
 

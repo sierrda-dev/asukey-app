@@ -5,6 +5,17 @@ static partial class L10n
     /// <summary>Traductions anglaises des textes propres à Android (absents de la table commune).</summary>
     static readonly Dictionary<string, string> AndroidEn = new(StringComparer.Ordinal)
     {
+        // Sentinelle « chiffres d'abord » (tuiles, courbe d'évolution).
+        ["Compromis"] = "Compromised",
+        ["Faibles"] = "Weak",
+        ["Réutilisés"] = "Reused",
+        ["2FA possible"] = "2FA available",
+        ["Rien à signaler de ce côté."] = "Nothing to report here.",
+        ["Évolution sur 30 jours"] = "Last 30 days",
+        ["La courbe se dessine au fil des jours : reviens demain."] = "The chart fills in day by day: come back tomorrow.",
+        ["+{0} points depuis le {1}"] = "+{0} points since {1}",
+        ["{0} points depuis le {1}"] = "{0} points since {1}",
+        ["Stable depuis le {0}"] = "Steady since {0}",
         ["il y a {0} j"] = "{0} d ago",
         ["Galerie"] = "Gallery",
         ["Tes photos et Google Photos"] = "Your photos and Google Photos",

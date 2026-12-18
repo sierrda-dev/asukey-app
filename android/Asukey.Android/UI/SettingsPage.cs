@@ -602,6 +602,7 @@ sealed class SettingsPage
         App.Prefs.BiometricAsked = false;
         App.Prefs.AutofillBannerDismissed = false;
         App.Prefs.RecentSearches.Clear();
+        App.Prefs.ScoreHistory.Clear();
         App.SavePrefs();
         App.Settings.Cloud = null;
         App.Settings.Accounts.Clear();
