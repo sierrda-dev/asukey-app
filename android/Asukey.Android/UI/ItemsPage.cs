@@ -412,9 +412,9 @@ sealed class ItemsPage
     /// </summary>
     static string SortLabel(string sort) => sort switch
     {
-        "updated" => T("Date de modification"),
+        "title" => T("Titre"),
         "created" => T("Date de création"),
-        _ => T("Titre"),
+        _ => T("Date de modification"),
     };
 
     async Task PickSortAsync()
@@ -583,9 +583,9 @@ sealed class ItemsPage
         var sort = App.Prefs.Sort;
         IEnumerable<VaultItem> Sorted(IEnumerable<VaultItem> items) => sort switch
         {
-            "updated" => items.OrderByDescending(i => i.Updated),
+            "title" => items.OrderBy(i => i.Title, cmp),
             "created" => items.OrderByDescending(i => i.Created),
-            _ => items.OrderBy(i => i.Title, cmp),
+            _ => items.OrderByDescending(i => i.Updated),
         };
         // Tri par date : un groupe par mois (« décembre 2026 »), comme sur Windows.
         void ByMonth(IEnumerable<VaultItem> items)
