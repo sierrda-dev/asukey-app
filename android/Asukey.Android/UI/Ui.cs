@@ -1,4 +1,4 @@
-using Android.Content;
+﻿using Android.Content;
 using Android.Content.Res;
 using Android.Graphics;
 using Android.Graphics.Drawables;
@@ -640,6 +640,57 @@ static class Ui
         Margins(group, c, 16, 0, 16, 24);
         var scroll = new AndroidX.Core.Widget.NestedScrollView(c);
         scroll.AddView(V(c, 0, header, group));
+        sheet.SetContentView(scroll);
+        sheet.DismissEvent += (_, _) => tcs.TrySetResult(-1);
+        sheet.Show();
+        return tcs.Task;
+    }
+
+    /// <summary>Choix d'une feuille à groupes : section (null = sans titre), libellé, pastille de couleur, nombre, appui long.</summary>
+    public sealed record ChoiceItem(string? Section, string Label, int? Swatch = null, int Count = -1, Action? LongPress = null);
+
+    /// <summary>
+    /// Feuille du bas à groupes (0.4.2, « Afficher ») : un bloc arrondi par section, son titre au-dessus, coche sur
+    /// le choix en cours, nombre d'éléments à droite. Un changement de section ouvre un nouveau bloc.
+    /// </summary>
+    public static Task<int> SectionedChoiceAsync(Context c, string title, IReadOnlyList<ChoiceItem> items, int selected = -1)
+    {
+        var tcs = new TaskCompletionSource<int>();
+        var sheet = new Google.Android.Material.BottomSheet.BottomSheetDialog(c);
+        var column = V(c, 0, Pad(Text(c, title, Resource.Attribute.textAppearanceTitleLarge), 24, 4, 24, 16));
+        Group? group = null;
+        string? section = "\0";
+        for (var i = 0; i < items.Count; i++)
+        {
+            var it = items[i];
+            if (group == null || it.Section != section)
+            {
+                section = it.Section;
+                if (section is { Length: > 0 }) column.AddView(SectionTitle(c, section));
+                else if (group != null) column.AddView(Space(c, 12));
+                group = new Group(c, ContainerHigh(c));
+                column.AddView(group);
+            }
+            var k = i;
+            View? lead = null;
+            if (it.Swatch is int sw)
+            {
+                lead = new View(c) { Background = Round(c, sw, 4), ImportantForAccessibility = ImportantForAccessibility.No };
+                lead.LayoutParameters = new LinearLayout.LayoutParams(Dp(c, 12), Dp(c, 12)) { Gravity = GravityFlags.CenterVertical };
+            }
+            View? trail = i == selected ? Icon(c, Resource.Drawable.ms_check, 24, Primary(c))
+                : it.Count >= 0 ? Small(c, it.Count.ToString(System.Globalization.CultureInfo.CurrentCulture)) : null;
+            var row = group.Add(Row(c, it.Label, leading: lead, trailing: trail, click: () => { tcs.TrySetResult(k); sheet.Dismiss(); }));
+            if (i == selected) row.Selected = true;
+            if (it.LongPress is { } lp)
+            {
+                row.LongClickable = true;
+                row.LongClick += (_, e) => { e.Handled = true; sheet.Dismiss(); lp(); };
+            }
+        }
+        if (group != null) Margins(group, c, 16, 0, 16, 24);
+        var scroll = new AndroidX.Core.Widget.NestedScrollView(c);
+        scroll.AddView(column);
         sheet.SetContentView(scroll);
         sheet.DismissEvent += (_, _) => tcs.TrySetResult(-1);
         sheet.Show();
