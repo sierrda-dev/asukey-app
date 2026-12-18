@@ -27,7 +27,7 @@ public sealed partial class ShellView : Grid
     // Barre latérale
     private readonly StackPanel _side = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 7, 10, 12) }; // 1re rubrique centrée sur l'en-tête de la liste (0.1.6)
     private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, 12) };
-    private bool _vaultsOpen = true, _tagsOpen = true, _categoriesOpen = true;
+    private bool _vaultsOpen = true, _sharedOpen = true, _pinsOpen = true; // groupes de la barre latérale (0.4.2)
 
     // Barre d'outils
     public TextBox Search { get; } = new() { MaxWidth = 520, Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 6, 10, 0), CornerRadius = new CornerRadius(4), FontSize = Theme.Body };
@@ -51,6 +51,7 @@ public sealed partial class ShellView : Grid
     private int _reportGeneration;
     private readonly ScrollViewer _rowsScroll = new();
     private readonly Button _categoryButton;
+    private readonly Button _vaultChip = new() { Padding = new Thickness(10, 4, 8, 4), CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed }; // coffre en puce (0.4.2)
     private readonly StackPanel _drafts = new() { Spacing = 6, Padding = new Thickness(14, 0, 14, 6) };
     private readonly ContentControl _detail = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
 
@@ -249,7 +250,9 @@ public sealed partial class ShellView : Grid
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _categoryButton = new Button { Padding = new Thickness(6, 6, 8, 6), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
         Ui.Paint(_categoryButton, Theme.Transparent, Theme.Hover, Theme.Ink);
-        listHead.Children.Add(_categoryButton);
+        // Filtres de la liste (0.4.2) : catégorie, puis le coffre ouvert en puce qu'on retire d'un clic.
+        _vaultChip.Click += (_, _) => Navigate("all");
+        listHead.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _categoryButton, _vaultChip } });
         var find = Ui.IconButton("", T("Rechercher dans la liste (Ctrl+F)"), FocusSearch, Theme.Ink2);
         find.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(find, 1); listHead.Children.Add(find);

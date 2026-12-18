@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Android.Content;
 using Android.OS;
 using Asukey.Core.Model;
@@ -201,6 +201,8 @@ sealed class DroidPrefs
     public bool AutofillBannerDismissed { get; set; }
     /// <summary>Requêtes récentes de la SearchView du coffre (locales, max 8).</summary>
     public List<string> RecentSearches { get; set; } = [];
+    /// <summary>Tags épinglés en tête de la feuille « Afficher » (0.4.2), dans l'ordre d'épinglage.</summary>
+    public List<string> PinnedTags { get; set; } = [];
     /// <summary>Applications Android associées à un site, ajoutées quand tu choisis un identifiant pour une app.</summary>
     public Dictionary<string, string> AppSites { get; set; } = [];
     /// <summary>Sites signalés comme trompeurs que tu as marqués « C'est bien le bon site ».</summary>

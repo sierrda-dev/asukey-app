@@ -1543,5 +1543,18 @@ public static partial class Strings
         ["Ce jeton Fastmail n'autorise pas les adresses masquées (Masked Email)."] = "This Fastmail token doesn't allow Masked Email.",
         ["erreur"] = "error",
         ["adresse non créée"] = "address not created",
+        ["Afficher tous les coffres"] = "Show all vaults",
+        ["Chercher dans tous les coffres"] = "Search all vaults",
+        ["Mes coffres"] = "My vaults",
+        ["Partagés"] = "Shared",
+        ["Partage · {0} à régler"] = "Sharing · {0} to fix",
+        ["Partager un coffre…"] = "Share a vault…",
+        ["Épingler un tag ou une catégorie"] = "Pin a tag or a category",
+        ["Épinglés"] = "Pinned",
+        ["Retirer des épinglés"] = "Unpin",
+        ["Épingle un tag ou une catégorie avec le bouton ci-dessus pour l'avoir à un clic."] = "Pin a tag or a category with the button above to keep it one click away.",
+        ["Rien à épingler pour l'instant"] = "Nothing to pin yet",
+        ["Barre latérale"] = "Sidebar",
+        ["Pour avoir un tag ou une catégorie à un clic, épingle-le avec le bouton du groupe « Épinglés »."] = "To keep a tag or a category one click away, pin it with the button of the “Pinned” group.",
     };
 }

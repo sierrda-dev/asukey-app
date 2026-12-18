@@ -26,6 +26,11 @@ public sealed class AppSettings
     public int Zoom { get; set; } = 100;                        // taille de l'interface, en % (80 à 150)
     public bool SidebarCategories { get; set; }                 // rubrique « Catégories » dans la barre latérale
     public bool SidebarTags { get; set; } = true;               // rubrique « Tags »
+    /// <summary>
+    /// Groupe « Épinglés » de la barre latérale (0.4.2) : « tag:… » et « cat:… » dans l'ordre choisi. Null tant que la
+    /// personne n'a rien choisi : semé une fois à partir de <see cref="SidebarCategories"/> et <see cref="SidebarTags"/>.
+    /// </summary>
+    public List<string>? SidebarPins { get; set; }
     public bool SidebarCounts { get; set; }                     // nombre d'éléments à côté de chaque rubrique
     public string SidebarColor { get; set; } = "";              // "" (selon le thème) ou couleur #RRGGBB
     public string AccentColor { get; set; } = "";               // "" (bleu de Coffre) ou couleur #RRGGBB

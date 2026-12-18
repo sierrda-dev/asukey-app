@@ -35,7 +35,7 @@ public sealed partial class SettingsView
     }
 
     private static bool AppearanceIsDefault(AppSettings st) =>
-        st.Density == "comfortable" && st.Zoom == 100 && !st.SidebarCategories && st.SidebarTags && !st.SidebarCounts && st.SidebarColor.Length == 0 && st.AccentColor.Length == 0 && st.Backdrop == "mica";
+        st.Density == "comfortable" && st.Zoom == 100 && !st.SidebarCounts && st.SidebarColor.Length == 0 && st.AccentColor.Length == 0 && st.Backdrop == "mica";
 
     private void SubHeading(string text) =>
         _root.Children.Add(new TextBlock { Text = text, FontSize = Theme.Body, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(1, 20, 0, 4) });
@@ -77,9 +77,9 @@ public sealed partial class SettingsView
         _root.Children.Add(Ui.Text(T("Taille de la fenêtre d'asukey, hors menus et boîtes de dialogue. Raccourcis : Ctrl+= et Ctrl+−."), 12.5, muted: true));
 
         // Barre latérale : rubriques affichées.
-        SubHeading(T("Toujours afficher dans la barre latérale"));
-        _root.Children.Add(Check(T("Catégories"), st.SidebarCategories, v => { st.SidebarCategories = v; ApplyAppearance(); }));
-        _root.Children.Add(Check(T("Tags"), st.SidebarTags, v => { st.SidebarTags = v; ApplyAppearance(); }));
+        // 0.4.2 : plus de cases Catégories et Tags ; on épingle ce qu'on veut dans le groupe « Épinglés ».
+        SubHeading(T("Barre latérale"));
+        _root.Children.Add(Ui.Text(T("Pour avoir un tag ou une catégorie à un clic, épingle-le avec le bouton du groupe « Épinglés »."), 12.5, muted: true));
         _root.Children.Add(Check(T("Nombre d'éléments à côté de chaque rubrique"), st.SidebarCounts, v => { st.SidebarCounts = v; ApplyAppearance(); }));
 
         // Couleurs.

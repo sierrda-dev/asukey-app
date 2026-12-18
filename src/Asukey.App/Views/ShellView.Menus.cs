@@ -145,12 +145,31 @@ public sealed partial class ShellView
         AutomationProperties.SetName(_categoryButton, T("Catégorie : {0}", label));
     }
 
-    /// <summary>Icône « toutes les catégories » : quatre carrés de couleur.</summary>
+    /// <summary>
+    /// Coffre ouvert en puce (0.4.2) : pastille de sa couleur, son nom et une croix ; un clic montre tous les
+    /// coffres en gardant la recherche et la catégorie. Masquée hors d'un coffre.
+    /// </summary>
+    private void UpdateVaultChip()
+    {
+        if (!_filter.StartsWith("vault:", StringComparison.Ordinal) || S.Vaults.FirstOrDefault(v => v.Id == _filter[6..]) is not { } v)
+        {
+            _vaultChip.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Theme.Parse(v.Color)), VerticalAlignment = VerticalAlignment.Center };
+        _vaultChip.Content = Ui.H(6, dot, new TextBlock { Text = v.Name, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 140, TextTrimming = TextTrimming.CharacterEllipsis }, Ui.Icon("\uE711", 10, Theme.Ink2));
+        Ui.Paint(_vaultChip, Theme.Transparent, Theme.Hover, Theme.Ink, border: Theme.Line2);
+        var name = T("Afficher tous les coffres");
+        AutomationProperties.SetName(_vaultChip, T("Coffre : {0}", v.Name) + ". " + name);
+        ToolTipService.SetToolTip(_vaultChip, name);
+        _vaultChip.Visibility = Visibility.Visible;
+    }
+
     private void Navigate(string tag, bool record = true)
     {
         ResetNarrowOnNavigate();
         _filter = tag;
-        _category = null;
+        // La catégorie choisie reste d'une rubrique à l'autre (0.4.2) ; on la retire d'un clic dans la liste.
         BuildSidebar();
         StopOtpTimers();
         Search.PlaceholderText = tag.StartsWith("vault:", StringComparison.Ordinal) ? T("Rechercher dans {0}", S.Vaults.FirstOrDefault(v => v.Id == tag[6..])?.Name ?? "")
@@ -163,6 +182,7 @@ public sealed partial class ShellView
         if (tag == "sharing") { _main.Child = new SharingView(_host, this); Record(record); return; } // page Partage (0.1.5.2) // page Profil (0.0.9), plus une rubrique des réglages
         _main.Child = _browse;
         UpdateCategoryButton();
+        UpdateVaultChip();
         RefreshList();
         if (_selected == null || !_entryIndex.ContainsKey(_selected)) ShowEmptyDetail(); // rien d'ouvert d'office
         else Select(_selected, record: false);

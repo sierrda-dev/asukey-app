@@ -1,4 +1,4 @@
-using Android.Content;
+﻿using Android.Content;
 using Android.Graphics;
 using Android.OS;
 using Android.Text;
@@ -123,7 +123,12 @@ sealed class ItemsPage
         scopeChip.SetCloseIconResource(Resource.Drawable.ms_arrow_drop_down);
         scopeChip.CloseIconVisible = true;
         scopeChip.Click += (_, _) => _ = PickScopeAsync();
-        scopeChip.SetOnCloseIconClickListener(new ClickListener(() => _ = PickScopeAsync()));
+        // Rubrique en puce (0.4.2) : la croix revient à tous les éléments en gardant la recherche et la catégorie.
+        scopeChip.SetOnCloseIconClickListener(new ClickListener(() =>
+        {
+            if (scope == "all") _ = PickScopeAsync();
+            else SetScope("all", T("Tous les éléments"));
+        }));
         chips = new ChipGroup(c) { SingleLine = true };
         chips.AddView(scopeChip);
         var chipScroll = new HorizontalScrollView(c) { HorizontalScrollBarEnabled = false };
@@ -368,8 +373,10 @@ sealed class ItemsPage
     /// <summary>Ouvre la liste sur une rubrique (« watch:weak » depuis la Sentinelle, par exemple).</summary>
     public void SetScope(string s, string label) => Navigate(() =>
     {
-        scope = s; category = null;
+        scope = s; // la catégorie reste (0.4.2), sauf si la nouvelle rubrique n'en contient pas (Refresh)
         scopeChip.Text = label;
+        scopeChip.SetCloseIconResource(s == "all" ? Resource.Drawable.ms_arrow_drop_down : Resource.Drawable.ms_close);
+        scopeChip.CloseIconContentDescription = s == "all" ? T("Afficher") : T("Afficher tous les éléments");
     });
 
     /// <summary>
@@ -392,17 +399,45 @@ sealed class ItemsPage
         }))!.Start();
     }
 
+    /// <summary>
+    /// Feuille « Afficher » (0.4.2), mêmes groupes que la barre latérale de Windows : rubriques, mes coffres,
+    /// partagés, épinglés, tags, puis archives et corbeille. Appui long sur un tag : l'épingler ou le retirer.
+    /// </summary>
     async Task PickScopeAsync()
     {
         if (App.Session is not { } s) return;
-        var options = new List<(string Key, string Label)> { ("all", T("Tous les éléments")), ("fav", T("Favoris")), ("passkeys", T("Clés d'accès")) };
-        foreach (var v in s.Vaults) options.Add(("vault:" + v.Id, T("Coffre « {0} »", v.Name)));
-        foreach (var t in s.Items.Where(i => i.IsActive).SelectMany(i => i.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.Create(Culture, true)))
-            options.Add(("tag:" + t, "# " + t));
-        options.Add(("archive", T("Archive")));
-        options.Add(("trash", T("Corbeille")));
-        var i = await Ui.ChoiceAsync(a, T("Afficher"), options.Select(o => o.Label).ToList(), Math.Max(0, options.FindIndex(o => o.Key == scope)));
-        if (i >= 0) SetScope(options[i].Key, options[i].Label);
+        var active = s.Items.Where(i => i.IsActive).ToList();
+        var options = new List<(string Key, string Label, Ui.ChoiceItem Item)>();
+        void Add(string key, string label, Ui.ChoiceItem item) => options.Add((key, label, item));
+        Add("all", T("Tous les éléments"), new(null, T("Tous les éléments"), Count: active.Count));
+        Add("fav", T("Favoris"), new(null, T("Favoris"), Count: active.Count(i => i.Fav)));
+        Add("passkeys", T("Clés d'accès"), new(null, T("Clés d'accès"), Count: active.Count(App.IsPasskeyItem)));
+        foreach (var v in s.Vaults.OrderBy(v => v.Shared))
+            Add("vault:" + v.Id, T("Coffre « {0} »", v.Name), new(v.Shared ? T("Partagés") : T("Mes coffres"), v.Name,
+                Swatch: Ui.ParseColor(v.Color, Ui.Primary(a)), Count: active.Count(i => i.VaultId == v.Id)));
+        var tags = active.SelectMany(i => i.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.Create(Culture, true)).ToList();
+        var pinned = App.Prefs.PinnedTags.Where(p => tags.Contains(p, StringComparer.OrdinalIgnoreCase)).ToList();
+        foreach (var t in pinned.Concat(tags.Where(t => !pinned.Contains(t, StringComparer.OrdinalIgnoreCase))))
+        {
+            var tag = t;
+            var isPinned = pinned.Contains(t, StringComparer.OrdinalIgnoreCase);
+            Add("tag:" + t, "# " + t, new(isPinned ? T("Épinglés") : T("Tags"), "# " + t,
+                Count: active.Count(i => i.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)), LongPress: () => TogglePin(tag, isPinned)));
+        }
+        Add("archive", T("Archives"), new("", T("Archives"), Count: s.Items.Count(i => i.DeletedAt == null && i.Archived == true)));
+        Add("trash", T("Corbeille"), new("", T("Corbeille"), Count: s.Items.Count(i => i.DeletedAt != null)));
+        var picked = await Ui.SectionedChoiceAsync(a, T("Afficher"), options.Select(o => o.Item).ToList(), options.FindIndex(o => o.Key == scope));
+        if (picked >= 0) SetScope(options[picked].Key, options[picked].Label);
+    }
+
+    /// <summary>Épingle un tag en tête de la feuille « Afficher », ou le retire (appui long).</summary>
+    void TogglePin(string tag, bool pinned)
+    {
+        var list = App.Prefs.PinnedTags;
+        list.RemoveAll(p => string.Equals(p, tag, StringComparison.OrdinalIgnoreCase));
+        if (!pinned) list.Add(tag);
+        App.SavePrefs();
+        Ui.Snack(View, pinned ? T("« {0} » retiré des épinglés", tag) : T("« {0} » épinglé", tag), T("Afficher"), () => _ = PickScopeAsync());
     }
 
     IEnumerable<VaultItem> Scoped(IEnumerable<VaultItem> items)
@@ -620,7 +655,9 @@ sealed class ItemsPage
         if (query.Length > 0)
         {
             empty.AddView(Ui.Button(a, T("Effacer la recherche"), ButtonKind.Filled, Resource.Drawable.ms_close, ClearQuery));
-            empty.AddView(Ui.Button(a, T("Tout afficher"), ButtonKind.Tonal, click: () => SetScope("all", T("Tous les éléments"))));
+            if (scope != "all" || category != null)
+                empty.AddView(Ui.Button(a, scope.StartsWith("vault:", StringComparison.Ordinal) ? T("Chercher dans tous les coffres") : T("Tout afficher"), ButtonKind.Tonal,
+                    click: () => { category = null; SetScope("all", T("Tous les éléments")); }));
         }
         else if (nothing)
         {
