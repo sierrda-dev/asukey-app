@@ -5,9 +5,11 @@ import SwiftUI
 /// Coffre ouvert : barre latérale (rubriques, catégories, coffres, tags) | liste | fiche.
 struct MainView: View {
     @EnvironmentObject var model: AppModel
+    @State private var columns: NavigationSplitViewVisibility = .all
+    @State private var narrow = false
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columns) {
             Sidebar()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
         } content: {
@@ -43,6 +45,21 @@ struct MainView: View {
         .sheet(item: $model.versionsFor) { item in VersionsView(item: item) }
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
         .onChange(of: model.search) { q in if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all } }
+        // Fenêtre étroite (0.4.1, comme Windows) : sous 1000 points, la barre latérale se range d'elle-même pour laisser
+        // la place à la liste et à la fiche ; elle revient quand la fenêtre s'élargit. Le bouton de la barre d'outils
+        // l'ouvre à tout moment.
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { adapt(g.size.width) }
+                .onChange(of: g.size.width) { adapt($0) }
+        })
+    }
+
+    private func adapt(_ width: CGFloat) {
+        let now = width < 1000
+        guard now != narrow else { return }
+        narrow = now
+        withAnimation(.easeOut(duration: 0.22)) { columns = now ? .doubleColumn : .all }
     }
 }
 
@@ -97,25 +114,19 @@ struct Sidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .modifier(SidebarTint(hex: sidebarColor))
-        .safeAreaInset(edge: .bottom) {
-            if let v = model.vault, v.isTravelMode {
-                Label("Mode voyage : \(v.travelVaults.count) coffre(s) retiré(s) de ce Mac", systemImage: "airplane")
-                    .font(.caption).foregroundStyle(.secondary)
-                    .padding(.horizontal, 14).padding(.vertical, 8)
-                    .help("Réglages › Outils › Mode voyage pour réintégrer l'archive au retour")
-            }
-        }
-        .safeAreaInset(edge: .top) {
-            if let v = model.vault {
-                HStack(spacing: 10) {
-                    Avatar(name: v.profileName, photo: v.profilePhoto, size: 30)
-                    Text(v.profileName.isEmpty ? "asukey" : v.profileName).font(.headline).lineLimit(1)
-                    Spacer()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                if let v = model.vault, v.isTravelMode {
+                    Label("Mode voyage : \(v.travelVaults.count) coffre(s) retiré(s) de ce Mac", systemImage: "airplane")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .help("Réglages › Outils › Mode voyage pour réintégrer l'archive au retour")
                 }
-                .padding(.horizontal, 14).padding(.vertical, 8)
+                // Profil en bas de la barre latérale (choix d'interface de la version Windows).
+                if let v = model.vault { ProfileFooter(name: v.profileName, photo: v.profilePhoto) }
             }
         }
+        .modifier(SidebarTint(hex: sidebarColor))
     }
 
     private func row(_ title: String, _ symbol: String, _ f: Filter) -> some View {
@@ -137,11 +148,11 @@ struct ItemList: View {
                 HStack(spacing: density == "compact" ? 9 : 12) {
                     ItemIcon(item: item, size: density == "compact" ? 24 : 32)
                     if density == "compact" {
-                        Text(item.title).font(.body.weight(.medium)).lineLimit(1)
+                        Text(item.title).font(.body.weight(.semibold)).lineLimit(1)
                         Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     } else {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(item.title).font(.body.weight(.medium)).lineLimit(1)
+                            Text(item.title).font(.body.weight(.semibold)).lineLimit(1)
                             Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
@@ -152,15 +163,7 @@ struct ItemList: View {
             }
         }
         .overlay {
-            if list.isEmpty {
-                VStack(spacing: 8) {
-                    Image(systemName: model.search.isEmpty ? "tray" : "magnifyingglass").font(.system(size: 36)).foregroundStyle(.tertiary)
-                    Text(model.search.isEmpty ? (model.filter == .trash ? "Rien n'a été supprimé récemment." : model.filter == .archive ? "Aucun élément archivé." : "Aucun élément") : "Aucun résultat").font(.headline)
-                    if model.search.isEmpty && model.filter == .all {
-                        Text("Crée le premier avec le bouton +.").foregroundStyle(.secondary)
-                    }
-                }
-            }
+            if list.isEmpty { EmptyList() }
         }
         .navigationTitle(title)
         .navigationSubtitle(list.count == 1 ? "1 élément" : "\(list.count) éléments")
@@ -180,6 +183,107 @@ struct ItemList: View {
     }
 }
 
+/// Liste vide (comme Windows 0.3.1) : une phrase qui dit pourquoi, et l'action utile tout de suite.
+struct EmptyList: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 30, weight: .light)).foregroundStyle(.tertiary)
+            Text(title).font(.headline)
+            if let line { Text(line).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            HStack(spacing: 8) {
+                if !model.search.isEmpty {
+                    Button("Effacer la recherche") { model.search = "" }
+                    if model.filter != .all { Button("Chercher partout") { model.filter = .all } }
+                } else if case .category(let c) = model.filter {
+                    Button("Nouveau : \(c.label.lowercased())") { model.newItem(c) }.buttonStyle(.borderedProminent)
+                } else if model.filter == .all || model.filter == .favorites || isVaultOrTag {
+                    Button("Nouvel identifiant") { model.newItem(.login) }.buttonStyle(.borderedProminent)
+                    Menu("Autre élément") {
+                        ForEach(Category.allCases.filter { $0 != .login }) { c in
+                            Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
+                        }
+                    }
+                    .fixedSize()
+                }
+            }
+            .padding(.top, 4)
+        }
+        .padding(24)
+        .frame(maxWidth: 320)
+    }
+
+    private var isVaultOrTag: Bool {
+        switch model.filter { case .vault, .tag: return true; default: return false }
+    }
+
+    private var symbol: String {
+        if !model.search.isEmpty { return "magnifyingglass" }
+        switch model.filter {
+        case .trash: return "trash"
+        case .archive: return "archivebox"
+        case .favorites: return "star"
+        default: return "tray"
+        }
+    }
+
+    private var title: String {
+        if !model.search.isEmpty { return "Aucun résultat pour « \(model.search.trimmingCharacters(in: .whitespaces)) »" }
+        switch model.filter {
+        case .trash: return "La corbeille est vide"
+        case .archive: return "Aucun élément archivé"
+        case .favorites: return "Aucun favori"
+        case .all: return "Ton coffre est vide"
+        default: return "Aucun élément ici"
+        }
+    }
+
+    private var line: String? {
+        if !model.search.isEmpty { return model.filter == .all ? "Essaie un autre mot : la recherche ignore les accents et les majuscules." : "La recherche ne porte que sur cette rubrique." }
+        switch model.filter {
+        case .trash: return "Les éléments supprimés restent ici jusqu'à ce que tu les supprimes définitivement."
+        case .archive: return "Archiver un élément le retire des listes sans le supprimer."
+        case .favorites: return "Ajoute un élément aux favoris avec ⌘D pour le retrouver ici."
+        case .all: return "Crée ton premier élément, ou importe tes mots de passe depuis Réglages › Outils."
+        default: return nil
+        }
+    }
+}
+
+/// Profil en bas de la barre latérale : photo, prénom, et le menu des actions du compte.
+struct ProfileFooter: View {
+    @EnvironmentObject var model: AppModel
+    let name: String
+    let photo: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Divider()
+            HStack(spacing: 10) {
+                Avatar(name: name, photo: photo, size: 28)
+                Text(name.isEmpty ? "asukey" : name).font(.body.weight(.semibold)).lineLimit(1)
+                Spacer(minLength: 0)
+                Menu {
+                    Button("Réglages…") { Self.openSettings() }
+                    Button("Rechercher une mise à jour…") { Task { await model.checkForUpdates(manual: true) } }
+                    Divider()
+                    Button("Verrouiller") { model.lock() }
+                } label: { Image(systemName: "ellipsis") }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .help("Réglages, mises à jour, verrouillage")
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+        }
+    }
+
+    /// Fenêtre Réglages (macOS 13 : showPreferencesWindow, macOS 14 et plus : showSettingsWindow).
+    static func openSettings() {
+        if #available(macOS 14, *) { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
+        else { NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil) }
+    }
+}
+
 /// Menu contextuel d'un élément (liste et fiche).
 struct ItemMenu: View {
     @EnvironmentObject var model: AppModel
@@ -193,8 +297,11 @@ struct ItemMenu: View {
             if !item.field("username").isEmpty { Button("Copier le nom d'utilisateur") { model.copy(item.field("username"), secret: false, what: "Nom d'utilisateur copié") } }
             if !item.field("password").isEmpty { Button("Copier le mot de passe") { model.copy(item.field("password"), secret: true, what: "Mot de passe copié") } }
             if let code = try? Totp.code(item.field("totp")).code { Button("Copier le code 2FA") { model.copy(code, secret: true, what: "Code copié") } }
-            if !item.field("url").isEmpty, let u = URL(string: item.field("url").contains("://") ? item.field("url") : "https://" + item.field("url")) {
+            if let u = CoffreMacApp.siteURL(item) {
                 Button("Ouvrir le site") { NSWorkspace.shared.open(u) }
+            }
+            if !item.field("password").isEmpty && ChangePasswordPage.canOpen(item.field("url")) {
+                Button("Changer le mot de passe sur le site") { model.openChangePassword(item) }
             }
             Divider()
             Button(item.fav ? "Retirer des favoris" : "Ajouter aux favoris") { model.toggleFavorite(item) }

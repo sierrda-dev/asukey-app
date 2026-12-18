@@ -13,6 +13,8 @@ struct ItemEditorView: View {
     @State private var custom: [CustomField] = []
     @State private var tagsText = ""
     @State private var showGenerator = false
+    /// Le pied demande « Abandonner ? » au lieu de fermer (0.4.1, comme Windows).
+    @State private var confirmDiscard = false
 
     init(original: Item, isNew: Bool) {
         self.original = original
@@ -45,10 +47,7 @@ struct ItemEditorView: View {
                                         GeneratorView { pw in fieldValues["password"] = pw; showGenerator = false }
                                     }
                             }
-                            if let pw = fieldValues["password"], !pw.isEmpty {
-                                let s = Strength.evaluate(pw)
-                                Text("\(s.label) · \(s.bits) bits").font(.caption).foregroundStyle(Theme.strength(s.score))
-                            }
+                            if let pw = fieldValues["password"], !pw.isEmpty { StrengthBadge(password: pw) }
                         } else if f.secret {
                             SecureOrPlainField(label: f.label, text: binding(f.key))
                         } else if f.key == "address" || f.key == "publicKey" {
@@ -89,17 +88,45 @@ struct ItemEditorView: View {
             }
             .formStyle(.grouped)
             Divider()
-            HStack {
-                if !isNew {
-                    Button("Mettre à la corbeille", role: .destructive) { model.trash(original); dismiss() }
+            Group {
+                if confirmDiscard {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                        Text(isNew ? "Abandonner ce nouvel élément ?" : "Abandonner tes modifications ?").font(.body.weight(.semibold))
+                        Spacer()
+                        Button("Continuer la saisie") { withAnimation(.easeOut(duration: 0.15)) { confirmDiscard = false } }
+                            .keyboardShortcut(.cancelAction)
+                        Button("Abandonner", role: .destructive) { dismiss() }
+                            .buttonStyle(.borderedProminent).tint(.red)
+                    }
+                } else {
+                    HStack {
+                        if !isNew {
+                            Button("Mettre à la corbeille", role: .destructive) { model.trash(original); dismiss() }
+                        }
+                        Spacer()
+                        Button("Annuler") { cancel() }.keyboardShortcut(.cancelAction)
+                        Button("Enregistrer") { save() }.keyboardShortcut("s").buttonStyle(.borderedProminent)
+                    }
                 }
-                Spacer()
-                Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Enregistrer") { save() }.keyboardShortcut("s").buttonStyle(.borderedProminent)
             }
             .padding(16)
+            .transition(.opacity)
         }
-        .frame(width: 560, height: 640)
+        .interactiveDismissDisabled(dirty)
+        .frame(width: 560, height: 620)
+    }
+
+    /// Quelque chose a-t-il été saisi ou changé depuis l'ouverture ?
+    private var dirty: Bool {
+        item.title != original.title || item.notes != original.notes || item.vaultId != original.vaultId
+            || original.category.fields.contains { (fieldValues[$0.key] ?? "") != original.field($0.key) }
+            || custom != original.custom || tagsText != original.tags.joined(separator: ", ")
+    }
+
+    /// Annuler ou Échap : ferme tout de suite s'il n'y a rien à perdre, sinon demande confirmation dans le pied.
+    private func cancel() {
+        if dirty { withAnimation(.easeOut(duration: 0.15)) { confirmDiscard = true } } else { dismiss() }
     }
 
     private func binding(_ key: String) -> Binding<String> {

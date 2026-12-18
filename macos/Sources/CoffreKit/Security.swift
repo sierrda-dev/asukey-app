@@ -231,6 +231,10 @@ public enum Pwned {
 
     public static func clearCache() { lock.lock(); cache.removeAll(); lock.unlock() }
 
+    // Accès au cache hors du contexte async (NSLock y est interdit à partir de Swift 6).
+    private static func cached(_ prefix: String) -> [String: Int]? { lock.lock(); defer { lock.unlock() }; return cache[prefix] }
+    private static func store(_ prefix: String, _ value: [String: Int]) { lock.lock(); cache[prefix] = value; lock.unlock() }
+
     /// Empreinte SHA-1 en hexadécimal majuscule (format de l'API).
     public static func sha1(_ password: String) -> String {
         Insecure.SHA1.hash(data: Data(password.utf8)).map { String(format: "%02X", $0) }.joined()
@@ -255,7 +259,7 @@ public enum Pwned {
         }
         var found = Set<String>()
         for prefix in Set(byHash.keys.map { String($0.prefix(5)) }) {
-            lock.lock(); var known = cache[prefix]; lock.unlock()
+            var known = cached(prefix)
             if known == nil {
                 var req = URLRequest(url: URL(string: "https://api.pwnedpasswords.com/range/" + prefix)!)
                 req.timeoutInterval = 15
@@ -264,7 +268,7 @@ public enum Pwned {
                 let (data, resp) = try await session.data(for: req)
                 guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
                 let parsed = parse(String(decoding: data, as: UTF8.self))
-                lock.lock(); cache[prefix] = parsed; lock.unlock()
+                store(prefix, parsed)
                 known = parsed
             }
             for (hash, ids) in byHash where hash.hasPrefix(prefix) {

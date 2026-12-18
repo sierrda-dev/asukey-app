@@ -11,7 +11,7 @@ struct CoffreMacApp: App {
         WindowGroup("asukey") {
             RootView()
                 .environmentObject(model)
-                .frame(minWidth: 920, minHeight: 580)
+                .frame(minWidth: 640, minHeight: 520)
         }
         .windowToolbarStyle(.unified)
         .commands {
@@ -34,6 +34,37 @@ struct CoffreMacApp: App {
                 Divider()
                 Button("Ouvrir un autre coffre…") { model.forgetVault() }
             }
+            // Menu Élément (0.4.1) : les actions de la fiche au clavier, sur l'élément sélectionné.
+            CommandMenu("Élément") {
+                let it = model.phase == .unlocked ? model.selectedItem : nil
+                let live = it.map { $0.deletedAt == nil } ?? false
+                let editable = live && (it.map { model.vault?.canEdit($0.vaultId) ?? false } ?? false)
+                Button("Copier le nom d'utilisateur") { model.copySelected("username") }
+                    .keyboardShortcut("c", modifiers: [.command, .option])
+                    .disabled(!live || (it?.field("username").isEmpty ?? true) && (it?.field("email").isEmpty ?? true))
+                Button("Copier le mot de passe") { model.copySelected("password") }
+                    .keyboardShortcut("c", modifiers: [.command, .shift])
+                    .disabled(!live || (it?.field("password").isEmpty ?? true))
+                Button("Copier le code 2FA") { model.copySelected("totp") }
+                    .keyboardShortcut("c", modifiers: [.command, .control])
+                    .disabled(!live || !(it.map { !$0.field("totp").isEmpty || $0.custom.contains { c in c.type == "totp" } } ?? false))
+                Divider()
+                Button("Ouvrir le site") { if let u = it.flatMap({ Self.siteURL($0) }) { NSWorkspace.shared.open(u) } }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+                    .disabled(!live || it.flatMap { Self.siteURL($0) } == nil)
+                Button("Changer le mot de passe sur le site") { if let it { model.openChangePassword(it) } }
+                    .disabled(!live || !(it.map { !$0.field("password").isEmpty && ChangePasswordPage.canOpen($0.field("url")) } ?? false))
+                Divider()
+                Button("Modifier") { if let it { model.edit(it) } }
+                    .keyboardShortcut("e")
+                    .disabled(!editable)
+                Button(it?.fav == true ? "Retirer des favoris" : "Ajouter aux favoris") { if let it { model.toggleFavorite(it) } }
+                    .keyboardShortcut("d")
+                    .disabled(!live)
+                // Sans raccourci : ⌘⌫ efface aussi le texte d'un champ (recherche), il ne doit jamais supprimer un élément.
+                Button("Mettre à la corbeille") { if let it { model.trash(it) } }
+                    .disabled(!editable)
+            }
         }
 
         Settings {
@@ -53,6 +84,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
+extension CoffreMacApp {
+    /// Adresse du site d'un élément, complétée en https si besoin.
+    static func siteURL(_ item: Item) -> URL? {
+        let raw = item.field("url").trimmingCharacters(in: .whitespaces)
+        guard !raw.isEmpty, let u = URL(string: raw.contains("://") ? raw : "https://" + raw), u.host != nil else { return nil }
+        return u
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("accentColor") private var accent = ""
@@ -65,8 +105,13 @@ struct RootView: View {
             case .unlocked: MainView()
             }
             if let t = model.toast {
-                Text(t)
-                    .font(.callout)
+                HStack(spacing: 12) {
+                    Text(t).font(.callout)
+                    if let undo = model.toastUndo {
+                        Button(undo.label) { undo.perform(); model.toast = nil; model.toastUndo = nil }
+                            .buttonStyle(.borderless).font(.callout.weight(.semibold))
+                    }
+                }
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .shadow(radius: 8, y: 2)
@@ -79,7 +124,7 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
         .sheet(item: $model.update) { info in UpdateSheet(info: info) }
-        .tint(accent.isEmpty ? nil : Theme.hex(accent))
+        .tint(accent.isEmpty ? Theme.asukeyBlue : Theme.hex(accent))
     }
 }
 
