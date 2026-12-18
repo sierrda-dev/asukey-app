@@ -399,17 +399,45 @@ sealed class ItemsPage
         }))!.Start();
     }
 
+    /// <summary>
+    /// Feuille « Afficher » (0.4.2), mêmes groupes que la barre latérale de Windows : rubriques, mes coffres,
+    /// partagés, épinglés, tags, puis archives et corbeille. Appui long sur un tag : l'épingler ou le retirer.
+    /// </summary>
     async Task PickScopeAsync()
     {
         if (App.Session is not { } s) return;
-        var options = new List<(string Key, string Label)> { ("all", T("Tous les éléments")), ("fav", T("Favoris")), ("passkeys", T("Clés d'accès")) };
-        foreach (var v in s.Vaults) options.Add(("vault:" + v.Id, T("Coffre « {0} »", v.Name)));
-        foreach (var t in s.Items.Where(i => i.IsActive).SelectMany(i => i.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.Create(Culture, true)))
-            options.Add(("tag:" + t, "# " + t));
-        options.Add(("archive", T("Archive")));
-        options.Add(("trash", T("Corbeille")));
-        var i = await Ui.ChoiceAsync(a, T("Afficher"), options.Select(o => o.Label).ToList(), Math.Max(0, options.FindIndex(o => o.Key == scope)));
-        if (i >= 0) SetScope(options[i].Key, options[i].Label);
+        var active = s.Items.Where(i => i.IsActive).ToList();
+        var options = new List<(string Key, string Label, Ui.ChoiceItem Item)>();
+        void Add(string key, string label, Ui.ChoiceItem item) => options.Add((key, label, item));
+        Add("all", T("Tous les éléments"), new(null, T("Tous les éléments"), Count: active.Count));
+        Add("fav", T("Favoris"), new(null, T("Favoris"), Count: active.Count(i => i.Fav)));
+        Add("passkeys", T("Clés d'accès"), new(null, T("Clés d'accès"), Count: active.Count(App.IsPasskeyItem)));
+        foreach (var v in s.Vaults.OrderBy(v => v.Shared))
+            Add("vault:" + v.Id, T("Coffre « {0} »", v.Name), new(v.Shared ? T("Partagés") : T("Mes coffres"), v.Name,
+                Swatch: Ui.ParseColor(v.Color, Ui.Primary(a)), Count: active.Count(i => i.VaultId == v.Id)));
+        var tags = active.SelectMany(i => i.Tags).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(t => t, StringComparer.Create(Culture, true)).ToList();
+        var pinned = App.Prefs.PinnedTags.Where(p => tags.Contains(p, StringComparer.OrdinalIgnoreCase)).ToList();
+        foreach (var t in pinned.Concat(tags.Where(t => !pinned.Contains(t, StringComparer.OrdinalIgnoreCase))))
+        {
+            var tag = t;
+            var isPinned = pinned.Contains(t, StringComparer.OrdinalIgnoreCase);
+            Add("tag:" + t, "# " + t, new(isPinned ? T("Épinglés") : T("Tags"), "# " + t,
+                Count: active.Count(i => i.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)), LongPress: () => TogglePin(tag, isPinned)));
+        }
+        Add("archive", T("Archives"), new("", T("Archives"), Count: s.Items.Count(i => i.DeletedAt == null && i.Archived == true)));
+        Add("trash", T("Corbeille"), new("", T("Corbeille"), Count: s.Items.Count(i => i.DeletedAt != null)));
+        var picked = await Ui.SectionedChoiceAsync(a, T("Afficher"), options.Select(o => o.Item).ToList(), options.FindIndex(o => o.Key == scope));
+        if (picked >= 0) SetScope(options[picked].Key, options[picked].Label);
+    }
+
+    /// <summary>Épingle un tag en tête de la feuille « Afficher », ou le retire (appui long).</summary>
+    void TogglePin(string tag, bool pinned)
+    {
+        var list = App.Prefs.PinnedTags;
+        list.RemoveAll(p => string.Equals(p, tag, StringComparison.OrdinalIgnoreCase));
+        if (!pinned) list.Add(tag);
+        App.SavePrefs();
+        Ui.Snack(View, pinned ? T("« {0} » retiré des épinglés", tag) : T("« {0} » épinglé", tag), T("Afficher"), () => _ = PickScopeAsync());
     }
 
     IEnumerable<VaultItem> Scoped(IEnumerable<VaultItem> items)
