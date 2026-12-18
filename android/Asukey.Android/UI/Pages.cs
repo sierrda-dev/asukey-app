@@ -53,8 +53,9 @@ sealed class WatchtowerPage
         col.RemoveAllViews();
         if (App.Report() is not { } r) return;
         var c = a;
+        // Arrivée sur l'onglet : chiffres qui comptent, courbe qui se trace, cartes en cascade (Google Health).
+        var arriving = shownScore == null;
         col.AddView(Ui.LargeTitle(c, T("Sentinelle")));
-        col.AddView(Ui.Pad(Ui.Small(c, T("Santé du coffre local — analyse sur cet appareil, rien ne quitte ton téléphone.")), 16, 0, 16, 8));
 
         // Premier passage : aucun mot de passe analysé → carte pédagogique + CTA coffre / import.
         if (r.Total == 0)
@@ -69,8 +70,10 @@ sealed class WatchtowerPage
                     Ui.Button(c, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)))), 20, 20, 20, 20),
                 Ui.Pastel(c, Ui.Primary(c)), 28);
             col.AddView(Ui.Margins(zero, c, 16, 8, 16, 0));
+            if (arriving) Motion.Stagger(col);
             return;
         }
+        RecordScore(r.Score);
 
         // Cadran repris de Windows : l'aiguille part de 0 (ou du dernier score affiché) et monte jusqu'au score.
         var dial = new ScoreDial(c, r.Score, T(r.Verdict).ToUpper(Culture), shownScore ?? 0);
@@ -92,6 +95,10 @@ sealed class WatchtowerPage
         var header = Ui.Card(c, Ui.Pad(headerInner, 20, 24, 20, 20), radiusDp: 28);
         header.ContentDescription = $"{scoreDesc}. {T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)}";
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
+
+        // Les chiffres d'abord, les explications ensuite (« À regarder ») : quatre tuiles qui se lisent d'un coup d'œil.
+        col.AddView(Ui.Margins(Tiles(r, arriving), c, 16, 12, 16, 0));
+        if (Trend(arriving) is { } trend) col.AddView(Ui.Margins(trend, c, 16, 12, 16, 0));
 
         // Kit d'urgence : simple rappel discret (ligne de réglage), pas une alerte rouge.
         if (App.Session is { } ks && !ks.HasRecovery)
@@ -202,6 +209,93 @@ sealed class WatchtowerPage
             col.AddView(Ui.SectionHeader(c, T("À regarder"), Resource.Drawable.ms_shield_fill, Ui.Primary(c)));
             col.AddView(Ui.Margins(issueHost, c, 16, 0, 16, 0));
         }
+        if (arriving) Motion.Stagger(col);
+    }
+
+    /// <summary>Grille 2 × 2 : compromis, faibles, réutilisés, 2FA possible. Une tuile ouvre la liste filtrée du coffre.</summary>
+    View Tiles(WatchtowerReport r, bool arriving)
+    {
+        var c = a;
+        View Tile(string kind, string title, int icon, int tint)
+        {
+            var n = ListFor(r, kind).Count;
+            var ok = n == 0;
+            var color = ok ? Ui.Good(c) : tint;
+            var number = Ui.Text(c, n.ToString(Culture), Resource.Attribute.textAppearanceDisplaySmallEmphasized, ok ? Ui.OnSurface(c) : tint);
+            if (arriving) Motion.CountUp(number, n);
+            var head = Ui.H(c, 8, number, Ui.Fill(c), Ui.Icon(c, ok ? Resource.Drawable.ms_check : icon, 22, color));
+            head.SetGravity(GravityFlags.CenterVertical);
+            var inner = Ui.V(c, 4, head, Ui.Text(c, title, Resource.Attribute.textAppearanceTitleSmallEmphasized));
+            var card = Ui.Card(c, Ui.Pad(inner, 16, 14, 16, 16), ok ? null : Ui.Pastel(c, tint), 24);
+            card.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+            card.Clickable = true;
+            card.Focusable = true;
+            card.Click += (_, _) =>
+            {
+                if (ok) Ui.Snack(View, T("Rien à signaler de ce côté."));
+                else a.ShowList("watch:" + kind, title);
+            };
+            Ui.AsButton(card, $"{n}, {title}");
+            Ui.PressScale(card, 0.96f);
+            return card;
+        }
+        var grid = Ui.V(c, 10,
+            Ui.H(c, 10, Tile("breached", T("Compromis"), Resource.Drawable.ms_error_fill, Ui.Error(c)),
+                Tile("weak", T("Faibles"), Resource.Drawable.ms_warning_fill, Ui.Error(c))),
+            Ui.H(c, 10, Tile("reused", T("Réutilisés"), Resource.Drawable.ms_file_copy_fill, Ui.Warn(c)),
+                Tile("twofa", T("2FA possible"), Resource.Drawable.ms_schedule_fill, Ui.StepTwoFactor(c))));
+        return grid;
+    }
+
+    /// <summary>Garde le score du jour (90 jours au plus) pour la courbe. Enregistré seulement s'il change.</summary>
+    static void RecordScore(int score)
+    {
+        var h = App.Prefs.ScoreHistory;
+        var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        if (h.TryGetValue(today, out var known) && known == score) return;
+        h[today] = score;
+        foreach (var old in h.Keys.OrderByDescending(k => k, StringComparer.Ordinal).Skip(90).ToList()) h.Remove(old);
+        App.SavePrefs();
+    }
+
+    /// <summary>Carte « Évolution » : courbe des 30 derniers jours, écart depuis le premier point.</summary>
+    View? Trend(bool arriving)
+    {
+        var c = a;
+        var since = DateTime.Today.AddDays(-29);
+        var points = App.Prefs.ScoreHistory
+            .Select(kv => (Ok: DateTime.TryParseExact(kv.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var d), Day: d, Score: kv.Value))
+            .Where(p => p.Ok && p.Day >= since)
+            .OrderBy(p => p.Day)
+            .Select(p => (p.Day, p.Score))
+            .ToList();
+        if (points.Count == 0) return null;
+        var title = Ui.Title(c, T("Évolution sur 30 jours"));
+        title.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        string summary;
+        View? delta = null;
+        if (points.Count == 1)
+            summary = T("La courbe se dessine au fil des jours : reviens demain.");
+        else
+        {
+            var diff = points[^1].Score - points[0].Score;
+            var day = points[0].Day.ToString(L10n.Culture.TwoLetterISOLanguageName == "en" ? "MMM d" : "d MMM", L10n.Culture);
+            summary = diff switch
+            {
+                > 0 => T("+{0} points depuis le {1}", diff, day),
+                < 0 => T("{0} points depuis le {1}", diff, day),
+                _ => T("Stable depuis le {0}", day),
+            };
+            var tint = diff > 0 ? Ui.Good(c) : diff < 0 ? Ui.Error(c) : Ui.Muted(c);
+            delta = Ui.Icon(c, diff > 0 ? Resource.Drawable.ms_trending_up : diff < 0 ? Resource.Drawable.ms_trending_down : Resource.Drawable.ms_trending_flat, 24, tint);
+        }
+        var head = Ui.H(c, 8, title, delta);
+        head.SetGravity(GravityFlags.CenterVertical);
+        var chart = new ScoreTrend(c, points, arriving) { LayoutParameters = Ui.Lp() };
+        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 4, head, Ui.Small(c, summary), chart), 18, 16, 18, 12), radiusDp: 24);
+        card.ContentDescription = $"{T("Évolution sur 30 jours")}. {summary}";
+        return card;
     }
 
     void StartRepair()
