@@ -2,7 +2,7 @@
 
 ## 0.4.2
 
-- **Sentinelle — Réparer ma sécurité** : le bouton « Réparer les alertes » ouvre un parcours guidé dans la Sentinelle (inspiré de Google Password Checkup). File d'attente ordonnée : mots de passe **compromis**, puis **réutilisés**, puis **faibles**. Pour chaque élément : générateur intégré (règles du site si connues), copie, « Changer sur le site », enregistrement et passage au suivant, ou Passer / Ignorer. Progression visible et résumé à la fin. Plus besoin d'enchaîner l'éditeur complet avec une confirmation entre chaque élément.
+- **Sentinelle — Réparer ma sécurité** : « Réparer les alertes » ouvre un parcours guidé (compromis, puis réutilisés, puis faibles) avec générateur, copie, « Changer sur le site », enregistrement ou Passer / Ignorer — sans enchaîner l'éditeur.
 - **« Envoi sécurisé »** : le bouton « Partager » de la fiche s'appelle désormais « Envoi sécurisé », pour ne plus le confondre avec le partage de coffres (Partage, dans la barre latérale).
 - **Connecter le navigateur** : tant qu'aucun navigateur n'est associé, un bandeau en haut de la liste propose « Connecter… » (ou « Plus tard », jusqu'au prochain déverrouillage).
 - **Réglages regroupés** : Protection (Sécurité, Confidentialité, Accès d'urgence), Données (avec le Mode voyage), Application (avec les Passkeys), et un nouveau groupe Avancé pour les Clés SSH et le Journal d'activité.

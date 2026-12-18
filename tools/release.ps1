@@ -287,7 +287,9 @@ foreach ($line in (Get-Content "$root\docs\CHANGELOG.md" -Encoding UTF8)) {
     if ($line -match '^## ') { if ($inSection) { break }; $inSection = $line -match "^## $([regex]::Escape($version))\b"; continue }
     if ($inSection -and $line -match '^- (.+)$') {
         $t = ($Matches[1] -replace '\*\*|`', '').Trim()
-        if ($t.Length -gt 160) { $t = $t.Substring(0, 157).TrimEnd() + '…' }
+        # 280 : assez long pour une phrase complète du journal ; au-delà, l'app et le site
+        # renvoient vers le CHANGELOG (évite les notes coupées au milieu d'une phrase).
+        if ($t.Length -gt 280) { $t = $t.Substring(0, 277).TrimEnd() + '…' }
         $notes += $t
     }
 }

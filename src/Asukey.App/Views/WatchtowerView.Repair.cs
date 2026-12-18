@@ -100,13 +100,18 @@ public sealed partial class WatchtowerView
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var stop = Ui.Subtle(T("Arrêter"), () => StopRepair(notify: true), "\uE72B");
+        AutomationProperties.SetName(stop, T("Arrêter la réparation"));
+        ToolTipService.SetToolTip(stop, T("Arrêter et revenir à la Sentinelle"));
         head.Children.Add(stop);
+        var title = Ui.Heading(T("Réparer ma sécurité"), 24);
+        AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         var titles = Ui.V(2,
-            Ui.Heading(T("Réparer ma sécurité"), 24),
+            title,
             Ui.Text(T("Compromis, puis réutilisés, puis faibles — un par un."), 13, muted: true));
         Grid.SetColumn(titles, 1); head.Children.Add(titles);
         var progressLabel = Ui.Text(T("{0} sur {1}", current, total), 14, bold: true);
         progressLabel.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetName(progressLabel, T("Étape {0} sur {1}", current, total));
         Grid.SetColumn(progressLabel, 2); head.Children.Add(progressLabel);
         root.Children.Add(head);
 
@@ -116,6 +121,7 @@ public sealed partial class WatchtowerView
             Height = 6, Foreground = Theme.Accent, Background = Theme.Line2,
         };
         AutomationProperties.SetName(bar, T("Progression : {0} réparé(s) sur {1}", _repairFixed, total));
+        AutomationProperties.SetLiveSetting(bar, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         root.Children.Add(bar);
 
         /* ---------- Carte de l'étape ---------- */
@@ -169,8 +175,10 @@ public sealed partial class WatchtowerView
         var copy = Ui.Button(T("Copier"), () => _host.Copy(_proposed, it, "password", T("Nouveau mot de passe")), glyph: "\uE8C8");
         var genRow = Ui.H(8, regen, copy);
 
+        var save = Ui.Button(T("Enregistrer et suivant"), () => SaveAndNext(it), accent: true, glyph: "\uE73E");
+        AutomationProperties.SetName(save, T("Enregistrer le nouveau mot de passe et passer au suivant"));
         var actions = new StackPanel { Spacing = 10, Orientation = Orientation.Horizontal };
-        actions.Children.Add(Ui.Button(T("Enregistrer et suivant"), () => SaveAndNext(it), accent: true, glyph: "\uE73E"));
+        actions.Children.Add(save);
         if (ChangePassword.Available(it))
             actions.Children.Add(Ui.Button(T("Changer sur le site"), () => _ = ChangePassword.OpenAsync(_host, it), glyph: "\uE8A7"));
         actions.Children.Add(Ui.Button(T("Modifier…"), () => _ = EditThenResumeAsync(it), glyph: "\uE70F"));
@@ -179,7 +187,17 @@ public sealed partial class WatchtowerView
             Link(T("Passer"), SkipCurrent),
             Link(T("Ignorer cette alerte"), () => IgnoreCurrent(it, step.Kind)));
 
+        var status = new TextBlock
+        {
+            Text = T("{0} · {1}", kindTitle, it.Title),
+            FontSize = 1, Opacity = 0, Height = 0,
+            IsTextSelectionEnabled = false,
+        };
+        AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        AutomationProperties.SetName(status, T("{0}. {1}. Élément « {2} ».", kindTitle, kindDesc, it.Title));
+
         var card = Ui.Card(Ui.V(14,
+            status,
             chip,
             Ui.Text(kindDesc, 13, muted: true),
             itemRow,
@@ -192,16 +210,24 @@ public sealed partial class WatchtowerView
         root.Children.Add(card);
 
         /* ---------- Aperçu de la file ---------- */
-        var upcoming = Ui.V(6, Ui.Text(T("File d'attente"), 13, bold: true));
+        var queueHeading = Ui.Text(T("File d'attente"), 13, bold: true);
+        AutomationProperties.SetHeadingLevel(queueHeading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        var upcoming = Ui.V(6, queueHeading);
         var list = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetName(list, T("File d'attente, {0} élément(s) restant(s)", total - _repairIndex));
         for (var i = _repairIndex; i < Math.Min(_repairIndex + 6, _repairQueue.Count); i++)
         {
             var q = _repairQueue[i];
             var qi = s.Get(q.Id);
             if (qi == null) continue;
-            var mark = i == _repairIndex ? "●" : "○";
+            var currentStep = i == _repairIndex;
+            var mark = currentStep ? "●" : "○";
             var label = $"{mark}  {qi.Title}  ·  {KindShort(q.Kind)}";
-            list.Children.Add(Ui.Text(label, 12.5, muted: i != _repairIndex, wrap: false));
+            var row = Ui.Text(label, 12.5, muted: !currentStep, wrap: false);
+            AutomationProperties.SetName(row, currentStep
+                ? T("En cours : {0}, {1}", qi.Title, KindShort(q.Kind))
+                : T("À venir : {0}, {1}", qi.Title, KindShort(q.Kind)));
+            list.Children.Add(row);
         }
         if (_repairQueue.Count - _repairIndex > 6)
             list.Children.Add(Ui.Text(T("… et {0} de plus", _repairQueue.Count - _repairIndex - 6), 12, muted: true));
@@ -209,19 +235,26 @@ public sealed partial class WatchtowerView
         root.Children.Add(upcoming);
 
         Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        _ = DispatcherQueue.TryEnqueue(() => save.Focus(FocusState.Programmatic));
     }
 
     private void BuildRepairDone()
     {
         var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 22, 32, 48), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch };
-        root.Children.Add(Ui.H(12, Ui.Icon("\uE73E", 28, Theme.Good), Ui.Heading(T("Réparation terminée"), 24)));
-        root.Children.Add(Ui.Text(
+        var doneTitle = Ui.Heading(T("Réparation terminée"), 24);
+        AutomationProperties.SetHeadingLevel(doneTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        root.Children.Add(Ui.H(12, Ui.Icon("\uE73E", 28, Theme.Good), doneTitle));
+        var summary = Ui.Text(
             _repairFixed == 0
                 ? T("Aucun mot de passe n'a été modifié. Tu peux reprendre quand tu veux.")
                 : T("{0} mot(s) de passe réparé(s). Score actuel : {1}/100.", _repairFixed, _report.Score),
-            14, muted: true));
-        root.Children.Add(Ui.Button(T("Retour à la Sentinelle"), () => StopRepair(notify: false), accent: true));
+            14, muted: true);
+        AutomationProperties.SetLiveSetting(summary, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+        root.Children.Add(summary);
+        var back = Ui.Button(T("Retour à la Sentinelle"), () => StopRepair(notify: false), accent: true);
+        root.Children.Add(back);
         Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
     }
 
     private void SaveAndNext(VaultItem it)
@@ -294,6 +327,7 @@ public sealed partial class WatchtowerView
     private static HyperlinkButton Link(string label, Action click)
     {
         var b = new HyperlinkButton { Content = label, FontSize = Theme.Body, Padding = new Thickness(0, 4, 0, 4), Foreground = Theme.AccentText };
+        AutomationProperties.SetName(b, label);
         b.Click += (_, _) => click();
         return b;
     }

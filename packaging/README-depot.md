@@ -24,6 +24,8 @@ Gestionnaire de mots de passe **local** pour Windows 11, chiffré de bout en bou
 
 Les paquets sont signés par le certificat [asukey.cer]({{SITE}}/asukey.cer) ; Windows refuse une mise à jour signée par un autre. Le site ne reçoit rien de ton coffre : l'application y lit seulement [version.json]({{SITE}}/version.json).
 
+Politique de confidentialité : [confidentialite.html](confidentialite.html) · Conditions : [CONDITIONS.md](CONDITIONS.md).
+
 Ce dépôt contient le site de téléchargement et des mises à jour. Il est publié par `tools/release.ps1 -Publish`.
 
 **Code source** (licence GPLv3) : [sierrda-dev/asukey-app](https://github.com/sierrda-dev/asukey-app). Signaler une faille : [politique de sécurité](https://github.com/sierrda-dev/asukey-app/security/policy).
