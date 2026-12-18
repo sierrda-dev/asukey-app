@@ -60,7 +60,10 @@ sealed class ScoreTrend : Android.Views.View
         anim.SetDuration(900);
         anim.StartDelay = 200;
         anim.SetInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
-        anim.Update += (_, e) => { progress = (float)e.Animation.AnimatedValue!; Invalidate(); };
+        anim.Update += (_, e) =>
+        {
+            if (e.Animation?.AnimatedValue is Java.Lang.Number n) { progress = n.FloatValue(); Invalidate(); }
+        };
         anim.Start();
     }
 

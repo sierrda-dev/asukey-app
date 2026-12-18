@@ -70,7 +70,7 @@ sealed class WatchtowerPage
                     Ui.Button(c, T("Importer"), ButtonKind.Tonal, Resource.Drawable.ms_upload_file, () => _ = Flows.ImportAsync(a)))), 20, 20, 20, 20),
                 Ui.Pastel(c, Ui.Primary(c)), 28);
             col.AddView(Ui.Margins(zero, c, 16, 8, 16, 0));
-            if (arriving) Motion.Stagger(col);
+            if (arriving) ScheduleStagger();
             return;
         }
         RecordScore(r.Score);
@@ -209,8 +209,14 @@ sealed class WatchtowerPage
             col.AddView(Ui.SectionHeader(c, T("À regarder"), Resource.Drawable.ms_shield_fill, Ui.Primary(c)));
             col.AddView(Ui.Margins(issueHost, c, 16, 0, 16, 0));
         }
-        if (arriving) Motion.Stagger(col);
+        if (arriving) ScheduleStagger();
     }
+
+    /// <summary>
+    /// Cascade après la frame en cours : lancé tout de suite, Stagger met Alpha=0 pendant le FadeThrough
+    /// d'onglet et TransitionManager plante ou laisse l'écran vide.
+    /// </summary>
+    void ScheduleStagger() => col.Post(() => { if (col.IsAttachedToWindow) Motion.Stagger(col); });
 
     /// <summary>Grille 2 × 2 : compromis, faibles, réutilisés, 2FA possible. Une tuile ouvre la liste filtrée du coffre.</summary>
     View Tiles(WatchtowerReport r, bool arriving)
@@ -250,7 +256,7 @@ sealed class WatchtowerPage
     /// <summary>Garde le score du jour (90 jours au plus) pour la courbe. Enregistré seulement s'il change.</summary>
     static void RecordScore(int score)
     {
-        var h = App.Prefs.ScoreHistory;
+        var h = App.Prefs.ScoreHistory ??= [];
         var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         if (h.TryGetValue(today, out var known) && known == score) return;
         h[today] = score;
@@ -263,7 +269,7 @@ sealed class WatchtowerPage
     {
         var c = a;
         var since = DateTime.Today.AddDays(-29);
-        var points = App.Prefs.ScoreHistory
+        var points = (App.Prefs.ScoreHistory ??= [])
             .Select(kv => (Ok: DateTime.TryParseExact(kv.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var d), Day: d, Score: kv.Value))
             .Where(p => p.Ok && p.Day >= since)

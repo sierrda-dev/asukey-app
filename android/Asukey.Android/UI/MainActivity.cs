@@ -183,8 +183,12 @@ public sealed class MainActivity : BaseActivity
         var changing = p != page;
         if (changing && built && pages[p].Visibility != ViewStates.Visible && !Ui.ReduceMotion(this))
         {
+            // Limiter le FadeThrough aux coquilles d'onglet : sinon TransitionManager capture aussi le
+            // rebuild de la Sentinelle (RemoveAllViews + Stagger/CountUp) et plante en changeant d'onglet.
             var t = new MaterialFadeThrough();
             t.SetDuration(180);
+            t.AddTarget(pages[page]);
+            t.AddTarget(pages[p]);
             TransitionManager.BeginDelayedTransition(content, t);
         }
         page = p;
