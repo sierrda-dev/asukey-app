@@ -187,6 +187,8 @@ public final class Vault {
         return "\(p?["firstName"]?.string ?? "") \(p?["lastName"]?.string ?? "")".trimmingCharacters(in: .whitespaces)
     }
 
+    public var profileFirstName: String { data["profile"]?["firstName"]?.string ?? "" }
+    public var profileLastName: String { data["profile"]?["lastName"]?.string ?? "" }
     public var profilePhoto: String? { data["profile"]?["photo"]?.string }
 
     private var byName: String { data["identity"]?["name"]?.string ?? (profileName.isEmpty ? Vault.deviceName : profileName) }
@@ -194,6 +196,31 @@ public final class Vault {
     public var isTravelMode: Bool { data["travel"] != nil && data["travel"] != .null }
 
     // MARK: Modifications
+
+    /// Met à jour le profil (prénom, nom, photo) : synchronisé avec les autres appareils comme sous Windows.
+    /// `photo` : `nil` = inchangée ; `""` = retirée ; sinon adresse `data:image/…;base64,…`.
+    public func updateProfile(firstName: String, lastName: String, photo: String? = nil) throws {
+        let now = Double(Bytes.nowMs())
+        var p = data["profile"]?.object ?? [:]
+        p["firstName"] = .string(firstName.trimmingCharacters(in: .whitespacesAndNewlines))
+        p["lastName"] = .string(lastName.trimmingCharacters(in: .whitespacesAndNewlines))
+        if let photo {
+            if photo.isEmpty { p.removeValue(forKey: "photo") }
+            else { p["photo"] = .string(photo) }
+        }
+        if p["created"] == nil { p["created"] = .number(now) }
+        if p["phone"] == nil { p["phone"] = .string("") }
+        p["updated"] = .number(now)
+        data["profile"] = .object(p)
+        let full = profileName
+        if !full.isEmpty, var identity = data["identity"]?.object {
+            identity["name"] = .string(full)
+            data["identity"] = .object(identity)
+        }
+        audit("profile_update", detail: full.isEmpty ? nil : full)
+        try save()
+    }
+
 
     /// Crée ou met à jour un élément (mêmes règles que Upsert côté Windows : titre par défaut, champs vides retirés,
     /// historique des mots de passe, versions précédentes, journal), puis enregistre.

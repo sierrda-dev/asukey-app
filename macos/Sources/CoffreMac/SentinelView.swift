@@ -8,6 +8,8 @@ struct SentinelView: View {
 
     var body: some View {
         let r = report
+        let tfa = model.items.filter { $0.isActive && SignInSecurity($0)?.offer(ignored: $0.ignored) == .twoFactor }
+        let issues = r.weak.count + r.reused.count + r.duplicates.count + tfa.count + (model.breachCheck ? r.breached.count : 0)
         List(selection: $model.selection) {
             Section {
                 HStack(spacing: 16) {
@@ -19,13 +21,21 @@ struct SentinelView: View {
                     }
                     .frame(width: 70, height: 70)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(r.total == 0 ? "Aucun mot de passe à analyser" : r.score >= 80 ? "Bonne santé" : r.score >= 50 ? "À améliorer" : "Attention")
-                            .font(.headline)
-                        Text("\(r.total) mot\(r.total > 1 ? "s" : "") de passe analysé\(r.total > 1 ? "s" : "") sur ce Mac, sans rien envoyer en ligne.")
-                            .font(.callout).foregroundStyle(.secondary)
+                        Text(headline(r, issues: issues)).font(.headline)
+                        Text(r.total == 0
+                             ? "Ajoute des identifiants pour que Sentinelle puisse analyser tes mots de passe, localement sur ce Mac."
+                             : "\(r.total) mot\(r.total > 1 ? "s" : "") de passe analysé\(r.total > 1 ? "s" : "") sur ce Mac, sans rien envoyer en ligne.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .padding(.vertical, 6)
+            }
+            if r.total > 0 && issues == 0 {
+                Section {
+                    Label("Rien à corriger pour l'instant : continue comme ça.", systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(.green)
+                        .padding(.vertical, 2)
+                }
             }
             if model.breachCheck {
                 group("Mots de passe compromis", "exclamationmark.shield", r.breached, .red)
@@ -44,11 +54,16 @@ struct SentinelView: View {
             group("Mots de passe réutilisés", "arrow.triangle.2.circlepath", r.reused, .orange)
             group("Comptes en double", "square.on.square", r.duplicates, .yellow, change: false)
             // Sites qui proposent la double authentification, pas encore activée (comme Windows).
-            let tfa = model.items.filter { $0.isActive && SignInSecurity($0)?.offer(ignored: $0.ignored) == .twoFactor }
             if !tfa.isEmpty { group("2FA à activer", "lock.shield", tfa, .blue, change: false) }
         }
         .navigationTitle("Sentinelle")
         .task(id: model.items.count) { if model.breachCheck { await model.checkBreaches() } }
+    }
+
+    private func headline(_ r: SentinelReport, issues: Int) -> String {
+        if r.total == 0 { return "Sentinelle est prête" }
+        if issues == 0 { return "Tout est en ordre" }
+        return r.score >= 80 ? "Bonne santé" : r.score >= 50 ? "À améliorer" : "Attention"
     }
 
     @ViewBuilder
@@ -90,19 +105,23 @@ struct SentinelView: View {
     private func color(_ s: Int) -> Color { s >= 80 ? .green : s >= 50 ? .orange : .red }
 }
 
-/// Réglages (⌘,) : sécurité, presse-papiers, écran de verrouillage, mises à jour, emplacement du coffre.
+/// Réglages (⌘,) : compte, sécurité, apparence, coffres, outils.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage("settingsTab") private var tab = "compte"
     @AppStorage("autoLockMinutes") private var autoLockMinutes = 10
     @AppStorage("clipboardSeconds") private var clipboardSeconds = 30
     @AppStorage("lockOnSleep") private var lockOnSleep = true
     @AppStorage("touchID") private var touchID = false
-    @AppStorage("lockShowPhoto") private var lockShowPhoto = true
     @AppStorage("updatesCheck") private var updatesCheck = true
     @AppStorage("breachCheck") private var breachCheck = false
 
     var body: some View {
-        TabView {
+        TabView(selection: $tab) {
+            AccountTab()
+                .tabItem { Label("Compte", systemImage: "person.crop.circle") }
+                .tag("compte")
+
             Form {
                 Section("Verrouillage") {
                     Picker("Verrouiller après", selection: $autoLockMinutes) {
@@ -142,46 +161,38 @@ struct SettingsView: View {
                     Button(model.vault?.hasRecovery == true ? "Créer un nouveau kit d'urgence…" : "Créer un kit d'urgence…") { model.makeEmergencyKit() }
                         .disabled(model.vault == nil)
                 }
-                Section("Écran de verrouillage") {
-                    Toggle("Afficher ma photo de profil", isOn: $lockShowPhoto)
-                        .onChange(of: lockShowPhoto) { on in model.lockPhoto = on ? (model.vault?.profilePhoto ?? "") : "" }
-                }
             }
             .formStyle(.grouped)
             .tabItem { Label("Sécurité", systemImage: "lock.shield") }
+            .tag("securite")
 
             Form {
-                Section("asukey") {
-                    LabeledContent("Fichier") {
-                        Text(model.vaultPath.isEmpty ? "Aucun" : model.vaultPath).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                    }
-                    HStack {
-                        Button("Afficher dans le Finder") {
-                            if let u = model.vaultURL { NSWorkspace.shared.activateFileViewerSelecting([u]) }
-                        }.disabled(model.vaultURL == nil)
-                        Button("Ouvrir un autre coffre…") { model.forgetVault() }
-                    }
-                    Text("Place le fichier dans iCloud Drive, OneDrive ou Dropbox pour le partager avec asukey sur Windows : les modifications des deux côtés sont fusionnées automatiquement.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
                 Section("Mises à jour") {
                     Toggle("Rechercher les mises à jour automatiquement", isOn: $updatesCheck)
                     LabeledContent("Version", value: UpdateInfo.current)
                     Button("Rechercher maintenant") { Task { await model.checkForUpdates(manual: true) } }
                 }
+                Section("À propos") {
+                    Text("asukey chiffre tes mots de passe sur ton Mac. Aucun compte en ligne.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             .formStyle(.grouped)
             .tabItem { Label("Général", systemImage: "gearshape") }
+            .tag("general")
 
             AppearanceTab()
                 .tabItem { Label("Apparence", systemImage: "paintpalette") }
+                .tag("apparence")
 
             VaultsTab()
                 .tabItem { Label("Coffres", systemImage: "square.stack.3d.up") }
+                .tag("coffres")
 
             ToolsTab()
                 .tabItem { Label("Outils", systemImage: "wrench.and.screwdriver") }
+                .tag("outils")
         }
-        .frame(width: 640, height: 600)
+        .frame(width: 640, height: 620)
     }
 }

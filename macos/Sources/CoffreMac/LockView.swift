@@ -22,7 +22,7 @@ struct LockView: View {
         VStack(spacing: 16) {
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.tileRadius(106), style: .continuous)
-                    .strokeBorder(AngularGradient(colors: [failed ? .red : .accentColor, .purple, .clear], center: .center), lineWidth: 3)
+                    .strokeBorder(AngularGradient(colors: [failed ? .red : Theme.asukeyBlue, Theme.hex("#2A8BFF"), .clear], center: .center), lineWidth: 3)
                     .frame(width: 106, height: 106)
                     .rotationEffect(.degrees(spin ? 360 : 0))
                     .opacity(busy || failed ? 1 : 0)
@@ -133,9 +133,12 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            LogoTile(size: 88)
+            LogoTile(size: 96)
             Text("Bienvenue dans asukey").font(.largeTitle.weight(.semibold))
-            Text("Tes mots de passe, chiffrés sur ton Mac. Aucun compte en ligne.").foregroundStyle(.secondary)
+            Text("Tes mots de passe, chiffrés sur ton Mac. Aucun compte en ligne.")
+                .font(.title3)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             if creating {
                 VStack(spacing: 10) {
                     TextField("Prénom (facultatif)", text: $firstName).textFieldStyle(.roundedBorder)

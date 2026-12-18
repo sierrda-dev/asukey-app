@@ -1,6 +1,7 @@
 import AppKit
 import CoffreKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - Historique des versions
 
@@ -218,6 +219,122 @@ struct VaultSheet: View {
     }
 }
 
+// MARK: - Réglages › Compte (profil, fichier du coffre)
+
+/// Onglet Compte : qui utilise asukey sur ce Mac, et où se trouve le fichier .vault.
+struct AccountTab: View {
+    @EnvironmentObject var model: AppModel
+    @AppStorage("lockShowPhoto") private var lockShowPhoto = true
+    @State private var firstName = ""
+    @State private var lastName = ""
+    @State private var photo: String?
+
+    var body: some View {
+        if model.vault != nil {
+            Form {
+                Section("Profil") {
+                    HStack(spacing: 16) {
+                        Avatar(name: displayName, photo: photo, size: 56)
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Button("Choisir une photo…") { pickPhoto() }
+                                if let photo, !photo.isEmpty {
+                                    Button("Retirer", role: .destructive) { self.photo = "" }
+                                }
+                            }
+                            Text("La photo s'affiche sur l'écran de verrouillage si tu l'actives dans Sécurité.")
+                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                    TextField("Prénom", text: $firstName)
+                    TextField("Nom", text: $lastName)
+                    HStack {
+                        Spacer()
+                        Button("Enregistrer le profil") { saveProfile() }
+                            .disabled(!profileDirty)
+                    }
+                }
+                Section("Coffre sur ce Mac") {
+                    LabeledContent("Fichier") {
+                        Text(model.vaultPath.isEmpty ? "Aucun" : model.vaultPath)
+                            .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+                    }
+                    HStack {
+                        Button("Afficher dans le Finder") {
+                            if let u = model.vaultURL { NSWorkspace.shared.activateFileViewerSelecting([u]) }
+                        }.disabled(model.vaultURL == nil)
+                        Button("Ouvrir un autre coffre…") { model.forgetVault() }
+                    }
+                    Text("Place le fichier dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour le retrouver sur Windows : les modifications des deux côtés sont fusionnées automatiquement.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Section("Écran de verrouillage") {
+                    Toggle("Afficher ma photo de profil", isOn: $lockShowPhoto)
+                        .onChange(of: lockShowPhoto) { on in model.lockPhoto = on ? (photo ?? model.vault?.profilePhoto ?? "") : "" }
+                }
+            }
+            .formStyle(.grouped)
+            .onAppear(perform: load)
+            .onChange(of: model.revision) { _ in if !profileDirty { load() } }
+        } else {
+            LockedPlaceholder()
+        }
+    }
+
+    private var displayName: String {
+        let n = "\(firstName) \(lastName)".trimmingCharacters(in: .whitespaces)
+        return n.isEmpty ? "asukey" : n
+    }
+
+    private var profileDirty: Bool {
+        guard let v = model.vault else { return false }
+        let nameChanged = firstName != v.profileFirstName || lastName != v.profileLastName
+        let photoChanged: Bool
+        if let photo {
+            photoChanged = photo != (v.profilePhoto ?? "")
+        } else {
+            photoChanged = false
+        }
+        return nameChanged || photoChanged
+    }
+
+    private func load() {
+        guard let v = model.vault else { return }
+        firstName = v.profileFirstName
+        lastName = v.profileLastName
+        photo = v.profilePhoto
+    }
+
+    private func saveProfile() {
+        let nextPhoto: String?
+        if let photo { nextPhoto = photo }
+        else { nextPhoto = nil }
+        guard model.run("Profil enregistré", { try $0.updateProfile(firstName: firstName, lastName: lastName, photo: nextPhoto) }) else { return }
+        if lockShowPhoto { model.lockPhoto = photo ?? "" }
+    }
+
+    private func pickPhoto() {
+        let panel = NSOpenPanel()
+        panel.title = "Photo de profil"
+        panel.message = "Choisis une image (PNG ou JPEG, moins de 400 Ko)."
+        panel.allowedContentTypes = [.png, .jpeg, .webP]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        guard data.count <= 400_000 else {
+            model.error = "Cette image est trop lourde (maximum 400 Ko). Choisis une photo plus petite."
+            return
+        }
+        let mime: String
+        switch url.pathExtension.lowercased() {
+        case "png": mime = "image/png"
+        case "webp": mime = "image/webp"
+        default: mime = "image/jpeg"
+        }
+        photo = "data:\(mime);base64,\(data.base64EncodedString())"
+    }
+}
+
 // MARK: - Réglages › Apparence
 
 struct AppearanceTab: View {
@@ -343,7 +460,7 @@ struct ToolsTab: View {
                 }
                 Section("Exporter") {
                     HStack {
-                        Text("Identifiants et mots de passe au format CSV (lisible par Chrome, Safari, Bitwarden, 1Password…), en clair.").font(.caption).foregroundStyle(.secondary)
+                        Text("Identifiants et mots de passe au format CSV (lisible par les navigateurs et la plupart des gestionnaires), en clair.").font(.caption).foregroundStyle(.secondary)
                         Spacer()
                         Button("Exporter en CSV…") { model.exportCSV() }
                     }
