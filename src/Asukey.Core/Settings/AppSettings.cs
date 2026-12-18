@@ -31,6 +31,8 @@ public sealed class AppSettings
     /// personne n'a rien choisi : semé une fois à partir de <see cref="SidebarCategories"/> et <see cref="SidebarTags"/>.
     /// </summary>
     public List<string>? SidebarPins { get; set; }
+    /// <summary>Astuces de navigation (recherche unique, épinglés, filtres) déjà montrées (0.4.2).</summary>
+    public bool NavTipsShown { get; set; }
     public bool SidebarCounts { get; set; }                     // nombre d'éléments à côté de chaque rubrique
     public string SidebarColor { get; set; } = "";              // "" (selon le thème) ou couleur #RRGGBB
     public string AccentColor { get; set; } = "";               // "" (bleu de Coffre) ou couleur #RRGGBB

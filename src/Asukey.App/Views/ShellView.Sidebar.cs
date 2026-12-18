@@ -105,6 +105,7 @@ public sealed partial class ShellView
         var pin = SideIconButton("\uE718", T("Épingler un tag ou une catégorie"));
         pin.Width = 26; pin.Height = 26;
         pin.Flyout = PinMenu();
+        _pinButton = pin; // cible de l'astuce « Épinglés » (0.4.2)
         SectionHeader(T("Épinglés"), _pinsOpen, () => { _pinsOpen = !_pinsOpen; BuildSidebar(); }, pin);
         if (_pinsOpen)
         {

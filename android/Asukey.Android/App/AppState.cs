@@ -195,6 +195,8 @@ sealed class DroidPrefs
     public bool NotificationsAsked { get; set; }
     /// <summary>Astuce « glisser pour copier » déjà montrée une fois dans la liste.</summary>
     public bool SwipeHintShown { get; set; }
+    /// <summary>Astuce « Afficher » (choisir un coffre, épingler un tag) déjà montrée (0.4.2).</summary>
+    public bool NavHintShown { get; set; }
     /// <summary>Suggestions du remplissage automatique dans la barre du clavier (Android 11+).</summary>
     public bool InlineSuggestions { get; set; } = true;
     /// <summary>Bandeau « Active le remplissage » masqué volontairement (jusqu'à activation système).</summary>
