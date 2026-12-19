@@ -16,19 +16,23 @@
 </head>
 <body>
 <h1>asukey {{VERSION}}</h1>
-<p class="sub">Gestionnaire de mots de passe local pour Windows 11, chiffré de bout en bout, sans compte en ligne.</p>
+<p class="sub">Gestionnaire de mots de passe pour Windows 11. Tes mots de passe restent sur ton ordinateur, dans un fichier chiffré. Tu n’as pas de compte en ligne à créer.</p>
 {{STORE}}<a class="btn" href="{{RELEASE}}/asukey-{{VERSION}}-kit.zip">Télécharger le kit d'installation</a>
 {{MAC}}
 
 
 <section>
 <h2>Installer</h2>
+<p>Le Microsoft Store est le plus simple, s’il est proposé ci-dessus : pas d’avertissement de Windows, mises à jour automatiques.</p>
+<p>Avec le kit :</p>
 <ol>
   <li>Clic droit sur le zip téléchargé › <b>Extraire tout</b>.</li>
-  <li>Double-clic sur <b>Installer asukey</b>, puis accepter l'éditeur d'asukey (une seule fois par ordinateur).</li>
-  <li>Ensuite, asukey se met à jour tout seul : il te propose chaque nouvelle version.</li>
+  <li>Double-clic sur <b>Installer asukey</b>.</li>
+  <li>Windows demande d’accepter l’éditeur d’asukey. Réponds <b>Oui</b>. Tu ne le fais qu’une fois par ordinateur.</li>
+  <li>asukey s’ouvre. Crée ton coffre avec un mot de passe maître, puis imprime le kit d’urgence.</li>
 </ol>
-<p>Déjà installé ? Ouvre asukey › Réglages › À propos › <b>Rechercher une mise à jour</b>.</p>
+<p>Si Windows affiche « Windows a protégé votre ordinateur » : <b>Informations complémentaires</b> › <b>Exécuter quand même</b>.</p>
+<p>Ensuite, asukey te propose chaque nouvelle version. Déjà installé ? Ouvre asukey › Réglages › À propos › <b>Rechercher une mise à jour</b>.</p>
 <p><a href="https://github.com/sierrda-dev/asukey/releases">Toutes les versions</a> · <a href="https://github.com/sierrda-dev/asukey/blob/main/CHANGELOG.md">Journal des versions</a></p>
 </section>
 
@@ -41,7 +45,7 @@
 
 <section>
 <h2>Sécurité</h2>
-<p>Les paquets sont signés par le certificat <a href="asukey.cer">asukey.cer</a> (éditeur sierrda-dev, certificat <code>CN=sierrda-dev</code> depuis la 0.1.6.1 ; <code>CN=Erc</code> avant). Windows refuse toute mise à jour signée par un autre certificat. Ce site ne reçoit aucune donnée de ton coffre : asukey y lit seulement <a href="version.json">version.json</a>.</p>
+<p>Les paquets sont signés par le certificat <a href="asukey.cer">asukey.cer</a>. Un certificat est une signature numérique : Windows vérifie ainsi que la mise à jour vient du même éditeur (sierrda-dev). Windows refuse toute mise à jour signée par un autre certificat. Ce site ne reçoit aucune donnée de ton coffre : asukey y lit seulement <a href="version.json">version.json</a>, un petit fichier qui indique s’il existe une version plus récente.</p>
 </section>
 
 <footer>

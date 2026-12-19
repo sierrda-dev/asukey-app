@@ -1,52 +1,95 @@
 # asukey 0.4.2
 
-Gestionnaire de mots de passe **local** pour Windows 11, chiffré de bout en bout, sans compte en ligne.
+asukey est un **gestionnaire de mots de passe** pour Windows 11. Un gestionnaire de mots de passe range tes identifiants, tes cartes et tes notes secrètes dans un **coffre** : un fichier chiffré, c’est-à-dire brouillé de façon que seul ton mot de passe puisse le lire.
 
-| Composant | Dossier | Technologie |
-|---|---|---|
-| Application Windows 11 | `src/Asukey.App` | WinUI 3 (Windows App SDK 1.8), .NET 10 LTS, MSIX, Mica |
-| Cœur (chiffrement, coffre, partage, imports…) | `src/Asukey.Core` | .NET 10, **aucune dépendance externe** |
-| Application macOS (en préparation, non publiée) | `macos` | SwiftUI, macOS 13+, même format de coffre — macos/README.md · publication : docs/MAC-PUBLICATION.md |
-| Extension Chrome / Edge / Firefox | `extension` | Manifest V3 |
-| Tests | `tests`, `macos/Tests` | 153 tests du cœur (dont vecteurs Wycheproof et différentiels), tests JavaScript, `swift test` pour le Mac, 2 tests de bout en bout dans Chrome — tout lancer : `tools\tests.ps1` |
+Tes données restent **sur ton ordinateur**. Tu n’as pas de compte en ligne à créer. Il n’y a pas de serveur asukey qui garde tes mots de passe.
 
-## Distribuer asukey à d'autres personnes
+## Installer asukey (Windows 11)
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\release.ps1            # kit seul
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish   # + version GitHub et site des mises à jour
-```
+Choisis **une** des deux façons ci-dessous. Dans les deux cas, ton coffre reste un fichier sur ton PC.
 
-Site des mises à jour : https://sierrda-dev.github.io/asukey (voir `docs/DISTRIBUTION.md`).
+### 1. Microsoft Store (le plus simple)
 
-Le script produit `release\asukey-<version>-kit.zip` : MSIX signé avec « Installer asukey », extension et notice. Les détails (certificat, Microsoft Store) sont dans `docs/DISTRIBUTION.md`, et le guide pour les utilisateurs dans `docs/GUIDE.md`.
+1. Ouvre la page asukey sur le [Microsoft Store](https://apps.microsoft.com/detail/9PNJ014KZP63).
+2. Clique sur **Obtenir** (ou **Installer**).
+3. Quand l’installation est terminée, ouvre asukey depuis le menu Démarrer.
 
-## Fonctionnalités
+Ensuite, le Store met asukey à jour tout seul. Windows n’affiche pas d’avertissement d’éditeur.
 
-- **asukey** : identifiants, cartes, identités, Wi-Fi, comptes bancaires, clés d'API, clés SSH, documents, notes ; champs personnalisés, tags, favoris, archives, corbeille.
-- **Sécurité** : AES-256-GCM, Argon2id (64 Mo, 3 passes), clé des données distincte du mot de passe (changement de mot de passe instantané), presse-papiers exclu de l'historique Windows et effacé automatiquement, fenêtre masquée des captures d'écran, verrouillage automatique (inactivité, Win+L, réduction).
-- **Clé secrète** facultative combinée au mot de passe maître : le fichier volé seul est inattaquable.
-- **Windows Hello** (visage, empreinte, PIN) via une clé TPM ; mot de passe redemandé régulièrement.
-- **Mode voyage** : les coffres non sûrs quittent l'ordinateur (archive chiffrée) le temps d'un voyage.
-- **Kit d'urgence** PDF avec clé de récupération.
-- **Recherche rapide** : Ctrl+Maj+Espace depuis n'importe quelle application, sans ouvrir asukey.
-- **Couleur et icône par coffre**, **mode présentation** (secrets masqués pendant un partage d'écran).
-- **Remplissage automatique** dans Chrome, Edge et Firefox : icône dans les champs, liste sous le champ, déverrouillage par Windows Hello depuis la page (identifiants, cartes, identités, adresses, connexion sur deux pages), proposition d'enregistrement et de mise à jour, générateur qui suit les règles des sites, codes 2FA, **passkeys**, alerte de site trompeur.
-- **Sentinelle** : mots de passe faibles, réutilisés, anciens, fuités (Have I Been Pwned, k-anonymat, facultatif), 2FA disponible, expirations (cartes, pièces d'identité, documents) avec notifications Windows.
-- **Historique** : anciens mots de passe et 20 versions précédentes de chaque élément.
-- **Pièces jointes chiffrées** (50 Mo max).
-- **Imports** : 1Password (.1pux), Bitwarden (JSON), KeePass (KDBX 4), Proton Pass, format d'échange CXF, CSV (Chrome, Edge, Firefox, LastPass, Dashlane…). **Exports** : KeePass (KDBX 4 chiffré, passkeys comprises), CXF et CSV (ces deux derniers désactivables).
-- **Sauvegardes automatiques** chiffrées, vérifiées, avec rotation et restauration.
-- **Clés SSH + agent SSH** (remplace l'agent OpenSSH de Windows, approbation à chaque usage).
-- **Envoi sécurisé** : page HTML chiffrée autonome, un code par destinataire transmis séparément, historique « Qui a accès ».
-- **Synchronisation entre ordinateurs** par un dossier OneDrive, Dropbox ou NAS : fusion élément par élément, suppressions et copies en conflit gérées.
-- **Accès d'urgence** : fichier `.coffre-secours` chiffré pour un contact de confiance.
-- **Partage de coffres** : fichier chiffré par membre (X25519/Ed25519) dans un dossier OneDrive/SharePoint/NAS, rôles, rotation de clé au retrait.
-- **Équipe et conformité** : stratégie d'organisation (`%ProgramData%\asukey\policy.json`), journal d'activité exportable, accessibilité (lecteur d'écran, clavier), français et anglais.
+### 2. Kit d’installation (téléchargement GitHub)
 
-## Compiler
+Utilise cette voie si tu ne passes pas par le Store.
 
-Prérequis : Windows 11, Visual Studio 2022 17.14+ (ou 2026) avec la charge « Développement d'applications WinUI », SDK .NET 10.
+1. Va sur la page de téléchargement : [https://sierrda-dev.github.io/asukey](https://sierrda-dev.github.io/asukey).
+2. Télécharge le fichier `asukey-…-kit.zip`.
+3. Clic droit sur le zip › **Extraire tout**.
+4. Dans le dossier extrait, double-clique sur **Installer asukey**.
+5. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
+6. asukey s’ouvre. Tu le retrouves ensuite dans le menu Démarrer.
+
+Si Windows affiche « Windows a protégé votre ordinateur » : clique **Informations complémentaires**, puis **Exécuter quand même**. Cette version n’est pas encore signée par une autorité reconnue par Windows. C’est attendu pour le kit.
+
+Pour une **mise à jour** avec le kit, recommence les mêmes étapes avec le nouveau zip. Ton coffre et tes réglages sont conservés.
+
+Le guide pas à pas (créer le coffre, importer, navigateur, partage) est dans [docs/GUIDE.md](docs/GUIDE.md). Dans asukey, le bouton **Aide** ouvre le même guide.
+
+## Premiers pas, dans l’ordre
+
+1. **Crée ton coffre.** Choisis un **mot de passe maître** : le seul mot de passe que tu dois retenir. Un exemple de forme : quatre mots au hasard, comme `tortue-orage-cuillère-Lisbonne`.
+2. **Enregistre le kit d’urgence** (un PDF) et imprime-le. Il contient ta **clé de récupération**. Sans mot de passe maître ni kit d’urgence, personne ne peut rouvrir le coffre, pas même l’éditeur d’asukey.
+3. **Importe tes mots de passe** si tu en as déjà ailleurs : **Réglages › Importer et exporter › Importer depuis…**. Tu peux partir de Chrome, Edge ou Firefox, ou d’un fichier exporté depuis un autre gestionnaire. Après l’import, supprime le fichier exporté : il contient souvent tes mots de passe en clair.
+4. **Ajoute l’extension du navigateur** si tu veux qu’asukey remplisse les pages web. Dans asukey : menu **⋯** › **Installer l’extension de navigateur…**, choisis ton navigateur, installe l’extension depuis sa boutique, puis clique **Connecter à asukey** dans l’extension et autorise dans asukey.
+
+L’extension fonctionne seulement si asukey est ouvert.
+
+## Ce que tu peux faire ensuite
+
+- **Ranger** identifiants, cartes, identités, Wi-Fi, comptes bancaires, clés d’accès à un service, documents et notes. Tu peux ajouter des champs à toi, des étiquettes, des favoris, une archive et une corbeille.
+- **Remplir** une page dans Chrome, Edge, Brave ou Firefox : l’icône asukey apparaît dans le champ, tu cliques, tes identifiants s’insèrent. Rien n’est rempli sans ton clic.
+- **Utiliser une passkey** : une passkey (aussi appelée clé d’accès) permet de se connecter sans taper de mot de passe. Le site garde un cadenas ; asukey garde la clé qui va avec. Sur Windows 11 à jour, tu peux aussi faire d’asukey le gestionnaire de passkeys de Windows (**Réglages › Passkeys**).
+- **Lire un code 2FA** : un code 2FA est un nombre à 6 chiffres (parfois 10) qui change toutes les 30 secondes. Il s’ajoute au mot de passe pour prouver que c’est bien toi.
+- **Chercher sans ouvrir la grande fenêtre** : **Ctrl+Maj+Espace** ouvre une petite recherche. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application où tu étais.
+- **Déverrouiller plus vite** avec Windows Hello (visage, empreinte ou code PIN), ou avec une clé de sécurité USB. Le mot de passe maître reste demandé de temps en temps.
+- **Vérifier ta sécurité** avec la **Sentinelle** : elle signale les mots de passe faibles, réutilisés, anciens, ou déjà vus dans une fuite publique. La vérification des fuites est facultative et désactivée au départ.
+- **Synchroniser** le même coffre entre tes ordinateurs, par OneDrive, Google Drive, Dropbox, un dossier WebDAV ou un dossier déjà synchronisé. Le fichier part déjà chiffré : le service de stockage ne peut pas le lire.
+- **Partager un coffre** avec ta famille ou ton équipe, via un dossier synchronisé. Chaque personne ouvre le fichier avec sa propre clé.
+- **Préparer un accès d’urgence** : un proche qui utilise asukey peut, le moment venu, ouvrir une copie de ton coffre grâce à un fichier de secours que tu lui as remis.
+
+D’autres fonctions existent (pièces jointes chiffrées, sauvegardes automatiques, mode voyage, envoi sécurisé, clés SSH). Le détail est dans le guide et dans la liste des documents plus bas.
+
+## Où en sont les autres appareils
+
+| Appareil | État aujourd’hui |
+|---|---|
+| Windows 11 | Publié. Microsoft Store, ou kit sur la page de téléchargement. |
+| Extension Chrome, Edge, Firefox | Publiée dans les boutiques des navigateurs. Elle parle seulement à asukey installé sur le même PC. |
+| Android | Le code est dans ce dépôt. L’application n’est **pas** encore sur le Play Store. Notice : [android/LISEZMOI.md](android/LISEZMOI.md). |
+| Mac | En préparation, **non publiée**. Pas de fichier d’installation public pour l’instant. Notice : [macos/README.md](macos/README.md). |
+| iPhone | Version de test dans le dépôt, **non publiée**. Notice : [ios/LISEZMOI.md](ios/LISEZMOI.md). |
+
+Sur Mac, sans compte développeur Apple payant, il n’y a aujourd’hui ni notarisation (le contrôle d’Apple qui évite l’avertissement au premier lancement) ni extension de remplissage installable dans le système.
+
+## Comment le coffre est protégé (en une minute)
+
+- Le fichier est chiffré avec **AES-256-GCM** : une méthode standard qui brouille le contenu et détecte s’il a été modifié.
+- Ton mot de passe maître est transformé avec **Argon2id** : un calcul volontairement lent, pour qu’il soit très coûteux d’essayer des millions de mots de passe.
+- Une **clé secrète** facultative s’ajoute au mot de passe maître. Si quelqu’un vole seulement le fichier, il lui manque encore cette clé.
+- Le presse-papiers peut être effacé tout seul. La fenêtre peut être masquée dans les captures d’écran. asukey se verrouille après un temps d’inactivité, et quand tu verrouilles Windows.
+
+Le détail technique est dans [docs/SECURITY.md](docs/SECURITY.md). asukey n’a pas encore fait l’objet d’un audit de sécurité indépendant. Garde une autre copie de tes mots de passe importants le temps de vérifier que tout fonctionne pour toi.
+
+## Licence
+
+asukey est un logiciel libre sous licence **GNU GPL version 3** ([LICENSE](LICENSE)). Tu peux l’utiliser, l’étudier, le modifier et le redistribuer, à condition que les versions redistribuées restent sous la même licence avec leur code source. Composants tiers : [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Le nom et le logo « asukey » ne sont pas couverts : une version modifiée doit porter un autre nom.
+
+## Contribuer, ou signaler une faille
+
+- Contributions : [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Faille de sécurité** : signalement privé, voir [SECURITY.md](SECURITY.md). N’ouvre pas d’issue publique pour une faille.
+
+## Pour compiler (développeurs)
+
+Prérequis : Windows 11, Visual Studio 2022 17.14+ (ou 2026) avec la charge « Développement d’applications WinUI », SDK .NET 10.
 
 ```powershell
 git clone https://github.com/sierrda-dev/asukey-app.git ; cd asukey-app
@@ -55,23 +98,26 @@ dotnet run --project tests/Asukey.Tests          # tests du cœur
 dotnet publish src/Asukey.App -c Release -r win-x64 -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true   # paquet MSIX
 ```
 
-La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, et publie en artefacts (chaque push `main` et chaque PR) : APK Android Debug, MSIX Windows x64/ARM64 non signés, paquets d'extension — sans aucun secret. Détails : [docs/COMPILER.md](docs/COMPILER.md).
+| Composant | Dossier | Technologie |
+|---|---|---|
+| Application Windows 11 | `src/Asukey.App` | WinUI 3 (Windows App SDK 1.8), .NET 10 LTS, MSIX, Mica |
+| Cœur (chiffrement, coffre, partage, imports…) | `src/Asukey.Core` | .NET 10, **aucune dépendance externe** |
+| Application macOS (en préparation, non publiée) | `macos` | SwiftUI, macOS 13+, même format de coffre |
+| Application Android (code présent, pas encore sur le Play Store) | `android` | .NET pour Android, interface Material 3 |
+| Application iPhone (version de test, non publiée) | `ios` | SwiftUI |
+| Extension Chrome / Edge / Firefox | `extension` | Manifest V3 |
+| Tests | `tests`, `macos/Tests` | tests du cœur, tests JavaScript, `swift test` pour le Mac — tout lancer : `tools\tests.ps1` |
 
-Extension : [Chrome Web Store](https://chromewebstore.google.com/detail/enifbmdemcmalcmdpbhpjjenhoaepmhc) (Chrome, Brave) · [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/logfbppofeiooccdndjnipidfghlnnbp) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/asukey-mots-de-passe/), puis Réglages › Navigateur › Générer un code dans asukey. Pour développer : `chrome://extensions` → Mode développeur → « Charger l'extension non empaquetée » → dossier `extension`.
+Distribuer une version : `powershell -ExecutionPolicy Bypass -File tools\release.ps1` (kit seul) ou avec `-Publish` (version GitHub et site des mises à jour). Détails : [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+
+La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, et publie des fichiers d’essai à chaque envoi sur `main` et à chaque pull request : APK Android Debug, paquets Windows non signés, paquets d’extension. Détails : [docs/COMPILER.md](docs/COMPILER.md).
+
+Pour développer l’extension : `chrome://extensions` → Mode développeur → « Charger l’extension non empaquetée » → dossier `extension`.
 
 ## Compatibilité
 
-asukey 0.0.7 ouvre les coffres de la version Electron 2.x (formats 1 et 2) et les convertit au format 3. Les coffres partagés et l'extension utilisent le même protocole.
-
-## Licence
-
-asukey est un logiciel libre sous licence **GNU GPL version 3** ([LICENSE](LICENSE)) : tu peux l'utiliser, l'étudier, le modifier et le redistribuer, à condition que les versions redistribuées restent sous la même licence avec leur code source. Composants tiers : [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Le nom et le logo « asukey » ne sont pas couverts : une version modifiée doit porter un autre nom.
-
-## Contribuer, signaler une faille
-
-- Contributions : [CONTRIBUTING.md](CONTRIBUTING.md)
-- **Faille de sécurité** : signalement privé, voir [SECURITY.md](SECURITY.md) (pas d'issue publique).
+asukey 0.0.7 ouvre les coffres de la version Electron 2.x (formats 1 et 2) et les convertit au format 3. Les coffres partagés et l’extension utilisent le même protocole.
 
 ## Documents
 
-[Sécurité et modèle de menace](docs/SECURITY.md) · [Compiler et vérifier](docs/COMPILER.md) · [Confidentialité](docs/PRIVACY.md) · [Conditions](docs/TERMS.md) · [Accessibilité](docs/ACCESSIBILITY.md) · [Distribution et signature](docs/DISTRIBUTION.md) · [Fiche Chrome Web Store](docs/WEBSTORE.md) · [Journal des versions](docs/CHANGELOG.md) · [Feuille de route](docs/ROADMAP.md)
+[Guide de démarrage](docs/GUIDE.md) · [Sécurité, en langage simple puis technique](docs/SECURITY.md) · [Confidentialité](docs/PRIVACY.md) · [Conditions](docs/TERMS.md) · [Accessibilité](docs/ACCESSIBILITY.md) · [Journal des versions](docs/CHANGELOG.md) · [Feuille de route](docs/ROADMAP.md) · [Compiler et vérifier](docs/COMPILER.md) · [Distribution et signature](docs/DISTRIBUTION.md) · [Fiche Chrome Web Store](docs/WEBSTORE.md)

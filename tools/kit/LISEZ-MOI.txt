@@ -1,12 +1,18 @@
 ﻿asukey {{VERSION}} - gestionnaire de mots de passe pour Windows 11
 =================================================================
 
+asukey range tes mots de passe sur ton ordinateur, dans un fichier
+chiffré. Tu n'as pas de compte en ligne à créer.
+
 INSTALLER (ou mettre à jour)
   1. Clic droit sur le fichier zip reçu > Extraire tout.
   2. Dans le dossier extrait, double-clic sur « Installer asukey ».
   3. Windows demande d'approuver l'éditeur d'asukey : répondre Oui
      (une seule fois par ordinateur).
   4. asukey s'ouvre, puis reste dans le menu Démarrer.
+  5. Crée ton coffre avec un mot de passe maître, puis imprime le
+     kit d'urgence proposé. Sans ce mot de passe ni ce kit, personne
+     ne peut rouvrir le coffre.
 
   Si Windows affiche « Windows a protégé votre ordinateur » :
   cliquer « Informations complémentaires » puis « Exécuter quand même ».
@@ -15,10 +21,9 @@ INSTALLER (ou mettre à jour)
   Une mise à jour se fait de la même façon, avec le nouveau kit :
   le coffre (dans Documents) et les réglages sont conservés.
 
-  Depuis la 0.1.6.1, l'éditeur s'appelle « sierrda-dev ». Si une version
-  plus ancienne est installée, « Installer asukey » installe la nouvelle,
-  qui reprend tes réglages, puis retire l'ancienne. Seul Windows Hello
-  est à réactiver : Réglages > Sécurité > Windows Hello.
+  Si une version plus ancienne est déjà installée, « Installer asukey »
+  installe la nouvelle, reprend tes réglages, puis retire l'ancienne.
+  Seul Windows Hello est à réactiver : Réglages > Sécurité > Windows Hello.
 
 SI L'INSTALLATION NE FONCTIONNE PAS
   Relancer « Installer asukey » en acceptant la demande d'administrateur
@@ -28,11 +33,15 @@ SI L'INSTALLATION NE FONCTIONNE PAS
 
 EXTENSION CHROME / EDGE / FIREFOX
   Dans asukey : menu ⋯ > Installer l'extension de navigateur.
+  Choisis ton navigateur, ouvre sa boutique, installe l'extension,
+  puis clique « Connecter à asukey » dans l'extension et autorise
+  dans asukey. L'extension fonctionne seulement si asukey est ouvert.
 
 SYNCHRONISER ENTRE SES ORDINATEURS
-  Dans asukey : Réglages > Synchronisation > Déplacer le coffre, choisir
-  un dossier OneDrive ou Dropbox. Sur l'autre ordinateur : écran de
-  verrouillage > ⋮ > Ouvrir un autre coffre, même mot de passe maître.
+  Dans asukey : Réglages > Synchronisation. Tu peux connecter OneDrive,
+  Google Drive ou Dropbox, ou déplacer le coffre dans un dossier déjà
+  synchronisé. Sur l'autre ordinateur : écran de verrouillage > ⋮ >
+  Ouvrir un autre coffre, même mot de passe maître.
 
 PARTAGER UN COFFRE À PLUSIEURS
   Dans asukey : bouton « Aide » en haut (guide de démarrage, section 5),

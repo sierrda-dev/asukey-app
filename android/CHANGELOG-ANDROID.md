@@ -1,5 +1,7 @@
 # Journal des versions Android
 
+Ce journal décrit les changements de l’application Android présente dans le dépôt. Cette application n’est pas encore sur le Play Store. La version la plus récente est en haut.
+
 ## 0.4.13
 
 Retours UX appareil (Material 3 / gestionnaire de mots de passe moderne) :

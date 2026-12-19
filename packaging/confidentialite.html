@@ -21,16 +21,16 @@
 <h2>Données traitées</h2>
 <p>asukey fonctionne <b>entièrement sur ton ordinateur</b>. L'éditeur ne collecte, ne reçoit et ne stocke <b>aucune</b> donnée : ni mots de passe, ni profil, ni statistiques d'utilisation, ni rapports d'erreur.</p>
 <ul>
-  <li>Le coffre (mots de passe, profil, photo, journal d'activité) est un fichier chiffré que tu enregistres où tu veux.</li>
-  <li>Les réglages, non secrets, sont dans <code>%LOCALAPPDATA%\asukey</code> (dossier propre à l'application quand elle est installée par paquet ou par le Microsoft Store). Si l'option est activée (Réglages › Sécurité), ils contiennent une copie de ta photo de profil pour l'écran de verrouillage ; jamais ton nom.</li>
+  <li>Le coffre (mots de passe, profil, photo, journal d'activité) est un fichier chiffré : un fichier brouillé que seul ton mot de passe peut lire. Tu l'enregistres où tu veux.</li>
+  <li>Les réglages, non secrets, sont dans <code>%LOCALAPPDATA%\asukey</code> (dossier Windows réservé à l'application, quand elle est installée par paquet ou par le Microsoft Store). Si l'option est activée (Réglages › Sécurité), ils contiennent une copie de ta photo de profil pour l'écran de verrouillage ; jamais ton nom.</li>
   <li>Un journal technique local (<code>asukey.log</code>) ne contient jamais de secret.</li>
-  <li>Gestionnaire de passkeys de Windows (0.1.8, désactivé par défaut) : si tu l'actives, asukey donne à Windows la liste de tes passkeys <strong>sans leur clé privée</strong> (site, identifiant de la passkey, nom d'utilisateur) pour qu'il te les propose dans les navigateurs. Cette liste reste sur l'ordinateur et Windows l'efface quand tu désactives l'option. Les clés privées ne quittent jamais le coffre.</li>
+  <li>Gestionnaire de passkeys de Windows (désactivé par défaut) : une passkey est une clé d'accès qui permet de se connecter sans taper de mot de passe. Si tu actives ce mode, asukey donne à Windows la liste de tes passkeys <strong>sans leur clé privée</strong> (site, identifiant de la passkey, nom d'utilisateur) pour qu'il te les propose dans les navigateurs. Cette liste reste sur l'ordinateur et Windows l'efface quand tu désactives l'option. Les clés privées ne quittent jamais le coffre.</li>
 </ul>
 
 <h2>Connexions réseau</h2>
 <table>
   <tr><th>Fonction</th><th>Destination</th><th>Données envoyées</th><th>Activation</th></tr>
-  <tr><td>Vérification des fuites</td><td>api.pwnedpasswords.com</td><td>5 premiers caractères de l'empreinte SHA-1 de chaque mot de passe (k-anonymat) : le mot de passe ne quitte jamais l'ordinateur</td><td>désactivée par défaut</td></tr>
+  <tr><td>Vérification des fuites</td><td>api.pwnedpasswords.com</td><td>seulement les 5 premiers caractères d'une empreinte du mot de passe (un résumé calculé). Le mot de passe ne quitte jamais l'ordinateur. Beaucoup de mots de passe partagent le même début d'empreinte, donc le service ne peut pas savoir lequel tu as vérifié</td><td>désactivée par défaut</td></tr>
   <tr><td>Mises à jour (version téléchargée sur ce site)</td><td>sierrda-dev.github.io</td><td>aucune donnée personnelle (adresse IP vue par GitHub)</td><td>une fois par jour, désactivable ; aucune dans la version du Microsoft Store</td></tr>
   <tr><td>Logos des sites</td><td>chaque site enregistré dans un identifiant, directement (sans service tiers)</td><td>aucune donnée du coffre : seulement la demande de la page d'accueil et de l'icône du site (adresse IP vue par le site)</td><td>activé par défaut, désactivable (Réglages › Confidentialité)</td></tr>
   <tr><td>Sites qui acceptent les clés d'accès</td><td>passkeys-api.2fa.directory (liste publique de 2factorauth, CC BY 4.0)</td><td>rien : la liste entière, la même pour tout le monde, est téléchargée au plus une fois par semaine ; la comparaison avec tes sites se fait sur l'ordinateur</td><td>activé par défaut, désactivable (Réglages › Confidentialité)</td></tr>

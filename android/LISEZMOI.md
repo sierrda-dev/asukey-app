@@ -1,74 +1,53 @@
 # asukey pour Android 0.4.13
 
-Version Android d'asukey, alignée sur le cœur 0.4.2 (UX Material 0.4.13). L'app est écrite en C# avec .NET pour Android
-et réutilise tel quel le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports,
-clés d'accès, alias). L'interface est 100 % native Android : Material 3 Expressive (Material Components 1.14), sans
-XAML ni MAUI. Les pastilles et la navigation utilisent **Material Symbols Rounded** (filled / outlined).
+asukey pour Android ouvre **le même coffre** que la version Windows. Un coffre est un fichier chiffré : un fichier brouillé que seul ton mot de passe maître peut lire.
 
-## Ouvrir et compiler
+**Cette application n’est pas encore sur le Play Store.** Cette page décrit le code présent dans le dépôt, et comment le compiler. Ce n’est pas une invitation à installer une version d’essai sur ton téléphone du quotidien.
 
-- Solution à part : `android/asukey-android.sln` (projet Android + cœur). `asukey.sln` reste la solution Windows et
-  ne contient pas le projet Android, pour ne pas mélanger.
-- Visual Studio 2026 avec la charge de travail « Développement .NET Multi-platform App UI » (elle installe le SDK
-  Android et la charge `android`). En ligne de commande : `dotnet workload install android`, puis
-  `dotnet build android/Asukey.Android -c Debug` (APK sideloadable, assemblies embarquées) ou `-c Release`
-  (bundle `.aab` pour le Play Store).
-  Sur GitHub Actions, chaque push `main` / PR publie l'artefact `android-debug-apk` (APK Debug sideloadable).
-- Cible : `net10.0-android` (API 36), Android 11 minimum (API 30). Pour passer à .NET 11 et Android 17, remplacer
-  `net10.0-android` par `net11.0-android` dans `Asukey.Android.csproj` : rien d'autre à changer.
-- Identifiant de l'app : `dev.sierrda.asukey`. Pour le Play Store, signer avec une clé d'upload (Visual Studio ›
-  Archive, ou `AndroidSigningKeyStore`/`AndroidSigningKeyAlias` dans un `Directory.Build.props` local, jamais commité).
-- Le fichier `CloudApps.Local.cs` (clés Google Drive / OneDrive / Dropbox) est le même que sous Windows ; l'app
-  Android l'utilise sans copie.
+L’interface suit **Material 3**, le langage visuel actuel d’Android (cartes, couleurs, navigation). Elle peut reprendre les couleurs de ton fond d’écran.
 
-## Ce que contient l'app
+## Ce que tu pourras faire, une fois l’application installée
 
-- **Démarrage** : bienvenue, 4 étapes (profil, mot de passe maître avec jauge, kit d'urgence PDF, synchronisation),
-  puis biométrie et remplissage automatique. « J'ai déjà un coffre » (cloud ou fichier `.vault`) et coffre d'exemple.
-- **Déverrouillage** : mot de passe maître, clé secrète, empreinte ou visage (clé dans la puce de sécurité, effacée
-  si la biométrie change), code de récupération du kit d'urgence, verrouillage automatique réglable.
-- **Coffre** : liste avec recherche sans accents, filtres (catégories, coffres, étiquettes, favoris, archive,
-  corbeille, clés d'accès, alertes), fiche complète (sécurité de connexion en « Parcours » coloré, codes 2FA animés,
-  pièces jointes, historique, versions, changer le mot de passe sur le site), éditeur de toutes les catégories,
-  champs personnalisés, déplacement entre coffres, confirmation avant d'abandonner une saisie.
-- **Générateur** : mot de passe, phrase de passe, règles des sites, nom d'utilisateur, alias e-mail (SimpleLogin,
-  addy.io, Fastmail, adresse « +site »).
-- **Sentinelle** : score, fuites (Have I Been Pwned, k-anonymat), faibles, réutilisés, 2FA et clés d'accès
-  possibles, http, anciens, échéances (avec notification), doublons, alertes ignorées.
-- **Synchronisation** : Google Drive, OneDrive, Dropbox (connexion dans le navigateur), WebDAV/Nextcloud ;
-  synchronisation au déverrouillage, après chaque modification et au retour dans l'app.
-- **Import / export** : mêmes formats que Windows (1Password, Bitwarden, KeePass, Proton Pass, navigateurs, CXF… ;
-  export asukey chiffré, KeePass, CXF, CSV).
-- **Remplissage automatique** (Réglages › Remplissage) : identifiants proposés sous le champ et au-dessus du clavier,
-  dans les apps et les navigateurs ; « Déverrouiller asukey » si le coffre est fermé ; « Rechercher dans asukey »
-  (l'app est ensuite associée au site choisi) ; alerte de site trompeur ; proposition d'enregistrer ou de mettre à
-  jour après une connexion, avec « Jamais pour ce site ».
-- **Clés d'accès et mots de passe via le gestionnaire d'identifiants** (Android 14+) : connexion avec une clé
-  d'accès du coffre, création de nouvelles clés dans le coffre, mots de passe pour les apps. Format identique à
-  Windows : une clé créée sur le téléphone sert sur le PC et inversement. Vérifications : navigateurs reconnus par
-  la liste officielle de Google (livrée dans l'app, rafraîchie chaque semaine) ; apps autorisées par le fichier
-  `/.well-known/assetlinks.json` du site.
-- **Navigation** : Coffre · Sentinelle · Réglages (générateur en feuille Material, pas en onglet) ; rail ≥ 600 dp.
-- **Apparence** : couleurs d'asukey (bleu #0570EB) ou du fond d'écran (Material You), clair/sombre/système, icône
-  thématique, geste « retour » prédictif, tablettes et pliables. Barre d'outils flottante dans la fiche, glisser pour copier, tirer pour synchroniser,
-  transitions et indicateurs Material 3 Expressive.
-- **Sécurité** : captures d'écran bloquées par défaut, presse-papiers marqué sensible et vidé après le délai des
-  réglages, aucune sauvegarde Android du coffre.
+1. Créer un coffre, ou ouvrir celui de ton PC (fichier `.vault` ou coffre déjà synchronisé).
+2. Choisir un mot de passe maître, puis enregistrer le kit d’urgence (PDF). Sans ce mot de passe ni ce kit, personne ne peut rouvrir le coffre.
+3. Déverrouiller ensuite avec l’empreinte ou le visage, si tu l’actives.
+4. Chercher un identifiant, copier un mot de passe, lire un code 2FA (un nombre qui change toutes les 30 secondes).
+5. Laisser asukey proposer le remplissage dans les apps et les navigateurs, après l’avoir activé dans les réglages Android.
+6. Synchroniser par Google Drive, OneDrive, Dropbox ou un serveur WebDAV. Le fichier part déjà chiffré.
+
+La Sentinelle signale les mots de passe faibles, réutilisés ou déjà vus dans une fuite. La vérification des fuites est facultative.
 
 ## Pas encore dans cette version
 
-Gestion des coffres partagés (lecture seule sur Android), Envoi sécurisé, mode voyage, accès d'urgence,
-déverrouillage par clé FIDO2, agent SSH, widgets. Le scan 2FA se fait via Photo Picker / collage otpauth://
-(scan caméra live Google Code Scanner prévu ensuite).
+Coffres partagés en modification (lecture seule seulement), envoi sécurisé, mode voyage, accès d’urgence, déverrouillage par clé de sécurité USB, agent SSH, widgets. Pour un code 2FA, tu peux choisir une photo du QR code, ou coller le lien `otpauth://`. Le scan caméra en direct n’est pas encore là.
+
+## Pour compiler (développeurs)
+
+L’app est écrite en C# avec .NET pour Android et réutilise le cœur commun (`src/Asukey.Core` : chiffrement, coffre, synchronisation, Sentinelle, imports, clés d’accès, alias). Interface native Material 3 Expressive (Material Components 1.14), sans XAML ni MAUI. Pastilles et navigation : **Material Symbols Rounded**.
+
+- Solution à part : `android/asukey-android.sln` (projet Android + cœur). `asukey.sln` reste la solution Windows.
+- Visual Studio 2026 avec la charge « Développement .NET Multi-platform App UI ». En ligne de commande : `dotnet workload install android`, puis `dotnet build android/Asukey.Android -c Debug` (APK d’essai) ou `-c Release` (bundle `.aab` prévu pour le Play Store, le jour de la publication).
+- Sur GitHub Actions, chaque push `main` / PR publie l’artefact `android-debug-apk` (APK Debug). Ce n’est pas une version Play Store.
+- Cible : `net10.0-android` (API 36), Android 11 minimum (API 30).
+- Identifiant de l’app : `dev.sierrda.asukey`. Pour le Play Store, le jour venu : signer avec une clé d’upload (jamais commitée).
+- Le fichier `CloudApps.Local.cs` (clés Google Drive / OneDrive / Dropbox) est le même que sous Windows.
+
+## Contenu technique de l’app
+
+- **Démarrage** : bienvenue, 4 étapes (profil, mot de passe maître avec jauge, kit d’urgence PDF, synchronisation), puis biométrie et remplissage automatique. « J’ai déjà un coffre » et coffre d’exemple.
+- **Déverrouillage** : mot de passe maître, clé secrète, empreinte ou visage (clé dans la puce de sécurité, effacée si la biométrie change), code de récupération, verrouillage automatique réglable.
+- **Coffre** : recherche sans accents, filtres, fiche, éditeur, champs personnalisés, déplacement entre coffres.
+- **Générateur** : mot de passe, phrase de passe, règles des sites, nom d’utilisateur, alias e-mail.
+- **Synchronisation** au déverrouillage, après chaque modification et au retour dans l’app.
+- **Import / export** : mêmes formats que Windows (navigateurs, fichiers d’autres gestionnaires, format d’échange CXF ; export asukey chiffré, fichier `.kdbx`, CXF, CSV).
+- **Remplissage automatique** (Réglages › Remplissage), alerte de site trompeur, proposition d’enregistrer après une connexion.
+- **Clés d’accès** (Android 14+) via le gestionnaire d’identifiants. Une clé créée sur le téléphone sert sur le PC, et inversement.
+- **Navigation** : Coffre · Sentinelle · Réglages.
+- **Sécurité** : captures d’écran bloquées par défaut, presse-papiers marqué sensible, aucune sauvegarde Android du coffre.
 
 ## État des vérifications
 
-- Compilé sans erreur ni avertissement (Debug et Release, analyseurs actifs, `TreatWarningsAsErrors`), avec le
-  SDK .NET 10 et la charge Android 36.1.2. L'APK et le `.aab` sont produits.
-- Tests du cœur : 153/153 passés (dont les tests clés d'accès Android).
-- **0.4.3** : plantage au lancement d'un APK Debug sideloadé corrigé (`EmbedAssembliesIntoApk`) ; vérifié sur
-  émulateur API 34 (démarrage jusqu'à l'onboarding). À poursuivre : biométrie, remplissage, clés d'accès,
-  synchro avec le coffre Windows.
-- **0.4.4** : polish UX Material 3 (pastilles colorées, bandeau pastel Remplissage, hub Catégories, FAB
-  « Nouvel élément », Sentinelle score + robustesse + cartes d'alerte, menu profil Verrouiller / Réglages).
-  Compile à valider via artefact CI `android-debug-apk`.
+- Compilé sans erreur ni avertissement (Debug et Release), SDK .NET 10 et charge Android 36.1.2.
+- Tests du cœur : 153/153 passés.
+- **0.4.3** : plantage au lancement d’un APK Debug corrigé ; vérifié sur émulateur API 34.
+- **0.4.4** : polish UX Material 3. Compile à valider via l’artefact CI `android-debug-apk`.
