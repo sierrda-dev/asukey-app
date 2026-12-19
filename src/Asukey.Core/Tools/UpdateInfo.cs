@@ -11,13 +11,9 @@ namespace Asukey.Core.Tools;
 public sealed record UpdateInfo(string Version, string Date, IReadOnlyList<string> Notes, string AppInstaller, string Download, string MinimumVersion)
 {
     /// <summary>
-    /// Adresse du kit (asukey-&lt;version&gt;-kit.zip), seul fichier de la version GitHub depuis 0.1.6.1 : asukey le
-    /// télécharge, vérifie son empreinte (<see cref="Sha256"/>) et installe le paquet qu'il contient.
-    /// </summary>
-    public string? Kit { get; init; }
-    /// <summary>
-    /// Adresse de l'installateur (asukey-&lt;version&gt;-setup.exe). Les versions qui le connaissent le téléchargent
-    /// en premier ; le kit zip reste annoncé pour les versions qui ne lisent que le zip.
+    /// Adresse de l'installateur (asukey-&lt;version&gt;-setup.exe), seul fichier Windows de la version GitHub.
+    /// asukey le télécharge, vérifie son empreinte (<see cref="Sha256"/>) et installe le paquet qu'il contient.
+    /// Une ancienne annonce qui n'a que le zip n'est plus lue pour la mise à jour.
     /// </summary>
     public string? Setup { get; init; }
     /// <summary>Lien du dmg de la version Mac, s'il est publié (0.1.5).</summary>
@@ -60,7 +56,6 @@ public sealed record UpdateInfo(string Version, string Date, IReadOnlyList<strin
             Url("appinstaller", BaseUrl + "/Coffre.appinstaller"), Url("download", ReleasesUrl), o["minimum"]?.GetValue<string>() ?? "")
         {
             Mac = o["mac"] is not null ? Url("mac", "") is { Length: > 0 } m ? m : null : null,
-            Kit = o["kit"] is not null ? Url("kit", "") is { Length: > 0 } k ? k : null : null,
             Setup = o["setup"] is not null ? Url("setup", "") is { Length: > 0 } s ? s : null : null,
             Sha256 = sums,
         };

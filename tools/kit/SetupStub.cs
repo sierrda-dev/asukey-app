@@ -1,8 +1,8 @@
-// Petit programme Windows : au double-clic, extrait le kit d'asukey (ajouté à la fin de l'EXE)
+// Petit programme Windows : au double-clic, extrait les fichiers d'installation (ajoutés à la fin de l'EXE)
 // puis lance « Installer asukey.cmd ». Compilé par Make-SetupExe.ps1. Ce n'est pas asukey.exe.
-// Le kit est collé après le programme, avec la marque ASUKEYKT : asukey déjà installé peut
-// lire ce kit sans lancer l'EXE. La signature Authenticode, si elle est ajoutée ensuite,
-// se place après cette marque.
+// Le zip interne est collé après le programme, avec la marque ASUKEYKT : asukey déjà installé peut
+// le lire sans lancer l'EXE. Ce zip n'est pas proposé au téléchargement.
+// La signature Authenticode, si elle est ajoutée ensuite, se place après cette marque.
 using System;
 using System.Diagnostics;
 using System.IO;

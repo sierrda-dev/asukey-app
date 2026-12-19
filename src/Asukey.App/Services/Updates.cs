@@ -15,9 +15,10 @@ namespace Asukey.App.Services;
 /// « Mettre à jour maintenant » confie le fichier .appinstaller du site à Windows, qui télécharge le paquet, vérifie
 /// qu'il est signé par le même certificat, ferme Coffre, installe et le relance. Après cette première mise à jour,
 /// Windows vérifie aussi en arrière-plan. La version portable ouvre simplement la page de téléchargement.
-/// 0.1.6.1 : la version GitHub ne contient plus que le kit (un seul zip). Si version.json l'annonce (« kit » et son
-/// empreinte signée), asukey le télécharge, vérifie l'empreinte, en extrait le paquet et le confie à Windows
-/// (UpdatePackage) ; sinon il garde l'ancien chemin par le fichier .appinstaller.
+/// 0.1.6.1 : la version GitHub ne contenait que le kit zip. Depuis le retrait du kit, version.json annonce
+/// l'installateur (« setup » et son empreinte signée). asukey télécharge l'EXE, vérifie l'empreinte, en lit
+/// les fichiers sans lancer l'installateur, extrait le paquet et le confie à Windows (UpdatePackage).
+/// Une copie déjà installée qui ne savait lire que le zip ne peut plus se mettre à jour toute seule.
 /// 0.1.5 : version.json doit porter la signature de l'éditeur (version.sig, voir ReleaseKey) ; sinon rien n'est proposé.
 /// </summary>
 internal static partial class Updates
@@ -174,30 +175,21 @@ internal static partial class Updates
                 var pm = new PackageManager();
                 var ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
                 Windows.Foundation.IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> op;
-                if (UpdatePackage.PackageAvailable(info))
-                {
-                    // EXE d'abord ; le kit zip reste le secours si l'annonce n'a pas d'installateur.
-                    // Téléchargé et vérifié avant de verrouiller quoi que ce soit. L'EXE n'est pas lancé.
-                    var folder = Path.Combine(Path.GetTempPath(), "asukey-mise-a-jour");
-                    try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                    var downloaded = new Progress<double>(v => { progress.Value = v * 100; status.Text = T("Téléchargement : {0} %", (int)(v * 100)); });
-                    var zip = UpdatePackage.SetupAvailable(info)
-                        ? await UpdatePackage.DownloadSetupAsync(info, Http, folder, downloaded)
-                        : await UpdatePackage.DownloadAsync(info, Http, folder, downloaded);
-                    status.Text = T("Préparation…");
-                    var package = await Task.Run(() => UpdatePackage.Extract(zip, info.Version, UpdatePackage.Architecture, Path.Combine(folder, "paquet")));
-                    host.Lock(); // le coffre est verrouillé avant que Windows ferme l'application
-                    RegisterApplicationRestart("", 0); // Windows relance asukey après l'installation
-                    progress.Value = 0;
-                    op = pm.AddPackageAsync(new Uri(package.MainPackage), package.Dependencies.Select(d => new Uri(d)).ToList(), DeploymentOptions.ForceTargetApplicationShutdown);
-                }
-                else
-                {
-                    host.Lock();
-                    RegisterApplicationRestart("", 0);
-                    op = pm.AddPackageByAppInstallerFileAsync(new Uri(info.AppInstaller), AddPackageByAppInstallerOptions.ForceTargetAppShutdown, pm.GetDefaultPackageVolume());
-                }
+                if (!UpdatePackage.PackageAvailable(info))
+                    throw new UpdatePackageException(T("Cette annonce de version n'indique pas l'installateur. Télécharge-le sur le site d'asukey."));
+                // Seul l'installateur EXE est téléchargé. Le zip n'est plus un fichier public.
+                // Téléchargé et vérifié avant de verrouiller quoi que ce soit. L'EXE n'est pas lancé.
+                var folder = Path.Combine(Path.GetTempPath(), "asukey-mise-a-jour");
+                try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                var downloaded = new Progress<double>(v => { progress.Value = v * 100; status.Text = T("Téléchargement : {0} %", (int)(v * 100)); });
+                var zip = await UpdatePackage.DownloadSetupAsync(info, Http, folder, downloaded);
+                status.Text = T("Préparation…");
+                var package = await Task.Run(() => UpdatePackage.Extract(zip, info.Version, UpdatePackage.Architecture, Path.Combine(folder, "paquet")));
+                host.Lock(); // le coffre est verrouillé avant que Windows ferme l'application
+                RegisterApplicationRestart("", 0); // Windows relance asukey après l'installation
+                progress.Value = 0;
+                op = pm.AddPackageAsync(new Uri(package.MainPackage), package.Dependencies.Select(d => new Uri(d)).ToList(), DeploymentOptions.ForceTargetApplicationShutdown);
                 op.Progress = (_, p) => ui.TryEnqueue(() =>
                 {
                     progress.Value = p.percentage;

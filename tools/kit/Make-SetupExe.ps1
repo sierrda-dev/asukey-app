@@ -1,8 +1,9 @@
-# Enveloppe le kit d'installation dans un seul fichier .exe.
-# L'EXE n'installe pas asukey tout seul : au double-clic, il extrait le kit (dossiers conservés)
+# Enveloppe les fichiers d'installation dans un seul fichier .exe.
+# L'EXE n'installe pas asukey tout seul : au double-clic, il extrait ces fichiers (dossiers conservés)
 # puis lance « Installer asukey.cmd », qui approuve le certificat et installe le paquet MSIX signé.
-# Le kit zip est collé à la fin de l'EXE (marque ASUKEYKT), pour que la mise à jour automatique
-# puisse le lire sans lancer l'installateur. Signer l'EXE après cette étape.
+# Le zip interne est collé à la fin de l'EXE (marque ASUKEYKT), pour que la mise à jour automatique
+# puisse le lire sans lancer l'installateur. Ce zip n'est pas un téléchargement public.
+# Signer l'EXE après cette étape.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\kit\Make-SetupExe.ps1 `
 #       -KitDir release\asukey-0.4.2 -OutFile release\asukey-0.4.2-setup.exe -Version 0.4.2
@@ -10,7 +11,7 @@
 # Le compilateur C# fourni avec Windows (.NET Framework) fabrique l'EXE. IExpress n'est pas utilisé :
 # en ligne de commande il échoue souvent (code 1) hors session interactive.
 # Signature facultative : -CertThumbprint (même certificat que le paquet MSIX).
-# Aucun EXE n'est enregistré dans Git. release.ps1 joint ensuite l'EXE et, en secours, le kit zip.
+# Aucun EXE n'est enregistré dans Git. release.ps1 joint ensuite seulement l'EXE.
 
 param(
     [Parameter(Mandatory = $true)][string]$KitDir,

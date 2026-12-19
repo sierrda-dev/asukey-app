@@ -214,7 +214,7 @@ public partial class App : Application
                 Window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                 {
                     var hello = m.HelloWasEnabled ? "\n\n" + Strings.T("Windows Hello est à réactiver : Réglages › Sécurité › Windows Hello.") : "";
-                    if (Crash.Ask(Strings.T("Les réglages de ta version installée avec le kit ont été repris. Désinstaller cette ancienne version dans les Paramètres de Windows ?") + hello))
+                    if (Crash.Ask(Strings.T("Les réglages de ta version installée hors du Microsoft Store ont été repris. Désinstaller cette ancienne version dans les Paramètres de Windows ?") + hello))
                         _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:appsfeatures-app?" + m.SourcePackage));
                 });
             else if (Migrated is { HelloWasEnabled: true })

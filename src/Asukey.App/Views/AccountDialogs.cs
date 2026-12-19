@@ -142,7 +142,7 @@ internal static class AccountDialogs
         if (synced)
         {
             steps.Children.Add(Ui.Banner(link != null ? T("Ton coffre est synchronisé avec {0}.", CloudApps.Name(link.Provider)) : T("Ton coffre est synchronisé par l'application {0}.", desktop!), "info"));
-            Step(1, Updates.IsStore ? T("Sur l'autre ordinateur, installe asukey depuis le Microsoft Store.") : T("Sur l'autre ordinateur, installe asukey avec le kit du site d'asukey."));
+            Step(1, Updates.IsStore ? T("Sur l'autre ordinateur, installe asukey depuis le Microsoft Store.") : T("Sur l'autre ordinateur, installe asukey avec l'installateur du site d'asukey."));
             Step(2, link != null ? T("Au premier lancement, choisis « J'utilise déjà asukey sur un autre appareil », puis connecte {0} avec le même compte.", CloudApps.Name(link.Provider))
                                  : T("Installe et connecte {0} sur cet ordinateur, puis lance asukey et choisis « J'utilise déjà asukey sur un autre appareil ».", desktop!));
             Step(3, s.SecretKeyId != null ? T("Déverrouille avec ton mot de passe maître et la clé secrète de ton kit d'urgence.") : T("Déverrouille avec ton mot de passe maître."));
