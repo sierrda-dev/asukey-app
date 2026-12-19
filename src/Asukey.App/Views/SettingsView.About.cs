@@ -76,7 +76,7 @@ public sealed partial class SettingsView
         brand.Children.Add(new TextBlock { Text = "asukey", FontFamily = Theme.Display, FontSize = Theme.TitleLarge, FontWeight = FontWeights.Bold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center });
         AutomationProperties.SetName(brand, "asukey");
         var channel = Updates.IsStore ? T("Installé depuis le Microsoft Store")
-            : Updates.IsPackaged ? T("Installé avec le kit · mises à jour par le site d'asukey")
+            : Updates.IsPackaged ? T("Installé avec l'installateur · mises à jour par le site d'asukey")
             : T("Version sans installation");
         page.Children.Add(Ui.V(6,
             brand,

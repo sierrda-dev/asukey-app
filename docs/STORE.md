@@ -2,7 +2,7 @@
 
 **Tu cherches seulement à installer asukey ?** Ouvre le [Microsoft Store](https://apps.microsoft.com/detail/9PNJ014KZP63), ou lis le [guide de démarrage](GUIDE.md). Cette page sert à publier l’application.
 
-Guide de la première publication (0.1.7), puis des suivantes. La version du kit (GitHub) continue d'exister à côté :
+Guide de la première publication (0.1.7), puis des suivantes. La version téléchargée hors Store (installateur EXE) continue d'exister à côté :
 mêmes fonctions, signée avec ton certificat et mise à jour par le site. La version du Store est signée et mise à jour
 par Microsoft.
 
@@ -204,7 +204,7 @@ EN :
 ## 5. Après la certification
 
 - Page du Store : https://apps.microsoft.com/detail/9PNJ014KZP63 (ID Store `9PNJ014KZP63`, dans `packaging/microsoft-store.txt` : bouton en tête du site, du README du dépôt et des notes de version).
-- Les personnes qui passent du kit au Store retrouvent leurs réglages au premier lancement ; asukey leur propose ensuite d'ouvrir la page de l'ancienne version dans les Paramètres pour la désinstaller.
+- Les personnes qui passent de l’installateur au Store retrouvent leurs réglages au premier lancement ; asukey leur propose ensuite d'ouvrir la page de l'ancienne version dans les Paramètres pour la désinstaller.
 - À chaque nouvelle version : `tools\release.ps1 -Publish` (GitHub) puis `tools\store.ps1` et une nouvelle soumission (« Mettre à jour » dans l'Espace partenaires, seul le paquet et les nouveautés changent).
 
 ## Conformité aux règles du Store (revue 0.1.6.1, revue 0.1.7, revue 0.1.8)
@@ -220,7 +220,7 @@ EN :
 | Données personnelles | politique de confidentialité exacte et accessible | `packaging/confidentialite.html` mise à jour (synchronisation directe, dossier des réglages) |
 | Gestionnaire de passkeys de Windows (0.1.8) | API publique de Windows (webauthn.dll) | désactivé par défaut ; serveur COM déclaré dans le manifeste (`com:ExeServer`, argument `-PluginActivated`), aucune modification du registre par asukey ; retiré de Windows quand l'option est désactivée |
 | Numéro de version | le Store exige un 4ᵉ chiffre à 0 | 0.1.8, trois chiffres ; les correctifs à quatre chiffres restent sur GitHub |
-| Identité du paquet | fournie par l'Espace partenaires | au premier lancement de la version du Store, les réglages de la version du kit (`sierrda-dev.asukey`) sont repris (`PackageMigration`) ; Windows Hello est à réactiver |
+| Identité du paquet | fournie par l'Espace partenaires | au premier lancement de la version du Store, les réglages de la version hors Store (`sierrda-dev.asukey`) sont repris (`PackageMigration`) ; Windows Hello est à réactiver |
 
 ## 4. Ce que le Store change dans asukey
 

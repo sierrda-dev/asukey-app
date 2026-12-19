@@ -7,80 +7,36 @@ namespace Asukey.Core.Tools;
 public sealed class UpdatePackageException(string message) : Exception(message);
 
 /// <summary>
-/// Mise à jour par l'installateur EXE, ou par le kit zip en secours. asukey télécharge le fichier annoncé,
-/// vérifie son empreinte SHA-256 — elle figure dans version.json, signé par la clé de l'éditeur — puis en tire
-/// le paquet MSIX de son processeur. L'EXE n'est pas lancé : le kit est lu à la fin du fichier (marque ASUKEYKT).
-/// Le zip reste accepté pour une annonce sans EXE, et pour les versions déjà installées qui ne lisent que le zip.
+/// Mise à jour par l'installateur EXE. asukey télécharge le fichier annoncé, vérifie son empreinte SHA-256
+/// — elle figure dans version.json, signé par la clé de l'éditeur — puis en tire le paquet MSIX de son
+/// processeur. L'EXE n'est pas lancé : les fichiers d'installation sont lus à la fin du fichier (marque ASUKEYKT).
+/// Le zip n'est plus un téléchargement public : il reste seulement à l'intérieur de l'EXE.
 /// Windows vérifie ensuite que le paquet est signé par le même certificat.
 /// </summary>
 public static class UpdatePackage
 {
-    /// <summary>Taille maximale acceptée pour le kit ou l'installateur (protection contre un téléchargement sans fin).</summary>
+    /// <summary>Taille maximale acceptée pour l'installateur (protection contre un téléchargement sans fin).</summary>
     public const long MaxKitBytes = 600L * 1024 * 1024;
 
     private static readonly byte[] SetupMagic = "ASUKEYKT"u8.ToArray();
 
     public sealed record Extracted(string MainPackage, IReadOnlyList<string> Dependencies);
 
-    /// <summary>Nom du kit tel qu'il est publié (et listé dans les empreintes de version.json).</summary>
-    public static string KitName(UpdateInfo info) =>
-        info.Kit is { } url && Uri.TryCreate(url, UriKind.Absolute, out var u) ? Uri.UnescapeDataString(Path.GetFileName(u.AbsolutePath)) : $"asukey-{info.Version}-kit.zip";
-
     /// <summary>Nom de l'installateur EXE tel qu'il est publié.</summary>
     public static string SetupName(UpdateInfo info) =>
         info.Setup is { } url && Uri.TryCreate(url, UriKind.Absolute, out var u) ? Uri.UnescapeDataString(Path.GetFileName(u.AbsolutePath)) : $"asukey-{info.Version}-setup.exe";
 
-    /// <summary>Vrai si cette annonce permet la mise à jour par le kit zip (adresse et empreinte signées).</summary>
-    public static bool Available(UpdateInfo info) => info.Signed && info.Kit != null && info.Sha256.ContainsKey(KitName(info));
-
     /// <summary>Vrai si cette annonce permet la mise à jour par l'installateur EXE.</summary>
     public static bool SetupAvailable(UpdateInfo info) => info.Signed && info.Setup != null && info.Sha256.ContainsKey(SetupName(info));
 
-    /// <summary>Vrai si l'EXE ou, à défaut, le kit zip peut être téléchargé.</summary>
-    public static bool PackageAvailable(UpdateInfo info) => SetupAvailable(info) || Available(info);
+    /// <summary>Vrai si l'installateur EXE peut être téléchargé. Une annonce qui n'a que le zip est refusée.</summary>
+    public static bool PackageAvailable(UpdateInfo info) => SetupAvailable(info);
 
     /// <summary>Processeur de cet ordinateur, tel qu'il apparaît dans le nom des paquets (x64 ou arm64).</summary>
     public static string Architecture => RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64";
 
-    /// <summary>Télécharge le kit dans <paramref name="folder"/> et vérifie son empreinte ; renvoie le chemin du zip.</summary>
-    public static async Task<string> DownloadAsync(UpdateInfo info, HttpClient http, string folder, IProgress<double>? progress = null, CancellationToken ct = default)
-    {
-        if (!Available(info)) throw new UpdatePackageException("Cette annonce de version ne permet pas la mise à jour par le kit.");
-        var name = KitName(info);
-        var expected = info.Sha256[name];
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, "kit.zip");
-        using var resp = await http.GetAsync(new Uri(info.Kit!), HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        resp.EnsureSuccessStatusCode();
-        var total = resp.Content.Headers.ContentLength;
-        if (total > MaxKitBytes) throw new UpdatePackageException("Le kit annoncé est anormalement gros.");
-        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        await using (var input = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
-        await using (var output = File.Create(path))
-        {
-            var buf = new byte[81920];
-            long done = 0;
-            int n;
-            while ((n = await input.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
-            {
-                done += n;
-                if (done > MaxKitBytes) throw new UpdatePackageException("Le kit téléchargé est anormalement gros.");
-                sha.AppendData(buf, 0, n);
-                await output.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
-                if (total is > 0) progress?.Report(Math.Min(1.0, (double)done / total.Value));
-            }
-        }
-        var actual = Convert.ToHexStringLower(sha.GetHashAndReset());
-        if (!CryptographicOperations.FixedTimeEquals(System.Text.Encoding.ASCII.GetBytes(actual), System.Text.Encoding.ASCII.GetBytes(expected)))
-        {
-            File.Delete(path);
-            throw new UpdatePackageException("Le kit téléchargé ne correspond pas à l'empreinte signée par l'éditeur : il a été supprimé, rien n'est installé.");
-        }
-        return path;
-    }
-
     /// <summary>
-    /// Télécharge l'installateur EXE, vérifie son empreinte, puis en extrait le kit zip sans lancer l'EXE.
+    /// Télécharge l'installateur EXE, vérifie son empreinte, puis en extrait le zip interne sans lancer l'EXE.
     /// Renvoie le chemin du zip, prêt pour <see cref="Extract"/>.
     /// </summary>
     public static async Task<string> DownloadSetupAsync(UpdateInfo info, HttpClient http, string folder, IProgress<double>? progress = null, CancellationToken ct = default)
@@ -121,7 +77,7 @@ public static class UpdatePackage
         return zipPath;
     }
 
-    /// <summary>Lit le kit collé à la fin de l'installateur (marque ASUKEYKT). La signature Windows peut suivre la marque.</summary>
+    /// <summary>Lit le zip collé à la fin de l'installateur (marque ASUKEYKT). La signature Windows peut suivre la marque.</summary>
     public static void ExtractKitFromSetup(string setupExe, string zipPath)
     {
         using var file = File.OpenRead(setupExe);
@@ -153,17 +109,17 @@ public static class UpdatePackage
             while (left > 0)
             {
                 int n = file.Read(buf, 0, (int)Math.Min(buf.Length, left));
-                if (n <= 0) throw new UpdatePackageException("Le kit dans l'installateur est incomplet.");
+                if (n <= 0) throw new UpdatePackageException("Les fichiers dans l'installateur sont incomplets.");
                 output.Write(buf, 0, n);
                 left -= n;
             }
             return;
         }
-        throw new UpdatePackageException("L'installateur ne contient pas le kit d'asukey.");
+        throw new UpdatePackageException("L'installateur ne contient pas les fichiers d'asukey.");
     }
 
     /// <summary>
-    /// Extrait du kit le paquet de ce processeur (fichiers/Coffre_&lt;version&gt;_&lt;arch&gt;.msix) et ses dépendances
+    /// Extrait du zip interne le paquet de ce processeur (fichiers/Coffre_&lt;version&gt;_&lt;arch&gt;.msix) et ses dépendances
     /// (fichiers/dependances/&lt;arch&gt;/). Seuls ces fichiers sont extraits, sous un nom sûr.
     /// </summary>
     public static Extracted Extract(string kitZip, string version, string architecture, string folder)
@@ -172,11 +128,11 @@ public static class UpdatePackage
         using var zip = ZipFile.OpenRead(kitZip);
         // Compress-Archive de Windows PowerShell écrit des « \ » dans les noms : les deux séparateurs sont acceptés.
         static string Norm(ZipArchiveEntry e) => e.FullName.Replace('\\', '/').TrimStart('/');
-        // « asukey_… » à partir des kits qui le portent ; « Coffre_… » pour les kits publiés jusqu'ici.
+        // « asukey_… » à partir des paquets qui le portent ; « Coffre_… » pour les paquets publiés jusqu'ici.
         ZipArchiveEntry? Find(string arch) => zip.Entries.FirstOrDefault(e =>
             string.Equals(Norm(e), $"fichiers/asukey_{version}_{arch}.msix", StringComparison.OrdinalIgnoreCase)
             || string.Equals(Norm(e), $"fichiers/Coffre_{version}_{arch}.msix", StringComparison.OrdinalIgnoreCase));
-        var main = Find(architecture) ?? Find("x64") ?? throw new UpdatePackageException($"Le kit ne contient pas le paquet de la version {version}.");
+        var main = Find(architecture) ?? Find("x64") ?? throw new UpdatePackageException($"L'installateur ne contient pas le paquet de la version {version}.");
         var mainPath = Path.Combine(folder, $"asukey_{version}.msix");
         Copy(main, mainPath);
         var arch = Norm(main).EndsWith("_arm64.msix", StringComparison.OrdinalIgnoreCase) ? "arm64" : "x64";
@@ -198,7 +154,7 @@ public static class UpdatePackage
 
     private static void Copy(ZipArchiveEntry e, string dest)
     {
-        if (e.Length > MaxKitBytes) throw new UpdatePackageException("Paquet anormalement gros dans le kit.");
+        if (e.Length > MaxKitBytes) throw new UpdatePackageException("Paquet anormalement gros dans l'installateur.");
         using var input = e.Open();
         using var output = File.Create(dest);
         input.CopyTo(output);

@@ -7,8 +7,6 @@ chiffré. Tu n'as pas de compte en ligne à créer.
 INSTALLER (ou mettre à jour)
   1. Double-clic sur asukey-...-setup.exe. L'installateur ouvre
      tout seul « Installer asukey ».
-     Secours : si tu as le zip, clic droit > Extraire tout, puis
-     double-clic sur « Installer asukey ».
   2. Windows demande d'approuver l'éditeur d'asukey : répondre Oui
      (une seule fois par ordinateur).
   3. asukey s'ouvre, puis reste dans le menu Démarrer.
@@ -20,8 +18,14 @@ INSTALLER (ou mettre à jour)
   cliquer « Informations complémentaires » puis « Exécuter quand même ».
   Cette version n'est pas encore signée par une autorité reconnue.
 
-  Une mise à jour se fait de la même façon, avec le nouveau kit :
-  le coffre (dans Documents) et les réglages sont conservés.
+  Une mise à jour se fait de la même façon, avec le nouvel
+  installateur : le coffre (dans Documents) et les réglages sont
+  conservés.
+
+  Si asukey 0.4.2 est déjà installé hors du Microsoft Store, cette
+  copie ne pourra plus se mettre à jour toute seule. Télécharge
+  le nouvel asukey-...-setup.exe, double-clique dessus, et réponds
+  Oui si Windows le demande. Ton coffre n'est pas effacé.
 
   Si une version plus ancienne est déjà installée, « Installer asukey »
   installe la nouvelle, reprend tes réglages, puis retire l'ancienne.
