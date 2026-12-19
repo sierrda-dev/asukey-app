@@ -38,6 +38,7 @@ struct ItemEditorView: View {
         it.custom = custom
         // Conserve les clés d'accès déjà enregistrées (non éditables ici).
         if original.json["passkeys"] != nil { it.json["passkeys"] = original.json["passkeys"] }
+        if original.json["attachments"] != nil { it.json["attachments"] = original.json["attachments"] }
         return it
     }
 

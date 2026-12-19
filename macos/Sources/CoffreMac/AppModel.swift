@@ -162,6 +162,7 @@ final class AppModel: ObservableObject {
         vault = v
         lastActivity = Date()
         lockPhoto = lockShowPhoto ? (v.profilePhoto ?? "") : ""
+        if let url = vaultURL { AutoFillVaultPath.remember(url) }
         refresh()
         phase = .unlocked
         backupIfDue()
@@ -215,7 +216,80 @@ final class AppModel: ObservableObject {
         lock()
         vaultPath = ""
         lockPhoto = ""
+        AutoFillVaultPath.forget()
         phase = .welcome
+    }
+
+    // MARK: Pièces jointes
+
+    func addAttachment(to item: Item) {
+        let panel = NSOpenPanel()
+        panel.title = "Ajouter une pièce jointe"
+        panel.message = "Fichier de 50 Mo au plus, chiffré comme le reste du coffre."
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url) else {
+            error = "Impossible de lire ce fichier."
+            return
+        }
+        guard data.count <= Vault.maxAttachmentBytes else {
+            error = "Fichier trop volumineux (50 Mo maximum)."
+            return
+        }
+        let mime = mimeType(for: url)
+        _ = run("Pièce jointe ajoutée") { try $0.addAttachment(itemId: item.id, name: url.lastPathComponent, content: data, mime: mime) }
+    }
+
+    func exportAttachment(_ item: Item, _ att: AttachmentRef) {
+        guard let data = try? vault?.readAttachment(itemId: item.id, attachmentId: att.id) else {
+            error = "Pièce jointe introuvable ou illisible."
+            return
+        }
+        let panel = NSSavePanel()
+        panel.title = "Enregistrer la pièce jointe"
+        panel.nameFieldStringValue = att.name
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+            show("Pièce jointe enregistrée")
+        } catch { report(error) }
+    }
+
+    func openAttachment(_ item: Item, _ att: AttachmentRef) {
+        guard let data = try? vault?.readAttachment(itemId: item.id, attachmentId: att.id) else {
+            error = "Pièce jointe introuvable ou illisible."
+            return
+        }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(att.name)
+        do {
+            try data.write(to: tmp, options: .atomic)
+            NSWorkspace.shared.open(tmp)
+        } catch { report(error) }
+    }
+
+    func removeAttachment(_ item: Item, _ att: AttachmentRef) {
+        let alert = NSAlert()
+        alert.messageText = "Retirer « \(att.name) » ?"
+        alert.informativeText = "La pièce jointe sera effacée de tous tes appareils."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Retirer")
+        alert.addButton(withTitle: "Annuler")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        _ = run("Pièce jointe retirée") { try $0.removeAttachment(itemId: item.id, attachmentId: att.id) }
+    }
+
+    private func mimeType(for url: URL) -> String {
+        switch url.pathExtension.lowercased() {
+        case "pdf": return "application/pdf"
+        case "png": return "image/png"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "gif": return "image/gif"
+        case "webp": return "image/webp"
+        case "txt", "md": return "text/plain"
+        case "zip": return "application/zip"
+        default: return "application/octet-stream"
+        }
     }
 
     private func tick() {

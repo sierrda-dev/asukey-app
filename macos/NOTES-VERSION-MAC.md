@@ -9,6 +9,14 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 18 décembre 2026) : sans compte Apple (P3 readiness)
+
+- **Pièces jointes** utilisables sur Mac (ouvrir, enregistrer, ajouter, retirer ; même AES-GCM que Windows).
+- **Credential Provider** : sources + compilation CI (`CoffreAutoFill`) ; appex installable seulement avec compte Developer (docs/MAC-AUTOFILL.md).
+- **Passkeys** : assertion ES256 dans CoffreKit (`PasskeyCrypto`) pour le provider (macOS 14+ une fois l'appex signé).
+- **Bundle id** `dev.sierrda.asukey` + migration trousseau depuis `com.sierrda.coffre` (sans secrets Apple).
+- **Compte** : identité et carte par défaut (sync profil Windows) + copie rapide.
+
 ## Prévu (travail du 18 décembre 2026) : polish UX wave 3 (P2)
 
 - Toast et fiche vide : animations discrètes (ressort amorti, fondu / léger décalage).

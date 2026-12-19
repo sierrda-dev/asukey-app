@@ -269,9 +269,35 @@ struct AccountTab: View {
                     Text("Place le fichier dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour le retrouver sur Windows : les modifications des deux côtés sont fusionnées automatiquement.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+                Section("Remplissage par défaut") {
+                    Text("Choisis l'identité et la carte proposées en premier pour les formulaires (comme sous Windows). Sur Mac, elles s'utilisent aussi pour copier rapidement les champs ; le remplissage navigateur système des cartes et adresses arrivera avec l'extension Credential Provider signée.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Picker("Identité", selection: defaultIdentityBinding) {
+                        Text("Aucune").tag("")
+                        ForEach(identities) { it in
+                            Text(it.title.isEmpty ? it.subtitle : it.title).tag(it.id)
+                        }
+                    }
+                    Picker("Carte bancaire", selection: defaultCardBinding) {
+                        Text("Aucune").tag("")
+                        ForEach(cards) { it in
+                            Text(it.title.isEmpty ? it.subtitle : it.title).tag(it.id)
+                        }
+                    }
+                    if let id = model.vault?.defaultFill(category: .identity) {
+                        Button("Copier l'identité par défaut") { copyIdentity(id) }
+                    }
+                    if let card = model.vault?.defaultFill(category: .card) {
+                        Button("Copier la carte par défaut") { copyCard(card) }
+                    }
+                }
                 Section("Écran de verrouillage") {
                     Toggle("Afficher ma photo de profil", isOn: $lockShowPhoto)
                         .onChange(of: lockShowPhoto) { on in model.lockPhoto = on ? (photo ?? model.vault?.profilePhoto ?? "") : "" }
+                }
+                Section("Remplissage système (Safari / apps)") {
+                    Text("Le code du Credential Provider est prêt dans ce dépôt. Pour l'activer sur ton Mac, il faut un compte Apple Developer payant, un App Group et un projet Xcode qui emballe l'appex — détails dans docs/MAC-AUTOFILL.md.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .formStyle(.grouped)
@@ -280,6 +306,43 @@ struct AccountTab: View {
         } else {
             LockedPlaceholder()
         }
+    }
+
+    private var identities: [Item] {
+        (model.vault?.items ?? []).filter { $0.isActive && $0.category == .identity }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    private var cards: [Item] {
+        (model.vault?.items ?? []).filter { $0.isActive && $0.category == .card }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    private var defaultIdentityBinding: Binding<String> {
+        Binding(
+            get: { model.vault?.defaultIdentityId ?? "" },
+            set: { id in _ = model.run(nil) { try $0.setDefaultFill(category: .identity, itemId: id.isEmpty ? nil : id) } }
+        )
+    }
+
+    private var defaultCardBinding: Binding<String> {
+        Binding(
+            get: { model.vault?.defaultCardId ?? "" },
+            set: { id in _ = model.run(nil) { try $0.setDefaultFill(category: .card, itemId: id.isEmpty ? nil : id) } }
+        )
+    }
+
+    private func copyIdentity(_ it: Item) {
+        let parts = [
+            "\(it.field("firstName")) \(it.field("lastName"))".trimmingCharacters(in: .whitespaces),
+            it.field("email"), it.field("phone"), it.field("address"),
+        ].filter { !$0.isEmpty }
+        model.copy(parts.joined(separator: "\n"), secret: false, what: "Identité copiée")
+    }
+
+    private func copyCard(_ it: Item) {
+        let parts = [it.field("holder"), it.field("number"), it.field("expiry"), it.field("cvc")].filter { !$0.isEmpty }
+        model.copy(parts.joined(separator: "\t"), secret: true, what: "Carte copiée")
     }
 
     private var displayName: String {

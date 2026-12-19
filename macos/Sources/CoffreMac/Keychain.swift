@@ -8,32 +8,61 @@ import Security
 /// Touch ID : la clé des données est rangée dans le trousseau de session, réservée à cet appareil, et Coffre
 /// exige une vérification Touch ID (ou le mot de passe de la session) avant de la relire. Une fois Coffre signé
 /// avec un compte Apple Developer, elle pourra être protégée directement par la biométrie du trousseau.
+///
+/// Service trousseau : `dev.sierrda.asukey` (aligné sur l'identifiant d'app). Les entrées de l'ancien service
+/// `com.sierrda.coffre` sont relues une fois puis réécrites sous le nouveau nom (sans compte Apple).
 enum Keychain {
-    private static let service = "com.sierrda.coffre"
+    static let service = "dev.sierrda.asukey"
+    /// Ancien service (avant le renommage du bundle) : migration silencieuse à la lecture.
+    private static let legacyService = "com.sierrda.coffre"
 
     private static func account(_ kind: String, _ key: String) -> String { "\(kind):\(key)" }
 
     static func set(_ data: Data, kind: String, key: String) {
-        let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account(kind, key)]
-        SecItemDelete(base as CFDictionary)
-        var add = base
-        add[kSecValueData as String] = data
-        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-        add[kSecAttrLabel as String] = "asukey"
+        let acc = account(kind, key)
+        for svc in [service, legacyService] {
+            let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: svc, kSecAttrAccount as String: acc]
+            SecItemDelete(base as CFDictionary)
+        }
+        var add: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: acc,
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecAttrLabel as String: "asukey",
+        ]
         SecItemAdd(add as CFDictionary, nil)
     }
 
     static func get(kind: String, key: String) -> Data? {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account(kind, key),
-                                kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        let acc = account(kind, key)
+        if let d = copy(service: service, account: acc) { return d }
+        guard let legacy = copy(service: legacyService, account: acc) else { return nil }
+        // Migration : réécrit sous le nouveau service et retire l'ancienne entrée.
+        set(legacy, kind: kind, key: key)
+        return legacy
+    }
+
+    private static func copy(service: String, account: String) -> Data? {
+        let q: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
         var out: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess else { return nil }
         return out as? Data
     }
 
     static func remove(kind: String, key: String) {
-        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account(kind, key)]
-        SecItemDelete(q as CFDictionary)
+        let acc = account(kind, key)
+        for svc in [service, legacyService] {
+            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: svc, kSecAttrAccount as String: acc]
+            SecItemDelete(q as CFDictionary)
+        }
     }
 
     // MARK: Touch ID

@@ -116,14 +116,16 @@ Checklist sortie :
 
 | Workflow | Rôle |
 |---|---|
-| `ci.yml` → job `mac-core` | `swift test` + `swift build -c release` (chaque PR) |
+| `ci.yml` → job `mac-core` | `swift test` + `swift build -c release` + `CoffreAutoFill` (chaque PR) |
 | `mac-dmg.yml` | Manuel : artefact `asukey-mac-dmg` ; notarise si secrets présents |
 
 La CI ne publie **pas** sur GitHub Releases : la signature de `version.json` reste sur le PC
 éditeur (`tools/signing-key.ps1`), comme pour Windows.
 
+Credential Provider (code + CI, sans appex signé) : **[MAC-AUTOFILL.md](MAC-AUTOFILL.md)**.
+
 ## 7. Hors scope de cette étape
 
-- Remplissage Safari / Credential Provider, barre de menu, bac à sable Mac App Store :
-  après la première publication notariée.
-- Améliorations UX Mac : PR séparée après ce P0.
+- Appex Credential Provider **installable** (équipe payante + App Group), notarisation live,
+  bac à sable Mac App Store.
+- Extension de navigateur Mac.

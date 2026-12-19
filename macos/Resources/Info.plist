@@ -4,7 +4,8 @@
 <dict>
 	<key>CFBundleName</key><string>asukey</string>
 	<key>CFBundleDisplayName</key><string>asukey</string>
-	<key>CFBundleIdentifier</key><string>com.sierrda.coffre</string>
+	<!-- Aligné sur iOS (dev.sierrda.asukey). L'ancien com.sierrda.coffre reste reconnu pour les fichiers .vault. -->
+	<key>CFBundleIdentifier</key><string>dev.sierrda.asukey</string>
 	<key>CFBundleExecutable</key><string>asukey</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
 	<key>CFBundleShortVersionString</key><string>0.1.5.2</string>
@@ -23,16 +24,35 @@
 			<key>CFBundleTypeName</key><string>Coffre chiffré asukey</string>
 			<key>CFBundleTypeRole</key><string>Editor</string>
 			<key>LSHandlerRank</key><string>Owner</string>
-			<key>LSItemContentTypes</key><array><string>com.sierrda.coffre.vault</string></array>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>dev.sierrda.asukey.vault</string>
+				<string>com.sierrda.coffre.vault</string>
+			</array>
 		</dict>
 	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>
-			<key>UTTypeIdentifier</key><string>com.sierrda.coffre.vault</string>
+			<key>UTTypeIdentifier</key><string>dev.sierrda.asukey.vault</string>
 			<key>UTTypeDescription</key><string>Coffre chiffré asukey</string>
 			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
-			<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>vault</string></array></dict>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>vault</string></array>
+			</dict>
+		</dict>
+		<!-- Ancien identifiant : ouverture des associations déjà enregistrées sur le Mac. -->
+		<dict>
+			<key>UTTypeIdentifier</key><string>com.sierrda.coffre.vault</string>
+			<key>UTTypeDescription</key><string>Coffre chiffré asukey (ancien)</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>vault</string></array>
+			</dict>
 		</dict>
 	</array>
 </dict>

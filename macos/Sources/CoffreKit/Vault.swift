@@ -199,6 +199,7 @@ public final class Vault {
 
     /// Met à jour le profil (prénom, nom, photo) : synchronisé avec les autres appareils comme sous Windows.
     /// `photo` : `nil` = inchangée ; `""` = retirée ; sinon adresse `data:image/…;base64,…`.
+    /// Conserve `defaultIdentity` / `defaultCard` (remplissage).
     public func updateProfile(firstName: String, lastName: String, photo: String? = nil) throws {
         let now = Double(Bytes.nowMs())
         var p = data["profile"]?.object ?? [:]
@@ -220,6 +221,40 @@ public final class Vault {
         audit("profile_update", detail: full.isEmpty ? nil : full)
         try save()
     }
+
+    /// Identité ou carte par défaut pour le remplissage (même clés de profil que Windows).
+    public func setDefaultFill(category: Category, itemId: String?) throws {
+        guard category == .identity || category == .card else {
+            throw VaultError("NOT_FOUND", "Seules une identité ou une carte peuvent être choisies par défaut")
+        }
+        if let itemId {
+            guard let it = item(itemId), it.category == category, it.isActive else {
+                throw VaultError("NOT_FOUND", "Élément introuvable")
+            }
+        }
+        let now = Double(Bytes.nowMs())
+        var p = data["profile"]?.object ?? ["created": .number(now)]
+        let key = category == .card ? "defaultCard" : "defaultIdentity"
+        if let itemId { p[key] = .string(itemId) } else { p.removeValue(forKey: key) }
+        p["updated"] = .number(now)
+        data["profile"] = .object(p)
+        try save()
+    }
+
+    /// Identité ou carte par défaut, si elle existe encore (sinon la favorite, sinon la plus récente).
+    public func defaultFill(category: Category) -> Item? {
+        let key = category == .card ? "defaultCard" : "defaultIdentity"
+        let preferred = data["profile"]?[key]?.string
+        let list = items.filter { $0.isActive && $0.category == category }
+        if let preferred, let hit = list.first(where: { $0.id == preferred }) { return hit }
+        return list.sorted { a, b in
+            if a.fav != b.fav { return a.fav && !b.fav }
+            return a.updated > b.updated
+        }.first
+    }
+
+    public var defaultIdentityId: String? { data["profile"]?["defaultIdentity"]?.string }
+    public var defaultCardId: String? { data["profile"]?["defaultCard"]?.string }
 
 
     /// Crée ou met à jour un élément (mêmes règles que Upsert côté Windows : titre par défaut, champs vides retirés,
@@ -257,7 +292,10 @@ public final class Vault {
         }
         item.updated = now
         item.json["by"] = .string(byName)
-        if let old, old.vaultId != item.vaultId { try removeFromStore(old) }
+        if let old, old.vaultId != item.vaultId {
+            moveAttachmentFiles(from: old.vaultId, to: item.vaultId, attachments: item.attachments.isEmpty ? old.attachments : item.attachments)
+            try removeFromStore(old)
+        }
         try putInStore(item)
         log(old == nil ? "create" : "update", item)
         try save()
@@ -361,6 +399,7 @@ public final class Vault {
     public func purge(_ id: String) throws {
         guard let it = item(id) else { return }
         if !canEdit(it.vaultId) { throw ShareError("READ_ONLY") }
+        for a in it.attachments { deleteAttachmentFile(vaultId: it.vaultId, attachmentId: a.id) }
         try removeFromStore(it)
         log("purge", it)
         try save()
@@ -395,7 +434,14 @@ public final class Vault {
         let list = data["items"]?.array ?? []
         let old = list.filter { ($0["deletedAt"]?.int64 ?? Int64.max) < limit }
         guard !old.isEmpty else { return }
-        for o in old { if let id = o["id"]?.string { tomb(id) } }
+        for o in old {
+            guard let id = o["id"]?.string else { continue }
+            let vaultId = o["vaultId"]?.string ?? ""
+            for a in o["attachments"]?.array ?? [] {
+                if let aid = a["id"]?.string { deleteAttachmentFile(vaultId: vaultId, attachmentId: aid) }
+            }
+            tomb(id)
+        }
         data["items"] = .array(list.filter { ($0["deletedAt"]?.int64 ?? Int64.max) >= limit })
     }
 
