@@ -765,6 +765,10 @@ sealed class ItemsPage
         if (scope == "all" && category == null && query.Length == 0 && selection == null && App.Report() is { Total: > 0 } glance)
             entries.Add(new Entry(null, null, 0, Glance: $"{glance.Score}|{glance.Alerts}|{App.Settings.Cloud?.LastSync:O}|{App.Settings.Cloud?.LastError}|{App.Cloud.Busy}"));
 
+        // « Pour bien commencer » : les choix du démarrage, jusqu'à ce que la carte soit masquée.
+        if (scope == "all" && category == null && query.Length == 0 && selection == null && StartGuide.Signature(a) is { } start)
+            entries.Add(new Entry(null, null, 0, Start: start));
+
         // Hub « Catégories » (coffre local) quand on parcourt tout sans filtre.
         if (scope == "all" && category == null && query.Length == 0 && cats.Count > 0)
         {
@@ -941,7 +945,7 @@ sealed class ItemsPage
         string? Header, VaultItem? Item, int Edges,
         int Icon = 0, int Tint = 0,
         string? browseCat = null, string? browseLabel = null, int browseCount = 0,
-        string? Glance = null);
+        string? Glance = null, string? Start = null);
 
     sealed class Holder(FrameLayout v) : RecyclerView.ViewHolder(v)
     {
@@ -967,6 +971,7 @@ sealed class ItemsPage
             if (e.Header != null) return 0;
             if (e.browseCat != null) return 2;
             if (e.Glance != null) return 3;
+            if (e.Start != null) return 4;
             return 1;
         }
 
@@ -994,6 +999,11 @@ sealed class ItemsPage
                 box.AddView(page.GlanceRow());
                 return;
             }
+            if (e.Start != null)
+            {
+                box.AddView(StartGuide.Card(page.a, page.Refresh));
+                return;
+            }
             if (e.browseCat != null)
             {
                 box.AddView(page.CategoryRow(e.browseCat, e.browseLabel!, e.browseCount, e.Icon, e.Tint, e.Edges));
@@ -1009,12 +1019,13 @@ sealed class ItemsPage
         public override int NewListSize => after.Count;
         public override bool AreItemsTheSame(int o, int n) => before[o].Header != null ? before[o].Header == after[n].Header
             : before[o].Glance != null ? after[n].Glance != null
+            : before[o].Start != null ? after[n].Start != null
             : before[o].browseCat != null ? before[o].browseCat == after[n].browseCat
             : after[n].Item != null && after[n].Item!.Id == before[o].Item?.Id;
         public override bool AreContentsTheSame(int o, int n)
         {
             var (a, b) = (before[o], after[n]);
-            return a.Header == b.Header && a.Glance == b.Glance && a.Edges == b.Edges && a.browseCat == b.browseCat && a.browseCount == b.browseCount && a.Item?.Updated == b.Item?.Updated && a.Item?.Fav == b.Item?.Fav
+            return a.Header == b.Header && a.Glance == b.Glance && a.Start == b.Start && a.Edges == b.Edges && a.browseCat == b.browseCat && a.browseCount == b.browseCount && a.Item?.Updated == b.Item?.Updated && a.Item?.Fav == b.Item?.Fav
                 && a.Item?.Title == b.Item?.Title
                 && (a.Item == null || Search.Subtitle(a.Item) == Search.Subtitle(b.Item!));
         }
