@@ -197,6 +197,16 @@ public sealed class MainActivity : BaseActivity
     }
 
     /// <summary>Liste filtrée (depuis la Sentinelle).</summary>
+    /// <summary>Index des réglages pour la recherche du coffre.</summary>
+    public List<(string Key, string SectionTitle, string Title, string? Sub, int Icon, int Tint)> SettingsIndex() => settings.BuildIndex();
+
+    /// <summary>Ouvre un réglage trouvé depuis la recherche du coffre.</summary>
+    public void OpenSetting(string key, string? title)
+    {
+        ShowPage(2);
+        settings.OpenFound(key, title);
+    }
+
     public void ShowList(string scope, string label)
     {
         items.SetScope(scope, label);

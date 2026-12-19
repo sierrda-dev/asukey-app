@@ -121,6 +121,12 @@ sealed class ItemsPage
                 RememberQuery(query);
                 searchBar.Text = query;
                 Refresh();
+                settingsIndex = null;
+                if (pendingAction is { } act)
+                {
+                    pendingAction = null;
+                    act();
+                }
                 if (pendingOpenId is { } openId)
                 {
                     pendingOpenId = null;
@@ -246,6 +252,10 @@ sealed class ItemsPage
 
     /// <summary>Id à ouvrir juste après la fermeture animée de la SearchView (évite le « saut »).</summary>
     string? pendingOpenId;
+    /// <summary>Raccourci choisi dans la recherche, lancé une fois la SearchView refermée.</summary>
+    Action? pendingAction;
+    /// <summary>Index des réglages, construit à la première recherche et oublié à la fermeture du panneau.</summary>
+    List<(string Key, string SectionTitle, string Title, string? Sub, int Icon, int Tint)>? settingsIndex;
 
     public void OnHostResume() => detail?.StartTicker();
     public void OnHostPause() => detail?.StopTicker();
@@ -348,6 +358,98 @@ sealed class ItemsPage
         App.SavePrefs();
     }
 
+    /// <summary>
+    /// Raccourcis (Google Health 5.14, bouton « Données ») : avant les éléments, la recherche propose les listes de la
+    /// Sentinelle, les catégories et les réglages dont le nom (ou un mot-clé) contient les mots tapés. « 2fa » donne
+    /// ainsi les sites où activer la 2FA, la catégorie des codes et le réglage de copie du code.
+    /// </summary>
+    void AddShortcuts(Asukey.Core.Vault.VaultSession s)
+    {
+        var terms = ItemSearch.Terms(query);
+        if (terms.Length == 0) return;
+        bool Hit(string text) => ItemSearch.Contains(ItemSearch.Fold(text), terms);
+        var g = new Ui.Group(a);
+        var count = 0;
+        void Add(string title, string sub, int icon, int tint, View? trailing, string description, Action act)
+        {
+            if (count >= 6) return;
+            count++;
+            var row = Ui.Row(a, title, sub, icon, trailing, () => RunShortcut(act), tint, tintedIcon: true);
+            row.ContentDescription = description;
+            g.Add(row);
+        }
+        View Badge(int n, int tint)
+        {
+            var t = Ui.Text(a, n.ToString(Culture), Resource.Attribute.textAppearanceLabelLarge, tint, bold: true);
+            t.Background = Ui.Round(a, Ui.Pastel(a, tint), 12);
+            Ui.Pad(t, 10, 4, 10, 4);
+            return t;
+        }
+
+        // Listes de la Sentinelle : nom affiché + mots-clés usuels (seulement celles qui ont des éléments).
+        if (App.Report() is { } r)
+        {
+            (string Kind, string Title, string Keys, int Icon, int Tint)[] watch =
+            [
+                ("breached", T("Mots de passe compromis"), "compromis fuite fuites pirate pwned breach breached leak", Resource.Drawable.ms_error_fill, Ui.Error(a)),
+                ("weak", T("Mots de passe faibles"), "faible faibles robustesse weak", Resource.Drawable.ms_warning_fill, Ui.Error(a)),
+                ("reused", T("Mots de passe réutilisés"), "reutilise reutilises identique doublon reused", Resource.Drawable.ms_file_copy_fill, Ui.Warn(a)),
+                ("twofa", T("2FA disponible"), "2fa a2f totp otp double authentification code two factor", Resource.Drawable.ms_schedule_fill, Ui.StepTwoFactor(a)),
+                ("passkey", T("Clés d'accès possibles"), "cle cles acces passkey passkeys", Resource.Drawable.ms_passkey_fill, Ui.Good(a)),
+                ("insecure", T("Sites non sécurisés"), "http non securise insecure", Resource.Drawable.ms_link_off_fill, Ui.Warn(a)),
+                ("old", T("Mots de passe anciens"), "ancien anciens vieux old", Resource.Drawable.ms_history_fill, Ui.Muted(a)),
+                ("expiring", T("Expirent bientôt"), "expire expiration expirent carte expiring", Resource.Drawable.ms_calendar_month_fill, Ui.Warn(a)),
+                ("duplicate", T("Doublons"), "doublon doublons duplicate", Resource.Drawable.ms_content_copy_fill, Ui.Muted(a)),
+            ];
+            foreach (var w in watch)
+            {
+                var n = WatchtowerPage.ListFor(r, w.Kind).Count;
+                if (n == 0 || !Hit($"{w.Title} {w.Keys} {T("Sentinelle")}")) continue;
+                var (kind, title) = (w.Kind, w.Title);
+                Add(title, T("Sentinelle · liste filtrée"), w.Icon, w.Tint, Badge(n, w.Tint), $"{title}, {n}. {T("Sentinelle · liste filtrée")}",
+                    () => a.ShowList("watch:" + kind, title));
+            }
+        }
+
+        // Catégories du coffre.
+        foreach (var cat in s.Items.Where(i => i.DeletedAt == null).Select(i => i.Category).Distinct())
+        {
+            var label = Ui.CategoryLabel(cat);
+            if (!Hit(label)) continue;
+            var n = Scoped(s.Items).Count(i => i.Category == cat);
+            if (n == 0) continue;
+            var c2 = cat;
+            Add(label, T("Coffre · filtre"), Ui.CategoryIcon(cat), Ui.CategoryColor(cat), Badge(n, Ui.CategoryColor(cat)), $"{label}, {n}. {T("Coffre · filtre")}",
+                () => Navigate(() => category = c2));
+        }
+
+        // Réglages (même index que la recherche des Réglages).
+        settingsIndex ??= a.SettingsIndex();
+        foreach (var h in settingsIndex.Where(e => Hit($"{e.Title} {e.Sub} {e.SectionTitle}")).Take(3))
+        {
+            var (key, title, section) = (h.Key, h.Title, h.SectionTitle);
+            var sub = title == section ? T("Réglages") : $"{T("Réglages")} › {section}";
+            Add(title, sub, h.Icon, h.Tint, Ui.Icon(a, Resource.Drawable.ms_chevron_right, 22), $"{title}. {sub}",
+                () => a.OpenSetting(key, title == section ? null : title));
+        }
+
+        if (count == 0) return;
+        searchContent.AddView(Ui.SectionHeader(a, T("Raccourcis"), Resource.Drawable.ms_tune, Ui.Primary(a)));
+        searchContent.AddView(g);
+    }
+
+    /// <summary>Un raccourci vide la recherche puis agit, une fois le panneau refermé (pas de saut).</summary>
+    void RunShortcut(Action act)
+    {
+        if (query.Length >= 2) RememberQuery(query);
+        query = "";
+        searchBar.Text = "";
+        if (!searchView.IsShowing) { Refresh(); act(); return; }
+        pendingAction = act;
+        searchView.Hide();
+        searchView.SetText("");
+    }
+
     void ClearQuery()
     {
         query = "";
@@ -401,6 +503,7 @@ sealed class ItemsPage
 
         // Aperçu live des résultats dans le SearchView (le coffre filtre en parallèle).
         if (App.Session is not { } s) return;
+        AddShortcuts(s);
         var matches = Scoped(s.Items).Where(i => category == null || i.Category == category).Where(i => Search.Matches(i, query)).Take(12).ToList();
         searchContent.AddView(Ui.SectionHeader(a, matches.Count == 0 ? T("Aucun résultat") : T("{0} résultats", matches.Count), Resource.Drawable.ms_search_fill, Ui.Primary(a)));
         if (matches.Count == 0)
