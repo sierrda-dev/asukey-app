@@ -121,7 +121,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Vérifier que l'enveloppe EXE se fabrique (sans publier, sans signer)
         shell: pwsh
-        # Kit factice : on vérifie IExpress, pas une installation réelle. Aucun EXE n'est envoyé en artefact.
+        # Kit factice : on vérifie que l'EXE se fabrique, pas une installation réelle. Aucun EXE n'est envoyé en artefact.
         run: ./tools/kit/setup-selftest.ps1
 
   android-apk:

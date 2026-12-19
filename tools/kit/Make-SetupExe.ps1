@@ -1,10 +1,12 @@
-# Enveloppe le kit d'installation dans un seul fichier .exe (IExpress, fourni avec Windows).
-# L'EXE n'installe pas asukey tout seul : au double-clic, il extrait le kit puis lance
-# « Installer asukey.cmd », qui approuve le certificat et installe le paquet MSIX signé.
+# Enveloppe le kit d'installation dans un seul fichier .exe.
+# L'EXE n'installe pas asukey tout seul : au double-clic, il extrait le kit (dossiers conservés)
+# puis lance « Installer asukey.cmd », qui approuve le certificat et installe le paquet MSIX signé.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\kit\Make-SetupExe.ps1 `
 #       -KitDir release\asukey-0.4.2 -OutFile release\asukey-0.4.2-setup.exe -Version 0.4.2
 #
+# Le compilateur C# fourni avec Windows (.NET Framework) fabrique l'EXE. IExpress n'est pas utilisé :
+# en ligne de commande il échoue souvent (code 1) hors session interactive.
 # Signature facultative : -CertThumbprint (même certificat que le paquet MSIX).
 # Aucun EXE n'est enregistré dans Git. Les mises à jour automatiques continuent de télécharger le kit zip
 # tant que version.json et le site n'annoncent pas un autre fichier.
@@ -18,7 +20,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if ($env:OS -ne 'Windows_NT') { throw "L'installateur EXE se fabrique seulement sur Windows (IExpress)." }
+if ($env:OS -ne 'Windows_NT') { throw "L'installateur EXE se fabrique seulement sur Windows." }
 if (-not (Test-Path -LiteralPath $KitDir)) { throw "Dossier du kit introuvable : $KitDir" }
 
 $kit = (Resolve-Path -LiteralPath $KitDir).Path
@@ -27,8 +29,15 @@ $msix = Get-ChildItem -LiteralPath (Join-Path $kit 'fichiers') -Filter '*.msix' 
 if (-not (Test-Path -LiteralPath $launcher)) { throw "Le kit doit contenir « Installer asukey.cmd »." }
 if (-not $msix) { throw "Le kit doit contenir un paquet .msix dans fichiers\." }
 
-$iexpress = Join-Path $env:SystemRoot 'System32\iexpress.exe'
-if (-not (Test-Path -LiteralPath $iexpress)) { throw "IExpress est introuvable ($iexpress)." }
+$stub = Join-Path $PSScriptRoot 'SetupStub.cs'
+if (-not (Test-Path -LiteralPath $stub)) { throw "SetupStub.cs est introuvable à côté de Make-SetupExe.ps1." }
+
+$cscCandidates = @(
+    (Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'),
+    (Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe')
+)
+$csc = $cscCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $csc) { throw "csc.exe est introuvable : le compilateur C# de Windows (.NET Framework 4) est requis." }
 
 $outFull = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile)
 $outDir = Split-Path -Parent $outFull
@@ -38,61 +47,20 @@ if (Test-Path -LiteralPath $outFull) { Remove-Item -LiteralPath $outFull -Force 
 $work = Join-Path $env:TEMP ("asukey-setup-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 try {
-    $stage = Join-Path $work 'kit'
-    Copy-Item -LiteralPath $kit -Destination $stage -Recurse -Force
+    $zip = Join-Path $work 'kit.zip'
+    Compress-Archive -Path (Join-Path $kit '*') -DestinationPath $zip -Force
 
-    $files = @(Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName)
-    if ($files.Count -eq 0) { throw "Le kit est vide." }
-
-    $strings = New-Object System.Collections.Generic.List[string]
-    $sourceLines = New-Object System.Collections.Generic.List[string]
-    $i = 0
-    foreach ($f in $files) {
-        $rel = $f.FullName.Substring($stage.Length).TrimStart('\')
-        $strings.Add(('FILE{0}="{1}"' -f $i, $rel))
-        $sourceLines.Add(('%FILE{0}%=' -f $i))
-        $i++
-    }
-
-    $friendly = if ($Version) { "asukey $Version" } else { 'asukey' }
-    $sed = @"
-[Version]
-Class=IEXPRESS
-SEDVersion=3
-[Options]
-PackagePurpose=InstallApp
-ShowInstallProgramWindow=1
-HideExtractAnimation=0
-UseLongFileName=1
-InsideCompressed=1
-CAB_FixedSize=0
-CAB_ResvCodeSigning=0
-RebootMode=N
-InstallPrompt=
-DisplayLicense=
-FinishMessage=
-TargetName=$outFull
-FriendlyName=$friendly
-AppLaunched=cmd /c "Installer asukey.cmd"
-PostInstallCmd=<None>
-AdminQuietInstCmd=
-UserQuietInstCmd=
-SourceFiles=SourceFiles
-[Strings]
-$($strings -join "`r`n")
-[SourceFiles]
-SourceFiles0=$stage\
-[SourceFiles0]
-$($sourceLines -join "`r`n")
-"@
-    $sedPath = Join-Path $work 'setup.sed'
-    [IO.File]::WriteAllText($sedPath, $sed, [Text.Encoding]::Default)
-
-    $p = Start-Process -FilePath $iexpress -ArgumentList @('/N', '/Q', $sedPath) -Wait -PassThru -NoNewWindow
-    $deadline = (Get-Date).AddSeconds(30)
-    while (-not (Test-Path -LiteralPath $outFull) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
-    if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $outFull)) {
-        throw "IExpress n'a pas produit l'installateur EXE (code $($p.ExitCode))."
+    $cscArgs = @(
+        '/nologo', '/optimize+', '/target:exe',
+        "/out:$outFull",
+        '/reference:System.IO.Compression.dll',
+        '/reference:System.IO.Compression.FileSystem.dll',
+        "/resource:$zip,kit.zip",
+        $stub
+    )
+    & $csc @cscArgs
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outFull)) {
+        throw "La compilation de l'installateur EXE a échoué (code $LASTEXITCODE)."
     }
 }
 finally {
@@ -113,5 +81,6 @@ if ($CertThumbprint) {
 
 $hash = (Get-FileHash -LiteralPath $outFull -Algorithm SHA256).Hash.ToLowerInvariant()
 Write-Host "Installateur EXE : $outFull"
+if ($Version) { Write-Host "Version          : $Version" }
 Write-Host "SHA-256          : $hash"
 Write-Output $outFull

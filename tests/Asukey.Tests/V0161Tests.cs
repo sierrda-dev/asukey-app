@@ -175,6 +175,7 @@ public static class V0161Tests
         Assert.False(File.Exists(Path.Combine(root, "tools/build-portable.ps1")), "script de version portable retiré");
         Assert.False(script.Contains("Extension navigateur\"", StringComparison.Ordinal) || script.Contains("Guide de démarrage.md", StringComparison.Ordinal), "pas d'extension ni de guide en double dans le kit");
         Assert.True(File.Exists(Path.Combine(root, "tools/kit/Make-SetupExe.ps1")), "enveloppe EXE du kit");
+        Assert.True(File.Exists(Path.Combine(root, "tools/kit/SetupStub.cs")), "programme extrait par l'installateur EXE");
         Assert.False(toAssets.Any(l => l.Contains("setup.exe", StringComparison.OrdinalIgnoreCase)), "l'EXE n'est pas encore un fichier de version.json");
     }
 

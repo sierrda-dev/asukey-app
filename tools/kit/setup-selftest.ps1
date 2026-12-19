@@ -15,6 +15,8 @@ try {
     if (-not (Test-Path -LiteralPath $out)) { throw "L'EXE d'essai n'a pas été créé." }
     $len = (Get-Item -LiteralPath $out).Length
     if ($len -lt 1024) { throw "L'EXE d'essai est trop petit ($len octets)." }
+    $mz = [IO.File]::ReadAllBytes($out)[0..1]
+    if ($mz[0] -ne 0x4D -or $mz[1] -ne 0x5A) { throw "Le fichier produit n'est pas un EXE Windows." }
     Write-Host "OK : enveloppe EXE ($len octets)."
 }
 finally {

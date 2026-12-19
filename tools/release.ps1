@@ -43,7 +43,7 @@ param(
     [string]$MacDmg = '',
     # Refuse de publier sans dmg Mac (jour de sortie Mac).
     [switch]$RequireMac,
-    # Ne pas envelopper le kit dans asukey-<version>-setup.exe (IExpress).
+    # Ne pas envelopper le kit dans asukey-<version>-setup.exe.
     [switch]$NoSetupExe
 )
 
