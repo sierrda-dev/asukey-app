@@ -91,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish -MacDmg C:\c
 Le script :
 
 - joint le dmg aux assets de la version GitHub ;
-- ajoute `mac` + empreinte dans `version.json` (signé comme le kit Windows) ;
+- ajoute `mac` + empreinte dans `version.json` (signé comme l’installateur Windows) ;
 - affiche le bouton macOS sur le site (`packaging/index.html` → `{{MAC}}`).
 
 Le client Mac (`UpdateInfo`) n’offre une mise à jour que si `mac` est présent et que le SHA

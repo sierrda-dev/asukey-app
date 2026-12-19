@@ -47,7 +47,7 @@ EN : Fills your logins, saves new accounts and manages your passkeys from the as
 
 asukey est un gestionnaire de mots de passe pour Windows 11. Tes mots de passe restent sur ton PC, dans un fichier chiffré. Cette extension relie asukey à ton navigateur.
 
-1. Installe l’application asukey (Microsoft Store, ou kit de la page de téléchargement).
+1. Installe l’application asukey (Microsoft Store, ou installateur de la page de téléchargement).
 2. Installe cette extension, puis clique **Connecter à asukey** et autorise dans l’application.
 3. Sur une page de connexion, clique dans le champ : asukey propose tes identifiants. Rien n’est rempli sans ton clic.
 

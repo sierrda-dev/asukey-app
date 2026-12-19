@@ -56,8 +56,8 @@ par un asukey officiel. C'est voulu.
   - `windows-msix-x64` / `windows-msix-ARM64` — MSIX Release non signés (essai local ; installateur officiel via
     `tools/release.ps1`) ;
   - `extension` — zips des boutiques (Chrome, Edge, Firefox).
-- Job CI `windows-setup-exe` : vérifie que `tools/kit/Make-SetupExe.ps1` enveloppe un dossier d’installation factice en `.exe`.
-  Le zip reste à l’intérieur de l’EXE. Aucun installateur n’est publié. L’EXE officiel se fabrique sur le PC de l’éditeur avec `tools/release.ps1`.
+- Job CI `windows-setup-exe` : vérifie que `tools/setup/Make-SetupExe.ps1` enveloppe un dossier d’installation factice en `.exe`.
+  L’archive reste à l’intérieur de l’EXE. Aucun installateur n’est publié. L’EXE officiel se fabrique sur le PC de l’éditeur avec `tools/release.ps1`.
 - Workflow manuel `.github/workflows/mac-dmg.yml` : artefact `asukey-mac-dmg` (ad hoc sans secrets Apple ;
   notarié si `ASUKEY_MAC_*` sont configurés — `docs/MAC-PUBLICATION.md`). Ce workflow n’est pas lancé
   à chaque push : le DMG n’est donc pas un artefact automatique comme le MSIX ou l’APK.

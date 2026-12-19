@@ -6,7 +6,7 @@ Le détail de chaque version publiée est dans le [journal des versions](CHANGEL
 
 ## Aujourd’hui
 
-- **Windows 11** : version publiée **0.4.2**. Installation par le Microsoft Store, ou par le kit sur [la page de téléchargement](https://sierrda-dev.github.io/asukey).
+- **Windows 11** : version publiée **0.4.2**. Installation par le Microsoft Store, ou par l’ancien fichier zip encore proposé sur [la page de téléchargement](https://sierrda-dev.github.io/asukey) jusqu’à la prochaine publication. Ensuite, le seul fichier Windows hors Store sera l’installateur EXE.
 - **Extension Chrome, Edge, Firefox** : publiée dans les boutiques des navigateurs. Elle se relie à asukey installé sur le même PC.
 - **Android** : le code est dans ce dépôt (interface Material 3). L’application n’est **pas** encore sur le Play Store. Voir [android/LISEZMOI.md](../android/LISEZMOI.md).
 - **Mac** : en préparation, **non publiée**. Sans compte développeur Apple payant, pas de notarisation ni d’extension de remplissage installable. Voir [macos/README.md](../macos/README.md).
@@ -45,10 +45,10 @@ Les titres ci-dessous sont l’historique. « Livrée » veut dire : cette étap
 
 ## 0.0.8 — Diffuser et utiliser à plusieurs (livrée)
 
-- Kit d'installation à distribuer : MSIX signé (certificat de l'éditeur approuvé en un clic), mise à jour par le même kit, version portable de secours, extension et notice.
-- Script `tools/release.ps1` qui fabrique le kit sur le PC de l'éditeur ; certificat créé une fois et réutilisé.
+- Installateur à distribuer : MSIX signé (certificat de l'éditeur approuvé en un clic), mise à jour par le même installateur, version portable de secours, extension et notice.
+- Script `tools/release.ps1` qui fabrique l’installateur sur le PC de l'éditeur ; certificat créé une fois et réutilisé.
 - Guide de démarrage intégré (bouton « Aide ») : installation, import, extension, partage d'un coffre à plusieurs.
-- « Copier mon code de partage » dans le menu ⋮ ; « Rechercher une mise à jour » adaptée aux installations par kit et portables.
+- « Copier mon code de partage » dans le menu ⋮ ; « Rechercher une mise à jour » adaptée aux installations hors Store et portables.
 
 ## 0.0.9 — Développeurs et confort (livrée)
 
@@ -61,7 +61,7 @@ Les titres ci-dessous sont l’historique. « Livrée » veut dire : cette étap
 
 - Sentinelle redessinée (cadran, robustesse globale, tuiles, doublons, alertes ignorées).
 - Corrections issues des essais de la 0.0.9 (invitations, page Profil, ligne de commande).
-- Kit d'installation : `tools/release.ps1` ; publication sur le Microsoft Store à étudier.
+- Installateur : `tools/release.ps1` ; publication sur le Microsoft Store à étudier.
 
 ## 0.1.1 — Plusieurs ordinateurs, accès d'urgence et développeurs (livrée)
 
@@ -99,7 +99,7 @@ Les titres ci-dessous sont l’historique. « Livrée » veut dire : cette étap
 
 ## 0.1.7 — Microsoft Store (livrée)
 
-- Première soumission au Microsoft Store : paquet `tools\store.ps1`, fiches français et anglais, coffre de démonstration pour les captures, passage du kit au Store sans perte de réglages.
+- Première soumission au Microsoft Store : paquet `tools\store.ps1`, fiches français et anglais, coffre de démonstration pour les captures, passage de l’installateur GitHub au Store sans perte de réglages.
 
 ## 0.1.8 — Passkeys de Windows et extension (livrée)
 

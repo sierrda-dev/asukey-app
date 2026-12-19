@@ -15,7 +15,7 @@ namespace Asukey.App.Services;
 /// « Mettre à jour maintenant » confie le fichier .appinstaller du site à Windows, qui télécharge le paquet, vérifie
 /// qu'il est signé par le même certificat, ferme Coffre, installe et le relance. Après cette première mise à jour,
 /// Windows vérifie aussi en arrière-plan. La version portable ouvre simplement la page de téléchargement.
-/// 0.1.6.1 : la version GitHub ne contenait que le kit zip. Depuis le retrait du kit, version.json annonce
+/// 0.1.6.1 : la version GitHub ne contenait que l'ancien fichier zip. Depuis son retrait, version.json annonce
 /// l'installateur (« setup » et son empreinte signée). asukey télécharge l'EXE, vérifie l'empreinte, en lit
 /// les fichiers sans lancer l'installateur, extrait le paquet et le confie à Windows (UpdatePackage).
 /// Une copie déjà installée qui ne savait lire que le zip ne peut plus se mettre à jour toute seule.

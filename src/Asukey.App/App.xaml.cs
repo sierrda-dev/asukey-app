@@ -208,7 +208,7 @@ public partial class App : Application
             if (SafeMode)
                 Window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                     Crash.Info(Strings.T("asukey n'a pas démarré correctement les deux dernières fois. L'apparence a été réinitialisée (Réglages › Apparence).")));
-            // Version du Microsoft Store installée à côté de celle du kit : elle ne peut pas retirer l'autre elle-même ; elle
+            // Version du Microsoft Store installée à côté de celle installée hors Store : elle ne peut pas retirer l'autre elle-même ; elle
             // ouvre la page de cette ancienne version dans les Paramètres, où il suffit de cliquer « Désinstaller » (0.1.7).
             if (Migrated is { } m && Updates.IsStore)
                 Window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>

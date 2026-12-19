@@ -92,7 +92,7 @@ if (-not $SansCloud -and -not (Test-Path (Join-Path $root 'src\Asukey.Core\Sync\
 Write-Host "Clé de signature des versions : prête"
 $publisher = $manifest.Package.Identity.Publisher
 $out = Join-Path $root "release"
-$kit = Join-Path $out "asukey-$version"
+$payload = Join-Path $out "asukey-$version"
 $work = Join-Path $out "_build"
 
 function Step($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
@@ -121,7 +121,7 @@ Write-Host "Certificat : $($cert.Thumbprint) (expire le $($cert.NotAfter.ToStrin
 
 # ---------- Paquets MSIX ----------
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-New-Item -ItemType Directory -Force "$kit\fichiers" | Out-Null
+New-Item -ItemType Directory -Force "$payload\fichiers" | Out-Null
 $platforms = @('x64'); if ($Arm64) { $platforms += 'ARM64' }
 foreach ($p in $platforms) {
     Step "Paquet MSIX $p"
@@ -133,11 +133,11 @@ foreach ($p in $platforms) {
     if ($LASTEXITCODE -ne 0) { throw "La compilation MSIX $p a échoué (voir les erreurs ci-dessus)." }
     $msix = Get-ChildItem "$work\msix-$p" -Recurse -Filter *.msix | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } | Select-Object -First 1
     if (-not $msix) { throw "Aucun fichier .msix produit pour $p." }
-    $dest = "$kit\fichiers\Coffre_${version}_$($p.ToLower()).msix" # nom gardé : les versions jusqu'à 0.2.0 cherchent « Coffre_ » dans le kit pour se mettre à jour
+    $dest = "$payload\fichiers\Coffre_${version}_$($p.ToLower()).msix" # nom gardé : les versions jusqu'à 0.2.0 cherchent « Coffre_ » dans l'archive d'installation pour se mettre à jour
     Copy-Item $msix.FullName $dest
     # Paquets dont dépend asukey (VCLibs…), si Visual Studio en a produit : installés avec lui.
     $deps = Get-ChildItem "$work\msix-$p" -Recurse -Include *.appx, *.msix | Where-Object { $_.FullName -match '\\Dependencies\\' -and $_.FullName -match "\\$p\\" }
-    if ($deps) { New-Item -ItemType Directory -Force "$kit\fichiers\dependances\$($p.ToLower())" | Out-Null; $deps | Copy-Item -Destination "$kit\fichiers\dependances\$($p.ToLower())" }
+    if ($deps) { New-Item -ItemType Directory -Force "$payload\fichiers\dependances\$($p.ToLower())" | Out-Null; $deps | Copy-Item -Destination "$payload\fichiers\dependances\$($p.ToLower())" }
 
     # Signature (horodatée si Internet est disponible, pour rester valable après l'expiration du certificat)
     & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My /tr http://timestamp.digicert.com /td SHA256 $dest | Out-Host
@@ -147,10 +147,10 @@ foreach ($p in $platforms) {
         if ($LASTEXITCODE -ne 0) { throw "La signature de $dest a échoué." }
     }
 }
-Export-Certificate -Cert $cert -FilePath "$kit\fichiers\asukey.cer" -Type CERT | Out-Null
+Export-Certificate -Cert $cert -FilePath "$payload\fichiers\asukey.cer" -Type CERT | Out-Null
 
 # ---------- Lancements de contrôle (0.1.5.2) ----------
-# Une compilation de contrôle, jamais publiée ni mise dans le kit, doit démarrer avec tes réglages et avec des réglages
+# Une compilation de contrôle, jamais publiée ni mise dans l'installateur, doit démarrer avec tes réglages et avec des réglages
 # d'apparence variés, sinon rien n'est publié. Chaque lancement crée la fenêtre puis se ferme tout seul.
 if (-not $NoSmokeTest) {
     Step "Compilation de contrôle x64"
@@ -209,13 +209,13 @@ else {
 
 # ---------- Installation et notice ----------
 Step "Script d'installation et notice"
-Copy-Item "$PSScriptRoot\kit\Install-asukey.ps1" "$kit\fichiers\"
-Copy-Item "$PSScriptRoot\kit\Installer asukey.cmd" "$kit\"
-(Get-Content "$PSScriptRoot\kit\LISEZ-MOI.txt" -Raw -Encoding UTF8).Replace('{{VERSION}}', $version) | Set-Content "$kit\LISEZ-MOI.txt" -Encoding UTF8
+Copy-Item "$PSScriptRoot\setup\Install-asukey.ps1" "$payload\fichiers\"
+Copy-Item "$PSScriptRoot\setup\Installer asukey.cmd" "$payload\"
+(Get-Content "$PSScriptRoot\setup\LISEZ-MOI.txt" -Raw -Encoding UTF8).Replace('{{VERSION}}', $version) | Set-Content "$payload\LISEZ-MOI.txt" -Encoding UTF8
 
-# Installateur EXE : seul fichier Windows public. Le zip est fabriqué seulement à l'intérieur de l'EXE.
+# Installateur EXE : seul fichier Windows public. L'archive est fabriquée seulement à l'intérieur de l'EXE.
 Step "Installateur EXE"
-& "$PSScriptRoot\kit\Make-SetupExe.ps1" -KitDir $kit -OutFile "$out\asukey-$version-setup.exe" -Version $version -CertThumbprint $cert.Thumbprint | Out-Null
+& "$PSScriptRoot\setup\Make-SetupExe.ps1" -SourceDir $payload -OutFile "$out\asukey-$version-setup.exe" -Version $version -CertThumbprint $cert.Thumbprint | Out-Null
 if (-not (Test-Path "$out\asukey-$version-setup.exe")) { throw "L'installateur EXE n'a pas été produit." }
 
 # ---------- Mises à jour : site (GitHub Pages) et fichiers de la version GitHub (0.1.2) ----------
@@ -282,8 +282,8 @@ if ($macDmgPath) {
 $storeId = (Get-Content "$root\packaging\microsoft-store.txt" -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -First 1)
 $storeUrl = if ($storeId) { "https://apps.microsoft.com/detail/$($storeId.Trim())" } else { '' }
 if (-not $storeUrl) { Write-Warning "packaging\microsoft-store.txt vide : pas de bouton Microsoft Store sur le site ni dans les notes." }
-Copy-Item "$kit\fichiers\asukey.cer" $site
-Copy-Item "$kit\fichiers\asukey.cer" (Join-Path $site 'Coffre.cer') # ancien nom : liens déjà publiés
+Copy-Item "$payload\fichiers\asukey.cer" $site
+Copy-Item "$payload\fichiers\asukey.cer" (Join-Path $site 'Coffre.cer') # ancien nom : liens déjà publiés
 
 # Nouveautés : les points de la section de cette version dans docs\CHANGELOG.md.
 $notes = @(); $inSection = $false

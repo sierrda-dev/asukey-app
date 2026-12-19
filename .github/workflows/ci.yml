@@ -122,7 +122,7 @@ jobs:
       - name: Vérifier que l'enveloppe EXE se fabrique (sans publier, sans signer)
         shell: pwsh
         # Fichiers factices : on vérifie que l'EXE se fabrique, pas une installation réelle. Aucun EXE n'est envoyé en artefact. Le zip n'est pas un fichier distribué.
-        run: ./tools/kit/setup-selftest.ps1
+        run: ./tools/setup/setup-selftest.ps1
 
   android-apk:
     name: Android (APK Debug et bundle Release)

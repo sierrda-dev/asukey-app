@@ -80,11 +80,11 @@ public static class V0161Tests
         var r0 = PackageMigration.Run(local, merged, "nouveau.paquet_xyz");
         Assert.True(r0 != null, "reprise malgré les réglages de la ligne de commande");
         Assert.Equal("dark", AppSettings.Load(Path.Combine(merged, "settings.json")).Theme, "réglages de l'application repris");
-        // Futur passage au Microsoft Store : la version du kit (sierrda-dev.asukey) devient la source.
+        // Futur passage au Microsoft Store : la version installée hors Store (sierrda-dev.asukey) devient la source.
         var store = Path.Combine(Tmp.Dir(), "Coffre");
         File.SetLastWriteTimeUtc(Path.Combine(local, "Packages", "Erc.Coffre_8wekyb3d8bbwe", "LocalCache", "Local", "Coffre", "settings.json"), DateTime.UtcNow.AddDays(-30));
         var r = PackageMigration.Run(local, store, "12345sierrda-dev.asukey_store");
-        Assert.True(r != null && r.SourcePackage.StartsWith("sierrda-dev.asukey_", StringComparison.Ordinal), "reprise depuis la version du kit, la plus récente");
+        Assert.True(r != null && r.SourcePackage.StartsWith("sierrda-dev.asukey_", StringComparison.Ordinal), "reprise depuis la version installée hors Store, la plus récente");
         // Sans Windows Hello, rien n'est signalé.
         var local2 = Tmp.Dir();
         OldInstall(local2, "Erc.Coffre_x", helloBlob: null);
@@ -101,8 +101,8 @@ public static class V0161Tests
         }
     }
 
-    /// <summary>Kit tel que le fabrique Compress-Archive (noms avec « \ »).</summary>
-    private static byte[] FakeKit(string version, bool arm64)
+    /// <summary>Archive telle que la fabrique Compress-Archive (noms avec « \ »).</summary>
+    private static byte[] FakePayload(string version, bool arm64)
     {
         using var ms = new MemoryStream();
         using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
@@ -121,10 +121,10 @@ public static class V0161Tests
     }
 
     [Test("Annonce sans installateur : le zip seul ne permet plus la mise à jour")]
-    public static void KitOnlyAnnouncementRefused()
+    public static void ZipOnlyAnnouncementRefused()
     {
-        var kit = FakeKit("0.4.2", arm64: false);
-        var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(kit));
+        var payload = FakePayload("0.4.2", arm64: false);
+        var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(payload));
         var info = Asukey.Core.Tools.UpdateInfo.Parse(
             "{\"version\":\"0.4.2\",\"kit\":\"https://github.com/sierrda-dev/asukey/releases/download/v0.4.2/asukey-0.4.2-kit.zip\",\"sha256\":{\"asukey-0.4.2-kit.zip\":\"" + sha + "\"}}") with { Signed = true };
         Assert.False(Asukey.Core.Tools.UpdatePackage.SetupAvailable(info), "pas d'EXE annoncé");
@@ -135,15 +135,15 @@ public static class V0161Tests
     [Test("Zip interne de l'installateur : paquet extrait, noms dangereux ignorés")]
     public static void InternalZipExtract()
     {
-        var kit = FakeKit("0.1.7", arm64: false);
-        var path = Path.Combine(Tmp.Dir(), "interne.zip"); File.WriteAllBytes(path, kit);
+        var payload = FakePayload("0.1.7", arm64: false);
+        var path = Path.Combine(Tmp.Dir(), "interne.zip"); File.WriteAllBytes(path, payload);
         var dir = Tmp.Dir();
         var x = Asukey.Core.Tools.UpdatePackage.Extract(path, "0.1.7", "arm64", Path.Combine(dir, "paquet"));
         Assert.Equal("MSIX-x64", File.ReadAllText(x.MainPackage), "PC ARM sans paquet ARM : paquet x64");
         Assert.Equal(1, x.Dependencies.Count, "une dépendance, le reste ignoré");
         Assert.False(Directory.EnumerateFiles(dir, "evil.msix", SearchOption.AllDirectories).Any(), "nom avec « .. » ignoré");
 
-        var both = FakeKit("0.1.7", arm64: true);
+        var both = FakePayload("0.1.7", arm64: true);
         var bothPath = Path.Combine(Tmp.Dir(), "k.zip"); File.WriteAllBytes(bothPath, both);
         Assert.Equal("MSIX-arm64", File.ReadAllText(Asukey.Core.Tools.UpdatePackage.Extract(bothPath, "0.1.7", "arm64", Path.Combine(Tmp.Dir(), "p")).MainPackage), "PC ARM : paquet ARM");
         Assert.Throws<Asukey.Core.Tools.UpdatePackageException>(() => Asukey.Core.Tools.UpdatePackage.Extract(bothPath, "0.1.8", "x64", Tmp.Dir()), "autre version : refusée");
@@ -152,8 +152,8 @@ public static class V0161Tests
     [Test("Mise à jour par l'installateur : EXE lu sans être lancé, zip seulement à l'intérieur")]
     public static async Task SetupUpdate()
     {
-        var kit = FakeKit("0.4.3", arm64: false);
-        var setup = FakeSetup(kit);
+        var payload = FakePayload("0.4.3", arm64: false);
+        var setup = FakeSetup(payload);
         var shaSetup = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(setup));
         var info = Asukey.Core.Tools.UpdateInfo.Parse(
             "{\"version\":\"0.4.3\",\"setup\":\"https://github.com/sierrda-dev/asukey/releases/download/v0.4.3/asukey-0.4.3-setup.exe\",\"sha256\":{\"asukey-0.4.3-setup.exe\":\"" + shaSetup + "\"}}") with { Signed = true };
@@ -179,19 +179,19 @@ public static class V0161Tests
         Assert.False(File.Exists(Path.Combine(dir2, "setup.exe")), "EXE modifié supprimé");
     }
 
-    /// <summary>EXE factice : quelques octets, puis le kit, la marque et la longueur, puis une fausse signature.</summary>
-    private static byte[] FakeSetup(byte[] kit)
+    /// <summary>EXE factice : quelques octets, puis l'archive, la marque et la longueur, puis une fausse signature.</summary>
+    private static byte[] FakeSetup(byte[] payload)
     {
         using var ms = new MemoryStream();
         ms.Write("MZ-stub"u8);
-        ms.Write(kit);
-        ms.Write("ASUKEYKT"u8);
-        ms.Write(BitConverter.GetBytes((long)kit.Length));
+        ms.Write(payload);
+        ms.Write("ASUKEYPL"u8);
+        ms.Write(BitConverter.GetBytes((long)payload.Length));
         ms.Write("SIGNATURE"u8);
         return ms.ToArray();
     }
 
-    [Test("Publication : installateur EXE sur GitHub, dmg Mac facultatif, sans kit zip ni version portable")]
+    [Test("Publication : installateur EXE sur GitHub, dmg Mac facultatif, sans ancien zip ni version portable")]
     public static void SingleReleaseFile()
     {
         var root = SourceRoot();
@@ -200,18 +200,20 @@ public static class V0161Tests
         var toAssets = Regex.Matches(script, @"Copy-Item [^\n]*\$assets").Select(m => m.Value).ToList();
         Assert.True(toAssets.Count is 2, "fichiers joints à la version GitHub : " + string.Join(" | ", toAssets));
         Assert.True(toAssets.Any(l => l.Contains("setup.exe", StringComparison.OrdinalIgnoreCase)), "l'installateur EXE");
-        Assert.False(toAssets.Any(l => l.Contains("kit.zip", StringComparison.Ordinal)), "plus de kit zip public");
+        Assert.False(toAssets.Any(l => l.Contains("kit.zip", StringComparison.Ordinal)), "plus d'ancien zip public");
         Assert.True(toAssets.Any(l => l.Contains("macDmgPath", StringComparison.Ordinal) || l.Contains("mac.dmg", StringComparison.OrdinalIgnoreCase)), "dmg Mac facultatif");
         Assert.False(script.Contains("kit.zip", StringComparison.OrdinalIgnoreCase), "plus de kit.zip dans le script de publication");
-        Assert.False(script.Contains("kit = \"$releaseUrl/asukey-$version-kit.zip\"", StringComparison.Ordinal), "plus d'adresse du kit dans version.json");
+        Assert.False(script.Contains("kit = \"$releaseUrl/asukey-$version-kit.zip\"", StringComparison.Ordinal), "plus d'adresse de l'ancien zip dans version.json");
+        Assert.False(script.Contains("tools\\kit\\", StringComparison.OrdinalIgnoreCase), "plus de dossier tools\\kit dans le script");
         Assert.True(script.Contains("setup = \"$releaseUrl/asukey-$version-setup.exe\"", StringComparison.Ordinal), "adresse de l'EXE dans version.json");
         Assert.True(script.Contains("$info.mac", StringComparison.Ordinal) || script.Contains("info.mac =", StringComparison.Ordinal), "champ mac dans version.json quand le dmg est présent");
         Assert.True(Regex.Count(script, "portable", RegexOptions.IgnoreCase) <= 1, "plus de version portable (seule la mention « pas de version portable »)");
         Assert.False(script.Contains("appinstaller", StringComparison.OrdinalIgnoreCase), "plus de fichier .appinstaller");
         Assert.False(File.Exists(Path.Combine(root, "tools/build-portable.ps1")), "script de version portable retiré");
         Assert.False(script.Contains("Extension navigateur\"", StringComparison.Ordinal) || script.Contains("Guide de démarrage.md", StringComparison.Ordinal), "pas d'extension ni de guide en double dans les fichiers d'installation");
-        Assert.True(File.Exists(Path.Combine(root, "tools/kit/Make-SetupExe.ps1")), "enveloppe EXE");
-        Assert.True(File.Exists(Path.Combine(root, "tools/kit/SetupStub.cs")), "programme extrait par l'installateur EXE");
+        Assert.False(Directory.Exists(Path.Combine(root, "tools/kit")), "dossier tools/kit retiré");
+        Assert.True(File.Exists(Path.Combine(root, "tools/setup/Make-SetupExe.ps1")), "enveloppe EXE");
+        Assert.True(File.Exists(Path.Combine(root, "tools/setup/SetupStub.cs")), "programme extrait par l'installateur EXE");
         var site = File.ReadAllText(Path.Combine(root, "packaging/index.html"));
         Assert.False(site.Contains("kit.zip", StringComparison.OrdinalIgnoreCase), "la page du site ne propose plus le zip");
         Assert.True(site.Contains("setup.exe", StringComparison.OrdinalIgnoreCase), "la page du site propose l'installateur");
@@ -270,7 +272,7 @@ public static class V0161Tests
         Assert.True(manifest.Contains("Name=\"sierrda-dev.asukey\"", StringComparison.Ordinal), "identité du paquet");
         Assert.True(File.ReadAllText(Path.Combine(root, "Directory.Build.props")).Contains("<Company>sierrda-dev</Company>", StringComparison.Ordinal), "société de l'assemblage");
         Assert.True(PackageMigration.KnownPackageNames.Contains("Erc.Coffre"), "ancienne identité reprise");
-        Assert.True(File.ReadAllText(Path.Combine(root, "tools/kit/Install-asukey.ps1")).Contains("$PackageName = 'sierrda-dev.asukey'", StringComparison.Ordinal), "installateur du kit");
+        Assert.True(File.ReadAllText(Path.Combine(root, "tools/setup/Install-asukey.ps1")).Contains("$PackageName = 'sierrda-dev.asukey'", StringComparison.Ordinal), "script d'installation");
     }
 
     [Test("Suffixes publics : tests officiels de publicsuffix.org et cas d'asukey")]

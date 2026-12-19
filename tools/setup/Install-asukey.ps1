@@ -1,4 +1,4 @@
-﻿# Installe ou met à jour asukey depuis ce kit. Lancé par « Installer asukey.cmd ».
+﻿# Installe ou met à jour asukey depuis les fichiers extraits par l'installateur. Lancé par « Installer asukey.cmd ».
 # 1. Le certificat de l'éditeur (asukey.cer) est ajouté aux « Personnes autorisées » de l'ordinateur :
 #    Windows demande une autorisation d'administrateur, une seule fois.
 # 2. Le paquet MSIX est installé pour l'utilisateur courant (une mise à jour conserve le coffre et les réglages).
