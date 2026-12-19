@@ -2,7 +2,7 @@
 
 asukey pour Mac ouvre **le même fichier `.vault`** que la version Windows. Un fichier `.vault` est le coffre : tes mots de passe y sont chiffrés, c’est-à-dire brouillés, et seul ton mot de passe maître peut les lire.
 
-**La version Mac n’est pas encore publiée.** Il n’y a pas de téléchargement public pour l’instant. Cette page sert à comprendre l’état actuel et, pour les développeurs, à compiler.
+**La version Mac n’est pas encore publiée.** Il n’y a pas de DMG public à télécharger. Un fichier d’essai fabriqué à la main dans GitHub Actions n’est pas une sortie Mac. Sans compte développeur Apple payant, la notarisation reste bloquée. Cette page sert à comprendre l’état actuel et, pour les développeurs, à compiler.
 
 Application native (SwiftUI), macOS 13 Ventura ou plus récent. Même format de coffre, même chiffrement, même fusion quand le PC et le Mac modifient le coffre.
 

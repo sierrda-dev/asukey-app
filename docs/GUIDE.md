@@ -15,6 +15,8 @@ Le Store met ensuite asukey à jour tout seul.
 
 ### Autre voie : kit d’installation
 
+Le fichier public est encore le zip, sur [la page de téléchargement](https://sierrda-dev.github.io/asukey). Un installateur `.exe` n’est pas encore proposé au téléchargement.
+
 1. Extrais le kit reçu : clic droit sur le zip › **Extraire tout**.
 2. Double-clique sur **Installer asukey**.
 3. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.

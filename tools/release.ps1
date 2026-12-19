@@ -42,7 +42,9 @@ param(
     # Chemin du dmg Mac (sinon cherche macos\dist\asukey-*-mac.dmg puis Téléchargements).
     [string]$MacDmg = '',
     # Refuse de publier sans dmg Mac (jour de sortie Mac).
-    [switch]$RequireMac
+    [switch]$RequireMac,
+    # Ne pas envelopper le kit dans asukey-<version>-setup.exe (IExpress).
+    [switch]$NoSetupExe
 )
 
 $ErrorActionPreference = 'Stop'
@@ -213,6 +215,13 @@ Copy-Item "$PSScriptRoot\kit\Installer asukey.cmd" "$kit\"
 (Get-Content "$PSScriptRoot\kit\LISEZ-MOI.txt" -Raw -Encoding UTF8).Replace('{{VERSION}}', $version) | Set-Content "$kit\LISEZ-MOI.txt" -Encoding UTF8
 
 Compress-Archive -Path "$kit\*" -DestinationPath "$out\asukey-$version-kit.zip"
+
+# Enveloppe EXE (même contenu que le kit). Produite à côté du zip, jamais jointe toute seule
+# à la version GitHub : asukey installé télécharge encore le kit, dont l'empreinte est dans version.json.
+if (-not $NoSetupExe) {
+    Step "Installateur EXE"
+    & "$PSScriptRoot\kit\Make-SetupExe.ps1" -KitDir $kit -OutFile "$out\asukey-$version-setup.exe" -Version $version -CertThumbprint $cert.Thumbprint | Out-Null
+}
 
 # ---------- Mises à jour : site (GitHub Pages) et fichiers de la version GitHub (0.1.2) ----------
 Step "Site des mises à jour"
@@ -413,6 +422,10 @@ catch { Write-Warning "Paquets de l'extension non créés : $($_.Exception.Messa
 Write-Host ""
 Write-Host "Kit prêt : $out\asukey-$version-kit.zip" -ForegroundColor Green
 Write-Host "Envoie ce zip. Chez la personne : extraire, puis double-cliquer « Installer asukey »."
+if (-not $NoSetupExe -and (Test-Path "$out\asukey-$version-setup.exe")) {
+    Write-Host "Installateur EXE prêt : $out\asukey-$version-setup.exe" -ForegroundColor Green
+    Write-Host "Cet EXE n'est pas encore le fichier des mises à jour : version.json continue d'annoncer le kit zip."
+}
 if ($macAssetName) { Write-Host "dmg Mac prêt : $assets\$macAssetName" -ForegroundColor Green }
 if (-not $Publish) {
     Write-Host ""
