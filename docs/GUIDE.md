@@ -13,16 +13,20 @@ Ce guide suit l’ordre utile : installer, créer le coffre, importer, relier le
 
 Le Store met ensuite asukey à jour tout seul.
 
-### Autre voie : kit d’installation
+### Autre voie : installateur
 
-1. Extrais le kit reçu : clic droit sur le zip › **Extraire tout**.
-2. Double-clique sur **Installer asukey**.
+Dès que l’éditeur aura publié la prochaine version, le fichier Windows hors Store sera `asukey-…-setup.exe`, sur [la page de téléchargement](https://sierrda-dev.github.io/asukey). Jusque-là, cette page propose encore le kit zip de la version déjà en ligne.
+
+1. Télécharge l’installateur.
+2. Double-clique sur ce fichier.
 3. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
 4. asukey s’ouvre. Tu le retrouves ensuite dans le menu Démarrer.
 
-Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires › Exécuter quand même**. Le kit n’est pas encore signé par une autorité reconnue par Windows.
+Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires › Exécuter quand même**. L’installateur n’est pas encore signé par une autorité reconnue par Windows.
 
-Pour une **mise à jour** avec le kit, refais les mêmes étapes avec le nouveau zip. Ton coffre et tes réglages sont conservés.
+Le zip du kit reste un secours, pour une version déjà installée qui ne sait lire que le zip. Extrais-le, puis double-clique sur **Installer asukey**.
+
+Pour une **mise à jour** à la main, double-clique sur le nouvel installateur. Ton coffre et tes réglages sont conservés.
 
 ## 2. Créer ton coffre
 

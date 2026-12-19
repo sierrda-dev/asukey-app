@@ -7,14 +7,15 @@
 # Mises à jour : le script prépare aussi
 #   release\site\              à mettre à la racine du dépôt sierrda-dev/asukey (GitHub Pages) : version.json signé,
 #                               asukey.cer, index.html, journal, confidentialité
-#   release\github-release\    fichiers de la version GitHub v<version> : le kit Windows, et le dmg Mac s'il est
-#                               présent (macos\dist\ ou -MacDmg). asukey télécharge le sien après vérification
-#                               d'empreinte signée. version.json porte alors aussi « mac » + SHA-256.
+#   release\github-release\    fichiers de la version GitHub v<version> : l'installateur EXE (fichier public),
+#                               le kit zip en secours pour une version déjà installée qui ne lit que le zip,
+#                               et le dmg Mac s'il est présent. version.json porte « setup », « kit »,
+#                               et « mac » s'il y a un dmg, avec les empreintes SHA-256.
 #   Bouton Microsoft Store en tête du site, du README du dépôt et des notes : packaging\microsoft-store.txt (ID Store).
 # Avec -Publish (GitHub CLI « gh » connecté), les deux sont publiés automatiquement.
 # Mac : docs\MAC-PUBLICATION.md (signature Developer ID, notarisation, alignement de version le jour J).
 #
-# Résultat : release\asukey-<version>-kit.zip, à envoyer tel quel (e-mail, WeTransfer, clé USB, OneDrive…).
+# Résultat : release\asukey-<version>-setup.exe, à envoyer tel quel. Le kit zip reste fabriqué, en secours.
 # Contenu du kit (rien d'autre, pas de version portable) :
 #   Installer asukey.cmd                 double-clic : approuve le certificat (une fois) puis installe ou met à jour
 #   LISEZ-MOI.txt
@@ -42,7 +43,9 @@ param(
     # Chemin du dmg Mac (sinon cherche macos\dist\asukey-*-mac.dmg puis Téléchargements).
     [string]$MacDmg = '',
     # Refuse de publier sans dmg Mac (jour de sortie Mac).
-    [switch]$RequireMac
+    [switch]$RequireMac,
+    # Ne pas envelopper le kit dans asukey-<version>-setup.exe.
+    [switch]$NoSetupExe
 )
 
 $ErrorActionPreference = 'Stop'
@@ -214,6 +217,14 @@ Copy-Item "$PSScriptRoot\kit\Installer asukey.cmd" "$kit\"
 
 Compress-Archive -Path "$kit\*" -DestinationPath "$out\asukey-$version-kit.zip"
 
+# Installateur EXE : même contenu que le kit, fichier public. Le zip reste le secours des versions
+# déjà installées qui ne lisent que « kit ». -NoSetupExe saute l'EXE (alors version.json n'a pas « setup »).
+if (-not $NoSetupExe) {
+    Step "Installateur EXE"
+    & "$PSScriptRoot\kit\Make-SetupExe.ps1" -KitDir $kit -OutFile "$out\asukey-$version-setup.exe" -Version $version -CertThumbprint $cert.Thumbprint | Out-Null
+    if (-not (Test-Path "$out\asukey-$version-setup.exe")) { throw "L'installateur EXE n'a pas été produit." }
+}
+
 # ---------- Mises à jour : site (GitHub Pages) et fichiers de la version GitHub (0.1.2) ----------
 Step "Site des mises à jour"
 $repo = 'sierrda-dev/asukey'
@@ -224,7 +235,11 @@ $assets = Join-Path $out 'github-release'
 New-Item -ItemType Directory -Force $site, $assets | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding $false
 
-# Kit Windows : asukey le télécharge pour se mettre à jour.
+# Installateur Windows : fichier public, téléchargé par les versions qui lisent « setup ».
+if (-not $NoSetupExe) {
+    Copy-Item "$out\asukey-$version-setup.exe" $assets
+}
+# Kit zip : secours pour une version déjà installée qui ne sait lire que le zip.
 Copy-Item "$out\asukey-$version-kit.zip" $assets
 
 # dmg Mac (facultatif) : produit sur un Mac (macos/scripts/build-app.sh), puis joint à la version GitHub.
@@ -305,6 +320,9 @@ $info = [ordered]@{
     version = $version; date = (Get-Date -Format 'yyyy-MM-dd'); notes = $notes
     kit = "$releaseUrl/asukey-$version-kit.zip"; download = "https://github.com/$repo/releases/latest"; minimum = ''
 }
+if (-not $NoSetupExe) {
+    $info.setup = "$releaseUrl/asukey-$version-setup.exe"
+}
 if ($macAssetName) {
     $info.mac = "$releaseUrl/$macAssetName"
 }
@@ -353,8 +371,9 @@ $sectionMd
 
 ## Installer ou mettre à jour
 
-$(if ($storeUrl) { "- **Conseillé : [Microsoft Store]($storeUrl)**. Aucun avertissement de Windows, mises à jour automatiques.`n" })- **asukey 0.1.6.1 ou plus récent déjà installé** : asukey te propose cette version tout seul (au déverrouillage, une fois par jour), ou Réglages › À propos › **Rechercher une mise à jour**. Il télécharge le kit, vérifie son empreinte et s'installe.
-- **Première installation, ou version plus ancienne** : télécharge **asukey-$version-kit.zip**, clic droit › Extraire tout, puis double-clic sur **Installer asukey**. Ton coffre et tes réglages sont conservés.
+$(if ($storeUrl) { "- **Conseillé : [Microsoft Store]($storeUrl)**. Aucun avertissement de Windows, mises à jour automatiques.`n" })- **asukey déjà installé** : asukey te propose cette version tout seul (au déverrouillage, une fois par jour), ou Réglages › À propos › **Rechercher une mise à jour**. Une version qui lit l'installateur télécharge **asukey-$version-setup.exe**. Une version plus ancienne télécharge encore le kit zip. Dans les deux cas, l'empreinte signée est vérifiée.
+- **Première installation** : télécharge **asukey-$version-setup.exe**, puis double-clic. Windows peut demander d'approuver l'éditeur : réponds **Oui**, une seule fois. Ton coffre et tes réglages sont conservés.
+- **Secours** : **asukey-$version-kit.zip** reste joint. Extrais-le, puis double-clic sur **Installer asukey**.
 $(if ($macAssetName) { "- **macOS** : télécharge **$macAssetName**, ouvre le disque, glisse asukey dans Applications. Déjà installé : asukey sur Mac propose aussi la mise à jour (empreinte SHA-256 vérifiée).`n" })
 Page de téléchargement : $siteUrl · Journal de toutes les versions : https://github.com/$repo/blob/main/CHANGELOG.md
 
@@ -411,8 +430,11 @@ try { & "$PSScriptRoot\webstore.ps1" -Version $version -Out (Join-Path $out 'bou
 catch { Write-Warning "Paquets de l'extension non créés : $($_.Exception.Message)" }
 
 Write-Host ""
-Write-Host "Kit prêt : $out\asukey-$version-kit.zip" -ForegroundColor Green
-Write-Host "Envoie ce zip. Chez la personne : extraire, puis double-cliquer « Installer asukey »."
+Write-Host "Kit zip (secours) : $out\asukey-$version-kit.zip" -ForegroundColor Green
+if (-not $NoSetupExe -and (Test-Path "$out\asukey-$version-setup.exe")) {
+    Write-Host "Installateur EXE prêt : $out\asukey-$version-setup.exe" -ForegroundColor Green
+    Write-Host "Fichier public : double-clic sur l'EXE. Le zip reste le secours des versions qui ne lisent que le kit."
+}
 if ($macAssetName) { Write-Host "dmg Mac prêt : $assets\$macAssetName" -ForegroundColor Green }
 if (-not $Publish) {
     Write-Host ""

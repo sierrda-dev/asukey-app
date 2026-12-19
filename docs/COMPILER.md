@@ -56,12 +56,15 @@ par un asukey officiel. C'est voulu.
   - `windows-msix-x64` / `windows-msix-ARM64` — MSIX Release non signés (essai local ; kit officiel via
     `tools/release.ps1`) ;
   - `extension` — zips des boutiques (Chrome, Edge, Firefox).
+- Job CI `windows-setup-exe` : vérifie que `tools/kit/Make-SetupExe.ps1` enveloppe un kit factice en `.exe`.
+  Aucun installateur n’est publié. L’EXE officiel se fabrique sur le PC de l’éditeur avec `tools/release.ps1`.
 - Workflow manuel `.github/workflows/mac-dmg.yml` : artefact `asukey-mac-dmg` (ad hoc sans secrets Apple ;
-  notarié si `ASUKEY_MAC_*` sont configurés — `docs/MAC-PUBLICATION.md`).
+  notarié si `ASUKEY_MAC_*` sont configurés — `docs/MAC-PUBLICATION.md`). Ce workflow n’est pas lancé
+  à chaque push : le DMG n’est donc pas un artefact automatique comme le MSIX ou l’APK.
 
 ### Vérifier une version publiée
 
-1. Télécharge le kit depuis les Releases et `version.json` + `version.sig` depuis le site des mises à jour.
+1. Télécharge l’installateur (et le kit zip de secours) depuis les Releases, et `version.json` + `version.sig` depuis le site des mises à jour.
 2. `version.sig` est la signature ECDSA de `version.json` par la clé de l'éditeur (clé publique dans
    `src/Asukey.Core/Tools/ReleaseKey.cs`). `version.json` contient l'empreinte SHA-256 de chaque fichier publié :
    `Get-FileHash <fichier> -Algorithm SHA256` doit donner la même valeur.

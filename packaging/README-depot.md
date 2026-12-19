@@ -6,7 +6,7 @@ Gestionnaire de mots de passe **local** pour Windows 11. Tes mots de passe reste
 
 {{STORE}}
 {{MAC}}
-- **Télécharger le kit** : [{{SITE}}]({{SITE}})
+- **Télécharger l’installateur** : [{{SITE}}]({{SITE}}) — double-clic sur `asukey-{{VERSION}}-setup.exe`
 - **Déjà installé** (0.1.2 ou plus récent) : asukey propose les mises à jour tout seul.
 - **Toutes les versions** : [Releases](https://github.com/{{REPO}}/releases) · [Journal des versions](CHANGELOG.md)
 
@@ -14,13 +14,14 @@ Gestionnaire de mots de passe **local** pour Windows 11. Tes mots de passe reste
 
 {{NOTES}}
 
-## Installer avec le kit
+## Installer avec l’installateur
 
-1. Télécharge `asukey-{{VERSION}}-kit.zip` depuis la [dernière version](https://github.com/{{REPO}}/releases/latest), ou depuis la page de téléchargement.
-2. Clic droit › **Extraire tout**.
-3. Double-clic sur **Installer asukey**.
-4. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
-5. asukey s’ouvre. Crée ton coffre, puis imprime le kit d’urgence.
+1. Télécharge `asukey-{{VERSION}}-setup.exe` depuis la [page de téléchargement]({{SITE}}), ou depuis la [dernière version](https://github.com/{{REPO}}/releases/latest).
+2. Double-clic sur ce fichier.
+3. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
+4. asukey s’ouvre. Crée ton coffre, puis imprime le kit d’urgence.
+
+Secours : `asukey-{{VERSION}}-kit.zip` reste joint, pour une version déjà installée qui ne sait lire que le zip. Extrais-le, puis double-clic sur **Installer asukey**.
 
 Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires › Exécuter quand même**.
 

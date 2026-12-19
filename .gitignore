@@ -5,6 +5,15 @@ obj/
 AppPackages/
 artifacts/
 release/
+# Installateurs et paquets : hors de l'historique Git (artefacts CI ou fichiers de l'éditeur).
+*.exe
+*.msi
+*.msix
+*.msixbundle
+*.appx
+*.apk
+*.aab
+*.dmg
 
 # Identifiants OAuth (OneDrive, Google Drive, pCloud) : fichier local, jamais publié.
 src/Asukey.Core/Sync/CloudApps.Local.cs
