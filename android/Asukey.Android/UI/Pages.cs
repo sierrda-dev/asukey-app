@@ -270,9 +270,9 @@ sealed class WatchtowerPage
     /// <summary>
     /// Pastille « +4 depuis hier » (ou depuis le dernier jour connu) sous le cadran ; null sans historique ou sans écart.
     /// </summary>
-    View? DeltaChip(int score)
+    /// <summary>Écart du score avec le dernier jour enregistré avant aujourd'hui (« +4 depuis hier ») ; null sans écart.</summary>
+    public static (int Diff, string Text)? ScoreDelta(int score)
     {
-        var c = a;
         var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var before = (App.Prefs.ScoreHistory ?? []).Where(kv => string.CompareOrdinal(kv.Key, today) < 0)
             .OrderByDescending(kv => kv.Key, StringComparer.Ordinal).Select(kv => (kv.Key, kv.Value)).FirstOrDefault();
@@ -281,13 +281,16 @@ sealed class WatchtowerPage
         if (diff == 0) return null;
         var yesterday = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         var sign = diff > 0 ? "+" : "";
-        string text;
-        if (before.Key == yesterday) text = T("{0}{1} depuis hier", sign, diff);
-        else
-        {
-            var d = DateTime.ParseExact(before.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
-            text = T("{0}{1} depuis le {2}", sign, diff, d.ToString(L10n.Culture.TwoLetterISOLanguageName == "en" ? "MMM d" : "d MMM", L10n.Culture));
-        }
+        if (before.Key == yesterday) return (diff, T("{0}{1} depuis hier", sign, diff));
+        var d = DateTime.ParseExact(before.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return (diff, T("{0}{1} depuis le {2}", sign, diff, d.ToString(L10n.Culture.TwoLetterISOLanguageName == "en" ? "MMM d" : "d MMM", L10n.Culture)));
+    }
+
+    View? DeltaChip(int score)
+    {
+        var c = a;
+        if (ScoreDelta(score) is not { } delta) return null;
+        var (diff, text) = delta;
         var tint = diff > 0 ? Ui.Good(c) : Ui.Error(c);
         var chip = Ui.Text(c, text, Resource.Attribute.textAppearanceLabelLarge, tint);
         chip.Background = Ui.Round(c, Ui.Pastel(c, tint), 16);

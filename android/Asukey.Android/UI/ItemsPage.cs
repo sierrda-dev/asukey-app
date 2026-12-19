@@ -658,6 +658,10 @@ sealed class ItemsPage
                 entries.Add(new Entry(null, l[i], (i == 0 ? 1 : 0) | (i == l.Count - 1 ? 2 : 0)));
         }
 
+        // « En un coup d'œil » (Google Health) : score, éléments à réparer et synchro, en tête de l'accueil du coffre.
+        if (scope == "all" && category == null && query.Length == 0 && selection == null && App.Report() is { Total: > 0 } glance)
+            entries.Add(new Entry(null, null, 0, Glance: $"{glance.Score}|{glance.Alerts}|{App.Settings.Cloud?.LastSync:O}|{App.Settings.Cloud?.LastError}|{App.Cloud.Busy}"));
+
         // Hub « Catégories » (coffre local) quand on parcourt tout sans filtre.
         if (scope == "all" && category == null && query.Length == 0 && cats.Count > 0)
         {
@@ -833,7 +837,8 @@ sealed class ItemsPage
     sealed record Entry(
         string? Header, VaultItem? Item, int Edges,
         int Icon = 0, int Tint = 0,
-        string? browseCat = null, string? browseLabel = null, int browseCount = 0);
+        string? browseCat = null, string? browseLabel = null, int browseCount = 0,
+        string? Glance = null);
 
     sealed class Holder(FrameLayout v) : RecyclerView.ViewHolder(v)
     {
@@ -858,6 +863,7 @@ sealed class ItemsPage
             var e = entries[position];
             if (e.Header != null) return 0;
             if (e.browseCat != null) return 2;
+            if (e.Glance != null) return 3;
             return 1;
         }
 
@@ -880,6 +886,11 @@ sealed class ItemsPage
                     : Ui.SectionTitle(c, e.Header));
                 return;
             }
+            if (e.Glance != null)
+            {
+                box.AddView(page.GlanceRow());
+                return;
+            }
             if (e.browseCat != null)
             {
                 box.AddView(page.CategoryRow(e.browseCat, e.browseLabel!, e.browseCount, e.Icon, e.Tint, e.Edges));
@@ -894,12 +905,13 @@ sealed class ItemsPage
         public override int OldListSize => before.Count;
         public override int NewListSize => after.Count;
         public override bool AreItemsTheSame(int o, int n) => before[o].Header != null ? before[o].Header == after[n].Header
+            : before[o].Glance != null ? after[n].Glance != null
             : before[o].browseCat != null ? before[o].browseCat == after[n].browseCat
             : after[n].Item != null && after[n].Item!.Id == before[o].Item?.Id;
         public override bool AreContentsTheSame(int o, int n)
         {
             var (a, b) = (before[o], after[n]);
-            return a.Header == b.Header && a.Edges == b.Edges && a.browseCat == b.browseCat && a.browseCount == b.browseCount && a.Item?.Updated == b.Item?.Updated && a.Item?.Fav == b.Item?.Fav
+            return a.Header == b.Header && a.Glance == b.Glance && a.Edges == b.Edges && a.browseCat == b.browseCat && a.browseCount == b.browseCount && a.Item?.Updated == b.Item?.Updated && a.Item?.Fav == b.Item?.Fav
                 && a.Item?.Title == b.Item?.Title
                 && (a.Item == null || Search.Subtitle(a.Item) == Search.Subtitle(b.Item!));
         }
@@ -970,6 +982,69 @@ sealed class ItemsPage
             }
             base.OnChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
         }
+    }
+
+    /// <summary>Le score ne compte depuis 0 qu'une fois par lancement (pas à chaque rafraîchissement de la liste).</summary>
+    static bool glanceCounted;
+
+    /// <summary>
+    /// Bandeau « En un coup d'œil » : trois tuiles (score de la Sentinelle et son écart, éléments à réparer, synchro).
+    /// Les deux premières ouvrent la Sentinelle ; la troisième synchronise (ou ouvre les Réglages sans coffre en ligne).
+    /// </summary>
+    View GlanceRow()
+    {
+        var c = a;
+        var r = App.Report()!;
+        View Tile(string label, View value, string sub, int subTint, string description, Action click)
+        {
+            var subView = Ui.Text(c, sub, Resource.Attribute.textAppearanceBodySmall, subTint);
+            subView.SetMaxLines(1);
+            subView.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
+            var inner = Ui.V(c, 2, Ui.Text(c, label, Resource.Attribute.textAppearanceLabelMedium, Ui.Muted(c)), value, subView);
+            var card = Ui.Card(c, Ui.Pad(inner, 12, 10, 12, 12), Ui.Raised(c), 20);
+            card.LayoutParameters = Ui.Lp(0, Ui.Match, 1);
+            card.Clickable = true;
+            card.Focusable = true;
+            card.Click += (_, _) => click();
+            Ui.AsButton(card, description);
+            Ui.PressScale(card, 0.96f);
+            return card;
+        }
+        var scoreTint = r.Score >= 75 ? Ui.Good(c) : r.Score >= 55 ? Ui.StepTwoFactor(c) : r.Score >= 35 ? Ui.Warn(c) : Ui.Error(c);
+        var scoreText = Ui.Text(c, r.Score.ToString(Culture), Resource.Attribute.textAppearanceHeadlineSmallEmphasized, scoreTint);
+        if (!glanceCounted) { glanceCounted = true; Motion.CountUp(scoreText, r.Score); }
+        var delta = WatchtowerPage.ScoreDelta(r.Score);
+        var score = Tile(T("Sentinelle"), scoreText, delta?.Text ?? T(r.Verdict), delta is { Diff: < 0 } ? Ui.Error(c) : delta != null ? Ui.Good(c) : Ui.Muted(c),
+            T("Score de sécurité : {0} sur 100, {1}", r.Score, T(r.Verdict)), () => a.ShowPage(1));
+
+        var fixTint = r.Alerts == 0 ? Ui.Good(c) : r.Breached.Count > 0 ? Ui.Error(c) : Ui.Warn(c);
+        var fixText = Ui.Text(c, r.Alerts.ToString(Culture), Resource.Attribute.textAppearanceHeadlineSmallEmphasized, r.Alerts == 0 ? Ui.OnSurface(c) : fixTint);
+        var fixSub = r.Breached.Count > 0 ? T("{0} compromis", r.Breached.Count)
+            : r.Reused.Count > 0 ? T("{0} réutilisé(s)", r.Reused.Count)
+            : r.Weak.Count > 0 ? T("{0} faible(s)", r.Weak.Count) : T("Rien à réparer");
+        var fix = Tile(T("À réparer"), fixText, fixSub, Ui.Muted(c), $"{T("À réparer")} : {r.Alerts}. {fixSub}", () => a.ShowPage(1));
+
+        View sync;
+        if (App.Settings.Cloud is { } link)
+        {
+            var failed = link.LastError is { Length: > 0 };
+            var icon = Ui.Icon(c, failed ? Resource.Drawable.ms_cloud_off : Resource.Drawable.ms_sync, 28, failed ? Ui.Error(c) : Ui.Primary(c));
+            var iconBox = new FrameLayout(c);
+            iconBox.AddView(icon, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.CenterVertical));
+            iconBox.SetMinimumHeight(Ui.Dp(c, 32));
+            var when = App.Cloud.Busy ? T("Synchronisation…") : failed ? T("Échec, toucher pour réessayer") : L10n.Ago(link.LastSync);
+            sync = Tile(T("Synchro"), iconBox, when, failed ? Ui.Error(c) : Ui.Muted(c), $"{T("Synchroniser")}. {when}", () => _ = SyncAsync());
+        }
+        else
+        {
+            var iconBox = new FrameLayout(c);
+            iconBox.AddView(Ui.Icon(c, Resource.Drawable.ms_cloud_off, 28, Ui.Muted(c)), new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.CenterVertical));
+            iconBox.SetMinimumHeight(Ui.Dp(c, 32));
+            sync = Tile(T("Synchro"), iconBox, T("Sur ce téléphone"), Ui.Muted(c), T("Synchro désactivée : coffre sur ce téléphone. Ouvrir les Réglages"), () => a.ShowPage(2));
+        }
+        var row = Ui.H(c, 8, score, fix, sync);
+        Ui.Pad(row, 16, 4, 16, 8);
+        return row;
     }
 
     /// <summary>Tuile de catégorie (grille de deux colonnes) : pastille teintée, nom et nombre d'éléments.</summary>
