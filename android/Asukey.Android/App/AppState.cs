@@ -197,6 +197,8 @@ sealed class DroidPrefs
     public bool SwipeHintShown { get; set; }
     /// <summary>Astuce « Afficher » (choisir un coffre, épingler un tag) déjà montrée (0.4.2).</summary>
     public bool NavHintShown { get; set; }
+    /// <summary>Période de la courbe de la Sentinelle : 7, 30 ou 90 jours (0.4.15).</summary>
+    public int TrendDays { get; set; } = 30;
     /// <summary>Tri de la liste, comme le bouton « Trier » de Windows : updated (par défaut, comme Windows), title ou created (0.4.2).</summary>
     public string Sort { get; set; } = "updated";
     /// <summary>Suggestions du remplissage automatique dans la barre du clavier (Android 11+).</summary>
