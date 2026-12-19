@@ -1,12 +1,12 @@
 # Enveloppe les fichiers d'installation dans un seul fichier .exe.
 # L'EXE n'installe pas asukey tout seul : au double-clic, il extrait ces fichiers (dossiers conservés)
 # puis lance « Installer asukey.cmd », qui approuve le certificat et installe le paquet MSIX signé.
-# Le zip interne est collé à la fin de l'EXE (marque ASUKEYKT), pour que la mise à jour automatique
-# puisse le lire sans lancer l'installateur. Ce zip n'est pas un téléchargement public.
+# L'archive interne est collée à la fin de l'EXE (marque ASUKEYPL), pour que la mise à jour automatique
+# puisse la lire sans lancer l'installateur. Cette archive n'est pas un téléchargement public.
 # Signer l'EXE après cette étape.
 #
-#   powershell -ExecutionPolicy Bypass -File tools\kit\Make-SetupExe.ps1 `
-#       -KitDir release\asukey-0.4.2 -OutFile release\asukey-0.4.2-setup.exe -Version 0.4.2
+#   powershell -ExecutionPolicy Bypass -File tools\setup\Make-SetupExe.ps1 `
+#       -SourceDir release\asukey-0.4.2 -OutFile release\asukey-0.4.2-setup.exe -Version 0.4.2
 #
 # Le compilateur C# fourni avec Windows (.NET Framework) fabrique l'EXE. IExpress n'est pas utilisé :
 # en ligne de commande il échoue souvent (code 1) hors session interactive.
@@ -14,7 +14,7 @@
 # Aucun EXE n'est enregistré dans Git. release.ps1 joint ensuite seulement l'EXE.
 
 param(
-    [Parameter(Mandatory = $true)][string]$KitDir,
+    [Parameter(Mandatory = $true)][string]$SourceDir,
     [Parameter(Mandatory = $true)][string]$OutFile,
     [string]$Version = '',
     [string]$CertThumbprint = ''
@@ -23,13 +23,13 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ($env:OS -ne 'Windows_NT') { throw "L'installateur EXE se fabrique seulement sur Windows." }
-if (-not (Test-Path -LiteralPath $KitDir)) { throw "Dossier du kit introuvable : $KitDir" }
+if (-not (Test-Path -LiteralPath $SourceDir)) { throw "Dossier d'installation introuvable : $SourceDir" }
 
-$kit = (Resolve-Path -LiteralPath $KitDir).Path
-$launcher = Join-Path $kit 'Installer asukey.cmd'
-$msix = Get-ChildItem -LiteralPath (Join-Path $kit 'fichiers') -Filter '*.msix' -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not (Test-Path -LiteralPath $launcher)) { throw "Le kit doit contenir « Installer asukey.cmd »." }
-if (-not $msix) { throw "Le kit doit contenir un paquet .msix dans fichiers\." }
+$source = (Resolve-Path -LiteralPath $SourceDir).Path
+$launcher = Join-Path $source 'Installer asukey.cmd'
+$msix = Get-ChildItem -LiteralPath (Join-Path $source 'fichiers') -Filter '*.msix' -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not (Test-Path -LiteralPath $launcher)) { throw "Le dossier d'installation doit contenir « Installer asukey.cmd »." }
+if (-not $msix) { throw "Le dossier d'installation doit contenir un paquet .msix dans fichiers\." }
 
 $stub = Join-Path $PSScriptRoot 'SetupStub.cs'
 if (-not (Test-Path -LiteralPath $stub)) { throw "SetupStub.cs est introuvable à côté de Make-SetupExe.ps1." }
@@ -49,8 +49,8 @@ if (Test-Path -LiteralPath $outFull) { Remove-Item -LiteralPath $outFull -Force 
 $work = Join-Path $env:TEMP ("asukey-setup-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 try {
-    $zip = Join-Path $work 'kit.zip'
-    Compress-Archive -Path (Join-Path $kit '*') -DestinationPath $zip -Force
+    $zip = Join-Path $work 'payload.zip'
+    Compress-Archive -Path (Join-Path $source '*') -DestinationPath $zip -Force
 
     $cscArgs = @(
         '/nologo', '/optimize+', '/target:exe',
@@ -64,9 +64,9 @@ try {
         throw "La compilation de l'installateur EXE a échoué (code $LASTEXITCODE)."
     }
 
-    # Kit après le programme. La signature, plus bas, doit venir après : elle se place en fin de fichier.
+    # Archive après le programme. La signature, plus bas, doit venir après : elle se place en fin de fichier.
     $zipBytes = [IO.File]::ReadAllBytes($zip)
-    $magic = [Text.Encoding]::ASCII.GetBytes('ASUKEYKT')
+    $magic = [Text.Encoding]::ASCII.GetBytes('ASUKEYPL')
     $lenBytes = [BitConverter]::GetBytes([int64]$zipBytes.Length)
     $fs = [IO.File]::Open($outFull, [IO.FileMode]::Append, [IO.FileAccess]::Write)
     try {

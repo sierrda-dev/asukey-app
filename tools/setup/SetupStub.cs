@@ -1,7 +1,7 @@
 // Petit programme Windows : au double-clic, extrait les fichiers d'installation (ajoutés à la fin de l'EXE)
 // puis lance « Installer asukey.cmd ». Compilé par Make-SetupExe.ps1. Ce n'est pas asukey.exe.
-// Le zip interne est collé après le programme, avec la marque ASUKEYKT : asukey déjà installé peut
-// le lire sans lancer l'EXE. Ce zip n'est pas proposé au téléchargement.
+// L'archive interne est collée après le programme, avec la marque ASUKEYPL : asukey déjà installé peut
+// la lire sans lancer l'EXE. Cette archive n'est pas proposée au téléchargement.
 // La signature Authenticode, si elle est ajoutée ensuite, se place après cette marque.
 using System;
 using System.Diagnostics;
@@ -12,7 +12,7 @@ using System.Text;
 
 internal static class SetupStub
 {
-    private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ASUKEYKT");
+    private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ASUKEYPL");
 
     private static int Main()
     {
@@ -25,7 +25,7 @@ internal static class SetupStub
             Directory.CreateDirectory(dest);
 
             string self = Assembly.GetExecutingAssembly().Location;
-            using (Stream zip = OpenKit(self))
+            using (Stream zip = OpenPayload(self))
             using (var archive = new ZipArchive(zip, ZipArchiveMode.Read))
             {
                 foreach (ZipArchiveEntry entry in archive.Entries)
@@ -33,7 +33,7 @@ internal static class SetupStub
                     string target = Path.GetFullPath(Path.Combine(dest, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
                     string root = dest.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
                     if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("Chemin refusé dans le kit : " + entry.FullName);
+                        throw new InvalidOperationException("Chemin refusé dans l'installateur : " + entry.FullName);
                     if (string.IsNullOrEmpty(entry.Name))
                     {
                         Directory.CreateDirectory(target);
@@ -74,8 +74,8 @@ internal static class SetupStub
         }
     }
 
-    // Cherche la marque dans les derniers 512 Ko : la signature Windows peut suivre le kit.
-    private static Stream OpenKit(string exe)
+    // Cherche la marque dans les derniers 512 Ko : la signature Windows peut suivre l'archive.
+    private static Stream OpenPayload(string exe)
     {
         using (var file = File.OpenRead(exe))
         {
@@ -108,11 +108,11 @@ internal static class SetupStub
                     if (n <= 0) break;
                     got += n;
                 }
-                if (got != zip.Length) throw new InvalidOperationException("Le kit dans cet installateur est incomplet.");
+                if (got != zip.Length) throw new InvalidOperationException("Les fichiers dans cet installateur sont incomplets.");
                 return new MemoryStream(zip, false);
             }
         }
-        throw new InvalidOperationException("Le kit est introuvable dans cet installateur.");
+        throw new InvalidOperationException("Les fichiers d'installation sont introuvables dans cet installateur.");
     }
 
     private static bool Match(byte[] tail, int i)

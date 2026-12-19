@@ -9,16 +9,16 @@ public sealed class UpdatePackageException(string message) : Exception(message);
 /// <summary>
 /// Mise à jour par l'installateur EXE. asukey télécharge le fichier annoncé, vérifie son empreinte SHA-256
 /// — elle figure dans version.json, signé par la clé de l'éditeur — puis en tire le paquet MSIX de son
-/// processeur. L'EXE n'est pas lancé : les fichiers d'installation sont lus à la fin du fichier (marque ASUKEYKT).
-/// Le zip n'est plus un téléchargement public : il reste seulement à l'intérieur de l'EXE.
+/// processeur. L'EXE n'est pas lancé : les fichiers d'installation sont lus à la fin du fichier (marque ASUKEYPL).
+/// L'archive interne n'est pas un téléchargement : elle reste seulement à l'intérieur de l'EXE.
 /// Windows vérifie ensuite que le paquet est signé par le même certificat.
 /// </summary>
 public static class UpdatePackage
 {
     /// <summary>Taille maximale acceptée pour l'installateur (protection contre un téléchargement sans fin).</summary>
-    public const long MaxKitBytes = 600L * 1024 * 1024;
+    public const long MaxSetupBytes = 600L * 1024 * 1024;
 
-    private static readonly byte[] SetupMagic = "ASUKEYKT"u8.ToArray();
+    private static readonly byte[] SetupMagic = "ASUKEYPL"u8.ToArray();
 
     public sealed record Extracted(string MainPackage, IReadOnlyList<string> Dependencies);
 
@@ -36,8 +36,8 @@ public static class UpdatePackage
     public static string Architecture => RuntimeInformation.OSArchitecture == System.Runtime.InteropServices.Architecture.Arm64 ? "arm64" : "x64";
 
     /// <summary>
-    /// Télécharge l'installateur EXE, vérifie son empreinte, puis en extrait le zip interne sans lancer l'EXE.
-    /// Renvoie le chemin du zip, prêt pour <see cref="Extract"/>.
+    /// Télécharge l'installateur EXE, vérifie son empreinte, puis en extrait l'archive interne sans lancer l'EXE.
+    /// Renvoie le chemin de cette archive, prêt pour <see cref="Extract"/>.
     /// </summary>
     public static async Task<string> DownloadSetupAsync(UpdateInfo info, HttpClient http, string folder, IProgress<double>? progress = null, CancellationToken ct = default)
     {
@@ -49,7 +49,7 @@ public static class UpdatePackage
         using var resp = await http.GetAsync(new Uri(info.Setup!), HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         resp.EnsureSuccessStatusCode();
         var total = resp.Content.Headers.ContentLength;
-        if (total > MaxKitBytes) throw new UpdatePackageException("L'installateur annoncé est anormalement gros.");
+        if (total > MaxSetupBytes) throw new UpdatePackageException("L'installateur annoncé est anormalement gros.");
         using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         await using (var input = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false))
         await using (var output = File.Create(setupPath))
@@ -60,7 +60,7 @@ public static class UpdatePackage
             while ((n = await input.ReadAsync(buf, ct).ConfigureAwait(false)) > 0)
             {
                 done += n;
-                if (done > MaxKitBytes) throw new UpdatePackageException("L'installateur téléchargé est anormalement gros.");
+                if (done > MaxSetupBytes) throw new UpdatePackageException("L'installateur téléchargé est anormalement gros.");
                 sha.AppendData(buf, 0, n);
                 await output.WriteAsync(buf.AsMemory(0, n), ct).ConfigureAwait(false);
                 if (total is > 0) progress?.Report(Math.Min(1.0, (double)done / total.Value));
@@ -72,13 +72,13 @@ public static class UpdatePackage
             File.Delete(setupPath);
             throw new UpdatePackageException("L'installateur téléchargé ne correspond pas à l'empreinte signée par l'éditeur : il a été supprimé, rien n'est installé.");
         }
-        var zipPath = Path.Combine(folder, "kit.zip");
-        ExtractKitFromSetup(setupPath, zipPath);
-        return zipPath;
+        var archivePath = Path.Combine(folder, "payload.zip");
+        ExtractPayloadFromSetup(setupPath, archivePath);
+        return archivePath;
     }
 
-    /// <summary>Lit le zip collé à la fin de l'installateur (marque ASUKEYKT). La signature Windows peut suivre la marque.</summary>
-    public static void ExtractKitFromSetup(string setupExe, string zipPath)
+    /// <summary>Lit l'archive collée à la fin de l'installateur (marque ASUKEYPL). La signature Windows peut suivre la marque.</summary>
+    public static void ExtractPayloadFromSetup(string setupExe, string archivePath)
     {
         using var file = File.OpenRead(setupExe);
         long length = file.Length;
@@ -99,11 +99,11 @@ public static class UpdatePackage
             long zipLength = BitConverter.ToInt64(tail, i + 8);
             long markerAt = length - window + i;
             long zipAt = markerAt - zipLength;
-            if (zipLength < 4 || zipLength > MaxKitBytes || zipAt < 0) continue;
+            if (zipLength < 4 || zipLength > MaxSetupBytes || zipAt < 0) continue;
             file.Seek(zipAt, SeekOrigin.Begin);
             if (file.ReadByte() != 'P' || file.ReadByte() != 'K') continue;
             file.Seek(zipAt, SeekOrigin.Begin);
-            using var output = File.Create(zipPath);
+            using var output = File.Create(archivePath);
             var buf = new byte[81920];
             long left = zipLength;
             while (left > 0)
@@ -119,13 +119,13 @@ public static class UpdatePackage
     }
 
     /// <summary>
-    /// Extrait du zip interne le paquet de ce processeur (fichiers/Coffre_&lt;version&gt;_&lt;arch&gt;.msix) et ses dépendances
+    /// Extrait de l'archive interne le paquet de ce processeur (fichiers/Coffre_&lt;version&gt;_&lt;arch&gt;.msix) et ses dépendances
     /// (fichiers/dependances/&lt;arch&gt;/). Seuls ces fichiers sont extraits, sous un nom sûr.
     /// </summary>
-    public static Extracted Extract(string kitZip, string version, string architecture, string folder)
+    public static Extracted Extract(string archivePath, string version, string architecture, string folder)
     {
         Directory.CreateDirectory(folder);
-        using var zip = ZipFile.OpenRead(kitZip);
+        using var zip = ZipFile.OpenRead(archivePath);
         // Compress-Archive de Windows PowerShell écrit des « \ » dans les noms : les deux séparateurs sont acceptés.
         static string Norm(ZipArchiveEntry e) => e.FullName.Replace('\\', '/').TrimStart('/');
         // « asukey_… » à partir des paquets qui le portent ; « Coffre_… » pour les paquets publiés jusqu'ici.
@@ -154,7 +154,7 @@ public static class UpdatePackage
 
     private static void Copy(ZipArchiveEntry e, string dest)
     {
-        if (e.Length > MaxKitBytes) throw new UpdatePackageException("Paquet anormalement gros dans l'installateur.");
+        if (e.Length > MaxSetupBytes) throw new UpdatePackageException("Paquet anormalement gros dans l'installateur.");
         using var input = e.Open();
         using var output = File.Create(dest);
         input.CopyTo(output);
