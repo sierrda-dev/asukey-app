@@ -4,7 +4,7 @@ import Foundation
 /// « importé » et le nom du dossier d'origine.
 public enum Importers {
     public enum Format: String, CaseIterable, Identifiable {
-        case csv, bitwarden, onePux, proton
+        case csv, bitwarden, onePux, proton, cxf
         public var id: String { rawValue }
         public var label: String {
             switch self {
@@ -12,6 +12,7 @@ public enum Importers {
             case .bitwarden: return "JSON non chiffré (.json)"
             case .onePux: return "Archive .1pux"
             case .proton: return "Proton Pass (.zip ou data.json)"
+            case .cxf: return "Format d'échange CXF (.json)"
             }
         }
         public var fileExtension: String {
@@ -20,6 +21,7 @@ public enum Importers {
             case .bitwarden: return "json"
             case .onePux: return "1pux"
             case .proton: return "zip"
+            case .cxf: return "json"
             }
         }
     }
@@ -50,6 +52,11 @@ public enum Importers {
         it["custom"] = .array((it["custom"]?.array ?? []) + [.object(["id": .string(Bytes.newId()), "label": .string(label), "value": .string(value), "type": .string(type)])])
     }
 
+    static func isCxf(_ data: Data) -> Bool {
+        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return false }
+        return o["accounts"] is [Any] && o["items"] == nil
+    }
+
     public static func read(_ format: Format, file: URL) throws -> ImportResult {
         switch format {
         case .csv:
@@ -58,8 +65,11 @@ public enum Importers {
                 throw VaultError("IMPORT", "Fichier CSV illisible")
             }
             return try csv(text)
-        case .bitwarden:
-            return try bitwarden(try Data(contentsOf: file))
+        case .bitwarden, .cxf:
+            // Un fichier .json peut être l'un ou l'autre : le CXF se reconnaît à sa liste « accounts ».
+            let data = try Data(contentsOf: file)
+            if format == .cxf || isCxf(data) { return try Cxf.read(data) }
+            return try bitwarden(data)
         case .onePux:
             let dir = try Zip.extract(file)
             defer { try? FileManager.default.removeItem(at: dir) }

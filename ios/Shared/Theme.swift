@@ -5,10 +5,25 @@ import UIKit
 /// Couleurs, icônes et formes communes, comme la version Windows : tuiles en carré arrondi (arrondi proportionnel
 /// à la taille), couleur par catégorie, bleu asukey.
 enum Theme {
-    static let accent = Color(red: 0.10, green: 0.43, blue: 0.96)        // #1a6ef5
+    /// Bleu d'asukey (#0570EB, comme Windows 0.3.1 et la version Mac).
+    static let accent = Color(red: 5 / 255, green: 112 / 255, blue: 235 / 255)
     static let blue = Color(red: 59 / 255, green: 111 / 255, blue: 242 / 255)
     static let purple = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
     static let brand = LinearGradient(colors: [blue, purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    /// Étapes du Parcours de connexion (Windows 0.4.1, Theme.StepPassword/StepTwoFactor/StepPasskey) : mot de passe
+    /// orange, 2FA jaune, clé d'accès vert, en clair et en sombre.
+    static let stepPassword = dynamic(light: 0xC25E00, dark: 0xF08A1C)
+    static let stepTwoFactor = dynamic(light: 0xA87C00, dark: 0xF2C230)
+    static let stepPasskey = dynamic(light: 0x0F7B0F, dark: 0x3CC56E)
+
+    /// Couleur qui suit le thème clair ou sombre.
+    static func dynamic(light: UInt32, dark: UInt32) -> Color {
+        func ui(_ v: UInt32) -> UIColor {
+            UIColor(red: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255, blue: CGFloat(v & 0xff) / 255, alpha: 1)
+        }
+        return Color(uiColor: UIColor { t in t.userInterfaceStyle == .dark ? ui(dark) : ui(light) })
+    }
 
     static func tileRadius(_ size: CGFloat) -> CGFloat { (size * 0.22).rounded() }
 
@@ -64,10 +79,38 @@ enum Theme {
         }
     }
 
+    /// Icône d'un coffre : clés de VaultLook.Icons (Windows 0.2.0) traduites en symboles SF.
+    static func vaultSymbol(_ ref: Vault.VaultRef) -> String {
+        switch ref.icon {
+        case "briefcase": return "briefcase.fill"
+        case "home": return "house.fill"
+        case "people": return "person.2.fill"
+        case "heart": return "heart.fill"
+        case "card": return "creditcard.fill"
+        case "code": return "chevron.left.forwardslash.chevron.right"
+        case "game": return "gamecontroller.fill"
+        case "plane": return "airplane"
+        case "school": return "graduationcap.fill"
+        case "star": return "star.fill"
+        case "shield": return "shield.fill"
+        case "lock": return "lock.fill"
+        default: return ref.shared ? "person.2.fill" : "lock.fill"
+        }
+    }
+
     static func hex(_ s: String) -> Color {
         let h = s.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         guard h.count == 6, let v = UInt32(h, radix: 16) else { return accent }
         return Color(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
+    }
+
+    /// Libellés des champs de la fiche (Theme.FieldLabel sous Windows, fieldLabel sur Mac).
+    static let label = dynamic(light: 0x5B5FC7, dark: 0xA5A8F0)
+
+    /// « mardi 24 novembre 2026 à 10:12 ».
+    static func longDate(_ ms: Int64) -> String {
+        Date(timeIntervalSince1970: Double(ms) / 1000)
+            .formatted(.dateTime.weekday(.wide).day().month(.wide).year().hour().minute())
     }
 
     static func date(_ ms: Int64) -> String {
@@ -80,31 +123,149 @@ enum Theme {
     }
 
     static func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
+    /// Paliers de robustesse de la Sentinelle Windows (Security.cs, BucketOf) : bits d'entropie.
+    static let bucketLabels = ["Fantastique", "Très bon", "Bon", "Faible", "Très faible"]
+    static let bucketColors: [Color] = [
+        Color(red: 0.30, green: 0.62, blue: 0.18), Color(red: 0.42, green: 0.78, blue: 0.24), Color(red: 0.64, green: 0.86, blue: 0.33),
+        Color(red: 0.95, green: 0.80, blue: 0.25), Color(red: 0.95, green: 0.55, blue: 0.20),
+    ]
+    /// Teinte lisible d'un palier (texte et jauge), en clair et en sombre : vert, vert, vert clair, ambre, orange.
+    static func bucketTint(_ b: Int) -> Color {
+        switch b {
+        case 0, 1: return dynamic(light: 0x0F7B0F, dark: 0x3CC56E)
+        case 2: return dynamic(light: 0x3F7D12, dark: 0x9BD65A)
+        case 3: return dynamic(light: 0xA87C00, dark: 0xF2C230)
+        default: return dynamic(light: 0xC25E00, dark: 0xF08A1C)
+        }
+    }
+
+    static func bucket(_ bits: Int) -> Int { bits >= 100 ? 0 : bits >= 80 ? 1 : bits >= 60 ? 2 : bits >= 40 ? 3 : 4 }
+
+    /// Appréciation du score (cadran de la Sentinelle), comme Windows.
+    static func verdict(_ score: Int) -> String {
+        score >= 90 ? "Fantastique" : score >= 75 ? "Très bon" : score >= 55 ? "Bon" : score >= 35 ? "Moyen" : "Faible"
+    }
+
+    /// Couleur pastel stable pour un titre (tuile à deux lettres).
+    static func pastel(_ title: String) -> Color {
+        let palette: [Color] = [.yellow, .green, .mint, .teal, .cyan, .blue, .indigo, .purple, .pink, .orange]
+        let sum = title.lowercased().unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
+        return palette[sum % palette.count]
+    }
+
+    /// Deux premières lettres du titre (« Je » pour Jellyfin), comme 1Password.
+    static func initials(_ title: String) -> String {
+        let letters = title.filter { $0.isLetter || $0.isNumber }
+        guard let first = letters.first else { return "?" }
+        let second = letters.dropFirst().first.map { String($0).lowercased() } ?? ""
+        return String(first).uppercased() + second
+    }
 }
 
-/// Tuile d'un élément : initiale du titre sur la couleur de sa catégorie, ou icône de la catégorie.
+/// Tuile d'un élément, comme 1Password et la version Windows : logo du site quand il est connu (téléchargé depuis
+/// le site lui-même), sinon deux lettres sur un fond pastel pour un identifiant, ou l'icône de la catégorie.
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 40
+    @State private var logo: UIImage?
+    @AppStorage(SiteLogos.settingKey) private var logosOn = true
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(Theme.color(item.category).gradient)
-            .frame(width: size, height: size)
-            .overlay {
-                if item.category == .login, let first = item.title.first, first.isLetter {
-                    Text(String(first).uppercased()).font(.system(size: size * 0.45, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                } else {
-                    Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+        Group {
+            if let logo {
+                Image(uiImage: logo).resizable().interpolation(.high).scaledToFit()
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous))
+            } else if item.category == .login || item.category == .password {
+                let tint = Theme.pastel(item.title)
+                RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
+                    .fill(tint.opacity(0.28))
+                    .frame(width: size, height: size)
+                    .overlay {
+                        Text(Theme.initials(item.title))
+                            .font(.system(size: size * 0.36, weight: .semibold, design: .rounded))
+                            .foregroundStyle(tint.mix(with: .black, by: 0.55))
+                    }
+            } else {
+                CategoryIcon(category: item.category, size: size)
+            }
+        }
+        .task(id: "\(item.host)|\(logosOn)") {
+            guard logosOn, !item.host.isEmpty else { logo = nil; return }
+            if let img = SiteLogos.cached(item.host) { logo = img; return }
+            let img = await SiteLogos.shared.logo(for: item.host)
+            withAnimation(.easeOut(duration: 0.2)) { logo = img }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Icône des réglages et des rubriques de l'accueil : symbole coloré sur fond pastel, comme 1Password.
+struct PastelIcon: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 34
+    var circle = false
+
+    var body: some View {
+        Group {
+            if circle { Circle().fill(color.opacity(0.22)) }
+            else { RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous).fill(color.opacity(0.22)) }
+        }
+        .frame(width: size, height: size)
+        .overlay(Image(systemName: symbol).font(.system(size: size * 0.46, weight: .semibold)).foregroundStyle(color.mix(with: .black, by: 0.2)))
+        .accessibilityHidden(true)
+    }
+}
+
+/// En-tête d'une carte repliable (accueil, éléments) : icône, titre en gras, chevron bleu.
+struct CollapsibleHeader: View {
+    let title: String
+    var symbol: String?
+    var color: Color = Theme.accent
+    @Binding var expanded: Bool
+
+    var body: some View {
+        Button { withAnimation(.snappy) { expanded.toggle() } } label: {
+            HStack(spacing: 12) {
+                if let symbol { PastelIcon(symbol: symbol, color: color, size: 36, circle: true) }
+                Text(title).font(.title3.weight(.bold)).foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .rotationEffect(.degrees(expanded ? 0 : -90))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(expanded ? "Développé" : "Replié")
+    }
+}
+
+/// Robustesse d'un mot de passe (comme Windows 0.3.1 et le Mac) : jauge de 4 traits et pastille teintée avec le
+/// palier de la Sentinelle (« Fantastique »…), en bits d'entropie.
+struct StrengthBadge: View {
+    let password: String
+    var body: some View {
+        let bits = Strength.evaluate(password).bits
+        let b = Theme.bucket(bits)
+        let tint = Theme.bucketTint(b)
+        HStack(spacing: 7) {
+            HStack(spacing: 3) {
+                ForEach(0..<4, id: \.self) { i in
+                    Capsule().fill(i < max(1, 4 - b) ? tint : Color.secondary.opacity(0.22)).frame(width: 10, height: 4)
                 }
             }
-            .overlay(alignment: .bottomTrailing) {
-                if item.fav && size >= 28 {
-                    Image(systemName: "star.fill").font(.system(size: size * 0.3)).foregroundStyle(.yellow)
-                        .shadow(color: .black.opacity(0.3), radius: 1).offset(x: 3, y: 3)
-                }
-            }
-            .accessibilityHidden(true)
+            Text(Theme.bucketLabels[b]).font(.caption.weight(.semibold)).foregroundStyle(tint)
+                .padding(.horizontal, 7).padding(.vertical, 2)
+                .background(Capsule().fill(tint.opacity(0.14)))
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Robustesse : \(Theme.bucketLabels[b]), \(bits) bits")
     }
 }
 
@@ -120,37 +281,48 @@ struct CategoryIcon: View {
     }
 }
 
-/// Logo d'asukey dessiné (même composition que l'icône : disque blanc, anneau, arc en dégradé, serrure).
+/// Logo d'asukey (0.3.2, « serrure monumentale ») : tête ronde en dégradé bleu-violet sur un corps évasé violet,
+/// dans une tuile blanche. Mêmes proportions que docs/logo/asukey-logo.svg (grille de 64) et que la version Mac.
 struct LogoMark: View {
     var size: CGFloat = 96
+    /// Sans tuile blanche : la serrure seule (sur un fond déjà clair).
+    var bare = false
 
     var body: some View {
-        ZStack {
-            Circle().fill(.white).shadow(color: Color(red: 0.24, green: 0.31, blue: 0.63).opacity(0.25), radius: size * 0.05, y: size * 0.02)
-            Circle().stroke(Color(red: 207 / 255, green: 222 / 255, blue: 250 / 255), lineWidth: size * 0.022).padding(size * 0.095)
-            Circle().trim(from: 0, to: 1 / 3)
-                .stroke(AngularGradient(colors: [Theme.blue, Theme.purple], center: .center, startAngle: .degrees(0), endAngle: .degrees(120)),
-                        style: StrokeStyle(lineWidth: size * 0.028, lineCap: .round))
-                .rotationEffect(.degrees(-90)).padding(size * 0.095)
-            Circle().fill(Color(red: 232 / 255, green: 239 / 255, blue: 253 / 255)).padding(size * 0.195)
-            Circle().fill(Theme.brand).padding(size * 0.265)
-            Keyhole().fill(Color(red: 250 / 255, green: 251 / 255, blue: 1)).frame(width: size * 0.47, height: size * 0.47)
+        let k = size / 64
+        ZStack(alignment: .topLeading) {
+            if !bare {
+                RoundedRectangle(cornerRadius: 14 * k, style: .continuous)
+                    .fill(Color.white)
+                    .shadow(color: Color(red: 0.24, green: 0.31, blue: 0.63).opacity(0.18), radius: 6 * k, y: 2 * k)
+                    .overlay(RoundedRectangle(cornerRadius: 14 * k, style: .continuous).strokeBorder(Color.black.opacity(0.06), lineWidth: max(0.5, k * 0.5)))
+            }
+            Keyhole()
+                .fill(LinearGradient(colors: [Theme.hex("#8A6BFF"), Theme.hex("#5B3BEF")], startPoint: .top, endPoint: .bottom))
+            Circle()
+                .fill(LinearGradient(colors: [Theme.hex("#2A8BFF"), Theme.hex("#6A45F5")], startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: 30 * k, height: 30 * k)
+                .offset(x: 17 * k, y: 9 * k)
         }
-        .frame(width: size, height: size)
+        .frame(width: size, height: size, alignment: .topLeading)
         .accessibilityLabel("asukey")
     }
 }
 
-/// Trou de serrure du logo, dans un carré (proportions de tools/icons/dessin.py).
+/// Corps de la serrure du logo : trapèze aux coins bas arrondis (de y 33 à 55,5 sur 64).
 struct Keyhole: Shape {
-    func path(in rect: CGRect) -> Path {
-        let d = rect.width, cx = rect.midX, cy = rect.midY
-        let r = d * 0.135
-        var p = Path()
-        p.addEllipse(in: CGRect(x: cx - r, y: cy - r - d * 0.06, width: 2 * r, height: 2 * r))
-        let w = d * 0.09
-        p.addRoundedRect(in: CGRect(x: cx - w / 2, y: cy - d * 0.06, width: w, height: d * 0.30), cornerSize: CGSize(width: w / 2, height: w / 2))
-        return p
+    func path(in r: CGRect) -> Path {
+        let k = r.width / 64
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + x * k, y: r.minY + y * k) }
+        var path = Path()
+        path.move(to: p(25, 33))
+        path.addLine(to: p(39, 33))
+        path.addLine(to: p(43.6, 52.6))
+        path.addQuadCurve(to: p(41.2, 55.5), control: p(44.2, 55.5))
+        path.addLine(to: p(22.8, 55.5))
+        path.addQuadCurve(to: p(20.4, 52.6), control: p(19.8, 55.5))
+        path.closeSubpath()
+        return path
     }
 }
 
@@ -215,6 +387,12 @@ extension View {
     /// Carte en verre (Liquid Glass), coins arrondis comme les cartes de la version Windows.
     func glassCard(cornerRadius: CGFloat = 26) -> some View {
         glassEffect(.regular, in: .rect(cornerRadius: cornerRadius))
+    }
+
+    /// Carte de contenu (fiche, générateur, Sentinelle) : surface pleine du système, comme les listes groupées. Le
+    /// verre est réservé aux commandes et à la navigation, comme le recommande Apple pour Liquid Glass.
+    func card(cornerRadius: CGFloat = 22) -> some View {
+        background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: cornerRadius))
     }
 }
 

@@ -24,7 +24,7 @@ public enum Category: String, CaseIterable, Identifiable {
     /// Champs principaux de la catégorie : (clé, libellé, secret), dans l'ordre de l'éditeur Windows (FieldDefs.cs).
     public var fields: [(key: String, label: String, secret: Bool)] {
         switch self {
-        case .login: return [("username", "nom d'utilisateur", false), ("email", "adresse e-mail", false), ("password", "mot de passe", true), ("url", "site web", false), ("totp", "code 2FA (TOTP)", true)]
+        case .login: return [("signin", "se connecte avec", false), ("username", "nom d'utilisateur", false), ("email", "adresse e-mail", false), ("password", "mot de passe", true), ("url", "site web", false), ("totp", "code 2FA (TOTP)", true)]
         case .password: return [("password", "mot de passe", true), ("url", "site web", false)]
         case .card: return [("holder", "titulaire", false), ("number", "numéro", true), ("expiry", "expiration (MM/AA)", false), ("cvc", "cryptogramme", true), ("pin", "code PIN", true)]
         case .identity: return [("firstName", "prénom", false), ("lastName", "nom", false), ("birthDate", "date de naissance", false), ("email", "adresse e-mail", false), ("phone", "téléphone", false), ("address", "adresse", false), ("idNumber", "n° de pièce d'identité", true), ("idExpires", "expiration de la pièce (AAAA-MM-JJ)", false)]
@@ -107,6 +107,7 @@ public struct Item: Identifiable, Equatable {
         if !field("email").isEmpty { return field("email") }
         if category == .card, field("number").count >= 4 { return "•••• " + field("number").suffix(4) }
         if category == .identity { return "\(field("firstName")) \(field("lastName"))".trimmingCharacters(in: .whitespaces) }
+        if !field("signin").isEmpty { return "Se connecte avec \(field("signin"))" }
         return category == .login || category == .password ? "—" : category.label
     }
 

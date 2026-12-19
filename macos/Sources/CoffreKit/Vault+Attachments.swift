@@ -40,7 +40,7 @@ extension Vault {
         out.append(sealed.iv)
         out.append(sealed.tag)
         out.append(sealed.ct)
-        try out.write(to: file, options: .atomic)
+        try FileIO.write(out, file)   // lecture et écriture coordonnées sur iPhone (pCloud, OneDrive…)
         var list = it.attachments
         list.append(att)
         it.attachments = list
@@ -57,7 +57,7 @@ extension Vault {
         guard FileManager.default.fileExists(atPath: file.path) else {
             throw VaultError("MISSING", "Fichier de la pièce jointe introuvable")
         }
-        let all = try Data(contentsOf: file)
+        let all = try FileIO.read(file)
         guard all.count >= 28, let key = Bytes.unBase64(att.key), key.count == 32 else {
             throw VaultError("INVALID", "Pièce jointe illisible")
         }

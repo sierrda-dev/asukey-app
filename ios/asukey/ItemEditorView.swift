@@ -15,6 +15,12 @@ struct ItemEditorView: View {
     @State private var tagsText = ""
     @State private var showGenerator = false
     @State private var confirmTrash = false
+    @State private var confirmNoUser = false
+    /// Confirmation avant d'abandonner une saisie (Windows 0.4.1).
+    @State private var confirmDiscard = false
+    /// Champ dont l'alias e-mail est en cours de création.
+    @State private var creatingAlias: String?
+    @AppStorage(AppModel.aliasServiceKey) private var aliasService = ""
     @FocusState private var titleFocused: Bool
 
     init(original: Item, isNew: Bool) {
@@ -39,6 +45,26 @@ struct ItemEditorView: View {
                             .focused($titleFocused)
                     }
                     .padding(.vertical, 4)
+                }
+
+                // Création assistée (Windows 0.1.9) : services connus, ou adresse tapée (« exemple.fr »).
+                let suggestions = catalogSuggestions
+                if !suggestions.isEmpty {
+                    Section("Suggestions") {
+                        ForEach(suggestions) { e in
+                            Button { apply(e) } label: {
+                                HStack(spacing: 12) {
+                                    ItemIcon(item: preview(e), size: 30)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(e.name).foregroundStyle(.primary)
+                                        Text(Sentinel.host(of: e.url)).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.up.left").font(.caption).foregroundStyle(.tertiary)
+                                }
+                            }
+                        }
+                    }
                 }
 
                 if !item.category.fields.isEmpty {
@@ -96,10 +122,12 @@ struct ItemEditorView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler", role: .cancel) { dismiss() }
+                    Button("Annuler", role: .cancel) { if hasChanges { confirmDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer", role: .confirm) { save() }
+                    Button("Enregistrer", role: .confirm) {
+                        if missingUser { confirmNoUser = true } else { save() }
+                    }
                 }
             }
             .sheet(isPresented: $showGenerator) {
@@ -115,14 +143,72 @@ struct ItemEditorView: View {
             .confirmationDialog("Mettre cet élément à la corbeille ?", isPresented: $confirmTrash, titleVisibility: .visible) {
                 Button("Mettre à la corbeille", role: .destructive) { model.trash(original); model.editing = nil }
             } message: { Text("Il reste 30 jours dans « Supprimés récemment ».") }
+            .confirmationDialog(isNew ? "Abandonner ce nouvel élément ?" : "Abandonner tes modifications ?", isPresented: $confirmDiscard,
+                                titleVisibility: .visible) {
+                Button("Abandonner", role: .destructive) { dismiss() }
+                Button("Continuer la saisie", role: .cancel) {}
+            } message: { Text(isNew ? "Ce que tu as saisi ne sera pas enregistré." : "Tes changements ne seront pas enregistrés.") }
+            .confirmationDialog("Enregistrer sans identifiant ?", isPresented: $confirmNoUser, titleVisibility: .visible) {
+                Button("Enregistrer quand même") { save() }
+                Button("Ajouter un identifiant", role: .cancel) {}
+            } message: { Text("Ni nom d'utilisateur, ni adresse e-mail, ni « se connecte avec » : le remplissage automatique ne saura pas quel compte proposer.") }
+            .onChange(of: fieldValues["url"] ?? "") { _, url in
+                // Titre d'après l'adresse quand il est encore vide, comme sous Windows.
+                if item.title.trimmingCharacters(in: .whitespaces).isEmpty { item.title = ServiceCatalog.title(for: url) }
+            }
             .onAppear { if isNew { titleFocused = true } }
         }
         .interactiveDismissDisabled(hasChanges)
     }
 
+    private var missingUser: Bool {
+        item.category == .login && !(fieldValues["password"] ?? "").isEmpty
+            && ["username", "email", "signin"].allSatisfy { (fieldValues[$0] ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    /// Suggestions tant que l'élément (identifiant) n'a pas d'adresse.
+    private var catalogSuggestions: [CatalogEntry] {
+        guard item.category == .login, (fieldValues["url"] ?? "").isEmpty else { return [] }
+        let t = item.title.trimmingCharacters(in: .whitespaces)
+        guard t.count >= 2 else { return [] }
+        var list = ServiceCatalog.search(t, max: 4)
+        if let a = ServiceCatalog.fromAddress(t), !list.contains(a) { list.insert(a, at: 0) }
+        return Array(list.prefix(4))
+    }
+
+    private func preview(_ e: CatalogEntry) -> Item {
+        var it = Item.new(category: .login, vaultId: "", by: "")
+        it.title = e.name
+        it.setField("url", e.url)
+        return it
+    }
+
+    private func apply(_ e: CatalogEntry) {
+        withAnimation {
+            item.title = e.name
+            fieldValues["url"] = e.url
+        }
+    }
+
+    private static let signInProviders = ["Google", "Apple", "Microsoft", "Facebook", "GitHub", "X", "LinkedIn", "Amazon", "FranceConnect"]
+
     @ViewBuilder
     private func fieldEditor(_ f: (key: String, label: String, secret: Bool)) -> some View {
-        if f.key == "password" {
+        if f.key == "signin" {
+            HStack {
+                TextField(f.label, text: binding(f.key)).textInputAutocapitalization(.words).autocorrectionDisabled()
+                Menu {
+                    ForEach(Self.signInProviders, id: \.self) { p in Button(p) { fieldValues["signin"] = p } }
+                    if !(fieldValues["signin"] ?? "").isEmpty {
+                        Divider()
+                        Button("Effacer", role: .destructive) { fieldValues["signin"] = "" }
+                    }
+                } label: { Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary) }
+                .accessibilityLabel("Choisir un service de connexion")
+            }
+        } else if f.key == "expires" || f.key == "idExpires" || f.key == "birthDate" {
+            DateFieldEditor(label: f.key == "birthDate" ? "date de naissance" : "expiration", text: binding(f.key))
+        } else if f.key == "password" {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     SecureOrPlainField(label: f.label, text: binding(f.key))
@@ -138,12 +224,40 @@ struct ItemEditorView: View {
             SecureOrPlainField(label: f.label, text: binding(f.key))
         } else if f.key == "address" || f.key == "publicKey" {
             TextField(f.label, text: binding(f.key), axis: .vertical).lineLimit(2...6)
+        } else if (f.key == "email" || f.key == "username") && !aliasService.isEmpty && item.category == .login {
+            // Alias e-mail (Windows 0.4.1) : une adresse pour ce site, créée tout de suite chez le service choisi.
+            HStack {
+                plainField(f)
+                if creatingAlias == f.key {
+                    ProgressView().accessibilityLabel("Création de l'alias")
+                } else {
+                    Button { createAlias(into: f.key) } label: { Image(systemName: "envelope.badge.shield.half.filled") }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Créer un alias \(EmailAliases.label(aliasService)) pour ce site")
+                }
+            }
         } else {
-            TextField(f.label, text: binding(f.key))
-                .keyboardType(keyboard(f.key))
-                .textContentType(contentType(f.key))
-                .textInputAutocapitalization(f.key == "firstName" || f.key == "lastName" || f.key == "holder" ? .words : .never)
-                .autocorrectionDisabled()
+            plainField(f)
+        }
+    }
+
+    private func plainField(_ f: (key: String, label: String, secret: Bool)) -> some View {
+        TextField(f.label, text: binding(f.key))
+            .keyboardType(keyboard(f.key))
+            .textContentType(contentType(f.key))
+            .textInputAutocapitalization(f.key == "firstName" || f.key == "lastName" || f.key == "holder" ? .words : .never)
+            .autocorrectionDisabled()
+    }
+
+    private func createAlias(into key: String) {
+        let url = (fieldValues["url"] ?? "").trimmingCharacters(in: .whitespaces)
+        let site = url.isEmpty ? item.title : url
+        creatingAlias = key
+        Task {
+            if let alias = await model.createEmailAlias(site: site) {
+                withAnimation(.snappy) { fieldValues[key] = alias }
+            }
+            creatingAlias = nil
         }
     }
 
@@ -152,6 +266,7 @@ struct ItemEditorView: View {
         case "email": return .emailAddress
         case "url": return .URL
         case "phone": return .phonePad
+        case "expiry": return .numbersAndPunctuation
         default: return .default
         }
     }
@@ -189,6 +304,7 @@ struct ItemEditorView: View {
 
 /// Champ masqué avec un œil pour afficher la saisie.
 struct SecureOrPlainField: View {
+    @EnvironmentObject var model: AppModel
     let label: String
     @Binding var text: String
     @State private var visible = false
@@ -196,7 +312,7 @@ struct SecureOrPlainField: View {
     var body: some View {
         HStack {
             Group {
-                if visible {
+                if visible && !model.hidesSecrets {
                     TextField(label, text: $text).font(.system(.body, design: .monospaced))
                 } else {
                     SecureField(label, text: $text)
@@ -204,9 +320,11 @@ struct SecureOrPlainField: View {
             }
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(.secondary) }
-                .buttonStyle(.borderless)
-                .accessibilityLabel(visible ? "Masquer" : "Afficher")
+            if !model.hidesSecrets {
+                Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(.secondary) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(visible ? "Masquer" : "Afficher")
+            }
         }
     }
 }
@@ -227,7 +345,7 @@ struct GeneratorPanel: View {
         ScrollView {
             VStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 12) {
-                    coloredPassword(value)
+                    (model.hidesSecrets ? Text(String(repeating: "•", count: min(value.count, 24))) : coloredPassword(value))
                         .font(.system(size: 22, weight: .medium, design: .monospaced))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
@@ -235,7 +353,7 @@ struct GeneratorPanel: View {
                     StrengthBar(password: value)
                 }
                 .padding(20)
-                .glassCard()
+                .card()
 
                 GlassEffectContainer(spacing: 10) {
                     HStack(spacing: 10) {
@@ -281,11 +399,11 @@ struct GeneratorPanel: View {
                     }
                 }
                 .padding(20)
-                .glassCard()
+                .card()
             }
             .padding(18)
         }
-        .background(AmbientBackground())
+        .background(Color(.systemGroupedBackground))
         .onAppear {
             guard !loaded else { return }
             loaded = true
@@ -302,5 +420,36 @@ struct GeneratorPanel: View {
 struct GeneratorScreen: View {
     var body: some View {
         GeneratorPanel(onUse: nil).navigationTitle("Générateur")
+    }
+}
+
+/// Date au format AAAA-MM-JJ (comme sous Windows), choisie dans le calendrier d'iOS ; vide tant qu'on n'en ajoute pas.
+struct DateFieldEditor: View {
+    let label: String
+    @Binding var text: String
+
+    private static let format: DateFormatter = {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    var body: some View {
+        if let date = Sentinel.parseDate(text) {
+            HStack {
+                DatePicker(Theme.capitalized(label), selection: Binding(get: { date }, set: { text = Self.format.string(from: $0) }), displayedComponents: .date)
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Effacer la date")
+            }
+        } else if !text.isEmpty {
+            // Date saisie ailleurs dans un autre format : gardée telle quelle, modifiable.
+            TextField(label, text: $text)
+        } else {
+            Button { text = Self.format.string(from: Date()) } label: {
+                Label("Ajouter : \(label)", systemImage: "calendar.badge.plus")
+            }
+        }
     }
 }
