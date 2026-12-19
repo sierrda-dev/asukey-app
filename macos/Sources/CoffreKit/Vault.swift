@@ -528,6 +528,56 @@ public final class Vault {
 
     func setRecovery(_ block: JSON) { recovery = block }
     public var hasRecovery: Bool { recovery != nil }
+    func clearRecovery() { recovery = nil }
+
+    /// Nouveau mot de passe maître. La clé des données ne change pas : le fichier reste lisible par les autres appareils
+    /// une fois le nouveau mot de passe saisi. `dropSecretKey` retire l'exigence de clé secrète (copie d'urgence).
+    public func changeMasterPassword(_ password: String, secretKey: String? = nil, dropSecretKey: Bool = false) throws {
+        guard password.count >= 10 else { throw VaultError("PASSWORD_SHORT", "Choisis un mot de passe maître d'au moins 10 caractères") }
+        let salt = Bytes.random(16), saltB64 = Bytes.base64(salt)
+        let kdf = Kdf.target
+        var kek = try kdf.derive(password: password, salt: salt)
+        defer { Bytes.wipe(&kek) }
+        var newWrap: JSON
+        if !dropSecretKey, let skId = wrap["sk"]?.string {
+            guard let sk = secretKey else { throw VaultError("SECRET_KEY", "Ce coffre demande aussi la clé secrète") }
+            var combined = try SecretKey.combine(passwordKey: kek, secretKey: sk)
+            defer { Bytes.wipe(&combined) }
+            newWrap = try VaultFile.wrapDek(dek, kek: combined, saltB64: saltB64)
+            newWrap["sk"] = .string(skId)
+        } else {
+            newWrap = try VaultFile.wrapDek(dek, kek: kek, saltB64: saltB64)
+        }
+        wrap = newWrap
+        kdfJSON = kdf.json(saltB64: saltB64)
+        audit("password_change")
+        try save()
+    }
+
+    /// Historique des envois sécurisés, sans les secrets (comme Sends côté Windows).
+    public func recordSend(itemId: String, title: String, recipients: [String]) throws {
+        var sends = data["sends"]?.array ?? []
+        sends.append(.object([
+            "id": .string(Bytes.newId()), "itemId": .string(itemId), "title": .string(title),
+            "recipients": .array(recipients.filter { !$0.isEmpty }.map { .string($0) }),
+            "created": .number(Double(Bytes.nowMs())),
+        ]))
+        data["sends"] = .array(Array(sends.suffix(200)))
+        audit("send", id: itemId, title: title)
+        try save()
+    }
+
+    /// Copie ouverte par un accès d'urgence : identité, kit et coffres partagés du propriétaire retirés, puis nouveau mot de passe.
+    public func adoptEmergencyCopy(newPassword: String, owner: String) throws {
+        data["emergency"] = nil
+        data["tombs"] = nil
+        data["identity"] = nil
+        data["vaults"] = .array((data["vaults"]?.array ?? []).filter { $0["share"] == nil || $0["share"] == .null })
+        shared.removeAll()
+        clearRecovery()
+        audit("emergency_open", detail: owner)
+        try changeMasterPassword(newPassword, dropSecretKey: true)
+    }
 
     /// Ajoute un coffre partagé déjà déchiffré (création ou adhésion).
     func registerShared(_ vaultId: String, url: URL, state: SharedState) {

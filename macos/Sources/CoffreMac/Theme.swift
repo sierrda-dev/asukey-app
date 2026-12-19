@@ -118,18 +118,20 @@ enum Theme {
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 32
+    /// Sur une ligne sélectionnée (fond bleu), la tuile passe en blanc pour rester lisible.
+    var onSelection = false
 
     var body: some View {
         let tint = Theme.color(item.category)
         let letters = Self.letters(item)
         RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(letters == nil ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(0.16)))
+            .fill(onSelection ? AnyShapeStyle(Color.white.opacity(0.92)) : letters == nil ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(0.16)))
             .frame(width: size, height: size)
             .overlay {
                 if let letters {
-                    Text(letters).font(.system(size: size * 0.38, weight: .bold, design: .rounded)).foregroundStyle(tint)
+                    Text(letters).font(.system(size: size * 0.38, weight: .bold, design: .rounded)).foregroundStyle(onSelection ? tint : tint)
                 } else {
-                    Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+                    Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(onSelection ? tint : .white)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -225,6 +227,24 @@ private struct KeyholeBody: Shape {
         path.addQuadCurve(to: p(20.4, 52.6), control: p(19.8, 55.5))
         path.closeSubpath()
         return path
+    }
+}
+
+/// Robustesse à droite du mot de passe : le niveau, puis une pastille de la couleur du niveau.
+struct StrengthMark: View {
+    let password: String
+
+    var body: some View {
+        let s = Strength.evaluate(password)
+        let tint = Theme.strength(s.score)
+        HStack(spacing: 6) {
+            Text(s.label).font(.callout).foregroundStyle(.secondary)
+            Circle().strokeBorder(tint, lineWidth: 2).frame(width: 14, height: 14)
+                .overlay(Circle().fill(tint).frame(width: 7, height: 7))
+        }
+        .help("\(s.label) · \(s.bits) bits d'entropie")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Robustesse : \(s.label)")
     }
 }
 

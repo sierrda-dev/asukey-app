@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// Rubrique affichée dans la barre latérale.
 enum Filter: Hashable {
-    case all, favorites, trash, sentinel, archive
+    case all, favorites, trash, sentinel, archive, developer
     case category(Category)
     case vault(String)
     case tag(String)
@@ -48,6 +48,10 @@ final class AppModel: ObservableObject {
     @Published var versionsFor: Item?
     /// Coffre dont la fenêtre de gestion est ouverte (nom, couleur, partage).
     @Published var managedVault: ManagedVault?
+    /// Élément dont la feuille d'envoi sécurisé est ouverte.
+    @Published var secureSendItem: Item?
+    /// Feuille « Ouvrir un envoi reçu ».
+    @Published var openingSend = false
     /// Change à chaque modification du coffre (rafraîchit les réglages ouverts).
     @Published private(set) var revision = 0
 
@@ -329,6 +333,7 @@ final class AppModel: ObservableObject {
         switch filter {
         case .all, .sentinel: list = items.filter { $0.isActive }
         case .archive: list = items.filter { $0.archived && $0.deletedAt == nil }
+        case .developer: list = items.filter { $0.isActive && ($0.category == .sshkey || $0.category == .apikey || $0.category == .environment) }
         case .favorites: list = items.filter { $0.isActive && $0.fav }
         case .trash: list = items.filter { $0.deletedAt != nil }
         case .category(let c): list = items.filter { $0.isActive && $0.category == c }
@@ -358,6 +363,12 @@ final class AppModel: ObservableObject {
 
     func count(_ f: Filter) -> Int { list(for: f).count }
 
+    func sentinelReport() -> SentinelReport {
+        var r = Sentinel.analyse(items)
+        r.breached = items.filter { $0.isActive && breached?.contains($0.id) == true }
+        return r
+    }
+
     /// Éléments sélectionnés encore visibles (après recherche / filtre).
     var selectedItems: [Item] {
         let shown = Set(filtered.map(\.id))
@@ -379,8 +390,31 @@ final class AppModel: ObservableObject {
 
     func newItem(_ c: Category) {
         guard let v = vault else { return }
-        editing = Item.new(category: c, vaultId: v.defaultVaultId, by: v.profileName)
+        var item = Item.new(category: c, vaultId: preferredVaultId(v), by: v.profileName)
+        if c == .login, UserDefaults.standard.object(forKey: "prefillUsername") as? Bool ?? true {
+            let name = Self.suggestedUsername(in: v)
+            if !name.isEmpty { item.setField("username", name) }
+        }
+        editing = item
         editingIsNew = true
+    }
+
+    /// Coffre proposé pour un nouvel élément : celui choisi dans les réglages, sinon le coffre personnel.
+    private func preferredVaultId(_ v: Vault) -> String {
+        let wanted = UserDefaults.standard.string(forKey: "defaultVaultId") ?? ""
+        if !wanted.isEmpty, v.vaults.contains(where: { $0.id == wanted && v.canEdit($0.id) }) { return wanted }
+        return v.defaultVaultId
+    }
+
+    /// Nom d'utilisateur le plus souvent utilisé, sinon l'e-mail du profil.
+    static func suggestedUsername(in v: Vault) -> String {
+        var counts: [String: Int] = [:]
+        for it in v.activeItems where it.category == .login {
+            let u = it.field("username")
+            if !u.isEmpty { counts[u, default: 0] += 1 }
+        }
+        if let best = counts.max(by: { $0.value < $1.value })?.key { return best }
+        return v.data["profile"]?["email"]?.string ?? ""
     }
 
     func edit(_ item: Item) { editing = item; editingIsNew = false }
@@ -402,6 +436,13 @@ final class AppModel: ObservableObject {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do { try v.setSharedFile(vaultId, url: url); refresh(); show("Coffre partagé ouvert") }
         catch { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+    }
+
+    func move(_ item: Item, to vaultId: String) {
+        guard item.vaultId != vaultId else { return }
+        var moved = item
+        moved.vaultId = vaultId
+        perform { try $0.upsert(moved) }
     }
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }

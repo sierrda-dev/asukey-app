@@ -9,6 +9,13 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 19 décembre 2026) : interface et fonctions de la version Windows
+
+- Barre latérale : profil en haut, Développeur, Archives et Corbeille en bas. Recherche « Rechercher dans … », bouton bleu Nouvel élément.
+- Fiche : champs en cartes séparées, robustesse à droite du mot de passe, clé d'accès, envoi sécurisé.
+- Réglages à tuiles colorées, avec les rubriques de la version Windows (confidentialité, accès d'urgence, générateur, alias, etc.).
+- Sentinelle : parcours « Réparer les alertes ». Accès d'urgence et envoi sécurisé au même format que Windows. Import Proton Pass.
+
 ## Prévu (travail du 18 décembre 2026) : sans compte Apple (P3 readiness)
 
 - **Pièces jointes** utilisables sur Mac (ouvrir, enregistrer, ajouter, retirer ; même AES-GCM que Windows).
@@ -72,7 +79,7 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 - Mode voyage sur Mac : archive chiffrée des coffres non sûrs, retirés du Mac, puis réintégrés au retour (archive compatible avec la version Windows).
 
 **Outils** (Réglages › Outils)
-- Import depuis un fichier CSV (Chrome, Safari, Firefox, Edge, LastPass, Dashlane, NordPass, 1Password, Bitwarden…), Bitwarden (JSON) et 1Password (.1pux) ; export CSV.
+- Import depuis un fichier CSV (Chrome, Safari, Firefox, Edge, LastPass, Dashlane, NordPass, Bitwarden…), Bitwarden (JSON), archive .1pux et Proton Pass ; export CSV.
 - Kit d'urgence (Réglages › Sécurité) : PDF à imprimer avec une nouvelle clé de récupération et, si ton coffre en utilise une, la clé secrète.
 - Sauvegardes : automatiques chaque jour au déverrouillage, ou à la demande, dans le dossier de ton choix ; liste des sauvegardes et restauration (archives compatibles avec la version Windows).
 - Journal d'activité : derniers événements et export CSV complet.

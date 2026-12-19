@@ -5,6 +5,7 @@ import SwiftUI
 /// Sentinelle : score de sécurité, mots de passe faibles, réutilisés, comptes en double.
 struct SentinelView: View {
     @EnvironmentObject var model: AppModel
+    @State private var repairing = false
 
     var body: some View {
         let r = report
@@ -32,6 +33,12 @@ struct SentinelView: View {
                     }
                 }
                 .padding(.vertical, 6)
+            }
+            if issues > 0 {
+                Section {
+                    Button("Réparer les alertes…") { repairing = true }
+                        .help("Changer un par un les mots de passe compromis, réutilisés et faibles")
+                }
             }
             if r.total > 0 && issues == 0 {
                 Section {
@@ -61,6 +68,7 @@ struct SentinelView: View {
         }
         .navigationTitle("Sentinelle")
         .task(id: model.items.count) { if model.breachCheck { await model.checkBreaches() } }
+        .sheet(isPresented: $repairing) { RepairSheet().environmentObject(model) }
     }
 
     private func headline(_ r: SentinelReport, issues: Int) -> String {
@@ -99,20 +107,16 @@ struct SentinelView: View {
         }
     }
 
-    private var report: SentinelReport {
-        var r = Sentinel.analyse(model.items)
-        r.breached = model.items.filter { $0.isActive && model.breached?.contains($0.id) == true }
-        return r
-    }
+    private var report: SentinelReport { model.sentinelReport() }
 
     private func color(_ s: Int) -> Color { s >= 80 ? .green : s >= 50 ? .orange : .red }
 }
 
-/// Réglages (⌘,) : fenêtre à rubriques latérales, chacune avec sa tuile colorée (comme les Réglages Système),
-/// plutôt que les onglets en haut. Rubriques : Compte, Général, Apparence, Sécurité, Coffres, Outils, À propos.
+/// Réglages (⌘,) : fenêtre à rubriques latérales, tuiles colorées, comme la fenêtre de référence.
+/// Les rubriques reprennent aussi celles de la version Windows.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("settingsTab") private var tab = "compte"
+    @AppStorage("settingsTab") private var tab = "general"
 
     struct Pane: Identifiable {
         let id: String
@@ -122,49 +126,78 @@ struct SettingsView: View {
     }
 
     static let panes: [Pane] = [
+        Pane(id: "general", title: "Général", symbol: "gearshape.fill", color: Color(red: 0.20, green: 0.48, blue: 0.96)),
+        Pane(id: "apparence", title: "Apparence", symbol: "paintpalette.fill", color: Color(red: 0.86, green: 0.28, blue: 0.55)),
+        Pane(id: "securite", title: "Sécurité", symbol: "lock.fill", color: Color(red: 0.95, green: 0.62, blue: 0.12)),
+        Pane(id: "confidentialite", title: "Confidentialité", symbol: "hand.raised.fill", color: Color(red: 0.20, green: 0.70, blue: 0.40)),
+        Pane(id: "navigateur", title: "Navigateur", symbol: "globe", color: Color(red: 0.45, green: 0.48, blue: 0.55)),
+        Pane(id: "remplissage", title: "Remplissage automatique", symbol: "rectangle.and.hand.point.up.left.fill", color: Color(red: 0.95, green: 0.55, blue: 0.15)),
+        Pane(id: "raccourcis", title: "Raccourcis clavier", symbol: "keyboard", color: Color(red: 0.40, green: 0.42, blue: 0.48)),
+        Pane(id: "developpeur", title: "Développeur", symbol: "chevron.left.forwardslash.chevron.right", color: Color(red: 0.18, green: 0.72, blue: 0.45)),
         Pane(id: "compte", title: "Compte", symbol: "person.crop.circle.fill", color: Theme.asukeyBlue),
-        Pane(id: "general", title: "Général", symbol: "gearshape.fill", color: Color(red: 0.27, green: 0.46, blue: 0.93)),
-        Pane(id: "apparence", title: "Apparence", symbol: "paintpalette.fill", color: Color(red: 0.86, green: 0.25, blue: 0.52)),
-        Pane(id: "securite", title: "Sécurité", symbol: "lock.fill", color: Color(red: 0.93, green: 0.56, blue: 0.10)),
         Pane(id: "coffres", title: "Coffres", symbol: "square.stack.3d.up.fill", color: Color(red: 0.49, green: 0.33, blue: 0.93)),
-        Pane(id: "outils", title: "Outils", symbol: "wrench.and.screwdriver.fill", color: Color(red: 0.05, green: 0.58, blue: 0.53)),
+        Pane(id: "sync", title: "Synchronisation", symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.15, green: 0.55, blue: 0.85)),
+        Pane(id: "sauvegardes", title: "Sauvegardes", symbol: "externaldrive.fill", color: Color(red: 0.35, green: 0.40, blue: 0.50)),
+        Pane(id: "import", title: "Importer et exporter", symbol: "square.and.arrow.down.fill", color: Color(red: 0.05, green: 0.58, blue: 0.53)),
+        Pane(id: "partage", title: "Partage", symbol: "person.2.fill", color: Color(red: 0.30, green: 0.45, blue: 0.90)),
+        Pane(id: "urgence", title: "Accès d'urgence", symbol: "cross.case.fill", color: Color(red: 0.85, green: 0.25, blue: 0.30)),
+        Pane(id: "ssh", title: "Clés SSH", symbol: "terminal.fill", color: Color(red: 0.25, green: 0.28, blue: 0.36)),
+        Pane(id: "voyage", title: "Mode voyage", symbol: "airplane", color: Color(red: 0.20, green: 0.55, blue: 0.80)),
+        Pane(id: "journal", title: "Journal", symbol: "list.bullet.rectangle", color: Color(red: 0.45, green: 0.40, blue: 0.35)),
+        Pane(id: "generateur", title: "Générateur", symbol: "key.fill", color: Color(red: 0.55, green: 0.35, blue: 0.85)),
         Pane(id: "apropos", title: "À propos", symbol: "info.circle.fill", color: Color(red: 0.20, green: 0.58, blue: 0.92)),
     ]
 
     var body: some View {
         HStack(spacing: 0) {
-            List(selection: Binding(get: { tab }, set: { if let t = $0 { tab = t } })) {
-                ForEach(Self.panes) { p in
-                    if p.id == "apropos" { Divider() }
-                    Label {
-                        Text(p.title)
-                    } icon: {
-                        SettingsTile(symbol: p.symbol, color: p.color)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Self.panes) { p in
+                        if p.id == "compte" || p.id == "apropos" { Divider().padding(.vertical, 6) }
+                        Button { tab = p.id } label: {
+                            HStack(spacing: 8) {
+                                SettingsTile(symbol: p.symbol, color: p.color)
+                                Text(p.title).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 8).padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tab == p.id ? Color.accentColor : Color.clear))
+                            .foregroundStyle(tab == p.id ? Color.white : Color.primary)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .padding(.vertical, 3)
-                    .tag(p.id)
                 }
+                .padding(8)
             }
-            .listStyle(.sidebar)
-            .frame(width: 210)
+            .frame(width: 248)
+            .frame(maxHeight: .infinity)
+            .background(Color(nsColor: .windowBackgroundColor))
 
             Divider()
 
             Group {
                 switch tab {
-                case "general": GeneralSettingsTab()
+                case "general", "outils": GeneralMacTab()
                 case "apparence": AppearanceTab()
                 case "securite": SecuritySettingsTab()
-                case "coffres": VaultsTab()
-                case "outils": ToolsTab()
+                case "confidentialite": PrivacyTab()
+                case "navigateur", "remplissage": BrowserTab()
+                case "raccourcis": ShortcutsTab()
+                case "developpeur", "ssh": DeveloperTab()
+                case "coffres", "partage", "sync": VaultsTab()
+                case "sauvegardes", "import", "voyage", "journal": ToolsTab()
+                case "urgence": EmergencyTab()
+                case "generateur": GeneratorTab()
                 case "apropos": AboutSettingsTab()
                 default: AccountTab()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 780, height: 620)
-        .navigationTitle(Self.panes.first { $0.id == tab }?.title ?? "Réglages")
+        .frame(minWidth: 800, idealWidth: 880, minHeight: 620, idealHeight: 680)
+        .navigationTitle("Réglages")
+        .onAppear { CapturePrivacy.apply() }
     }
 }
 
@@ -224,6 +257,9 @@ struct SecuritySettingsTab: View {
                 Toggle("Vérifier les fuites de mots de passe", isOn: $breachCheck)
                 Text("Have I Been Pwned, par k-anonymat : seuls les 5 premiers caractères d'une empreinte SHA-1 sont envoyés.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Mot de passe maître") {
+                MasterPasswordRow()
             }
             Section("Kit d'urgence") {
                 Text("Une page à imprimer avec une clé de récupération : elle permet de rouvrir ton coffre si tu oublies ton mot de passe maître. Créer un nouveau kit rend l'ancien inutilisable.")

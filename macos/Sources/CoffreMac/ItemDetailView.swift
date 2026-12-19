@@ -10,7 +10,7 @@ struct ItemDetailView: View {
     var body: some View {
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 14) {
                 actionBar(canEdit)
                 header
 
@@ -18,61 +18,64 @@ struct ItemDetailView: View {
                     SignInPath(item: item, security: sec, canEdit: canEdit && item.deletedAt == nil)
                 }
 
-                // Le site web sort de la carte (sous elle, sans cadre), comme les notes : la carte ne garde que
-                // les champs qu'on copie (identifiant, mot de passe, code 2FA…).
+                // Chaque champ est sa propre carte : libellé au-dessus de la valeur, comme la fiche de référence.
                 let fields = item.category.fields.filter { !item.field($0.key).isEmpty && $0.key != "url" }
-                if !fields.isEmpty || !item.custom.isEmpty {
+                ForEach(Array(fields.enumerated()), id: \.offset) { _, f in
                     Card {
-                        ForEach(Array(fields.enumerated()), id: \.offset) { i, f in
-                            if f.key == "totp" {
-                                TotpRow(raw: item.field("totp"))
-                            } else {
-                                FieldRow(label: f.label, value: item.field(f.key), secret: f.secret, isURL: f.key == "url", strength: f.key == "password")
+                        if f.key == "totp" {
+                            TotpRow(raw: item.field("totp"))
+                        } else {
+                            FieldRow(label: f.label, value: item.field(f.key), secret: f.secret, isURL: f.key == "url", strength: f.key == "password")
+                        }
+                    }
+                }
+                ForEach(Array(item.custom.enumerated()), id: \.offset) { _, c in
+                    Card {
+                        if c.type == "totp" { TotpRow(raw: c.value) }
+                        else { FieldRow(label: c.label.lowercased(), value: c.value, secret: c.isSecret, isURL: c.type == "url", strength: false) }
+                    }
+                }
+
+                let passkeys = item.passkeys
+                ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in
+                    Card {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("passkey").font(.caption).foregroundStyle(Theme.fieldLabel)
+                                Text(pk.created > 0
+                                     ? "créé le \(Date(timeIntervalSince1970: Double(pk.created) / 1000).formatted(date: .abbreviated, time: .omitted))"
+                                     : (pk.userName.isEmpty ? pk.rpId : pk.userName))
+                                    .lineLimit(1)
                             }
-                            if i < fields.count - 1 || !item.custom.isEmpty { Divider().padding(.leading, 16) }
+                            Spacer()
+                            Image(systemName: "person.badge.key.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Theme.asukeyBlue)
                         }
-                        ForEach(Array(item.custom.enumerated()), id: \.offset) { i, c in
-                            if c.type == "totp" { TotpRow(raw: c.value) }
-                            else { FieldRow(label: c.label.lowercased(), value: c.value, secret: c.isSecret, isURL: c.type == "url", strength: false) }
-                            if i < item.custom.count - 1 { Divider().padding(.leading, 16) }
-                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .help(pk.rpId)
                     }
                 }
 
                 if !item.field("url").isEmpty {
-                    FieldRow(label: item.category.fields.first { $0.key == "url" }?.label ?? "site web", value: item.field("url"), secret: false, isURL: true, strength: false)
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-
-                let passkeys = item.passkeys
-                if !passkeys.isEmpty {
-                    Section2(title: passkeys.count > 1 ? "Clés d'accès" : "Clé d'accès") {
-                        Card {
-                            ForEach(Array(passkeys.enumerated()), id: \.offset) { i, pk in
-                                HStack(spacing: 12) {
-                                    Image(systemName: "person.badge.key.fill").font(.system(size: 15)).foregroundStyle(Theme.stepPasskey)
-                                        .frame(width: 28, height: 28).background(Circle().fill(Theme.stepPasskey.opacity(0.14)))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(pk.userName.isEmpty ? pk.rpId : pk.userName).lineLimit(1)
-                                        Text(pk.created > 0 ? "\(pk.rpId) · créée le \(Date(timeIntervalSince1970: Double(pk.created) / 1000).formatted(date: .abbreviated, time: .omitted))" : pk.rpId)
-                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(.horizontal, 16).padding(.vertical, 10)
-                                .help("Utilisable via le remplissage système une fois l'extension Credential Provider installée (voir docs/MAC-AUTOFILL.md), ou depuis asukey pour Windows.")
-                                if i < passkeys.count - 1 { Divider().padding(.leading, 56) }
-                            }
-                        }
+                    Card {
+                        FieldRow(label: item.category.fields.first { $0.key == "url" }?.label ?? "site web", value: item.field("url"), secret: false, isURL: true, strength: false)
                     }
                 }
 
                 if !item.notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("notes").font(.caption).foregroundStyle(Theme.fieldLabel)
-                        Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    Card {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("remarques").font(.caption).foregroundStyle(Theme.fieldLabel)
+                            if UserDefaults.standard.object(forKey: "markdownNotes") as? Bool ?? true,
+                               let rendered = try? AttributedString(markdown: item.notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
+                                Text(rendered).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
                     }
-                    .padding(.horizontal, 16)
                 }
 
                 if !item.tags.isEmpty {
@@ -119,24 +122,42 @@ struct ItemDetailView: View {
         .contextMenu { ItemMenu(item: item) }
     }
 
-    /// Barre d'actions de la fiche : coffre de l'élément à gauche, puis favori, « Modifier » et ⋯ à droite.
+    /// Barre d'actions : profil, coffre, puis Envoi sécurisé, Modifier et ⋯.
     @ViewBuilder
     private func actionBar(_ canEdit: Bool) -> some View {
-        HStack(spacing: 14) {
-            if let v = model.vault, let ref = v.vaults.first(where: { $0.id == item.vaultId }) {
+        HStack(spacing: 12) {
+            if let v = model.vault {
                 HStack(spacing: 6) {
-                    SidebarGlyph(symbol: ref.shared ? "person.2.fill" : "lock.fill", color: Theme.hex(ref.color))
-                    Text(ref.name).lineLimit(1)
+                    Avatar(name: v.profileName, photo: v.profilePhoto, size: 22, round: true)
+                    Text(v.profileName.isEmpty ? "Moi" : v.profileName).lineLimit(1)
                 }
                 .font(.callout)
                 .foregroundStyle(.secondary)
-                .help("Coffre de l'élément")
+                if let ref = v.vaults.first(where: { $0.id == item.vaultId }) {
+                    Menu {
+                        ForEach(v.vaults.filter { v.canEdit($0.id) || $0.id == item.vaultId }) { other in
+                            Button(other.name) { model.move(item, to: other.id) }
+                                .disabled(!canEdit || other.id == item.vaultId)
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            SidebarGlyph(symbol: ref.shared ? "person.2.fill" : "lock.fill", color: Theme.hex(ref.color))
+                            Text(ref.name).lineLimit(1)
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Coffre de l'élément")
+                }
             }
             Spacer(minLength: 8)
             if item.deletedAt == nil {
                 Button { model.toggleFavorite(item) } label: { Image(systemName: item.fav ? "star.fill" : "star") }
                     .buttonStyle(.borderless).foregroundStyle(item.fav ? Color.orange : Color.secondary)
                     .help(item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)")
+                Button { model.secureSendItem = item } label: { Label("Envoi sécurisé", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                    .buttonStyle(.borderless)
+                    .help("Créer une page chiffrée, ouvrable avec un code envoyé à part")
                 if canEdit {
                     Button { model.edit(item) } label: { Label("Modifier", systemImage: "pencil").labelStyle(.titleAndIcon) }
                         .buttonStyle(.borderless).foregroundStyle(.primary)
@@ -383,11 +404,14 @@ struct FieldRow: View {
                 Text(label).font(.caption).foregroundStyle(Theme.fieldLabel)
                 Text(secret && !revealed ? String(repeating: "•", count: min(max(value.count, 8), 16)) : value)
                     .font(secret ? .system(.body, design: .monospaced) : .body)
+                    .foregroundStyle(isURL ? Theme.asukeyBlue : Color.primary)
                     .lineLimit(revealed || !secret ? nil : 1)
                     .textSelection(.enabled)
-                if strength && !value.isEmpty { StrengthBadge(password: value).padding(.top, 3) }
             }
             Spacer(minLength: 8)
+            if strength && !value.isEmpty {
+                StrengthMark(password: value)
+            }
             if secret && (hover || revealed) {
                 Button { revealed.toggle() } label: { Image(systemName: revealed ? "eye.slash" : "eye") }
                     .buttonStyle(.borderless).help(revealed ? "Masquer" : "Afficher")
