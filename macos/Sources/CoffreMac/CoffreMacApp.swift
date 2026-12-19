@@ -6,6 +6,11 @@ import SwiftUI
 struct CoffreMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
+    @AppStorage("menuBarIcon") private var menuBarIcon = true
+
+    private var menuBarInserted: Binding<Bool> {
+        Binding(get: { menuBarIcon }, set: { menuBarIcon = $0 })
+    }
 
     var body: some Scene {
         WindowGroup("asukey") {
@@ -41,6 +46,9 @@ struct CoffreMacApp: App {
             }
             // Après Couper/Copier/Coller/Tout sélectionner (pas de placement `.selectAll` : invalide → échec swift test).
             CommandGroup(after: .pasteboard) {
+                Button("Rechercher") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
+                    .keyboardShortcut("f")
+                    .disabled(model.phase != .unlocked)
                 Button("Tout sélectionner") { model.selectAllVisible() }
                     .keyboardShortcut("a")
                     .disabled(model.phase != .unlocked || model.filter == .sentinel)
@@ -86,7 +94,7 @@ struct CoffreMacApp: App {
         }
 
         // Accès rapide : icône dans la barre de menus (équivalent Windows).
-        MenuBarExtra {
+        MenuBarExtra(isInserted: menuBarInserted) {
             QuickAccessView()
                 .environmentObject(model)
         } label: {
@@ -106,6 +114,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+}
+
+extension Notification.Name {
+    static let asukeySearch = Notification.Name("asukeySearch")
 }
 
 extension CoffreMacApp {
@@ -161,6 +173,7 @@ struct RootView: View {
         } message: { Text(model.error ?? "") }
         .sheet(item: $model.update) { info in UpdateSheet(info: info) }
         .tint(accent.isEmpty ? Theme.asukeyBlue : Theme.hex(accent))
+        .onAppear { CapturePrivacy.apply() }
     }
 }
 

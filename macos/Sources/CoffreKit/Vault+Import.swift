@@ -4,16 +4,24 @@ import Foundation
 /// « importé » et le nom du dossier d'origine.
 public enum Importers {
     public enum Format: String, CaseIterable, Identifiable {
-        case csv, bitwarden, onePux
+        case csv, bitwarden, onePux, proton
         public var id: String { rawValue }
         public var label: String {
             switch self {
             case .csv: return "CSV (navigateurs et exports courants)"
             case .bitwarden: return "JSON non chiffré (.json)"
             case .onePux: return "Archive .1pux"
+            case .proton: return "Proton Pass (.zip ou data.json)"
             }
         }
-        public var fileExtension: String { self == .csv ? "csv" : self == .bitwarden ? "json" : "1pux" }
+        public var fileExtension: String {
+            switch self {
+            case .csv: return "csv"
+            case .bitwarden: return "json"
+            case .onePux: return "1pux"
+            case .proton: return "zip"
+            }
+        }
     }
 
     private static func new(_ category: String, _ title: String) -> JSON {
@@ -59,6 +67,8 @@ public enum Importers {
                 throw VaultError("IMPORT", "Fichier .1pux invalide (export.data absent)")
             }
             return try onePux(d)
+        case .proton:
+            return try proton(file)
         }
     }
 
@@ -157,12 +167,12 @@ public enum Importers {
         return r
     }
 
-    // MARK: 1Password (.1pux)
+    // MARK: Archive .1pux
 
     static func onePux(_ data: Data) throws -> ImportResult {
         guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", "Fichier .1pux illisible") }
         let cats = ["002": "card", "003": "note", "004": "identity", "005": "password", "109": "wifi", "101": "bank", "114": "sshkey", "112": "apikey", "006": "document"]
-        var r = ImportResult(source: "1Password")
+        var r = ImportResult(source: "archive .1pux")
         for acc in root["accounts"]?.array ?? [] {
             for vault in acc["vaults"]?.array ?? [] {
                 let vaultName = vault["attrs"]?["name"]?.string
@@ -214,13 +224,169 @@ public enum Importers {
                             else { custom(&it, label: title, value: text, type: kind == "concealed" ? "secret" : kind == "url" ? "url" : kind == "email" ? "email" : "text") }
                         }
                     }
-                    if d["passkey"] != nil { r.warnings.append("\(it["title"]?.string ?? "") : les passkeys 1Password ne sont pas exportables, recrée-la") }
+                    if d["passkey"] != nil { r.warnings.append("\(it["title"]?.string ?? "") : les clés d'accès de cette archive ne sont pas exportables, recrée-les") }
                     r.items.append(it)
                 }
             }
         }
         return r
     }
+
+    // MARK: Proton Pass
+
+    static func proton(_ file: URL) throws -> ImportResult {
+        let data = try Data(contentsOf: file)
+        let json: Data
+        if data.starts(with: [0x50, 0x4B]) {
+            let dir = try Zip.extract(file)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            guard let found = findDataJSON(dir) else {
+                let pgp = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.contains { ($0 as? URL)?.pathExtension.lowercased() == "pgp" } ?? false
+                throw VaultError("IMPORT", pgp
+                    ? "Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import"
+                    : "Archive Proton Pass invalide (data.json absent)")
+            }
+            json = try Data(contentsOf: found)
+        } else {
+            let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.hasPrefix("-----BEGIN PGP") {
+                throw VaultError("IMPORT", "Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import")
+            }
+            json = data
+        }
+        return try protonJSON(json)
+    }
+
+    private static func findDataJSON(_ dir: URL) -> URL? {
+        guard let e = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil) else { return nil }
+        for case let url as URL in e where url.lastPathComponent.lowercased() == "data.json" { return url }
+        return nil
+    }
+
+    static func protonJSON(_ data: Data) throws -> ImportResult {
+        guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", "Fichier Proton Pass illisible") }
+        if root["encrypted"]?.bool == true {
+            throw VaultError("IMPORT", "Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import")
+        }
+        guard let vaults = root["vaults"]?.object else { throw VaultError("IMPORT", "Ce fichier n'est pas un export Proton Pass") }
+        var r = ImportResult(source: "Proton Pass")
+        var passkeysSkipped = 0
+        for vault in vaults.values {
+            let vaultName = vault["name"]?.string
+            for n in vault["items"]?.array ?? [] {
+                if n["state"]?.int == 2 { continue }
+                guard let payload = n["data"], payload.object != nil else { continue }
+                let meta = payload["metadata"] ?? .object([:])
+                let content = payload["content"] ?? .object([:])
+                let type = payload["type"]?.string ?? ""
+                let cat: String
+                switch type {
+                case "login", "alias": cat = "login"
+                case "creditCard": cat = "card"
+                case "identity": cat = "identity"
+                case "wifi": cat = "wifi"
+                case "sshKey": cat = "sshkey"
+                default: cat = "note"
+                }
+                var it = new(cat, meta["name"]?.string ?? "")
+                it["notes"] = .string(meta["note"]?.string ?? "")
+                tag(&it, vaultName)
+                if n["pinned"]?.bool == true { it["fav"] = .bool(true) }
+                if let created = n["createTime"]?.double, created > 0 { it["created"] = .number(created * 1000) }
+                switch type {
+                case "login":
+                    let email = content["itemEmail"]?.string ?? ""
+                    var user = content["itemUsername"]?.string ?? ""
+                    if user.isEmpty { user = content["username"]?.string ?? "" }
+                    set(&it, "username", user.isEmpty ? email : user)
+                    if !user.isEmpty { set(&it, "email", email) }
+                    set(&it, "password", content["password"]?.string)
+                    let urls = (content["urls"]?.array ?? []).compactMap(\.string).filter { !$0.isEmpty }
+                    if let first = urls.first { set(&it, "url", first) }
+                    for u in urls.dropFirst() { custom(&it, label: "Site web", value: u, type: "url") }
+                    if let otp = content["totpUri"]?.string, !otp.isEmpty {
+                        if (try? Totp.parse(otp)) != nil { set(&it, "totp", otp) }
+                        else { r.warnings.append("\(it["title"]?.string ?? "") : clé 2FA ignorée") }
+                    }
+                    passkeysSkipped += content["passkeys"]?.array?.count ?? 0
+                case "alias":
+                    set(&it, "email", n["aliasEmail"]?.string)
+                    tag(&it, "alias")
+                case "creditCard":
+                    set(&it, "holder", content["cardholderName"]?.string)
+                    set(&it, "number", content["number"]?.string)
+                    set(&it, "cvc", content["verificationCode"]?.string)
+                    set(&it, "pin", content["pin"]?.string)
+                    set(&it, "expiry", protonExpiry(content["expirationDate"]?.string ?? ""))
+                case "identity":
+                    set(&it, "firstName", content["firstName"]?.string)
+                    set(&it, "lastName", content["lastName"]?.string)
+                    if (it["fields"]?["firstName"]?.string ?? "").isEmpty && (it["fields"]?["lastName"]?.string ?? "").isEmpty {
+                        set(&it, "lastName", content["fullName"]?.string)
+                    }
+                    set(&it, "email", content["email"]?.string)
+                    set(&it, "phone", content["phoneNumber"]?.string)
+                    set(&it, "birthDate", content["birthdate"]?.string)
+                    let address = [
+                        content["streetAddress"]?.string ?? "",
+                        [content["zipOrPostalCode"]?.string ?? "", content["city"]?.string ?? ""].filter { !$0.isEmpty }.joined(separator: " "),
+                        content["countryOrRegion"]?.string ?? "",
+                    ].filter { !$0.isEmpty }.joined(separator: "\n")
+                    set(&it, "address", address)
+                    let passport = content["passportNumber"]?.string ?? ""
+                    set(&it, "idNumber", passport.isEmpty ? content["licenseNumber"]?.string : passport)
+                case "wifi":
+                    set(&it, "ssid", content["ssid"]?.string)
+                    set(&it, "password", content["password"]?.string)
+                    if let sec = content["security"]?.int {
+                        set(&it, "security", [1: "WPA", 2: "WPA2", 3: "WPA3", 4: "WEP"][sec])
+                    }
+                case "sshKey":
+                    set(&it, "privateKey", content["privateKey"]?.string)
+                    set(&it, "publicKey", content["publicKey"]?.string)
+                default:
+                    break
+                }
+                for f in payload["extraFields"]?.array ?? [] {
+                    let value = f["data"]?["content"]?.string ?? ""
+                    if value.isEmpty { continue }
+                    let kind = f["type"]?.string ?? ""
+                    if kind == "totp", (it["fields"]?["totp"]?.string ?? "").isEmpty, (try? Totp.parse(value)) != nil {
+                        set(&it, "totp", value); continue
+                    }
+                    let label = f["fieldName"]?.string ?? ""
+                    custom(&it, label: label.isEmpty ? "Champ" : label, value: value, type: kind == "hidden" || kind == "totp" ? "secret" : "text")
+                }
+                let fieldsEmpty = it["fields"]?.object?.isEmpty ?? true
+                let customEmpty = it["custom"]?.array?.isEmpty ?? true
+                if fieldsEmpty && customEmpty && (it["notes"]?.string ?? "").isEmpty { continue }
+                if (it["title"]?.string ?? "") == "Sans titre" {
+                    let host = Sentinel.host(of: it["fields"]?["url"]?.string ?? "")
+                    if !host.isEmpty { it["title"] = .string(host) }
+                }
+                r.items.append(it)
+            }
+        }
+        if passkeysSkipped > 0 {
+            r.warnings.append("\(passkeysSkipped) clé(s) d'accès Proton Pass non reprise(s) : l'export ne les fournit pas dans un format standard. Recrée-les dans asukey.")
+        }
+        return r
+    }
+
+    private static func protonExpiry(_ exp: String) -> String? {
+        if let m = exp.range(of: #"^(\d{4})-(\d{1,2})$"#, options: .regularExpression) {
+            let parts = exp[m].split(separator: "-")
+            if parts.count == 2 { return String(parts[1]).padLeft(2) + "/" + String(parts[0].suffix(2)) }
+        }
+        if exp.range(of: #"^\d{6}$"#, options: .regularExpression) != nil {
+            return String(exp.prefix(2)) + "/" + String(exp.suffix(2))
+        }
+        return nil
+    }
+}
+
+private extension String {
+    func padLeft(_ n: Int) -> String { count >= n ? self : String(repeating: "0", count: n - count) + self }
 }
 
 extension Vault {

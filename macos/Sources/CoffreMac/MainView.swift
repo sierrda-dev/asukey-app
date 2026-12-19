@@ -7,6 +7,8 @@ struct MainView: View {
     @EnvironmentObject var model: AppModel
     @State private var columns: NavigationSplitViewVisibility = .all
     @State private var narrow = false
+    @FocusState private var searchFocused: Bool
+    @State private var searchMonitor: Any?
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
@@ -41,22 +43,72 @@ struct MainView: View {
         }
         // Recherche dans la barre d'outils (Sequoia / NavigationSplitView à 3 colonnes) : plus visible que
         // dans la seule barre latérale, et ⌘F ouvre le champ. Filtres : tag:… cat:… coffre:…
-        .searchable(text: $model.search, placement: .toolbar, prompt: searchPrompt)
         .toolbar {
-            // Barre du haut : [ Rechercher… ] …… Aide  [+ Nouvel élément] (comme Windows 0.3.1). Le compte et le
-            // verrouillage sont dans le profil, en bas de la barre latérale.
+            // Barre du haut : recherche au centre, Aide et le bouton bleu « Nouvel élément » à droite.
+            ToolbarItem(placement: .principal) {
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField(searchPrompt, text: $model.search)
+                        .textFieldStyle(.plain)
+                        .focused($searchFocused)
+                }
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.06)))
+                .frame(minWidth: 260, idealWidth: 340)
+            }
             ToolbarItem(placement: .primaryAction) {
                 HelpButton()
             }
             ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    ForEach(Category.allCases) { c in
-                        Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
+                HStack(spacing: 4) {
+                    Button { model.newItem(.login) } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus")
+                            Text("Nouvel élément")
+                        }
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Capsule().fill(Theme.asukeyBlue))
+                        .fixedSize()
                     }
-                } label: { Label("Nouvel élément", systemImage: "plus").labelStyle(.titleAndIcon) } primaryAction: { model.newItem(.login) }
-                .menuStyle(.button)
-                .buttonStyle(.borderedProminent)
-                .help("Nouvel élément (⌘N : identifiant ; flèche : autres catégories)")
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    Menu {
+                        ForEach(Category.allCases) { c in
+                            Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.asukeyBlue)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .frame(width: 16)
+                    .help("Autres catégories")
+                }
+                .help("Nouvel élément (⌘N : identifiant)")
+            }
+        }
+        .onAppear {
+            searchMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                if event.modifierFlags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "f" {
+                    NotificationCenter.default.post(name: .asukeySearch, object: nil)
+                    return nil
+                }
+                return event
+            }
+        }
+        .onDisappear {
+            if let searchMonitor { NSEvent.removeMonitor(searchMonitor) }
+            searchMonitor = nil
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .asukeySearch)) { _ in
+            searchFocused = true
+            // Le champ de la barre d'outils ne prend pas toujours le focus SwiftUI : on le donne aussi par AppKit.
+            DispatchQueue.main.async {
+                guard let window = NSApp.keyWindow ?? NSApp.mainWindow, let root = window.contentView else { return }
+                let field = Self.findSearchField(in: root) ?? window.toolbar?.items.compactMap { Self.findSearchField(in: $0.view ?? NSView()) }.first
+                if let field { window.makeFirstResponder(field) }
             }
         }
         .sheet(item: $model.editing) { item in
@@ -64,6 +116,11 @@ struct MainView: View {
         }
         .sheet(item: $model.versionsFor) { item in VersionsView(item: item) }
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
+        .sheet(item: $model.secureSendItem) { item in SecureSendSheet(item: item) }
+        .sheet(isPresented: $model.openingSend) { OpenSendSheet() }
+        .onAppear {
+            if UserDefaults.standard.string(forKey: "openFilter") == "favorites" { model.filter = .favorites }
+        }
         .onChange(of: model.search) { q in
             if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all }
             // Sélection hors résultats : on retire les éléments qui ne matchent plus.
@@ -86,6 +143,14 @@ struct MainView: View {
         return name.isEmpty ? "Rechercher" : "Rechercher dans \(name)"
     }
 
+    private static func findSearchField(in view: NSView) -> NSTextField? {
+        if let field = view as? NSTextField, field.isEditable, field.placeholderString?.localizedCaseInsensitiveContains("Rechercher") == true { return field }
+        for child in view.subviews {
+            if let found = findSearchField(in: child) { return found }
+        }
+        return nil
+    }
+
     private func adapt(_ width: CGFloat) {
         let now = width < 1000
         guard now != narrow else { return }
@@ -94,9 +159,8 @@ struct MainView: View {
     }
 }
 
-/// Barre latérale claire (esprit Réglages / gestionnaires Mac) : rubriques à icônes colorées en haut, Coffres et Tags
-/// repliables, Archives et Corbeille épinglées en bas juste au-dessus du profil (le profil reste en bas, choix d'Eric).
-/// Les catégories quittent la barre latérale : elles se choisissent dans l'en-tête de la liste.
+/// Barre latérale : profil en haut, rubriques, Coffres et Tags repliables, Archives et Corbeille en bas.
+/// Les catégories se choisissent dans l'en-tête de la liste.
 struct Sidebar: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("sidebarTags") private var showTags = true
@@ -107,10 +171,16 @@ struct Sidebar: View {
 
     var body: some View {
         List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f; model.clearSelection() } })) {
+            if let v = model.vault {
+                ProfileFooter(name: v.profileName, photo: v.profilePhoto)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 4, bottom: 8, trailing: 4))
+                    .listRowSeparator(.hidden)
+            }
             Section {
                 row("Tous les éléments", "square.stack.fill", .all, tint: Theme.dynamic(light: 0x5B6B82, dark: 0xA9B4C6))
                 row("Favoris", "star.fill", .favorites, tint: .orange)
                 row("Sentinelle", "shield.lefthalf.filled", .sentinel, tint: Theme.dynamic(light: 0x0D9488, dark: 0x2DD4BF))
+                row("Développeur", "chevron.left.forwardslash.chevron.right", .developer, tint: Theme.dynamic(light: 0x0F766E, dark: 0x5EEAD4))
             }
             if let v = model.vault {
                 Section {
@@ -153,18 +223,14 @@ struct Sidebar: View {
         .listStyle(.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
-                if model.count(.archive) > 0 {
-                    PinnedSidebarRow(title: "Archives", symbol: "archivebox", filter: .archive)
-                }
+                PinnedSidebarRow(title: "Archives", symbol: "archivebox", filter: .archive)
                 PinnedSidebarRow(title: "Corbeille", symbol: "trash", filter: .trash)
                 if let v = model.vault, v.isTravelMode {
                     Label("Mode voyage : \(v.travelVaults.count) coffre(s) retiré(s) de ce Mac", systemImage: "airplane")
                         .font(.caption).foregroundStyle(.secondary)
                         .padding(.horizontal, 10).padding(.vertical, 6)
-                        .help("Réglages › Outils › Mode voyage pour réintégrer l'archive au retour")
+                        .help("Réglages › Mode voyage pour réintégrer l'archive au retour")
                 }
-                // Profil en bas de la barre latérale (choix d'interface de la version Windows, gardé sur Mac).
-                if let v = model.vault { ProfileFooter(name: v.profileName, photo: v.profilePhoto).padding(.top, 6) }
             }
             .padding(.horizontal, 10).padding(.bottom, 8)
         }
@@ -278,7 +344,7 @@ struct ItemList: View {
                 ForEach(groups) { g in
                     Section {
                         ForEach(g.items) { item in
-                            ItemRow(item: item, compact: density == "compact")
+                            ItemRow(item: item, compact: density == "compact", selected: model.selections.contains(item.id))
                                 .tag(item.id)
                                 .contextMenu { ItemMenu(item: item) }
                         }
@@ -288,6 +354,8 @@ struct ItemList: View {
                 }
             }
             .listStyle(.inset)
+            // Sélection gris clair : la tuile de l'élément reste lisible, comme sur la liste de référence.
+            .tint(Color.primary.opacity(0.18))
             .overlay {
                 if list.isEmpty { EmptyList() }
             }
@@ -348,6 +416,7 @@ struct ItemList: View {
         case .trash: return "Corbeille"
         case .sentinel: return "Sentinelle"
         case .archive: return "Archives"
+        case .developer: return "Développeur"
         case .category(let c): return c.label
         case .vault(let id): return model.vault?.vaults.first { $0.id == id }?.name ?? "asukey"
         case .tag(let t): return t
@@ -359,10 +428,11 @@ struct ItemList: View {
 struct ItemRow: View {
     let item: Item
     let compact: Bool
+    var selected = false
 
     var body: some View {
         HStack(spacing: compact ? 9 : 12) {
-            ItemIcon(item: item, size: compact ? 24 : 36)
+            ItemIcon(item: item, size: compact ? 24 : 36, onSelection: selected)
             if compact {
                 Text(item.title).font(.body.weight(.medium)).lineLimit(1)
                 Text(item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
@@ -636,6 +706,7 @@ struct EmptyList: View {
         switch model.filter {
         case .trash: return "trash"
         case .archive: return "archivebox"
+        case .developer: return "chevron.left.forwardslash.chevron.right"
         case .favorites: return "star"
         default: return "tray"
         }
@@ -658,14 +729,13 @@ struct EmptyList: View {
         case .trash: return "Les éléments supprimés restent ici jusqu'à ce que tu les supprimes définitivement."
         case .archive: return "Archiver un élément le retire des listes sans le supprimer."
         case .favorites: return "Ajoute un élément aux favoris avec ⌘D pour le retrouver ici."
-        case .all: return "Crée ton premier élément, ou importe tes mots de passe depuis Réglages › Outils."
+        case .all: return "Crée ton premier élément, ou importe tes mots de passe depuis Réglages › Importer et exporter."
         default: return nil
         }
     }
 }
 
-/// Profil en bas de la barre latérale : photo ronde, nom, et un menu ⌃⌄ avec les actions du compte (le profil reste
-/// en bas, à l'inverse de la référence où il est en haut).
+/// Profil en haut de la barre latérale : photo, nom, et un menu avec les actions du compte.
 struct ProfileFooter: View {
     @EnvironmentObject var model: AppModel
     let name: String
@@ -691,7 +761,7 @@ struct ProfileFooter: View {
                 Divider()
                 Button("Verrouiller") { model.lock() }
                 Button("Ouvrir un autre coffre…") { model.forgetVault() }
-            } label: { Image(systemName: "chevron.up.chevron.down") }
+            } label: { Image(systemName: "chevron.down") }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help("Compte, réglages, mises à jour, verrouillage")
         }
@@ -701,7 +771,7 @@ struct ProfileFooter: View {
     }
 
     /// Fenêtre Réglages (macOS 13 : showPreferencesWindow, macOS 14 et plus : showSettingsWindow).
-    /// `tab` : identifiant d'onglet (`compte`, `securite`, `general`, `apparence`, `coffres`, `outils`).
+    /// `tab` : identifiant d'onglet (`compte`, `securite`, `general`, `apparence`, `coffres`, `outils`, …).
     static func openSettings(tab: String? = nil) {
         if let tab { UserDefaults.standard.set(tab, forKey: "settingsTab") }
         if #available(macOS 14, *) { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
@@ -745,27 +815,39 @@ struct ItemMenu: View {
     }
 }
 
-/// Fiche vide : grande illustration au trait, très pâle (serrure d'asukey dans un cadran), sans texte superflu.
+/// Fiche vide : coffre au trait, très pâle, sans texte superflu.
 struct EmptyDetail: View {
     @State private var appeared = false
 
     var body: some View {
-        let ink = Color.primary.opacity(0.07)
+        let ink = Color.primary.opacity(0.08)
         ZStack {
-            Circle().strokeBorder(ink, lineWidth: 10).frame(width: 300, height: 300)
-            Circle().strokeBorder(ink, lineWidth: 3).frame(width: 236, height: 236)
+            // Porte du coffre
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .strokeBorder(ink, lineWidth: 8)
+                .frame(width: 210, height: 250)
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .strokeBorder(ink, lineWidth: 3)
+                .frame(width: 168, height: 206)
+            // Volant
+            Circle().strokeBorder(ink, lineWidth: 7).frame(width: 92, height: 92)
+            Circle().strokeBorder(ink, lineWidth: 3).frame(width: 54, height: 54)
             ForEach(0..<4, id: \.self) { i in
-                Capsule().fill(ink).frame(width: 14, height: 70)
-                    .offset(y: -80)
-                    .rotationEffect(.degrees(45 + Double(i) * 90))
+                Capsule().fill(ink).frame(width: 10, height: 28)
+                    .offset(y: -34)
+                    .rotationEffect(.degrees(Double(i) * 90))
             }
-            Circle().strokeBorder(ink, lineWidth: 6).frame(width: 110, height: 110)
-            VStack(spacing: -4) {
-                Circle().fill(ink).frame(width: 30, height: 30)
-                Capsule().fill(ink).frame(width: 16, height: 34)
+            VStack(spacing: -2) {
+                Circle().fill(ink).frame(width: 16, height: 16)
+                Capsule().fill(ink).frame(width: 8, height: 18)
             }
+            // Charnières
+            VStack(spacing: 78) {
+                Capsule().fill(ink).frame(width: 12, height: 28)
+                Capsule().fill(ink).frame(width: 12, height: 28)
+            }
+            .offset(x: -112)
         }
-        .rotationEffect(.degrees(appeared ? 0 : -8))
         .opacity(appeared ? 1 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .ignore)
