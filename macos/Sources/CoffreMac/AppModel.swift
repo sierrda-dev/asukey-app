@@ -22,6 +22,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var items: [Item] = []
     @Published var filter: Filter = .all
     @Published var search = ""
+    /// Catégorie choisie dans l'en-tête de la liste (« Toutes les catégories » quand nil), en plus de la rubrique.
+    @Published var listCategory: Category?
     /// Sélection de la liste (⌘-clic / ⇧-clic pour plusieurs ; actions groupées dès 2).
     @Published var selections: Set<String> = []
     /// Dernier élément cliqué seul (compatibilité menus / détail).
@@ -312,7 +314,11 @@ final class AppModel: ObservableObject {
 
     // MARK: Liste
 
-    var filtered: [Item] { list(for: filter, query: search) }
+    var filtered: [Item] {
+        let l = list(for: filter, query: search)
+        guard let c = listCategory else { return l }
+        return l.filter { $0.category == c }
+    }
 
     /// Filtres avancés présents dans le champ de recherche (`tag:`, `cat:`, `coffre:`).
     var searchQuery: SearchQuery { SearchText.parse(search) }

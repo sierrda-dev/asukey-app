@@ -403,7 +403,6 @@ struct AccountTab: View {
 struct AppearanceTab: View {
     @AppStorage("theme") private var theme = "system"
     @AppStorage("density") private var density = "comfortable"
-    @AppStorage("sidebarCategories") private var showCategories = true
     @AppStorage("sidebarTags") private var showTags = true
     @AppStorage("sidebarCounts") private var showCounts = true
     @AppStorage("sidebarColor") private var sidebarColor = ""
@@ -426,7 +425,6 @@ struct AppearanceTab: View {
                 Text("Compact : lignes plus basses dans la liste, pour voir plus d'éléments à la fois.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Barre latérale") {
-                Toggle("Afficher les catégories", isOn: $showCategories)
                 Toggle("Afficher les tags", isOn: $showTags)
                 Toggle("Afficher le nombre d'éléments", isOn: $showCounts)
                 LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor)) }

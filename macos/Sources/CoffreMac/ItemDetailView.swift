@@ -11,13 +11,16 @@ struct ItemDetailView: View {
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                header(canEdit)
+                actionBar(canEdit)
+                header
 
                 if let sec = SignInSecurity(item) {
                     SignInPath(item: item, security: sec, canEdit: canEdit && item.deletedAt == nil)
                 }
 
-                let fields = item.category.fields.filter { !item.field($0.key).isEmpty }
+                // Le site web sort de la carte (sous elle, sans cadre), comme les notes : la carte ne garde que
+                // les champs qu'on copie (identifiant, mot de passe, code 2FA…).
+                let fields = item.category.fields.filter { !item.field($0.key).isEmpty && $0.key != "url" }
                 if !fields.isEmpty || !item.custom.isEmpty {
                     Card {
                         ForEach(Array(fields.enumerated()), id: \.offset) { i, f in
@@ -34,6 +37,11 @@ struct ItemDetailView: View {
                             if i < item.custom.count - 1 { Divider().padding(.leading, 16) }
                         }
                     }
+                }
+
+                if !item.field("url").isEmpty {
+                    FieldRow(label: item.category.fields.first { $0.key == "url" }?.label ?? "site web", value: item.field("url"), secret: false, isURL: true, strength: false)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
 
                 let passkeys = item.passkeys
@@ -60,11 +68,11 @@ struct ItemDetailView: View {
                 }
 
                 if !item.notes.isEmpty {
-                    Section2(title: "Notes") {
-                        Card {
-                            Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(16)
-                        }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("notes").font(.caption).foregroundStyle(Theme.fieldLabel)
+                        Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .padding(.horizontal, 16)
                 }
 
                 if !item.tags.isEmpty {
@@ -102,8 +110,7 @@ struct ItemDetailView: View {
                     }
                 }
 
-                Text("Modifié le \(Date(timeIntervalSince1970: Double(item.updated) / 1000).formatted(date: .long, time: .shortened))")
-                    .font(.caption).foregroundStyle(.secondary)
+                ModifiedFooter(item: item)
             }
             .padding(.horizontal, 28).padding(.vertical, 24)
             .frame(maxWidth: 680, alignment: .leading)
@@ -112,30 +119,28 @@ struct ItemDetailView: View {
         .contextMenu { ItemMenu(item: item) }
     }
 
-    /// En-tête : tuile, titre en gras, site ou catégorie ; favori, Modifier et ⋯ discrets (comme Windows 0.3.1).
+    /// Barre d'actions de la fiche : coffre de l'élément à gauche, puis favori, « Modifier » et ⋯ à droite.
     @ViewBuilder
-    private func header(_ canEdit: Bool) -> some View {
-        HStack(alignment: .center, spacing: 14) {
-            ItemIcon(item: item, size: 52)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(.title2.weight(.bold)).textSelection(.enabled).lineLimit(2)
+    private func actionBar(_ canEdit: Bool) -> some View {
+        HStack(spacing: 14) {
+            if let v = model.vault, let ref = v.vaults.first(where: { $0.id == item.vaultId }) {
                 HStack(spacing: 6) {
-                    Text(item.host.isEmpty ? item.category.label : item.host).foregroundStyle(.secondary).lineLimit(1)
-                    if let v = model.vault, v.vaults.count > 1, let ref = v.vaults.first(where: { $0.id == item.vaultId }) {
-                        Text("·").foregroundStyle(.tertiary)
-                        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Theme.hex(ref.color)).frame(width: 9, height: 9)
-                        Text(ref.name).foregroundStyle(.secondary).lineLimit(1)
-                    }
+                    SidebarGlyph(symbol: ref.shared ? "person.2.fill" : "lock.fill", color: Theme.hex(ref.color))
+                    Text(ref.name).lineLimit(1)
                 }
                 .font(.callout)
+                .foregroundStyle(.secondary)
+                .help("Coffre de l'élément")
             }
             Spacer(minLength: 8)
             if item.deletedAt == nil {
                 Button { model.toggleFavorite(item) } label: { Image(systemName: item.fav ? "star.fill" : "star") }
-                    .buttonStyle(.borderless).foregroundStyle(item.fav ? Color.yellow : Color.secondary)
+                    .buttonStyle(.borderless).foregroundStyle(item.fav ? Color.orange : Color.secondary)
                     .help(item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)")
                 if canEdit {
-                    Button("Modifier") { model.edit(item) }.help("Modifier (⌘E)")
+                    Button { model.edit(item) } label: { Label("Modifier", systemImage: "pencil").labelStyle(.titleAndIcon) }
+                        .buttonStyle(.borderless).foregroundStyle(.primary)
+                        .help("Modifier (⌘E)")
                 } else {
                     Label("Lecture seule", systemImage: "lock").labelStyle(.iconOnly).foregroundStyle(.secondary).help("Coffre partagé en lecture seule pour toi")
                 }
@@ -145,6 +150,57 @@ struct ItemDetailView: View {
             Menu { ItemMenu(item: item) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Plus d'actions")
         }
+    }
+
+    /// En-tête : grande tuile et titre en gras, sans sous-titre (le site est plus bas, le coffre dans la barre).
+    private var header: some View {
+        HStack(alignment: .center, spacing: 16) {
+            ItemIcon(item: item, size: 64)
+            Text(item.title).font(.system(size: 26, weight: .bold)).textSelection(.enabled).lineLimit(2)
+        }
+        .padding(.top, 4)
+    }
+}
+
+/// Pied de fiche repliable : « Dernière modification … », et une fois déplié la date de création et l'historique.
+struct ModifiedFooter: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.easeOut(duration: 0.18)) { open.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                    Text("Dernière modification \(Self.when(item.updated))")
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if open {
+                VStack(alignment: .leading, spacing: 6) {
+                    if item.created > 0 { Text("Créé \(Self.when(item.created))") }
+                    if !(item.json["versions"]?.array ?? []).isEmpty {
+                        Button("Historique des versions…") { model.versionsFor = item }.buttonStyle(.link)
+                    }
+                }
+                .font(.callout).foregroundStyle(.secondary)
+                .padding(.leading, 18)
+            }
+        }
+        .font(.callout)
+        .padding(.top, 6)
+    }
+
+    /// « vendredi 18 décembre 2026 à 11:30 ».
+    static func when(_ ms: Int64) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.dateFormat = "EEEE d MMMM yyyy 'à' HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
     }
 }
 
