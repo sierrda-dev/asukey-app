@@ -1,5 +1,7 @@
 # Publier l'extension asukey (Chrome, Edge, Firefox)
 
+**Tu cherches seulement à installer l’extension ?** Dans asukey : menu **⋯** › **Installer l’extension de navigateur…**, puis suis les étapes du [guide](GUIDE.md). Cette page sert à publier l’extension dans les boutiques.
+
 Depuis 0.1.8, l'extension se publie dans les trois boutiques. Une fois publiée, « Installer l'extension » dans asukey ouvre la boutique au lieu du mode développeur du navigateur (plus d'avertissement, mises à jour automatiques), ce que demande aussi la certification du Microsoft Store.
 
 ## 1. Fabriquer les paquets
@@ -43,18 +45,22 @@ EN : Fills your logins, saves new accounts and manages your passkeys from the as
 
 ### Description — français
 
-asukey est un gestionnaire de mots de passe local pour Windows 11. Cette extension le relie à ton navigateur.
+asukey est un gestionnaire de mots de passe pour Windows 11. Tes mots de passe restent sur ton PC, dans un fichier chiffré. Cette extension relie asukey à ton navigateur.
 
-• Remplissage des identifiants en un clic, y compris dans les formulaires intégrés (cadres) et les connexions en plusieurs étapes
-• Codes de vérification 2FA remplis automatiquement, même découpés en plusieurs cases
-• Proposition d'enregistrer les nouveaux comptes et de mettre à jour les mots de passe modifiés
-• Cartes bancaires et adresses remplies sur demande
-• Générateur de mots de passe et de noms d'utilisateur
-• Création et utilisation de passkeys
+1. Installe l’application asukey (Microsoft Store, ou installateur de la page de téléchargement).
+2. Installe cette extension, puis clique **Connecter à asukey** et autorise dans l’application.
+3. Sur une page de connexion, clique dans le champ : asukey propose tes identifiants. Rien n’est rempli sans ton clic.
 
-Aucun serveur, aucun compte : l'extension ne communique qu'avec l'application asukey installée sur ton ordinateur (127.0.0.1), après association par un code à usage unique. Rien n'est rempli sans ton clic. Le coffre reste chiffré sur ton PC.
+L’extension peut aussi :
+• remplir un code 2FA (un nombre qui change toutes les 30 secondes), même s’il est découpé en plusieurs cases ;
+• proposer d’enregistrer un nouveau compte, ou de mettre à jour un mot de passe modifié ;
+• remplir une carte ou une adresse, seulement si tu le demandes ;
+• générer un mot de passe ou un nom d’utilisateur ;
+• créer et utiliser une passkey (clé d’accès, pour se connecter sans taper de mot de passe).
 
-L'application asukey (gratuite, Microsoft Store) est nécessaire.
+Aucun serveur, aucun compte. L’extension parle seulement à l’application asukey installée sur le même ordinateur, après que tu l’as reliée. Le coffre reste chiffré sur ton PC.
+
+L’application asukey (gratuite) est nécessaire.
 
 ### Description — English
 

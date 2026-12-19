@@ -45,4 +45,53 @@ static class Motion
             v.Animate()!.Alpha(1f).TranslationY(0f).SetStartDelay(i * 40L).SetDuration(400).SetInterpolator(interp).Start();
         }
     }
+
+    /// <summary>
+    /// Ouverture de la recherche : le panneau de contenu monte un peu et s'éclaire (en plus du morph SearchBar → SearchView).
+    /// </summary>
+    public static void SearchReveal(ViewGroup content)
+    {
+        if (Ui.ReduceMotion(content.Context!)) return;
+        var lift = Ui.Dp(content.Context!, 12);
+        var interp = new Android.Views.Animations.PathInterpolator(0.05f, 0.7f, 0.1f, 1f);
+        content.Animate()!.Cancel();
+        content.Alpha = 0f;
+        content.TranslationY = lift;
+        content.Animate()!.Alpha(1f).TranslationY(0f).SetDuration(280).SetInterpolator(interp).Start();
+        Stagger(content);
+    }
+
+    /// <summary>Fiche plein écran (téléphone) : glisse depuis la droite et s'éclaire, barre de navigation restante visible.</summary>
+    public static void OpenSheet(View overlay, Action? shown = null)
+    {
+        overlay.Visibility = ViewStates.Visible;
+        if (Ui.ReduceMotion(overlay.Context!)) { shown?.Invoke(); return; }
+        overlay.Animate()!.Cancel();
+        overlay.Alpha = 0f;
+        // Post : Width est 0 avant la première mesure.
+        overlay.Post(() =>
+        {
+            if (!overlay.IsAttachedToWindow) return;
+            var shift = overlay.Width > 0 ? overlay.Width * 0.08f : Ui.Dp(overlay.Context!, 32);
+            overlay.TranslationX = shift;
+            overlay.Animate()!.Alpha(1f).TranslationX(0f).SetDuration(280)
+                .SetInterpolator(new Android.Views.Animations.PathInterpolator(0.05f, 0.7f, 0.1f, 1f))
+                .WithEndAction(shown == null ? null : new Java.Lang.Runnable(shown))!.Start();
+        });
+    }
+
+    /// <summary>Referme la fiche plein écran (téléphone) puis exécute <paramref name="done"/>.</summary>
+    public static void CloseSheet(View overlay, Action done)
+    {
+        if (Ui.ReduceMotion(overlay.Context!) || !overlay.IsAttachedToWindow)
+        {
+            done();
+            return;
+        }
+        var shift = overlay.Width > 0 ? overlay.Width * 0.08f : Ui.Dp(overlay.Context!, 32);
+        overlay.Animate()!.Cancel();
+        overlay.Animate()!.Alpha(0f).TranslationX(shift).SetDuration(200)
+            .SetInterpolator(new Android.Views.Animations.PathInterpolator(0.3f, 0f, 0.8f, 0.15f))
+            .WithEndAction(new Java.Lang.Runnable(done))!.Start();
+    }
 }

@@ -630,7 +630,7 @@ extension ItemDetailView {
                             Image(systemName: AttachmentIcon.symbol(a.mime, a.name)).font(.title3).foregroundStyle(Theme.accent).frame(width: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(a.name).foregroundStyle(.primary).lineLimit(1).truncationMode(.middle)
-                                Text(ByteCountFormatter.string(fromByteCount: a.size, countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(a.size), countStyle: .file)).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
                             if opening == a.id { ProgressView() }

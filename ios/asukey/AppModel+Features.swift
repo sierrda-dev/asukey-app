@@ -137,7 +137,7 @@ extension AppModel {
                                                       domain: d.string(forKey: Self.aliasDomainKey), server: d.string(forKey: Self.aliasServerKey))
             return alias
         } catch {
-            self.error = (error as? AliasError)?.message ?? error.localizedDescription
+            self.error = error.readable
             return nil
         }
     }
@@ -145,7 +145,7 @@ extension AppModel {
     // MARK: Pièces jointes
 
     /// Déchiffre une pièce jointe dans un fichier temporaire (protégé, effacé à la fermeture de l'aperçu).
-    func openAttachment(_ item: Item, _ a: Attachment) async -> URL? {
+    func openAttachment(_ item: Item, _ a: AttachmentRef) async -> URL? {
         guard let v = vault else { return nil }
         do {
             let data = try v.readAttachment(itemId: item.id, attachmentId: a.id)
@@ -181,7 +181,7 @@ extension AppModel {
         perform("Pièce jointe ajoutée") { try $0.addAttachment(itemId: item.id, name: name, content: data, mime: mime) }
     }
 
-    func removeAttachment(_ item: Item, _ a: Attachment) {
+    func removeAttachment(_ item: Item, _ a: AttachmentRef) {
         perform("Pièce jointe supprimée") { try $0.removeAttachment(itemId: item.id, attachmentId: a.id) }
     }
 

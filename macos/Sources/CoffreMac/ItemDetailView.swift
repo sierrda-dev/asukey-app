@@ -10,60 +10,71 @@ struct ItemDetailView: View {
     var body: some View {
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header(canEdit)
+            VStack(alignment: .leading, spacing: 14) {
+                actionBar(canEdit)
+                header
 
                 if let sec = SignInSecurity(item) {
                     SignInPath(item: item, security: sec, canEdit: canEdit && item.deletedAt == nil)
                 }
 
-                let fields = item.category.fields.filter { !item.field($0.key).isEmpty }
-                if !fields.isEmpty || !item.custom.isEmpty {
+                // Chaque champ est sa propre carte : libellé au-dessus de la valeur, comme la fiche de référence.
+                let fields = item.category.fields.filter { !item.field($0.key).isEmpty && $0.key != "url" }
+                ForEach(Array(fields.enumerated()), id: \.offset) { _, f in
                     Card {
-                        ForEach(Array(fields.enumerated()), id: \.offset) { i, f in
-                            if f.key == "totp" {
-                                TotpRow(raw: item.field("totp"))
-                            } else {
-                                FieldRow(label: f.label, value: item.field(f.key), secret: f.secret, isURL: f.key == "url", strength: f.key == "password")
-                            }
-                            if i < fields.count - 1 || !item.custom.isEmpty { Divider().padding(.leading, 16) }
+                        if f.key == "totp" {
+                            TotpRow(raw: item.field("totp"))
+                        } else {
+                            FieldRow(label: f.label, value: item.field(f.key), secret: f.secret, isURL: f.key == "url", strength: f.key == "password")
                         }
-                        ForEach(Array(item.custom.enumerated()), id: \.offset) { i, c in
-                            if c.type == "totp" { TotpRow(raw: c.value) }
-                            else { FieldRow(label: c.label.lowercased(), value: c.value, secret: c.isSecret, isURL: c.type == "url", strength: false) }
-                            if i < item.custom.count - 1 { Divider().padding(.leading, 16) }
-                        }
+                    }
+                }
+                ForEach(Array(item.custom.enumerated()), id: \.offset) { _, c in
+                    Card {
+                        if c.type == "totp" { TotpRow(raw: c.value) }
+                        else { FieldRow(label: c.label.lowercased(), value: c.value, secret: c.isSecret, isURL: c.type == "url", strength: false) }
                     }
                 }
 
                 let passkeys = item.passkeys
-                if !passkeys.isEmpty {
-                    Section2(title: passkeys.count > 1 ? "Clés d'accès" : "Clé d'accès") {
-                        Card {
-                            ForEach(Array(passkeys.enumerated()), id: \.offset) { i, pk in
-                                HStack(spacing: 12) {
-                                    Image(systemName: "person.badge.key.fill").font(.system(size: 15)).foregroundStyle(Theme.stepPasskey)
-                                        .frame(width: 28, height: 28).background(Circle().fill(Theme.stepPasskey.opacity(0.14)))
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(pk.userName.isEmpty ? pk.rpId : pk.userName).lineLimit(1)
-                                        Text(pk.created > 0 ? "\(pk.rpId) · créée le \(Date(timeIntervalSince1970: Double(pk.created) / 1000).formatted(date: .abbreviated, time: .omitted))" : pk.rpId)
-                                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                    }
-                                    Spacer()
-                                }
-                                .padding(.horizontal, 16).padding(.vertical, 10)
-                                .help("Utilisable depuis asukey pour Windows et son extension de navigateur.")
-                                if i < passkeys.count - 1 { Divider().padding(.leading, 56) }
+                ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in
+                    Card {
+                        HStack(alignment: .center, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("passkey").font(.caption).foregroundStyle(Theme.fieldLabel)
+                                Text(pk.created > 0
+                                     ? "créé le \(Date(timeIntervalSince1970: Double(pk.created) / 1000).formatted(date: .abbreviated, time: .omitted))"
+                                     : (pk.userName.isEmpty ? pk.rpId : pk.userName))
+                                    .lineLimit(1)
                             }
+                            Spacer()
+                            Image(systemName: "person.badge.key.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(Theme.asukeyBlue)
                         }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
+                        .help(pk.rpId)
+                    }
+                }
+
+                if !item.field("url").isEmpty {
+                    Card {
+                        FieldRow(label: item.category.fields.first { $0.key == "url" }?.label ?? "site web", value: item.field("url"), secret: false, isURL: true, strength: false)
                     }
                 }
 
                 if !item.notes.isEmpty {
-                    Section2(title: "Notes") {
-                        Card {
-                            Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                    Card {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("remarques").font(.caption).foregroundStyle(Theme.fieldLabel)
+                            if UserDefaults.standard.object(forKey: "markdownNotes") as? Bool ?? true,
+                               let rendered = try? AttributedString(markdown: item.notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
+                                Text(rendered).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                            } else {
+                                Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                            }
                         }
+                        .padding(.horizontal, 16).padding(.vertical, 12)
                     }
                 }
 
@@ -79,13 +90,30 @@ struct ItemDetailView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Modifié le \(Date(timeIntervalSince1970: Double(item.updated) / 1000).formatted(date: .long, time: .shortened))")
-                    if item.json["attachments"]?.array?.isEmpty == false {
-                        Text("Les pièces jointes de cet élément sont conservées ; elles s'ouvrent depuis la version Windows pour l'instant.")
+                let attachments = item.attachments
+                if !attachments.isEmpty || (canEdit && item.deletedAt == nil) {
+                    Section2(title: "Pièces jointes") {
+                        Card {
+                            ForEach(Array(attachments.enumerated()), id: \.element.id) { i, att in
+                                AttachmentRow(item: item, attachment: att, canEdit: canEdit && item.deletedAt == nil)
+                                if i < attachments.count - 1 || (canEdit && item.deletedAt == nil) {
+                                    Divider().padding(.leading, 16)
+                                }
+                            }
+                            if canEdit && item.deletedAt == nil {
+                                Button { model.addAttachment(to: item) } label: {
+                                    Label("Ajouter une pièce jointe", systemImage: "paperclip")
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.horizontal, 16).padding(.vertical, 12)
+                                }
+                                .buttonStyle(.plain)
+                                .help("50 Mo au plus, chiffrée comme le reste du coffre")
+                            }
+                        }
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+
+                ModifiedFooter(item: item)
             }
             .padding(.horizontal, 28).padding(.vertical, 24)
             .frame(maxWidth: 680, alignment: .leading)
@@ -94,30 +122,46 @@ struct ItemDetailView: View {
         .contextMenu { ItemMenu(item: item) }
     }
 
-    /// En-tête : tuile, titre en gras, site ou catégorie ; favori, Modifier et ⋯ discrets (comme Windows 0.3.1).
+    /// Barre d'actions : profil, coffre, puis Envoi sécurisé, Modifier et ⋯.
     @ViewBuilder
-    private func header(_ canEdit: Bool) -> some View {
-        HStack(alignment: .center, spacing: 14) {
-            ItemIcon(item: item, size: 52)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(.title2.weight(.bold)).textSelection(.enabled).lineLimit(2)
+    private func actionBar(_ canEdit: Bool) -> some View {
+        HStack(spacing: 12) {
+            if let v = model.vault {
                 HStack(spacing: 6) {
-                    Text(item.host.isEmpty ? item.category.label : item.host).foregroundStyle(.secondary).lineLimit(1)
-                    if let v = model.vault, v.vaults.count > 1, let ref = v.vaults.first(where: { $0.id == item.vaultId }) {
-                        Text("·").foregroundStyle(.tertiary)
-                        RoundedRectangle(cornerRadius: 3, style: .continuous).fill(Theme.hex(ref.color)).frame(width: 9, height: 9)
-                        Text(ref.name).foregroundStyle(.secondary).lineLimit(1)
-                    }
+                    Avatar(name: v.profileName, photo: v.profilePhoto, size: 22, round: true)
+                    Text(v.profileName.isEmpty ? "Moi" : v.profileName).lineLimit(1)
                 }
                 .font(.callout)
+                .foregroundStyle(.secondary)
+                if let ref = v.vaults.first(where: { $0.id == item.vaultId }) {
+                    Menu {
+                        ForEach(v.vaults.filter { v.canEdit($0.id) || $0.id == item.vaultId }) { other in
+                            Button(other.name) { model.move(item, to: other.id) }
+                                .disabled(!canEdit || other.id == item.vaultId)
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            SidebarGlyph(symbol: ref.shared ? "person.2.fill" : "lock.fill", color: Theme.hex(ref.color))
+                            Text(ref.name).lineLimit(1)
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Coffre de l'élément")
+                }
             }
             Spacer(minLength: 8)
             if item.deletedAt == nil {
                 Button { model.toggleFavorite(item) } label: { Image(systemName: item.fav ? "star.fill" : "star") }
-                    .buttonStyle(.borderless).foregroundStyle(item.fav ? Color.yellow : Color.secondary)
+                    .buttonStyle(.borderless).foregroundStyle(item.fav ? Color.orange : Color.secondary)
                     .help(item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)")
+                Button { model.secureSendItem = item } label: { Label("Envoi sécurisé", systemImage: "square.and.arrow.up").labelStyle(.titleAndIcon) }
+                    .buttonStyle(.borderless)
+                    .help("Créer une page chiffrée, ouvrable avec un code envoyé à part")
                 if canEdit {
-                    Button("Modifier") { model.edit(item) }.help("Modifier (⌘E)")
+                    Button { model.edit(item) } label: { Label("Modifier", systemImage: "pencil").labelStyle(.titleAndIcon) }
+                        .buttonStyle(.borderless).foregroundStyle(.primary)
+                        .help("Modifier (⌘E)")
                 } else {
                     Label("Lecture seule", systemImage: "lock").labelStyle(.iconOnly).foregroundStyle(.secondary).help("Coffre partagé en lecture seule pour toi")
                 }
@@ -127,6 +171,99 @@ struct ItemDetailView: View {
             Menu { ItemMenu(item: item) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("Plus d'actions")
         }
+    }
+
+    /// En-tête : grande tuile et titre en gras, sans sous-titre (le site est plus bas, le coffre dans la barre).
+    private var header: some View {
+        HStack(alignment: .center, spacing: 16) {
+            ItemIcon(item: item, size: 64)
+            Text(item.title).font(.system(size: 26, weight: .bold)).textSelection(.enabled).lineLimit(2)
+        }
+        .padding(.top, 4)
+    }
+}
+
+/// Pied de fiche repliable : « Dernière modification … », et une fois déplié la date de création et l'historique.
+struct ModifiedFooter: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation(.easeOut(duration: 0.18)) { open.toggle() } } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                    Text("Dernière modification \(Self.when(item.updated))")
+                }
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if open {
+                VStack(alignment: .leading, spacing: 6) {
+                    if item.created > 0 { Text("Créé \(Self.when(item.created))") }
+                    if !(item.json["versions"]?.array ?? []).isEmpty {
+                        Button("Historique des versions…") { model.versionsFor = item }.buttonStyle(.link)
+                    }
+                }
+                .font(.callout).foregroundStyle(.secondary)
+                .padding(.leading, 18)
+            }
+        }
+        .font(.callout)
+        .padding(.top, 6)
+    }
+
+    /// « vendredi 18 décembre 2026 à 11:30 ».
+    static func when(_ ms: Int64) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.dateFormat = "EEEE d MMMM yyyy 'à' HH:mm"
+        return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
+    }
+}
+
+/// Ligne de pièce jointe : ouvrir, enregistrer, retirer.
+struct AttachmentRow: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    let attachment: AttachmentRef
+    let canEdit: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "paperclip")
+                .font(.system(size: 14))
+                .foregroundStyle(Theme.asukeyBlue)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Theme.asukeyBlue.opacity(0.12)))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(attachment.name).lineLimit(1)
+                Text(byteLabel(attachment.size))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Ouvrir") { model.openAttachment(item, attachment) }
+                .buttonStyle(.borderless)
+            Button("Enregistrer…") { model.exportAttachment(item, attachment) }
+                .buttonStyle(.borderless)
+            if canEdit {
+                Button(role: .destructive) { model.removeAttachment(item, attachment) } label: {
+                    Image(systemName: "trash")
+                }
+                .buttonStyle(.borderless)
+                .help("Retirer")
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+    }
+
+    private func byteLabel(_ n: Int) -> String {
+        if n < 1024 { return "\(n) o" }
+        if n < 1024 * 1024 { return String(format: "%.0f Ko", Double(n) / 1024) }
+        return String(format: "%.1f Mo", Double(n) / (1024 * 1024))
     }
 }
 
@@ -200,7 +337,8 @@ struct SignInPath: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color(nsColor: .controlBackgroundColor)))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Sécurité de connexion : \(security.title)")
+        .accessibilityLabel("Sécurité de connexion : \(security.title). \(security.line). \(steps.map(\.state).joined(separator: ". "))")
+        .accessibilityHint("Appuie pour le détail des étapes")
     }
 
     private func tfaState(_ offer: SignInSecurity.Offer) -> String {
@@ -266,11 +404,14 @@ struct FieldRow: View {
                 Text(label).font(.caption).foregroundStyle(Theme.fieldLabel)
                 Text(secret && !revealed ? String(repeating: "•", count: min(max(value.count, 8), 16)) : value)
                     .font(secret ? .system(.body, design: .monospaced) : .body)
+                    .foregroundStyle(isURL ? Theme.asukeyBlue : Color.primary)
                     .lineLimit(revealed || !secret ? nil : 1)
                     .textSelection(.enabled)
-                if strength && !value.isEmpty { StrengthBadge(password: value).padding(.top, 3) }
             }
             Spacer(minLength: 8)
+            if strength && !value.isEmpty {
+                StrengthMark(password: value)
+            }
             if secret && (hover || revealed) {
                 Button { revealed.toggle() } label: { Image(systemName: revealed ? "eye.slash" : "eye") }
                     .buttonStyle(.borderless).help(revealed ? "Masquer" : "Afficher")
@@ -292,13 +433,33 @@ struct FieldRow: View {
         .contentShape(Rectangle())
         .onHover { hover = $0 }
         .onTapGesture { copyNow() }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) : \(secret && !revealed ? "masqué" : value)")
+        .accessibilityHint("Appuie pour copier")
+        .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: "Copier") { copyNow() }
+        .modifier(SecretRevealAction(secret: secret, revealed: $revealed))
     }
 
     private func copyNow() {
         model.copy(value, secret: secret, what: "\(label.prefix(1).uppercased() + String(label.dropFirst())) copié")
         withAnimation(.easeOut(duration: 0.15)) { copied = true }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { withAnimation(.easeOut(duration: 0.2)) { copied = false } }
+    }
+}
+
+/// Action VoiceOver « Afficher / Masquer » pour les champs secrets.
+private struct SecretRevealAction: ViewModifier {
+    let secret: Bool
+    @Binding var revealed: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if secret {
+            content.accessibilityAction(named: revealed ? "Masquer" : "Afficher") { revealed.toggle() }
+        } else {
+            content
+        }
     }
 }
 
@@ -342,7 +503,17 @@ struct TotpRow: View {
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             .onTapGesture { copy() }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(totpAccessibilityLabel(at: ctx.date))
+            .accessibilityHint("Appuie pour copier le code")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: "Copier") { copy() }
         }
+    }
+
+    private func totpAccessibilityLabel(at date: Date) -> String {
+        guard let r = try? Totp.code(raw, at: date) else { return "Code 2FA illisible" }
+        return "Code 2FA \(r.code), \(r.secondsLeft) secondes restantes"
     }
 
     /// Copie le code du moment (pas celui de l'affichage précédent).

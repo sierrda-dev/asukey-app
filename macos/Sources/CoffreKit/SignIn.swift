@@ -135,7 +135,7 @@ public enum ChangePasswordPage {
 }
 
 /// Recherche sans tenir compte des accents ni de la casse (0.4.1 sur Mac, comme Windows 0.3.1) : « eleve » trouve
-/// « Élève ».
+/// « Élève ». Filtres avancés dans le champ (wave 2) : `tag:…`, `cat:` / `catégorie:…`, `coffre:…`.
 public enum SearchText {
     public static func fold(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "fr_FR"))
@@ -148,6 +148,53 @@ public enum SearchText {
                         item.category.label].joined(separator: "\n"))
         return words.allSatisfy { hay.contains($0) }
     }
+
+    /// Découpe la saisie : mots libres + filtres `tag:`, `cat:`/`catégorie:`, `coffre:`.
+    public static func parse(_ raw: String) -> SearchQuery {
+        var tag: String?
+        var category: Category?
+        var vault: String?
+        var free: [String] = []
+        for token in raw.split(whereSeparator: { $0.isWhitespace }) {
+            let s = String(token)
+            if let v = value(after: "tag:", in: s) { tag = v; continue }
+            if let v = value(after: "catégorie:", in: s) ?? value(after: "categorie:", in: s) ?? value(after: "cat:", in: s) {
+                category = resolveCategory(v)
+                continue
+            }
+            if let v = value(after: "coffre:", in: s) { vault = v; continue }
+            free.append(s)
+        }
+        return SearchQuery(text: free.joined(separator: " "), tag: tag, category: category, vault: vault)
+    }
+
+    private static func value(after prefix: String, in token: String) -> String? {
+        let t = fold(token), p = fold(prefix)
+        guard t.hasPrefix(p) else { return nil }
+        let v = String(token.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+        return v.isEmpty ? nil : v
+    }
+
+    /// `cat:identifiant`, `cat:login`, `cat:carte`… (un seul mot ; libellé, rawValue ou premier mot du libellé).
+    private static func resolveCategory(_ raw: String) -> Category? {
+        let needle = fold(raw)
+        return Category.allCases.first { c in
+            let label = fold(c.label)
+            if label == needle || fold(c.rawValue) == needle { return true }
+            return label.split(separator: " ").contains { $0 == needle }
+        }
+    }
+}
+
+/// Résultat de `SearchText.parse` : texte libre et filtres optionnels.
+public struct SearchQuery: Equatable {
+    public var text: String
+    public var tag: String?
+    public var category: Category?
+    public var vault: String?
+
+    public var isEmpty: Bool { text.trimmingCharacters(in: .whitespaces).isEmpty && tag == nil && category == nil && vault == nil }
+    public var hasFilters: Bool { tag != nil || category != nil || vault != nil }
 }
 
 public extension Item {

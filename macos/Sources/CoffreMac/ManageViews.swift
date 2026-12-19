@@ -269,9 +269,35 @@ struct AccountTab: View {
                     Text("Place le fichier dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour le retrouver sur Windows : les modifications des deux côtés sont fusionnées automatiquement.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+                Section("Remplissage par défaut") {
+                    Text("Choisis l'identité et la carte proposées en premier pour les formulaires (comme sous Windows). Sur Mac, elles s'utilisent aussi pour copier rapidement les champs ; le remplissage navigateur système des cartes et adresses arrivera avec l'extension Credential Provider signée.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Picker("Identité", selection: defaultIdentityBinding) {
+                        Text("Aucune").tag("")
+                        ForEach(identities) { it in
+                            Text(it.title.isEmpty ? it.subtitle : it.title).tag(it.id)
+                        }
+                    }
+                    Picker("Carte bancaire", selection: defaultCardBinding) {
+                        Text("Aucune").tag("")
+                        ForEach(cards) { it in
+                            Text(it.title.isEmpty ? it.subtitle : it.title).tag(it.id)
+                        }
+                    }
+                    if let id = model.vault?.defaultFill(category: .identity) {
+                        Button("Copier l'identité par défaut") { copyIdentity(id) }
+                    }
+                    if let card = model.vault?.defaultFill(category: .card) {
+                        Button("Copier la carte par défaut") { copyCard(card) }
+                    }
+                }
                 Section("Écran de verrouillage") {
                     Toggle("Afficher ma photo de profil", isOn: $lockShowPhoto)
                         .onChange(of: lockShowPhoto) { on in model.lockPhoto = on ? (photo ?? model.vault?.profilePhoto ?? "") : "" }
+                }
+                Section("Remplissage système (Safari / apps)") {
+                    Text("Le code du Credential Provider est prêt dans ce dépôt. Pour l'activer sur ton Mac, il faut un compte Apple Developer payant, un App Group et un projet Xcode qui emballe l'appex — détails dans docs/MAC-AUTOFILL.md.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .formStyle(.grouped)
@@ -280,6 +306,43 @@ struct AccountTab: View {
         } else {
             LockedPlaceholder()
         }
+    }
+
+    private var identities: [Item] {
+        (model.vault?.items ?? []).filter { $0.isActive && $0.category == .identity }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    private var cards: [Item] {
+        (model.vault?.items ?? []).filter { $0.isActive && $0.category == .card }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    private var defaultIdentityBinding: Binding<String> {
+        Binding(
+            get: { model.vault?.defaultIdentityId ?? "" },
+            set: { id in _ = model.run(nil) { try $0.setDefaultFill(category: .identity, itemId: id.isEmpty ? nil : id) } }
+        )
+    }
+
+    private var defaultCardBinding: Binding<String> {
+        Binding(
+            get: { model.vault?.defaultCardId ?? "" },
+            set: { id in _ = model.run(nil) { try $0.setDefaultFill(category: .card, itemId: id.isEmpty ? nil : id) } }
+        )
+    }
+
+    private func copyIdentity(_ it: Item) {
+        let parts = [
+            "\(it.field("firstName")) \(it.field("lastName"))".trimmingCharacters(in: .whitespaces),
+            it.field("email"), it.field("phone"), it.field("address"),
+        ].filter { !$0.isEmpty }
+        model.copy(parts.joined(separator: "\n"), secret: false, what: "Identité copiée")
+    }
+
+    private func copyCard(_ it: Item) {
+        let parts = [it.field("holder"), it.field("number"), it.field("expiry"), it.field("cvc")].filter { !$0.isEmpty }
+        model.copy(parts.joined(separator: "\t"), secret: true, what: "Carte copiée")
     }
 
     private var displayName: String {
@@ -340,7 +403,6 @@ struct AccountTab: View {
 struct AppearanceTab: View {
     @AppStorage("theme") private var theme = "system"
     @AppStorage("density") private var density = "comfortable"
-    @AppStorage("sidebarCategories") private var showCategories = true
     @AppStorage("sidebarTags") private var showTags = true
     @AppStorage("sidebarCounts") private var showCounts = true
     @AppStorage("sidebarColor") private var sidebarColor = ""
@@ -363,7 +425,6 @@ struct AppearanceTab: View {
                 Text("Compact : lignes plus basses dans la liste, pour voir plus d'éléments à la fois.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Barre latérale") {
-                Toggle("Afficher les catégories", isOn: $showCategories)
                 Toggle("Afficher les tags", isOn: $showTags)
                 Toggle("Afficher le nombre d'éléments", isOn: $showCounts)
                 LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor)) }
@@ -372,8 +433,96 @@ struct AppearanceTab: View {
                 Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Color(red: 0.04, green: 0.42, blue: 0.95))
                 Text("Boutons, sélection et liens.").font(.caption).foregroundStyle(.secondary)
             }
+            // Aperçu live des pastilles (wave 3) : mini-liste qui suit accent / barre latérale / densité.
+            Section("Aperçu") {
+                AppearanceListPreview(accentHex: accent, sidebarHex: sidebarColor, density: density, theme: theme)
+                    .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                Text("La sélection et la barre latérale se mettent à jour dès que tu changes une pastille.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Mini-liste factice pour prévisualiser accent, couleur de barre latérale et densité (Réglages › Apparence).
+struct AppearanceListPreview: View {
+    let accentHex: String
+    let sidebarHex: String
+    let density: String
+    let theme: String
+
+    private var accent: Color { accentHex.isEmpty ? Theme.asukeyBlue : Theme.hex(accentHex) }
+    private var compact: Bool { density == "compact" }
+    private var iconSize: CGFloat { compact ? 22 : 28 }
+    private var rowPad: CGFloat { compact ? 4 : 7 }
+
+    private var previewScheme: ColorScheme? {
+        switch theme {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+                Label("Tous les éléments", systemImage: "tray.full")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accent)
+                Label("Identifiants", systemImage: "key.fill").font(.caption2).foregroundStyle(.secondary)
+                Label("Notes", systemImage: "note.text").font(.caption2).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 12)
+            .frame(width: 118, alignment: .leading)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .background(sidebarHex.isEmpty ? Color(nsColor: .controlBackgroundColor) : Theme.hex(sidebarHex))
+            .environment(\.colorScheme, sidebarHex.isEmpty ? (previewScheme ?? .light) : (Theme.isDark(sidebarHex) ? .dark : .light))
+
+            Divider()
+
+            VStack(spacing: 0) {
+                previewRow(title: "Banque en ligne", subtitle: "identifiant · perso", selected: true)
+                Divider().padding(.leading, iconSize + 14)
+                previewRow(title: "Messagerie", subtitle: "identifiant", selected: false)
+                Divider().padding(.leading, iconSize + 14)
+                previewRow(title: "Note personnelle", subtitle: "note", selected: false)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(nsColor: .textBackgroundColor))
+        }
+        .frame(height: compact ? 118 : 138)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+        .tint(accent)
+        .environment(\.colorScheme, previewScheme ?? .light)
+        .animation(.easeOut(duration: 0.18), value: accentHex)
+        .animation(.easeOut(duration: 0.18), value: sidebarHex)
+        .animation(.easeOut(duration: 0.18), value: density)
+        .animation(.easeOut(duration: 0.18), value: theme)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Aperçu de la liste avec la couleur d'accent et la barre latérale choisies")
+    }
+
+    private func previewRow(title: String, subtitle: String, selected: Bool) -> some View {
+        HStack(spacing: compact ? 8 : 10) {
+            RoundedRectangle(cornerRadius: Theme.tileRadius(iconSize), style: .continuous)
+                .fill(accent.gradient)
+                .frame(width: iconSize, height: iconSize)
+                .overlay(
+                    Text(String(title.prefix(1))).font(.system(size: iconSize * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                )
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(compact ? .caption.weight(.semibold) : .callout.weight(.semibold)).lineLimit(1)
+                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, rowPad)
+        .background(selected ? accent.opacity(0.16) : Color.clear)
     }
 }
 

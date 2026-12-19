@@ -94,7 +94,8 @@ extension AppModel {
     // MARK: Import, export, journal
 
     func importFile(_ format: Importers.Format, into vaultId: String) {
-        guard let v = vault, let url = Panels.open([format.fileExtension], title: "Importer : \(format.label)") else { return }
+        let exts = format == .proton ? ["zip", "json"] : [format.fileExtension]
+        guard let v = vault, let url = Panels.open(exts, title: "Importer : \(format.label)") else { return }
         do {
             let r = try Importers.read(format, file: url)
             guard !r.items.isEmpty else { error = "Aucun élément trouvé dans ce fichier."; return }

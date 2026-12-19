@@ -1,6 +1,27 @@
 # Feuille de route
 
-Versions successives d'asukey, sans serveur ni fonctions d'entreprise (asukey reste 100 % local).
+Cette page dit où en est asukey, puis rappelle les versions déjà livrées. asukey reste local : pas de serveur asukey, pas de compte à créer.
+
+Le détail de chaque version publiée est dans le [journal des versions](CHANGELOG.md).
+
+## Aujourd’hui
+
+- **Windows 11** : version publiée **0.4.2**. Installation par le Microsoft Store, ou par l’ancien fichier zip encore proposé sur [la page de téléchargement](https://sierrda-dev.github.io/asukey) jusqu’à la prochaine publication. Ensuite, le seul fichier Windows hors Store sera l’installateur EXE.
+- **Extension Chrome, Edge, Firefox** : publiée dans les boutiques des navigateurs. Elle se relie à asukey installé sur le même PC.
+- **Android** : le code est dans ce dépôt (interface Material 3). L’application n’est **pas** encore sur le Play Store. Voir [android/LISEZMOI.md](../android/LISEZMOI.md).
+- **Mac** : en préparation, **non publiée**. Sans compte développeur Apple payant, pas de notarisation ni d’extension de remplissage installable. Voir [macos/README.md](../macos/README.md).
+- **iPhone** : version de test dans le dépôt, **non publiée**. Voir [ios/LISEZMOI.md](../ios/LISEZMOI.md).
+
+## Encore à faire, sans serveur
+
+- Valider le déverrouillage par clé de sécurité sur plusieurs modèles de clés physiques. La fonction existe déjà dans asukey pour Windows.
+- Publier Android pour le grand public (Play Store), après les essais.
+- Publier Mac et iPhone. Sur Mac, la notarisation et l’extension de remplissage système demandent un compte développeur Apple payant, qui n’est pas en place pour une sortie publique aujourd’hui.
+- Remplissage automatique dans les applications Windows, au-delà de la saisie **Ctrl+Maj+Entrée**.
+
+## Versions déjà livrées
+
+Les titres ci-dessous sont l’historique. « Livrée » veut dire : cette étape a été publiée.
 
 ## 0.0.6 — Remplir plus vite (livrée)
 
@@ -24,10 +45,10 @@ Versions successives d'asukey, sans serveur ni fonctions d'entreprise (asukey re
 
 ## 0.0.8 — Diffuser et utiliser à plusieurs (livrée)
 
-- Kit d'installation à distribuer : MSIX signé (certificat de l'éditeur approuvé en un clic), mise à jour par le même kit, version portable de secours, extension et notice.
-- Script `tools/release.ps1` qui fabrique le kit sur le PC de l'éditeur ; certificat créé une fois et réutilisé.
+- Installateur à distribuer : MSIX signé (certificat de l'éditeur approuvé en un clic), mise à jour par le même installateur, version portable de secours, extension et notice.
+- Script `tools/release.ps1` qui fabrique l’installateur sur le PC de l'éditeur ; certificat créé une fois et réutilisé.
 - Guide de démarrage intégré (bouton « Aide ») : installation, import, extension, partage d'un coffre à plusieurs.
-- « Copier mon code de partage » dans le menu ⋮ ; « Rechercher une mise à jour » adaptée aux installations par kit et portables.
+- « Copier mon code de partage » dans le menu ⋮ ; « Rechercher une mise à jour » adaptée aux installations hors Store et portables.
 
 ## 0.0.9 — Développeurs et confort (livrée)
 
@@ -40,7 +61,7 @@ Versions successives d'asukey, sans serveur ni fonctions d'entreprise (asukey re
 
 - Sentinelle redessinée (cadran, robustesse globale, tuiles, doublons, alertes ignorées).
 - Corrections issues des essais de la 0.0.9 (invitations, page Profil, ligne de commande).
-- Kit d'installation : `tools/release.ps1` ; publication sur le Microsoft Store à étudier.
+- Installateur : `tools/release.ps1` ; publication sur le Microsoft Store à étudier.
 
 ## 0.1.1 — Plusieurs ordinateurs, accès d'urgence et développeurs (livrée)
 
@@ -78,7 +99,7 @@ Versions successives d'asukey, sans serveur ni fonctions d'entreprise (asukey re
 
 ## 0.1.7 — Microsoft Store (livrée)
 
-- Première soumission au Microsoft Store : paquet `tools\store.ps1`, fiches français et anglais, coffre de démonstration pour les captures, passage du kit au Store sans perte de réglages.
+- Première soumission au Microsoft Store : paquet `tools\store.ps1`, fiches français et anglais, coffre de démonstration pour les captures, passage de l’installateur GitHub au Store sans perte de réglages.
 
 ## 0.1.8 — Passkeys de Windows et extension (livrée)
 
@@ -86,11 +107,6 @@ Versions successives d'asukey, sans serveur ni fonctions d'entreprise (asukey re
 
 ## Après la 0.1.8
 
-Encore faisable sans serveur, à tester avec du matériel ou un compte réel :
-- Déverrouillage par clé de sécurité FIDO2 (YubiKey, Titan) : codé en 0.4.1 (WebAuthn de Windows, extension hmac-secret) ; reste à valider avec plusieurs modèles de clés physiques.
-- Publication de l'extension dans les boutiques des navigateurs (paquets prêts, voir docs/WEBSTORE.md).
-- Application Android (Google Play), puis iPhone.
-- Remplissage automatique dans les applications Windows (au-delà de la saisie Ctrl+Maj+Entrée).
-- Application mobile : hors de portée d'une application WinUI ; la synchronisation par dossier la préparerait.
+Les versions 0.2 à 0.4.2 sont décrites dans le [journal](CHANGELOG.md). L’état actuel est en tête de cette page.
 
-Hors périmètre (serveur ou entreprise) : comptes et facturation, administration d'équipe, rôles fins et groupes, SSO, provisionnement SCIM, journaux d'audit centralisés, comptes de service, Masked Email, synchronisation en temps réel par serveur, délai et révocation d'un accès d'urgence.
+Hors périmètre (cela demanderait un serveur ou des fonctions d’entreprise) : comptes et facturation, administration d’équipe, rôles fins et groupes, connexion unique d’entreprise, annuaires d’entreprise, journaux d’audit centralisés, comptes de service, alias d’e-mail hébergés par asukey, synchronisation en temps réel par un serveur asukey, délai et révocation d’un accès d’urgence.

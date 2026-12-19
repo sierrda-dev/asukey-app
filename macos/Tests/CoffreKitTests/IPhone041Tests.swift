@@ -35,22 +35,17 @@ final class IPhone041Tests: XCTestCase {
     }
 
     func testAliasHelpers() throws {
-        XCTAssertEqual(EmailAliases.siteOf("https://www.Exemple.fr/login"), "exemple.fr")
-        XCTAssertEqual(EmailAliases.siteOf(""), "")
-        XCTAssertEqual(EmailAliases.note("exemple.fr"), "asukey : exemple.fr")
-        XCTAssertEqual(try EmailAliases.server(EmailAliases.simpleLogin).absoluteString, "https://app.simplelogin.io/")
-        XCTAssertEqual(try EmailAliases.server(EmailAliases.addy, custom: "https://alias.exemple.fr/").absoluteString, "https://alias.exemple.fr/")
+        XCTAssertEqual(EmailAliases.site(of: "https://www.Exemple.fr/login"), "exemple.fr")
+        XCTAssertEqual(EmailAliases.site(of: ""), "")
+        XCTAssertEqual(try EmailAliases.server(EmailAliases.simpleLogin, custom: nil).host, "app.simplelogin.io")
         XCTAssertThrowsError(try EmailAliases.server(EmailAliases.addy, custom: "http://alias.exemple.fr"))
-        XCTAssertThrowsError(try EmailAliases.server("inconnu"))
-        XCTAssertEqual(try EmailAliases.checkEmail(" a@b.fr ", EmailAliases.addy), "a@b.fr")
-        XCTAssertThrowsError(try EmailAliases.checkEmail("pas une adresse", EmailAliases.addy))
     }
 
     func testAliasNeedsToken() async {
         do {
             _ = try await EmailAliases.create(service: EmailAliases.simpleLogin, token: "  ", site: "exemple.fr")
             XCTFail("jeton vide accepté")
-        } catch let e as AliasError {
+        } catch let e as VaultError {
             XCTAssertEqual(e.code, "TOKEN")
         } catch {
             XCTFail("\(error)")

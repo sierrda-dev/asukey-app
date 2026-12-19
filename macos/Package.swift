@@ -16,10 +16,14 @@ let package = Package(
     platforms: [.macOS(.v13), .iOS(.v17)],
     products: [
         .library(name: "CoffreKit", targets: ["CoffreKit"]),
+        .library(name: "CoffreAutoFill", targets: ["CoffreAutoFill"]),
         .executable(name: "asukey", targets: ["CoffreMac"]),
     ],
     targets: [
         .target(name: "CoffreKit", path: "Sources/CoffreKit"),
+        // Compile le Credential Provider (Safari / apps) sans produire d'appex signé — voir docs/MAC-AUTOFILL.md.
+        .target(name: "CoffreAutoFill", dependencies: ["CoffreKit"], path: "Sources/CoffreAutoFill"),
+        // L'app n'embarque pas l'appex (signature Apple requise) ; CoffreAutoFill se compile à part en CI.
         .executableTarget(name: "CoffreMac", dependencies: ["CoffreKit"], path: "Sources/CoffreMac"),
     ] + tests
 )

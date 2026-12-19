@@ -7,7 +7,7 @@ comptes, ce qu'un pirate pourrait y faire, et comment les protéger (0.2.0, apr�
 ## Ce qui protège déjà les utilisateurs
 
 - **Mises à jour signées** : asukey n'installe une mise à jour que si `version.json` est signé par la clé privée de
-  l'éditeur (`%APPDATA%\Coffre-publication`, jamais en ligne) et si l'empreinte du kit correspond.
+  l'éditeur (`%APPDATA%\Coffre-publication`, jamais en ligne) et si l'empreinte de l'installateur correspond.
 - **Clé publique verrouillée** : `release.ps1` refuse de publier si `ReleaseKey.cs` ne correspond pas à la clé du PC.
 - **Aucun secret en ligne** : les identifiants cloud sont dans `CloudApps.Local.cs` (local, `.gitignore`), la CI
   n'utilise ni certificat ni secret, le certificat de signature des paquets reste sur le PC.
@@ -22,7 +22,7 @@ e-mail de récupération lui-même protégé par passkey.
 
 | Compte | Risque s'il est pris | Réglage en plus |
 |---|---|---|
-| **GitHub** (sierrda-dev) | Faux site, faux kit (refusé par la mise à jour, mais pas par une installation à la main) | Settings › Password and authentication : passkey ; Settings › Sessions : vérifier ; aucun jeton d'accès personnel inutile |
+| **GitHub** (sierrda-dev) | Faux site, faux installateur (refusé par la mise à jour, mais pas par une installation à la main) | Settings › Password and authentication : passkey ; Settings › Sessions : vérifier ; aucun jeton d'accès personnel inutile |
 | **Partner Center** (Microsoft Store) | Fausse version sur le Store, installée automatiquement | Comptes et rôles : toi seul en administrateur |
 | **Chrome Web Store** (compte Google) | **Le plus grave** : extension piégée mise à jour automatiquement chez tous | Google : passkey + « Protection avancée » |
 | **Edge Add-ons** (compte Microsoft) | Idem pour Edge | Compte Microsoft : passkey, sans mot de passe |

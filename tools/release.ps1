@@ -1,4 +1,4 @@
-﻿# Fabrique le kit d'installation d'asukey à distribuer à d'autres personnes (0.0.8).
+﻿# Fabrique l'installateur Windows d'asukey à distribuer à d'autres personnes (0.0.8).
 #
 #   powershell -ExecutionPolicy Bypass -File tools\release.ps1            # x64 (PC Intel/AMD)
 #   powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Arm64     # x64 + ARM64
@@ -7,14 +7,17 @@
 # Mises à jour : le script prépare aussi
 #   release\site\              à mettre à la racine du dépôt sierrda-dev/asukey (GitHub Pages) : version.json signé,
 #                               asukey.cer, index.html, journal, confidentialité
-#   release\github-release\    LE SEUL fichier de la version GitHub v<version> : le kit. asukey le télécharge
-#                               lui-même pour se mettre à jour, après avoir vérifié son empreinte signée.
+#   release\github-release\    fichiers de la version GitHub v<version> : l'installateur EXE (seul fichier Windows
+#                               public) et le dmg Mac s'il est présent. version.json porte « setup »,
+#                               et « mac » s'il y a un dmg, avec les empreintes SHA-256. Le zip n'est plus publié.
 #   Bouton Microsoft Store en tête du site, du README du dépôt et des notes : packaging\microsoft-store.txt (ID Store).
 # Avec -Publish (GitHub CLI « gh » connecté), les deux sont publiés automatiquement.
+# Mac : docs\MAC-PUBLICATION.md (signature Developer ID, notarisation, alignement de version le jour J).
 #
-# Résultat : release\asukey-<version>-kit.zip, à envoyer tel quel (e-mail, WeTransfer, clé USB, OneDrive…).
-# Contenu du kit (rien d'autre, pas de version portable) :
-#   Installer asukey.cmd                 double-clic : approuve le certificat (une fois) puis installe ou met à jour
+# Résultat : release\asukey-<version>-setup.exe, à envoyer tel quel.
+# Les fichiers d'installation sont d'abord rassemblés dans un dossier de travail, puis collés dans l'EXE.
+# Ce dossier interne contient (rien d'autre, pas de version portable) :
+#   Installer asukey.cmd                 lancé par l'EXE : approuve le certificat (une fois) puis installe ou met à jour
 #   LISEZ-MOI.txt
 #   fichiers\                            paquet MSIX signé (x64, et ARM64 avec -Arm64), certificat public,
 #                                        script d'installation, paquets dont asukey dépend s'il y en a
@@ -22,7 +25,7 @@
 #
 # Signature : un certificat auto-signé au nom de l'éditeur (Publisher du manifeste, « CN=sierrda-dev » depuis
 # 0.1.6.1, « CN=Erc » avant) est créé une seule fois dans ton magasin Windows (Certificats - Utilisateur actuel ›
-# Personnel) et réutilisé à chaque version. Seule la partie publique (asukey.cer) part dans le kit ; la clé privée
+# Personnel) et réutilisé à chaque version. Seule la partie publique (asukey.cer) part dans l'installateur ; la clé privée
 # reste sur ton PC. Garde-la : les mises à jour doivent être signées par le même éditeur.
 #
 # Signature des versions (0.1.5) : version.json est signé (version.sig) par la clé ECDSA de ce PC
@@ -30,7 +33,18 @@
 #
 # Liste des suffixes publics (0.1.8) : mise à jour automatique avant chaque version (tools\psl\update.ps1), pour
 # l'application et l'extension. Sans connexion, la liste déjà intégrée est gardée. -NoPsl pour ne pas la toucher.
-param([switch]$Arm64, [switch]$Publish, [switch]$NoReadyToRun, [switch]$NoSmokeTest, [switch]$NoPsl, [switch]$SansCloud)
+param(
+    [switch]$Arm64,
+    [switch]$Publish,
+    [switch]$NoReadyToRun,
+    [switch]$NoSmokeTest,
+    [switch]$NoPsl,
+    [switch]$SansCloud,
+    # Chemin du dmg Mac (sinon cherche macos\dist\asukey-*-mac.dmg puis Téléchargements).
+    [string]$MacDmg = '',
+    # Refuse de publier sans dmg Mac (jour de sortie Mac).
+    [switch]$RequireMac
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -78,7 +92,7 @@ if (-not $SansCloud -and -not (Test-Path (Join-Path $root 'src\Asukey.Core\Sync\
 Write-Host "Clé de signature des versions : prête"
 $publisher = $manifest.Package.Identity.Publisher
 $out = Join-Path $root "release"
-$kit = Join-Path $out "asukey-$version"
+$payload = Join-Path $out "asukey-$version"
 $work = Join-Path $out "_build"
 
 function Step($t) { Write-Host ""; Write-Host "== $t" -ForegroundColor Cyan }
@@ -107,7 +121,7 @@ Write-Host "Certificat : $($cert.Thumbprint) (expire le $($cert.NotAfter.ToStrin
 
 # ---------- Paquets MSIX ----------
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-New-Item -ItemType Directory -Force "$kit\fichiers" | Out-Null
+New-Item -ItemType Directory -Force "$payload\fichiers" | Out-Null
 $platforms = @('x64'); if ($Arm64) { $platforms += 'ARM64' }
 foreach ($p in $platforms) {
     Step "Paquet MSIX $p"
@@ -119,11 +133,11 @@ foreach ($p in $platforms) {
     if ($LASTEXITCODE -ne 0) { throw "La compilation MSIX $p a échoué (voir les erreurs ci-dessus)." }
     $msix = Get-ChildItem "$work\msix-$p" -Recurse -Filter *.msix | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } | Select-Object -First 1
     if (-not $msix) { throw "Aucun fichier .msix produit pour $p." }
-    $dest = "$kit\fichiers\Coffre_${version}_$($p.ToLower()).msix" # nom gardé : les versions jusqu'à 0.2.0 cherchent « Coffre_ » dans le kit pour se mettre à jour
+    $dest = "$payload\fichiers\Coffre_${version}_$($p.ToLower()).msix" # nom gardé : les versions jusqu'à 0.2.0 cherchent « Coffre_ » dans l'archive d'installation pour se mettre à jour
     Copy-Item $msix.FullName $dest
     # Paquets dont dépend asukey (VCLibs…), si Visual Studio en a produit : installés avec lui.
     $deps = Get-ChildItem "$work\msix-$p" -Recurse -Include *.appx, *.msix | Where-Object { $_.FullName -match '\\Dependencies\\' -and $_.FullName -match "\\$p\\" }
-    if ($deps) { New-Item -ItemType Directory -Force "$kit\fichiers\dependances\$($p.ToLower())" | Out-Null; $deps | Copy-Item -Destination "$kit\fichiers\dependances\$($p.ToLower())" }
+    if ($deps) { New-Item -ItemType Directory -Force "$payload\fichiers\dependances\$($p.ToLower())" | Out-Null; $deps | Copy-Item -Destination "$payload\fichiers\dependances\$($p.ToLower())" }
 
     # Signature (horodatée si Internet est disponible, pour rester valable après l'expiration du certificat)
     & $signtool.FullName sign /fd SHA256 /sha1 $cert.Thumbprint /s My /tr http://timestamp.digicert.com /td SHA256 $dest | Out-Host
@@ -133,10 +147,10 @@ foreach ($p in $platforms) {
         if ($LASTEXITCODE -ne 0) { throw "La signature de $dest a échoué." }
     }
 }
-Export-Certificate -Cert $cert -FilePath "$kit\fichiers\asukey.cer" -Type CERT | Out-Null
+Export-Certificate -Cert $cert -FilePath "$payload\fichiers\asukey.cer" -Type CERT | Out-Null
 
 # ---------- Lancements de contrôle (0.1.5.2) ----------
-# Une compilation de contrôle, jamais publiée ni mise dans le kit, doit démarrer avec tes réglages et avec des réglages
+# Une compilation de contrôle, jamais publiée ni mise dans l'installateur, doit démarrer avec tes réglages et avec des réglages
 # d'apparence variés, sinon rien n'est publié. Chaque lancement crée la fenêtre puis se ferme tout seul.
 if (-not $NoSmokeTest) {
     Step "Compilation de contrôle x64"
@@ -195,11 +209,14 @@ else {
 
 # ---------- Installation et notice ----------
 Step "Script d'installation et notice"
-Copy-Item "$PSScriptRoot\kit\Install-asukey.ps1" "$kit\fichiers\"
-Copy-Item "$PSScriptRoot\kit\Installer asukey.cmd" "$kit\"
-(Get-Content "$PSScriptRoot\kit\LISEZ-MOI.txt" -Raw -Encoding UTF8).Replace('{{VERSION}}', $version) | Set-Content "$kit\LISEZ-MOI.txt" -Encoding UTF8
+Copy-Item "$PSScriptRoot\setup\Install-asukey.ps1" "$payload\fichiers\"
+Copy-Item "$PSScriptRoot\setup\Installer asukey.cmd" "$payload\"
+(Get-Content "$PSScriptRoot\setup\LISEZ-MOI.txt" -Raw -Encoding UTF8).Replace('{{VERSION}}', $version) | Set-Content "$payload\LISEZ-MOI.txt" -Encoding UTF8
 
-Compress-Archive -Path "$kit\*" -DestinationPath "$out\asukey-$version-kit.zip"
+# Installateur EXE : seul fichier Windows public. L'archive est fabriquée seulement à l'intérieur de l'EXE.
+Step "Installateur EXE"
+& "$PSScriptRoot\setup\Make-SetupExe.ps1" -SourceDir $payload -OutFile "$out\asukey-$version-setup.exe" -Version $version -CertThumbprint $cert.Thumbprint | Out-Null
+if (-not (Test-Path "$out\asukey-$version-setup.exe")) { throw "L'installateur EXE n'a pas été produit." }
 
 # ---------- Mises à jour : site (GitHub Pages) et fichiers de la version GitHub (0.1.2) ----------
 Step "Site des mises à jour"
@@ -211,15 +228,62 @@ $assets = Join-Path $out 'github-release'
 New-Item -ItemType Directory -Force $site, $assets | Out-Null
 $utf8 = New-Object System.Text.UTF8Encoding $false
 
-# Un seul fichier dans la version GitHub : le kit. asukey le télécharge pour se mettre à jour.
-Copy-Item "$out\asukey-$version-kit.zip" $assets
+# Installateur Windows : seul fichier public, téléchargé par les versions qui lisent « setup ».
+Copy-Item "$out\asukey-$version-setup.exe" $assets
+
+# dmg Mac (facultatif) : produit sur un Mac (macos/scripts/build-app.sh), puis joint à la version GitHub.
+# Sans dmg, version.json n'a pas de champ « mac » : le client Mac n'offre pas de mise à jour.
+function Find-MacDmg {
+    param([string]$Preferred, [string]$Root, [string]$Version)
+    if ($Preferred) {
+        if (-not (Test-Path -LiteralPath $Preferred)) { throw "dmg Mac introuvable : $Preferred" }
+        return (Resolve-Path -LiteralPath $Preferred).Path
+    }
+    $dist = Join-Path $Root 'macos\dist'
+    $candidates = @()
+    if (Test-Path $dist) {
+        $candidates += Get-ChildItem -Path $dist -Filter 'asukey-*-mac.dmg' -ErrorAction SilentlyContinue
+    }
+    $downloads = [IO.Path]::Combine($env:USERPROFILE, 'Downloads')
+    if (Test-Path $downloads) {
+        $candidates += Get-ChildItem -Path $downloads -Filter 'asukey-*-mac.dmg' -ErrorAction SilentlyContinue
+    }
+    if (-not $candidates) { return $null }
+    $exact = $candidates | Where-Object { $_.Name -eq "asukey-$Version-mac.dmg" } | Select-Object -First 1
+    if ($exact) { return $exact.FullName }
+    return ($candidates | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+}
+$macDmgPath = Find-MacDmg -Preferred $MacDmg -Root $root -Version $version
+$macAssetName = $null
+if ($macDmgPath) {
+    $macAssetName = [IO.Path]::GetFileName($macDmgPath)
+    if ($macAssetName -notmatch '^asukey-.+-mac\.dmg$') {
+        throw "Le dmg Mac doit s'appeler asukey-<version>-mac.dmg (reçu : $macAssetName)."
+    }
+    Copy-Item -LiteralPath $macDmgPath -Destination (Join-Path $assets $macAssetName) -Force
+    Write-Host "dmg Mac joint : $macAssetName" -ForegroundColor Green
+    $macPlist = Join-Path $root 'macos\Resources\Info.plist'
+    if (Test-Path $macPlist) {
+        $plistText = [IO.File]::ReadAllText($macPlist)
+        if ($plistText -match '<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>') {
+            $macVer = $Matches[1]
+            if ($macVer -ne $version) {
+                Write-Warning "Info.plist Mac = $macVer, Directory.Build.props = $version. Le jour de sortie Mac, aligne avec macos/scripts/sync-version.sh (voir docs/MAC-PUBLICATION.md)."
+            }
+        }
+    }
+} elseif ($RequireMac) {
+    throw "Aucun dmg Mac (macos\dist\asukey-$version-mac.dmg ou -MacDmg). Voir docs\MAC-PUBLICATION.md."
+} else {
+    Write-Warning "Pas de dmg Mac : version.json sans champ « mac » (site sans bouton macOS). Pour l'exiger : -RequireMac."
+}
 
 # Microsoft Store (0.1.9) : installation conseillée en premier, quand l'identifiant est renseigné.
 $storeId = (Get-Content "$root\packaging\microsoft-store.txt" -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -First 1)
 $storeUrl = if ($storeId) { "https://apps.microsoft.com/detail/$($storeId.Trim())" } else { '' }
 if (-not $storeUrl) { Write-Warning "packaging\microsoft-store.txt vide : pas de bouton Microsoft Store sur le site ni dans les notes." }
-Copy-Item "$kit\fichiers\asukey.cer" $site
-Copy-Item "$kit\fichiers\asukey.cer" (Join-Path $site 'Coffre.cer') # ancien nom : liens déjà publiés
+Copy-Item "$payload\fichiers\asukey.cer" $site
+Copy-Item "$payload\fichiers\asukey.cer" (Join-Path $site 'Coffre.cer') # ancien nom : liens déjà publiés
 
 # Nouveautés : les points de la section de cette version dans docs\CHANGELOG.md.
 $notes = @(); $inSection = $false
@@ -227,7 +291,9 @@ foreach ($line in (Get-Content "$root\docs\CHANGELOG.md" -Encoding UTF8)) {
     if ($line -match '^## ') { if ($inSection) { break }; $inSection = $line -match "^## $([regex]::Escape($version))\b"; continue }
     if ($inSection -and $line -match '^- (.+)$') {
         $t = ($Matches[1] -replace '\*\*|`', '').Trim()
-        if ($t.Length -gt 160) { $t = $t.Substring(0, 157).TrimEnd() + '…' }
+        # 280 : assez long pour une phrase complète du journal ; au-delà, l'app et le site
+        # renvoient vers le CHANGELOG (évite les notes coupées au milieu d'une phrase).
+        if ($t.Length -gt 280) { $t = $t.Substring(0, 277).TrimEnd() + '…' }
         $notes += $t
     }
 }
@@ -241,7 +307,10 @@ $sectionMd = ($section -join "`n").Trim()
 if (-not $sectionMd) { throw "docs\CHANGELOG.md n'a pas de section « ## $version » : écris les nouveautés avant de publier." }
 $info = [ordered]@{
     version = $version; date = (Get-Date -Format 'yyyy-MM-dd'); notes = $notes
-    kit = "$releaseUrl/asukey-$version-kit.zip"; download = "https://github.com/$repo/releases/latest"; minimum = ''
+    setup = "$releaseUrl/asukey-$version-setup.exe"; download = "https://github.com/$repo/releases/latest"; minimum = ''
+}
+if ($macAssetName) {
+    $info.mac = "$releaseUrl/$macAssetName"
 }
 # Empreinte SHA-256 de chaque fichier publié (0.1.5) : couverte par la signature.
 $hashes = [ordered]@{}
@@ -259,10 +328,11 @@ Write-Host "version.json signé (version.sig)"
 $notesHtml = ($notes | ForEach-Object { '<li>' + [Net.WebUtility]::HtmlEncode($_) + '</li>' }) -join "`n"
 $page = Get-Content "$root\packaging\index.html" -Raw -Encoding UTF8
 $storeHtml = if ($storeUrl) { "<a class=""btn"" href=""$storeUrl"">Installer depuis le Microsoft Store</a>" } else { '' }
+$macHtml = if ($macAssetName) { "<a class=""btn alt"" href=""$releaseUrl/$macAssetName"">Télécharger pour macOS</a>" } else { '' }
 # Validation Google Search Console (branding de l'application Google Drive) : packaging\google-site-verification.txt.
 $google = Get-Content "$root\packaging\google-site-verification.txt" -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith('#') } | Select-Object -First 1
 $googleHtml = if ($google) { "<meta name=""google-site-verification"" content=""$([Net.WebUtility]::HtmlEncode($google.Trim()))"">`n" } else { '' }
-$page = $page.Replace('{{VERSION}}', $version).Replace('{{RELEASE}}', $releaseUrl).Replace('{{NOTES}}', $notesHtml).Replace('{{STORE}}', $storeHtml).Replace('{{GOOGLE}}', $googleHtml)
+$page = $page.Replace('{{VERSION}}', $version).Replace('{{RELEASE}}', $releaseUrl).Replace('{{NOTES}}', $notesHtml).Replace('{{STORE}}', $storeHtml).Replace('{{MAC}}', $macHtml).Replace('{{GOOGLE}}', $googleHtml)
 [IO.File]::WriteAllText("$site\index.html", $page, $utf8)
 [IO.File]::WriteAllText("$site\.nojekyll", '', $utf8)
 # Git ne doit modifier aucun fichier du site (fins de ligne) : version.json est servi tel qu'il a été signé.
@@ -272,7 +342,8 @@ Copy-Item "$root\docs\CHANGELOG.md" "$site\CHANGELOG.md"
 Copy-Item "$root\packaging\confidentialite.html" "$site\confidentialite.html"   # adresse demandée par le Microsoft Store
 Copy-Item "$root\docs\TERMS.md" "$site\CONDITIONS.md"   # lien « Conditions d'utilisation » de Réglages › À propos (0.1.6)
 $readme = Get-Content "$root\packaging\README-depot.md" -Raw -Encoding UTF8
-$readme = $readme.Replace('{{VERSION}}', $version).Replace('{{DATE}}', (Get-Date -Format 'd MMMM yyyy')).Replace('{{SITE}}', $siteUrl).Replace('{{RELEASE}}', $releaseUrl).Replace('{{REPO}}', $repo).Replace('{{NOTES}}', $sectionMd).Replace('{{STORE}}', $(if ($storeUrl) { "- **Installer** : [Microsoft Store]($storeUrl) (conseillé : mises à jour automatiques)" } else { '' }))
+$macReadme = if ($macAssetName) { "- **macOS** : [asukey $version pour Mac]($releaseUrl/$macAssetName) (`.dmg`, notarisé si disponible)" } else { '' }
+$readme = $readme.Replace('{{VERSION}}', $version).Replace('{{DATE}}', (Get-Date -Format 'd MMMM yyyy')).Replace('{{SITE}}', $siteUrl).Replace('{{RELEASE}}', $releaseUrl).Replace('{{REPO}}', $repo).Replace('{{NOTES}}', $sectionMd).Replace('{{STORE}}', $(if ($storeUrl) { "- **Installer** : [Microsoft Store]($storeUrl) (conseillé : mises à jour automatiques)" } else { '' })).Replace('{{MAC}}', $macReadme)
 [IO.File]::WriteAllText("$site\README.md", $readme, $utf8)
 
 if ($Publish) {
@@ -286,9 +357,10 @@ $sectionMd
 
 ## Installer ou mettre à jour
 
-$(if ($storeUrl) { "- **Conseillé : [Microsoft Store]($storeUrl)**. Aucun avertissement de Windows, mises à jour automatiques.`n" })- **asukey 0.1.6.1 ou plus récent déjà installé** : asukey te propose cette version tout seul (au déverrouillage, une fois par jour), ou Réglages › À propos › **Rechercher une mise à jour**. Il télécharge le kit, vérifie son empreinte et s'installe.
-- **Première installation, ou version plus ancienne** : télécharge **asukey-$version-kit.zip**, clic droit › Extraire tout, puis double-clic sur **Installer asukey**. Ton coffre et tes réglages sont conservés.
-
+$(if ($storeUrl) { "- **Conseillé : [Microsoft Store]($storeUrl)**. Aucun avertissement de Windows, mises à jour automatiques.`n" })- **asukey déjà installé** (version qui lit l'installateur) : asukey te propose cette version tout seul (au déverrouillage, une fois par jour), ou Réglages › À propos › **Rechercher une mise à jour**. Il télécharge **asukey-$version-setup.exe** et vérifie l'empreinte signée.
+- **Première installation** : télécharge **asukey-$version-setup.exe**, puis double-clic. Windows peut demander d'approuver l'éditeur : réponds **Oui**, une seule fois. Ton coffre et tes réglages sont conservés.
+- **asukey 0.4.2 déjà installé hors du Microsoft Store** : cette copie ne sait lire que l'ancien fichier zip. Elle ne pourra plus se mettre à jour toute seule. Ton coffre n'est pas effacé. Télécharge **asukey-$version-setup.exe** sur $siteUrl, double-clique dessus, et réponds **Oui** si Windows le demande.
+$(if ($macAssetName) { "- **macOS** : télécharge **$macAssetName**, ouvre le disque, glisse asukey dans Applications. Déjà installé : asukey sur Mac propose aussi la mise à jour (empreinte SHA-256 vérifiée).`n" })
 Page de téléchargement : $siteUrl · Journal de toutes les versions : https://github.com/$repo/blob/main/CHANGELOG.md
 
 ## Empreintes SHA-256
@@ -344,11 +416,14 @@ try { & "$PSScriptRoot\webstore.ps1" -Version $version -Out (Join-Path $out 'bou
 catch { Write-Warning "Paquets de l'extension non créés : $($_.Exception.Message)" }
 
 Write-Host ""
-Write-Host "Kit prêt : $out\asukey-$version-kit.zip" -ForegroundColor Green
-Write-Host "Envoie ce zip. Chez la personne : extraire, puis double-cliquer « Installer asukey »."
+if (Test-Path "$out\asukey-$version-setup.exe") {
+    Write-Host "Installateur EXE prêt : $out\asukey-$version-setup.exe" -ForegroundColor Green
+    Write-Host "Fichier public : double-clic sur l'EXE. Le zip n'est plus proposé au téléchargement."
+}
+if ($macAssetName) { Write-Host "dmg Mac prêt : $assets\$macAssetName" -ForegroundColor Green }
 if (-not $Publish) {
     Write-Host ""
-    Write-Host "Mises à jour : crée sur GitHub une version « v$version » avec le kit (release\github-release)," -ForegroundColor Yellow
+    Write-Host "Mises à jour : crée sur GitHub une version « v$version » avec les fichiers de release\github-release," -ForegroundColor Yellow
     Write-Host "puis dépose le contenu de release\site à la racine du dépôt (ou relance avec -Publish)." -ForegroundColor Yellow
 }
 Start-Process explorer.exe $out

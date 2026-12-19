@@ -1,6 +1,8 @@
 # Distribuer asukey
 
-## 0. Tout de suite : le kit d'installation (0.0.8)
+**Tu cherches seulement à installer asukey pour toi ?** Cette page s’adresse à la personne qui fabrique et envoie les versions. Pour installer : [guide de démarrage](GUIDE.md), ou le [Microsoft Store](https://apps.microsoft.com/detail/9PNJ014KZP63), ou la [page de téléchargement](https://sierrda-dev.github.io/asukey).
+
+## 0. Tout de suite : l’installateur Windows (0.0.8)
 
 Sur ton PC, dans le dossier du projet (terminal de Visual Studio : Affichage › Terminal) :
 
@@ -8,13 +10,14 @@ Sur ton PC, dans le dossier du projet (terminal de Visual Studio : Affichage ›
 powershell -ExecutionPolicy Bypass -File tools\release.ps1          # ajoute -Arm64 pour les PC ARM
 ```
 
-Le script compile le paquet MSIX en Release, le signe et fabrique `release\asukey-<version>-kit.zip`. Envoie ce zip tel quel. Chez la personne : extraire, puis double-cliquer **Installer asukey**.
+Le script compile le paquet MSIX en Release, le signe, et fabrique `release\asukey-<version>-setup.exe`. L’EXE est un seul fichier à double-cliquer : il prépare les fichiers d’installation, puis lance « Installer asukey ». L’archive interne n’est plus un fichier à envoyer : elle reste seulement à l’intérieur de l’EXE. Chez la personne : double-clic sur l’EXE.
 
-- **Certificat** : au premier lancement, le script crée un certificat auto-signé au nom de l'éditeur, `CN=sierrda-dev` (5 ans) dans *Certificats - Utilisateur actuel › Personnel*. Il le réutilise ensuite pour que chaque nouvelle version s'installe par-dessus l'ancienne. Seule la partie publique (`Coffre.cer`) part dans le kit.
-- **Changement d'éditeur (0.1.6.1)** : jusqu'à la 0.1.6, le paquet s'appelait `Erc.Coffre` et était signé par `CN=Erc`. Pour Windows, la 0.1.6.1 (`sierrda-dev.asukey`, `CN=sierrda-dev`) est une autre application : la mise à jour automatique depuis la 0.1.6 échoue, et asukey propose alors de télécharger le kit. « Installer asukey » installe la nouvelle version, qui reprend au premier lancement les réglages de l'ancienne (comptes, navigateurs associés, clé secrète mémorisée, sauvegardes), puis retire l'ancienne. Seul Windows Hello est à réactiver. L'ancien certificat `CN=Erc` peut ensuite être supprimé de `certmgr.msc` (Personnel).
-- **Sauvegarde de la clé** : exporte une copie de la clé avec mot de passe, avec `certmgr.msc` › Personnel › « asukey - signature des paquets » › Toutes les tâches › Exporter, en incluant la clé privée. Si tu la perds, un nouveau certificat fonctionne aussi : le kit l'approuve automatiquement, mais chaque personne devra répondre « Oui » une fois de plus.
-- **Chez les destinataires** : Windows demande une autorisation d'administrateur pour approuver l'éditeur (une fois par ordinateur). Sur un PC sans droits d'administrateur, l'installation par le kit n'est pas possible (le Microsoft Store le permettra).
+- **Certificat** : au premier lancement, le script crée un certificat auto-signé au nom de l'éditeur, `CN=sierrda-dev` (5 ans) dans *Certificats - Utilisateur actuel › Personnel*. Il le réutilise ensuite pour que chaque nouvelle version s'installe par-dessus l'ancienne. Seule la partie publique (`Coffre.cer`) part dans l’installateur.
+- **Changement d'éditeur (0.1.6.1)** : jusqu'à la 0.1.6, le paquet s'appelait `Erc.Coffre` et était signé par `CN=Erc`. Pour Windows, la 0.1.6.1 (`sierrda-dev.asukey`, `CN=sierrda-dev`) est une autre application : la mise à jour automatique depuis la 0.1.6 échoue, et asukey propose alors de télécharger l’installateur. « Installer asukey » installe la nouvelle version, qui reprend au premier lancement les réglages de l'ancienne (comptes, navigateurs associés, clé secrète mémorisée, sauvegardes), puis retire l'ancienne. Seul Windows Hello est à réactiver. L'ancien certificat `CN=Erc` peut ensuite être supprimé de `certmgr.msc` (Personnel).
+- **Sauvegarde de la clé** : exporte une copie de la clé avec mot de passe, avec `certmgr.msc` › Personnel › « asukey - signature des paquets » › Toutes les tâches › Exporter, en incluant la clé privée. Si tu la perds, un nouveau certificat fonctionne aussi : l’installateur l’approuve automatiquement, mais chaque personne devra répondre « Oui » une fois de plus.
+- **Chez les destinataires** : Windows demande une autorisation d'administrateur pour approuver l'éditeur (une fois par ordinateur). Sur un PC sans droits d'administrateur, l'installation par l’EXE n'est pas possible (le Microsoft Store le permettra).
 - **Limites** : certains antivirus et SmartScreen se méfient des fichiers non signés par une autorité reconnue (« Windows a protégé votre ordinateur › Informations complémentaires › Exécuter quand même »).
+- **Copies 0.4.2 déjà installées hors Store** : elles ne savent lire que l’ancien fichier zip. Dès la prochaine publication, elles ne pourront plus se mettre à jour toutes seules. Il faudra réinstaller l’EXE à la main. Le coffre n’est pas effacé.
 
 Ce qui suit permet d'aller plus loin (comptes et certificats ne peuvent pas être créés à ta place).
 
@@ -56,12 +59,12 @@ perdue, les versions installées ne pourront plus se mettre à jour toutes seule
 Publier une version :
 1. Change la version dans `Directory.Build.props` (seul endroit), puis écris sa section `## x.y.z — date` en tête de `docs/CHANGELOG.md`. Les points de premier niveau (« - … ») deviennent les nouveautés affichées dans asukey ; la section entière, sous-points compris, devient les notes de la version GitHub et le haut du README du dépôt. Le script refuse de publier sans cette section.
 2. Sur ton PC : `powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish` (GitHub CLI connecté : `winget install GitHub.cli`, puis `gh auth login`).
-   - Le script crée la version GitHub `v<version>` avec **un seul fichier : le kit** `asukey-<version>-kit.zip` (0.1.6.1). Le kit ne contient que « Installer asukey », LISEZ-MOI et le dossier `fichiers` (paquet signé, certificat, script d'installation) : pas de version portable, pas d'extensions à part (l'extension de navigateur est livrée dans l'application). `-Developpeur` y ajoute la ligne de commande et l'extension VS Code ;
-   - puis il envoie sur la branche `main` le site : `version.json` (adresse du kit et son empreinte SHA-256), sa signature `version.sig`, `Coffre.cer`, `index.html` ;
+   - Le script crée la version GitHub `v<version>` sur le dépôt **du site** (`sierrda-dev/asukey`) avec **l’installateur** `asukey-<version>-setup.exe`, et le dmg Mac s’il est fourni. Le zip n’est plus joint. Les fichiers internes de l’EXE restent « Installer asukey », LISEZ-MOI et le dossier `fichiers` (paquet signé, certificat, script d'installation) : pas de version portable, pas d'extensions à part (l'extension de navigateur est livrée dans l'application).
+   - puis il envoie sur la branche `main` le site : `version.json` (adresse de l’EXE, empreintes SHA-256), sa signature `version.sig`, `Coffre.cer`, `index.html`. `version.json` n’annonce plus l’ancien fichier zip ;
    - avant tout, la version compilée est lancée cinq fois avec des réglages différents (dont les tiens) : si elle ne démarre pas, rien n'est publié (`-NoSmokeTest` pour sauter ce contrôle).
 3. Sans `-Publish` : crée la version GitHub à la main avec les fichiers de `release\github-release`, et dépose le contenu de `release\site` à la racine du dépôt (Add file › Upload files).
 
-Dans asukey, au déverrouillage puis toutes les 24 heures, `version.json` est lu ; si la version est plus récente, une fenêtre propose « Mettre à jour maintenant » (asukey télécharge le kit, vérifie son empreinte signée, en extrait le paquet et le confie à Windows, qui ferme asukey, installe et relance) ou « Plus tard » (3 jours). Il n'y a plus de mise à jour en arrière-plan par Windows (fichier `.appinstaller`, abandonné en 0.1.6.1 pour n'avoir qu'un fichier sur GitHub). Windows n'accepte qu'un paquet signé par **le même certificat** : garde la clé privée de `CN=sierrda-dev` (magasin Certificats › Personnel), exporte-la en .pfx protégé et mets-la en lieu sûr.
+Dans asukey, au déverrouillage puis toutes les 24 heures, `version.json` est lu ; si la version est plus récente, une fenêtre propose « Mettre à jour maintenant » (asukey télécharge l’EXE, vérifie son empreinte signée, en lit les fichiers sans lancer l’installateur, en extrait le paquet et le confie à Windows) ou « Plus tard » (3 jours). Une copie 0.4.2 qui ne savait lire que le zip ne pourra plus faire cette mise à jour toute seule : il faudra réinstaller l’EXE à la main. Le Microsoft Store met à jour sa propre copie, à part. Il n'y a plus de mise à jour en arrière-plan par Windows (fichier `.appinstaller`, abandonné en 0.1.6.1 pour n'avoir qu'un fichier sur GitHub). Windows n'accepte qu'un paquet signé par **le même certificat** : garde la clé privée de `CN=sierrda-dev` (magasin Certificats › Personnel), exporte-la en .pfx protégé et mets-la en lieu sûr.
 
 Champ facultatif `minimum` de `version.json` : une version en dessous est signalée comme « mise à jour de sécurité ».
 
@@ -76,6 +79,14 @@ Champ facultatif `minimum` de `version.json` : une version en dessous est signal
 - Audit de sécurité externe (cryptographie, pont, extension).
 - Tests sur Windows 11 23H2/24H2/25H2, x64 et ARM64, avec et sans Windows Hello.
 - Relecture juridique de PRIVACY.md et TERMS.md ; choix de licence.
+
+## 6. macOS (dmg + notarisation)
+
+Voir **[docs/MAC-PUBLICATION.md](MAC-PUBLICATION.md)** : Developer ID, notarisation, secrets GitHub
+(`ASUKEY_MAC_*`), `macos/scripts/build-app.sh`, branchement du dmg dans `tools/release.ps1`
+(`mac` + SHA-256 dans `version.json`), alignement de version le jour J (`sync-version.sh`).
+
+Sans dmg, `-Publish` reste Windows-only. Jour de sortie Mac : `-RequireMac`.
 
 ## Microsoft Store (0.1.5)
 

@@ -43,96 +43,11 @@ extension Vault {
     }
 }
 
-// MARK: - Pièces jointes (VaultSession.Extras.cs)
-
-public struct Attachment: Identifiable, Hashable {
-    public let id: String
-    public let name: String
-    public let size: Int64
-    public let mime: String
-    public let created: Int64
-}
+// MARK: - Pièces jointes : voir Vault+Attachments.swift (commun au Mac et à l'iPhone)
 
 extension Item {
-    public var attachments: [Attachment] {
-        (json["attachments"]?.array ?? []).compactMap { a in
-            guard let id = a["id"]?.string, !id.isEmpty else { return nil }
-            return Attachment(id: id, name: a["name"]?.string ?? "pièce jointe", size: a["size"]?.int64 ?? 0,
-                              mime: a["mime"]?.string ?? "application/octet-stream", created: a["created"]?.int64 ?? 0)
-        }
-    }
-
     /// Champ « Se connecte avec » (Google, Apple…), Windows 0.2.0.
     public var signIn: String { field("signin") }
-}
-
-extension Vault {
-    public static let maxAttachmentBytes = 50 * 1024 * 1024
-
-    /// Dossier des pièces jointes d'un coffre : « fichier.vault.pj » ou « fichier.coffre-partage.pj ».
-    public func attachmentFolder(_ vaultId: String) -> URL {
-        let base = isShared(vaultId) ? (shared[vaultId]?.url ?? url) : url
-        return base.appendingPathExtension("pj")
-    }
-
-    private static func safeId(_ id: String) -> Bool { !id.isEmpty && !id.contains("/") && !id.contains("..") && !id.contains("\\") }
-
-    /// Contenu déchiffré d'une pièce jointe (fichier : nonce 12 octets, étiquette 16 octets, puis le texte chiffré ;
-    /// AES-256-GCM, données associées = identifiant de la pièce jointe).
-    public func readAttachment(itemId: String, attachmentId: String) throws -> Data {
-        guard let it = item(itemId), let a = (it.json["attachments"]?.array ?? []).first(where: { $0["id"]?.string == attachmentId }),
-              Vault.safeId(attachmentId), let key = Data(base64Encoded: a["key"]?.string ?? "") else { throw VaultError("NOT_FOUND") }
-        let file = attachmentFolder(it.vaultId).appendingPathComponent(attachmentId + ".bin")
-        let all: Data
-        do { all = try FileIO.read(file) } catch {
-            throw VaultError("MISSING", "Fichier de la pièce jointe introuvable. Sur iPhone, donne accès au dossier du coffre (Réglages › Synchronisation).")
-        }
-        guard all.count >= 28 else { throw VaultError("INVALID", "Pièce jointe altérée") }
-        do {
-            let box = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: all.prefix(12)), ciphertext: all.dropFirst(28), tag: all.dropFirst(12).prefix(16))
-            let plain = try AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: Data(attachmentId.utf8))
-            audit("attach_open", id: it.id, title: it.title, detail: a["name"]?.string)
-            return plain
-        } catch {
-            throw VaultError("INVALID", "Pièce jointe altérée")
-        }
-    }
-
-    @discardableResult
-    public func addAttachment(itemId: String, name: String, content: Data, mime: String) throws -> Attachment {
-        guard content.count <= Vault.maxAttachmentBytes else { throw VaultError("TOO_BIG", "Pièce jointe limitée à 50 Mo") }
-        guard var it = item(itemId) else { throw VaultError("NOT_FOUND") }
-        guard canEdit(it.vaultId) else { throw ShareError("READ_ONLY") }
-        let id = Bytes.newId()
-        let key = Bytes.random(32)
-        let nonce = try AES.GCM.Nonce(data: Data(Bytes.random(12)))
-        let box = try AES.GCM.seal(content, using: SymmetricKey(data: Data(key)), nonce: nonce, authenticating: Data(id.utf8))
-        var file = Data(nonce.withUnsafeBytes { Data($0) })
-        file.append(box.tag)
-        file.append(box.ciphertext)
-        let dir = attachmentFolder(it.vaultId)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try FileIO.write(file, dir.appendingPathComponent(id + ".bin"))
-        let clean = String((name as NSString).lastPathComponent.prefix(200))
-        let now = Bytes.nowMs()
-        let ref: JSON = .object([
-            "id": .string(id), "name": .string(clean.isEmpty ? "pièce jointe" : clean), "size": .number(Double(content.count)),
-            "mime": .string(mime.isEmpty ? "application/octet-stream" : mime), "key": .string(Bytes.base64(key)), "created": .number(Double(now)),
-        ])
-        it.json["attachments"] = .array((it.json["attachments"]?.array ?? []) + [ref])
-        audit("attach", id: it.id, title: it.title, detail: clean)
-        try upsert(it)
-        return Attachment(id: id, name: clean, size: Int64(content.count), mime: mime, created: now)
-    }
-
-    public func removeAttachment(itemId: String, attachmentId: String) throws {
-        guard var it = item(itemId) else { throw VaultError("NOT_FOUND") }
-        it.json["attachments"] = .array((it.json["attachments"]?.array ?? []).filter { $0["id"]?.string != attachmentId })
-        try upsert(it)
-        if Vault.safeId(attachmentId) {
-            try? FileManager.default.removeItem(at: attachmentFolder(it.vaultId).appendingPathComponent(attachmentId + ".bin"))
-        }
-    }
 }
 
 // MARK: - Catalogue des services (Extras.cs)

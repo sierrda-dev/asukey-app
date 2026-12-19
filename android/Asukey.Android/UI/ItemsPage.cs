@@ -49,7 +49,7 @@ sealed class ItemsPage
     readonly FrameLayout autofillBannerHost;
     readonly bool wide;
     readonly SlidingPaneLayout? pane = null;
-    readonly FrameLayout? detailHost = null;
+    readonly FrameLayout detailHost;
     ItemDetailPage? detail;
     string scope = "all";
     string? category;
@@ -69,6 +69,8 @@ sealed class ItemsPage
         searchBar.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Ui.C(Ui.Raised(c)));
         searchBar.LayoutParameters = new AppBarLayout.LayoutParams(Ui.Match, Ui.Wrap);
         Ui.Margins(searchBar, c, 16, 8, 16, 8);
+        // Léger « press » avant le morph SearchBar → SearchView.
+        Ui.PressScale(searchBar, 0.985f);
         syncButton = Ui.IconButton(c, Resource.Drawable.ms_sync, T("Synchroniser"), () => _ = SyncAsync());
         var account = App.Settings.Accounts.FirstOrDefault()?.Name ?? "";
         // Disque 40 dp dans une cible tactile 48 dp (TalkBack / doigt).
@@ -119,9 +121,17 @@ sealed class ItemsPage
                 RememberQuery(query);
                 searchBar.Text = query;
                 Refresh();
+                if (pendingOpenId is { } openId)
+                {
+                    pendingOpenId = null;
+                    ItemActions.OpenItem(a, openId);
+                }
             }
             else if (to == MaterialSearchView.TransitionState.Showing)
+            {
                 RefreshSearchPanel();
+                Motion.SearchReveal(searchContent);
+            }
         }));
 
         // Rubrique (menu) et catégories.
@@ -199,10 +209,10 @@ sealed class ItemsPage
         listRoot.AddView(selectionBar, barLp);
 
         wide = (c.Resources?.Configuration?.ScreenWidthDp ?? 0) >= 600;
+        detailHost = new FrameLayout(c);
+        detailHost.SetBackgroundColor(Ui.C(Ui.Page(c)));
         if (wide)
         {
-            detailHost = new FrameLayout(c);
-            detailHost.SetBackgroundColor(Ui.C(Ui.Page(c)));
             ShowDetailPlaceholder();
             pane = new SlidingPaneLayout(c);
             // Liste ~360 dp, fiche flexible — côte à côte dès que la largeur le permet.
@@ -212,7 +222,13 @@ sealed class ItemsPage
             View.AddView(pane, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
         }
         else
-            View = listRoot;
+        {
+            // Téléphone : fiche en overlay dans le shell (la barre de navigation du bas reste visible).
+            detailHost.Visibility = ViewStates.Gone;
+            View = new FrameLayout(c);
+            View.AddView(listRoot, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+            View.AddView(detailHost, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+        }
 
         App.Cloud.StatusChanged += UpdateSync;
         UpdateSync();
@@ -225,46 +241,82 @@ sealed class ItemsPage
         detail = null;
     }
 
-    /// <summary>Élément ouvert dans le volet détail (tablette), ou null.</summary>
+    /// <summary>Élément ouvert dans la fiche (volet tablette ou overlay téléphone), ou null.</summary>
     public string? OpenDetailId => detail?.ItemId;
+
+    /// <summary>Id à ouvrir juste après la fermeture animée de la SearchView (évite le « saut »).</summary>
+    string? pendingOpenId;
 
     public void OnHostResume() => detail?.StartTicker();
     public void OnHostPause() => detail?.StopTicker();
 
-    /// <summary>Tablette : affiche la fiche dans le volet détail. False sur téléphone (ouvrir ItemActivity).</summary>
+    /// <summary>
+    /// Affiche la fiche dans le shell (tablette : volet ; téléphone : overlay au-dessus de la liste).
+    /// La barre de navigation reste visible. Toujours true si <see cref="detailHost"/> est prêt.
+    /// </summary>
     public bool ShowDetail(string id)
     {
-        if (!wide || detailHost == null || pane == null) return false;
-        if (detail?.ItemId == id) { if (pane.IsSlideable && pane.IsOpen) pane.ClosePane(); return true; }
-        // Fondu enchaîné : la fiche ne remplace plus l'ancienne d'un coup.
-        Ui.FadeThrough(detailHost, () =>
+        if (wide)
         {
-            if (detail == null)
-            {
-                detail = new ItemDetailPage(a, id, CloseDetail);
-                detailHost.RemoveAllViews();
-                detailHost.AddView(detail.View, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
-                detail.StartTicker();
-            }
-            else
-                detail.Show(id);
-        });
-        // Mode une seule colonne : refermer le volet liste pour montrer la fiche.
-        if (pane.IsSlideable && pane.IsOpen) pane.ClosePane();
+            if (pane == null) return false;
+            if (detail?.ItemId == id) { if (pane.IsSlideable && pane.IsOpen) pane.ClosePane(); return true; }
+            Ui.FadeThrough(detailHost, () => BindDetail(id));
+            if (pane.IsSlideable && pane.IsOpen) pane.ClosePane();
+            return true;
+        }
+
+        // Téléphone : overlay animé ; la BottomNavigation de MainActivity reste dessous.
+        if (detail?.ItemId == id && detailHost.Visibility == ViewStates.Visible) return true;
+        if (detailHost.Visibility != ViewStates.Visible)
+        {
+            BindDetail(id);
+            Motion.OpenSheet(detailHost);
+        }
+        else
+            Ui.FadeThrough(detailHost, () => BindDetail(id));
         return true;
+    }
+
+    void BindDetail(string id)
+    {
+        if (detail == null)
+        {
+            detail = new ItemDetailPage(a, id, CloseDetail);
+            detailHost.RemoveAllViews();
+            detailHost.AddView(detail.View, new FrameLayout.LayoutParams(Ui.Match, Ui.Match));
+            detail.StartTicker();
+        }
+        else
+            detail.Show(id);
+        if (!wide) detailHost.Visibility = ViewStates.Visible;
     }
 
     void CloseDetail()
     {
-        detail?.Detach();
+        if (wide)
+        {
+            detail?.Detach();
+            detail = null;
+            Ui.FadeThrough(detailHost, ShowDetailPlaceholder);
+            if (pane is { IsSlideable: true } p && !p.IsOpen) p.OpenPane();
+            return;
+        }
+
+        if (detail == null && detailHost.Visibility != ViewStates.Visible) return;
+        var closing = detail;
         detail = null;
-        if (detailHost != null) Ui.FadeThrough(detailHost, ShowDetailPlaceholder);
-        if (pane is { IsSlideable: true } p && !p.IsOpen) p.OpenPane();
+        closing?.Detach();
+        Motion.CloseSheet(detailHost, () =>
+        {
+            detailHost.RemoveAllViews();
+            detailHost.Visibility = ViewStates.Gone;
+            detailHost.Alpha = 1f;
+            detailHost.TranslationX = 0f;
+        });
     }
 
     void ShowDetailPlaceholder()
     {
-        if (detailHost == null) return;
         detailHost.RemoveAllViews();
         var hint = Ui.V(a, 8,
             Ui.TintedCircle(a, Resource.Drawable.ms_lock_fill, Ui.Primary(a), 56, 28),
@@ -361,9 +413,25 @@ sealed class ItemsPage
         {
             var id = it.Id;
             g.Add(Ui.Row(a, it.Title, Search.Subtitle(it), leading: Ui.Avatar(a, it, 40),
-                click: () => { RememberQuery(query); searchView.Hide(); ItemActions.OpenItem(a, id); }));
+                click: () => OpenFromSearch(id)));
         }
         searchContent.AddView(g);
+    }
+
+    /// <summary>
+    /// Ferme la SearchView puis ouvre la fiche : la transition de recherche se termine avant le glissement
+    /// de la fiche, au lieu d'un saut immédiat.
+    /// </summary>
+    void OpenFromSearch(string id)
+    {
+        RememberQuery(query);
+        if (!searchView.IsShowing)
+        {
+            ItemActions.OpenItem(a, id);
+            return;
+        }
+        pendingOpenId = id;
+        searchView.Hide();
     }
 
     sealed class SearchTransition(Action<MaterialSearchView, MaterialSearchView.TransitionState?, MaterialSearchView.TransitionState?> on) : Java.Lang.Object, MaterialSearchView.ITransitionListener

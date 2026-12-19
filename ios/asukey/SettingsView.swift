@@ -225,7 +225,7 @@ private struct AliasSettings: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .onSubmit(saveToken)
                     if !token.isEmpty { Button("Enregistrer le jeton", action: saveToken) }
-                    if let page = EmailAliases.tokenPage(service) {
+                    if let page = URL(string: EmailAliases.tokenPage(service)) {
                         Button("Créer un jeton chez \(EmailAliases.label(service))") { openURL(page) }
                     }
                     if hasToken { Button("Effacer le jeton", role: .destructive) { Keychain.aliasToken = ""; hasToken = false } }

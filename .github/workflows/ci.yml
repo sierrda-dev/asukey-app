@@ -85,6 +85,9 @@ jobs:
       - name: Application Mac (SwiftUI) compilée
         working-directory: macos
         run: swift build -c release
+      - name: Credential Provider (bibliothèque, sans signature Apple)
+        working-directory: macos
+        run: swift build -c release --product CoffreAutoFill
 
   ios-app:
     name: Application iPhone (Xcode, simulateur iOS)
@@ -127,6 +130,17 @@ jobs:
           name: windows-msix-${{ matrix.platform }}
           path: out/msix/**/*.msix
           if-no-files-found: error
+
+  windows-setup-exe:
+    name: Installateur Windows (enveloppe EXE, fichiers factices)
+    runs-on: windows-latest
+    needs: core
+    steps:
+      - uses: actions/checkout@v7
+      - name: Vérifier que l'enveloppe EXE se fabrique (sans publier, sans signer)
+        shell: pwsh
+        # Fichiers factices : on vérifie que l'EXE se fabrique, pas une installation réelle. Aucun EXE n'est envoyé en artefact. Le zip n'est pas un fichier distribué.
+        run: ./tools/setup/setup-selftest.ps1
 
   android-apk:
     name: Android (APK Debug et bundle Release)

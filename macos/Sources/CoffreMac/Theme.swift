@@ -112,20 +112,26 @@ enum Theme {
     }
 }
 
-/// Tuile d'un élément : initiale du titre sur la couleur de sa catégorie, ou icône de la catégorie.
+/// Tuile d'un élément. Identifiant dont le titre commence par une lettre : deux premières lettres foncées sur un
+/// fond pâle de la couleur de la catégorie (« Ma », « Ww »), comme les tuiles sans logo des gestionnaires Mac.
+/// Autres catégories : icône blanche sur la couleur pleine de la catégorie.
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 32
+    /// Sur une ligne sélectionnée (fond bleu), la tuile passe en blanc pour rester lisible.
+    var onSelection = false
 
     var body: some View {
+        let tint = Theme.color(item.category)
+        let letters = Self.letters(item)
         RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(Theme.color(item.category).gradient)
+            .fill(onSelection ? AnyShapeStyle(Color.white.opacity(0.92)) : letters == nil ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(0.16)))
             .frame(width: size, height: size)
             .overlay {
-                if item.category == .login, let first = item.title.first, first.isLetter {
-                    Text(String(first).uppercased()).font(.system(size: size * 0.45, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                if let letters {
+                    Text(letters).font(.system(size: size * 0.38, weight: .bold, design: .rounded)).foregroundStyle(onSelection ? tint : tint)
                 } else {
-                    Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+                    Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(onSelection ? tint : .white)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -136,6 +142,13 @@ struct ItemIcon: View {
             }
             .accessibilityHidden(true)
     }
+
+    private static func letters(_ item: Item) -> String? {
+        guard item.category == .login else { return nil }
+        let t = item.title.replacingOccurrences(of: "www.", with: "").filter { $0.isLetter || $0.isNumber }
+        guard let first = t.first, first.isLetter else { return nil }
+        return String(first).uppercased() + (t.dropFirst().first.map { String($0).lowercased() } ?? "")
+    }
 }
 
 /// Photo du profil en carré arrondi (même forme que les tuiles), ou initiales.
@@ -143,6 +156,8 @@ struct Avatar: View {
     let name: String
     let photo: String?
     var size: CGFloat = 32
+    /// Rond (profil en bas de la barre latérale) plutôt que carré arrondi.
+    var round = false
 
     var body: some View {
         Group {
@@ -156,7 +171,7 @@ struct Avatar: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: round ? size / 2 : Theme.tileRadius(size), style: .continuous))
     }
 
     private var initials: String {
@@ -212,6 +227,24 @@ private struct KeyholeBody: Shape {
         path.addQuadCurve(to: p(20.4, 52.6), control: p(19.8, 55.5))
         path.closeSubpath()
         return path
+    }
+}
+
+/// Robustesse à droite du mot de passe : le niveau, puis une pastille de la couleur du niveau.
+struct StrengthMark: View {
+    let password: String
+
+    var body: some View {
+        let s = Strength.evaluate(password)
+        let tint = Theme.strength(s.score)
+        HStack(spacing: 6) {
+            Text(s.label).font(.callout).foregroundStyle(.secondary)
+            Circle().strokeBorder(tint, lineWidth: 2).frame(width: 14, height: 14)
+                .overlay(Circle().fill(tint).frame(width: 7, height: 7))
+        }
+        .help("\(s.label) · \(s.bits) bits d'entropie")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Robustesse : \(s.label)")
     }
 }
 

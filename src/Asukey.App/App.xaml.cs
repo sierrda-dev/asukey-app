@@ -208,13 +208,13 @@ public partial class App : Application
             if (SafeMode)
                 Window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                     Crash.Info(Strings.T("asukey n'a pas démarré correctement les deux dernières fois. L'apparence a été réinitialisée (Réglages › Apparence).")));
-            // Version du Microsoft Store installée à côté de celle du kit : elle ne peut pas retirer l'autre elle-même ; elle
+            // Version du Microsoft Store installée à côté de celle installée hors Store : elle ne peut pas retirer l'autre elle-même ; elle
             // ouvre la page de cette ancienne version dans les Paramètres, où il suffit de cliquer « Désinstaller » (0.1.7).
             if (Migrated is { } m && Updates.IsStore)
                 Window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
                 {
                     var hello = m.HelloWasEnabled ? "\n\n" + Strings.T("Windows Hello est à réactiver : Réglages › Sécurité › Windows Hello.") : "";
-                    if (Crash.Ask(Strings.T("Les réglages de ta version installée avec le kit ont été repris. Désinstaller cette ancienne version dans les Paramètres de Windows ?") + hello))
+                    if (Crash.Ask(Strings.T("Les réglages de ta version installée hors du Microsoft Store ont été repris. Désinstaller cette ancienne version dans les Paramètres de Windows ?") + hello))
                         _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:appsfeatures-app?" + m.SourcePackage));
                 });
             else if (Migrated is { HelloWasEnabled: true })

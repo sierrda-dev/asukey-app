@@ -58,4 +58,22 @@ final class SignInTests: XCTestCase {
         XCTAssertTrue(SearchText.matches(it, "  "))
         XCTAssertFalse(SearchText.matches(it, "eleve gitlab"))
     }
+
+    func testSearchQueryFilters() {
+        let q = SearchText.parse("banque tag:perso cat:identifiant coffre:Famille")
+        XCTAssertEqual(q.text, "banque")
+        XCTAssertEqual(q.tag, "perso")
+        XCTAssertEqual(q.category, .login)
+        XCTAssertEqual(q.vault, "Famille")
+        XCTAssertTrue(q.hasFilters)
+
+        let catOnly = SearchText.parse("catégorie:note")
+        XCTAssertEqual(catOnly.category, .note)
+        XCTAssertTrue(catOnly.text.isEmpty)
+        XCTAssertEqual(SearchText.parse("cat:carte").category, .card)
+
+        let empty = SearchText.parse("  ")
+        XCTAssertTrue(empty.isEmpty)
+        XCTAssertFalse(empty.hasFilters)
+    }
 }

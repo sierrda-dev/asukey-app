@@ -1,6 +1,6 @@
 # Tests manuels avant publication
 
-À passer sur le paquet installé (kit ou Store), pas seulement dans Visual Studio. Les tests automatiques couvrent le cœur
+À passer sur le paquet installé (installateur EXE ou Store), pas seulement dans Visual Studio. Les tests automatiques couvrent le cœur
 (chiffrement, coffre, synchro, pont de l'extension) et l'extension dans Chrome ; l'interface WinUI ne se teste qu'ici.
 Cocher chaque ligne ; noter la version et la date en bas.
 
@@ -49,7 +49,7 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Fenêtre étroite (0.4.1) : réduire la fenêtre à 520 px : barre latérale masquée, liste seule, clic → fiche avec « ← Liste », Échap revient ; Réglages lisibles ; élargir → tout revient.
 
 ## 7. Mise à jour
-- [ ] Mise à jour depuis la version précédente (kit) : coffre, réglages et Windows Hello conservés.
+- [ ] Mise à jour depuis la version précédente (installateur) : coffre, réglages et Windows Hello conservés.
 - [ ] Données dans `%LOCALAPPDATA%\asukey` ; l'ancien `%LOCALAPPDATA%\Coffre` est resté intact.
 - [ ] Journal `%LOCALAPPDATA%\asukey\asukey.log` sans erreur inattendue.
 

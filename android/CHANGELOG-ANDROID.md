@@ -1,5 +1,28 @@
 # Journal des versions Android
 
+Ce journal décrit les changements de l’application Android présente dans le dépôt. Cette application n’est pas encore sur le Play Store. La version la plus récente est en haut.
+
+## 0.4.14
+
+- **Sentinelle** : corrige le plantage à l'ouverture de l'onglet dès qu'au moins un mot de passe est analysé. La
+  carte « Évolution sur 30 jours » créait son dégradé avec des couleurs `int`, que C# envoyait vers la surcharge
+  `LinearGradient(..., long, long, ...)` (couleurs « longues » d'Android 10) : Android y lisait un espace
+  colorimétrique inexistant et levait `IllegalArgumentException: Invalid ID` au premier dessin. Les couleurs
+  passent maintenant en `Color`.
+
+## 0.4.13
+
+Retours UX appareil (Material 3 / gestionnaire de mots de passe moderne) :
+
+- **Compte / profil** : plus de bouton « Ajouter une photo » à part — un petit glyphe appareil photo sur l'avatar
+  vide (et sur la photo) ouvre le choix. Terminologie unifiée sur **Ton profil** (hub, page, dialogue) ; « Tes
+  informations » retiré pour éviter le double libellé.
+- **Recherche** : léger press sur la barre, cascade / fondu à l'ouverture du panneau ; ouvrir un résultat attend la
+  fermeture de la SearchView puis glisse la fiche (plus de saut).
+- **Navigation** : la barre du bas reste visible sur les sous-écrans du coffre — la fiche s'ouvre en overlay dans le
+  shell (téléphone), comme le volet sur tablette, au lieu d'une activité plein écran.
+- **Icônes** : Material Symbols plus nets (FitCenter, rendu logiciel, taille 24 dp cohérente sur boutons et pastilles).
+
 ## 0.4.12
 
 - **Sentinelle** : corrige le plantage à l'ouverture de l'onglet (le FadeThrough d'onglet capturait le rebuild

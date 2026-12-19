@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// Rubrique affichée dans la barre latérale.
 enum Filter: Hashable {
-    case all, favorites, trash, sentinel, archive
+    case all, favorites, trash, sentinel, archive, developer
     case category(Category)
     case vault(String)
     case tag(String)
@@ -22,7 +22,18 @@ final class AppModel: ObservableObject {
     @Published private(set) var items: [Item] = []
     @Published var filter: Filter = .all
     @Published var search = ""
-    @Published var selection: String?
+    /// Catégorie choisie dans l'en-tête de la liste (« Toutes les catégories » quand nil), en plus de la rubrique.
+    @Published var listCategory: Category?
+    /// Sélection de la liste (⌘-clic / ⇧-clic pour plusieurs ; actions groupées dès 2).
+    @Published var selections: Set<String> = []
+    /// Dernier élément cliqué seul (compatibilité menus / détail).
+    var selection: String? {
+        get { selections.count == 1 ? selections.first : nil }
+        set {
+            if let newValue { selections = [newValue] }
+            else { selections = [] }
+        }
+    }
     @Published var error: String?
     @Published var toast: String?
     /// Action proposée avec le message (« Annuler »), le temps qu'il reste affiché.
@@ -37,6 +48,10 @@ final class AppModel: ObservableObject {
     @Published var versionsFor: Item?
     /// Coffre dont la fenêtre de gestion est ouverte (nom, couleur, partage).
     @Published var managedVault: ManagedVault?
+    /// Élément dont la feuille d'envoi sécurisé est ouverte.
+    @Published var secureSendItem: Item?
+    /// Feuille « Ouvrir un envoi reçu ».
+    @Published var openingSend = false
     /// Change à chaque modification du coffre (rafraîchit les réglages ouverts).
     @Published private(set) var revision = 0
 
@@ -153,6 +168,7 @@ final class AppModel: ObservableObject {
         vault = v
         lastActivity = Date()
         lockPhoto = lockShowPhoto ? (v.profilePhoto ?? "") : ""
+        if let url = vaultURL { AutoFillVaultPath.remember(url) }
         refresh()
         phase = .unlocked
         backupIfDue()
@@ -194,7 +210,7 @@ final class AppModel: ObservableObject {
         guard phase == .unlocked else { return }
         vault = nil
         items = []
-        selection = nil
+        selections = []
         editing = nil
         Strength.clearCache()
         Pwned.clearCache()
@@ -206,7 +222,80 @@ final class AppModel: ObservableObject {
         lock()
         vaultPath = ""
         lockPhoto = ""
+        AutoFillVaultPath.forget()
         phase = .welcome
+    }
+
+    // MARK: Pièces jointes
+
+    func addAttachment(to item: Item) {
+        let panel = NSOpenPanel()
+        panel.title = "Ajouter une pièce jointe"
+        panel.message = "Fichier de 50 Mo au plus, chiffré comme le reste du coffre."
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url) else {
+            error = "Impossible de lire ce fichier."
+            return
+        }
+        guard data.count <= Vault.maxAttachmentBytes else {
+            error = "Fichier trop volumineux (50 Mo maximum)."
+            return
+        }
+        let mime = mimeType(for: url)
+        _ = run("Pièce jointe ajoutée") { try $0.addAttachment(itemId: item.id, name: url.lastPathComponent, content: data, mime: mime) }
+    }
+
+    func exportAttachment(_ item: Item, _ att: AttachmentRef) {
+        guard let data = try? vault?.readAttachment(itemId: item.id, attachmentId: att.id) else {
+            error = "Pièce jointe introuvable ou illisible."
+            return
+        }
+        let panel = NSSavePanel()
+        panel.title = "Enregistrer la pièce jointe"
+        panel.nameFieldStringValue = att.name
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try data.write(to: url, options: .atomic)
+            show("Pièce jointe enregistrée")
+        } catch { report(error) }
+    }
+
+    func openAttachment(_ item: Item, _ att: AttachmentRef) {
+        guard let data = try? vault?.readAttachment(itemId: item.id, attachmentId: att.id) else {
+            error = "Pièce jointe introuvable ou illisible."
+            return
+        }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(att.name)
+        do {
+            try data.write(to: tmp, options: .atomic)
+            NSWorkspace.shared.open(tmp)
+        } catch { report(error) }
+    }
+
+    func removeAttachment(_ item: Item, _ att: AttachmentRef) {
+        let alert = NSAlert()
+        alert.messageText = "Retirer « \(att.name) » ?"
+        alert.informativeText = "La pièce jointe sera effacée de tous tes appareils."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Retirer")
+        alert.addButton(withTitle: "Annuler")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        _ = run("Pièce jointe retirée") { try $0.removeAttachment(itemId: item.id, attachmentId: att.id) }
+    }
+
+    private func mimeType(for url: URL) -> String {
+        switch url.pathExtension.lowercased() {
+        case "pdf": return "application/pdf"
+        case "png": return "image/png"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "gif": return "image/gif"
+        case "webp": return "image/webp"
+        case "txt", "md": return "text/plain"
+        case "zip": return "application/zip"
+        default: return "application/octet-stream"
+        }
     }
 
     private func tick() {
@@ -229,22 +318,44 @@ final class AppModel: ObservableObject {
 
     // MARK: Liste
 
-    var filtered: [Item] { list(for: filter, query: search) }
+    var filtered: [Item] {
+        let l = list(for: filter, query: search)
+        guard let c = listCategory else { return l }
+        return l.filter { $0.category == c }
+    }
+
+    /// Filtres avancés présents dans le champ de recherche (`tag:`, `cat:`, `coffre:`).
+    var searchQuery: SearchQuery { SearchText.parse(search) }
 
     func list(for filter: Filter, query: String = "") -> [Item] {
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let parsed = SearchText.parse(query)
         var list: [Item]
         switch filter {
         case .all, .sentinel: list = items.filter { $0.isActive }
         case .archive: list = items.filter { $0.archived && $0.deletedAt == nil }
+        case .developer: list = items.filter { $0.isActive && ($0.category == .sshkey || $0.category == .apikey || $0.category == .environment) }
         case .favorites: list = items.filter { $0.isActive && $0.fav }
         case .trash: list = items.filter { $0.deletedAt != nil }
         case .category(let c): list = items.filter { $0.isActive && $0.category == c }
         case .vault(let id): list = items.filter { $0.isActive && $0.vaultId == id }
         case .tag(let t): list = items.filter { $0.isActive && $0.tags.contains(t) }
         }
+        if let tag = parsed.tag {
+            let folded = SearchText.fold(tag)
+            list = list.filter { $0.tags.contains { SearchText.fold($0) == folded } }
+        }
+        if let cat = parsed.category {
+            list = list.filter { $0.category == cat }
+        }
+        if let vaultName = parsed.vault {
+            let folded = SearchText.fold(vaultName)
+            let ids = Set((vault?.vaults ?? []).filter { SearchText.fold($0.name).contains(folded) || SearchText.fold($0.id) == folded }.map(\.id))
+            list = list.filter { ids.contains($0.vaultId) }
+        }
         // Sans tenir compte des accents ni de la casse, chaque mot cherché devant apparaître (0.4.1).
-        if !q.isEmpty { list = list.filter { SearchText.matches($0, q) } }
+        if !parsed.text.trimmingCharacters(in: .whitespaces).isEmpty {
+            list = list.filter { SearchText.matches($0, parsed.text) }
+        }
         return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
@@ -252,19 +363,65 @@ final class AppModel: ObservableObject {
 
     func count(_ f: Filter) -> Int { list(for: f).count }
 
+    func sentinelReport() -> SentinelReport {
+        var r = Sentinel.analyse(items)
+        r.breached = items.filter { $0.isActive && breached?.contains($0.id) == true }
+        return r
+    }
+
+    /// Éléments sélectionnés encore visibles (après recherche / filtre).
+    var selectedItems: [Item] {
+        let shown = Set(filtered.map(\.id))
+        return items.filter { selections.contains($0.id) && shown.contains($0.id) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+    }
+
+    var bulkActive: Bool { selectedItems.count > 1 }
+
+    func clearSelection() { selections = [] }
+
+    func selectAllVisible() {
+        let ids = filtered.map(\.id)
+        guard !ids.isEmpty else { return }
+        selections = Set(ids)
+    }
+
     // MARK: Modifications
 
     func newItem(_ c: Category) {
         guard let v = vault else { return }
-        editing = Item.new(category: c, vaultId: v.defaultVaultId, by: v.profileName)
+        var item = Item.new(category: c, vaultId: preferredVaultId(v), by: v.profileName)
+        if c == .login, UserDefaults.standard.object(forKey: "prefillUsername") as? Bool ?? true {
+            let name = Self.suggestedUsername(in: v)
+            if !name.isEmpty { item.setField("username", name) }
+        }
+        editing = item
         editingIsNew = true
+    }
+
+    /// Coffre proposé pour un nouvel élément : celui choisi dans les réglages, sinon le coffre personnel.
+    private func preferredVaultId(_ v: Vault) -> String {
+        let wanted = UserDefaults.standard.string(forKey: "defaultVaultId") ?? ""
+        if !wanted.isEmpty, v.vaults.contains(where: { $0.id == wanted && v.canEdit($0.id) }) { return wanted }
+        return v.defaultVaultId
+    }
+
+    /// Nom d'utilisateur le plus souvent utilisé, sinon l'e-mail du profil.
+    static func suggestedUsername(in v: Vault) -> String {
+        var counts: [String: Int] = [:]
+        for it in v.activeItems where it.category == .login {
+            let u = it.field("username")
+            if !u.isEmpty { counts[u, default: 0] += 1 }
+        }
+        if let best = counts.max(by: { $0.value < $1.value })?.key { return best }
+        return v.data["profile"]?["email"]?.string ?? ""
     }
 
     func edit(_ item: Item) { editing = item; editingIsNew = false }
 
     func save(_ item: Item) {
         perform { try $0.upsert(item) }
-        selection = item.id
+        selections = [item.id]
         editing = nil
     }
 
@@ -281,15 +438,83 @@ final class AppModel: ObservableObject {
         catch { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
     }
 
+    func move(_ item: Item, to vaultId: String) {
+        guard item.vaultId != vaultId else { return }
+        var moved = item
+        moved.vaultId = vaultId
+        perform { try $0.upsert(moved) }
+    }
+
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
-    func trash(_ item: Item) { perform { try $0.moveToTrash(item.id) }; if selection == item.id { selection = nil } }
+    func trash(_ item: Item) { perform { try $0.moveToTrash(item.id) }; selections.remove(item.id) }
     func restore(_ item: Item) { perform { try $0.restore(item.id) } }
     func archive(_ item: Item, _ on: Bool) {
         perform { try $0.setArchived(item.id, on) }
-        if on && selection == item.id && filter != .archive { selection = nil }
+        if on && filter != .archive { selections.remove(item.id) }
         show(on ? "Élément archivé" : "Élément sorti des archives")
     }
-    func purge(_ item: Item) { perform { try $0.purge(item.id) }; if selection == item.id { selection = nil } }
+    func purge(_ item: Item) { perform { try $0.purge(item.id) }; selections.remove(item.id) }
+
+    // MARK: Actions groupées
+
+    private func editable(_ items: [Item]) -> [Item] {
+        items.filter { vault?.canEdit($0.vaultId) ?? false }
+    }
+
+    func bulkFavorite(_ on: Bool) {
+        let list = editable(selectedItems)
+        guard !list.isEmpty else { return }
+        perform { v in for it in list { try v.setFavorite(it.id, on) } }
+        show(on ? "Ajoutés aux favoris" : "Retirés des favoris")
+    }
+
+    func bulkTrash() {
+        let list = editable(selectedItems.filter { $0.deletedAt == nil })
+        guard !list.isEmpty else { return }
+        let ids = list.map(\.id)
+        perform { v in for id in ids { try v.moveToTrash(id) } }
+        selections.subtract(ids)
+        show(ids.count == 1 ? "Élément dans la corbeille" : "\(ids.count) éléments dans la corbeille")
+    }
+
+    func bulkRestore() {
+        let list = editable(selectedItems.filter { $0.deletedAt != nil })
+        guard !list.isEmpty else { return }
+        perform { v in for it in list { try v.restore(it.id) } }
+        show(list.count == 1 ? "Élément restauré" : "\(list.count) éléments restaurés")
+    }
+
+    func bulkPurge() {
+        let list = editable(selectedItems.filter { $0.deletedAt != nil })
+        guard !list.isEmpty else { return }
+        let ids = list.map(\.id)
+        perform { v in for id in ids { try v.purge(id) } }
+        selections.subtract(ids)
+        show(ids.count == 1 ? "Élément supprimé" : "\(ids.count) éléments supprimés")
+    }
+
+    func bulkArchive(_ on: Bool) {
+        let list = editable(selectedItems.filter { $0.deletedAt == nil })
+        guard !list.isEmpty else { return }
+        perform { v in for it in list { try v.setArchived(it.id, on) } }
+        if on && filter != .archive { selections.subtract(list.map(\.id)) }
+        show(on ? "Éléments archivés" : "Éléments sortis des archives")
+    }
+
+    func bulkAddTag(_ tag: String) {
+        let clean = tag.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let list = editable(selectedItems.filter { $0.deletedAt == nil && !$0.tags.contains { SearchText.fold($0) == SearchText.fold(clean) } })
+        guard !list.isEmpty else { return }
+        perform { v in
+            for it in list {
+                var copy = it
+                copy.tags = it.tags + [clean]
+                try v.upsert(copy)
+            }
+        }
+        show("Tag « \(clean) » ajouté")
+    }
 
     private func perform(_ action: (Vault) throws -> Void) {
         guard let v = vault else { return }
@@ -318,11 +543,18 @@ final class AppModel: ObservableObject {
     }
 
     func show(_ message: String, undo: ToastAction? = nil) {
-        toast = message
-        toastUndo = undo
+        // Assigne sous animation pour que le toast entre / sorte proprement (wave 3).
+        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+            toast = message
+            toastUndo = undo
+        }
         let m = message
         DispatchQueue.main.asyncAfter(deadline: .now() + (undo == nil ? 2.5 : 5)) { [weak self] in
-            if self?.toast == m { self?.toast = nil; self?.toastUndo = nil }
+            guard let self, self.toast == m else { return }
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+                self.toast = nil
+                self.toastUndo = nil
+            }
         }
     }
 

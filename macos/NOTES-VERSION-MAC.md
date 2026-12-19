@@ -3,13 +3,49 @@
 Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encore disponible.
 À remettre dans docs/CHANGELOG.md le jour de sa sortie.
 
+**Jour J (P0)** — voir aussi `docs/MAC-PUBLICATION.md` :
+
+1. `macos/scripts/sync-version.sh` (Info.plist = version produit dans `Directory.Build.props`).
+2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
+3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
+
+## Prévu (travail du 19 décembre 2026) : interface et fonctions de la version Windows
+
+- Barre latérale : profil en haut, Développeur, Archives et Corbeille en bas. Recherche « Rechercher dans … », bouton bleu Nouvel élément.
+- Fiche : champs en cartes séparées, robustesse à droite du mot de passe, clé d'accès, envoi sécurisé.
+- Réglages à tuiles colorées, avec les rubriques de la version Windows (confidentialité, accès d'urgence, générateur, alias, etc.).
+- Sentinelle : parcours « Réparer les alertes ». Accès d'urgence et envoi sécurisé au même format que Windows. Import Proton Pass.
+
+## Prévu (travail du 18 décembre 2026) : sans compte Apple (P3 readiness)
+
+- **Pièces jointes** utilisables sur Mac (ouvrir, enregistrer, ajouter, retirer ; même AES-GCM que Windows).
+- **Credential Provider** : sources + compilation CI (`CoffreAutoFill`) ; appex installable seulement avec compte Developer (docs/MAC-AUTOFILL.md).
+- **Passkeys** : assertion ES256 dans CoffreKit (`PasskeyCrypto`) pour le provider (macOS 14+ une fois l'appex signé).
+- **Bundle id** `dev.sierrda.asukey` + migration trousseau depuis `com.sierrda.coffre` (sans secrets Apple).
+- **Compte** : identité et carte par défaut (sync profil Windows) + copie rapide.
+
+## Prévu (travail du 18 décembre 2026) : polish UX wave 3 (P2)
+
+- Toast et fiche vide : animations discrètes (ressort amorti, fondu / léger décalage).
+- Menu asukey › Compte… avec raccourci **⇧⌘,** (Réglages › Compte).
+- Réglages › Apparence : aperçu live (mini-liste) des pastilles accent / barre latérale / densité / thème.
+
+## Prévu (travail du 18 décembre 2026) : polish UX wave 2 (P1)
+
+- **Accès rapide** dans la barre de menus (MenuBarExtra) : chercher un élément et copier le mot de passe sans ouvrir la fenêtre principale.
+- **Sélection multiple** (⌘-clic / ⇧-clic) et actions groupées : favoris, tag, archives, corbeille / restauration.
+- **Filtres de recherche** dans le champ : `tag:…`, `cat:` / `catégorie:…`, `coffre:…` avec puces retirables.
+- **Éditeur** : densité Sequoia (Apparence), aperçu Parcours + code 2FA pendant la saisie.
+- **Accessibilité** VoiceOver renforcée sur Parcours, FieldRow et TotpRow.
+- Menu asukey › Compte… ; ⌘A / ⇧⌘A tout sélectionner / désélectionner.
+
 ## Prévu (travail du 18 décembre 2026) : premier polish UX Sequoia
 
 - Onglet **Compte** dans Réglages : prénom, nom, photo, emplacement du fichier .vault ; pied de barre latérale et bouton barre d'outils y mènent.
 - Recherche dans la barre d'outils (⌘F), sous-titre « N résultats », états vides avec tuile bleue asukey et actions utiles.
 - Fiche vide et anneau de verrouillage aux couleurs de la marque (logo + bleu #0570EB) ; fenêtre par défaut 1120×720.
 - Sentinelle : message « Tout est en ordre » quand il n'y a rien à corriger ; texte clair si le coffre n'a pas encore de mots de passe.
-- Export CSV : libellé sans citer d'autres produits.
+- Export CSV : libellé neutre (sans citer d'autres produits).
 
 ## Prévu (travail du 15 décembre 2026) : l'interface Mac rattrape la 0.4.1 Windows
 
@@ -43,7 +79,7 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 - Mode voyage sur Mac : archive chiffrée des coffres non sûrs, retirés du Mac, puis réintégrés au retour (archive compatible avec la version Windows).
 
 **Outils** (Réglages › Outils)
-- Import depuis un fichier CSV (Chrome, Safari, Firefox, Edge, LastPass, Dashlane, NordPass, 1Password, Bitwarden…), Bitwarden (JSON) et 1Password (.1pux) ; export CSV.
+- Import depuis un fichier CSV (Chrome, Safari, Firefox, Edge, LastPass, Dashlane, NordPass, Bitwarden…), Bitwarden (JSON), archive .1pux et Proton Pass ; export CSV.
 - Kit d'urgence (Réglages › Sécurité) : PDF à imprimer avec une nouvelle clé de récupération et, si ton coffre en utilise une, la clé secrète.
 - Sauvegardes : automatiques chaque jour au déverrouillage, ou à la demande, dans le dossier de ton choix ; liste des sauvegardes et restauration (archives compatibles avec la version Windows).
 - Journal d'activité : derniers événements et export CSV complet.
