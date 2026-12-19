@@ -114,14 +114,14 @@ jobs:
           if-no-files-found: error
 
   windows-setup-exe:
-    name: Installateur Windows (enveloppe EXE, kit factice)
+    name: Installateur Windows (enveloppe EXE, fichiers factices)
     runs-on: windows-latest
     needs: core
     steps:
       - uses: actions/checkout@v7
       - name: Vérifier que l'enveloppe EXE se fabrique (sans publier, sans signer)
         shell: pwsh
-        # Kit factice : on vérifie que l'EXE se fabrique, pas une installation réelle. Aucun EXE n'est envoyé en artefact.
+        # Fichiers factices : on vérifie que l'EXE se fabrique, pas une installation réelle. Aucun EXE n'est envoyé en artefact. Le zip n'est pas un fichier distribué.
         run: ./tools/kit/setup-selftest.ps1
 
   android-apk:

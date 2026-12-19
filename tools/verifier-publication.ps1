@@ -25,6 +25,11 @@ if (-not $ec.VerifyData($manifest, $sig, [System.Security.Cryptography.HashAlgor
 }
 $info = [Text.Encoding]::UTF8.GetString($manifest) | ConvertFrom-Json
 Write-Host "version.json : signature valide (asukey $($info.version), $($info.date))" -ForegroundColor Green
+if (-not $info.setup) { throw "ALERTE : version.json n'annonce pas l'installateur EXE (setup)." }
+if ($info.kit) { throw "ALERTE : version.json annonce encore un kit zip. Le zip ne doit plus être un fichier public." }
+$setupName = [IO.Path]::GetFileName(([Uri]$info.setup).AbsolutePath)
+$setupHash = $info.sha256.PSObject.Properties | Where-Object { $_.Name -eq $setupName } | Select-Object -First 1
+if (-not $setupHash) { throw "ALERTE : version.json n'a pas l'empreinte de $setupName." }
 
 $base = "https://github.com/sierrda-dev/asukey/releases/download/v$($info.version)"
 $problems = 0

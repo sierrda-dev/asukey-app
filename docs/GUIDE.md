@@ -15,7 +15,7 @@ Le Store met ensuite asukey à jour tout seul.
 
 ### Autre voie : installateur
 
-Dès que l’éditeur aura publié la prochaine version, le fichier Windows hors Store sera `asukey-…-setup.exe`, sur [la page de téléchargement](https://sierrda-dev.github.io/asukey). Jusque-là, cette page propose encore le kit zip de la version déjà en ligne.
+**Aujourd’hui, la page publique propose encore le fichier zip de la version 0.4.2.** Dès que l’éditeur aura publié la prochaine version, le seul fichier Windows hors Store sera `asukey-…-setup.exe`, sur [la page de téléchargement](https://sierrda-dev.github.io/asukey). Un `.exe` d’installation est un seul fichier à double-cliquer.
 
 1. Télécharge l’installateur.
 2. Double-clique sur ce fichier.
@@ -24,9 +24,9 @@ Dès que l’éditeur aura publié la prochaine version, le fichier Windows hors
 
 Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires › Exécuter quand même**. L’installateur n’est pas encore signé par une autorité reconnue par Windows.
 
-Le zip du kit reste un secours, pour une version déjà installée qui ne sait lire que le zip. Extrais-le, puis double-clique sur **Installer asukey**.
-
 Pour une **mise à jour** à la main, double-clique sur le nouvel installateur. Ton coffre et tes réglages sont conservés.
+
+**Si asukey 0.4.2 est déjà installé hors du Microsoft Store :** cette copie ne sait lire que l’ancien fichier zip. Dès que la prochaine version sera en ligne, elle ne pourra plus se mettre à jour toute seule. Ton coffre n’est pas effacé. Va sur la page de téléchargement, télécharge `asukey-…-setup.exe`, double-clique dessus, et réponds **Oui** si Windows le demande.
 
 ## 2. Créer ton coffre
 

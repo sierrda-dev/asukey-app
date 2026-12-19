@@ -25,7 +25,7 @@ internal static class ExtensionsDialog
             Ui.Text(T("Remplis tes identifiants et utilise tes passkeys dans le navigateur."), 13.5, muted: true));
         if (!BrowserExtensions.Available)
         {
-            list.Children.Add(Ui.Text((Updates.IsStore ? T("Fichiers de l'extension introuvables. Réinstalle asukey depuis le Microsoft Store.") : T("Fichiers de l'extension introuvables. Réinstalle asukey avec le kit.")), 13.5));
+            list.Children.Add(Ui.Text((Updates.IsStore ? T("Fichiers de l'extension introuvables. Réinstalle asukey depuis le Microsoft Store.") : T("Fichiers de l'extension introuvables. Réinstalle asukey avec l'installateur.")), 13.5));
             return list;
         }
         foreach (var b in BrowserExtensions.Browsers)

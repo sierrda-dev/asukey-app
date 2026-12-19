@@ -2,6 +2,12 @@
 
 Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
 
+## Prochaine publication (pas encore en ligne)
+
+- **Un seul fichier Windows hors Store** : l’installateur `asukey-<version>-setup.exe`. Le fichier zip n’est plus proposé au téléchargement, ni annoncé dans `version.json`. asukey télécharge l’installateur pour se mettre à jour.
+- **Si asukey 0.4.2 est déjà installé hors du Microsoft Store** : cette copie ne sait lire que l’ancien fichier zip. Elle ne pourra plus se mettre à jour toute seule. Ton coffre n’est pas effacé. Va sur [la page de téléchargement](https://sierrda-dev.github.io/asukey), télécharge le nouvel installateur, double-clique dessus, et réponds **Oui** si Windows le demande. Ton coffre et tes réglages sont conservés.
+- Le zip reste seulement à l’intérieur de l’installateur, pour que Windows et la mise à jour puissent lire les fichiers. Il n’est plus un téléchargement.
+
 ## 0.4.2
 
 - **Sentinelle — Réparer ma sécurité** : « Réparer les alertes » te guide : d’abord les mots de passe exposés, puis réutilisés, puis faibles. Tu génères, copies, ouvres le site, puis enregistres. Tu peux passer ou ignorer.
