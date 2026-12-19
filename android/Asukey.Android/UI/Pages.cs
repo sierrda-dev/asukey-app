@@ -90,7 +90,21 @@ sealed class WatchtowerPage
         });
         var scoreDesc = T("Score de sécurité : {0} sur 100, {1}", r.Score, T(r.Verdict));
         var analyzed = Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total));
-        var headerInner = Ui.V(c, 8, dial, analyzed, share);
+        var headerInner = Ui.V(c, 8, dial);
+        if (DeltaChip(r.Score) is { } chip)
+        {
+            // L'écart depuis la veille apparaît quand l'aiguille s'est posée.
+            headerInner.AddView(chip);
+            if (!dial.HasLanded)
+            {
+                chip.Alpha = 0f;
+                chip.TranslationY = Ui.Dp(c, 6);
+                dial.Landed += () => chip.Animate()!.Alpha(1f).TranslationY(0f).SetDuration(300)
+                    .SetInterpolator(new Android.Views.Animations.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)).Start();
+            }
+        }
+        headerInner.AddView(analyzed);
+        headerInner.AddView(share);
         headerInner.SetGravity(GravityFlags.CenterHorizontal);
         var header = Ui.Card(c, Ui.Pad(headerInner, 20, 24, 20, 20), radiusDp: 28);
         header.ContentDescription = $"{scoreDesc}. {T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)}";
@@ -251,6 +265,35 @@ sealed class WatchtowerPage
             Ui.H(c, 10, Tile("reused", T("Réutilisés"), Resource.Drawable.ms_file_copy_fill, Ui.Warn(c)),
                 Tile("twofa", T("2FA possible"), Resource.Drawable.ms_schedule_fill, Ui.StepTwoFactor(c))));
         return grid;
+    }
+
+    /// <summary>
+    /// Pastille « +4 depuis hier » (ou depuis le dernier jour connu) sous le cadran ; null sans historique ou sans écart.
+    /// </summary>
+    View? DeltaChip(int score)
+    {
+        var c = a;
+        var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var before = (App.Prefs.ScoreHistory ?? []).Where(kv => string.CompareOrdinal(kv.Key, today) < 0)
+            .OrderByDescending(kv => kv.Key, StringComparer.Ordinal).Select(kv => (kv.Key, kv.Value)).FirstOrDefault();
+        if (before.Key == null) return null;
+        var diff = score - before.Value;
+        if (diff == 0) return null;
+        var yesterday = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var sign = diff > 0 ? "+" : "";
+        string text;
+        if (before.Key == yesterday) text = T("{0}{1} depuis hier", sign, diff);
+        else
+        {
+            var d = DateTime.ParseExact(before.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            text = T("{0}{1} depuis le {2}", sign, diff, d.ToString(L10n.Culture.TwoLetterISOLanguageName == "en" ? "MMM d" : "d MMM", L10n.Culture));
+        }
+        var tint = diff > 0 ? Ui.Good(c) : Ui.Error(c);
+        var chip = Ui.Text(c, text, Resource.Attribute.textAppearanceLabelLarge, tint);
+        chip.Background = Ui.Round(c, Ui.Pastel(c, tint), 16);
+        Ui.Pad(chip, 14, 6, 14, 6);
+        chip.LayoutParameters = new LinearLayout.LayoutParams(Ui.Wrap, Ui.Wrap) { Gravity = GravityFlags.CenterHorizontal };
+        return chip;
     }
 
     /// <summary>Garde le score du jour (90 jours au plus) pour la courbe. Enregistré seulement s'il change.</summary>

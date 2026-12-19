@@ -16,6 +16,8 @@ static partial class L10n
         ["+{0} points depuis le {1}"] = "+{0} points since {1}",
         ["{0} points depuis le {1}"] = "{0} points since {1}",
         ["Stable depuis le {0}"] = "Steady since {0}",
+        ["{0}{1} depuis hier"] = "{0}{1} since yesterday",
+        ["{0}{1} depuis le {2}"] = "{0}{1} since {2}",
         ["il y a {0} j"] = "{0} d ago",
         ["Galerie"] = "Gallery",
         ["Tes photos et Google Photos"] = "Your photos and Google Photos",
