@@ -98,7 +98,10 @@ sealed class ScoreTrend : Android.Views.View
         if (shaderFor != Height)
         {
             var c = Ui.Primary(Context!);
-            fill.SetShader(new LinearGradient(0, pad, 0, Height, Ui.WithAlpha(c, 0x44), Ui.WithAlpha(c, 0x00), Shader.TileMode.Clamp!));
+            // Couleurs passées en Color, pas en int : en C#, un int choisit la surcharge « long » (ColorLong, API 29) ;
+            // Android lit alors les 6 bits bas du bleu comme un identifiant d'espace colorimétrique et lève
+            // IllegalArgumentException (« Invalid ID ») au premier dessin : la Sentinelle plantait à l'ouverture.
+            fill.SetShader(new LinearGradient(0, pad, 0, Height, new Color(Ui.WithAlpha(c, 0x44)), new Color(Ui.WithAlpha(c, 0x00)), Shader.TileMode.Clamp!));
             shaderFor = Height;
         }
         area.Set(path);

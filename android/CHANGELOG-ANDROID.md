@@ -2,6 +2,14 @@
 
 Ce journal décrit les changements de l’application Android présente dans le dépôt. Cette application n’est pas encore sur le Play Store. La version la plus récente est en haut.
 
+## 0.4.14
+
+- **Sentinelle** : corrige le plantage à l'ouverture de l'onglet dès qu'au moins un mot de passe est analysé. La
+  carte « Évolution sur 30 jours » créait son dégradé avec des couleurs `int`, que C# envoyait vers la surcharge
+  `LinearGradient(..., long, long, ...)` (couleurs « longues » d'Android 10) : Android y lisait un espace
+  colorimétrique inexistant et levait `IllegalArgumentException: Invalid ID` au premier dessin. Les couleurs
+  passent maintenant en `Color`.
+
 ## 0.4.13
 
 Retours UX appareil (Material 3 / gestionnaire de mots de passe moderne) :
