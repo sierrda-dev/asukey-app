@@ -5,12 +5,14 @@ asukey range tes mots de passe sur ton ordinateur, dans un fichier
 chiffré. Tu n'as pas de compte en ligne à créer.
 
 INSTALLER (ou mettre à jour)
-  1. Clic droit sur le fichier zip reçu > Extraire tout.
-  2. Dans le dossier extrait, double-clic sur « Installer asukey ».
-  3. Windows demande d'approuver l'éditeur d'asukey : répondre Oui
+  1. Double-clic sur asukey-...-setup.exe. L'installateur ouvre
+     tout seul « Installer asukey ».
+     Secours : si tu as le zip, clic droit > Extraire tout, puis
+     double-clic sur « Installer asukey ».
+  2. Windows demande d'approuver l'éditeur d'asukey : répondre Oui
      (une seule fois par ordinateur).
-  4. asukey s'ouvre, puis reste dans le menu Démarrer.
-  5. Crée ton coffre avec un mot de passe maître, puis imprime le
+  3. asukey s'ouvre, puis reste dans le menu Démarrer.
+  4. Crée ton coffre avec un mot de passe maître, puis imprime le
      kit d'urgence proposé. Sans ce mot de passe ni ce kit, personne
      ne peut rouvrir le coffre.
 

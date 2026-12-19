@@ -1086,7 +1086,7 @@ public static partial class Strings
         ["En attente…"] = "Waiting…",
         ["Installation : {0} %"] = "Installing: {0}%",
         ["La mise à jour n'a pas pu s'installer"] = "The update couldn't be installed",
-        ["Télécharge le kit de la nouvelle version et lance « Installer asukey ». Ton coffre et tes réglages sont conservés."] = "Download the new version's kit and run \"Install asukey\". Your vault and settings are kept.",
+        ["Télécharge l'installateur de la nouvelle version et double-clique dessus. Ton coffre et tes réglages sont conservés."] = "Download the new version's installer and double-click it. Your vault and settings are kept.",
         ["Ouvrir la page de téléchargement"] = "Open the download page",
         ["asukey a été mis à jour"] = "asukey has been updated",
         ["asukey a été mis à jour vers la version {0} (avant : {1})."] = "asukey was updated to version {0} (previously {1}).",

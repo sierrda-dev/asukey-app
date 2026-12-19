@@ -1,6 +1,8 @@
 # Enveloppe le kit d'installation dans un seul fichier .exe.
 # L'EXE n'installe pas asukey tout seul : au double-clic, il extrait le kit (dossiers conservés)
 # puis lance « Installer asukey.cmd », qui approuve le certificat et installe le paquet MSIX signé.
+# Le kit zip est collé à la fin de l'EXE (marque ASUKEYKT), pour que la mise à jour automatique
+# puisse le lire sans lancer l'installateur. Signer l'EXE après cette étape.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\kit\Make-SetupExe.ps1 `
 #       -KitDir release\asukey-0.4.2 -OutFile release\asukey-0.4.2-setup.exe -Version 0.4.2
@@ -8,8 +10,7 @@
 # Le compilateur C# fourni avec Windows (.NET Framework) fabrique l'EXE. IExpress n'est pas utilisé :
 # en ligne de commande il échoue souvent (code 1) hors session interactive.
 # Signature facultative : -CertThumbprint (même certificat que le paquet MSIX).
-# Aucun EXE n'est enregistré dans Git. Les mises à jour automatiques continuent de télécharger le kit zip
-# tant que version.json et le site n'annoncent pas un autre fichier.
+# Aucun EXE n'est enregistré dans Git. release.ps1 joint ensuite l'EXE et, en secours, le kit zip.
 
 param(
     [Parameter(Mandatory = $true)][string]$KitDir,
@@ -55,13 +56,24 @@ try {
         "/out:$outFull",
         '/reference:System.IO.Compression.dll',
         '/reference:System.IO.Compression.FileSystem.dll',
-        "/resource:$zip,kit.zip",
         $stub
     )
     & $csc @cscArgs
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $outFull)) {
         throw "La compilation de l'installateur EXE a échoué (code $LASTEXITCODE)."
     }
+
+    # Kit après le programme. La signature, plus bas, doit venir après : elle se place en fin de fichier.
+    $zipBytes = [IO.File]::ReadAllBytes($zip)
+    $magic = [Text.Encoding]::ASCII.GetBytes('ASUKEYKT')
+    $lenBytes = [BitConverter]::GetBytes([int64]$zipBytes.Length)
+    $fs = [IO.File]::Open($outFull, [IO.FileMode]::Append, [IO.FileAccess]::Write)
+    try {
+        $fs.Write($zipBytes, 0, $zipBytes.Length)
+        $fs.Write($magic, 0, $magic.Length)
+        $fs.Write($lenBytes, 0, $lenBytes.Length)
+    }
+    finally { $fs.Dispose() }
 }
 finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue

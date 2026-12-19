@@ -157,6 +157,48 @@ public static class V0161Tests
         Assert.False(File.Exists(Path.Combine(dir2, "kit.zip")), "kit modifié supprimé");
     }
 
+    [Test("Mise à jour par l'installateur : EXE lu sans être lancé, kit zip gardé en secours")]
+    public static async Task SetupUpdate()
+    {
+        var kit = FakeKit("0.4.3", arm64: false);
+        var setup = FakeSetup(kit);
+        var shaSetup = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(setup));
+        var shaKit = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(kit));
+        var info = Asukey.Core.Tools.UpdateInfo.Parse(
+            "{\"version\":\"0.4.3\",\"setup\":\"https://github.com/sierrda-dev/asukey/releases/download/v0.4.3/asukey-0.4.3-setup.exe\",\"kit\":\"https://github.com/sierrda-dev/asukey/releases/download/v0.4.3/asukey-0.4.3-kit.zip\",\"sha256\":{\"asukey-0.4.3-setup.exe\":\"" + shaSetup + "\",\"asukey-0.4.3-kit.zip\":\"" + shaKit + "\"}}") with { Signed = true };
+        Assert.True(Asukey.Core.Tools.UpdatePackage.SetupAvailable(info), "EXE annoncé");
+        Assert.True(Asukey.Core.Tools.UpdatePackage.Available(info), "zip de secours annoncé");
+        Assert.Equal("asukey-0.4.3-setup.exe", Asukey.Core.Tools.UpdatePackage.SetupName(info), "nom de l'EXE");
+        Assert.Equal<string?>(null, Asukey.Core.Tools.UpdateInfo.Parse("""{"version":"0.4.3","setup":"http://evil.example/a.exe"}""").Setup, "adresse http refusée");
+
+        var dir = Tmp.Dir();
+        using (var http = new HttpClient(new BytesHandler(setup)))
+        {
+            var zip = await Asukey.Core.Tools.UpdatePackage.DownloadSetupAsync(info, http, dir);
+            var x = Asukey.Core.Tools.UpdatePackage.Extract(zip, "0.4.3", "x64", Path.Combine(dir, "paquet"));
+            Assert.Equal("MSIX-x64", File.ReadAllText(x.MainPackage), "paquet tiré de l'EXE");
+        }
+
+        var tampered = (byte[])setup.Clone();
+        tampered[20] ^= 0xFF;
+        var dir2 = Tmp.Dir();
+        using var http2 = new HttpClient(new BytesHandler(tampered));
+        await Assert.ThrowsAsync<Asukey.Core.Tools.UpdatePackageException>(() => Asukey.Core.Tools.UpdatePackage.DownloadSetupAsync(info, http2, dir2), "EXE modifié refusé");
+        Assert.False(File.Exists(Path.Combine(dir2, "setup.exe")), "EXE modifié supprimé");
+    }
+
+    /// <summary>EXE factice : quelques octets, puis le kit, la marque et la longueur, puis une fausse signature.</summary>
+    private static byte[] FakeSetup(byte[] kit)
+    {
+        using var ms = new MemoryStream();
+        ms.Write("MZ-stub"u8);
+        ms.Write(kit);
+        ms.Write("ASUKEYKT"u8);
+        ms.Write(BitConverter.GetBytes((long)kit.Length));
+        ms.Write("SIGNATURE"u8);
+        return ms.ToArray();
+    }
+
     [Test("Publication : kit Windows sur GitHub, dmg Mac facultatif, sans version portable ni .appinstaller")]
     public static void SingleReleaseFile()
     {
@@ -164,11 +206,12 @@ public static class V0161Tests
         if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
         var script = File.ReadAllText(Path.Combine(root, "tools/release.ps1"));
         var toAssets = Regex.Matches(script, @"Copy-Item [^\n]*\$assets").Select(m => m.Value).ToList();
-        Assert.True(toAssets.Count is 1 or 2, "fichiers joints à la version GitHub : " + string.Join(" | ", toAssets));
-        Assert.True(toAssets.Any(l => l.Contains("kit.zip", StringComparison.Ordinal) && !l.Contains(',', StringComparison.Ordinal)), "le kit Windows");
-        if (toAssets.Count == 2)
-            Assert.True(toAssets.Any(l => l.Contains("macDmgPath", StringComparison.Ordinal) || l.Contains("mac.dmg", StringComparison.OrdinalIgnoreCase)), "second fichier : dmg Mac");
+        Assert.True(toAssets.Count is 3, "fichiers joints à la version GitHub : " + string.Join(" | ", toAssets));
+        Assert.True(toAssets.Any(l => l.Contains("setup.exe", StringComparison.OrdinalIgnoreCase)), "l'installateur EXE");
+        Assert.True(toAssets.Any(l => l.Contains("kit.zip", StringComparison.Ordinal) && !l.Contains(',', StringComparison.Ordinal)), "le kit Windows en secours");
+        Assert.True(toAssets.Any(l => l.Contains("macDmgPath", StringComparison.Ordinal) || l.Contains("mac.dmg", StringComparison.OrdinalIgnoreCase)), "dmg Mac facultatif");
         Assert.True(script.Contains("kit = \"$releaseUrl/asukey-$version-kit.zip\"", StringComparison.Ordinal), "adresse du kit dans version.json");
+        Assert.True(script.Contains("$info.setup = \"$releaseUrl/asukey-$version-setup.exe\"", StringComparison.Ordinal), "adresse de l'EXE dans version.json");
         Assert.True(script.Contains("$info.mac", StringComparison.Ordinal) || script.Contains("info.mac =", StringComparison.Ordinal), "champ mac dans version.json quand le dmg est présent");
         Assert.True(Regex.Count(script, "portable", RegexOptions.IgnoreCase) <= 1, "plus de version portable (seule la mention « pas de version portable »)");
         Assert.False(script.Contains("appinstaller", StringComparison.OrdinalIgnoreCase), "plus de fichier .appinstaller");
@@ -176,7 +219,6 @@ public static class V0161Tests
         Assert.False(script.Contains("Extension navigateur\"", StringComparison.Ordinal) || script.Contains("Guide de démarrage.md", StringComparison.Ordinal), "pas d'extension ni de guide en double dans le kit");
         Assert.True(File.Exists(Path.Combine(root, "tools/kit/Make-SetupExe.ps1")), "enveloppe EXE du kit");
         Assert.True(File.Exists(Path.Combine(root, "tools/kit/SetupStub.cs")), "programme extrait par l'installateur EXE");
-        Assert.False(toAssets.Any(l => l.Contains("setup.exe", StringComparison.OrdinalIgnoreCase)), "l'EXE n'est pas encore un fichier de version.json");
     }
 
     [Test("0.1.7 : coffre de démonstration pour les captures du Store, entièrement inventé")]

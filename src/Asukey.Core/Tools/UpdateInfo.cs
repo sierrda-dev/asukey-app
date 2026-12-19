@@ -15,6 +15,11 @@ public sealed record UpdateInfo(string Version, string Date, IReadOnlyList<strin
     /// télécharge, vérifie son empreinte (<see cref="Sha256"/>) et installe le paquet qu'il contient.
     /// </summary>
     public string? Kit { get; init; }
+    /// <summary>
+    /// Adresse de l'installateur (asukey-&lt;version&gt;-setup.exe). Les versions qui le connaissent le téléchargent
+    /// en premier ; le kit zip reste annoncé pour les versions qui ne lisent que le zip.
+    /// </summary>
+    public string? Setup { get; init; }
     /// <summary>Lien du dmg de la version Mac, s'il est publié (0.1.5).</summary>
     public string? Mac { get; init; }
     /// <summary>Empreinte SHA-256 de chaque fichier publié, par nom de fichier (0.1.5, couverte par la signature).</summary>
@@ -56,6 +61,7 @@ public sealed record UpdateInfo(string Version, string Date, IReadOnlyList<strin
         {
             Mac = o["mac"] is not null ? Url("mac", "") is { Length: > 0 } m ? m : null : null,
             Kit = o["kit"] is not null ? Url("kit", "") is { Length: > 0 } k ? k : null : null,
+            Setup = o["setup"] is not null ? Url("setup", "") is { Length: > 0 } s ? s : null : null,
             Sha256 = sums,
         };
     }

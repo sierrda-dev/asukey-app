@@ -64,7 +64,7 @@ par un asukey officiel. C'est voulu.
 
 ### Vérifier une version publiée
 
-1. Télécharge le kit depuis les Releases et `version.json` + `version.sig` depuis le site des mises à jour.
+1. Télécharge l’installateur (et le kit zip de secours) depuis les Releases, et `version.json` + `version.sig` depuis le site des mises à jour.
 2. `version.sig` est la signature ECDSA de `version.json` par la clé de l'éditeur (clé publique dans
    `src/Asukey.Core/Tools/ReleaseKey.cs`). `version.json` contient l'empreinte SHA-256 de chaque fichier publié :
    `Get-FileHash <fichier> -Algorithm SHA256` doit donner la même valeur.

@@ -174,14 +174,17 @@ internal static partial class Updates
                 var pm = new PackageManager();
                 var ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
                 Windows.Foundation.IAsyncOperationWithProgress<DeploymentResult, DeploymentProgress> op;
-                if (UpdatePackage.Available(info))
+                if (UpdatePackage.PackageAvailable(info))
                 {
-                    // Kit (0.1.6.1) : téléchargé et vérifié avant de verrouiller quoi que ce soit.
+                    // EXE d'abord ; le kit zip reste le secours si l'annonce n'a pas d'installateur.
+                    // Téléchargé et vérifié avant de verrouiller quoi que ce soit. L'EXE n'est pas lancé.
                     var folder = Path.Combine(Path.GetTempPath(), "asukey-mise-a-jour");
                     try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                     var downloaded = new Progress<double>(v => { progress.Value = v * 100; status.Text = T("Téléchargement : {0} %", (int)(v * 100)); });
-                    var zip = await UpdatePackage.DownloadAsync(info, Http, folder, downloaded);
+                    var zip = UpdatePackage.SetupAvailable(info)
+                        ? await UpdatePackage.DownloadSetupAsync(info, Http, folder, downloaded)
+                        : await UpdatePackage.DownloadAsync(info, Http, folder, downloaded);
                     status.Text = T("Préparation…");
                     var package = await Task.Run(() => UpdatePackage.Extract(zip, info.Version, UpdatePackage.Architecture, Path.Combine(folder, "paquet")));
                     host.Lock(); // le coffre est verrouillé avant que Windows ferme l'application
@@ -219,7 +222,7 @@ internal static partial class Updates
         var d = new ContentDialog
         {
             Title = T("La mise à jour n'a pas pu s'installer"),
-            Content = Ui.V(10, Ui.Text(error, 13), Ui.Text(T("Télécharge le kit de la nouvelle version et lance « Installer asukey ». Ton coffre et tes réglages sont conservés."), 13.5)),
+            Content = Ui.V(10, Ui.Text(error, 13), Ui.Text(T("Télécharge l'installateur de la nouvelle version et double-clique dessus. Ton coffre et tes réglages sont conservés."), 13.5)),
             PrimaryButtonText = T("Ouvrir la page de téléchargement"),
             CloseButtonText = T("Fermer"),
         };

@@ -25,27 +25,32 @@ Choisis **une** des deux façons ci-dessous. Dans les deux cas, ton coffre reste
 
 Ensuite, le Store met asukey à jour tout seul. Windows n’affiche pas d’avertissement d’éditeur.
 
-#### 2. Kit d’installation (téléchargement depuis le site)
+#### 2. Installateur (téléchargement depuis le site)
 
-Utilise cette voie si tu ne passes pas par le Store. C’est encore le fichier public, et celui des mises à jour automatiques.
+Utilise cette voie si tu ne passes pas par le Store.
+
+**Aujourd’hui, la page publique propose encore le kit zip de la version 0.4.2.** L’installateur `.exe` sera le fichier offert à la prochaine publication, faite sur le PC de l’éditeur. Ce dépôt ne publie pas cette version tout seul.
+
+Quand l’installateur est en ligne :
 
 1. Va sur la page de téléchargement : [https://sierrda-dev.github.io/asukey](https://sierrda-dev.github.io/asukey).
-2. Télécharge le fichier `asukey-…-kit.zip`. Un `.zip` est une archive : plusieurs fichiers rangés dans un seul.
-3. Clic droit sur le zip › **Extraire tout**.
-4. Dans le dossier extrait, double-clique sur **Installer asukey**.
-5. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
-6. asukey s’ouvre. Tu le retrouves ensuite dans le menu Démarrer.
+2. Télécharge le fichier `asukey-…-setup.exe`. Un `.exe` d’installation est un seul fichier à double-cliquer.
+3. Double-clique sur ce fichier.
+4. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
+5. asukey s’ouvre. Tu le retrouves ensuite dans le menu Démarrer.
 
-Si Windows affiche « Windows a protégé votre ordinateur » : clique **Informations complémentaires**, puis **Exécuter quand même**. Cette version n’est pas encore signée par une autorité reconnue par Windows. C’est attendu pour le kit.
+Si Windows affiche « Windows a protégé votre ordinateur » : clique **Informations complémentaires**, puis **Exécuter quand même**. Cette version n’est pas encore signée par une autorité reconnue par Windows.
 
-Pour une **mise à jour** avec le kit, recommence les mêmes étapes avec le nouveau zip. Ton coffre et tes réglages sont conservés. Si asukey est déjà installé (version 0.1.6.1 ou plus récente), il te propose en général la mise à jour tout seul.
+Le kit zip reste joint, en secours, pour une version déjà installée qui ne sait lire que le zip. Extrais-le, puis double-clique sur **Installer asukey**.
 
-#### Fichier `.exe` : ce qui existe, et ce qui n’existe pas encore
+Pour une **mise à jour** à la main, double-clique sur le nouvel installateur. Ton coffre et tes réglages sont conservés. Si asukey est déjà installé, il te propose en général la mise à jour tout seul.
 
-- **`asukey.exe`** est le programme lui-même, une fois asukey installé. Ce n’est pas un installateur : le télécharger seul ne suffit pas.
-- Un **installateur `.exe`** serait un seul fichier à double-cliquer, à la place du zip. Le dépôt peut désormais **fabriquer** cet installateur sur le PC de l’éditeur (`tools\release.ps1`). L’EXE extrait le même kit, puis lance la même installation : certificat, puis paquet MSIX signé. Un MSIX est le format d’installation Windows d’asukey.
-- **Aujourd’hui, aucun installateur EXE n’est proposé au téléchargement.** Il n’est pas sur le site, ni dans une Release de ce dépôt. Les mises à jour automatiques, `version.json` et le Microsoft Store continuent comme avant, avec le kit ou le Store.
-- Les paquets MSIX de la CI sont **non signés**. Windows refuse de les installer comme le kit public. Ce ne sont pas des installateurs pour ton PC du quotidien.
+#### Fichier `.exe` : lequel télécharger
+
+- **`asukey.exe`** est le programme lui-même, une fois asukey installé. Ce n’est pas un installateur.
+- **`asukey-…-setup.exe`** est l’installateur. Il extrait le kit, puis lance la même installation : certificat, puis paquet MSIX signé. Un MSIX est le format d’installation Windows d’asukey.
+- Les paquets MSIX de la CI sont **non signés**. Windows refuse de les installer comme l’installateur public. Ce ne sont pas des fichiers pour ton PC du quotidien.
+- Le Microsoft Store reste à part : il signe son propre paquet et fait ses propres mises à jour.
 
 Le guide pas à pas (créer le coffre, importer, navigateur, partage) est dans [docs/GUIDE.md](docs/GUIDE.md). Dans asukey, le bouton **Aide** ouvre le même guide.
 
@@ -83,7 +88,7 @@ D’autres fonctions existent (pièces jointes chiffrées, sauvegardes automatiq
 
 | Appareil | État aujourd’hui |
 |---|---|
-| Windows 11 | Publié. Microsoft Store, ou kit zip sur la page de téléchargement. Pas encore d’installateur EXE public. |
+| Windows 11 | Publié. Microsoft Store, ou kit zip 0.4.2 sur la page de téléchargement. L’installateur EXE est prêt dans le code ; il devient public seulement quand l’éditeur publie. |
 | Extension Chrome, Edge, Firefox | Publiée dans les boutiques des navigateurs. Elle parle seulement à asukey installé sur le même PC. |
 | Android | Le code est dans ce dépôt. L’application n’est **pas** encore sur le Play Store. Notice : [android/LISEZMOI.md](android/LISEZMOI.md). |
 | Mac | En préparation, **non publiée**. Pas de DMG public. Notarisation bloquée sans compte Apple payant. Notice : [macos/README.md](macos/README.md). |
@@ -130,7 +135,7 @@ dotnet publish src/Asukey.App -c Release -r win-x64 -p:Platform=x64 -p:GenerateA
 | Extension Chrome / Edge / Firefox | `extension` | Manifest V3 |
 | Tests | `tests`, `macos/Tests` | tests du cœur, tests JavaScript, `swift test` pour le Mac — tout lancer : `tools\tests.ps1` |
 
-Distribuer une version : `powershell -ExecutionPolicy Bypass -File tools\release.ps1` (kit, et installateur EXE à côté) ou avec `-Publish` (version GitHub du **site** `sierrda-dev/asukey` et `version.json`). `-Publish` envoie encore le kit zip, pas l’EXE. Détails : [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+Distribuer une version : `powershell -ExecutionPolicy Bypass -File tools\release.ps1` (installateur EXE, et kit zip en secours) ou avec `-Publish` (version GitHub du **site** `sierrda-dev/asukey` et `version.json`). `-Publish` joint l’EXE et le zip. Détails : [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, et publie des fichiers d’essai à chaque envoi sur `main` et à chaque pull request : APK Android Debug, paquets Windows non signés, paquets d’extension. Elle vérifie aussi que l’enveloppe EXE se fabrique, sans publier d’installateur. Le DMG Mac n’est **pas** produit par cette CI : le workflow « DMG macOS » se lance à la main, et une sortie publique attend la notarisation. Détails : [docs/COMPILER.md](docs/COMPILER.md).
 

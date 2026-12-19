@@ -1,13 +1,19 @@
-// Petit programme Windows : au double-clic, extrait le kit d'asukey (inclus dans l'EXE)
+// Petit programme Windows : au double-clic, extrait le kit d'asukey (ajouté à la fin de l'EXE)
 // puis lance « Installer asukey.cmd ». Compilé par Make-SetupExe.ps1. Ce n'est pas asukey.exe.
+// Le kit est collé après le programme, avec la marque ASUKEYKT : asukey déjà installé peut
+// lire ce kit sans lancer l'EXE. La signature Authenticode, si elle est ajoutée ensuite,
+// se place après cette marque.
 using System;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
+using System.Text;
 
 internal static class SetupStub
 {
+    private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ASUKEYKT");
+
     private static int Main()
     {
         string dest = Path.Combine(Path.GetTempPath(), "asukey-setup-" + Guid.NewGuid().ToString("N"));
@@ -18,14 +24,8 @@ internal static class SetupStub
             Console.WriteLine("  Préparation des fichiers…");
             Directory.CreateDirectory(dest);
 
-            Stream zip = Assembly.GetExecutingAssembly().GetManifestResourceStream("kit.zip");
-            if (zip == null)
-            {
-                Console.WriteLine("  Le kit est introuvable dans cet installateur.");
-                Pause();
-                return 1;
-            }
-            using (zip)
+            string self = Assembly.GetExecutingAssembly().Location;
+            using (Stream zip = OpenKit(self))
             using (var archive = new ZipArchive(zip, ZipArchiveMode.Read))
             {
                 foreach (ZipArchiveEntry entry in archive.Entries)
@@ -72,6 +72,54 @@ internal static class SetupStub
             try { if (Directory.Exists(dest)) Directory.Delete(dest, true); }
             catch { }
         }
+    }
+
+    // Cherche la marque dans les derniers 512 Ko : la signature Windows peut suivre le kit.
+    private static Stream OpenKit(string exe)
+    {
+        using (var file = File.OpenRead(exe))
+        {
+            long length = file.Length;
+            int window = (int)Math.Min(length, 512 * 1024);
+            var tail = new byte[window];
+            file.Seek(length - window, SeekOrigin.Begin);
+            int read = 0;
+            while (read < window)
+            {
+                int n = file.Read(tail, read, window - read);
+                if (n <= 0) break;
+                read += n;
+            }
+            for (int i = read - 16; i >= 0; i--)
+            {
+                if (!Match(tail, i)) continue;
+                long zipLength = BitConverter.ToInt64(tail, i + 8);
+                long markerAt = length - window + i;
+                long zipAt = markerAt - zipLength;
+                if (zipLength < 4 || zipLength > 600L * 1024 * 1024 || zipAt < 0) continue;
+                file.Seek(zipAt, SeekOrigin.Begin);
+                if (file.ReadByte() != 'P' || file.ReadByte() != 'K') continue;
+                var zip = new byte[zipLength];
+                file.Seek(zipAt, SeekOrigin.Begin);
+                int got = 0;
+                while (got < zip.Length)
+                {
+                    int n = file.Read(zip, got, zip.Length - got);
+                    if (n <= 0) break;
+                    got += n;
+                }
+                if (got != zip.Length) throw new InvalidOperationException("Le kit dans cet installateur est incomplet.");
+                return new MemoryStream(zip, false);
+            }
+        }
+        throw new InvalidOperationException("Le kit est introuvable dans cet installateur.");
+    }
+
+    private static bool Match(byte[] tail, int i)
+    {
+        for (int k = 0; k < Magic.Length; k++)
+            if (tail[i + k] != Magic[k]) return false;
+        return true;
     }
 
     private static void Pause()
