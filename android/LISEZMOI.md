@@ -1,4 +1,4 @@
-# asukey pour Android 0.4.13
+# asukey pour Android 0.4.14
 
 asukey pour Android ouvre **le même coffre** que la version Windows. Un coffre est un fichier chiffré : un fichier brouillé que seul ton mot de passe maître peut lire.
 
