@@ -18,7 +18,20 @@ static class SecureClipboard
 
     public static void Copy(View anchor, string label, string text, bool sensitive = true)
     {
-        var context = anchor.Context!;
+        Put(anchor.Context!, label, text, sensitive);
+        anchor.PerformHapticFeedback(FeedbackConstants.Confirm);
+
+        // Depuis Android 13, le système confirme lui-même la copie.
+        if (Build.VERSION.SdkInt < BuildVersionCodes.Tiramisu)
+            Snackbar.Make(anchor, T("{0} copié", label), Snackbar.LengthShort).Show();
+    }
+
+    /// <summary>
+    /// Même copie, sans vue (tuile des Réglages rapides) : effacement programmé de la même façon. Le processus peut
+    /// être arrêté avant ; Android 13+ efface aussi lui-même les copies sensibles de l'aperçu.
+    /// </summary>
+    public static void Put(Context context, string label, string text, bool sensitive = true)
+    {
         var clipboard = (ClipboardManager)context.GetSystemService(Context.ClipboardService)!;
         var clip = ClipData.NewPlainText(label, text)!;
         if (sensitive)
@@ -28,11 +41,6 @@ static class SecureClipboard
             clip.Description!.Extras = extras;
         }
         clipboard.PrimaryClip = clip;
-        anchor.PerformHapticFeedback(FeedbackConstants.Confirm);
-
-        // Depuis Android 13, le système confirme lui-même la copie.
-        if (Build.VERSION.SdkInt < BuildVersionCodes.Tiramisu)
-            Snackbar.Make(anchor, T("{0} copié", label), Snackbar.LengthShort).Show();
 
         if (pendingClear is not null) handler.RemoveCallbacks(pendingClear);
         pendingClear = null;

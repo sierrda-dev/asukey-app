@@ -450,6 +450,9 @@ sealed class ItemsPage
         searchView.SetText("");
     }
 
+    /// <summary>Ouvre la recherche (raccourci de l'icône), une fois l'écran posé.</summary>
+    public void OpenSearch() => View.Post(() => { if (View.IsAttachedToWindow && !searchView.IsShowing) searchView.Show(); });
+
     void ClearQuery()
     {
         query = "";

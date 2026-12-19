@@ -21,6 +21,7 @@ public sealed class MainApplication : Application
         ApplyTheme();
         RegisterActivityLifecycleCallbacks(new AutoLock());
         Notifications.CreateChannels(this);
+        Shortcuts.Publish(this);
     }
 
 

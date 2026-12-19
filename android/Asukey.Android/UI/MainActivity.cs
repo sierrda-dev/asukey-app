@@ -114,6 +114,13 @@ public sealed class MainActivity : BaseActivity
     {
         if (i?.GetStringExtra("item") is { Length: > 0 } id && App.Session?.Get(id) != null)
             OpenItemDetail(id);
+        // Raccourci « Rechercher » de l'icône (0.4.15) : le coffre s'ouvre sur la recherche, clavier sorti.
+        if (i?.GetStringExtra("action") == "search")
+        {
+            i.RemoveExtra("action");
+            ShowPage(0);
+            items.OpenSearch();
+        }
         switch (i?.GetStringExtra("sheet"))
         {
             case "new-sheet": NewItemSheet.Show(this); break;

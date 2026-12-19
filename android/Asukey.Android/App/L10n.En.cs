@@ -54,6 +54,8 @@ static partial class L10n
         ["Non coché"] = "Not checked",
         ["Tout est prêt"] = "All set",
         ["Pour bien commencer"] = "Getting started",
+        ["Générer"] = "Generate",
+        ["Mot de passe copié, effacé dans {0} s"] = "Password copied, cleared in {0} s",
         ["Objectif de la semaine"] = "This week's goal",
         ["Objectif atteint, bravo !"] = "Goal reached, well done!",
         ["1 réparation d'ici dimanche"] = "1 fix by Sunday",

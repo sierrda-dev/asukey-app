@@ -16,6 +16,14 @@ Deuxième vague d'idées tirées de Google Health (5.0 et 5.14) :
   synchro et son heure). Les deux premières ouvrent la Sentinelle, la troisième synchronise.
 - **Recherche, raccourcis** : avant les éléments, la recherche propose les listes de la Sentinelle, les catégories et
   les réglages qui correspondent (« 2fa » → sites où activer la 2FA, catégorie, réglage du code).
+- **Démarrage personnalisé** : après la synchro, « Qu'est-ce qui compte pour toi ? » (importer, remplissage auto,
+  codes 2FA, clés d'accès, synchro). Les trois premiers choix forment la carte « Pour bien commencer » en tête du
+  coffre ; chaque étape se coche toute seule une fois faite, la carte se masque.
+- **Objectif de la semaine** (Sentinelle) : réparer 3 alertes d'ici dimanche, anneau de progression et prochain
+  élément proposé avec « Réparer ». Compte aussi les réparations faites hors du parcours ; repart chaque lundi.
+- **Hors de l'app** : raccourcis de l'appui long sur l'icône (Rechercher, Nouvel élément, Générer un mot de passe,
+  Sentinelle), qui passent par le déverrouillage ; tuile des Réglages rapides « Générer » qui copie un mot de passe
+  neuf comme secret (effacé après le délai réglé), sans ouvrir le coffre.
 
 ## 0.4.14
 

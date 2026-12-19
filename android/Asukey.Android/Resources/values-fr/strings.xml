@@ -2,4 +2,5 @@
 <resources>
   <string name="provider_subtitle">Mots de passe et clés d\'accès</string>
   <string name="tile_generator">Mot de passe</string>
+  <string name="tile_generate">Générer</string>
 </resources>
