@@ -1,6 +1,27 @@
 # Feuille de route
 
-Versions successives d'asukey, sans serveur ni fonctions d'entreprise (asukey reste 100 % local).
+Cette page dit où en est asukey, puis rappelle les versions déjà livrées. asukey reste local : pas de serveur asukey, pas de compte à créer.
+
+Le détail de chaque version publiée est dans le [journal des versions](CHANGELOG.md).
+
+## Aujourd’hui
+
+- **Windows 11** : version publiée **0.4.2**. Installation par le Microsoft Store, ou par le kit sur [la page de téléchargement](https://sierrda-dev.github.io/asukey).
+- **Extension Chrome, Edge, Firefox** : publiée dans les boutiques des navigateurs. Elle se relie à asukey installé sur le même PC.
+- **Android** : le code est dans ce dépôt (interface Material 3). L’application n’est **pas** encore sur le Play Store. Voir [android/LISEZMOI.md](../android/LISEZMOI.md).
+- **Mac** : en préparation, **non publiée**. Sans compte développeur Apple payant, pas de notarisation ni d’extension de remplissage installable. Voir [macos/README.md](../macos/README.md).
+- **iPhone** : version de test dans le dépôt, **non publiée**. Voir [ios/LISEZMOI.md](../ios/LISEZMOI.md).
+
+## Encore à faire, sans serveur
+
+- Valider le déverrouillage par clé de sécurité sur plusieurs modèles de clés physiques. La fonction existe déjà dans asukey pour Windows.
+- Publier Android pour le grand public (Play Store), après les essais.
+- Publier Mac et iPhone. Sur Mac, la notarisation et l’extension de remplissage système demandent un compte développeur Apple payant, qui n’est pas en place pour une sortie publique aujourd’hui.
+- Remplissage automatique dans les applications Windows, au-delà de la saisie **Ctrl+Maj+Entrée**.
+
+## Versions déjà livrées
+
+Les titres ci-dessous sont l’historique. « Livrée » veut dire : cette étape a été publiée.
 
 ## 0.0.6 — Remplir plus vite (livrée)
 
@@ -86,11 +107,6 @@ Versions successives d'asukey, sans serveur ni fonctions d'entreprise (asukey re
 
 ## Après la 0.1.8
 
-Encore faisable sans serveur, à tester avec du matériel ou un compte réel :
-- Déverrouillage par clé de sécurité FIDO2 (YubiKey, Titan) : codé en 0.4.1 (WebAuthn de Windows, extension hmac-secret) ; reste à valider avec plusieurs modèles de clés physiques.
-- Publication de l'extension dans les boutiques des navigateurs (paquets prêts, voir docs/WEBSTORE.md).
-- Application Android (Google Play), puis iPhone.
-- Remplissage automatique dans les applications Windows (au-delà de la saisie Ctrl+Maj+Entrée).
-- Application mobile : hors de portée d'une application WinUI ; la synchronisation par dossier la préparerait.
+Les versions 0.2 à 0.4.2 sont décrites dans le [journal](CHANGELOG.md). L’état actuel est en tête de cette page.
 
-Hors périmètre (serveur ou entreprise) : comptes et facturation, administration d'équipe, rôles fins et groupes, SSO, provisionnement SCIM, journaux d'audit centralisés, comptes de service, Masked Email, synchronisation en temps réel par serveur, délai et révocation d'un accès d'urgence.
+Hors périmètre (cela demanderait un serveur ou des fonctions d’entreprise) : comptes et facturation, administration d’équipe, rôles fins et groupes, connexion unique d’entreprise, annuaires d’entreprise, journaux d’audit centralisés, comptes de service, alias d’e-mail hébergés par asukey, synchronisation en temps réel par un serveur asukey, délai et révocation d’un accès d’urgence.

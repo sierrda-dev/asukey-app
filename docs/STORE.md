@@ -1,5 +1,7 @@
 # Publier asukey sur le Microsoft Store
 
+**Tu cherches seulement à installer asukey ?** Ouvre le [Microsoft Store](https://apps.microsoft.com/detail/9PNJ014KZP63), ou lis le [guide de démarrage](GUIDE.md). Cette page sert à publier l’application.
+
 Guide de la première publication (0.1.7), puis des suivantes. La version du kit (GitHub) continue d'exister à côté :
 mêmes fonctions, signée avec ton certificat et mise à jour par le site. La version du Store est signée et mise à jour
 par Microsoft.
@@ -80,41 +82,41 @@ partenaires demande en plus une image carrée 300×300 (exporte l'icône d'asuke
 **Nom** : asukey
 
 **Description courte**
-Mots de passe, passkeys et codes 2FA chiffrés sur ton ordinateur, sans compte en ligne ni abonnement.
+Mots de passe, clés d’accès et codes 2FA rangés sur ton ordinateur, sans compte en ligne ni abonnement.
 
 **Description**
 **asukey — tes mots de passe restent chez toi.**
 
-asukey est un gestionnaire de mots de passe pour Windows 11 qui garde tout sur ton ordinateur, chiffré de bout en bout. Pas de compte à créer, pas de serveur, pas d'abonnement : ton coffre est un fichier qui t'appartient.
+asukey est un gestionnaire de mots de passe pour Windows 11. Il garde tout sur ton ordinateur, dans un fichier chiffré : un fichier brouillé que seul ton mot de passe peut lire. Pas de compte à créer, pas de serveur, pas d’abonnement.
 
 **Tout ton coffre, au même endroit**
-• Identifiants, cartes bancaires, identités, Wi-Fi, comptes bancaires, notes, clés d'API et clés SSH
-• Générateur de mots de passe, de phrases de passe et de noms d'utilisateur
-• Codes de double authentification (2FA) intégrés
-• Export chiffré d'un coffre, pour le ranger où tu veux
+• Identifiants, cartes bancaires, identités, Wi-Fi, comptes bancaires, notes et clés d’accès à un service
+• Générateur de mots de passe, de phrases de passe et de noms d’utilisateur
+• Codes 2FA : un nombre qui change toutes les 30 secondes, rangé à côté de l’identifiant
+• Export chiffré d’un coffre, pour le ranger où tu veux
 
-**Connexion sans effort**
-• asukey devient le gestionnaire de passkeys de Windows 11 : tes passkeys fonctionnent dans tous les navigateurs et les applications, avec Windows Hello
-• Remplissage automatique dans Chrome, Edge, Brave et Firefox, y compris les connexions en plusieurs étapes et les codes 2FA
-• Accès rapide (Ctrl+Maj+Espace) pour retrouver un identifiant et le saisir dans n'importe quelle application
+**Connexion plus simple**
+• Clés d’accès (passkeys) : se connecter sans taper de mot de passe. Sur Windows 11 à jour, asukey peut devenir le gestionnaire de clés d’accès de Windows, avec Windows Hello
+• Remplissage dans Chrome, Edge, Brave et Firefox, y compris les connexions en plusieurs étapes et les codes 2FA
+• Accès rapide (Ctrl+Maj+Espace) pour retrouver un identifiant et le saisir dans une autre application
 
-**Sécurité sans compromis**
+**Protection au quotidien**
 • Déverrouillage par Windows Hello (visage, empreinte ou code PIN)
-• Clé secrète et kit d'urgence imprimable
-• Chiffrement AES-256 et Argon2id ; fenêtre invisible dans les captures d'écran
-• Aucune donnée personnelle collectée
+• Clé secrète facultative, et kit d’urgence à imprimer
+• Fichier chiffré ; fenêtre masquée dans les captures d’écran
+• Aucune donnée personnelle collectée par l’éditeur
 
 **La Sentinelle veille**
 • Mots de passe faibles, réutilisés ou apparus dans des fuites de données
-• Sites qui acceptent la 2FA ou les passkeys
+• Sites qui acceptent un code 2FA ou une clé d’accès
 
 **Partage et synchronisation**
 • Coffres partagés chiffrés pour ta famille ou ton équipe
-• Accès d'urgence pour tes proches
-• Synchronisation chiffrée entre tes PC par OneDrive, Dropbox, Google Drive ou WebDAV (Nextcloud, NAS…) : le service ne peut pas lire ton coffre. pCloud reste possible via son application de dossier.
+• Accès d’urgence pour tes proches
+• Synchronisation entre tes PC par OneDrive, Dropbox, Google Drive ou WebDAV : le service ne peut pas lire ton coffre. pCloud reste possible via son application de dossier.
 
-**Change de gestionnaire en quelques minutes**
-Import depuis 1Password, Bitwarden, KeePass, LastPass, Dashlane, NordPass, Chrome, Edge, Firefox et Safari.
+**Importer tes mots de passe**
+Tu peux importer un export de Chrome, Edge, Firefox ou Safari, ou un fichier exporté depuis un autre gestionnaire.
 
 **Fonctionnalités** (une par ligne, 20 au plus)
 Coffre local chiffré, sans compte ni abonnement
@@ -169,7 +171,7 @@ asukey is a password manager for Windows 11 that keeps everything on your comput
 • Encrypted sync between your PCs through OneDrive, Dropbox, Google Drive or WebDAV (Nextcloud, NAS…): the service can't read your vault. pCloud remains available via its folder app.
 
 **Switch in minutes**
-Import from 1Password, Bitwarden, KeePass, LastPass, Dashlane, NordPass, Chrome, Edge, Firefox and Safari.
+Import from Chrome, Edge, Firefox, Safari, or a file exported from another password manager.
 
 **Product features**
 Local encrypted vault, no account or subscription

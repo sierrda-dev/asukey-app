@@ -1,5 +1,7 @@
 # Distribuer asukey
 
+**Tu cherches seulement à installer asukey pour toi ?** Cette page s’adresse à la personne qui fabrique et envoie les versions. Pour installer : [guide de démarrage](GUIDE.md), ou le [Microsoft Store](https://apps.microsoft.com/detail/9PNJ014KZP63), ou la [page de téléchargement](https://sierrda-dev.github.io/asukey).
+
 ## 0. Tout de suite : le kit d'installation (0.0.8)
 
 Sur ton PC, dans le dossier du projet (terminal de Visual Studio : Affichage › Terminal) :

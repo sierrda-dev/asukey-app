@@ -1,5 +1,25 @@
 # Sécurité d'asukey
 
+Cette page a deux lectures. D’abord, ce que tu peux retenir sans jargon. Ensuite, le détail technique pour qui veut vérifier.
+
+## En clair
+
+Ton coffre est un fichier chiffré. **Chiffré** veut dire brouillé : sans ton mot de passe maître, le fichier ne révèle pas tes mots de passe.
+
+Le **mot de passe maître** est le seul mot de passe que tu retiens. asukey le transforme en clé, avec un calcul volontairement lent (Argon2id), pour qu’il soit très coûteux d’essayer des millions de possibilités.
+
+Le contenu lui-même est protégé par AES-256-GCM, une méthode standard qui brouille les données et détecte si le fichier a été modifié.
+
+Tu peux ajouter une **clé secrète** : une deuxième clé, rangée sur tes appareils. Si quelqu’un vole seulement le fichier du coffre, il lui manque encore cette clé.
+
+Le **kit d’urgence** est un PDF à imprimer. Il contient une clé de récupération. Garde-le hors de l’ordinateur. Une personne qui a le fichier **et** le kit peut ouvrir le coffre.
+
+Windows Hello (visage, empreinte, PIN) ou une clé de sécurité USB peuvent déverrouiller asukey au quotidien. Le mot de passe maître reste demandé de temps en temps.
+
+Si tu synchronises ou partages, le fichier part **déjà chiffré**. OneDrive, Google Drive, Dropbox ou un NAS voient un fichier illisible, sa taille et sa date. Ils ne voient pas tes mots de passe.
+
+asukey n’a pas encore fait l’objet d’un audit de sécurité indépendant : une relecture du code par des spécialistes extérieurs.
+
 ## Ce qu'asukey protège
 
 Le contenu du coffre (éléments, pièces jointes, profil, journal) contre : le vol du fichier ou de l'ordinateur éteint, les copies de sauvegarde, les hébergeurs de fichiers partagés (OneDrive, NAS…), les pages web malveillantes, les autres utilisateurs Windows du même PC.
@@ -62,7 +82,7 @@ AES-256-GCM, HKDF, PBKDF2, SHA-2, ECDSA P-256 et le générateur aléatoire sont
 
 ## Signaler une vulnérabilité
 
-Écris à l'adresse indiquée sur la page du projet, sans divulgation publique avant correctif. Merci d'inclure version, étapes de reproduction et impact.
+N’ouvre pas d’issue publique. Utilise le signalement privé décrit dans [SECURITY.md](../SECURITY.md) : onglet **Security** du dépôt › **Report a vulnerability**. Indique la version, les étapes pour reproduire, et ce qu’une personne malveillante pourrait obtenir.
 
 ## Limites connues (revue 0.4.2)
 

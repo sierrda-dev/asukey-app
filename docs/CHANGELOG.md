@@ -1,14 +1,16 @@
 ﻿# Journal des versions
 
+Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
+
 ## 0.4.2
 
-- **Sentinelle — Réparer ma sécurité** : « Réparer les alertes » ouvre un parcours guidé (compromis, puis réutilisés, puis faibles) avec générateur, copie, « Changer sur le site », enregistrement ou Passer / Ignorer — sans enchaîner l'éditeur.
-- **« Envoi sécurisé »** : le bouton « Partager » de la fiche s'appelle désormais « Envoi sécurisé », pour ne plus le confondre avec le partage de coffres (Partage, dans la barre latérale).
-- **Connecter le navigateur** : tant qu'aucun navigateur n'est associé, un bandeau en haut de la liste propose « Connecter… » (ou « Plus tard », jusqu'au prochain déverrouillage).
-- **Réglages regroupés** : Protection (Sécurité, Confidentialité, Accès d'urgence), Données (avec le Mode voyage), Application (avec les Passkeys), et un nouveau groupe Avancé pour les Clés SSH et le Journal d'activité.
-- **Exporter un coffre** : dans le menu d'un coffre, un seul sous-menu « Exporter… » réunit la copie chiffrée, KeePass, CXF et CSV.
-- **Alias e-mail** : le choix du service (SimpleLogin, addy.io, Fastmail) apparaît bien dans Réglages › Générateur, avec « Alias du service d'e-mail » comme mode du nom d'utilisateur ; Réglages › Confidentialité indique s'il est activé.
-- **Corrections** (audit de la 0.4.1) : éléments déplacés entre coffres, recherche rapide au verrouillage, codes 2FA à 10 chiffres, clés d'accès et WebDAV plus sûrs.
+- **Sentinelle — Réparer ma sécurité** : « Réparer les alertes » te guide : d’abord les mots de passe exposés, puis réutilisés, puis faibles. Tu génères, copies, ouvres le site, puis enregistres. Tu peux passer ou ignorer.
+- **« Envoi sécurisé »** : le bouton « Partager » de la fiche s’appelle désormais « Envoi sécurisé ». Il ne se confond plus avec le partage de coffres (page Partage, dans la barre latérale).
+- **Connecter le navigateur** : tant qu’aucun navigateur n’est relié, un bandeau en haut de la liste propose « Connecter… » (ou « Plus tard », jusqu’au prochain déverrouillage).
+- **Réglages regroupés** : Protection (Sécurité, Confidentialité, Accès d’urgence), Données (avec le Mode voyage), Application (avec les Passkeys), et un groupe Avancé pour les Clés SSH et le Journal d’activité.
+- **Exporter un coffre** : dans le menu d’un coffre, un seul sous-menu « Exporter… » réunit la copie chiffrée et les autres formats d’export.
+- **Alias e-mail** : le choix du service (SimpleLogin, addy.io, Fastmail) apparaît dans Réglages › Générateur. Un alias est une adresse différente pour chaque site, qui transfère vers ta boîte. Réglages › Confidentialité indique si c’est activé.
+- **Corrections** (relecture de la 0.4.1) : éléments déplacés entre coffres, recherche rapide au verrouillage, codes 2FA à 10 chiffres, clés d’accès et WebDAV plus sûrs.
   - Déplacer un élément vers un autre coffre emporte ses pièces jointes, et un élément déplacé ne réapparaît plus dans l'ancien coffre après une synchronisation.
   - La recherche rapide se ferme dès qu'asukey se verrouille.
   - Codes 2FA à 10 chiffres corrects.
