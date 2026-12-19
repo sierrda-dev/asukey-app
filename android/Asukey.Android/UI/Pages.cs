@@ -110,6 +110,14 @@ sealed class WatchtowerPage
         header.ContentDescription = $"{scoreDesc}. {T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)}";
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
 
+        // Objectif de la semaine (Google Health) : 3 réparations d'ici dimanche, et l'élément à reprendre ensuite.
+        if (App.Session is { } gs)
+        {
+            var next = Watchtower.RepairQueue(r, gs.Get, gs.CanEdit).Cast<RepairStep?>().FirstOrDefault();
+            if (WeeklyGoal.Card(c, r, gs.Get, next, arriving, StartRepair) is { } goalCard)
+                col.AddView(Ui.Margins(goalCard, c, 16, 12, 16, 0));
+        }
+
         // Les chiffres d'abord, les explications ensuite (« À regarder ») : quatre tuiles qui se lisent d'un coup d'œil.
         col.AddView(Ui.Margins(Tiles(r, arriving), c, 16, 12, 16, 0));
         if (Trend(arriving) is { } trend) col.AddView(Ui.Margins(trend, c, 16, 12, 16, 0));
