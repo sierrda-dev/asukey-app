@@ -112,18 +112,22 @@ enum Theme {
     }
 }
 
-/// Tuile d'un élément : initiale du titre sur la couleur de sa catégorie, ou icône de la catégorie.
+/// Tuile d'un élément. Identifiant dont le titre commence par une lettre : deux premières lettres foncées sur un
+/// fond pâle de la couleur de la catégorie (« Ma », « Ww »), comme les tuiles sans logo des gestionnaires Mac.
+/// Autres catégories : icône blanche sur la couleur pleine de la catégorie.
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 32
 
     var body: some View {
+        let tint = Theme.color(item.category)
+        let letters = Self.letters(item)
         RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(Theme.color(item.category).gradient)
+            .fill(letters == nil ? AnyShapeStyle(tint.gradient) : AnyShapeStyle(tint.opacity(0.16)))
             .frame(width: size, height: size)
             .overlay {
-                if item.category == .login, let first = item.title.first, first.isLetter {
-                    Text(String(first).uppercased()).font(.system(size: size * 0.45, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                if let letters {
+                    Text(letters).font(.system(size: size * 0.38, weight: .bold, design: .rounded)).foregroundStyle(tint)
                 } else {
                     Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
                 }
@@ -136,6 +140,13 @@ struct ItemIcon: View {
             }
             .accessibilityHidden(true)
     }
+
+    private static func letters(_ item: Item) -> String? {
+        guard item.category == .login else { return nil }
+        let t = item.title.replacingOccurrences(of: "www.", with: "").filter { $0.isLetter || $0.isNumber }
+        guard let first = t.first, first.isLetter else { return nil }
+        return String(first).uppercased() + (t.dropFirst().first.map { String($0).lowercased() } ?? "")
+    }
 }
 
 /// Photo du profil en carré arrondi (même forme que les tuiles), ou initiales.
@@ -143,6 +154,8 @@ struct Avatar: View {
     let name: String
     let photo: String?
     var size: CGFloat = 32
+    /// Rond (profil en bas de la barre latérale) plutôt que carré arrondi.
+    var round = false
 
     var body: some View {
         Group {
@@ -156,7 +169,7 @@ struct Avatar: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: round ? size / 2 : Theme.tileRadius(size), style: .continuous))
     }
 
     private var initials: String {
