@@ -2,6 +2,29 @@
 
 Ce journal décrit les changements de l’application Android présente dans le dépôt. Cette application n’est pas encore sur le Play Store. La version la plus récente est en haut.
 
+## 0.4.15
+
+Deuxième vague d'idées tirées de Google Health (5.0 et 5.14) :
+
+- **Sentinelle, score animé** : l'aiguille monte comme un ressort (léger dépassement puis retour), les graduations
+  extérieures s'allument à son passage, le chiffre compte avec elle. À l'arrivée : une onde part du bout de l'arc,
+  petite vibration, puis l'appréciation apparaît en fondu avec une pastille « +4 depuis hier ». Animations réduites :
+  tout s'affiche d'emblée.
+- **Sentinelle, courbe** : on la parcourt du doigt pour lire le score d'un jour et l'écart avec le point précédent
+  (petit clic haptique à chaque point) ; période au choix 7, 30 ou 90 jours, gardée d'une fois sur l'autre.
+- **Coffre, « En un coup d'œil »** : trois tuiles en tête de l'accueil du coffre (score et écart, éléments à réparer,
+  synchro et son heure). Les deux premières ouvrent la Sentinelle, la troisième synchronise.
+- **Recherche, raccourcis** : avant les éléments, la recherche propose les listes de la Sentinelle, les catégories et
+  les réglages qui correspondent (« 2fa » → sites où activer la 2FA, catégorie, réglage du code).
+- **Démarrage personnalisé** : après la synchro, « Qu'est-ce qui compte pour toi ? » (importer, remplissage auto,
+  codes 2FA, clés d'accès, synchro). Les trois premiers choix forment la carte « Pour bien commencer » en tête du
+  coffre ; chaque étape se coche toute seule une fois faite, la carte se masque.
+- **Objectif de la semaine** (Sentinelle) : réparer 3 alertes d'ici dimanche, anneau de progression et prochain
+  élément proposé avec « Réparer ». Compte aussi les réparations faites hors du parcours ; repart chaque lundi.
+- **Hors de l'app** : raccourcis de l'appui long sur l'icône (Rechercher, Nouvel élément, Générer un mot de passe,
+  Sentinelle), qui passent par le déverrouillage ; tuile des Réglages rapides « Générer » qui copie un mot de passe
+  neuf comme secret (effacé après le délai réglé), sans ouvrir le coffre.
+
 ## 0.4.14
 
 - **Sentinelle** : corrige le plantage à l'ouverture de l'onglet dès qu'au moins un mot de passe est analysé. La

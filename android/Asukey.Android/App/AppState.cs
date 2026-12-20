@@ -197,6 +197,16 @@ sealed class DroidPrefs
     public bool SwipeHintShown { get; set; }
     /// <summary>Astuce « Afficher » (choisir un coffre, épingler un tag) déjà montrée (0.4.2).</summary>
     public bool NavHintShown { get; set; }
+    /// <summary>Période de la courbe de la Sentinelle : 7, 30 ou 90 jours (0.4.15).</summary>
+    public int TrendDays { get; set; } = 30;
+    /// <summary>Réponses à « Qu'est-ce qui compte pour toi ? » (null = question jamais posée, coffre d'avant 0.4.15).</summary>
+    public List<string>? StartGoals { get; set; }
+    /// <summary>Carte « Pour bien commencer » masquée.</summary>
+    public bool StartDismissed { get; set; }
+    /// <summary>Objectif de la semaine de la Sentinelle : semaine ISO en cours, alertes vues et réparées depuis lundi.</summary>
+    public string? WeekKey { get; set; }
+    public List<string>? WeekSeen { get; set; }
+    public List<string>? WeekFixed { get; set; }
     /// <summary>Tri de la liste, comme le bouton « Trier » de Windows : updated (par défaut, comme Windows), title ou created (0.4.2).</summary>
     public string Sort { get; set; } = "updated";
     /// <summary>Suggestions du remplissage automatique dans la barre du clavier (Android 11+).</summary>

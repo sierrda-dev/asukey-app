@@ -287,6 +287,16 @@ sealed class SettingsPage
     }
 
     /// <summary>
+    /// Pour la recherche du coffre (0.4.15) : un index des réglages à interroger pendant que le panneau de recherche
+    /// est ouvert (construit une fois, pas à chaque lettre).
+    /// </summary>
+    public List<(string Key, string SectionTitle, string Title, string? Sub, int Icon, int Tint)> BuildIndex()
+        => App.Session is { } s ? Index(a, s) : [];
+
+    /// <summary>Ouvre un réglage trouvé depuis la recherche du coffre (la page Réglages est déjà affichée).</summary>
+    public void OpenFound(string key, string? title) => OpenFromSearch(key, title);
+
+    /// <summary>
     /// Tous les réglages : les familles du hub et, pour chacune, les lignes de sa page (construite à blanc, sans
     /// l'afficher). Rien à tenir à jour à la main quand on ajoute un réglage.
     /// </summary>

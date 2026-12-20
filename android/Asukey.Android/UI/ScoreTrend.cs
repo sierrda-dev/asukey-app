@@ -8,7 +8,8 @@ namespace Asukey.Droid.UI;
 /// <summary>
 /// Courbe du score de la Sentinelle sur les derniers jours (un point par jour où l'app a calculé le score), dans
 /// l'esprit des graphiques de Google Health : trait lissé, aire en dégradé, dernier point marqué. La courbe se
-/// dessine de gauche à droite à l'arrivée sur l'onglet.
+/// dessine de gauche à droite à l'arrivée sur l'onglet. On la parcourt du doigt (Google Health 5.14) : un repère
+/// suit le doigt, le point le plus proche est mis en avant et <see cref="Scrubbed"/> donne son rang (null au lâcher).
 /// </summary>
 sealed class ScoreTrend : Android.Views.View
 {
@@ -22,6 +23,12 @@ sealed class ScoreTrend : Android.Views.View
     readonly Android.Graphics.Path path = new(), area = new();
     readonly int lo, hi;
     int shaderFor = -1;
+    /// <summary>Point montré pendant le glissement du doigt ; null = aucun (dernier point marqué).</summary>
+    int? selected;
+    readonly Paint cursor = new(PaintFlags.AntiAlias);
+
+    /// <summary>Rang du point sous le doigt, ou null quand le doigt se lève.</summary>
+    public event Action<int?>? Scrubbed;
 
     /// <param name="animate">True à l'arrivée sur l'onglet : la courbe se trace ; sinon elle est déjà là.</param>
     public ScoreTrend(Context c, IReadOnlyList<(DateTime Day, int Score)> points, bool animate) : base(c)
@@ -46,11 +53,49 @@ sealed class ScoreTrend : Android.Views.View
         grid.StrokeWidth = Math.Max(1f, Ui.Dp(c, 1) / 2f);
         grid.Color = new Color(Ui.WithAlpha(Ui.Muted(c), 0x30));
         grid.SetPathEffect(new DashPathEffect([Ui.Dp(c, 4), Ui.Dp(c, 4)], 0));
+        cursor.SetStyle(Paint.Style.Stroke);
+        cursor.StrokeWidth = Math.Max(1f, Ui.Dp(c, 1));
+        cursor.Color = new Color(Ui.WithAlpha(Ui.OnSurface(c), 0x66));
+        cursor.SetPathEffect(new DashPathEffect([Ui.Dp(c, 3), Ui.Dp(c, 3)], 0));
         ImportantForAccessibility = Android.Views.ImportantForAccessibility.No; // la carte porte la description
     }
 
+    float Pad => Ui.Dp(Context!, 8);
+    float XOf(int i) => points.Count == 1 ? Width - Pad : Pad + (float)((points[i].Day - first).TotalDays / span) * (Width - 2 * Pad);
+
+    public override bool OnTouchEvent(Android.Views.MotionEvent? e)
+    {
+        if (e == null || points.Count == 0) return false;
+        switch (e.ActionMasked)
+        {
+            case Android.Views.MotionEventActions.Down:
+            case Android.Views.MotionEventActions.Move:
+                // Le glissement horizontal appartient à la courbe, pas au défilement de la page.
+                Parent?.RequestDisallowInterceptTouchEvent(true);
+                var best = 0;
+                for (var i = 1; i < points.Count; i++)
+                    if (Math.Abs(XOf(i) - e.GetX()) < Math.Abs(XOf(best) - e.GetX())) best = i;
+                if (selected != best)
+                {
+                    selected = best;
+                    PerformHapticFeedback(Android.Views.FeedbackConstants.ClockTick);
+                    Scrubbed?.Invoke(best);
+                    Invalidate();
+                }
+                return true;
+            case Android.Views.MotionEventActions.Up:
+            case Android.Views.MotionEventActions.Cancel:
+                Parent?.RequestDisallowInterceptTouchEvent(false);
+                selected = null;
+                Scrubbed?.Invoke(null);
+                Invalidate();
+                return true;
+        }
+        return base.OnTouchEvent(e);
+    }
+
     protected override void OnMeasure(int widthMeasureSpec, int heightMeasureSpec)
-        => SetMeasuredDimension(GetDefaultSize(SuggestedMinimumWidth, widthMeasureSpec), Ui.Dp(Context!, 96));
+        => SetMeasuredDimension(GetDefaultSize(SuggestedMinimumWidth, widthMeasureSpec), Ui.Dp(Context!, 120));
 
     protected override void OnAttachedToWindow()
     {
@@ -115,7 +160,15 @@ sealed class ScoreTrend : Android.Views.View
         canvas.DrawPath(path, line);
         canvas.Restore();
 
-        if (progress >= 0.98f)
+        if (selected is { } sel)
+        {
+            var sx = XOf(sel);
+            canvas.DrawLine(sx, 0, sx, Height, cursor);
+            float sy = Y(points[sel].Score);
+            canvas.DrawCircle(sx, sy, Ui.Dp(Context!, 8), ring);
+            canvas.DrawCircle(sx, sy, Ui.Dp(Context!, 5.5f), dot);
+        }
+        else if (progress >= 0.98f)
         {
             float lx = points.Count == 1 ? pad + w : X(points[^1].Day), ly = Y(points[^1].Score);
             canvas.DrawCircle(lx, ly, Ui.Dp(Context!, 7), ring);

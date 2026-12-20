@@ -90,11 +90,33 @@ sealed class WatchtowerPage
         });
         var scoreDesc = T("Score de sécurité : {0} sur 100, {1}", r.Score, T(r.Verdict));
         var analyzed = Ui.Small(c, T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total));
-        var headerInner = Ui.V(c, 8, dial, analyzed, share);
+        var headerInner = Ui.V(c, 8, dial);
+        if (DeltaChip(r.Score) is { } chip)
+        {
+            // L'écart depuis la veille apparaît quand l'aiguille s'est posée.
+            headerInner.AddView(chip);
+            if (!dial.HasLanded)
+            {
+                chip.Alpha = 0f;
+                chip.TranslationY = Ui.Dp(c, 6);
+                dial.Landed += () => chip.Animate()!.Alpha(1f).TranslationY(0f).SetDuration(300)
+                    .SetInterpolator(new Android.Views.Animations.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)).Start();
+            }
+        }
+        headerInner.AddView(analyzed);
+        headerInner.AddView(share);
         headerInner.SetGravity(GravityFlags.CenterHorizontal);
         var header = Ui.Card(c, Ui.Pad(headerInner, 20, 24, 20, 20), radiusDp: 28);
         header.ContentDescription = $"{scoreDesc}. {T("{0} mots de passe analysés sur ce téléphone. Rien ne quitte ton coffre.", r.Total)}";
         col.AddView(Ui.Margins(header, c, 16, 8, 16, 0));
+
+        // Objectif de la semaine (Google Health) : 3 réparations d'ici dimanche, et l'élément à reprendre ensuite.
+        if (App.Session is { } gs)
+        {
+            var next = Watchtower.RepairQueue(r, gs.Get, gs.CanEdit).Cast<RepairStep?>().FirstOrDefault();
+            if (WeeklyGoal.Card(c, r, gs.Get, next, arriving, StartRepair) is { } goalCard)
+                col.AddView(Ui.Margins(goalCard, c, 16, 12, 16, 0));
+        }
 
         // Les chiffres d'abord, les explications ensuite (« À regarder ») : quatre tuiles qui se lisent d'un coup d'œil.
         col.AddView(Ui.Margins(Tiles(r, arriving), c, 16, 12, 16, 0));
@@ -253,6 +275,38 @@ sealed class WatchtowerPage
         return grid;
     }
 
+    /// <summary>
+    /// Pastille « +4 depuis hier » (ou depuis le dernier jour connu) sous le cadran ; null sans historique ou sans écart.
+    /// </summary>
+    /// <summary>Écart du score avec le dernier jour enregistré avant aujourd'hui (« +4 depuis hier ») ; null sans écart.</summary>
+    public static (int Diff, string Text)? ScoreDelta(int score)
+    {
+        var today = DateTime.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var before = (App.Prefs.ScoreHistory ?? []).Where(kv => string.CompareOrdinal(kv.Key, today) < 0)
+            .OrderByDescending(kv => kv.Key, StringComparer.Ordinal).Select(kv => (kv.Key, kv.Value)).FirstOrDefault();
+        if (before.Key == null) return null;
+        var diff = score - before.Value;
+        if (diff == 0) return null;
+        var yesterday = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        var sign = diff > 0 ? "+" : "";
+        if (before.Key == yesterday) return (diff, T("{0}{1} depuis hier", sign, diff));
+        var d = DateTime.ParseExact(before.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        return (diff, T("{0}{1} depuis le {2}", sign, diff, d.ToString(L10n.Culture.TwoLetterISOLanguageName == "en" ? "MMM d" : "d MMM", L10n.Culture)));
+    }
+
+    View? DeltaChip(int score)
+    {
+        var c = a;
+        if (ScoreDelta(score) is not { } delta) return null;
+        var (diff, text) = delta;
+        var tint = diff > 0 ? Ui.Good(c) : Ui.Error(c);
+        var chip = Ui.Text(c, text, Resource.Attribute.textAppearanceLabelLarge, tint);
+        chip.Background = Ui.Round(c, Ui.Pastel(c, tint), 16);
+        Ui.Pad(chip, 14, 6, 14, 6);
+        chip.LayoutParameters = new LinearLayout.LayoutParams(Ui.Wrap, Ui.Wrap) { Gravity = GravityFlags.CenterHorizontal };
+        return chip;
+    }
+
     /// <summary>Garde le score du jour (90 jours au plus) pour la courbe. Enregistré seulement s'il change.</summary>
     static void RecordScore(int score)
     {
@@ -264,43 +318,106 @@ sealed class WatchtowerPage
         App.SavePrefs();
     }
 
-    /// <summary>Carte « Évolution » : courbe des 30 derniers jours, écart depuis le premier point.</summary>
+    /// <summary>
+    /// Carte « Évolution » : courbe du score sur 7, 30 ou 90 jours (choix gardé), à parcourir du doigt. Pendant le
+    /// glissement, la ligne du haut donne le jour, son score et l'écart avec le point précédent.
+    /// </summary>
     View? Trend(bool arriving)
     {
         var c = a;
-        var since = DateTime.Today.AddDays(-29);
-        var points = (App.Prefs.ScoreHistory ??= [])
+        var history = (App.Prefs.ScoreHistory ??= [])
             .Select(kv => (Ok: DateTime.TryParseExact(kv.Key, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
                 System.Globalization.DateTimeStyles.None, out var d), Day: d, Score: kv.Value))
-            .Where(p => p.Ok && p.Day >= since)
+            .Where(p => p.Ok)
             .OrderBy(p => p.Day)
             .Select(p => (p.Day, p.Score))
             .ToList();
-        if (points.Count == 0) return null;
-        var title = Ui.Title(c, T("Évolution sur 30 jours"));
+        if (history.Count == 0) return null;
+        var host = new FrameLayout(c);
+        void Fill(bool animate) { host.RemoveAllViews(); host.AddView(TrendCard(history, animate, () => Fill(true))); }
+        Fill(arriving);
+        return host;
+    }
+
+    View TrendCard(List<(DateTime Day, int Score)> history, bool animate, Action rebuild)
+    {
+        var c = a;
+        var days = App.Prefs.TrendDays is 7 or 90 ? App.Prefs.TrendDays : 30;
+        var since = DateTime.Today.AddDays(1 - days);
+        var points = history.Where(p => p.Day >= since).ToList();
+        string Day(DateTime d) => d.ToString(L10n.Culture.TwoLetterISOLanguageName == "en" ? "MMM d" : "d MMM", L10n.Culture);
+
+        var title = Ui.Title(c, T("Évolution"));
         title.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        var range = new MaterialButtonToggleGroup(c, null, Resource.Attribute.materialButtonToggleGroupStyle) { SingleSelection = true, SelectionRequired = true };
+        foreach (var n in new[] { 7, 30, 90 })
+        {
+            var b = new MaterialButton(c, null, Resource.Attribute.materialButtonOutlinedStyle) { Id = n, Text = T("{0} j", n) };
+            b.ContentDescription = T("{0} jours", n);
+            range.AddView(b, new LinearLayout.LayoutParams(Ui.Wrap, Ui.Dp(c, 40)));
+        }
+        range.Check(days);
+        range.ButtonChecked += (_, e) =>
+        {
+            if (!e.P2 || e.P1 == App.Prefs.TrendDays) return;
+            App.Prefs.TrendDays = e.P1;
+            App.SavePrefs();
+            range.Post(rebuild);
+        };
+        var head = Ui.H(c, 8, title, range);
+        head.SetGravity(GravityFlags.CenterVertical);
+
         string summary;
-        View? delta = null;
-        if (points.Count == 1)
-            summary = T("La courbe se dessine au fil des jours : reviens demain.");
+        int summaryTint = Ui.Muted(c);
+        if (points.Count == 0) summary = T("Pas de score enregistré sur cette période.");
+        else if (points.Count == 1) summary = T("La courbe se dessine au fil des jours : reviens demain.");
         else
         {
             var diff = points[^1].Score - points[0].Score;
-            var day = points[0].Day.ToString(L10n.Culture.TwoLetterISOLanguageName == "en" ? "MMM d" : "d MMM", L10n.Culture);
+            var day = Day(points[0].Day);
             summary = diff switch
             {
                 > 0 => T("+{0} points depuis le {1}", diff, day),
                 < 0 => T("{0} points depuis le {1}", diff, day),
                 _ => T("Stable depuis le {0}", day),
             };
-            var tint = diff > 0 ? Ui.Good(c) : diff < 0 ? Ui.Error(c) : Ui.Muted(c);
-            delta = Ui.Icon(c, diff > 0 ? Resource.Drawable.ms_trending_up : diff < 0 ? Resource.Drawable.ms_trending_down : Resource.Drawable.ms_trending_flat, 24, tint);
+            summaryTint = diff > 0 ? Ui.Good(c) : diff < 0 ? Ui.Error(c) : Ui.Muted(c);
         }
-        var head = Ui.H(c, 8, title, delta);
-        head.SetGravity(GravityFlags.CenterVertical);
-        var chart = new ScoreTrend(c, points, arriving) { LayoutParameters = Ui.Lp() };
-        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 4, head, Ui.Small(c, summary), chart), 18, 16, 18, 12), radiusDp: 24);
-        card.ContentDescription = $"{T("Évolution sur 30 jours")}. {summary}";
+        // Ligne de lecture : score du dernier jour et résumé de la période ; pendant le glissement, le jour touché.
+        var value = Ui.Text(c, points.Count > 0 ? points[^1].Score.ToString(Culture) : "–", Resource.Attribute.textAppearanceHeadlineMedium, Ui.OnSurface(c), bold: true);
+        var when = Ui.Small(c, points.Count > 0 && points[^1].Day == DateTime.Today ? T("Aujourd'hui") : points.Count > 0 ? Day(points[^1].Day) : "");
+        var note = Ui.Text(c, summary, Resource.Attribute.textAppearanceBodyMedium, summaryTint);
+        note.LayoutParameters = Ui.Lp(0, Ui.Wrap, 1);
+        var readout = Ui.H(c, 10, value, note);
+        readout.SetGravity(GravityFlags.Bottom);
+
+        var col = Ui.V(c, 6, head, when, readout);
+        if (points.Count > 0)
+        {
+            var chart = new ScoreTrend(c, points, animate) { LayoutParameters = Ui.Lp() };
+            chart.Scrubbed += i =>
+            {
+                if (i is not { } k)
+                {
+                    value.Text = points[^1].Score.ToString(Culture);
+                    when.Text = points[^1].Day == DateTime.Today ? T("Aujourd'hui") : Day(points[^1].Day);
+                    note.Text = summary;
+                    note.SetTextColor(new Android.Graphics.Color(summaryTint));
+                    return;
+                }
+                var p = points[k];
+                value.Text = p.Score.ToString(Culture);
+                when.Text = p.Day == DateTime.Today ? T("Aujourd'hui") : Day(p.Day);
+                var d = k > 0 ? p.Score - points[k - 1].Score : 0;
+                note.Text = k == 0 ? T("Premier jour de la période") : d > 0 ? T("+{0} depuis le point précédent", d)
+                    : d < 0 ? T("{0} depuis le point précédent", d) : T("Pas de changement");
+                note.SetTextColor(new Android.Graphics.Color(d > 0 ? Ui.Good(c) : d < 0 ? Ui.Error(c) : Ui.Muted(c)));
+            };
+            col.AddView(chart);
+            if (points.Count > 1) col.AddView(Ui.Small(c, T("Fais glisser le doigt sur la courbe pour lire un jour.")));
+        }
+        var card = Ui.Card(c, Ui.Pad(col, 18, 16, 18, 14), radiusDp: 24);
+        card.ContentDescription = $"{T("Évolution sur {0} jours", days)}. {summary}";
         return card;
     }
 

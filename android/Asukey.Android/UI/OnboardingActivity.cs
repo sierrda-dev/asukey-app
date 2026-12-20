@@ -191,9 +191,9 @@ public sealed class OnboardingActivity : BaseActivity
         {
             var provider = p;
             group.Add(Ui.Row(this, CloudApps.Name(p), ProviderHint(p), ProviderIcon(p), Ui.Icon(this, Resource.Drawable.ms_chevron_right),
-                () => _ = Flows.ConnectCloudAsync(this, provider, linkCurrent: true, done: () => Show(StepDone))));
+                () => _ = Flows.ConnectCloudAsync(this, provider, linkCurrent: true, done: () => Show(StepGoals))));
         }
-        var later = Ui.Button(this, T("Plus tard, garder le coffre sur ce téléphone"), ButtonKind.Text, 0, () => Show(StepDone));
+        var later = Ui.Button(this, T("Plus tard, garder le coffre sur ce téléphone"), ButtonKind.Text, 0, () => Show(StepGoals));
         Set(4, Ui.Label(this, T("Étape 4 sur 4")), Ui.Headline(this, T("Synchroniser tes appareils")),
             Ui.Body(this, T("asukey envoie ton coffre chiffré dans ton propre espace cloud. Il ne reçoit jamais ton mot de passe."), muted: true),
             NoMargins(group), later);
@@ -209,6 +209,38 @@ public sealed class OnboardingActivity : BaseActivity
     };
 
     internal static int ProviderIcon(string p) => p == "webdav" ? Resource.Drawable.ms_dns : Resource.Drawable.ms_cloud;
+
+    /* ---------- 5. Ce qui compte (0.4.15) ---------- */
+    readonly HashSet<string> goals = ["import", "fill", "totp"];
+
+    /// <summary>
+    /// « Qu'est-ce qui compte pour toi ? » : les trois premiers choix deviennent la carte « Pour bien commencer »
+    /// en tête du coffre (StartGuide). « Passer » : pas de carte.
+    /// </summary>
+    void StepGoals()
+    {
+        var summary = Ui.Small(this, "");
+        void Update()
+        {
+            summary.Text = goals.Count == 0 ? T("Rien de choisi : pas de liste dans le coffre.")
+                : T("{0} choix · les 3 premiers formeront « Pour bien commencer »", goals.Count);
+        }
+        Update();
+        void Save(List<string> keys)
+        {
+            App.Prefs.StartGoals = keys;
+            App.Prefs.StartDismissed = false;
+            App.SavePrefs();
+            Show(StepDone);
+        }
+        var next = Ui.Large(Ui.Button(this, T("Continuer"), ButtonKind.Filled, 0,
+            () => Save(StartGuide.All.Select(g => g.Key).Where(goals.Contains).ToList())));
+        next.LayoutParameters = Ui.Lp(Ui.Match, Ui.Dp(this, 56));
+        var skip = Ui.Button(this, T("Passer"), ButtonKind.Text, 0, () => Save([]));
+        Set(4, Ui.Headline(this, T("Qu'est-ce qui compte pour toi ?")),
+            Ui.Body(this, T("Choisis ce que tu veux faire en premier. On en tire une petite liste en haut de ton coffre. Tu pourras la masquer."), muted: true),
+            StartGuide.Question(this, goals, Update), summary, next, skip);
+    }
 
     void StepDone()
     {

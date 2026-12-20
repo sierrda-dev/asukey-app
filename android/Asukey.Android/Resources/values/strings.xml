@@ -6,4 +6,5 @@
   <string name="autofill_label">asukey</string>
   <string name="provider_subtitle">Passwords and passkeys</string>
   <string name="tile_generator">Password</string>
+  <string name="tile_generate">Generate</string>
 </resources>

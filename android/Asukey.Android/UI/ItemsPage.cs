@@ -121,6 +121,12 @@ sealed class ItemsPage
                 RememberQuery(query);
                 searchBar.Text = query;
                 Refresh();
+                settingsIndex = null;
+                if (pendingAction is { } act)
+                {
+                    pendingAction = null;
+                    act();
+                }
                 if (pendingOpenId is { } openId)
                 {
                     pendingOpenId = null;
@@ -246,6 +252,10 @@ sealed class ItemsPage
 
     /// <summary>Id à ouvrir juste après la fermeture animée de la SearchView (évite le « saut »).</summary>
     string? pendingOpenId;
+    /// <summary>Raccourci choisi dans la recherche, lancé une fois la SearchView refermée.</summary>
+    Action? pendingAction;
+    /// <summary>Index des réglages, construit à la première recherche et oublié à la fermeture du panneau.</summary>
+    List<(string Key, string SectionTitle, string Title, string? Sub, int Icon, int Tint)>? settingsIndex;
 
     public void OnHostResume() => detail?.StartTicker();
     public void OnHostPause() => detail?.StopTicker();
@@ -348,6 +358,101 @@ sealed class ItemsPage
         App.SavePrefs();
     }
 
+    /// <summary>
+    /// Raccourcis (Google Health 5.14, bouton « Données ») : avant les éléments, la recherche propose les listes de la
+    /// Sentinelle, les catégories et les réglages dont le nom (ou un mot-clé) contient les mots tapés. « 2fa » donne
+    /// ainsi les sites où activer la 2FA, la catégorie des codes et le réglage de copie du code.
+    /// </summary>
+    void AddShortcuts(Asukey.Core.Vault.VaultSession s)
+    {
+        var terms = ItemSearch.Terms(query);
+        if (terms.Length == 0) return;
+        bool Hit(string text) => ItemSearch.Contains(ItemSearch.Fold(text), terms);
+        var g = new Ui.Group(a);
+        var count = 0;
+        void Add(string title, string sub, int icon, int tint, View? trailing, string description, Action act)
+        {
+            if (count >= 6) return;
+            count++;
+            var row = Ui.Row(a, title, sub, icon, trailing, () => RunShortcut(act), tint, tintedIcon: true);
+            row.ContentDescription = description;
+            g.Add(row);
+        }
+        View Badge(int n, int tint)
+        {
+            var t = Ui.Text(a, n.ToString(Culture), Resource.Attribute.textAppearanceLabelLarge, tint, bold: true);
+            t.Background = Ui.Round(a, Ui.Pastel(a, tint), 12);
+            Ui.Pad(t, 10, 4, 10, 4);
+            return t;
+        }
+
+        // Listes de la Sentinelle : nom affiché + mots-clés usuels (seulement celles qui ont des éléments).
+        if (App.Report() is { } r)
+        {
+            (string Kind, string Title, string Keys, int Icon, int Tint)[] watch =
+            [
+                ("breached", T("Mots de passe compromis"), "compromis fuite fuites pirate pwned breach breached leak", Resource.Drawable.ms_error_fill, Ui.Error(a)),
+                ("weak", T("Mots de passe faibles"), "faible faibles robustesse weak", Resource.Drawable.ms_warning_fill, Ui.Error(a)),
+                ("reused", T("Mots de passe réutilisés"), "reutilise reutilises identique doublon reused", Resource.Drawable.ms_file_copy_fill, Ui.Warn(a)),
+                ("twofa", T("2FA disponible"), "2fa a2f totp otp double authentification code two factor", Resource.Drawable.ms_schedule_fill, Ui.StepTwoFactor(a)),
+                ("passkey", T("Clés d'accès possibles"), "cle cles acces passkey passkeys", Resource.Drawable.ms_passkey_fill, Ui.Good(a)),
+                ("insecure", T("Sites non sécurisés"), "http non securise insecure", Resource.Drawable.ms_link_off_fill, Ui.Warn(a)),
+                ("old", T("Mots de passe anciens"), "ancien anciens vieux old", Resource.Drawable.ms_history_fill, Ui.Muted(a)),
+                ("expiring", T("Expirent bientôt"), "expire expiration expirent carte expiring", Resource.Drawable.ms_calendar_month_fill, Ui.Warn(a)),
+                ("duplicate", T("Doublons"), "doublon doublons duplicate", Resource.Drawable.ms_content_copy_fill, Ui.Muted(a)),
+            ];
+            foreach (var w in watch)
+            {
+                var n = WatchtowerPage.ListFor(r, w.Kind).Count;
+                if (n == 0 || !Hit($"{w.Title} {w.Keys} {T("Sentinelle")}")) continue;
+                var (kind, title) = (w.Kind, w.Title);
+                Add(title, T("Sentinelle · liste filtrée"), w.Icon, w.Tint, Badge(n, w.Tint), $"{title}, {n}. {T("Sentinelle · liste filtrée")}",
+                    () => a.ShowList("watch:" + kind, title));
+            }
+        }
+
+        // Catégories du coffre.
+        foreach (var cat in s.Items.Where(i => i.DeletedAt == null).Select(i => i.Category).Distinct())
+        {
+            var label = Ui.CategoryLabel(cat);
+            if (!Hit(label)) continue;
+            var n = Scoped(s.Items).Count(i => i.Category == cat);
+            if (n == 0) continue;
+            var c2 = cat;
+            Add(label, T("Coffre · filtre"), Ui.CategoryIcon(cat), Ui.CategoryColor(cat), Badge(n, Ui.CategoryColor(cat)), $"{label}, {n}. {T("Coffre · filtre")}",
+                () => Navigate(() => category = c2));
+        }
+
+        // Réglages (même index que la recherche des Réglages).
+        settingsIndex ??= a.SettingsIndex();
+        foreach (var h in settingsIndex.Where(e => Hit($"{e.Title} {e.Sub} {e.SectionTitle}")).Take(3))
+        {
+            var (key, title, section) = (h.Key, h.Title, h.SectionTitle);
+            var sub = title == section ? T("Réglages") : $"{T("Réglages")} › {section}";
+            Add(title, sub, h.Icon, h.Tint, Ui.Icon(a, Resource.Drawable.ms_chevron_right, 22), $"{title}. {sub}",
+                () => a.OpenSetting(key, title == section ? null : title));
+        }
+
+        if (count == 0) return;
+        searchContent.AddView(Ui.SectionHeader(a, T("Raccourcis"), Resource.Drawable.ms_tune, Ui.Primary(a)));
+        searchContent.AddView(g);
+    }
+
+    /// <summary>Un raccourci vide la recherche puis agit, une fois le panneau refermé (pas de saut).</summary>
+    void RunShortcut(Action act)
+    {
+        if (query.Length >= 2) RememberQuery(query);
+        query = "";
+        searchBar.Text = "";
+        if (!searchView.IsShowing) { Refresh(); act(); return; }
+        pendingAction = act;
+        searchView.Hide();
+        searchView.SetText("");
+    }
+
+    /// <summary>Ouvre la recherche (raccourci de l'icône), une fois l'écran posé.</summary>
+    public void OpenSearch() => View.Post(() => { if (View.IsAttachedToWindow && !searchView.IsShowing) searchView.Show(); });
+
     void ClearQuery()
     {
         query = "";
@@ -401,6 +506,7 @@ sealed class ItemsPage
 
         // Aperçu live des résultats dans le SearchView (le coffre filtre en parallèle).
         if (App.Session is not { } s) return;
+        AddShortcuts(s);
         var matches = Scoped(s.Items).Where(i => category == null || i.Category == category).Where(i => Search.Matches(i, query)).Take(12).ToList();
         searchContent.AddView(Ui.SectionHeader(a, matches.Count == 0 ? T("Aucun résultat") : T("{0} résultats", matches.Count), Resource.Drawable.ms_search_fill, Ui.Primary(a)));
         if (matches.Count == 0)
@@ -658,6 +764,14 @@ sealed class ItemsPage
                 entries.Add(new Entry(null, l[i], (i == 0 ? 1 : 0) | (i == l.Count - 1 ? 2 : 0)));
         }
 
+        // « En un coup d'œil » (Google Health) : score, éléments à réparer et synchro, en tête de l'accueil du coffre.
+        if (scope == "all" && category == null && query.Length == 0 && selection == null && App.Report() is { Total: > 0 } glance)
+            entries.Add(new Entry(null, null, 0, Glance: $"{glance.Score}|{glance.Alerts}|{App.Settings.Cloud?.LastSync:O}|{App.Settings.Cloud?.LastError}|{App.Cloud.Busy}"));
+
+        // « Pour bien commencer » : les choix du démarrage, jusqu'à ce que la carte soit masquée.
+        if (scope == "all" && category == null && query.Length == 0 && selection == null && StartGuide.Signature(a) is { } start)
+            entries.Add(new Entry(null, null, 0, Start: start));
+
         // Hub « Catégories » (coffre local) quand on parcourt tout sans filtre.
         if (scope == "all" && category == null && query.Length == 0 && cats.Count > 0)
         {
@@ -833,7 +947,8 @@ sealed class ItemsPage
     sealed record Entry(
         string? Header, VaultItem? Item, int Edges,
         int Icon = 0, int Tint = 0,
-        string? browseCat = null, string? browseLabel = null, int browseCount = 0);
+        string? browseCat = null, string? browseLabel = null, int browseCount = 0,
+        string? Glance = null, string? Start = null);
 
     sealed class Holder(FrameLayout v) : RecyclerView.ViewHolder(v)
     {
@@ -858,6 +973,8 @@ sealed class ItemsPage
             var e = entries[position];
             if (e.Header != null) return 0;
             if (e.browseCat != null) return 2;
+            if (e.Glance != null) return 3;
+            if (e.Start != null) return 4;
             return 1;
         }
 
@@ -880,6 +997,16 @@ sealed class ItemsPage
                     : Ui.SectionTitle(c, e.Header));
                 return;
             }
+            if (e.Glance != null)
+            {
+                box.AddView(page.GlanceRow());
+                return;
+            }
+            if (e.Start != null)
+            {
+                box.AddView(StartGuide.Card(page.a, page.Refresh));
+                return;
+            }
             if (e.browseCat != null)
             {
                 box.AddView(page.CategoryRow(e.browseCat, e.browseLabel!, e.browseCount, e.Icon, e.Tint, e.Edges));
@@ -894,12 +1021,14 @@ sealed class ItemsPage
         public override int OldListSize => before.Count;
         public override int NewListSize => after.Count;
         public override bool AreItemsTheSame(int o, int n) => before[o].Header != null ? before[o].Header == after[n].Header
+            : before[o].Glance != null ? after[n].Glance != null
+            : before[o].Start != null ? after[n].Start != null
             : before[o].browseCat != null ? before[o].browseCat == after[n].browseCat
             : after[n].Item != null && after[n].Item!.Id == before[o].Item?.Id;
         public override bool AreContentsTheSame(int o, int n)
         {
             var (a, b) = (before[o], after[n]);
-            return a.Header == b.Header && a.Edges == b.Edges && a.browseCat == b.browseCat && a.browseCount == b.browseCount && a.Item?.Updated == b.Item?.Updated && a.Item?.Fav == b.Item?.Fav
+            return a.Header == b.Header && a.Glance == b.Glance && a.Start == b.Start && a.Edges == b.Edges && a.browseCat == b.browseCat && a.browseCount == b.browseCount && a.Item?.Updated == b.Item?.Updated && a.Item?.Fav == b.Item?.Fav
                 && a.Item?.Title == b.Item?.Title
                 && (a.Item == null || Search.Subtitle(a.Item) == Search.Subtitle(b.Item!));
         }
@@ -970,6 +1099,69 @@ sealed class ItemsPage
             }
             base.OnChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive);
         }
+    }
+
+    /// <summary>Le score ne compte depuis 0 qu'une fois par lancement (pas à chaque rafraîchissement de la liste).</summary>
+    static bool glanceCounted;
+
+    /// <summary>
+    /// Bandeau « En un coup d'œil » : trois tuiles (score de la Sentinelle et son écart, éléments à réparer, synchro).
+    /// Les deux premières ouvrent la Sentinelle ; la troisième synchronise (ou ouvre les Réglages sans coffre en ligne).
+    /// </summary>
+    View GlanceRow()
+    {
+        var c = a;
+        var r = App.Report()!;
+        View Tile(string label, View value, string sub, int subTint, string description, Action click)
+        {
+            var subView = Ui.Text(c, sub, Resource.Attribute.textAppearanceBodySmall, subTint);
+            subView.SetMaxLines(1);
+            subView.Ellipsize = Android.Text.TextUtils.TruncateAt.End;
+            var inner = Ui.V(c, 2, Ui.Text(c, label, Resource.Attribute.textAppearanceLabelMedium, Ui.Muted(c)), value, subView);
+            var card = Ui.Card(c, Ui.Pad(inner, 12, 10, 12, 12), Ui.Raised(c), 20);
+            card.LayoutParameters = Ui.Lp(0, Ui.Match, 1);
+            card.Clickable = true;
+            card.Focusable = true;
+            card.Click += (_, _) => click();
+            Ui.AsButton(card, description);
+            Ui.PressScale(card, 0.96f);
+            return card;
+        }
+        var scoreTint = r.Score >= 75 ? Ui.Good(c) : r.Score >= 55 ? Ui.StepTwoFactor(c) : r.Score >= 35 ? Ui.Warn(c) : Ui.Error(c);
+        var scoreText = Ui.Text(c, r.Score.ToString(Culture), Resource.Attribute.textAppearanceHeadlineSmallEmphasized, scoreTint);
+        if (!glanceCounted) { glanceCounted = true; Motion.CountUp(scoreText, r.Score); }
+        var delta = WatchtowerPage.ScoreDelta(r.Score);
+        var score = Tile(T("Sentinelle"), scoreText, delta?.Text ?? T(r.Verdict), delta is { Diff: < 0 } ? Ui.Error(c) : delta != null ? Ui.Good(c) : Ui.Muted(c),
+            T("Score de sécurité : {0} sur 100, {1}", r.Score, T(r.Verdict)), () => a.ShowPage(1));
+
+        var fixTint = r.Alerts == 0 ? Ui.Good(c) : r.Breached.Count > 0 ? Ui.Error(c) : Ui.Warn(c);
+        var fixText = Ui.Text(c, r.Alerts.ToString(Culture), Resource.Attribute.textAppearanceHeadlineSmallEmphasized, r.Alerts == 0 ? Ui.OnSurface(c) : fixTint);
+        var fixSub = r.Breached.Count > 0 ? T("{0} compromis", r.Breached.Count)
+            : r.Reused.Count > 0 ? T("{0} réutilisé(s)", r.Reused.Count)
+            : r.Weak.Count > 0 ? T("{0} faible(s)", r.Weak.Count) : T("Rien à réparer");
+        var fix = Tile(T("À réparer"), fixText, fixSub, Ui.Muted(c), $"{T("À réparer")} : {r.Alerts}. {fixSub}", () => a.ShowPage(1));
+
+        View sync;
+        if (App.Settings.Cloud is { } link)
+        {
+            var failed = link.LastError is { Length: > 0 };
+            var icon = Ui.Icon(c, failed ? Resource.Drawable.ms_cloud_off : Resource.Drawable.ms_sync, 28, failed ? Ui.Error(c) : Ui.Primary(c));
+            var iconBox = new FrameLayout(c);
+            iconBox.AddView(icon, new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.CenterVertical));
+            iconBox.SetMinimumHeight(Ui.Dp(c, 32));
+            var when = App.Cloud.Busy ? T("Synchronisation…") : failed ? T("Échec, toucher pour réessayer") : L10n.Ago(link.LastSync);
+            sync = Tile(T("Synchro"), iconBox, when, failed ? Ui.Error(c) : Ui.Muted(c), $"{T("Synchroniser")}. {when}", () => _ = SyncAsync());
+        }
+        else
+        {
+            var iconBox = new FrameLayout(c);
+            iconBox.AddView(Ui.Icon(c, Resource.Drawable.ms_cloud_off, 28, Ui.Muted(c)), new FrameLayout.LayoutParams(Ui.Wrap, Ui.Wrap, GravityFlags.CenterVertical));
+            iconBox.SetMinimumHeight(Ui.Dp(c, 32));
+            sync = Tile(T("Synchro"), iconBox, T("Sur ce téléphone"), Ui.Muted(c), T("Synchro désactivée : coffre sur ce téléphone. Ouvrir les Réglages"), () => a.ShowPage(2));
+        }
+        var row = Ui.H(c, 8, score, fix, sync);
+        Ui.Pad(row, 16, 4, 16, 8);
+        return row;
     }
 
     /// <summary>Tuile de catégorie (grille de deux colonnes) : pastille teintée, nom et nombre d'éléments.</summary>
