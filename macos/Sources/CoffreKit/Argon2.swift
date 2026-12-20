@@ -64,7 +64,8 @@ public enum Argon2 {
         return tag
     }
 
-    private struct Ctx {
+    /// Les voies d'Argon2 écrivent des zones distinctes de `memory` : le partage entre files est voulu.
+    private struct Ctx: @unchecked Sendable {
         let memory: UnsafeMutablePointer<UInt64>
         let laneLength: Int
         let segmentLength: Int

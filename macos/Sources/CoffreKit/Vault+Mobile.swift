@@ -52,7 +52,7 @@ extension Item {
 
 // MARK: - Catalogue des services (Extras.cs)
 
-public struct CatalogEntry: Hashable, Identifiable {
+public struct CatalogEntry: Hashable, Identifiable, Sendable {
     public let name: String
     public let url: String
     public let twoFactor: Bool

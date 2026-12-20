@@ -41,7 +41,7 @@ public enum Category: String, CaseIterable, Identifiable {
 
 /// Élément du coffre : vue typée sur l'objet JSON d'origine. Les modifications ne touchent que les clés connues ;
 /// tout le reste (passkeys, pièces jointes, historique, champs futurs) est conservé tel quel.
-public struct Item: Identifiable, Equatable {
+public struct Item: Identifiable, Equatable, Sendable {
     public var json: JSON
 
     public init(json: JSON) { self.json = json }
@@ -114,7 +114,7 @@ public struct Item: Identifiable, Equatable {
     public var host: String { Sentinel.host(of: field("url")) }
 }
 
-public struct CustomField: Identifiable, Equatable {
+public struct CustomField: Identifiable, Equatable, Sendable {
     public var json: JSON
     public init(json: JSON) { self.json = json }
     public init(label: String, value: String, type: String) {

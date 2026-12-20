@@ -431,12 +431,12 @@ struct FieldRow: View {
         }
     }
 
-    /// Adresse avec le nom du site en bleu, le reste en gris, comme 1Password.
+    /// Adresse avec le nom du site en bleu, le reste en gris.
     private func urlText(_ s: String) -> Text {
         let full = s.contains("://") ? s : "https://" + s
         guard let comps = URLComponents(string: full), let host = comps.host, let r = full.range(of: host) else { return Text(s) }
         let before = String(full[..<r.lowerBound]), after = String(full[r.upperBound...])
-        return Text(before).foregroundStyle(.secondary) + Text(host).foregroundStyle(Theme.accent) + Text(after).foregroundStyle(.secondary)
+        return Text("\(Text(before).foregroundStyle(.secondary))\(Text(host).foregroundStyle(Theme.accent))\(Text(after).foregroundStyle(.secondary))")
     }
 
     private func copy() {

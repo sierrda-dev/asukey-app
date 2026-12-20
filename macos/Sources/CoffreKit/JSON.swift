@@ -2,7 +2,7 @@ import Foundation
 
 /// Valeur JSON. Le coffre est manipulé tel quel, sous cette forme : tout champ que la version Mac ne connaît pas
 /// (ajouté par une version Windows plus récente, partage, passkeys…) est conservé intact à l'enregistrement.
-public indirect enum JSON: Equatable {
+public indirect enum JSON: Equatable, Sendable {
     case null
     case bool(Bool)
     case number(Double)

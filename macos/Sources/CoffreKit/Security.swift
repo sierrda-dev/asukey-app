@@ -124,7 +124,7 @@ public enum Generator {
 }
 
 /// Robustesse estimée (même calcul que Strength.Compute dans Security.cs).
-public struct StrengthResult: Equatable {
+public struct StrengthResult: Equatable, Sendable {
     public let score: Int   // 0 (très faible) à 4 (excellent)
     public let bits: Int
     public var label: String { ["Très faible", "Faible", "Correct", "Fort", "Excellent"][score] }
@@ -134,7 +134,7 @@ public enum Strength {
     static let common = ["password", "motdepasse", "azerty", "qwerty", "123456", "admin", "soleil", "bonjour", "loulou", "chouchou", "doudou", "marseille",
                          "football", "iloveyou", "welcome", "dragon", "monkey", "letmein", "princesse", "nicolas", "jetaime", "coucou"]
     static let words = Set(WordList.words)
-    private static var cache: [String: StrengthResult] = [:]
+    nonisolated(unsafe) private static var cache: [String: StrengthResult] = [:]
     private static let lock = NSLock()
 
     public static func clearCache() { lock.lock(); cache.removeAll(); lock.unlock() }
@@ -288,7 +288,7 @@ public enum Sentinel {
 /// aléatoire) liste les suffixes connus, comparés ici. Désactivé par défaut. Résultats gardés en mémoire
 /// jusqu'au verrouillage.
 public enum Pwned {
-    private static var cache: [String: [String: Int]] = [:]   // préfixe → suffixe → nombre de fuites
+    nonisolated(unsafe) private static var cache: [String: [String: Int]] = [:]   // préfixe → suffixe → nombre de fuites
     private static let lock = NSLock()
 
     public static func clearCache() { lock.lock(); cache.removeAll(); lock.unlock() }

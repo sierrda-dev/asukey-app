@@ -416,10 +416,10 @@ struct StrengthBar: View {
 
 /// Mot de passe en couleurs, comme le générateur Windows : chiffres en bleu, symboles en rouge.
 func coloredPassword(_ s: String) -> Text {
-    s.reduce(Text("")) { acc, ch in
-        let t = Text(String(ch))
-        if ch.isASCII && ch.isNumber { return acc + t.foregroundColor(Theme.accent) }
-        if !ch.isLetter && !ch.isNumber { return acc + t.foregroundColor(.red) }
-        return acc + t
+    s.reduce(Text(verbatim: "")) { acc, ch in
+        let t = Text(verbatim: String(ch))
+        if ch.isASCII && ch.isNumber { return Text("\(acc)\(t.foregroundStyle(Theme.accent))") }
+        if !ch.isLetter && !ch.isNumber { return Text("\(acc)\(t.foregroundStyle(.red))") }
+        return Text("\(acc)\(t)")
     }
 }

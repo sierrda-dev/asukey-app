@@ -4,7 +4,8 @@ import Foundation
 /// (même fichier dans iCloud Drive, OneDrive ou Dropbox), selon les mêmes règles que VaultSession.cs et
 /// VaultSync.cs : fusion élément par élément, la modification la plus récente gagne, les suppressions laissent une
 /// « pierre tombale ». À utiliser depuis un seul fil (le fil principal de l'application).
-public final class Vault {
+/// `@unchecked Sendable` : l'ouverture se fait hors du fil principal, puis l'instance n'est utilisée que par l'appelant.
+public final class Vault: @unchecked Sendable {
     public let url: URL
     public private(set) var data: JSON
     private var dek: [UInt8]
@@ -20,15 +21,15 @@ public final class Vault {
 
     /// Emplacements des fichiers partagés choisis sur ce Mac : le chemin enregistré dans le coffre est celui de
     /// l'appareil qui a rejoint le partage (souvent un chemin Windows), il n'est donc jamais modifié ici.
-    public static var sharedLocations: SharedLocationStore?
+    nonisolated(unsafe) public static var sharedLocations: SharedLocationStore?
 
     /// Où ce Mac retient la dernière version vue de chaque coffre (0.1.5, voir VaultSync.cs).
-    public static var seenStore: VaultSeenStore?
+    nonisolated(unsafe) public static var seenStore: VaultSeenStore?
     /// Identité stable du coffre (date de création, chiffrée dans les données).
     public var seenKey: String? { (data["created"]?.int64 ?? 0) > 0 ? "c\(data["created"]!.int64!)" : nil }
 
     /// Nom de cet appareil dans le journal d'activité.
-    public static var deviceName: String = {
+    nonisolated(unsafe) public static var deviceName: String = {
         #if os(macOS)
         return Host.current().localizedName ?? "Mac"
         #else
@@ -818,10 +819,10 @@ public final class Vault {
 /// (NSFileCoordinator) : le fichier est téléchargé depuis OneDrive, Dropbox ou iCloud Drive avant d'être lu,
 /// et l'outil de synchronisation est prévenu quand il est réécrit.
 public enum FileIO {
-    public static var read: (URL) throws -> Data = { try Data(contentsOf: $0) }
-    public static var write: (Data, URL) throws -> Void = { data, url in try data.write(to: url, options: [.atomic]) }
+    nonisolated(unsafe) public static var read: (URL) throws -> Data = { try Data(contentsOf: $0) }
+    nonisolated(unsafe) public static var write: (Data, URL) throws -> Void = { data, url in try data.write(to: url, options: [.atomic]) }
     /// Copie « .bak » à côté du coffre avant chaque écriture (désactivée sur iPhone : dossier d'un autre fournisseur).
-    public static var backups = true
+    nonisolated(unsafe) public static var backups = true
 }
 
 /// Dernière version vue de chaque coffre sur cet appareil (date « updated » des données, en ms).
