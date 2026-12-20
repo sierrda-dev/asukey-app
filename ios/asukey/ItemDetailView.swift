@@ -6,10 +6,10 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Fiche d'un élément, comme 1Password : profil et coffre en haut (le coffre se change d'un toucher), logo et titre,
-/// champs dans une carte — libellé coloré au-dessus de la valeur, un toucher copie, ⋯ ouvre les actions du champ
-/// (copier, afficher, afficher en grand, épingler à l'accueil) —, sites web, notes, tags, dernière modification.
-/// « Modifier » et ⋯ en verre en haut à droite.
+/// Fiche d'un élément : profil et coffre en haut (le coffre se change d'un toucher), logo et titre,
+/// chaque champ dans sa propre carte — libellé coloré au-dessus de la valeur, un toucher copie, ⋯ ouvre les actions
+/// (copier, afficher, afficher en grand, épingler à l'accueil) —, sites web, remarques, tags, dernière modification.
+/// « Modifier », partager et ⋯ en haut à droite.
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
     let itemId: String
@@ -54,49 +54,45 @@ struct ItemDetailView: View {
                 .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 4, trailing: 6))
             }
 
-            // Sécurité de connexion (« Parcours », Windows 0.4.1) : mot de passe, 2FA, clé d'accès.
-            if let sec = SignInSecurity(item) {
-                Section {
-                    SignInPath(item: item, security: sec, canEdit: model.canEdit(item) && item.deletedAt == nil)
-                }
-            }
-
             if !main.isEmpty || !passkeys.isEmpty {
-                Section {
-                    ForEach(Array(main.enumerated()), id: \.offset) { _, f in
+                ForEach(Array(main.enumerated()), id: \.offset) { _, f in
+                    Section {
                         if f.key == "totp" {
                             TotpRow(item: item, field: "totp", label: "code 2FA", raw: item.field("totp"))
                         } else {
                             FieldRow(item: item, field: f.key, label: f.label, value: item.field(f.key), secret: f.secret,
                                      isURL: false, strength: f.key == "password")
                         }
-                        if f.key == "username" || (f.key == "email" && item.field("username").isEmpty) {
-                            ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in PasskeyRow(passkey: pk) }
+                    }
+                    if f.key == "username" || (f.key == "email" && item.field("username").isEmpty) {
+                        ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in
+                            Section { PasskeyRow(passkey: pk) }
                         }
                     }
-                    if item.field("username").isEmpty && item.field("email").isEmpty {
-                        ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in PasskeyRow(passkey: pk) }
+                }
+                if item.field("username").isEmpty && item.field("email").isEmpty {
+                    ForEach(Array(passkeys.enumerated()), id: \.offset) { _, pk in
+                        Section { PasskeyRow(passkey: pk) }
                     }
                 }
             }
 
-            // Sites web : hors de la carte, comme 1Password.
             if !item.field("url").isEmpty || !urls.isEmpty {
-                Section {
-                    if !item.field("url").isEmpty {
+                if !item.field("url").isEmpty {
+                    Section {
                         FieldRow(item: item, field: "url", label: "site web", value: item.field("url"), secret: false, isURL: true, strength: false)
                     }
-                    ForEach(urls) { c in
+                }
+                ForEach(urls) { c in
+                    Section {
                         FieldRow(item: item, field: c.id, label: c.label.isEmpty ? "site web" : c.label, value: c.value, secret: false, isURL: true, strength: false)
                     }
                 }
-                .listRowBackground(Color.clear)
-                .listRowSeparator(.hidden)
             }
 
             if !otherCustom.isEmpty {
-                Section {
-                    ForEach(otherCustom) { c in
+                ForEach(otherCustom) { c in
+                    Section {
                         if c.type == "totp" {
                             TotpRow(item: item, field: c.id, label: c.label.isEmpty ? "code 2FA" : c.label, raw: c.value)
                         } else {
@@ -104,6 +100,23 @@ struct ItemDetailView: View {
                                      secret: c.isSecret, isURL: false, strength: false)
                         }
                     }
+                }
+            }
+
+            if !item.notes.isEmpty {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("remarques").font(.subheadline).foregroundStyle(Theme.label)
+                        Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.vertical, 4)
+                }
+            }
+
+            // Sécurité de connexion (« Parcours », Windows 0.4.1) : mot de passe, 2FA, clé d'accès.
+            if let sec = SignInSecurity(item) {
+                Section {
+                    SignInPath(item: item, security: sec, canEdit: model.canEdit(item) && item.deletedAt == nil)
                 }
             }
 
@@ -130,16 +143,6 @@ struct ItemDetailView: View {
                 }
             }
 
-            if !item.notes.isEmpty {
-                Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("notes").font(.subheadline).foregroundStyle(Theme.label)
-                        Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
-
             if !item.tags.isEmpty {
                 Section {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -158,26 +161,39 @@ struct ItemDetailView: View {
             }
 
             Section {
-                DisclosureGroup(isExpanded: $showDates) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Créé le \(Theme.longDate(item.created))")
-                        if let by = item.json["by"]?.string, !by.isEmpty { Text("Modifié par \(by)") }
-                        if !(item.json["versions"]?.array ?? []).isEmpty {
-                            Button("Historique des versions…") { model.versionsFor = item }
-                                .foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 8) {
+                    Button { withAnimation(.snappy) { showDates.toggle() } } label: {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: showDates ? "chevron.down" : "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .padding(.top, 3)
+                            Text("Dernière modification \(Theme.longDate(item.updated))")
+                                .font(.subheadline)
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
                         }
                     }
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .padding(.top, 4)
-                } label: {
-                    Text("Dernière modification \(Theme.longDate(item.updated))")
-                        .font(.subheadline).foregroundStyle(.primary).lineLimit(1)
+                    .buttonStyle(.plain)
+                    if showDates {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Créé le \(Theme.longDate(item.created))")
+                            if let by = item.json["by"]?.string, !by.isEmpty { Text("Modifié par \(by)") }
+                            if !(item.json["versions"]?.array ?? []).isEmpty {
+                                Button("Historique des versions…") { model.versionsFor = item }
+                                    .foregroundStyle(Theme.accent)
+                            }
+                        }
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .padding(.leading, 22)
+                    }
                 }
-                .tint(.secondary)
                 .listRowBackground(Color.clear)
             }
         }
-        .listSectionSpacing(16)
+        .listSectionSpacing(10)
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
         .onChange(of: preview) { old, new in if new == nil { AppModel.eraseTemporary(old) } }
@@ -201,18 +217,35 @@ struct ItemDetailView: View {
         .toolbar {
             if item.deletedAt == nil && model.canEdit(item) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { model.edit(item) } label: { Label("Modifier", systemImage: "pencil").labelStyle(.titleAndIcon) }
-                        .tint(Theme.accent)
+                    Button { model.edit(item) } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "pencil")
+                            Text("Modifier").fontWeight(.semibold)
+                        }
+                    }
+                    .tint(Theme.accent)
+                    .accessibilityLabel("Modifier")
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                ShareLink(item: shareText(item)) { Image(systemName: "square.and.arrow.up") }
+                    .accessibilityLabel("Partager")
+            }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Plus d'actions", systemImage: "ellipsis") { ItemMenu(item: item) }
             }
         }
     }
 
-    /// « Profil | Coffre ⌄ » : le coffre se change d'un toucher (déplacement), comme 1Password.
+    /// Partage le titre et le site, jamais le mot de passe.
+    private func shareText(_ item: Item) -> String {
+        let url = item.field("url")
+        return url.isEmpty ? item.title : "\(item.title)\n\(url)"
+    }
+
+    /// « Profil | Coffre ⌄ » : le coffre se change d'un toucher.
     private func ownerRow(_ item: Item) -> some View {
         HStack(spacing: 10) {
             Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 24)
@@ -343,7 +376,7 @@ struct SignInPath: View {
     }
 }
 
-/// Bouton ⋯ d'un champ (cercle gris), comme 1Password.
+/// Bouton ⋯ d'un champ (cercle gris).
 struct FieldMenuLabel: View {
     var body: some View {
         Image(systemName: "ellipsis")
@@ -390,7 +423,14 @@ struct FieldRow: View {
             .onTapGesture { if isURL, let url { openURL(url) } else { copy() } }
 
             if strength && !value.isEmpty {
-                StrengthBadge(password: value)
+                let bits = Strength.evaluate(value).bits
+                let bucket = Theme.bucket(bits)
+                let tint = Theme.bucketTint(bucket)
+                Text(Theme.bucketLabels[bucket])
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(tint)
+                Circle().fill(tint).frame(width: 11, height: 11)
+                    .accessibilityLabel("Robustesse : \(Theme.bucketLabels[bucket]), \(bits) bits")
                 Divider().frame(height: 28)
             }
             Menu {
@@ -419,9 +459,10 @@ struct FieldRow: View {
     @ViewBuilder private var valueView: some View {
         if secret && (!revealed || model.hidesSecrets) {
             Text(String(repeating: "•", count: min(max(value.count, 8), 12)))
-                .font(.system(.title3, design: .monospaced).weight(.heavy))
-                .kerning(1)
+                .font(.system(.body, design: .monospaced).weight(.bold))
+                .kerning(1.2)
                 .lineLimit(1)
+                .minimumScaleFactor(0.6)
         } else if secret {
             coloredPassword(value).font(.system(.body, design: .monospaced)).textSelection(.enabled)
         } else if isURL {
@@ -576,8 +617,7 @@ struct LargeTypeView: View {
 // MARK: 0.3.0 : alertes, pièces jointes, anciens mots de passe, Wi-Fi
 
 extension ItemDetailView {
-    /// Alertes de la Sentinelle pour cet élément, avec « Changer le mot de passe » (page standard du site), comme
-    /// Mots de passe d'Apple et 1Password.
+    /// Alertes de la Sentinelle pour cet élément, avec « Changer le mot de passe » (page standard du site).
     @ViewBuilder
     func alertsSection(_ item: Item) -> some View {
         let r = model.sentinel
