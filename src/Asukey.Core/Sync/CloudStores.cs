@@ -300,6 +300,39 @@ public sealed class GoogleDriveStore(HttpClient http, CloudToken token) : CloudS
         return list;
     }
 
+    /// <summary>
+    /// Tous les fichiers que asukey peut voir sur ce compte, où qu'ils soient (0.4.15). Avec « drive.file », ce sont
+    /// les fichiers créés par asukey sur n'importe quel appareil ; leur dossier parent peut, lui, être invisible
+    /// (créé avec l'app Google Drive), et le parcours depuis la racine ne les trouverait pas.
+    /// </summary>
+    public async Task<IReadOnlyList<(CloudItem Item, string? ParentId)>> FilesAsync(string nameSuffix, CancellationToken ct = default)
+    {
+        var list = new List<(CloudItem, string?)>();
+        string? page = null;
+        var pages = 0;
+        do
+        {
+            var q = Esc($"trashed = false and mimeType != '{FolderMime}'");
+            var url = Api + $"files?q={q}&fields=nextPageToken,files({Fields},parents)&pageSize=200&spaces=drive" + (page != null ? "&pageToken=" + Esc(page) : "");
+            var o = await JsonAsync(() => new HttpRequestMessage(HttpMethod.Get, url), ct);
+            foreach (var n in o["files"]?.AsArray() ?? [])
+            {
+                var item = Item(n!);
+                if (item.Name.EndsWith(nameSuffix, StringComparison.OrdinalIgnoreCase))
+                    list.Add((item, n!["parents"]?.AsArray().FirstOrDefault()?.GetValue<string>()));
+            }
+            page = o["nextPageToken"]?.GetValue<string>();
+        } while (page != null && ++pages < 10);
+        return list;
+    }
+
+    /// <summary>Nom d'un dossier, ou null s'il n'est pas visible par asukey.</summary>
+    public async Task<string?> FolderNameAsync(string folderId, CancellationToken ct = default)
+    {
+        try { return (await StatAsync(folderId, ct))?.Name; }
+        catch (CloudException) { return null; }
+    }
+
     public override async Task<CloudItem> CreateFolderAsync(string? parentId, string name, CancellationToken ct = default)
     {
         var existing = (await ListAsync(parentId, ct)).FirstOrDefault(i => i.IsFolder && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase));

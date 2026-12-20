@@ -190,7 +190,9 @@ static class Flows
             using (Wait(a, T("Recherche de ton coffre…"))) found = await CloudService.FindVaultsAsync(store, CancellationToken.None);
             if (found.Count == 0)
             {
-                await Ui.InfoAsync(a, T("Aucun coffre trouvé"), T("Aucun fichier .vault sur ce compte. Active d'abord la synchronisation sur ton ordinateur (Réglages › Synchronisation)."));
+                await Ui.InfoAsync(a, T("Aucun coffre trouvé"), provider == "gdrive"
+                    ? T("Sur Google Drive, asukey ne voit que les fichiers qu'il y a envoyés lui-même, pas ceux copiés par l'app Google Drive de ton ordinateur. Sur ton ordinateur, ouvre asukey › Réglages › Synchronisation et connecte Google Drive : il y enverra ton coffre, et ce téléphone le retrouvera.")
+                    : T("Aucun fichier .vault sur ce compte. Active d'abord la synchronisation sur ton ordinateur (Réglages › Synchronisation)."));
                 return;
             }
             var pick = found.Count == 1 ? 0 : await Ui.ChoiceAsync(a, T("Quel coffre ?"), found.Select(f => $"{f.Item.Name} · {f.FolderPath} · {f.Item.Modified.ToLocalTime():d MMM yyyy}").ToList());
