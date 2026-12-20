@@ -18,7 +18,8 @@ actor SiteLogos {
     private static let localSuffixes = [".local", ".lan", ".home", ".internal", ".localhost", ".corp", ".example", ".test", ".invalid", ".home.arpa", ".intranet", ".private"]
 
     /// Images déjà décodées, lisibles sans attendre (première image d'une ligne de liste).
-    nonisolated static let memory: NSCache<NSString, UIImage> = {
+    /// `NSCache` est déjà protégé par le système ; Swift 6 ne le considère pas `Sendable`.
+    nonisolated(unsafe) static let memory: NSCache<NSString, UIImage> = {
         let c = NSCache<NSString, UIImage>()
         c.countLimit = 400
         return c

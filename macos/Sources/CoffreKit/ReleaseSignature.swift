@@ -30,7 +30,7 @@ public enum ReleaseSignature {
 }
 
 /// Annonce de version (version.json) dont la signature a été vérifiée.
-public struct ReleaseManifest {
+public struct ReleaseManifest: Sendable {
     public let version: String
     public let notes: [String]
     /// Lien https du dmg de la version Mac ; nil si cette version n'en a pas.

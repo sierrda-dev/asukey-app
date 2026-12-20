@@ -40,7 +40,7 @@ public struct ImportResult {
 }
 
 /// Sauvegarde zip du coffre.
-public struct BackupInfo: Identifiable, Hashable {
+public struct BackupInfo: Identifiable, Hashable, Sendable {
     public var id: String { url.path }
     public let url: URL
     public let date: Date

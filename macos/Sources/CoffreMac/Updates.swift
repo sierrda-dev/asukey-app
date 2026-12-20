@@ -5,7 +5,7 @@ import Foundation
 /// Dernière version publiée (version.json sur le site de Coffre, commun à Windows et macOS), signée par l'éditeur
 /// (0.1.5). La mise à jour télécharge le dmg, vérifie son empreinte SHA-256 (couverte par la signature) puis
 /// l'ouvre : il reste à glisser Coffre dans Applications.
-struct UpdateInfo: Identifiable {
+struct UpdateInfo: Identifiable, Sendable {
     static let manifestURL = "https://sierrda-dev.github.io/asukey/version.json"
     static let signatureURL = "https://sierrda-dev.github.io/asukey/version.sig"
     static let releasesURL = URL(string: "https://github.com/sierrda-dev/asukey/releases/latest")!

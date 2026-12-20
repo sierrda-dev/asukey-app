@@ -115,7 +115,7 @@ enum VaultLocation {
 /// dossier qui les contient, choisi une fois dans Fichiers (par exemple pCloud › asukey).
 enum FolderAccess {
     private static let bookmarkKey = "folderBookmark"
-    private static var current: URL?
+    nonisolated(unsafe) private static var current: URL?
 
     static var isSet: Bool { AppGroup.defaults.data(forKey: bookmarkKey) != nil }
     static var name: String? { isSet ? AppGroup.defaults.string(forKey: "folderName") : nil }

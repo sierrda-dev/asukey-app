@@ -295,6 +295,7 @@ struct ProfileSheet: View {
     @State private var photo: String?
     @State private var picked: PhotosPickerItem?
     @State private var loaded = false
+    private var photoTitle: String { photo == nil ? "Ajouter une photo" : "Changer la photo" }
 
     var body: some View {
         NavigationStack {
@@ -303,7 +304,8 @@ struct ProfileSheet: View {
                     VStack(spacing: 12) {
                         Avatar(name: "\(first) \(last)", photo: photo, size: 96)
                         HStack(spacing: 16) {
-                            PhotosPicker(selection: $picked, matching: .images) { Text(photo == nil ? "Ajouter une photo" : "Changer la photo") }
+                            let title = photoTitle
+                            PhotosPicker(selection: $picked, matching: .images) { Text(title) }
                             if photo != nil { Button("Retirer", role: .destructive) { photo = nil } }
                         }
                         .buttonStyle(.borderless)

@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// Paramètres de dérivation (en-tête « kdf » du fichier). La version Mac lit les coffres Argon2id (format v3).
-public struct Kdf: Equatable {
+public struct Kdf: Equatable, Sendable {
     public let name: String
     public let memory: Int
     public let passes: Int
@@ -20,8 +20,8 @@ public struct Kdf: Equatable {
     ]
     public static let budget: Double = 1.2
     /// Pour les tests : réglage imposé (sinon calibré sur ce Mac).
-    public static var targetOverride: Kdf?
-    private static var calibrated: Kdf?
+    nonisolated(unsafe) public static var targetOverride: Kdf?
+    nonisolated(unsafe) private static var calibrated: Kdf?
     private static let calibrationLock = NSLock()
 
     /// Réglage visé sur ce Mac : une dérivation de 16 Mio est mesurée une fois, puis extrapolée (le temps

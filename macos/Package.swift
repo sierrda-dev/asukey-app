@@ -1,4 +1,4 @@
-// swift-tools-version:5.9
+// swift-tools-version:6.0
 // asukey pour macOS (0.1.5.1) et iPhone (dossier ios) : cœur (CoffreKit) compatible octet pour octet avec le format de coffre de la version
 // Windows, et application SwiftUI (CoffreMac). Compilation : swift build -c release ; tests : swift test.
 import PackageDescription
