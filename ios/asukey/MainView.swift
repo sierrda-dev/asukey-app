@@ -2,9 +2,8 @@ import CoffreKit
 import SwiftUI
 import UIKit
 
-/// Coffre ouvert, organisé comme 1Password pour iPhone : Accueil (favoris, champs épinglés, récents, à personnaliser),
-/// Éléments (catégories, coffres, tags, archives, corbeille), Sentinelle, et Recherche séparée dans la barre d'onglets
-/// en verre d'iOS 26. Compte, réglages, générateur et verrouillage sont sous la photo du profil, en haut à gauche ;
+/// Coffre ouvert : Accueil, Éléments, Sentinelle, et Recherche dans un bouton à part de la barre d'onglets.
+/// Compte, réglages, générateur et verrouillage sont sous la photo du profil, en haut à gauche ;
 /// « + » crée un élément depuis n'importe quel onglet.
 struct MainView: View {
     @EnvironmentObject var model: AppModel
@@ -95,7 +94,7 @@ extension View {
         }
     }
 
-    /// Barre du haut commune aux onglets, comme 1Password : photo du profil et chevron à gauche (menu du compte),
+    /// Barre du haut commune aux onglets : photo du profil et chevron à gauche (menu du compte),
     /// boutons ronds en verre à droite (« + » toujours en dernier).
     func mainToolbar() -> some View {
         toolbar {
@@ -159,7 +158,7 @@ struct NewItemButton: View {
 
 // MARK: Onglet Éléments (barre latérale de Windows)
 
-/// Éléments façon 1Password : « Tous les éléments », puis des cartes repliables (Coffres, Catégories, Tags),
+/// Éléments : « Tous les éléments », puis des cartes repliables (Coffres, Catégories, Tags),
 /// puis Archives et Supprimés récemment.
 struct ItemsHomeView: View {
     @EnvironmentObject var model: AppModel
@@ -254,7 +253,7 @@ struct ItemsHomeView: View {
         .refreshable { await model.sync(quiet: false, fetch: true) }
     }
 
-    /// Carte repliable : titre en gras et chevron bleu au-dessus de la carte, comme 1Password.
+    /// Carte repliable : titre en gras et chevron au-dessus de la carte.
     @ViewBuilder
     private func card<Content: View>(_ key: String, _ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         let open = Binding(
@@ -309,66 +308,89 @@ struct ItemListView: View {
     @State private var askTag = false
     @State private var newTag = ""
     @State private var confirmPurge = false
+    @State private var category: Category?
+    @State private var sort: ItemSort = .updated
 
     var body: some View {
-        let list = model.list(for: filter, query: query)
+        let list = visibleItems
         List(selection: $selection) {
-            ForEach(list) { item in
-                NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
-                    .swipeActions(edge: .leading) {
-                        if !item.field("password").isEmpty {
-                            Button { model.copy(item.field("password"), secret: true, what: "Mot de passe copié") } label: {
-                                Label("Copier le mot de passe", systemImage: "key.fill")
+            ForEach(monthGroups(list)) { group in
+                Section(group.title) {
+                    ForEach(group.items) { item in
+                        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
+                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                            .listRowSeparatorTint(Color(.separator))
+                            .swipeActions(edge: .leading) {
+                                if !item.field("password").isEmpty {
+                                    Button { model.copy(item.field("password"), secret: true, what: "Mot de passe copié") } label: {
+                                        Label("Copier le mot de passe", systemImage: "key.fill")
+                                    }
+                                    .tint(Theme.accent)
+                                }
+                                if item.deletedAt == nil && !model.offline {
+                                    Button { model.toggleFavorite(item) } label: {
+                                        Label(item.fav ? "Retirer des favoris" : "Favori", systemImage: item.fav ? "star.slash" : "star.fill")
+                                    }
+                                    .tint(.yellow)
+                                }
                             }
-                            .tint(Theme.accent)
-                        }
-                        if item.deletedAt == nil && !model.offline {
-                            Button { model.toggleFavorite(item) } label: {
-                                Label(item.fav ? "Retirer des favoris" : "Favori", systemImage: item.fav ? "star.slash" : "star.fill")
+                            .swipeActions(edge: .trailing) {
+                                if item.deletedAt == nil {
+                                    if model.canEdit(item) {
+                                        Button(role: .destructive) { model.trash(item) } label: { Label("Corbeille", systemImage: "trash") }
+                                    }
+                                } else if model.canEdit(item) {
+                                    Button { model.restore(item) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }.tint(.green)
+                                }
                             }
-                            .tint(.yellow)
-                        }
+                            .contextMenu { ItemMenu(item: item) }
                     }
-                    .swipeActions(edge: .trailing) {
-                        if item.deletedAt == nil {
-                            if model.canEdit(item) {
-                                Button(role: .destructive) { model.trash(item) } label: { Label("Corbeille", systemImage: "trash") }
-                            }
-                        } else if model.canEdit(item) {
-                            Button { model.restore(item) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }.tint(.green)
-                        }
-                    }
-                    .contextMenu { ItemMenu(item: item) }
-            }
-        }
-        .environment(\.editMode, $editMode)
-        .overlay {
-            if list.isEmpty {
-                if query.isEmpty { emptyState } else { ContentUnavailableView.search(text: query) }
-            }
-        }
-        .navigationTitle(editMode.isEditing ? selectionTitle : title)
-        .searchable(text: $query, prompt: "Rechercher dans \(title.lowercased())")
-        .refreshable { await model.sync(quiet: false, fetch: true) }
-        .toolbar {
-            if !list.isEmpty && !model.offline {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button(editMode.isEditing ? "OK" : "Sélectionner") {
-                        withAnimation { editMode = editMode.isEditing ? .inactive : .active; selection.removeAll() }
-                    }
-                    .fontWeight(editMode.isEditing ? .semibold : .regular)
                 }
             }
+        }
+        .listStyle(.plain)
+        .listSectionSpacing(6)
+        .environment(\.editMode, $editMode)
+        .navigationBarTitleDisplayMode(.inline)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !editMode.isEditing { listFilters }
+        }
+        .overlay {
+            if list.isEmpty { emptyState }
+        }
+        .navigationTitle(editMode.isEditing ? selectionTitle : title)
+        .refreshable { await model.sync(quiet: false, fetch: true) }
+        .toolbar {
             if editMode.isEditing {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("OK") {
+                        withAnimation { editMode = .inactive; selection.removeAll() }
+                    }
+                    .fontWeight(.semibold)
+                }
                 ToolbarItem(placement: .topBarLeading) {
                     Button(selection.count == list.count ? "Tout désélectionner" : "Tout sélectionner") {
                         selection = selection.count == list.count ? [] : Set(list.map(\.id))
                     }
                 }
                 bulkBar
-            } else if filter != .trash && filter != .archive {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
+            } else {
+                if !list.isEmpty && !model.offline {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("Sélectionner", systemImage: "checkmark.circle") {
+                                withAnimation { editMode = .active; selection.removeAll() }
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                        }
+                        .accessibilityLabel("Plus d'actions")
+                    }
+                }
+                if filter != .trash && filter != .archive {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
+                }
             }
         }
         .toolbar(editMode.isEditing ? .hidden : .visible, for: .tabBar)
@@ -439,7 +461,66 @@ struct ItemListView: View {
 
     private var title: String {
         if case .vault(let id) = filter { return model.vaultRef(id)?.name ?? "Coffre" }
+        if filter == .all, let vaults = model.vault?.vaults, vaults.count == 1 { return vaults[0].name }
         return filter.title
+    }
+
+    private var visibleItems: [Item] {
+        var list = model.list(for: filter, query: query)
+        if let category { list = list.filter { $0.category == category } }
+        switch sort {
+        case .title: list.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .updated: list.sort { $0.updated > $1.updated }
+        case .created: list.sort { $0.created > $1.created }
+        }
+        return list
+    }
+
+    private var listFilters: some View {
+        HStack {
+            Menu {
+                Button("Toutes les catégories") { category = nil }
+                ForEach(Category.allCases.filter { model.count(.category($0)) > 0 }) { c in
+                    Button(Theme.plural(c)) { category = c }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.grid.2x2")
+                    Text(category.map { Theme.plural($0) } ?? "Toutes les catégories")
+                    Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+            Spacer()
+            Menu {
+                Button("Date de modification") { sort = .updated }
+                Button("Date de création") { sort = .created }
+                Button("Titre") { sort = .title }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .accessibilityLabel("Trier")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    private func monthGroups(_ items: [Item]) -> [MonthGroup] {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "fr_FR")
+        formatter.dateFormat = "LLLL yyyy"
+        var order: [String] = []
+        var groups: [String: [Item]] = [:]
+        for item in items {
+            let ms = sort == .created ? item.created : item.updated
+            let title = formatter.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)).uppercased()
+            if groups[title] == nil { order.append(title) }
+            groups[title, default: []].append(item)
+        }
+        return order.map { MonthGroup(title: $0, items: groups[$0] ?? []) }
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -456,18 +537,28 @@ struct ItemListView: View {
     }
 }
 
+/// Ordre de la liste d'éléments.
+enum ItemSort { case title, updated, created }
+
+/// Mois d'une liste, par exemple « DÉCEMBRE 2026 ».
+struct MonthGroup: Identifiable {
+    var id: String { title }
+    let title: String
+    let items: [Item]
+}
+
 /// Ligne de liste : tuile, titre, sous-titre (nom d'utilisateur, carte masquée…).
 struct ItemRow: View {
     let item: Item
     var body: some View {
-        HStack(spacing: 14) {
-            ItemIcon(item: item, size: 44)
-            VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 12) {
+            ItemIcon(item: item, size: 32)
+            VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).font(.body).lineLimit(1)
                 Text(item.subtitle.isEmpty ? "—" : item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 2)
     }
 }
 
@@ -521,8 +612,10 @@ struct ItemMenu: View {
 struct SearchView: View {
     @EnvironmentObject var model: AppModel
     @State private var query = ""
+    @FocusState private var searchFocused: Bool
+    @State private var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
 
-    /// Recherche façon 1Password : éléments, catégories, coffres et tags.
+    /// Recherche : éléments, catégories, coffres et tags. Sans texte, les recherches récentes.
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let list = q.isEmpty ? [] : model.list(for: .all, query: q)
@@ -532,6 +625,25 @@ struct SearchView: View {
         let vaults = q.isEmpty ? [] : (model.vault?.vaults ?? []).filter { SearchText.fold($0.name).contains(fq) }
         let tags = q.isEmpty ? [] : model.tags.filter { SearchText.fold($0).contains(fq) }
         List {
+            if q.isEmpty, !recentSearches.isEmpty {
+                Section("Recherches récentes") {
+                    ForEach(recentSearches, id: \.self) { term in
+                        Button {
+                            query = term
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary)
+                                Text(term).foregroundStyle(.primary)
+                                Spacer()
+                            }
+                        }
+                    }
+                    .onDelete { idx in
+                        recentSearches.remove(atOffsets: idx)
+                        UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
+                    }
+                }
+            }
             if !cats.isEmpty || !vaults.isEmpty || !tags.isEmpty {
                 Section {
                     ForEach(vaults) { ref in
@@ -559,18 +671,32 @@ struct SearchView: View {
                 }
             }
         }
+        .listStyle(.plain)
         .overlay {
-            if q.isEmpty {
-                ContentUnavailableView("Rechercher", systemImage: "magnifyingglass",
-                                       description: Text("Recherche un élément, une catégorie, un coffre ou un tag."))
-            } else if list.isEmpty && cats.isEmpty && vaults.isEmpty && tags.isEmpty {
+            if q.isEmpty && recentSearches.isEmpty {
+                ContentUnavailableView("Recherches récentes", systemImage: "magnifyingglass",
+                                       description: Text("Les recherches que tu lances apparaîtront ici."))
+            } else if !q.isEmpty && list.isEmpty && cats.isEmpty && vaults.isEmpty && tags.isEmpty {
                 ContentUnavailableView.search(text: q)
             }
         }
         .navigationTitle("Rechercher")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarLeading) { AccountMenu() }.sharedBackgroundVisibility(.hidden) }
-        .searchable(text: $query, prompt: prompt)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        .searchFocused($searchFocused)
+        .onAppear { searchFocused = true }
+        .onSubmit(of: .search) { remember(query) }
+        .onDisappear { remember(query) }
+    }
+
+    private func remember(_ raw: String) {
+        let term = raw.trimmingCharacters(in: .whitespaces)
+        guard term.count >= 2 else { return }
+        recentSearches.removeAll { $0.caseInsensitiveCompare(term) == .orderedSame }
+        recentSearches.insert(term, at: 0)
+        recentSearches = Array(recentSearches.prefix(8))
+        UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
     }
 
     private var prompt: String {

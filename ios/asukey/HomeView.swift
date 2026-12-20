@@ -1,7 +1,7 @@
 import CoffreKit
 import SwiftUI
 
-/// Rubriques de l'accueil, à afficher, masquer et réordonner (bouton « réglages » en haut, comme 1Password).
+/// Rubriques de l'accueil, à afficher, masquer et réordonner.
 enum HomeSection: String, CaseIterable, Identifiable {
     case sentinel, pinned, favorites, created, frequent, recent
     var id: String { rawValue }
@@ -75,12 +75,9 @@ struct HomeLayout: DynamicProperty {
 
 // MARK: Accueil
 
-/// Accueil façon 1Password : carte du profil, puis des cartes repliables (alertes, champs épinglés, favoris,
-/// récemment créé, fréquemment utilisé…) à personnaliser avec le bouton en haut à droite.
+/// Accueil : récemment créé en haut, puis favoris s'il y en a, puis fréquemment utilisé. Six éléments par rubrique.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
-    @State private var customizing = false
-    private var layout = HomeLayout()
 
     var body: some View {
         List {
@@ -117,95 +114,29 @@ struct HomeView: View {
                     .listRowBackground(Color.clear)
                 }
             } else {
-                ForEach(layout.visible) { section($0) }
+                homeSection("Récemment créé", items: Array(model.list(for: .all).sorted { $0.created > $1.created }.prefix(6)))
+                let favs = Array(model.list(for: .favorites).prefix(6))
+                if !favs.isEmpty { homeSection("Favoris", items: favs) }
+                homeSection("Fréquemment utilisé", items: Array(model.frequentItems.prefix(6)))
             }
         }
-        .listSectionSpacing(18)
+        .listSectionSpacing(14)
         .navigationTitle("Accueil")
         .refreshable { await model.sync(quiet: false, fetch: true) }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Personnaliser l'accueil", systemImage: "slider.horizontal.3") { customizing = true }
+    }
+
+    @ViewBuilder
+    private func homeSection(_ title: String, items: [Item]) -> some View {
+        if !items.isEmpty {
+            Section(title) {
+                ForEach(items) { itemLink($0) }
             }
         }
-        .sheet(isPresented: $customizing) { CustomizeHomeView().environmentObject(model) }
     }
 
     private var profileLine: String {
         let name = model.vault?.profileName ?? ""
         return [name.isEmpty ? nil : name, model.vaultName].compactMap { $0 }.joined(separator: ", ")
-    }
-
-    /// Carte d'une rubrique : en-tête repliable, puis ses lignes.
-    @ViewBuilder
-    private func card<Content: View>(_ s: HomeSection, @ViewBuilder _ content: () -> Content) -> some View {
-        let open = layout.expanded(s)
-        Section {
-            CollapsibleHeader(title: s.title, symbol: s.symbol, color: s.color, expanded: open)
-                .padding(.vertical, 4)
-            if open.wrappedValue { content() }
-        }
-    }
-
-    @ViewBuilder
-    private func section(_ s: HomeSection) -> some View {
-        switch s {
-        case .pinned:
-            let fields = model.pinnedFields
-            card(s) {
-                if fields.isEmpty {
-                    Text("Sur une fiche, touche ⋯ à côté d'un champ, puis « Épingler à l'accueil » pour le copier d'ici en un geste.")
-                        .font(.callout).foregroundStyle(.secondary)
-                } else {
-                    ForEach(fields) { f in PinnedFieldRow(item: f.item, field: f.field, label: f.label, secret: f.secret) }
-                }
-            }
-        case .favorites:
-            let favs = model.list(for: .favorites)
-            if !favs.isEmpty {
-                card(s) {
-                    ForEach(favs.prefix(8)) { itemLink($0) }
-                    if favs.count > 8 {
-                        NavigationLink(value: Route.filter(.favorites)) { Text("Tous les favoris (\(favs.count))").foregroundStyle(Theme.accent) }
-                    }
-                }
-            }
-        case .recent:
-            let recent = Array(model.recentItems.prefix(6))
-            if !recent.isEmpty { card(s) { ForEach(recent) { itemLink($0) } } }
-        case .created:
-            let created = Array(model.list(for: .all).sorted { $0.created > $1.created }.prefix(6))
-            if !created.isEmpty { card(s) { ForEach(created) { itemLink($0) } } }
-        case .frequent:
-            let frequent = Array(model.frequentItems.prefix(6))
-            if !frequent.isEmpty { card(s) { ForEach(frequent) { itemLink($0) } } }
-        case .sentinel:
-            let r = model.sentinel
-            let problems = r.breached.count + r.weak.count + r.reused.count
-            let soon = r.expiring.count
-            if problems + soon > 0 {
-                card(s) {
-                    NavigationLink(value: Route.sentinel) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(problems > 0 ? "\(problems) mot\(problems > 1 ? "s" : "") de passe à revoir" : "\(soon) échéance\(soon > 1 ? "s" : "") proche\(soon > 1 ? "s" : "")")
-                                .font(.body.weight(.semibold))
-                            Text(summary(r)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                        .padding(.vertical, 2)
-                    }
-                }
-            }
-        }
-    }
-
-    private func summary(_ r: SentinelReport) -> String {
-        var parts: [String] = []
-        if !r.breached.isEmpty { parts.append("\(r.breached.count) compromis") }
-        if !r.weak.isEmpty { parts.append("\(r.weak.count) faible\(r.weak.count > 1 ? "s" : "")") }
-        if !r.reused.isEmpty { parts.append("\(r.reused.count) réutilisé\(r.reused.count > 1 ? "s" : "")") }
-        if !r.expiring.isEmpty { parts.append("\(r.expiring.count) échéance\(r.expiring.count > 1 ? "s" : "")") }
-        if !r.twoFactor.isEmpty { parts.append("\(r.twoFactor.count) 2FA à activer") }
-        return parts.joined(separator: " · ")
     }
 
     private func itemLink(_ item: Item) -> some View {
