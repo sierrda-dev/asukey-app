@@ -94,13 +94,8 @@ internal static class ItemMenus
                 f.PrimaryCommands.Add(Quick(T("Copier le code 2FA"), "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.Notify(T("Clé 2FA non reconnue.")); } }));
             if (canEdit)
             {
-                f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => s.SetFavorite(cur.Id, !cur.Fav)));
-                f.PrimaryCommands.Add(Quick(T("Mettre à la corbeille"), "\uE74D", () =>
-                {
-                    var id = cur.Id;
-                    s.Trash(id); shell.AfterRemoval();
-                    host.NotifyUndo(T("« {0} » est dans la corbeille.", cur.Title), () => { host.Session?.Restore(id); shell.OpenItem(id); });
-                }));
+                f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => _ = host.VaultAsync(() => s.SetFavorite(cur.Id, !cur.Fav))));
+                f.PrimaryCommands.Add(Quick(T("Mettre à la corbeille"), "\uE74D", () => _ = TrashFromMenuAsync(host, shell, cur)));
             }
 
             // Liste
@@ -117,5 +112,21 @@ internal static class ItemMenus
         };
         f.PrimaryCommands.Add(new AppBarButton { Label = T("Ouvrir") }); // contenu réel construit à l'ouverture
         return f;
+    }
+
+    private static async Task TrashFromMenuAsync(AppHost host, ShellView shell, VaultItem cur)
+    {
+        if (host.Session is not { } s) return;
+        var id = cur.Id;
+        await host.VaultAsync(() => s.Trash(id));
+        shell.AfterRemoval();
+        host.NotifyUndo(T("« {0} » est dans la corbeille.", cur.Title), () => _ = RestoreFromMenuAsync(host, shell, id));
+    }
+
+    private static async Task RestoreFromMenuAsync(AppHost host, ShellView shell, string id)
+    {
+        if (host.Session is not { } s) return;
+        await host.VaultAsync(() => s.Restore(id));
+        shell.OpenItem(id);
     }
 }

@@ -149,19 +149,19 @@ internal static class ShareFlows
                 }
                 else file = SharedVaults.SuggestedFile(root, n);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                added = s.AddVault(n, chosen.Color);
+                added = await host.VaultAsync(() => s.AddVault(n, chosen.Color));
                 if (itemId != null && s.Items.FirstOrDefault(i => i.Id == itemId) is { } it && s.CanEdit(it.VaultId))
                 {
-                    var c = it.Clone(); c.VaultId = added.Id; s.Upsert(c);
+                    var c = it.Clone(); c.VaultId = added.Id; await host.VaultAsync(() => s.Upsert(c));
                 }
-                s.Shared.MakeShared(added.Id, file);
+                await host.VaultAsync(() => s.Shared.MakeShared(added.Id, file));
                 created = added.Id;
             }
             catch (Exception ex) when (ex is ShareException or VaultException or IOException or UnauthorizedAccessException)
             {
                 if (added != null)
                 {
-                    try { s.DeleteVault(added.Id); } catch (VaultException) { }
+                    try { await host.VaultAsync(() => s.DeleteVault(added.Id)); } catch (VaultException) { }
                 }
                 // Dialogue déjà masqué (choix de dossier) : erreur dans une boîte séparée.
                 if (dialogHidden) await Dialogs.ErrorAsync(Error(ex));
@@ -220,7 +220,7 @@ internal static class ShareFlows
                 }
                 else file = SharedVaults.SuggestedFile(root, v.Name);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                s.Shared.MakeShared(vaultId, file);
+                await host.VaultAsync(() => s.Shared.MakeShared(vaultId, file));
                 done = true;
             }
             catch (Exception ex) when (ex is ShareException or VaultException or IOException or UnauthorizedAccessException)
@@ -424,7 +424,7 @@ internal static class ShareFlows
                 if (!await Dialogs.ConfirmAsync(null, T("Partager « {0} » ?", it.Title), T("« {0} » passe dans le coffre partagé « {1} ». {2} pourront le voir.", it.Title, target.Name, who), T("Partager"))) return;
                 try
                 {
-                    var c = it.Clone(); c.VaultId = target.Id; s.Upsert(c);
+                    var c = it.Clone(); c.VaultId = target.Id; await host.VaultAsync(() => s.Upsert(c));
                     host.Notify(T("« {0} » est partagé dans « {1} ».", it.Title, target.Name));
                     shell.OpenItem(it.Id);
                 }

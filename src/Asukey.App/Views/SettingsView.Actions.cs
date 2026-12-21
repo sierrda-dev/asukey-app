@@ -329,7 +329,7 @@ public sealed partial class SettingsView : UserControl
         var file = await Ui.PickSaveAsync("asukey-kit-urgence", "PDF", ".pdf");
         if (file == null) return;
         if (_host.Session is not { } session) return;
-        var code = session.SetupRecovery();
+        var code = await _host.VaultAsync(() => session.SetupRecovery());
         await File.WriteAllBytesAsync(file, EmergencyKit.Pdf(session.Data.Profile?.FullName ?? "", session.FilePath, code, DateTime.Now, session.SecretKeyForKit));
         await Dialogs.InfoAsync(T("Kit d'urgence créé"), T("Imprime le PDF, range-le en lieu sûr, puis supprime le fichier. L'ancienne clé de récupération ne fonctionne plus."));
         Build();
@@ -350,7 +350,8 @@ public sealed partial class SettingsView : UserControl
         if (path == null) return;
         try
         {
-            await File.WriteAllTextAsync(path, S.CreateEmergencyAccess(code, note));
+            var emergency = await _host.VaultAsync(() => S.CreateEmergencyAccess(code, note));
+            await File.WriteAllTextAsync(path, emergency);
             Build();
             await Dialogs.InfoAsync(T("Accès d'urgence créé"), T("Remets « {0} » à {1}. Le fichier est chiffré pour {1} seul. Pour l'utiliser : Réglages › Accès d'urgence › Ouvrir un accès d'urgence reçu.", Path.GetFileName(path), who.Name));
         }
@@ -370,7 +371,8 @@ public sealed partial class SettingsView : UserControl
             var dest = await Ui.PickSaveAsync(T("Coffre de {0}", info.Owner), T("Coffre"), ".vault");
             if (dest == null) return;
             if (File.Exists(dest)) File.Move(dest, dest + ".avant-secours", overwrite: true);
-            var copy = VaultSession.OpenEmergency(text, S.Data.Identity!, dest, null, _host.Policy);
+            var identity = S.Data.Identity!;
+            var copy = await Task.Run(() => VaultSession.OpenEmergency(text, identity, dest, null, _host.Policy));
             while (true)
             {
                 var next = await Dialogs.PromptAsync(T("Nouveau mot de passe"), T("Choisis le mot de passe qui protégera cette copie (au moins {0} caractères).", _host.Policy.MinMasterPasswordLength), secret: true, action: "Enregistrer");
@@ -444,7 +446,7 @@ public sealed partial class SettingsView : UserControl
         if (file == null) return;
         try
         {
-            var st = Travel.Enable(S, file); // sur le fil de l'interface : la session n'est pas partagée entre fils
+            var st = await _host.VaultAsync(() => Travel.Enable(S, file));
             var wiped = 0;
             if (wipe.IsChecked == true)
                 foreach (var b in backups) { try { File.Delete(b.Path); wiped++; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Diagnostics.Log("Mode voyage : " + e.Message); } }
@@ -461,7 +463,7 @@ public sealed partial class SettingsView : UserControl
         if (file == null) return;
         try
         {
-            var n = Travel.Disable(S, file);
+            var n = await _host.VaultAsync(() => Travel.Disable(S, file));
             _host.Notify(T("Mode voyage désactivé : {0} élément(s) réintégré(s).", n));
             _ = _host.BackupIfDueAsync(force: true);
         }

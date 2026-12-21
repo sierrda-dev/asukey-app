@@ -1,5 +1,6 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Security;
+using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -370,7 +371,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
                 var b = new Button { Content = T("Ignorer"), Padding = new Thickness(10, 4, 10, 4), FontSize = Theme.Caption };
                 ToolTipService.SetToolTip(b, T("Ne plus signaler ce problème pour cet élément"));
                 var itemId = id;
-                b.Click += (_, _) => { s.SetAlertIgnored(itemId, kind, true); Rebuild(); };
+                b.Click += (_, _) => _ = IgnoreAsync(s, itemId, kind, true);
                 ignore = b;
             }
             // Changer sur le site (0.4.0) : de l'alerte à la page du site où l'on change son mot de passe.
@@ -399,12 +400,18 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         foreach (var (id, kind) in _report.Ignored.Where(x => s.Get(x.Id) != null))
         {
             var restore = new Button { Content = T("Ne plus ignorer"), Padding = new Thickness(10, 4, 10, 4), FontSize = Theme.Caption };
-            restore.Click += (_, _) => { s.SetAlertIgnored(id, kind, false); Rebuild(); };
+            restore.Click += (_, _) => _ = IgnoreAsync(s, id, kind, false);
             var right = Ui.H(10, Ui.Text(KindLabel(kind), 12.5, muted: true), restore);
             box.Children.Add(ItemRow(id, right));
         }
         _detail.Children.Add(Ui.Card(box, 0));
         _detail.StartBringIntoView();
+    }
+
+    private async Task IgnoreAsync(VaultSession s, string id, string kind, bool ignored)
+    {
+        await _host.VaultAsync(() => s.SetAlertIgnored(id, kind, ignored));
+        Rebuild();
     }
 
 }

@@ -35,7 +35,7 @@ internal static class VaultDialogs
     {
         var name = await Dialogs.PromptAsync(T("Nouveau coffre"), T("Nom du coffre"), action: "Créer");
         if (string.IsNullOrWhiteSpace(name)) return;
-        host.Session!.AddVault(name.Trim(), Colors[Random.Shared.Next(Colors.Length)]);
+        await host.VaultAsync(() => host.Session!.AddVault(name.Trim(), Colors[Random.Shared.Next(Colors.Length)]));
     }
 
     /// <summary>
@@ -115,7 +115,7 @@ internal static class VaultDialogs
         panel.Children.Add(iconGrid);
         var dialog = new ContentDialog { Title = T("Couleur et icône"), Content = panel, PrimaryButtonText = T("Enregistrer"), CloseButtonText = T("Annuler"), DefaultButton = ContentDialogButton.Primary };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        try { s.SetVaultLook(v.Id, color, icon); }
+        try { await host.VaultAsync(() => s.SetVaultLook(v.Id, color, icon)); }
         catch (Exception e) when (e is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(ShareError(e)); }
     }
 
@@ -164,7 +164,7 @@ internal static class VaultDialogs
             var ok = await Dialogs.ConfirmAsync(null, T("Rejoindre « {0} » ?", p.Name),
                 T("Propriétaire : {0}\nEmpreinte : {1}\nTon rôle : {2} · {3} éléments · {4} membres\n\nCompare l'empreinte avec celle que le propriétaire voit dans asukey (par téléphone ou en personne) avant d'accepter.",
                     p.Owner, p.OwnerFingerprint, p.Role == "editor" ? T("modification") : T("lecture seule"), p.Count, p.Members), T("Rejoindre"));
-            if (ok) { s.Shared.Join(p.Token); host.Notify(T("Coffre « {0} » ajouté.", p.Name)); }
+            if (ok) { await host.VaultAsync(() => s.Shared.Join(p.Token)); host.Notify(T("Coffre « {0} » ajouté.", p.Name)); }
         }
         catch (Exception e) when (e is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(ShareError(e)); }
     }
@@ -189,13 +189,13 @@ internal static class VaultDialogs
             var name = new TextBox { Header = T("Nom"), Text = v.Name };
             panel.Children.Add(name);
             panel.Children.Add(Ui.H(8,
-                Ui.Button(T("Renommer"), () => _ = Run(async () => { s.RenameVault(v.Id, name.Text.Trim(), v.Color); await Task.CompletedTask; })),
+                Ui.Button(T("Renommer"), () => _ = Run(async () => { await host.VaultAsync(() => s.RenameVault(v.Id, name.Text.Trim(), v.Color)); })),
                 Ui.Button(T("Couleur et icône…"), () => { dialog.Hide(); _ = LookAsync(host, v.Id); }, glyph: "\uE790")));
         }
 
         // Mode voyage (0.0.7)
         var travelOn = s.Data.Travel != null;
-        var safe = Ui.Toggle(s.IsSafeForTravel(v.Id), on => _ = Run(async () => { s.SetSafeForTravel(v.Id, on); await Task.CompletedTask; }));
+        var safe = Ui.Toggle(s.IsSafeForTravel(v.Id), on => _ = Run(async () => { await host.VaultAsync(() => s.SetSafeForTravel(v.Id, on)); }));
         safe.IsEnabled = !travelOn;
         panel.Children.Add(Ui.SettingRow(T("Sûr pour le voyage"), travelOn
             ? T("Désactive le Mode voyage pour modifier ce réglage.")
@@ -210,7 +210,7 @@ internal static class VaultDialogs
             panel.Children.Add(Ui.Button(T("Supprimer ce coffre"), () => _ = Run(async () =>
             {
                 dialog.Hide();
-                if (await Dialogs.ConfirmAsync(null, T("Supprimer « {0} » ?", v.Name), T("Ses éléments sont déplacés dans la corbeille de ton coffre principal."), T("Supprimer"), true)) s.DeleteVault(v.Id);
+                if (await Dialogs.ConfirmAsync(null, T("Supprimer « {0} » ?", v.Name), T("Ses éléments sont déplacés dans la corbeille de ton coffre principal."), T("Supprimer"), true)) await host.VaultAsync(() => s.DeleteVault(v.Id));
             }), glyph: ""));
         }
         else
@@ -230,12 +230,12 @@ internal static class VaultDialogs
                 row.Children.Add(Ui.H(10, Ui.Avatar(m.Name, null, 32), who));
                 if (v.IsOwner && !m.IsMe)
                 {
-                    var role = Ui.Combo(new[] { ("editor", T("Modification")), ("viewer", T("Lecture seule")) }, m.Role, r => _ = Run(async () => { s.Shared.SetRole(v.Id, m.Id, r); await Task.CompletedTask; }));
+                    var role = Ui.Combo(new[] { ("editor", T("Modification")), ("viewer", T("Lecture seule")) }, m.Role, r => _ = Run(async () => { await host.VaultAsync(() => s.Shared.SetRole(v.Id, m.Id, r)); }));
                     var rm = Ui.IconButton("", T("Retirer {0}", m.Name), () => _ = Run(async () =>
                     {
                         dialog.Hide();
                         if (await Dialogs.ConfirmAsync(null, T("Retirer {0} ?", m.Name), T("La clé du coffre est renouvelée : {0} ne pourra plus lire les nouveaux éléments. Change les mots de passe auxquels cette personne avait accès.", m.Name), T("Retirer"), true))
-                            s.Shared.RemoveMember(v.Id, m.Id);
+                            await host.VaultAsync(() => s.Shared.RemoveMember(v.Id, m.Id));
                     }));
                     var right = Ui.H(4, role, rm); Grid.SetColumn(right, 1); row.Children.Add(right);
                 }
@@ -249,7 +249,7 @@ internal static class VaultDialogs
                 {
                     var invite = inv;
                     panel.Children.Add(Ui.H(8, Ui.Chip(T("{0} · invitation envoyée · expire {1}", invite.For, Ui.Date(invite.Expires)), Theme.AccentText, Theme.AccentSoft, "\uE715"),
-                        Ui.Subtle(T("Annuler"), () => _ = Run(async () => { s.Shared.CancelInvitation(invite.Id); dialog.Hide(); host.Notify(T("Invitation de {0} annulée.", invite.For)); await Task.CompletedTask; }))));
+                        Ui.Subtle(T("Annuler"), () => _ = Run(async () => { await host.VaultAsync(() => s.Shared.CancelInvitation(invite.Id)); dialog.Hide(); host.Notify(T("Invitation de {0} annulée.", invite.For)); }))));
                 }
                 var advanced = Ui.V(10);
                 var code = new TextBox { Header = T("Code de partage du nouveau membre"), PlaceholderText = "COFFRE1-…", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 110 };
@@ -274,14 +274,14 @@ internal static class VaultDialogs
                 panel.Children.Add(new Expander { Header = T("Inviter avec un code de partage (avancé)"), Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
                 advanced.Children.Add(Ui.Button(T("Inviter"), () => _ = Run(async () =>
                 {
-                    var p = s.Shared.Invite(v.Id, code.Text.Trim(), role.SelectedIndex == 0 ? "editor" : "viewer");
+                    var p = await host.VaultAsync(() => s.Shared.Invite(v.Id, code.Text.Trim(), role.SelectedIndex == 0 ? "editor" : "viewer"));
                     dialog.Hide();
                     await Dialogs.InfoAsync(T("Invitation prête"), T("{0} a été ajouté. Envoie-lui le fichier partagé ou son emplacement, à ouvrir avec « Rejoindre un coffre partagé ».\n\nEmpreinte attendue : {1}", p.Name, ShareCrypto.FingerprintDisplay(p.Spub, p.Xpub)));
                 }), accent: true, glyph: ""));
                 panel.Children.Add(Ui.Button(T("Arrêter le partage"), () => _ = Run(async () =>
                 {
                     dialog.Hide();
-                    if (await Dialogs.ConfirmAsync(null, T("Arrêter le partage ?"), T("Le coffre redevient personnel et les membres perdent l'accès aux prochaines modifications."), T("Arrêter"), true)) s.Shared.StopSharing(v.Id);
+                    if (await Dialogs.ConfirmAsync(null, T("Arrêter le partage ?"), T("Le coffre redevient personnel et les membres perdent l'accès aux prochaines modifications."), T("Arrêter"), true)) await host.VaultAsync(() => s.Shared.StopSharing(v.Id));
                 }), glyph: ""));
             }
             else
@@ -289,14 +289,14 @@ internal static class VaultDialogs
                 panel.Children.Add(Ui.Button(T("Quitter ce coffre"), () => _ = Run(async () =>
                 {
                     dialog.Hide();
-                    if (await Dialogs.ConfirmAsync(null, T("Quitter « {0} » ?", v.Name), T("Les éléments partagés disparaîtront de ton asukey."), T("Quitter"), true)) s.Shared.Leave(v.Id);
+                    if (await Dialogs.ConfirmAsync(null, T("Quitter « {0} » ?", v.Name), T("Les éléments partagés disparaîtront de ton asukey."), T("Quitter"), true)) await host.VaultAsync(() => s.Shared.Leave(v.Id));
                 }), glyph: ""));
             }
             panel.Children.Add(Ui.Button(T("Le fichier a été déplacé…"), () => _ = Run(async () =>
             {
                 dialog.Hide();
                 var f = await Ui.PickOpenAsync(SharedVaults.Extension);
-                if (f != null) s.Shared.Relocate(v.Id, f);
+                if (f != null) await host.VaultAsync(() => s.Shared.Relocate(v.Id, f));
             }), glyph: ""));
         }
         await Dialogs.ShowAsync(dialog);

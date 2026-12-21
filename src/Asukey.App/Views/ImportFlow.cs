@@ -60,8 +60,11 @@ internal static class ImportFlow
             else if (format == "cxf") { var text = await File.ReadAllTextAsync(f, Encoding.UTF8); r = Importers.Cxf(text); }
             else { var text = await File.ReadAllTextAsync(f, Encoding.UTF8); r = format == "bitwarden" ? Importers.Bitwarden(text) : Importers.Csv(text); }
             var vault = s.NewItem(Categories.Login).VaultId;
-            foreach (var it in r.Items) { it.VaultId = vault; s.Upsert(it); }
-            s.Log("import", null, $"{r.Source} : {r.Items.Count}");
+            await Task.Run(() =>
+            {
+                foreach (var it in r.Items) { it.VaultId = vault; s.Upsert(it); }
+                s.Log("import", null, $"{r.Source} : {r.Items.Count}");
+            });
             await Dialogs.InfoAsync(T("Import terminé"), T("{0} éléments importés depuis {1}.", r.Items.Count, r.Source)
                 + (r.Warnings.Count > 0 ? "\n\n" + string.Join("\n", r.Warnings) : "")
                 + "\n\n" + T("Supprime le fichier exporté : il contient tes mots de passe en clair."));

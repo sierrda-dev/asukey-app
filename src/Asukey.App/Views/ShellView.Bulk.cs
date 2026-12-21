@@ -111,25 +111,25 @@ public sealed partial class ShellView
 
         if (inTrash)
         {
-            panel.Children.Add(BulkRow(T("Restaurer"), T("Les éléments reviennent dans leur coffre."), "", T("Restaurer"), () => { foreach (var i in editable) S.Restore(i.Id); return AfterBulk(T("{0} éléments restaurés.", editable.Count)); }));
+            panel.Children.Add(BulkRow(T("Restaurer"), T("Les éléments reviennent dans leur coffre."), "", T("Restaurer"), async () => { await _host.VaultAsync(() => { foreach (var i in editable) S.Restore(i.Id); }); await AfterBulk(T("{0} éléments restaurés.", editable.Count)); }));
             panel.Children.Add(BulkRow(T("Supprimer définitivement"), T("Impossible à annuler."), "", T("Supprimer…"), async () =>
             {
                 if (!await Dialogs.ConfirmAsync(null, T("Supprimer {0} éléments définitivement ?", editable.Count), T("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible."), T("Supprimer"), destructive: true)) return;
-                foreach (var i in editable) S.Purge(i.Id);
+                await _host.VaultAsync(() => { foreach (var i in editable) S.Purge(i.Id); });
                 await AfterBulk(T("{0} éléments supprimés.", editable.Count));
             }, danger: true));
         }
         else
         {
             panel.Children.Add(BulkRow(allFav ? T("Retirer des favoris") : T("Ajouter aux favoris"), T("Ils apparaîtront dans Favoris."), allFav ? "" : "",
-                allFav ? T("Retirer") : T("Ajouter"), () => { foreach (var i in editable) S.SetFavorite(i.Id, !allFav); return AfterBulk(null); }));
+                allFav ? T("Retirer") : T("Ajouter"), async () => { await _host.VaultAsync(() => { foreach (var i in editable) S.SetFavorite(i.Id, !allFav); }); await AfterBulk(null); }));
             panel.Children.Add(BulkRow(T("Ajouter un tag"), T("Le même tag sur tous les éléments sélectionnés."), "", T("Ajouter…"), async () =>
             {
                 var tag = (await Dialogs.PromptAsync(T("Ajouter un tag"), T("Tag"), action: T("Ajouter")))?.Trim();
                 if (string.IsNullOrEmpty(tag)) return;
                 foreach (var i in editable.Where(i => !i.Tags.Contains(tag, StringComparer.CurrentCultureIgnoreCase)))
                 {
-                    var c = i.Clone(); c.Tags.Add(tag); S.Upsert(c);
+                    var c = i.Clone(); c.Tags.Add(tag); await _host.VaultAsync(() => S.Upsert(c));
                 }
                 await AfterBulk(T("Tag « {0} » ajouté à {1} éléments.", tag, editable.Count));
             }));
@@ -137,13 +137,13 @@ public sealed partial class ShellView
             if (targets.Count > 1)
                 panel.Children.Add(BulkRow(T("Déplacer vers un autre coffre"), T("Tous les éléments sélectionnés changent de coffre."), "", T("Choisir…"), () => MoveBulkAsync(editable, targets)));
             panel.Children.Add(BulkRow(allArchived ? T("Désarchiver") : T("Archiver"), T("Les éléments archivés restent dans le coffre, mais n'apparaissent plus dans la liste ni dans le remplissage."), "",
-                allArchived ? T("Désarchiver") : T("Archiver"), () => { foreach (var i in editable) S.Archive(i.Id, !allArchived); return AfterBulk(null); }));
-            panel.Children.Add(BulkRow(T("Mettre à la corbeille"), T("Récupérables dans la corbeille."), "", T("Supprimer"), () =>
+                allArchived ? T("Désarchiver") : T("Archiver"), async () => { await _host.VaultAsync(() => { foreach (var i in editable) S.Archive(i.Id, !allArchived); }); await AfterBulk(null); }));
+            panel.Children.Add(BulkRow(T("Mettre à la corbeille"), T("Récupérables dans la corbeille."), "", T("Supprimer"), async () =>
             {
                 var ids = editable.Select(i => i.Id).ToList();
-                foreach (var id in ids) S.Trash(id);
-                _host.NotifyUndo(T("{0} éléments dans la corbeille.", ids.Count), () => { if (_host.Session is { } s) foreach (var id in ids) s.Restore(id); AfterRemoval(); });
-                return AfterBulk(null);
+                await _host.VaultAsync(() => { foreach (var id in ids) S.Trash(id); });
+                _host.NotifyUndo(T("{0} éléments dans la corbeille.", ids.Count), () => _ = UndoBulkTrashAsync(ids));
+                await AfterBulk(null);
             }, danger: true));
         }
         var clear = Ui.Subtle(T("Tout désélectionner"), () => { ClearMulti(); if (_selected != null) Select(_selected); else ShowEmptyDetail(); }, "");
@@ -168,16 +168,28 @@ public sealed partial class ShellView
         foreach (var i in items.Where(i => i.VaultId != target.Id))
         {
             moved.Add((i.Id, i.VaultId));
-            var c = i.Clone(); c.VaultId = target.Id; S.Upsert(c);
+            var c = i.Clone(); c.VaultId = target.Id; await _host.VaultAsync(() => S.Upsert(c));
         }
-        _host.NotifyUndo(T("{0} éléments déplacés vers {1}.", moved.Count, target.Name), () =>
+        _host.NotifyUndo(T("{0} éléments déplacés vers {1}.", moved.Count, target.Name), () => _ = UndoBulkMoveAsync(moved));
+        await AfterBulk(null);
+    }
+
+    private async Task UndoBulkTrashAsync(List<string> ids)
+    {
+        if (_host.Session is not { } s) return;
+        await _host.VaultAsync(() => { foreach (var id in ids) s.Restore(id); });
+        AfterRemoval();
+    }
+
+    private async Task UndoBulkMoveAsync(List<(string Id, string From)> moved)
+    {
+        if (_host.Session is not { } s) return;
+        await _host.VaultAsync(() =>
         {
-            if (_host.Session is not { } s) return;
             foreach (var (id, from) in moved)
                 if (s.Get(id) is { } now && s.CanEdit(from)) { var back = now.Clone(); back.VaultId = from; s.Upsert(back); }
-            AfterRemoval();
         });
-        await AfterBulk(null);
+        AfterRemoval();
     }
 
     /// <summary>Après une action groupée : liste et barre latérale à jour, sélection gardée si les éléments sont encore affichés.</summary>

@@ -44,7 +44,7 @@ public sealed partial class AppHost
             Settings.HelloPasswordCheckedAt = Clock.Now();
             SaveSettings();
             s.Log("security_key_add", detail: entry.Name);
-            s.Save();
+            await s.SaveAsync();
             return entry;
         }
         finally { CryptographicOperations.ZeroMemory(dek); CryptographicOperations.ZeroMemory(prf); }

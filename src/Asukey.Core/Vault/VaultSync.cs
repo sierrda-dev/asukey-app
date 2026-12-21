@@ -74,17 +74,20 @@ public sealed partial class VaultSession
     public bool SyncFromDisk()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        var changed = MergeIfChangedOnDisk();
-        if (MergeConflictCopies()) changed = true;
-        if (changed)
+        lock (_saveLock)
         {
-            var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
-            try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
-            finally { CryptographicOperations.ZeroMemory(json); }
-            Synced();
-            Changed?.Invoke();
+            var changed = MergeIfChangedOnDisk();
+            if (MergeConflictCopies()) changed = true;
+            if (changed)
+            {
+                var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
+                try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
+                finally { CryptographicOperations.ZeroMemory(json); }
+                Synced();
+                Changed?.Invoke();
+            }
+            return changed;
         }
-        return changed;
     }
 
     /// <summary>
@@ -94,14 +97,20 @@ public sealed partial class VaultSession
     public bool MergeFrom(string path)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!MergeFile(path, adoptKeys: true)) return false;
-        var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
-        try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
-        finally { CryptographicOperations.ZeroMemory(json); }
-        Synced();
-        Changed?.Invoke();
-        return true;
+        lock (_saveLock)
+        {
+            if (!MergeFile(path, adoptKeys: true)) return false;
+            var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
+            try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
+            finally { CryptographicOperations.ZeroMemory(json); }
+            Synced();
+            Changed?.Invoke();
+            return true;
+        }
     }
+
+    /// <summary>Même fusion que <see cref="MergeFrom"/>, hors du fil appelant.</summary>
+    public Task<bool> MergeFromAsync(string path) => Task.Run(() => MergeFrom(path));
 
     /// <summary>Le fichier a changé depuis notre dernière lecture/écriture : on le relit et on fusionne.</summary>
     private bool MergeIfChangedOnDisk()

@@ -240,7 +240,7 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
                 try
                 {
                     await File.WriteAllBytesAsync(tmp, bytes, ct);
-                    s.MergeFrom(tmp);
+                    await s.MergeFromAsync(tmp).ConfigureAwait(false);
                 }
                 finally { try { File.Delete(tmp); } catch (IOException) { } }
                 Link.Rev = remote.Rev; downloaded = true;

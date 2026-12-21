@@ -36,7 +36,7 @@ internal static class VaultExportFlow
             var bytes = await Task.Run(() => VaultExport.Create(name, items, password));
             await File.WriteAllBytesAsync(file, bytes);
             s.Log("export", null, $"chiffré : {name} ({items.Count})");
-            s.Save();
+            await s.SaveAsync();
             host.Notify(T("Coffre « {0} » exporté : {1}", name, Path.GetFileName(file)));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException) { await Dialogs.ErrorAsync(e.Message); }
@@ -63,7 +63,7 @@ internal static class VaultExportFlow
             var r = await Task.Run(() => KeePassExport.Create(name, items, password));
             await File.WriteAllBytesAsync(file, r.File);
             s.Log("export", null, $"keepass : {name} ({items.Count})");
-            s.Save();
+            await s.SaveAsync();
             await Dialogs.InfoAsync(T("Export terminé"), T("{0} entrées et {1} passkeys exportées dans {2}.", r.Entries, r.Passkeys, Path.GetFileName(file))
                 + (r.SkippedAttachments > 0 ? "\n\n" + T("{0} pièces jointes ne sont pas incluses : enregistre-les à part si tu en as besoin.", r.SkippedAttachments) : ""));
         }
@@ -88,7 +88,7 @@ internal static class VaultExportFlow
         try
         {
             await File.WriteAllTextAsync(f, Cxf.Export(items, s.Data.Profile?.FullName ?? "", vault.Name), new UTF8Encoding(false));
-            s.Log("export", null, $"cxf : {vault.Name} ({items.Count})"); s.Save();
+            s.Log("export", null, $"cxf : {vault.Name} ({items.Count})"); await s.SaveAsync();
             await Dialogs.InfoAsync(T("Export terminé"), T("{0} éléments exportés au format CXF, passkeys comprises. Ce fichier n'est pas chiffré : importe-le, puis supprime-le.", items.Count));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await Dialogs.ErrorAsync(e.Message); }
@@ -146,7 +146,7 @@ internal static class VaultExportFlow
         try
         {
             await File.WriteAllTextAsync(f, Importers.ToCsv(items), new UTF8Encoding(true));
-            s.Log("export", null, $"csv : {vault.Name} ({items.Count})"); s.Save();
+            s.Log("export", null, $"csv : {vault.Name} ({items.Count})"); await s.SaveAsync();
             await Dialogs.InfoAsync(T("Export terminé"), T("{0} éléments exportés. Ce fichier n'est pas chiffré : supprime-le après usage.", items.Count));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await Dialogs.ErrorAsync(e.Message); }

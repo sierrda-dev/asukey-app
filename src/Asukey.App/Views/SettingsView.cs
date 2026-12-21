@@ -440,7 +440,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 Row(c.Name, T("Depuis le {0} · empreinte {1}", Ui.Date(c.Created), c.Fingerprint), Ui.Button(T("Retirer de la liste"), async () =>
                 {
                     if (!await Dialogs.ConfirmAsync(null, T("Retirer de la liste ?"), T("Le fichier déjà remis reste utilisable. Récupère-le et détruis-le. Pour l'invalider, crée un nouveau coffre et importe-y tes éléments."), T("Retirer"), true)) return;
-                    S.ForgetEmergencyContact(id); Build();
+                    await _host.VaultAsync(() => S.ForgetEmergencyContact(id)); Build();
                 }));
             }
             Row(T("Ouvrir un accès d'urgence reçu"), T("Ouvre le fichier .coffre-secours d'un proche. asukey crée une copie de son coffre, protégée par un mot de passe que tu choisis."),
@@ -463,7 +463,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                     var k = SshKey.Parse(await File.ReadAllTextAsync(f));
                     var it = S.NewItem(Categories.SshKey); it.Title = k.Comment.Length > 0 ? k.Comment : Path.GetFileName(f); k.Comment = it.Title;
                     it.Fields["privateKey"] = k.ToOpenSsh(); it.Fields["publicKey"] = k.PublicKeyLine; it.Fields["fingerprint"] = k.Fingerprint; it.Fields["keyType"] = k.Label;
-                    S.Upsert(it);
+                    await _host.VaultAsync(() => S.Upsert(it));
                     _host.Notify(T("Clé importée. Tu peux supprimer le fichier d'origine."));
                     Build();
                 }
@@ -544,7 +544,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         if (f == null) return;
         var items = S.Items.Where(i => i.IsActive).ToList();
         await File.WriteAllTextAsync(f, Importers.ToCsv(items), new UTF8Encoding(true));
-        S.Log("export", null, $"csv : {items.Count}"); S.Save();
+        S.Log("export", null, $"csv : {items.Count}"); await S.SaveAsync();
         await Dialogs.InfoAsync(T("Export terminé"), T("{0} éléments exportés en clair. Supprime le fichier après usage.", items.Count));
     }
 

@@ -80,12 +80,18 @@ public sealed partial class VaultSession
     /// <summary>Conserve une saisie interrompue (verrouillage, fermeture) pour la reprendre plus tard.</summary>
     public void SaveDraft(VaultItem draft)
     {
+        KeepDraft(draft);
+        Save();
+    }
+
+    /// <summary>Garde le brouillon en mémoire ; l'enregistrement du verrouillage l'écrit ensuite.</summary>
+    public void KeepDraft(VaultItem draft)
+    {
         Data.Drafts ??= [];
         Data.Drafts.RemoveAll(d => d.Id == draft.Id);
         draft.Updated = Clock.Now();
         Data.Drafts.Add(draft);
         if (Data.Drafts.Count > 20) Data.Drafts.RemoveAt(0);
-        Save();
     }
 
     public void DiscardDraft(string id)

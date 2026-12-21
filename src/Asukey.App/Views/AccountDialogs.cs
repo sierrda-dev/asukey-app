@@ -279,7 +279,7 @@ internal static class AccountDialogs
             FirstName = first.Text, LastName = last.Text, Email = email.Text, Phone = phone.Text, Photo = photo,
             Created = p.Created, DefaultIdentity = p.DefaultIdentity, DefaultCard = p.DefaultCard, Extra = p.Extra,
         };
-        s.UpdateProfile(updated);
+        await host.VaultAsync(() => s.UpdateProfile(updated));
         host.RememberLockPhoto();
         host.Settings.RememberAccount(s.FilePath, updated.FullName, updated.Email);
         host.SaveSettings();

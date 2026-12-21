@@ -236,11 +236,11 @@ public sealed class PasskeyProvider : IPluginHandler
             if (!unlockedNow) VerifyUser(shown ? Asukey.App.App.Window.Hwnd : request.Window, request.TransactionId, who, T("Enregistrer une passkey pour {0}", ctap.RpId));
             cts.Token.ThrowIfCancellationRequested();
             var cred = Ctap.MakeCredential(ctap, userVerified: true);
-            var title = OnUi(() =>
+            var title = Task.Run(() =>
             {
                 var s = _host.Session ?? throw Cancelled();
-                return Task.FromResult(PasskeyStore.Save(s, cred.Record, vaultId).Title);
-            }, cts.Token);
+                return PasskeyStore.Save(s, cred.Record, vaultId).Title;
+            }, cts.Token).GetAwaiter().GetResult();
             _host.Notify(T("Passkey enregistrée dans « {0} ».", title));
             ScheduleCache();
             return cred;

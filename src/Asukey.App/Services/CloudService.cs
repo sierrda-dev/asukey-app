@@ -106,7 +106,7 @@ public sealed class CloudService(AppHost host)
             var session = host.Session;
             if (session != null)
             {
-                var r = await sync.SyncAsync(session);
+                var r = await Task.Run(() => sync.SyncAsync(session)).ConfigureAwait(true);
                 if (r.Downloaded && !quiet) host.Notify(T("Ton coffre a été mis à jour depuis {0}", CloudApps.Name(link.Provider)));
                 else if (r.Downloaded) host.Notify(T("Modifications reçues de {0}", CloudApps.Name(link.Provider)));
             }
