@@ -219,6 +219,15 @@ public static class V0161Tests
         Assert.True(site.Contains("setup.exe", StringComparison.OrdinalIgnoreCase), "la page du site propose l'installateur");
         var readmeSite = File.ReadAllText(Path.Combine(root, "packaging/README-depot.md"));
         Assert.False(readmeSite.Contains("kit.zip", StringComparison.OrdinalIgnoreCase), "le README du site ne propose plus le zip");
+        Assert.False(script.Contains("Length -gt 280", StringComparison.Ordinal), "les puces du journal ne sont plus coupées à 280 caractères");
+        Assert.False(script.Contains("Substring(0, 277)", StringComparison.Ordinal), "plus de troncature des nouveautés");
+        Assert.True(script.Contains("function Note-Html", StringComparison.Ordinal), "un lien Markdown devient un vrai lien sur la page");
+        Assert.True(script.Contains("function Note-Plain", StringComparison.Ordinal), "version.json garde un texte lisible, sans lien Markdown brut");
+        var guide = File.ReadAllText(Path.Combine(root, "docs/GUIDE.md"));
+        Assert.False(guide.Contains("asukey 0.4.2", StringComparison.Ordinal), "le guide ne nomme plus la 0.4.2");
+        var updates = File.ReadAllText(Path.Combine(root, "src/Asukey.App/Services/Updates.cs"));
+        Assert.False(updates.Contains("nouveau zip", StringComparison.Ordinal), "copie non installée : plus de message sur le zip");
+        Assert.True(updates.Contains("asukey-<version>-setup.exe", StringComparison.Ordinal), "copie non installée : message sur l'installateur EXE");
     }
 
     [Test("0.1.7 : coffre de démonstration pour les captures du Store, entièrement inventé")]

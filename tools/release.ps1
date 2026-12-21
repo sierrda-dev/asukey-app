@@ -286,15 +286,33 @@ Copy-Item "$payload\fichiers\asukey.cer" $site
 Copy-Item "$payload\fichiers\asukey.cer" (Join-Path $site 'Coffre.cer') # ancien nom : liens déjà publiés
 
 # Nouveautés : les points de la section de cette version dans docs\CHANGELOG.md.
-$notes = @(); $inSection = $false
+# Texte entier : plus de coupe à 280 caractères (la page et version.json gardaient « … »).
+# Dans version.json, un lien Markdown devient « libellé (adresse) » : l'app affiche du texte brut.
+# Sur la page, le même lien devient un vrai lien HTML.
+function Note-Plain([string]$t) {
+    return [regex]::Replace($t, '\[([^\]]+)\]\((https://[^\s)]+)\)', '$1 ($2)')
+}
+function Note-Html([string]$t) {
+    $rx = [regex]'\[([^\]]+)\]\((https://[^\s)]+)\)'
+    $out = New-Object System.Text.StringBuilder
+    $i = 0
+    foreach ($m in $rx.Matches($t)) {
+        [void]$out.Append([Net.WebUtility]::HtmlEncode($t.Substring($i, $m.Index - $i)))
+        $href = [Net.WebUtility]::HtmlEncode($m.Groups[2].Value)
+        $label = [Net.WebUtility]::HtmlEncode($m.Groups[1].Value)
+        [void]$out.Append('<a href="' + $href + '">' + $label + '</a>')
+        $i = $m.Index + $m.Length
+    }
+    [void]$out.Append([Net.WebUtility]::HtmlEncode($t.Substring($i)))
+    return $out.ToString()
+}
+$notes = @(); $noteRaws = @(); $inSection = $false
 foreach ($line in (Get-Content "$root\docs\CHANGELOG.md" -Encoding UTF8)) {
     if ($line -match '^## ') { if ($inSection) { break }; $inSection = $line -match "^## $([regex]::Escape($version))\b"; continue }
     if ($inSection -and $line -match '^- (.+)$') {
         $t = ($Matches[1] -replace '\*\*|`', '').Trim()
-        # 280 : assez long pour une phrase complète du journal ; au-delà, l'app et le site
-        # renvoient vers le CHANGELOG (évite les notes coupées au milieu d'une phrase).
-        if ($t.Length -gt 280) { $t = $t.Substring(0, 277).TrimEnd() + '…' }
-        $notes += $t
+        $noteRaws += $t
+        $notes += (Note-Plain $t)
     }
 }
 # Section complète du journal (avec les sous-points), pour la version GitHub et le README du site.
@@ -325,7 +343,7 @@ $signature = New-CoffreSignature $signingKey $versionBytes
 if (-not $signingKey.VerifyData($versionBytes, [Convert]::FromBase64String($signature), [System.Security.Cryptography.HashAlgorithmName]::SHA256)) { throw "La signature de version.json n'a pas pu être vérifiée." }
 [IO.File]::WriteAllText("$site\version.sig", $signature, $utf8)
 Write-Host "version.json signé (version.sig)"
-$notesHtml = ($notes | ForEach-Object { '<li>' + [Net.WebUtility]::HtmlEncode($_) + '</li>' }) -join "`n"
+$notesHtml = ($noteRaws | ForEach-Object { '<li>' + (Note-Html $_) + '</li>' }) -join "`n"
 $page = Get-Content "$root\packaging\index.html" -Raw -Encoding UTF8
 $storeHtml = if ($storeUrl) { "<a class=""btn"" href=""$storeUrl"">Installer depuis le Microsoft Store</a>" } else { '' }
 $macHtml = if ($macAssetName) { "<a class=""btn alt"" href=""$releaseUrl/$macAssetName"">Télécharger pour macOS</a>" } else { '' }

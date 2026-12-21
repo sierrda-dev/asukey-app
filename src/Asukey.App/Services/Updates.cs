@@ -142,7 +142,7 @@ internal static partial class Updates
             Ui.DialogScroll(notes, 260),
             Ui.Text(IsPackaged
                 ? T("asukey va redémarrer. Ton coffre et tes réglages sont conservés.")
-                : T("Version portable : remplace le dossier d'asukey par celui du nouveau zip. Ton coffre est conservé."), 12.5, muted: true));
+                : T("Télécharge l'installateur (asukey-<version>-setup.exe) et double-clique dessus. Ton coffre est conservé."), 12.5, muted: true));
         var d = new ContentDialog
         {
             Title = T("Mise à jour disponible"),
