@@ -75,7 +75,7 @@ partenaires demande en plus une image carrée 300×300 (exporte l'icône d'asuke
 
 ### Remarques pour la certification
 
-> No account or sign-in is needed. On first launch choose "Create a vault", enter a master password (12 characters minimum), skip the emergency kit, then use "New item" to add a login. Everything is stored locally and encrypted. Network use is limited and described in the privacy policy: site logos are fetched directly from the saved websites (can be turned off in Settings › Privacy); the breach check, email-alias services, and sync with OneDrive / Google Drive / Dropbox / WebDAV are off until the user enables them. By default the window is excluded from screen capture (security feature); it can be turned off in Settings › Security › "Hide asukey from screenshots". The browser extension is optional and installed from the browser stores via the app menu. Since 0.1.8, asukey can act as a Windows 11 passkey manager (Settings › Passkeys, off by default, requires the November 2025 security update or later); it is then chosen by the user in Windows Settings › Accounts › Passkeys › Advanced options. Unlock also supports Windows Hello and, since 0.4.1, FIDO2 security keys (hmac-secret).
+> No account or sign-in is needed. On first launch choose "Create a vault", enter a master password (10 characters minimum), skip the emergency kit, then use "New item" to add a login. Everything is stored locally and encrypted. Network use is limited and described in the privacy policy: site logos are fetched directly from the saved websites (can be turned off in Settings › Privacy); the breach check, email-alias services, and sync with OneDrive / Google Drive / Dropbox / WebDAV are off until the user enables them. By default the window is excluded from screen capture (security feature); it can be turned off in Settings › Security › "Hide asukey from screenshots". The browser extension is optional and installed from the browser stores via the app menu. Since 0.1.8, asukey can act as a Windows 11 passkey manager (Settings › Passkeys, off by default, requires the November 2025 security update or later); it is then chosen by the user in Windows Settings › Accounts › Passkeys › Advanced options. Unlock also supports Windows Hello and, since 0.4.1, FIDO2 security keys (hmac-secret).
 
 ### Fiche en français
 
@@ -98,7 +98,7 @@ asukey est un gestionnaire de mots de passe pour Windows 11. Il garde tout sur t
 **Connexion plus simple**
 • Clés d’accès (passkeys) : se connecter sans taper de mot de passe. Sur Windows 11 à jour, asukey peut devenir le gestionnaire de clés d’accès de Windows, avec Windows Hello
 • Remplissage dans Chrome, Edge, Brave et Firefox, y compris les connexions en plusieurs étapes et les codes 2FA
-• Accès rapide (Ctrl+Maj+Espace) pour retrouver un identifiant et le saisir dans une autre application
+• Recherche rapide (Ctrl+Maj+Espace) pour retrouver un identifiant et le saisir dans une autre application
 
 **Protection au quotidien**
 • Déverrouillage par Windows Hello (visage, empreinte ou code PIN)
@@ -153,7 +153,7 @@ asukey is a password manager for Windows 11 that keeps everything on your comput
 **Effortless sign-in**
 • asukey becomes your Windows 11 passkey manager: your passkeys work in every browser and app, with Windows Hello
 • Autofill in Chrome, Edge, Brave and Firefox, including multi-step sign-ins and 2FA codes
-• Quick access (Ctrl+Shift+Space) to find a login and type it in any app
+• Quick search (Ctrl+Shift+Space) to find a login and type it in any app
 
 **Security without compromise**
 • Unlock with Windows Hello (face, fingerprint or PIN)
@@ -187,19 +187,25 @@ Encrypted sync between your PCs
 
 ### Nouveautés à soumettre (chaque mise à jour Store)
 
-Copier la section de la version dans `docs/CHANGELOG.md` (points de premier niveau), 1 500 caractères au plus par langue. Pour la **0.4.2** :
+Copier la section de la version dans `docs/CHANGELOG.md` (points de premier niveau), 1 500 caractères au plus par langue. Pour la **0.4.3** :
 
 FR :
-• Sentinelle — Réparer ma sécurité : parcours guidé pour corriger les mots de passe compromis, réutilisés puis faibles (générateur, copie, changer sur le site).
-• Déverrouillage par clé de sécurité FIDO2 (en plus de Windows Hello et du mot de passe maître).
-• Alias e-mail (SimpleLogin, addy.io, Fastmail) et fenêtre étroite adaptée.
-• Extension navigateur alignée (Chrome, Edge, Firefox).
+• Sentinelle, « Réparer ma sécurité » : « Arrêter » ne fait plus planter asukey. Après « Ignorer », la liste se réaffiche sans l’élément ignoré.
+• Transitions plus douces : pages, fiches et rubriques des réglages en fondu court, sans rejouer les cartes à chaque clic.
+• Boîtes de dialogue : barre de défilement fine d’asukey, avec une marge.
+• Aide › À propos : bandeau aux couleurs du logo.
+• Aide › Guide de démarrage : Microsoft Store ou installateur asukey-setup.exe sur GitHub.
+• Un seul fichier Windows hors Store : l’installateur. Le zip n’est plus proposé.
+• Extension : version 0.4.3 (Chrome, Edge, Firefox), alignée sur l’app.
 
 EN :
-• Sentinel — Fix my security: guided flow for breached, reused, then weak passwords (generator, copy, change on site).
-• Unlock with a FIDO2 security key (in addition to Windows Hello and the master password).
-• Email aliases (SimpleLogin, addy.io, Fastmail) and a narrower window layout.
-• Browser extension aligned (Chrome, Edge, Firefox).
+• Sentinel, “Fix my security”: Stop no longer crashes asukey. After Ignore, the open list refreshes without the ignored item.
+• Softer transitions: pages, item cards and settings sections fade in briefly, and cards no longer replay on every click.
+• Dialogs: asukey’s thin scrollbar, with a margin.
+• Help › About: banner in the logo colours.
+• Help › Getting started guide: Microsoft Store or the asukey setup EXE on GitHub.
+• One Windows file outside the Store: the installer. The zip is no longer offered.
+• Extension: version 0.4.3 (Chrome, Edge, Firefox), aligned with the app.
 
 ## 5. Après la certification
 

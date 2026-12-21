@@ -6,7 +6,7 @@ Le détail de chaque version publiée est dans le [journal des versions](CHANGEL
 
 ## Aujourd’hui
 
-- **Windows 11** : version publiée **0.4.2**. Installation par le Microsoft Store, ou par l’ancien fichier zip encore proposé sur [la page de téléchargement](https://sierrda-dev.github.io/asukey) jusqu’à la prochaine publication. Ensuite, le seul fichier Windows hors Store sera l’installateur EXE.
+- **Windows 11** : version publiée **0.4.3**. Installation par le Microsoft Store, ou par l’installateur `asukey-…-setup.exe` sur [la page de téléchargement](https://sierrda-dev.github.io/asukey).
 - **Extension Chrome, Edge, Firefox** : publiée dans les boutiques des navigateurs. Elle se relie à asukey installé sur le même PC.
 - **Android** : le code est dans ce dépôt (interface Material 3). L’application n’est **pas** encore sur le Play Store. Voir [android/LISEZMOI.md](../android/LISEZMOI.md).
 - **Mac** : en préparation, **non publiée**. Sans compte développeur Apple payant, pas de notarisation ni d’extension de remplissage installable. Voir [macos/README.md](../macos/README.md).
@@ -107,6 +107,6 @@ Les titres ci-dessous sont l’historique. « Livrée » veut dire : cette étap
 
 ## Après la 0.1.8
 
-Les versions 0.2 à 0.4.2 sont décrites dans le [journal](CHANGELOG.md). L’état actuel est en tête de cette page.
+Les versions 0.2 à 0.4.3 sont décrites dans le [journal](CHANGELOG.md). L’état actuel est en tête de cette page.
 
 Hors périmètre (cela demanderait un serveur ou des fonctions d’entreprise) : comptes et facturation, administration d’équipe, rôles fins et groupes, connexion unique d’entreprise, annuaires d’entreprise, journaux d’audit centralisés, comptes de service, alias d’e-mail hébergés par asukey, synchronisation en temps réel par un serveur asukey, délai et révocation d’un accès d’urgence.

@@ -54,7 +54,7 @@ Le guide pas à pas (créer le coffre, importer, navigateur, partage) est dans [
 ## Premiers pas, dans l’ordre
 
 1. **Crée ton coffre.** Choisis un **mot de passe maître** : le seul mot de passe que tu dois retenir. Un exemple de forme : quatre mots au hasard, comme `tortue-orage-cuillère-Lisbonne`.
-2. **Enregistre le kit d’urgence** (un PDF) et imprime-le. Il contient ta **clé de récupération**. Sans mot de passe maître ni kit d’urgence, personne ne peut rouvrir le coffre, pas même l’éditeur d’asukey.
+2. **Enregistre le kit d’urgence** (un PDF) et imprime-le. Il contient ta **clé de récupération**. Sans mot de passe maître ni kit d’urgence, personne ne peut rouvrir le coffre, pas même l’éditeur d’asukey. L’écran de création permet de continuer sans enregistrer le PDF. La Sentinelle signale alors la clé manquante. Tu peux le créer plus tard dans **Réglages › Sécurité**.
 3. **Importe tes mots de passe** si tu en as déjà ailleurs : **Réglages › Importer et exporter › Importer depuis…**. Tu peux partir de Chrome, Edge ou Firefox, ou d’un fichier exporté depuis un autre gestionnaire. Après l’import, supprime le fichier exporté : il contient souvent tes mots de passe en clair.
 4. **Ajoute l’extension du navigateur** si tu veux qu’asukey remplisse les pages web. Dans asukey : menu **⋯** › **Installer l’extension de navigateur…**, choisis ton navigateur, installe l’extension depuis sa boutique, puis clique **Connecter à asukey** dans l’extension et autorise dans asukey.
 
@@ -64,9 +64,9 @@ L’extension fonctionne seulement si asukey est ouvert.
 
 - **Ranger** identifiants, cartes, identités, Wi-Fi, comptes bancaires, clés d’accès à un service, documents et notes. Tu peux ajouter des champs à toi, des étiquettes, des favoris, une archive et une corbeille.
 - **Remplir** une page dans Chrome, Edge, Brave ou Firefox : l’icône asukey apparaît dans le champ, tu cliques, tes identifiants s’insèrent. Rien n’est rempli sans ton clic.
-- **Utiliser une passkey** : une passkey (aussi appelée clé d’accès) permet de se connecter sans taper de mot de passe. Le site garde un cadenas ; asukey garde la clé qui va avec. Sur Windows 11 à jour, tu peux aussi faire d’asukey le gestionnaire de passkeys de Windows (**Réglages › Passkeys**).
+- **Utiliser une passkey** : une passkey (aussi appelée clé d’accès) permet de se connecter sans taper de mot de passe. Le site garde un cadenas ; asukey garde la clé qui va avec. Sur Windows 11 à jour, tu peux aussi faire d’asukey le gestionnaire de passkeys de Windows (**Réglages › Clés d’accès**).
 - **Lire un code 2FA** : un code 2FA est un nombre à 6 chiffres (parfois 10) qui change toutes les 30 secondes. Il s’ajoute au mot de passe pour prouver que c’est bien toi.
-- **Chercher sans ouvrir la grande fenêtre** : **Ctrl+Maj+Espace** ouvre une petite recherche. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application où tu étais.
+- **Chercher sans ouvrir la grande fenêtre** : **Ctrl+Maj+Espace** ouvre la recherche rapide. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application où tu étais.
 - **Déverrouiller plus vite** avec Windows Hello (visage, empreinte ou code PIN), ou avec une clé de sécurité USB. Le mot de passe maître reste demandé de temps en temps.
 - **Vérifier ta sécurité** avec la **Sentinelle** : elle signale les mots de passe faibles, réutilisés, anciens, ou déjà vus dans une fuite publique. La vérification des fuites est facultative et désactivée au départ.
 - **Synchroniser** le même coffre entre tes ordinateurs, par OneDrive, Google Drive, Dropbox, un dossier WebDAV ou un dossier déjà synchronisé. Le fichier part déjà chiffré : le service de stockage ne peut pas le lire.

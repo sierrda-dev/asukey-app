@@ -31,7 +31,7 @@ Ensuite, asukey te propose lui-même les nouvelles versions. Tu peux aussi le me
 ## 2. Créer ton coffre
 
 1. Choisis un **mot de passe maître** long et facile à retenir. C’est le seul mot de passe à retenir. Exemple de forme : quatre mots au hasard, `tortue-orage-cuillère-Lisbonne`.
-2. Enregistre le **kit d’urgence** (PDF) et imprime-le. Il contient ta **clé de récupération**. Cette clé sert si tu oublies le mot de passe maître. Sans mot de passe maître ni kit d’urgence, personne ne peut rouvrir le coffre.
+2. Enregistre le **kit d’urgence** (PDF) et imprime-le. Il contient ta **clé de récupération**. Cette clé sert si tu oublies le mot de passe maître. Sans mot de passe maître ni kit d’urgence, personne ne peut rouvrir le coffre. L’écran « Protège ton accès » permet de continuer sans enregistrer le PDF. La Sentinelle signale alors la clé de récupération manquante. Fais-le dès que tu peux : **Réglages › Sécurité**.
 3. Ton coffre est enregistré dans `Documents\asukey\asukey.vault` (ou `Documents\Coffre\Coffre.vault` s’il a été créé avant le changement de nom). Une sauvegarde chiffrée est faite automatiquement chaque jour.
 
 > Personne ne peut récupérer ton mot de passe maître à ta place, ni l’auteur d’asukey. Garde le kit d’urgence en lieu sûr, hors de l’ordinateur si tu peux.
@@ -60,11 +60,11 @@ asukey doit être ouvert pour que l’extension fonctionne. Si le coffre est ver
 
 Opera, Vivaldi et les autres navigateurs basés sur Chrome utilisent l’extension Chrome.
 
-### Passkeys sans l’extension (Windows 11)
+### Clés d’accès sans l’extension (Windows 11)
 
 Avec Windows 11 à jour (mise à jour de sécurité de novembre 2025 ou plus récente), asukey peut devenir le gestionnaire de passkeys de Windows. Les sites, dans tous les navigateurs, et les applications peuvent alors enregistrer et utiliser leurs passkeys dans asukey, avec Windows Hello.
 
-1. **Réglages › Passkeys › Gestionnaire de passkeys de Windows** : active l’option.
+1. **Réglages › Clés d’accès › Gestionnaire de passkeys de Windows** : active l’option.
 2. Windows ouvre **Paramètres › Comptes › Passkeys › Options avancées** : active **asukey**.
 3. Sur un site, choisis « Créer une passkey ». Windows propose asukey. Si le coffre est verrouillé, asukey s’ouvre et attend ton mot de passe ou Windows Hello.
 
@@ -77,13 +77,13 @@ Un coffre partagé est un fichier chiffré rangé dans un **dossier synchronisé
 ### La personne qui partage
 
 1. Page **Partage** › **Nouveau coffre partagé** : choisis un modèle (Famille, Couple, Équipe…), un nom et l’endroit où le ranger.
-2. **Qui invites-tu ?** : indique le prénom et ce que la personne pourra faire (**ajouter et modifier**, ou **voir et copier**).
+2. **Qui invites-tu ?** : indique le prénom et ce que la personne pourra faire (**ajouter et modifier**, ou **voir et copier seulement**).
 3. asukey affiche un **code de six mots** et un message prêt à envoyer. Clique **Copier le message**, puis colle-le dans un SMS, une messagerie ou un e-mail.
 4. Partage le dossier `asukey\Partagés` avec la personne dans OneDrive ou Google Drive (clic droit › Partager, avec l’autorisation de modifier). Le bouton **Ouvrir le dossier** y mène.
 
 Dès que la personne a tapé le code, asukey l’ajoute au coffre à ta prochaine ouverture. Tu vois alors un message du type « Marie a rejoint « Famille » ».
 
-Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : menu **⋯** de la fiche › **Envoi sécurisé**. L’envoi sécurisé crée une page chiffrée pour une personne, avec un code à transmettre à part.
+Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : bouton **Envoi sécurisé** sur la fiche, ou menu **⋯** de la fiche › **Envoi sécurisé…**. L’envoi sécurisé crée une page chiffrée pour une personne, avec un code à transmettre à part.
 
 ### La personne invitée
 
@@ -97,16 +97,16 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 
 ## 6. Plusieurs ordinateurs et accès d’urgence
 
-- **Synchroniser** : **Réglages › Synchronisation**. Tu peux connecter OneDrive, Google Drive ou Dropbox, indiquer un serveur WebDAV, ou déplacer le coffre dans un dossier déjà synchronisé. Sur l’autre ordinateur : écran de verrouillage › **⋮** › **Ouvrir un autre coffre…**, puis le même mot de passe maître (et la clé secrète, si tu en as une). Les modifications faites d’un côté apparaissent de l’autre. Si les deux ont changé en même temps, asukey fusionne élément par élément.
-- **Accès d’urgence** : un proche qui utilise asukey te donne son code de partage. **Réglages › Accès d’urgence › Ajouter…** crée un fichier `.coffre-secours` que lui seul peut ouvrir. Remets-le comme une enveloppe scellée. Le jour venu, il choisit **Ouvrir un accès d’urgence reçu** dans ses réglages et obtient une copie de ton coffre (sans les pièces jointes), protégée par son propre mot de passe.
+- **Synchroniser** : **Réglages › Synchronisation**. Tu peux connecter OneDrive, Google Drive ou Dropbox, indiquer un serveur WebDAV, ou déplacer le coffre dans un dossier déjà synchronisé. Sur l’autre ordinateur : écran de verrouillage › **⋯** › **Ouvrir un autre coffre…**, puis le même mot de passe maître (et la clé secrète, si tu en as une). Les modifications faites d’un côté apparaissent de l’autre. Si les deux ont changé en même temps, asukey fusionne élément par élément.
+- **Accès d’urgence** : un proche qui utilise asukey te donne son code de partage. **Réglages › Accès d’urgence › Ajouter…** crée un fichier `.coffre-secours` que lui seul peut ouvrir. Remets-le comme une enveloppe scellée. Le jour venu, il choisit **Réglages › Accès d’urgence › Ouvrir un accès d’urgence reçu** et obtient une copie de ton coffre (sans les pièces jointes), protégée par son propre mot de passe.
 
 ## 7. Bon à savoir
 
 - **Mises à jour** : quand une nouvelle version sort, asukey te la propose avec ses nouveautés. « Mettre à jour maintenant » installe et rouvre asukey. Ton coffre et tes réglages sont conservés. La version du Microsoft Store se met à jour par le Store, la version installée depuis GitHub par asukey lui-même.
-- **Ctrl+Maj+Espace** ouvre l’accès rapide pour chercher un mot de passe depuis n’importe où. **Ctrl+Maj+Entrée** y tape l’identifiant et le mot de passe dans l’application que tu utilisais.
+- **Ctrl+Maj+Espace** ouvre la recherche rapide pour chercher un mot de passe depuis n’importe où. **Ctrl+Maj+Entrée** y tape l’identifiant et le mot de passe dans l’application que tu utilisais. Le raccourci se règle dans **Réglages › Apparence › Raccourci de la recherche rapide**.
 - **Clic droit** sur un élément de la liste : copier, ouvrir le site, **afficher en grand** (pour recopier un mot de passe sur une télé ou une console).
 - **Windows Hello** (visage, empreinte, code PIN) : **Réglages › Sécurité**. Une clé de sécurité USB peut aussi déverrouiller asukey, si tu en ajoutes une.
-- La **Sentinelle** signale les mots de passe faibles, réutilisés ou apparus dans des fuites. « Réparer les alertes » te guide pour les corriger, un par un.
+- La **Sentinelle** signale les mots de passe faibles, réutilisés ou apparus dans des fuites. Le bouton « Réparer N alerte(s) » ouvre le parcours « Réparer ma sécurité », qui te guide pour les corriger, un par un.
 - Un **code 2FA** est un nombre qui change toutes les 30 secondes. asukey peut le ranger à côté de l’identifiant et le remplir dans le navigateur.
 - asukey se verrouille tout seul après un temps d’inactivité, et quand tu verrouilles Windows.
 - Pour désinstaller : **Paramètres Windows › Applications › asukey › Désinstaller**. Ton fichier de coffre dans Documents n’est pas supprimé.

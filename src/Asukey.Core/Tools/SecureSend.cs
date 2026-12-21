@@ -141,7 +141,7 @@ if(d.note)m.append(el('div','f note',d.note));}})();
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%CSP%%'; style-src 'unsafe-inline'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
-<title>Envoi sécurisé Coffre</title>
+<title>Envoi sécurisé asukey</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f7fb;--card:#fff;--fg:#14161c;--mut:#667;--acc:#1a6ef5;--bd:#e3e5ec}
 @media(prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--fg:#eceef3;--mut:#9aa;--bd:#2a2e38}}

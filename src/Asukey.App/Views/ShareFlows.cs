@@ -329,7 +329,7 @@ internal static class ShareFlows
             var inv = f.Invitation;
             var card = Ui.V(2,
                 Ui.Text(T("« {0} » de la part de {1}", inv.VaultName, inv.OwnerName), 14, bold: true),
-                Ui.Text(T("{0} · expire le {1}", inv.Role == "editor" ? T("Ajouter et modifier") : T("Voir et copier"), Ui.Date(inv.Expires)), 12, muted: true),
+                Ui.Text(T("{0} · expire le {1}", inv.Role == "editor" ? T("Ajouter et modifier") : T("Voir et copier seulement"), Ui.Date(inv.Expires)), 12, muted: true),
                 Ui.Text(T("Identité de {0} : {1}", inv.OwnerName, inv.OwnerEmojis), 12.5));
             list.Items.Add(new RadioButton { Content = card, Tag = f });
         }

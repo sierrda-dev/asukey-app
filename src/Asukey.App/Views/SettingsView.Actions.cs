@@ -338,7 +338,7 @@ public sealed partial class SettingsView : UserControl
     /* ---------- Accès d'urgence (0.1.1) ---------- */
     private async Task EmergencyGrantAsync()
     {
-        var code = await Dialogs.PromptAsync(T("Contact de confiance"), T("Colle le code de partage de ton contact. Il le trouve dans Réglages › Partage."), action: "Continuer");
+        var code = await Dialogs.PromptAsync(T("Contact de confiance"), T("Colle le code de partage de ton contact. Il le trouve dans Réglages › Partage › Mon code de partage."), action: "Continuer");
         if (string.IsNullOrWhiteSpace(code)) return;
         SharePerson who;
         try { who = ShareCrypto.ParseShareCode(code); }
@@ -352,7 +352,7 @@ public sealed partial class SettingsView : UserControl
         {
             await File.WriteAllTextAsync(path, S.CreateEmergencyAccess(code, note));
             Build();
-            await Dialogs.InfoAsync(T("Accès d'urgence créé"), T("Remets « {0} » à {1}. Le fichier est chiffré pour {1} seul. Pour l'utiliser : Réglages › Ouvrir un accès d'urgence reçu.", Path.GetFileName(path), who.Name));
+            await Dialogs.InfoAsync(T("Accès d'urgence créé"), T("Remets « {0} » à {1}. Le fichier est chiffré pour {1} seul. Pour l'utiliser : Réglages › Accès d'urgence › Ouvrir un accès d'urgence reçu.", Path.GetFileName(path), who.Name));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException) { await Dialogs.ErrorAsync(e.Message); }
     }
