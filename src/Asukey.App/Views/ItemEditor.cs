@@ -658,7 +658,7 @@ internal static class ItemEditor
         }
 
         var warnedNoUser = false;
-        void Save()
+        async void Save()
         {
             if (Apply(validate: true) is { } problem) { error.Severity = InfoBarSeverity.Error; error.Message = problem; error.IsOpen = true; return; }
             // Mot de passe sans identifiant (0.1.9) : souvent un oubli ; on le signale une fois, « Enregistrer » à nouveau confirme.
@@ -671,7 +671,7 @@ internal static class ItemEditor
                 return;
             }
             error.Severity = InfoBarSeverity.Error;
-            try { s.Upsert(it); result = EditorResult.Saved; dialog.Hide(); }
+            try { await host.VaultAsync(() => s.Upsert(it)); result = EditorResult.Saved; dialog.Hide(); }
             catch (VaultException ex) { error.Message = ex.Message; error.IsOpen = true; }
         }
         save.Click += (_, _) => Save();
@@ -686,7 +686,7 @@ internal static class ItemEditor
         var leaving = false; // fermeture voulue : verrouillage (brouillon gardé) ou « Abandonner »
         void OnLocking()
         {
-            try { Apply(validate: false); s.SaveDraft(it); draftSaved = true; }
+            try { Apply(validate: false); s.KeepDraft(it); draftSaved = true; }
             catch (Exception ex) when (ex is VaultException or IOException or ObjectDisposedException) { Diagnostics.Log("Brouillon : " + ex.Message); }
             leaving = true;
             dialog.Hide();
@@ -744,7 +744,7 @@ internal static class ItemEditor
         keepEditing.Click += (_, _) => { result = EditorResult.Cancelled; ShowDiscard(false); title.Focus(FocusState.Programmatic); };
         await Dialogs.ShowAsync(dialog);
         if (switchTo != null) CaptureCommon();
-        if (result != EditorResult.Saved && switchTo == null && !draftSaved && host.Session != null && s.Drafts.Any(d => d.Id == it.Id)) s.DiscardDraft(it.Id);
+        if (result != EditorResult.Saved && switchTo == null && !draftSaved && host.Session != null && s.Drafts.Any(d => d.Id == it.Id)) await host.VaultAsync(() => s.DiscardDraft(it.Id));
         return (result, switchTo);
     }
 }

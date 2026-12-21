@@ -67,12 +67,12 @@ public sealed class ItemDetail : Grid
         }
         else if (canEdit)
         {
-            actions.Children.Add(Ui.Button(T("Restaurer"), () => { S.Restore(it.Id); _shell.AfterRemoval(); }, accent: true, glyph: ""));
+            actions.Children.Add(Ui.Button(T("Restaurer"), () => _ = RestoreAsync(it.Id), accent: true, glyph: ""));
             actions.Children.Add(Ui.Button(T("Supprimer définitivement"), async () =>
             {
                 if (!await Dialogs.ConfirmAsync(null, T("Supprimer définitivement ?"), T("« {0} » et ses pièces jointes seront supprimés définitivement.", it.Title), T("Supprimer"), destructive: true)) return;
                 if (_host.Session is not { } s) return;
-                s.Purge(it.Id); _shell.AfterRemoval();
+                await _host.VaultAsync(() => s.Purge(it.Id)); _shell.AfterRemoval();
             }, glyph: "", danger: true));
         }
         actions.VerticalAlignment = VerticalAlignment.Center;
@@ -93,7 +93,7 @@ public sealed class ItemDetail : Grid
         {
             var favButton = new Button { Content = icon, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = Theme.RadiusCard };
             Ui.Paint(favButton, Theme.Transparent, Theme.Transparent, Theme.Ink);
-            favButton.Click += (_, _) => S.SetFavorite(it.Id, !it.Fav);
+            favButton.Click += (_, _) => _ = _host.VaultAsync(() => S.SetFavorite(it.Id, !it.Fav));
             var favName = it.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris");
             AutomationProperties.SetName(favButton, favName); ToolTipService.SetToolTip(favButton, favName);
             hero.Children.Add(favButton);
@@ -159,7 +159,7 @@ public sealed class ItemDetail : Grid
                     {
                         if (!await Dialogs.ConfirmAsync(null, T("Supprimer la clé d'accès ?"), T("Tu ne pourras plus te connecter à {0} avec cette clé. Retire-la aussi dans les réglages du site.", pk.RpId), T("Supprimer"), true)) return;
                         if (_host.Session is not { } s) return;
-                        var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); s.Upsert(c);
+                        var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); await _host.VaultAsync(() => s.Upsert(c));
                     }));
                 });
                 fields.Children.Insert(at++, row);
@@ -211,7 +211,7 @@ public sealed class ItemDetail : Grid
                 {
                     if (!await Dialogs.ConfirmAsync(null, T("Retirer la pièce jointe ?"), a.Name, T("Retirer"), true)) return;
                     if (_host.Session is not { } s) return;
-                    s.RemoveAttachment(it.Id, a.Id);
+                    await _host.VaultAsync(() => s.RemoveAttachment(it.Id, a.Id));
                 }));
                 AddRight(row, acts);
                 box.Children.Add(row);
@@ -286,7 +286,7 @@ public sealed class ItemDetail : Grid
                     AddRight(row, Ui.Subtle(T("Restaurer"), async () =>
                     {
                         if (!await Dialogs.ConfirmAsync(null, T("Restaurer cette version ?"), T("La version actuelle est conservée dans l'historique."), T("Restaurer"))) return;
-                        S.RestoreVersion(it.Id, idx); _host.Notify(T("Version restaurée."));
+                        await _host.VaultAsync(() => S.RestoreVersion(it.Id, idx)); _host.Notify(T("Version restaurée."));
                     }));
                 }
                 list.Children.Add(row);
@@ -475,8 +475,8 @@ public sealed class ItemDetail : Grid
                 var stop = new MenuFlyoutItem { Text = T("Ne plus proposer"), Icon = Ui.Icon("") };
                 stop.Click += (_, _) =>
                 {
-                    S.SetAlertIgnored(id, kind, true); _shell.InvalidateReport(); _shell.OpenItem(id);
-                    _host.NotifyUndo(T("Suggestion ignorée."), () => { _host.Session?.SetAlertIgnored(id, kind, false); _shell.InvalidateReport(); _shell.OpenItem(id); });
+                    _ = IgnoreAlertAsync(id, kind, true);
+                    _host.NotifyUndo(T("Suggestion ignorée."), () => _ = IgnoreAlertAsync(id, kind, false));
                 };
                 menu.Items.Add(stop);
                 b.ContextFlyout = menu;
@@ -530,7 +530,8 @@ public sealed class ItemDetail : Grid
         {
             var info = new FileInfo(f);
             if (info.Length > VaultSession.MaxAttachmentBytes) { await Dialogs.ErrorAsync(T("Fichier trop volumineux (50 Mo maximum).")); return; }
-            S.AddAttachment(_it.Id, info.Name, await File.ReadAllBytesAsync(f), MimeOf(info.Extension));
+            var bytes = await File.ReadAllBytesAsync(f);
+            await _host.VaultAsync(() => S.AddAttachment(_it.Id, info.Name, bytes, MimeOf(info.Extension)));
         }
         catch (Exception e) when (e is IOException or VaultException) { await Dialogs.ErrorAsync(e.Message); }
     }
@@ -616,21 +617,65 @@ public sealed class ItemDetail : Grid
     }
 
     /// <summary>Déplace l'élément vers <paramref name="target"/>, avec « Annuler » dans la notification.</summary>
-    private void MoveTo(VaultView target)
+    private async void MoveTo(VaultView target)
     {
         if (_host.Session == null) return;
         var it = _it;
         try
         {
             var from = it.VaultId; var id = it.Id;
-            var c = it.Clone(); c.VaultId = target.Id; S.Upsert(c);
-            _host.NotifyUndo(T("« {0} » déplacé vers {1}.", it.Title, target.Name), () =>
-            {
-                if (_host.Session is not { } s2 || s2.Items.FirstOrDefault(x => x.Id == id) is not { } now || !s2.CanEdit(from)) return;
-                var back = now.Clone(); back.VaultId = from; s2.Upsert(back); _shell.OpenItem(id);
-            });
+            var c = it.Clone(); c.VaultId = target.Id; await _host.VaultAsync(() => S.Upsert(c));
+            _host.NotifyUndo(T("« {0} » déplacé vers {1}.", it.Title, target.Name), () => _ = UndoMoveAsync(id, from));
         }
         catch (VaultException e) { Diagnostics.Log("Déplacer : " + e.Message); _host.Notify(e.Message); }
+    }
+
+    private async Task UndoMoveAsync(string id, string from)
+    {
+        if (_host.Session is not { } s2 || s2.Items.FirstOrDefault(x => x.Id == id) is not { } now || !s2.CanEdit(from)) return;
+        var back = now.Clone(); back.VaultId = from; await _host.VaultAsync(() => s2.Upsert(back)); _shell.OpenItem(id);
+    }
+
+    private async Task RestoreAsync(string id)
+    {
+        await _host.VaultAsync(() => S.Restore(id));
+        _shell.AfterRemoval();
+    }
+
+    private async Task DuplicateAsync(VaultItem c)
+    {
+        await _host.VaultAsync(() => S.Upsert(c));
+        _shell.OpenItem(c.Id);
+    }
+
+    private async Task ArchiveAsync(bool archived)
+    {
+        await _host.VaultAsync(() => S.Archive(_it.Id, archived));
+        _shell.AfterRemoval();
+    }
+
+    private async Task TrashAsync()
+    {
+        var id = _it.Id;
+        var title = _it.Title;
+        await _host.VaultAsync(() => S.Trash(id));
+        _shell.AfterRemoval();
+        _host.NotifyUndo(T("« {0} » est dans la corbeille.", title), () => _ = UndoTrashAsync(id));
+    }
+
+    private async Task UndoTrashAsync(string id)
+    {
+        if (_host.Session is not { } s) return;
+        await _host.VaultAsync(() => s.Restore(id));
+        _shell.OpenItem(id);
+    }
+
+    private async Task IgnoreAlertAsync(string id, string kind, bool ignored)
+    {
+        if (_host.Session is not { } s) return;
+        await _host.VaultAsync(() => s.SetAlertIgnored(id, kind, ignored));
+        _shell.InvalidateReport();
+        _shell.OpenItem(id);
     }
 
     private Button MoreButton(bool canEdit)
@@ -648,18 +693,13 @@ public sealed class ItemDetail : Grid
             Item(T("Dupliquer"), "", () =>
             {
                 var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
-                S.Upsert(c); _shell.OpenItem(c.Id);
+                _ = DuplicateAsync(c);
             });
             if (_it.Versions is { Count: > 0 }) Item(T("Versions précédentes…"), "", () => _ = VersionsAsync());
             menu.Items.Add(new MenuFlyoutSeparator());
-            if (_it.Archived == true) Item(T("Désarchiver"), "", () => { S.Archive(_it.Id, false); _shell.AfterRemoval(); });
-            else Item(T("Archiver"), "", () => { S.Archive(_it.Id, true); _shell.AfterRemoval(); });
-            Item(T("Mettre à la corbeille"), "", () =>
-            {
-                var id = _it.Id;
-                S.Trash(id); _shell.AfterRemoval();
-                _host.NotifyUndo(T("« {0} » est dans la corbeille.", _it.Title), () => { _host.Session?.Restore(id); _shell.OpenItem(id); });
-            });
+            if (_it.Archived == true) Item(T("Désarchiver"), "", () => _ = ArchiveAsync(false));
+            else Item(T("Archiver"), "", () => _ = ArchiveAsync(true));
+            Item(T("Mettre à la corbeille"), "", () => _ = TrashAsync());
         }
         // Discret comme « Envoi sécurisé » et « Modifier » (0.3.1) : sans fond ni contour, survol seulement.
         var b = new Button
@@ -746,7 +786,7 @@ public sealed class ItemDetail : Grid
         var names = recipients.Text.Split([',', ';', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
         var pkg = SecureSend.Create(_it.Title, boxes.Where(x => x.Box.IsChecked == true).Select(x => x.Field).ToList(), notes.IsChecked == true ? _it.Notes : "", validity, session.Data.Profile?.FullName ?? "", names);
         await File.WriteAllTextAsync(file, pkg.Html);
-        session.RecordSend(_it, pkg.Codes.Keys.ToList(), pkg.Expires, file);
+        await _host.VaultAsync(() => session.RecordSend(_it, pkg.Codes.Keys.ToList(), pkg.Expires, file));
         var codes = Ui.V(10);
         foreach (var (who, c) in pkg.Codes)
         {
@@ -783,7 +823,7 @@ public sealed class ItemDetail : Grid
         }
         var d = new ContentDialog { Title = T("Versions précédentes"), Content = Ui.V(8, Ui.Text(T("La version actuelle reste dans l'historique."), muted: true), list), PrimaryButtonText = T("Restaurer"), CloseButtonText = T("Annuler") };
         if (await Dialogs.ShowAsync(d) != ContentDialogResult.Primary || list.SelectedItem is not ListViewItem { Tag: int idx }) return;
-        S.RestoreVersion(_it.Id, idx);
+        await _host.VaultAsync(() => S.RestoreVersion(_it.Id, idx));
         _host.Notify(T("Version restaurée."));
     }
 

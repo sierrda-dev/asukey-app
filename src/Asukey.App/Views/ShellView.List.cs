@@ -67,9 +67,16 @@ public sealed partial class ShellView
                     var isNew = S.Get(draft.Id) == null;
                     if (await ItemEditor.EditAsync(_host, draft.Clone(), isNew)) { MarkReportDirty(); _expiring = null; OpenItem(draft.Id); }
                 }, accent: true),
-                Ui.Subtle(T("Supprimer"), () => { S.DiscardDraft(draft.Id); BuildDrafts(); }));
+                Ui.Subtle(T("Supprimer"), () => _ = DiscardDraftAsync(draft.Id)));
+
             _drafts.Children.Add(Ui.Banner(T("Brouillon non enregistré : {0}", name), "info", actions));
         }
+    }
+
+    private async Task DiscardDraftAsync(string id)
+    {
+        await _host.VaultAsync(() => S.DiscardDraft(id));
+        BuildDrafts();
     }
 
     private async Task ConnectBrowserAsync()

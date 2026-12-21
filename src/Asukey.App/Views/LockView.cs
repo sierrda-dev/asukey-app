@@ -393,6 +393,7 @@ public sealed class LockView : Grid
         Busy(true); _error.Visibility = Visibility.Collapsed;
         try
         {
+            await _host.WhenLockFinished;
             await _host.Cloud.PullBeforeUnlockAsync(); // version la plus récente du cloud (0.1.5.1)
             var s = await VaultSession.OpenAsync(_host.Settings.VaultPath, _pw.Password, _host.Policy, secretKey, allowOlder);
             _pw.Password = "";
@@ -451,8 +452,9 @@ public sealed class LockView : Grid
         try
         {
             dek = await WindowsHello.UnlockAsync(blob);
+            await _host.WhenLockFinished;
             await _host.Cloud.PullBeforeUnlockAsync();
-            var s = VaultSession.OpenWithKey(_host.Settings.VaultPath, dek, _host.Policy, allowOlder);
+            var s = await VaultSession.OpenWithKeyAsync(_host.Settings.VaultPath, dek, _host.Policy, allowOlder);
             await CelebrateAsync();
             _host.Opened(s, viaPassword: false);
         }
@@ -481,8 +483,9 @@ public sealed class LockView : Grid
         try
         {
             dek = await _host.UnlockWithSecurityKeyAsync();
+            await _host.WhenLockFinished;
             await _host.Cloud.PullBeforeUnlockAsync();
-            var s = VaultSession.OpenWithKey(_host.Settings.VaultPath, dek, _host.Policy, allowOlder, audit: "unlock_security_key");
+            var s = await VaultSession.OpenWithKeyAsync(_host.Settings.VaultPath, dek, _host.Policy, allowOlder, audit: "unlock_security_key");
             await CelebrateAsync();
             _host.Opened(s, viaPassword: false);
         }
@@ -512,11 +515,12 @@ public sealed class LockView : Grid
         try
         {
             VaultSession s;
-            try { s = VaultSession.OpenWithRecovery(_host.Settings.VaultPath, code, _host.Policy); }
+            await _host.WhenLockFinished;
+            try { s = await VaultSession.OpenWithRecoveryAsync(_host.Settings.VaultPath, code, _host.Policy); }
             catch (VaultRollbackException e)
             {
                 if (!await ConfirmOlderAsync(e)) { Fail(T("Ancienne version du coffre : non ouverte.")); return; }
-                s = VaultSession.OpenWithRecovery(_host.Settings.VaultPath, code, _host.Policy, allowOlder: true);
+                s = await VaultSession.OpenWithRecoveryAsync(_host.Settings.VaultPath, code, _host.Policy, allowOlder: true);
             }
             string? next;
             while (true)

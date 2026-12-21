@@ -37,6 +37,8 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
     private readonly Dictionary<string, SharedVault> _map = [];
     private readonly Dictionary<string, (SharedState st, string path)> _pending = [];
     private readonly object _gate = new();
+    /// <summary>Éléments déjà lus des coffres partagés, jusqu'au prochain changement de fichier ou de contenu.</summary>
+    private List<VaultItem>? _itemCache;
     private Identity Me => session.Data.Identity!;
 
     public SharedVault? Get(string vaultId) { lock (_gate) return _map.GetValueOrDefault(vaultId); }
@@ -55,7 +57,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
     }
 
     /// <summary>Oublie un coffre partagé localement (Mode voyage), sans toucher au fichier partagé.</summary>
-    internal void Forget(string vaultId) { lock (_gate) _map.Remove(vaultId); }
+    internal void Forget(string vaultId) { lock (_gate) { _map.Remove(vaultId); _itemCache = null; } }
+
+    private void InvalidateItems() => _itemCache = null;
 
     /* ---------- Chargement ---------- */
     public void LoadAll()
@@ -69,7 +73,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         var located = false;
         if (!File.Exists(r.Share!.Path) && Locate(r) is { } found) { r.Share.Path = found; located = true; } // 0.1.5.2
         var fi = new FileInfo(r.Share!.Path);
-        if (!fi.Exists) { sv.Status = "missing"; return (false, false, null); }
+        if (!fi.Exists) { sv.Status = "missing"; InvalidateItems(); return (false, false, null); }
         if (r.Share.Hint == null && HintFor(fi.FullName) is { } hint) { r.Share.Hint = hint; located = true; }
         SharedState st;
         try
@@ -84,9 +88,10 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             // Invité pas encore ajouté et clé de l'invitation périmée : on attend le propriétaire (0.1.5.2).
             sv.Status = e.Code == "REVOKED" ? (r.Share.Pending == true ? "waiting" : "revoked") : "invalid"; sv.Error = e.Code; sv.Mtime = fi.LastWriteTimeUtc; sv.Size = fi.Length;
             if (e.Code == "REVOKED") sv.State = null;
+            InvalidateItems();
             return (located, false, null);
         }
-        catch (IOException) { sv.Status = "missing"; return (false, false, null); }
+        catch (IOException) { sv.Status = "missing"; InvalidateItems(); return (false, false, null); }
         var before = sv.State?.Payload["items"]?.ToJsonString();
         if (sv.State != null)
         {
@@ -98,23 +103,38 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         var changed = before != null && before != st.Payload["items"]?.ToJsonString();
         // En attente : on garde le rôle de l'invitation dans la référence (la clé reste celle de l'invitation).
         var pinChanged = st.Role == "pending" ? false : UpdatePin(r, st, st.Role);
+        InvalidateItems();
         return (pinChanged || located, changed, st.WriterId == Me.Id ? null : st.WriterName);
     }
 
     /* ---------- Éléments ---------- */
     public IEnumerable<VaultItem> AllItems()
     {
-        List<(string vid, JsonArray items)> snapshot;
-        lock (_gate) snapshot = _map.Values.Where(v => v.State != null && v.Status != "revoked").Select(v => (v.Ref.Id, (JsonArray)v.State!.Payload["items"]!.DeepClone())).ToList();
-        foreach (var (vid, items) in snapshot)
+        List<VaultItem> snapshot;
+        lock (_gate)
+        {
+            _itemCache ??= BuildItems();
+            foreach (var it in _itemCache) it.Fav = session.Data.SharedFavs.Contains(it.Id);
+            snapshot = [.. _itemCache];
+        }
+        foreach (var it in snapshot) yield return it;
+    }
+
+    private List<VaultItem> BuildItems()
+    {
+        var list = new List<VaultItem>();
+        foreach (var v in _map.Values.Where(v => v.State != null && v.Status != "revoked"))
+        {
+            if (v.State!.Payload["items"] is not JsonArray items) continue;
             foreach (var n in items)
             {
                 var it = n.Deserialize<VaultItem>(Canon.Options);
                 if (it == null) continue;
-                it.VaultId = vid;
-                it.Fav = session.Data.SharedFavs.Contains(it.Id);
-                yield return it;
+                it.VaultId = v.Ref.Id;
+                list.Add(it);
             }
+        }
+        return list;
     }
 
     internal void PutItem(VaultItem item)
@@ -131,6 +151,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             if (idx >= 0) items[idx] = node; else items.Add(node);
             sv.Dirty = true;
             Write(sv);
+            InvalidateItems();
         }
     }
 
@@ -146,6 +167,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             if (tombstone) ((JsonObject)sv.State.Payload["tombs"]!)[itemId] = Clock.Now();
             sv.Dirty = true;
             Write(sv);
+            InvalidateItems();
         }
     }
 
@@ -184,6 +206,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         var fi = new FileInfo(r.Share.Path);
         sv.Mtime = fi.LastWriteTimeUtc; sv.Size = fi.Length; sv.Dirty = false; sv.Status = "ok"; sv.Error = null; sv.LastSync = Clock.Now();
         UpdatePin(r, sv.State, sv.Role);
+        InvalidateItems();
     }
 
     /* ---------- Copies en conflit ---------- */
@@ -209,6 +232,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             }
             catch (Exception e) when (e is ShareException or IOException or UnauthorizedAccessException) { }
         }
+        if (merged) InvalidateItems();
         return merged;
     }
 
@@ -227,7 +251,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
                     if (Locate(sv.Ref) is { } found) { sv.Ref.Share.Path = found; pin = true; sv.Mtime = default; }
                 }
                 var fi = new FileInfo(sv.Ref.Share!.Path);
-                if (!fi.Exists) { if (sv.Status != "missing") { sv.Status = "missing"; any = true; } continue; }
+                if (!fi.Exists) { if (sv.Status != "missing") { sv.Status = "missing"; InvalidateItems(); any = true; } continue; }
                 if (force || (sv.Status != "ok" && sv.Status != "invalid") || fi.LastWriteTimeUtc != sv.Mtime || fi.Length != sv.Size)
                 {
                     var was = sv.Status;
@@ -272,7 +296,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             session.Tomb(id);
         }
         var fi = new FileInfo(file);
-        lock (_gate) _map[vaultId] = new SharedVault { Ref = v, State = st, Role = "owner", Status = "ok", LastSync = Clock.Now(), Mtime = fi.LastWriteTimeUtc, Size = fi.Length };
+        lock (_gate) { _map[vaultId] = new SharedVault { Ref = v, State = st, Role = "owner", Status = "ok", LastSync = Clock.Now(), Mtime = fi.LastWriteTimeUtc, Size = fi.Length }; InvalidateItems(); }
         session.Log("share_create", detail: v.Name);
         session.Save();
         return file;
@@ -372,7 +396,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         var v = session.Data.Vaults.FirstOrDefault(x => x.Id == vaultId && x.Share != null) ?? throw new VaultException("NOT_FOUND");
         if (v.Share!.OwnerId == Me.Id) throw new ShareException("OWNER");
         session.Data.Vaults.Remove(v);
-        lock (_gate) _map.Remove(vaultId);
+        lock (_gate) { _map.Remove(vaultId); InvalidateItems(); }
         session.Log("share_leave", detail: v.Name);
         session.Save();
     }
@@ -391,7 +415,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         MoveAttachments(file + ".pj", session.FilePath + ".pj", session.Data.Items.Where(i => i.VaultId == vaultId).SelectMany(i => i.Attachments ?? []));
         sv.Ref.Name = sv.State.Payload["meta"]?["name"]?.GetValue<string>() ?? sv.Ref.Name;
         sv.Ref.Share = null;
-        lock (_gate) _map.Remove(vaultId);
+        lock (_gate) { _map.Remove(vaultId); InvalidateItems(); }
         try { File.Delete(file); } catch (IOException) { }
         session.Log("share_stop", detail: sv.Ref.Name);
         session.Save();
@@ -420,7 +444,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         lock (_gate)
         {
             foreach (var sv in _map.Values) if (sv.State != null) System.Security.Cryptography.CryptographicOperations.ZeroMemory(sv.State.Key);
-            _map.Clear(); _pending.Clear();
+            _map.Clear(); _pending.Clear(); _itemCache = null;
         }
     }
 }

@@ -176,7 +176,7 @@ public sealed partial class WatchtowerView
         var copy = Ui.Button(T("Copier"), () => _host.Copy(_proposed, it, "password", T("Nouveau mot de passe")), glyph: "\uE8C8");
         var genRow = Ui.H(8, regen, copy);
 
-        var save = Ui.Button(T("Enregistrer et suivant"), () => SaveAndNext(it), accent: true, glyph: "\uE73E");
+        var save = Ui.Button(T("Enregistrer et suivant"), () => _ = SaveAndNext(it), accent: true, glyph: "\uE73E");
         AutomationProperties.SetName(save, T("Enregistrer le nouveau mot de passe et passer au suivant"));
         var actions = new StackPanel { Spacing = 10, Orientation = Orientation.Horizontal };
         actions.Children.Add(save);
@@ -186,7 +186,7 @@ public sealed partial class WatchtowerView
 
         var secondary = Ui.H(16,
             Link(T("Passer"), SkipCurrent),
-            Link(T("Ignorer cette alerte"), () => IgnoreCurrent(it, step.Kind)));
+            Link(T("Ignorer cette alerte"), () => _ = IgnoreCurrent(it, step.Kind)));
 
         var status = new TextBlock
         {
@@ -258,7 +258,7 @@ public sealed partial class WatchtowerView
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
     }
 
-    private void SaveAndNext(VaultItem it)
+    private async Task SaveAndNext(VaultItem it)
     {
         if (_host.Session is not { } s || _proposed.Length == 0) return;
         if (_proposed == it.Field("password"))
@@ -268,7 +268,7 @@ public sealed partial class WatchtowerView
         }
         var copy = it.Clone();
         copy.Fields["password"] = _proposed;
-        try { s.Upsert(copy); }
+        try { await _host.VaultAsync(() => s.Upsert(copy)); }
         catch (VaultException e) { _ = Dialogs.ErrorAsync(e.Message); return; }
         _repairFixed++;
         _host.Copy(_proposed, copy, "password", T("Nouveau mot de passe"));
@@ -305,10 +305,10 @@ public sealed partial class WatchtowerView
         Build();
     }
 
-    private void IgnoreCurrent(VaultItem it, string kind)
+    private async Task IgnoreCurrent(VaultItem it, string kind)
     {
         if (_host.Session is not { } s) return;
-        s.SetAlertIgnored(it.Id, kind, true);
+        await _host.VaultAsync(() => s.SetAlertIgnored(it.Id, kind, true));
         _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _breaches);
         _shell.InvalidateReport();
         _repairIndex++;

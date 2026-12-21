@@ -240,7 +240,7 @@ public sealed class SharingView : UserControl
             var cancel = Ui.Subtle(T("Annuler"), async () =>
             {
                 if (!await Dialogs.ConfirmAsync(null, T("Annuler l'invitation de {0} ?", inv.For), T("Le code ne fonctionnera plus. La clé du coffre est renouvelée."), T("Annuler l'invitation"), true)) return;
-                try { s.Shared.CancelInvitation(inv.Id); Build(); }
+                try { await _host.VaultAsync(() => s.Shared.CancelInvitation(inv.Id)); Build(); }
                 catch (Exception e) when (e is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(ShareFlows.Error(e)); }
             });
             mid.Children.Add(Ui.H(6, chip, cancel));
@@ -256,7 +256,7 @@ public sealed class SharingView : UserControl
             {
                 var f = await Ui.PickOpenAsync(SharedVaults.Extension);
                 if (f == null) return;
-                try { s.Shared.Relocate(v.Id, f); _host.Notify(T("« {0} » retrouvé.", v.Name)); Build(); }
+                try { await _host.VaultAsync(() => s.Shared.Relocate(v.Id, f)); _host.Notify(T("« {0} » retrouvé.", v.Name)); Build(); }
                 catch (Exception e) when (e is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(ShareFlows.Error(e)); }
             }, accent: true, glyph: ""));
         if (v.IsOwner && v.Status == "ok") buttons.Children.Add(Ui.Button(T("Inviter…"), () => _ = ShareFlows.InviteAsync(_host, v.Id), accent: v.Status == "ok", glyph: ""));

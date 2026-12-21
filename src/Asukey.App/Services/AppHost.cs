@@ -183,6 +183,12 @@ public sealed partial class AppHost : IBridgeHost
         return tcs.Task;
     }
 
+    /// <summary>Travail du coffre (enregistrement, fusion) hors du fil de l'interface. La fenêtre reste utilisable.</summary>
+    public Task VaultAsync(Action work) => Task.Run(work);
+
+    /// <summary>Même chose, avec un résultat (élément enregistré, etc.).</summary>
+    public Task<T> VaultAsync<T>(Func<T> work) => Task.Run(work);
+
     /* ---------------- Ouverture / verrouillage ---------------- */
     public bool VaultExists => File.Exists(Settings.VaultPath);
 
@@ -243,19 +249,37 @@ public sealed partial class AppHost : IBridgeHost
         SaveSettings();
     }
 
+    private bool _locking;
+    private TaskCompletionSource? _lockDone;
+    /// <summary>Terminé quand l'enregistrement de verrouillage a fini et que la clé est effacée.</summary>
+    public Task WhenLockFinished => _lockDone?.Task ?? Task.CompletedTask;
+
     public void Lock()
     {
-        if (Session == null) return;
+        if (Session == null || _locking) return;
+        _locking = true;
+        _lockDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         if (Presenting) { Presenting = false; ApplyCaptureProtection(); }
         RememberLockPhoto();
         try { Locking?.Invoke(); } catch (Exception e) when (e is IOException or InvalidOperationException) { Diagnostics.Log("Verrouillage : " + e.Message); }
         _sshCts?.Cancel(); _sshCts = null;
-        try { Session.Save(); } catch (IOException e) { Diagnostics.Log("Enregistrement au verrouillage : " + e.Message); }
-        Session.Dispose();
+        var s = Session;
         Session = null;
         Asukey.Core.Security.Strength.ClearCache(); // les mots de passe évalués ne restent pas en mémoire
         ClearClipboardNow();
         Locked?.Invoke();
+        _ = FinishLockAsync(s);
+    }
+
+    /// <summary>Enregistre puis efface la clé, hors du fil de l'interface. Le cloud part ensuite.</summary>
+    private async Task FinishLockAsync(VaultSession s)
+    {
+        try { await s.SaveAsync(); }
+        catch (Exception e) when (e is IOException or ObjectDisposedException) { Diagnostics.Log("Enregistrement au verrouillage : " + e.Message); }
+        try { s.Dispose(); } catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); }
+        _locking = false;
+        _lockDone?.TrySetResult();
+        _lockDone = null;
         _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées au cloud (0.1.5.1)
     }
 
@@ -276,23 +300,38 @@ public sealed partial class AppHost : IBridgeHost
         Toast?.Invoke(T("Une autre copie d'asukey utilise la connexion avec le navigateur. Quitte-la pour que l'extension parle à celle-ci."));
     }
 
+    private int _syncTick;
+
     private void Tick()
     {
         Cloud.Tick(); // synchronisation cloud directe (0.1.5.1), coffre ouvert ou verrouillé
         BridgeTick();
         if (Session == null) return;
         if (Settings.AutoLockMinutes > 0 && Native.IdleTime() > TimeSpan.FromMinutes(Settings.AutoLockMinutes)) { Lock(); return; }
+        _ = SyncTickAsync();
+        _ = Updates.AutoCheckAsync(this); // au plus une fois par 24 heures (0.1.2)
+        if (DateTime.Now - _lastShareSync > TimeSpan.FromMinutes(10)) { _lastShareSync = DateTime.Now; _ = BackupIfDueAsync(); }
+    }
+
+    /// <summary>Surveillance du fichier et des coffres partagés, hors du fil de l'interface.</summary>
+    private async Task SyncTickAsync()
+    {
+        if (Interlocked.Exchange(ref _syncTick, 1) == 1) return;
+        var s = Session;
         try
         {
-            if (Session.SyncFromDisk()) Toast?.Invoke(T("Ton coffre a été mis à jour depuis un autre appareil"));
-            var (changes, any) = Session.Shared.Tick();
+            if (s == null) return;
+            var disk = await Task.Run(() => s.SyncFromDisk());
+            if (!ReferenceEquals(Session, s)) return;
+            if (disk) Toast?.Invoke(T("Ton coffre a été mis à jour depuis un autre appareil"));
+            var (changes, any) = await Task.Run(() => s.Shared.Tick());
+            if (!ReferenceEquals(Session, s)) return;
             if (any) DataChanged?.Invoke();
             foreach (var c in changes)
                 Toast?.Invoke(c.Joined ? T("{0} a rejoint « {1} »", c.By, c.VaultName) : T("« {0} » mis à jour par {1}", c.VaultName, c.By));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException) { Diagnostics.Log("Synchronisation : " + e.Message); }
-        _ = Updates.AutoCheckAsync(this); // au plus une fois par 24 heures (0.1.2)
-        if (DateTime.Now - _lastShareSync > TimeSpan.FromMinutes(10)) { _lastShareSync = DateTime.Now; _ = BackupIfDueAsync(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException) { Diagnostics.Log("Synchronisation : " + e.Message); }
+        finally { Interlocked.Exchange(ref _syncTick, 0); }
     }
 
     /* ---------------- Sauvegardes ---------------- */
@@ -450,7 +489,7 @@ public sealed partial class AppHost : IBridgeHost
         {
             Settings.HelloBlob = await WindowsHello.EnrollAsync(dek);
             if (!ReferenceEquals(Session, s) && session == null) return; // verrouillé pendant l'attente
-            Settings.HelloPasswordCheckedAt = Clock.Now(); SaveSettings(); s.Log("hello_enable"); s.Save();
+            Settings.HelloPasswordCheckedAt = Clock.Now(); SaveSettings(); s.Log("hello_enable"); await s.SaveAsync();
         }
         finally { CryptographicOperations.ZeroMemory(dek); }
     }

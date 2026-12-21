@@ -104,7 +104,7 @@ public sealed partial class VaultSession : IDisposable
         _salt = salt; _kdf = kdf;
         SecretKeys.Put(SecretKey.IdOf(sk), _secretKey);
         Log("secret_key_enable");
-        Save();
+        await SaveAsync().ConfigureAwait(false);
         return SecretKey.Format(sk);
     }
 
@@ -121,7 +121,7 @@ public sealed partial class VaultSession : IDisposable
         _salt = salt; _kdf = kdf;
         if (id != null) SecretKeys.Remove(id);
         Log("secret_key_disable");
-        Save();
+        await SaveAsync().ConfigureAwait(false);
     }
     /// <summary>Copie de la clé des données, pour l'envelopper avec Windows Hello. À effacer après usage.</summary>
     public byte[] ExportKeyForWrapping()
@@ -162,9 +162,20 @@ public sealed partial class VaultSession : IDisposable
     /// (après confirmation : sauvegarde restaurée volontairement).</param>
     public static async Task<VaultSession> OpenAsync(string path, string password, Policy? policy = null, string? secretKey = null, bool allowOlder = false)
     {
-        var f = VaultFile.Parse(await ReadAsync(path));
+        var f = VaultFile.Parse(await ReadAsync(path).ConfigureAwait(false));
         var sk = ResolveSecretKey(f.Wrap, secretKey);
-        var kek = Combine(await Task.Run(() => f.Kdf.Derive(password, f.Salt)), sk);
+        var kek = Combine(await Task.Run(() => f.Kdf.Derive(password, f.Salt)).ConfigureAwait(false), sk);
+        try
+        {
+            // Déchiffrement, lecture JSON, AfterOpen et Save : hors du fil appelant (l'interface Windows).
+            return await Task.Run(() => FinishPasswordOpen(path, password, f, kek, sk, secretKey, policy, allowOlder)).ConfigureAwait(false);
+        }
+        finally { CryptographicOperations.ZeroMemory(kek); }
+    }
+
+    /// <summary>Après la clé dérivée : déchiffre, lit le modèle, journalise et enregistre.</summary>
+    private static VaultSession FinishPasswordOpen(string path, string password, VaultFile f, byte[] kek, string? sk, string? secretKey, Policy? policy, bool allowOlder)
+    {
         byte[] dek, pt;
         try { dek = f.DataKeyFromPasswordKey(kek); pt = f.Decrypt(dek); }
         catch { CryptographicOperations.ZeroMemory(kek); throw; }
@@ -181,7 +192,7 @@ public sealed partial class VaultSession : IDisposable
             if (f.Kdf.IsWeakerThan(target))
             {
                 var salt = Enc.Random(16);
-                var nk = Combine(await Task.Run(() => target.Derive(password, salt)), sk);
+                var nk = Combine(target.Derive(password, salt), sk);
                 s._wrap = s.WrapWith(nk, Enc.B64(salt));
                 CryptographicOperations.ZeroMemory(nk);
                 s._salt = salt; s._kdf = target;
@@ -193,18 +204,23 @@ public sealed partial class VaultSession : IDisposable
             // Ancien format (Electron) : nouvelle clé des données, et Argon2id si le coffre utilisait scrypt.
             CryptographicOperations.ZeroMemory(dek);
             var salt = f.Salt; var kdf = f.Kdf;
-            if (f.Kdf.Name != "argon2id")
+            byte[]? derived = null;
+            try
             {
-                CryptographicOperations.ZeroMemory(kek);
-                salt = Enc.Random(16); kdf = Kdf.Target;
-                kek = await Task.Run(() => kdf.Derive(password, salt));
+                if (f.Kdf.Name != "argon2id")
+                {
+                    CryptographicOperations.ZeroMemory(kek);
+                    salt = Enc.Random(16); kdf = Kdf.Target;
+                    derived = kdf.Derive(password, salt);
+                    kek = derived;
+                }
+                var newDek = Enc.Random(32);
+                s = new VaultSession(path, Deserialize(pt), newDek, salt, kdf, VaultFile.WrapDek(newDek, kek, Enc.B64(salt)), null, policy ?? Policy.Default);
+                s.CheckRollback(allowOlder, kek, pt);
+                s.Log("upgrade_format", detail: "v" + f.Version + " → v3");
             }
-            var newDek = Enc.Random(32);
-            s = new VaultSession(path, Deserialize(pt), newDek, salt, kdf, VaultFile.WrapDek(newDek, kek, Enc.B64(salt)), null, policy ?? Policy.Default);
-            s.CheckRollback(allowOlder, kek, pt);
-            s.Log("upgrade_format", detail: "v" + f.Version + " → v3");
+            finally { if (derived != null) CryptographicOperations.ZeroMemory(derived); }
         }
-        CryptographicOperations.ZeroMemory(kek);
         CryptographicOperations.ZeroMemory(pt);
         s.AfterOpen("unlock");
         return s;
@@ -225,6 +241,14 @@ public sealed partial class VaultSession : IDisposable
         return s;
     }
 
+    /// <summary>Même ouverture que <see cref="OpenWithKey"/>, hors du fil appelant (lecture, déchiffrement, enregistrement).</summary>
+    public static Task<VaultSession> OpenWithKeyAsync(string path, byte[] dataKey, Policy? policy = null, bool allowOlder = false, string audit = "unlock_hello")
+        => Task.Run(() => OpenWithKey(path, dataKey, policy, allowOlder, audit));
+
+    /// <summary>Même ouverture que <see cref="OpenWithRecovery"/>, hors du fil appelant.</summary>
+    public static Task<VaultSession> OpenWithRecoveryAsync(string path, string recoveryCode, Policy? policy = null, bool allowOlder = false)
+        => Task.Run(() => OpenWithRecovery(path, recoveryCode, policy, allowOlder));
+
     /// <summary>Ouvre le coffre avec la clé de récupération du kit d'urgence ; un nouveau mot de passe maître devra être choisi.</summary>
     public static VaultSession OpenWithRecovery(string path, string recoveryCode, Policy? policy = null, bool allowOlder = false)
     {
@@ -242,7 +266,7 @@ public sealed partial class VaultSession : IDisposable
 
     private static async Task<string> ReadAsync(string path)
     {
-        try { return await File.ReadAllTextAsync(path); }
+        try { return await File.ReadAllTextAsync(path).ConfigureAwait(false); }
         catch (FileNotFoundException) { throw new VaultException("MISSING", "Fichier du coffre introuvable"); }
         catch (DirectoryNotFoundException) { throw new VaultException("MISSING", "Fichier du coffre introuvable"); }
     }
@@ -324,9 +348,19 @@ public sealed partial class VaultSession : IDisposable
     }
 
     /* ================= Enregistrement ================= */
+    private readonly object _saveLock = new();
+
     public void Save()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_saveLock) SaveCore();
+    }
+
+    /// <summary>Même enregistrement que <see cref="Save"/>, hors du fil appelant. L'écriture atomique est conservée.</summary>
+    public Task SaveAsync() => Task.Run(Save);
+
+    private void SaveCore()
+    {
         MergeIfChangedOnDisk(); // un autre appareil a écrit depuis notre dernière lecture (0.1.1)
         Data.Updated = Math.Max(Clock.Now(), Data.Updated + 1);
         var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
@@ -352,7 +386,7 @@ public sealed partial class VaultSession : IDisposable
         _salt = salt; _kdf = kdf;
         MustChangePassword = false;
         Log("password_change");
-        Save();
+        await SaveAsync().ConfigureAwait(false);
     }
 
     /// <summary>Vérifie le mot de passe maître sans changer l'état (pour les actions sensibles).</summary>

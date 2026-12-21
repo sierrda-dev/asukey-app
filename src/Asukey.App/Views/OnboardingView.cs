@@ -358,7 +358,7 @@ public sealed class OnboardingView : Grid
             if (file == null) return;
             try
             {
-                var code = s.SetupRecovery();
+                var code = await _host.VaultAsync(() => s.SetupRecovery());
                 await File.WriteAllBytesAsync(file, EmergencyKit.Pdf(s.Data.Profile?.FullName ?? "", s.FilePath, code, DateTime.Now));
                 kitNote.Text = T("Kit enregistré. Imprime-le, puis supprime le fichier.");
                 kitNote.Foreground = Theme.Good;

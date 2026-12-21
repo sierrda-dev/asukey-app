@@ -133,7 +133,7 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
             var sub = category == Categories.Card && it.Field("number").Length >= 4 ? " · •••• " + it.Field("number")[^4..] : "";
             var mi = new ToggleMenuFlyoutItem { Text = it.Title + sub, IsChecked = it.Id == current };
             var id = it.Id;
-            mi.Click += (_, _) => { S.SetDefaultFill(category, id); Build(); };
+            mi.Click += (_, _) => _ = SetDefaultAsync(category, id);
             m.Items.Add(mi);
         }
         if (m.Items.Count > 0) m.Items.Add(new MenuFlyoutSeparator());
@@ -148,13 +148,13 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
         var it = S.NewItem(Categories.Identity);
         it.Title = name;
         if (p != null) { it.Fields["firstName"] = p.FirstName; it.Fields["lastName"] = p.LastName; if (p.Phone.Length > 0) it.Fields["phone"] = p.Phone; }
-        if (await ItemEditor.EditAsync(_host, it, isNew: true)) { S.SetDefaultFill(Categories.Identity, it.Id); Build(); }
+        if (await ItemEditor.EditAsync(_host, it, isNew: true)) { await _host.VaultAsync(() => S.SetDefaultFill(Categories.Identity, it.Id)); Build(); }
     }
 
     private async Task AddCardAsync()
     {
         var it = S.NewItem(Categories.Card);
-        if (await ItemEditor.EditAsync(_host, it, isNew: true)) { S.SetDefaultFill(Categories.Card, it.Id); Build(); }
+        if (await ItemEditor.EditAsync(_host, it, isNew: true)) { await _host.VaultAsync(() => S.SetDefaultFill(Categories.Card, it.Id)); Build(); }
     }
 
     private Border IdentityCard(string name, Profile? p)
@@ -258,5 +258,11 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
         tag.Children.Add(new Ellipse { Width = 30, Height = 30, Fill = B(0xE4, 0xF6, 0xF8) });
         Put(tag, 158, 50, 14);
         return c;
+    }
+
+    private async Task SetDefaultAsync(string category, string id)
+    {
+        await _host.VaultAsync(() => S.SetDefaultFill(category, id));
+        Build();
     }
 }
