@@ -149,7 +149,12 @@ public sealed partial class ShellView
         var clear = Ui.Subtle(T("Tout désélectionner"), () => { ClearMulti(); if (_selected != null) Select(_selected); else ShowEmptyDetail(); }, "");
         clear.Margin = new Thickness(0, 12, 0, 0); clear.HorizontalAlignment = HorizontalAlignment.Left;
         panel.Children.Add(clear);
-        _detail.Content = SlimScroll.Wrap(new ScrollViewer { Content = panel });
+        // Fondu à l'entrée dans la sélection multiple seulement, pas à chaque élément ajouté.
+        var entering = (_detail.Content as FrameworkElement)?.Tag as string != "bulk";
+        var host = SlimScroll.Wrap(new ScrollViewer { Content = panel });
+        host.Tag = "bulk";
+        _detail.Content = host;
+        if (entering) Motion.Enter(host, Motion.SwapMs, 4);
     }
 
     private async Task MoveBulkAsync(List<VaultItem> items, List<Asukey.Core.Vault.VaultView> targets)

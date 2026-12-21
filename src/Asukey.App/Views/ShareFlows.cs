@@ -122,7 +122,7 @@ internal static class ShareFlows
         string? created = null;
         var d = new ContentDialog
         {
-            Title = T("Nouveau coffre partagé"), Content = new ScrollViewer { Content = content, MaxHeight = 560 },
+            Title = T("Nouveau coffre partagé"), Content = Ui.DialogScroll(content),
             PrimaryButtonText = T("Créer et inviter"), CloseButtonText = T("Annuler"),
         };
         d.PrimaryButtonClick += async (_, e) =>
@@ -307,15 +307,11 @@ internal static class ShareFlows
         await Dialogs.ShowAsync(new ContentDialog
         {
             Title = T("Invitation prête pour {0}", inv.For),
-            Content = new ScrollViewer
-            {
-                MaxHeight = 560,
-                Content = Ui.V(14,
+            Content = Ui.DialogScroll(Ui.V(14,
                     Ui.Text(T("Transmets ce code à {0}. Valable jusqu'au {1}.", inv.For, expires), 13),
                     codeCard, buttons,
                     Ui.Banner(shareHelp, "info", Ui.Subtle(T("Ouvrir le dossier"), () => _ = Windows.System.Launcher.LaunchFolderPathAsync(folder), "")),
-                    Ui.Text(T("Quand {0} aura saisi le code, asukey l'ajoutera au coffre. Suis l'invitation dans la page Partage.", inv.For), 12, muted: true)),
-            },
+                    Ui.Text(T("Quand {0} aura saisi le code, asukey l'ajoutera au coffre. Suis l'invitation dans la page Partage.", inv.For), 12, muted: true))),
             CloseButtonText = T("Terminé"),
         });
     }
@@ -361,9 +357,9 @@ internal static class ShareFlows
         var d = new ContentDialog
         {
             Title = T("Rejoindre un coffre partagé"),
-            Content = new ScrollViewer { MaxHeight = 560, Content = Ui.V(12, list, none, pick, code,
+            Content = Ui.DialogScroll(Ui.V(12, list, none, pick, code,
                 Ui.Text(T("Compare ces emojis avec la personne qui t'invite, de vive voix ou par téléphone. S'ils sont identiques, l'invitation vient bien d'elle."), 12, muted: true),
-                error, legacy) },
+                error, legacy)),
             PrimaryButtonText = T("Rejoindre"), CloseButtonText = T("Annuler"),
         };
         legacy.Click += (_, _) => { d.Hide(); _ = VaultDialogs.JoinAsync(host); };

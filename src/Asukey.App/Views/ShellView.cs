@@ -78,16 +78,9 @@ public sealed partial class ShellView : Grid
         _repeater.ItemTemplate = _factory;
         // Transition de Windows 11 (0.1.9) : la fiche apparaît en glissant légèrement vers le haut à chaque élément ouvert
         // (désactivée d'elle-même quand Windows coupe les animations).
-        // Changement de page (0.3.0) : Sentinelle, Profil, Partage, Réglages et la liste entrent en glissant légèrement,
-        // comme les pages de Paramètres.
-        _main.ChildTransitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection
-        {
-            new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition { FromHorizontalOffset = 0, FromVerticalOffset = 16, IsStaggeringEnabled = false },
-        };
-        _detail.ContentTransitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection
-        {
-            new Microsoft.UI.Xaml.Media.Animation.ContentThemeTransition { HorizontalOffset = 0, VerticalOffset = 12 },
-        };
+        // Changement de page : Sentinelle, Profil, Partage, Réglages et la liste entrent par un fondu court avec une
+        // montée de quelques pixels (0.4.2, Views/Motion.cs ; avant : glissement de 16 px des transitions de thème).
+        _main.RegisterPropertyChangedCallback(Border.ChildProperty, (_, _) => Motion.Enter(_main.Child, Motion.PageMs, 8));
         _sideCol = new ColumnDefinition { Width = new GridLength(SideWidth) };
         ColumnDefinitions.Add(_sideCol);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -415,10 +408,14 @@ public sealed partial class ShellView : Grid
         var it = S.Get(id);
         if (it == null) { ShowEmptyDetail(); return; }
         _multi.Clear();
+        // Fondu seulement quand on change de fiche : une fiche rafraîchie (après une modification, une analyse de la
+        // Sentinelle…) se remplace sur place, sans bouger.
+        var other = _selected != id || _detail.Content is not ItemDetail;
         _selected = id;
         HighlightSelection();
         StopOtpTimers();
         _detail.Content = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
+        if (other) Motion.Enter(_detail.Content as UIElement, Motion.SwapMs, 4);
         Record(record);
     }
 

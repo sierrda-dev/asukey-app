@@ -66,7 +66,7 @@ internal static class ExtensionsDialog
             list.Children.Add(Ui.Card(row, 0));
         }
         list.Children.Add(Ui.Text(T("Opera, Vivaldi et autres navigateurs Chromium : utilise l'extension Chrome."), 12, muted: true));
-        return new ScrollViewer { Content = list, MaxHeight = 520, MinWidth = 460 };
+        return Ui.DialogScroll(list, 520, 460);
     }
 
     private static UIElement Steps(AppHost host, ContentDialog d, BrowserTarget b)
@@ -121,6 +121,6 @@ internal static class ExtensionsDialog
                 Ui.Text(T("Ne supprime pas le dossier {0} : le navigateur y lit l'extension.", Path.GetDirectoryName(BrowserExtensions.FolderFor(b.Firefox)) ?? ""), 12, muted: true));
         var back = Ui.Subtle(T("Choisir un autre navigateur"), () => d.Content = Chooser(host, d), "");
         back.HorizontalAlignment = HorizontalAlignment.Left;
-        return new ScrollViewer { Content = Ui.V(14, Ui.Text(T("Installer dans {0}", b.Name), 16, bold: true), steps, back), MaxHeight = 560, MinWidth = 480 };
+        return Ui.DialogScroll(Ui.V(14, Ui.Text(T("Installer dans {0}", b.Name), 16, bold: true), steps, back), 560, 480);
     }
 }
