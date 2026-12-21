@@ -28,6 +28,7 @@ public sealed partial class WatchtowerView
             return;
         }
         _repairQueue = queue;
+        _detailShown = null; // au retour, la Sentinelle s'ouvre sans ancienne liste
         _repairIndex = 0;
         _repairFixed = 0;
         _proposed = "";

@@ -18,7 +18,12 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 {
     private readonly AppHost _host;
     private readonly ShellView _shell;
-    private readonly StackPanel _detail = new() { Spacing = 8 };
+    // Panneau de détail (liste d'une tuile, alertes ignorées) : recréé à chaque construction de la page. Le garder
+    // d'une page à l'autre plantait au retour du parcours « Réparer » (0x800F1000, « Aucun composant installé
+    // n'a été détecté ») : l'ancienne page, détachée, pouvait encore le retenir pour WinUI. On retient seulement
+    // ce qu'il affichait, et on le réaffiche à partir du nouveau rapport.
+    private StackPanel _detail = new() { Spacing = 8 };
+    private (string Title, string Kind)? _detailShown;
     private WatchtowerReport _report;
     private IReadOnlyDictionary<string, int>? _breaches;
 
@@ -157,10 +162,10 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         if (tiles.Children.Count > 0) root.Children.Add(tiles);
         else root.Children.Add(Ui.Banner(T("Aucun problème détecté."), "good"));
 
-        // Le panneau de détail est gardé d'une reconstruction à l'autre : il faut d'abord le retirer de l'ancienne page,
-        // sinon WinUI refuse de l'ajouter (« Aucun composant installé n'a été détecté », correctif 0.1.6).
-        if (_detail.Parent is Panel previous) previous.Children.Remove(_detail);
+        // Panneau de détail neuf à chaque construction (voir _detail), rouvert sur ce qu'il montrait.
+        _detail = new StackPanel { Spacing = 8 };
         root.Children.Add(_detail);
+        ReopenDetail(report);
 
         /* ---------- Alertes ignorées ---------- */
         if (report.Ignored.Count > 0)
@@ -316,15 +321,43 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         return b;
     }
 
+    /// <summary>Liste du rapport qui correspond à une tuile.</summary>
+    private static List<string>? IdsFor(WatchtowerReport r, string kind) => kind switch
+    {
+        "breached" => r.Breached, "reused" => r.Reused, "weak" => r.Weak, "insecure" => r.Insecure,
+        "duplicate" => r.Duplicates, "passkey" => r.PasskeyAvailable, "twofa" => r.TwoFactor,
+        "expiring" => r.Expiring, "old" => r.Old, _ => null,
+    };
+
+    /// <summary>Après une reconstruction (ex. « Ignorer »), réaffiche le détail ouvert avec les données à jour.</summary>
+    private void ReopenDetail(WatchtowerReport report)
+    {
+        if (_detailShown is not { } shown) return;
+        if (shown.Kind == "ignored")
+        {
+            if (report.Ignored.Count > 0) ShowIgnored(); else _detailShown = null;
+            return;
+        }
+        if (IdsFor(report, shown.Kind) is { Count: > 0 } ids) ShowList(shown.Title, "", ids, shown.Kind);
+        else _detailShown = null;
+    }
+
+    private void CloseDetail()
+    {
+        _detailShown = null;
+        _detail.Children.Clear();
+    }
+
     private void ShowList(string title, string desc, List<string> ids, string kind)
     {
         var s = _host.Session!;
+        _detailShown = (title, kind);
         _detail.Children.Clear();
         var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.Children.Add(Ui.Text($"{title} ({ids.Count})", 15, bold: true));
-        var close = Ui.IconButton("", T("Fermer"), () => _detail.Children.Clear(), Theme.Ink2);
+        var close = Ui.IconButton("", T("Fermer"), CloseDetail, Theme.Ink2);
         Grid.SetColumn(close, 1); head.Children.Add(close);
         _detail.Children.Add(head);
         var box = new StackPanel();
@@ -359,6 +392,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private void ShowIgnored()
     {
         var s = _host.Session!;
+        _detailShown = (T("Alertes ignorées"), "ignored");
         _detail.Children.Clear();
         _detail.Children.Add(Ui.Text(T("Alertes ignorées ({0})", _report.Ignored.Count), 15, bold: true));
         var box = new StackPanel();
