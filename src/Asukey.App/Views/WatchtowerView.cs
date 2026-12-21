@@ -1,5 +1,6 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Security;
+using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
