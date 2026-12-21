@@ -113,7 +113,7 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 
 ## 8. Limites de cette version
 
-asukey 0.4.2 n’a pas encore fait l’objet d’un audit de sécurité indépendant. Un audit est une relecture du code par des spécialistes extérieurs. Garde une autre copie de tes mots de passe importants (export de ton ancien gestionnaire, kit d’urgence imprimé) le temps de t’assurer que tout fonctionne pour toi.
+asukey n’a pas encore fait l’objet d’un audit de sécurité indépendant. Un audit est une relecture du code par des spécialistes extérieurs. Garde une autre copie de tes mots de passe importants (export de ton ancien gestionnaire, kit d’urgence imprimé) le temps de t’assurer que tout fonctionne pour toi.
 
 Sans serveur, deux choses restent impossibles : retirer à distance un accès d’urgence déjà remis, et imposer un délai d’attente avant son utilisation.
 

@@ -1078,7 +1078,7 @@ public static partial class Strings
         ["Mise à jour de sécurité. Installe-la dès que possible."] = "Security update. Install it as soon as possible.",
         ["Nouveautés"] = "What's new",
         ["asukey va redémarrer. Ton coffre et tes réglages sont conservés."] = "asukey will restart. Your vault and settings are kept.",
-        ["Version portable : remplace le dossier d'asukey par celui du nouveau zip. Ton coffre est conservé."] = "Portable version: replace the asukey folder with the one from the new zip. Your vault is kept.",
+        ["Télécharge l'installateur (asukey-<version>-setup.exe) et double-clique dessus. Ton coffre est conservé."] = "Download the installer (asukey-<version>-setup.exe) and double-click it. Your vault is kept.",
         ["Mettre à jour maintenant"] = "Update now",
         ["Télécharger"] = "Download",
         ["Téléchargement…"] = "Downloading…",
