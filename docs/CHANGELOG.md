@@ -2,11 +2,17 @@
 
 Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
 
-## Prochaine publication (pas encore en ligne)
+## 0.4.3
 
+- **Sentinelle, « Réparer ma sécurité »** : cliquer sur « Arrêter » pendant le parcours guidé ne fait plus planter asukey. Après « Ignorer », la liste ouverte se réaffiche aussitôt sans l’élément ignoré.
+- **Transitions plus douces** : les pages, les fiches et les rubriques des réglages apparaissent en fondu court avec une légère montée, au lieu de glisser. Le passage de l’écran de verrouillage au coffre aussi. Les cartes des réglages ne se rejouent plus à chaque clic sur un bouton ou un interrupteur, et une fiche qui se met à jour ne s’anime plus.
+- **Boîtes de dialogue** (coffre partagé, envoi sécurisé, invitations, guide, nouveautés, compte) : la barre de défilement fine d’asukey, avec une marge, au lieu de la longue ligne grise de Windows qui passait sur le contenu.
+- **Aide › À propos** : nouveau bandeau aux couleurs du logo (bleu et violet), avec « Tes mots de passe restent chez toi. » et trois repères : chiffré sur ce PC, sans compte, logiciel libre.
+- **Aide › Guide de démarrage** : deux façons d’installer asukey sur Windows, le Microsoft Store ou l’installateur `asukey-<version>-setup.exe` sur GitHub. Le zip n’y figure plus.
 - **Un seul fichier Windows hors Store** : l’installateur `asukey-<version>-setup.exe`. Le fichier zip n’est plus proposé au téléchargement, ni annoncé dans `version.json`. asukey télécharge l’installateur pour se mettre à jour.
 - **Si asukey 0.4.2 est déjà installé hors du Microsoft Store** : cette copie ne sait lire que l’ancien fichier zip. Elle ne pourra plus se mettre à jour toute seule. Ton coffre n’est pas effacé. Va sur [la page de téléchargement](https://sierrda-dev.github.io/asukey), télécharge le nouvel installateur, double-clique dessus, et réponds **Oui** si Windows le demande. Ton coffre et tes réglages sont conservés.
 - Les fichiers d’installation restent seulement à l’intérieur de l’installateur, pour que Windows et la mise à jour puissent les lire. Ils ne sont plus un téléchargement.
+- **Extension** : version 0.4.3 (Chrome, Edge, Firefox), alignée sur l’app (pas de changement dans l’extension).
 
 ## 0.4.2
 

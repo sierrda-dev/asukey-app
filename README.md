@@ -1,4 +1,4 @@
-# asukey 0.4.2
+# asukey 0.4.3
 
 asukey est un **gestionnaire de mots de passe** pour Windows 11. Un gestionnaire de mots de passe range tes identifiants, tes cartes et tes notes secrètes dans un **coffre** : un fichier chiffré, c’est-à-dire brouillé de façon que seul ton mot de passe puisse le lire.
 
