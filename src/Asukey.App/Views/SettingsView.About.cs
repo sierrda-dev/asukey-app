@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Réglages › À propos (0.1.6) : bandeau illustré aux couleurs d'asukey, logo et version, carte des mises à jour,
+/// Réglages › À propos (0.1.6, bandeau refait en 0.4.2) : bandeau aux couleurs du logo d'asukey, logo et version, carte des mises à jour,
 /// puis les liens (conditions, confidentialité, journal des versions, guide) et le copyright.
 /// </summary>
 public sealed partial class SettingsView
@@ -23,49 +23,71 @@ public sealed partial class SettingsView
     {
         var page = new StackPanel { Spacing = 18 }; // plus de largeur minimale : fenêtre étroite (0.4.1)
 
-        /* ---------- Bandeau : dégradé bleu → violet, grands cercles clairs, tuiles des types d'éléments ---------- */
-        var band = new Grid { Height = 150 };
-        band.Children.Add(new Border
+        /* ---------- Bandeau (refait en 0.4.2) : dégradé bleu → violet du logo, halos, ondes autour de la serrure ---------- */
+        var band = new Grid { Height = 168 };
+        static Windows.UI.Color Rgb(uint rgb, byte alpha = 0xFF) => Windows.UI.Color.FromArgb(alpha, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        var fond = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1) };
+        fond.GradientStops.Add(new GradientStop { Color = Rgb(0x2A8BFF), Offset = 0 });
+        fond.GradientStops.Add(new GradientStop { Color = Rgb(0x4C66F8), Offset = 0.55 });
+        fond.GradientStops.Add(new GradientStop { Color = Rgb(0x6A45F5), Offset = 1 });
+        band.Children.Add(new Border { Background = fond });
+        void Glow(double cx, double cy, double radius, Windows.UI.Color color)
         {
-            Background = new LinearGradientBrush
-            {
-                StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
-                GradientStops =
-                {
-                    new GradientStop { Color = Theme.Accent.Color, Offset = 0 },
-                    new GradientStop { Color = Windows.UI.Color.FromArgb(0xFF, 0x8B, 0x5C, 0xF6), Offset = 1 },
-                },
-            },
-        });
-        var white = Microsoft.UI.Colors.White;
-        void Circle(double size, double x, double y, byte alpha) => band.Children.Add(new Border
-        {
-            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(alpha, 255, 255, 255)),
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(x, y, 0, 0), IsHitTestVisible = false,
-        });
-        Circle(260, -260, -40, 0x1A);
-        Circle(200, 300, 90, 0x14);
-        Circle(120, 120, -150, 0x10);
-        var tiles = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 18) };
-        FrameworkElement Tile(string glyph, uint color, double angle, double size, double lift)
-        {
-            var c = Windows.UI.Color.FromArgb(0xFF, (byte)(color >> 16), (byte)(color >> 8), (byte)color);
-            var t = new Border
-            {
-                Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new SolidColorBrush(white), VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(0, 0, 0, lift), RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5), RenderTransform = new RotateTransform { Angle = angle },
-                Child = Ui.Icon(glyph, size * 0.46, new SolidColorBrush(c)),
-            };
-            return t;
+            var g = new RadialGradientBrush { Center = new Windows.Foundation.Point(cx, cy), GradientOrigin = new Windows.Foundation.Point(cx, cy), RadiusX = radius, RadiusY = radius * 2.2 };
+            g.GradientStops.Add(new GradientStop { Color = color, Offset = 0 });
+            g.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0, color.R, color.G, color.B), Offset = 1 });
+            band.Children.Add(new Border { Background = g, IsHitTestVisible = false });
         }
-        tiles.Children.Add(Tile(Ui.CategoryGlyph("card"), 0x0F8A6A, -10, 58, 4));
-        tiles.Children.Add(Tile(Ui.CategoryGlyph("login"), 0x0A66F0, 6, 66, 14));
-        tiles.Children.Add(Tile("", 0xC026D3, -4, 74, 22));
-        tiles.Children.Add(Tile(Ui.CategoryGlyph("note"), 0xB7791F, 8, 62, 10));
-        tiles.Children.Add(Tile(Ui.CategoryGlyph("wifi"), 0x0E7490, -8, 54, 2));
-        band.Children.Add(tiles);
+        Glow(0.18, 0.05, 0.45, Rgb(0xFFFFFF, 0x38)); // lumière en haut à gauche
+        Glow(0.95, 1.0, 0.5, Rgb(0x2A1690, 0x66));  // profondeur en bas à droite
+
+        // Emblème : la serrure du logo en blanc, dans une tuile de verre, entourée d'ondes concentriques.
+        var emblem = new Grid { Width = 140, Height = 140, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (size, alpha) in new[] { (140.0, (byte)0x1F), (108.0, (byte)0x33), (80.0, (byte)0x4D) })
+            emblem.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = size, Height = size, Stroke = new SolidColorBrush(Rgb(0xFFFFFF, alpha)), StrokeThickness = 1 });
+        var lockArt = new Canvas { Width = 64, Height = 64 };
+        var body = new PathFigure { StartPoint = new Windows.Foundation.Point(25, 33), IsClosed = true, IsFilled = true };
+        body.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(39, 33) });
+        body.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(43.6, 52.6) });
+        body.Segments.Add(new QuadraticBezierSegment { Point1 = new Windows.Foundation.Point(44.1, 55.5), Point2 = new Windows.Foundation.Point(41.2, 55.5) });
+        body.Segments.Add(new LineSegment { Point = new Windows.Foundation.Point(22.8, 55.5) });
+        body.Segments.Add(new QuadraticBezierSegment { Point1 = new Windows.Foundation.Point(19.9, 55.5), Point2 = new Windows.Foundation.Point(20.4, 52.6) });
+        lockArt.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Fill = new SolidColorBrush(Rgb(0xFFFFFF, 0xC8)), Data = new PathGeometry { Figures = { body } } });
+        var head = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 30, Height = 30, Fill = new SolidColorBrush(Rgb(0xFFFFFF)) };
+        Canvas.SetLeft(head, 17); Canvas.SetTop(head, 9);
+        lockArt.Children.Add(head);
+        emblem.Children.Add(new Border
+        {
+            Width = 60, Height = 60, CornerRadius = new CornerRadius(18), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(Rgb(0xFFFFFF, 0x2E)), BorderBrush = new SolidColorBrush(Rgb(0xFFFFFF, 0x59)), BorderThickness = new Thickness(1),
+            Child = new Viewbox { Width = 50, Height = 50, Child = lockArt },
+        });
+
+        // Promesse et repères, comme sur asukey.com.
+        var headline = new TextBlock
+        {
+            Text = T("Tes mots de passe restent chez toi."), FontFamily = Theme.Display, FontSize = 22, FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Rgb(0xFFFFFF)), TextWrapping = TextWrapping.Wrap, MaxWidth = 300,
+        };
+        var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        foreach (var label in new[] { T("Chiffré sur ce PC"), T("Sans compte"), T("Logiciel libre") })
+            chips.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(11), Padding = new Thickness(10, 3, 10, 4),
+                Background = new SolidColorBrush(Rgb(0xFFFFFF, 0x24)), BorderBrush = new SolidColorBrush(Rgb(0xFFFFFF, 0x40)), BorderThickness = new Thickness(1),
+                Child = new TextBlock { Text = label, FontSize = Theme.Caption, Foreground = new SolidColorBrush(Rgb(0xFFFFFF)) },
+            });
+        var pitch = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center, Children = { headline, chips } };
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { emblem, pitch } };
+        band.Children.Add(content);
         AutomationProperties.SetAccessibilityView(band, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        band.SizeChanged += (_, e) => band.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+        band.SizeChanged += (_, e) =>
+        {
+            band.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, e.NewSize.Width, e.NewSize.Height) };
+            // Fenêtre étroite : d'abord sans les repères, puis la serrure seule.
+            chips.Visibility = e.NewSize.Width >= 560 ? Visibility.Visible : Visibility.Collapsed;
+            pitch.Visibility = e.NewSize.Width >= 420 ? Visibility.Visible : Visibility.Collapsed;
+        };
         var bandCard = new Border { CornerRadius = Theme.RadiusCard, Child = band };
         page.Children.Add(bandCard);
 
