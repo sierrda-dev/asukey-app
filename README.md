@@ -6,12 +6,9 @@ Tes données restent **sur ton ordinateur**. Tu n’as pas de compte en ligne à
 
 ## Télécharger et installer
 
-Deux endroits, deux rôles :
+Sur Windows 11, tu installes asukey de deux façons : par le **Microsoft Store** ou par **GitHub**.
 
-- **La page publique** [https://sierrda-dev.github.io/asukey](https://sierrda-dev.github.io/asukey) reste le lieu d’installation Windows, et la source du fichier `version.json`. `version.json` est la petite fiche que asukey déjà installé lit pour savoir s’il existe une mise à jour.
-- **Ce dépôt** ([sierrda-dev/asukey-app](https://github.com/sierrda-dev/asukey-app)) contient le code. Il n’y a **pas encore** de page « Releases » avec des installateurs à télécharger d’un clic. Les fichiers fabriqués par la CI (la compilation automatique de GitHub) sont des fichiers d’essai. Ils demandent un compte GitHub, et ils expirent.
-
-Aucun installateur (`.exe`, `.msix`, `.apk`, `.dmg`) n’est rangé dans l’historique de ce dépôt.
+Ce dépôt ([sierrda-dev/asukey-app](https://github.com/sierrda-dev/asukey-app)) contient le code. Les fichiers fabriqués par la CI (la compilation automatique de GitHub) sont des fichiers d’essai : ils demandent un compte GitHub, et ils expirent. Aucun installateur (`.exe`, `.msix`, `.apk`, `.dmg`) n’est rangé dans l’historique de ce dépôt.
 
 ### Windows 11
 
@@ -25,25 +22,19 @@ Choisis **une** des deux façons ci-dessous. Dans les deux cas, ton coffre reste
 
 Ensuite, le Store met asukey à jour tout seul. Windows n’affiche pas d’avertissement d’éditeur.
 
-#### 2. Installateur (téléchargement depuis le site)
+#### 2. GitHub
 
 Utilise cette voie si tu ne passes pas par le Store.
 
-**Aujourd’hui, la page publique propose encore le fichier zip de la version 0.4.2.** L’installateur `.exe` sera le seul fichier Windows hors Store à la prochaine publication, faite sur le PC de l’éditeur. Ce dépôt ne publie pas cette version tout seul. Le zip ne sera plus proposé au téléchargement.
-
-Quand l’installateur est en ligne :
-
-1. Va sur la page de téléchargement : [https://sierrda-dev.github.io/asukey](https://sierrda-dev.github.io/asukey).
-2. Télécharge le fichier `asukey-…-setup.exe`. Un `.exe` d’installation est un seul fichier à double-cliquer.
+1. Ouvre la page des versions d’asukey sur GitHub : [github.com/sierrda-dev/asukey/releases/latest](https://github.com/sierrda-dev/asukey/releases/latest).
+2. Dans **Assets**, télécharge le fichier `asukey-…-setup.exe`. C’est l’installateur : un seul fichier à double-cliquer.
 3. Double-clique sur ce fichier.
 4. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
 5. asukey s’ouvre. Tu le retrouves ensuite dans le menu Démarrer.
 
 Si Windows affiche « Windows a protégé votre ordinateur » : clique **Informations complémentaires**, puis **Exécuter quand même**. Cette version n’est pas encore signée par une autorité reconnue par Windows.
 
-Pour une **mise à jour** à la main, double-clique sur le nouvel installateur. Ton coffre et tes réglages sont conservés. Si asukey est déjà installé et sait lire l’installateur, il te propose en général la mise à jour tout seul.
-
-**Si asukey 0.4.2 est déjà installé hors du Microsoft Store :** cette copie ne sait lire que l’ancien fichier zip. Dès que la prochaine version sera en ligne, elle ne pourra plus se mettre à jour toute seule. Ton coffre n’est pas effacé. Va sur la page de téléchargement, télécharge `asukey-…-setup.exe`, double-clique dessus, et réponds **Oui** si Windows le demande.
+Ensuite, asukey te propose lui-même les nouvelles versions. Tu peux aussi le mettre à jour à la main : télécharge le nouvel installateur sur la même page GitHub et double-clique dessus. Ton coffre et tes réglages sont conservés.
 
 #### Fichier `.exe` : lequel télécharger
 
@@ -88,7 +79,7 @@ D’autres fonctions existent (pièces jointes chiffrées, sauvegardes automatiq
 
 | Appareil | État aujourd’hui |
 |---|---|
-| Windows 11 | Publié. Microsoft Store, ou fichier zip 0.4.2 sur la page de téléchargement. L’installateur EXE est le seul fichier Windows prévu à la prochaine publication. |
+| Windows 11 | Publié. Microsoft Store, ou installateur `asukey-…-setup.exe` sur [GitHub](https://github.com/sierrda-dev/asukey/releases/latest). |
 | Extension Chrome, Edge, Firefox | Publiée dans les boutiques des navigateurs. Elle parle seulement à asukey installé sur le même PC. |
 | Android | Le code est dans ce dépôt. L’application n’est **pas** encore sur le Play Store. Notice : [android/LISEZMOI.md](android/LISEZMOI.md). |
 | Mac | En préparation, **non publiée**. Pas de DMG public. Notarisation bloquée sans compte Apple payant. Notice : [macos/README.md](macos/README.md). |

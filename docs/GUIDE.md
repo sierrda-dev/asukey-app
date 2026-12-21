@@ -6,27 +6,27 @@ Ce guide suit l’ordre utile : installer, créer le coffre, importer, relier le
 
 ## 1. Installer
 
+Tu as deux façons d’installer asukey : le Microsoft Store ou GitHub.
+
 ### Le plus simple : Microsoft Store
 
-1. Ouvre asukey sur le Microsoft Store et clique sur **Obtenir**.
-2. Quand c’est fini, ouvre asukey depuis le menu Démarrer.
+1. Ouvre asukey sur le Microsoft Store : https://apps.microsoft.com/detail/9PNJ014KZP63
+2. Clique sur **Obtenir**.
+3. Quand c’est fini, ouvre asukey depuis le menu Démarrer.
 
 Le Store met ensuite asukey à jour tout seul.
 
-### Autre voie : installateur
+### Autre voie : GitHub
 
-**Aujourd’hui, la page publique propose encore le fichier zip de la version 0.4.2.** Dès que l’éditeur aura publié la prochaine version, le seul fichier Windows hors Store sera `asukey-…-setup.exe`, sur [la page de téléchargement](https://sierrda-dev.github.io/asukey). Un `.exe` d’installation est un seul fichier à double-cliquer.
-
-1. Télécharge l’installateur.
-2. Double-clique sur ce fichier.
-3. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
-4. asukey s’ouvre. Tu le retrouves ensuite dans le menu Démarrer.
+1. Ouvre la page des versions d’asukey sur GitHub : https://github.com/sierrda-dev/asukey/releases/latest
+2. Dans **Assets**, télécharge le fichier `asukey-…-setup.exe`. C’est l’installateur : un seul fichier à double-cliquer.
+3. Double-clique sur ce fichier.
+4. Windows demande d’approuver l’éditeur d’asukey. Réponds **Oui**. Tu ne le fais qu’une fois par ordinateur.
+5. asukey s’ouvre. Tu le retrouves ensuite dans le menu Démarrer.
 
 Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires › Exécuter quand même**. L’installateur n’est pas encore signé par une autorité reconnue par Windows.
 
-Pour une **mise à jour** à la main, double-clique sur le nouvel installateur. Ton coffre et tes réglages sont conservés.
-
-**Si asukey 0.4.2 est déjà installé hors du Microsoft Store :** cette copie ne sait lire que l’ancien fichier zip. Dès que la prochaine version sera en ligne, elle ne pourra plus se mettre à jour toute seule. Ton coffre n’est pas effacé. Va sur la page de téléchargement, télécharge `asukey-…-setup.exe`, double-clique dessus, et réponds **Oui** si Windows le demande.
+Ensuite, asukey te propose lui-même les nouvelles versions. Tu peux aussi le mettre à jour à la main : télécharge le nouvel installateur sur la même page GitHub et double-clique dessus. Ton coffre et tes réglages sont conservés.
 
 ## 2. Créer ton coffre
 
@@ -102,7 +102,7 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 
 ## 7. Bon à savoir
 
-- **Mises à jour** : quand une nouvelle version sort, asukey te la propose avec ses nouveautés. « Mettre à jour maintenant » installe et rouvre asukey. Ton coffre et tes réglages sont conservés. La version du Microsoft Store se met à jour par le Store.
+- **Mises à jour** : quand une nouvelle version sort, asukey te la propose avec ses nouveautés. « Mettre à jour maintenant » installe et rouvre asukey. Ton coffre et tes réglages sont conservés. La version du Microsoft Store se met à jour par le Store, la version installée depuis GitHub par asukey lui-même.
 - **Ctrl+Maj+Espace** ouvre l’accès rapide pour chercher un mot de passe depuis n’importe où. **Ctrl+Maj+Entrée** y tape l’identifiant et le mot de passe dans l’application que tu utilisais.
 - **Clic droit** sur un élément de la liste : copier, ouvrir le site, **afficher en grand** (pour recopier un mot de passe sur une télé ou une console).
 - **Windows Hello** (visage, empreinte, code PIN) : **Réglages › Sécurité**. Une clé de sécurité USB peut aussi déverrouiller asukey, si tu en ajoutes une.
