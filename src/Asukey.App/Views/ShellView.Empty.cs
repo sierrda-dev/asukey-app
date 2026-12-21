@@ -49,7 +49,9 @@ public sealed partial class ShellView
             }
             panel.Children.Add(list);
         }
+        var fromItem = _detail.Content is ItemDetail; // fondu quand on quitte une fiche, pas à chaque rafraîchissement
         _detail.Content = SlimScroll.Wrap(new ScrollViewer { Content = panel });
+        if (fromItem) Motion.Enter(_detail.Content as UIElement, Motion.SwapMs, 4);
         AutomationProperties.SetName(_detail, T("Aucun élément sélectionné"));
     }
 

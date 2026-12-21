@@ -211,6 +211,18 @@ internal static class Ui
     }
 
     /// <summary>Carte Fluent : blanc translucide sur la couche Mica, contour fin, coins de 8 px.</summary>
+    /// <summary>
+    /// Contenu défilant d'une boîte de dialogue (0.4.2) : la barre fine d'asukey (SlimScroll) au lieu de l'indicateur
+    /// de Windows, qui traçait une longue ligne grise par-dessus les champs, et une marge à droite pour qu'elle ne
+    /// recouvre jamais le contenu.
+    /// </summary>
+    public static Grid DialogScroll(UIElement content, double maxHeight = 560, double minWidth = 0)
+    {
+        var sv = new ScrollViewer { Content = new Border { Padding = new Thickness(0, 0, 16, 0), Child = content }, MaxHeight = maxHeight };
+        if (minWidth > 0) sv.MinWidth = minWidth;
+        return SlimScroll.Wrap(sv);
+    }
+
     public static Border Card(UIElement child, double padding = 16) => new()
     {
         Child = child, Padding = new Thickness(padding), CornerRadius = Theme.RadiusCard,

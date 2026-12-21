@@ -43,7 +43,7 @@ internal static class GuideDialog
         var d = new ContentDialog
         {
             Title = T("Guide de démarrage"),
-            Content = new ScrollViewer { Content = panel, MaxHeight = 560, Padding = new Thickness(0, 0, 14, 0) },
+            Content = Ui.DialogScroll(panel),
             CloseButtonText = T("Fermer"),
         };
         d.Resources["ContentDialogMaxWidth"] = Theme.DialogLarge;

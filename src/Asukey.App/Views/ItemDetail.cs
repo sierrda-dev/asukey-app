@@ -735,7 +735,7 @@ public sealed class ItemDetail : Grid
         var d2 = new ContentDialog
         {
             Title = T("Envoi sécurisé"),
-            Content = new ScrollViewer { MaxHeight = 560, Content = Ui.V(12, Ui.Text(T("asukey crée une page web chiffrée à envoyer. Transmets ensuite le code de déchiffrement par un autre moyen (SMS, appel).")), include, notes, recipients, days) },
+            Content = Ui.DialogScroll(Ui.V(12, Ui.Text(T("asukey crée une page web chiffrée à envoyer. Transmets ensuite le code de déchiffrement par un autre moyen (SMS, appel).")), include, notes, recipients, days)),
             PrimaryButtonText = T("Créer la page"), CloseButtonText = T("Annuler"),
         };
         if (await Dialogs.ShowAsync(d2) != ContentDialogResult.Primary) return;
@@ -764,14 +764,10 @@ public sealed class ItemDetail : Grid
         await Dialogs.ShowAsync(new ContentDialog
         {
             Title = T("Page créée"),
-            Content = new ScrollViewer
-            {
-                MaxHeight = 520,
-                Content = Ui.V(12, Ui.Text(pkg.Codes.Count > 1
+            Content = Ui.DialogScroll(Ui.V(12, Ui.Text(pkg.Codes.Count > 1
                         ? T("Envoie le fichier {0} à chacun, puis transmets à chaque personne son propre code par un autre moyen :", Path.GetFileName(file))
                         : T("Envoie le fichier {0}, puis transmets ce code par un autre moyen :", Path.GetFileName(file))), codes,
-                    Ui.Text(T("L'expiration est vérifiée sur l'ordinateur du destinataire."), 12, muted: true)),
-            },
+                    Ui.Text(T("L'expiration est vérifiée sur l'ordinateur du destinataire."), 12, muted: true)), 520),
             CloseButtonText = T("Fermer"),
         });
     }
@@ -861,11 +857,15 @@ public sealed class ItemDetail : Grid
         // Comme 1Password : souris sur le champ → le champ se teinte, la flèche reste neutre ; souris sur la flèche (ou
         // menu ouvert) → seule la flèche se teinte. « Copier » reste affiché tant que la souris est sur la ligne.
         bool over = false, focused = false;
+        // Teinte, « Copier » et indicateur passent en fondu court (0.4.2) au lieu d'apparaître d'un coup.
+        Motion.SoftBackground(row); Motion.SoftOpacity(right);
+        if (always != null) Motion.SoftOpacity(always);
         void Tint(bool on) => row.Background = on ? Theme.AccentSoft : Theme.Transparent;
         void Show(bool on)
         {
             right.Opacity = on ? 1 : 0;
-            if (always != null) always.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+            // L'indicateur s'efface en fondu pendant que « Copier » apparaît ; caché, il ne prend plus les clics.
+            if (always != null) { always.Opacity = on ? 0 : 1; always.IsHitTestVisible = !on; }
             if (!on) Tint(false);
         }
         void Settle() { if (!over && !focused && !menu.IsOpen) Show(false); }
@@ -930,6 +930,7 @@ public sealed class ItemDetail : Grid
     {
         Grid.SetColumn(e, 2); e.VerticalAlignment = VerticalAlignment.Center;
         e.Opacity = 0;
+        Motion.SoftOpacity(e); Motion.SoftBackground(row); // fondu court au survol (0.4.2)
         row.PointerEntered += (_, _) => { e.Opacity = 1; row.Background = Theme.Hover; };
         row.PointerExited += (_, _) => { e.Opacity = 0; row.Background = Theme.Transparent; };
         e.GotFocus += (_, _) => e.Opacity = 1;

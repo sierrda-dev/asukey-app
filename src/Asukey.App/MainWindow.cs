@@ -50,11 +50,9 @@ public sealed class MainWindow : Window
         _toast.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { _toastText, _toastAction } }; // pastille sobre en bas au centre (0.2.0)
         _toastAction.Foreground = Theme.Surface;
         _toastAction.Click += (_, _) => { var a = _toastUndo; _toastUndo = null; _toast.Visibility = Visibility.Collapsed; a?.Invoke(); };
-        // Passage verrouillage ↔ coffre ouvert (0.3.0) : fondu et léger glissement, au lieu d'un remplacement sec.
-        _content.ContentTransitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection
-        {
-            new Microsoft.UI.Xaml.Media.Animation.ContentThemeTransition { HorizontalOffset = 0, VerticalOffset = 16 },
-        };
+        // Passage verrouillage ↔ coffre ouvert : fondu et légère montée (0.4.2, Views/Motion.cs), au lieu d'un remplacement sec.
+        // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
+        _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
         Ui.AccentResources(Root); // boutons d'accent de la fenêtre dans le bleu d'asukey (0.3.1)
         Root.Children.Add(_content);
         Root.Children.Add(_toast);

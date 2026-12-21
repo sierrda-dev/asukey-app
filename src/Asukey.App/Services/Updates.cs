@@ -90,7 +90,7 @@ internal static partial class Updates
                     ? T("asukey a été mis à jour vers la version {0} (avant : {1}).", Version, previous)
                     : T("asukey a été mis à jour vers la version {0}.", Version)),
                 notes.Count > 0 ? Ui.Text(T("Nouveautés"), 14, bold: true) : new Border(),
-                new ScrollViewer { Content = list, MaxHeight = 280 }),
+                Ui.DialogScroll(list, 280)),
             PrimaryButtonText = T("Toutes les nouveautés"),
             CloseButtonText = T("OK"),
             DefaultButton = ContentDialogButton.Close,
@@ -139,7 +139,7 @@ internal static partial class Updates
             Ui.Text(T("asukey {0} est disponible. Tu utilises la version {1}.", info.Version, Version)),
             required ? Ui.Text(T("Mise à jour de sécurité. Installe-la dès que possible."), 13.5, bold: true) : new Border(),
             info.Notes.Count > 0 ? Ui.Text(T("Nouveautés"), 14, bold: true) : new Border(),
-            new ScrollViewer { Content = notes, MaxHeight = 260 },
+            Ui.DialogScroll(notes, 260),
             Ui.Text(IsPackaged
                 ? T("asukey va redémarrer. Ton coffre et tes réglages sont conservés.")
                 : T("Version portable : remplace le dossier d'asukey par celui du nouveau zip. Ton coffre est conservé."), 12.5, muted: true));

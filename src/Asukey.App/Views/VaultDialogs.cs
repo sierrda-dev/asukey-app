@@ -176,7 +176,7 @@ internal static class VaultDialogs
         if (v == null) return;
         var panel = Ui.V(12);
         var close = new TaskCompletionSource();
-        var dialog = new ContentDialog { Title = v.Name, CloseButtonText = T("Fermer"), Content = new ScrollViewer { Content = panel, MaxHeight = 560 } };
+        var dialog = new ContentDialog { Title = v.Name, CloseButtonText = T("Fermer"), Content = Ui.DialogScroll(panel) };
 
         async Task Run(Func<Task> a)
         {

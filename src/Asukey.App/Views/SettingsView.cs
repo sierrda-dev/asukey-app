@@ -52,11 +52,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         var content = new ScrollViewer { Content = _root };
         Grid.SetColumn(content, 1); g.Children.Add(SlimScroll.Wrap(content));
         Content = g;
-        // Les cartes d'une rubrique arrivent l'une après l'autre, comme dans Paramètres de Windows 11 (0.1.9).
-        _root.ChildrenTransitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection
-        {
-            new Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition { IsStaggeringEnabled = true, FromVerticalOffset = 16, FromHorizontalOffset = 0 },
-        };
+        // Plus d'entrée en cascade des cartes (0.4.2) : elle se rejouait à chaque action (bouton, interrupteur) qui
+        // reconstruit la rubrique, et tout le contenu sautait. Seul le changement de rubrique fait un fondu (ShowSection).
         Build();
     }
 
@@ -263,15 +260,16 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     /// <summary>Ouvre une rubrique : depuis la mémoire si elle a déjà été affichée, sinon en la construisant.</summary>
     private void ShowSection(string name)
     {
+        var changed = _current != name;
         _current = name;
         if (_pages.TryGetValue(name, out var page))
         {
             _root.Children.Clear();
             foreach (var e in page) _root.Children.Add(e);
             BuildNav();
-            return;
         }
-        Build();
+        else Build();
+        if (changed) Motion.Enter(_root, Motion.SwapMs, 4);
     }
 
     /// <summary>Reconstruit la rubrique ouverte (après une action qui change son contenu).</summary>

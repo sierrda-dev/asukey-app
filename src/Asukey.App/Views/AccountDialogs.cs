@@ -268,8 +268,8 @@ internal static class AccountDialogs
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         body.Children.Add(new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = nav });
-        var right = new ScrollViewer { Content = new Border { Padding = new Thickness(20, 0, 4, 0), Child = pane }, MaxHeight = 520 };
-        Grid.SetColumn(right, 1); body.Children.Add(right);
+        var right = new ScrollViewer { Content = new Border { Padding = new Thickness(20, 0, 16, 0), Child = pane }, MaxHeight = 520 };
+        Grid.SetColumn(right, 1); body.Children.Add(SlimScroll.Wrap(right)); // barre fine, hors du contenu (0.4.2)
         d.Content = body;
         ShowSection(0);
 

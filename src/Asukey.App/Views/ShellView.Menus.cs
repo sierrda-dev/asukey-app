@@ -177,10 +177,10 @@ public sealed partial class ShellView
         if (_searchIcon != null)
             _searchIcon.Foreground = tag.StartsWith("vault:", StringComparison.Ordinal) && !Theme.HighContrast && S.Vaults.FirstOrDefault(v => v.Id == tag[6..]) is { } sv
                 ? new SolidColorBrush(Theme.Parse(sv.Color)) : Theme.Ink2;
-        if (tag == "watchtower") { _main.Child = new WatchtowerView(_host, this, Report()); Record(record); return; }
-        if (tag == "profile") { _main.Child = new ProfileView(_host, this); Record(record); return; }
-        if (tag == "sharing") { _main.Child = new SharingView(_host, this); Record(record); return; } // page Partage (0.1.5.2) // page Profil (0.0.9), plus une rubrique des réglages
-        _main.Child = _browse;
+        if (tag == "watchtower") { ShowMain(new WatchtowerView(_host, this, Report())); Record(record); return; }
+        if (tag == "profile") { ShowMain(new ProfileView(_host, this)); Record(record); return; }
+        if (tag == "sharing") { ShowMain(new SharingView(_host, this)); Record(record); return; } // page Partage (0.1.5.2) // page Profil (0.0.9), plus une rubrique des réglages
+        ShowMain(_browse);
         UpdateCategoryButton();
         UpdateVaultChip();
         RefreshList();
@@ -224,7 +224,7 @@ public sealed partial class ShellView
         _filter = "settings";
         BuildSidebar();
         StopOtpTimers();
-        _main.Child = new SettingsView(_host, _window, this, section);
+        ShowMain(new SettingsView(_host, _window, this, section));
         Record(true);
     }
 
