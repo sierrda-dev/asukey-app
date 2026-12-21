@@ -392,7 +392,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private void ShowIgnored()
     {
         var s = _host.Session!;
-        _detailShown = (T("Alertes ignorées"), "ignored");
+        _detailShown = ("", "ignored"); // titre recalculé par ShowIgnored
         _detail.Children.Clear();
         _detail.Children.Add(Ui.Text(T("Alertes ignorées ({0})", _report.Ignored.Count), 15, bold: true));
         var box = new StackPanel();
