@@ -79,8 +79,7 @@ public sealed partial class ShellView : Grid
         // Transition de Windows 11 (0.1.9) : la fiche apparaît en glissant légèrement vers le haut à chaque élément ouvert
         // (désactivée d'elle-même quand Windows coupe les animations).
         // Changement de page : Sentinelle, Profil, Partage, Réglages et la liste entrent par un fondu court avec une
-        // montée de quelques pixels (0.4.2, Views/Motion.cs ; avant : glissement de 16 px des transitions de thème).
-        _main.RegisterPropertyChangedCallback(Border.ChildProperty, (_, _) => Motion.Enter(_main.Child, Motion.PageMs, 8));
+        // montée de quelques pixels (0.4.2, Views/Motion.cs ; avant : glissement de 16 px des transitions de thème). Voir ShowMain.
         _sideCol = new ColumnDefinition { Width = new GridLength(SideWidth) };
         ColumnDefinitions.Add(_sideCol);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -401,6 +400,14 @@ public sealed partial class ShellView : Grid
     }
     private List<(VaultItem Item, DateTime When)>? _expiring;
     public List<(VaultItem Item, DateTime When)> Expiring() => _expiring ??= Watchtower.Upcoming(S.Items, 30);
+
+    /// <summary>Affiche une page dans la zone principale, avec un fondu court si elle change.</summary>
+    private void ShowMain(UIElement page)
+    {
+        if (ReferenceEquals(_main.Child, page)) return;
+        _main.Child = page;
+        Motion.Enter(page, Motion.PageMs, 8);
+    }
 
     /* ======================= Fiche ======================= */
     private void Select(string id, bool record = true)
