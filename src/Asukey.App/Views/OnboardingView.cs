@@ -450,13 +450,29 @@ public sealed class OnboardingView : Grid
         };
         if (Services.PasskeyProvider.Supported)
         {
-            var passkeys = Ui.Toggle(st.PasskeyProvider, on =>
+            ToggleSwitch passkeys = null!;
+            var revertingPasskeys = false;
+            passkeys = Ui.Toggle(st.PasskeyProvider, async on =>
             {
+                if (revertingPasskeys) return;
                 st.PasskeyProvider = on; _host.SaveSettings();
-                if (on) { _host.Passkeys.Start(register: true); Services.PasskeyProvider.OpenWindowsSettings(); }
+                if (on)
+                {
+                    _host.Passkeys.Stop(unregister: false); _host.Passkeys.Start(register: false);
+                    // Même attente que dans les réglages : un refus de Windows remet l'option à l'arrêt.
+                    if (await Services.PasskeyProvider.RegisterAsync() is { } error)
+                    {
+                        st.PasskeyProvider = false; _host.SaveSettings(); _host.Passkeys.Stop(unregister: false);
+                        revertingPasskeys = true;
+                        passkeys.IsOn = false;
+                        revertingPasskeys = false;
+                        await Dialogs.ErrorAsync(T("Windows a refusé asukey comme gestionnaire de passkeys : {0}", error));
+                    }
+                    else Services.PasskeyProvider.OpenWindowsSettings();
+                }
                 else _host.Passkeys.Stop(unregister: true);
             });
-            rows.Add(Row("", T("Passkeys de Windows"), T("Enregistre les passkeys des sites et des applications dans asukey, avec Windows Hello."), passkeys));
+            rows.Add(Row("", T("Gestionnaire de passkeys de Windows"), T("Enregistre les passkeys des sites et des applications dans asukey, avec Windows Hello."), passkeys));
         }
         var open = Primary(T("Ouvrir asukey"), () => _host.Opened(s, viaPassword: true));
         Show(4, Ui.V(20,

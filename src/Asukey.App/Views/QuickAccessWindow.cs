@@ -45,7 +45,7 @@ public sealed class QuickAccessWindow : Window
     private QuickAccessWindow(AppHost host)
     {
         _host = host;
-        Title = T("Accès rapide — asukey");
+        Title = T("asukey — recherche rapide");
         ExtendsContentIntoTitleBar = true;
         if (AppWindow.Presenter is OverlappedPresenter p)
         {

@@ -48,7 +48,7 @@ public sealed class LockView : Grid
         _host = host; _window = window;
         Background = Theme.Bg;
 
-        /* ---------- Barre du haut : « Coffre » et le menu ⋮ ; toute la bande sert à déplacer la fenêtre ---------- */
+        /* ---------- Barre du haut : « asukey » et le menu ⋯ ; toute la bande sert à déplacer la fenêtre ---------- */
         var drag = new Grid { Height = 48, VerticalAlignment = VerticalAlignment.Top, Background = Theme.Transparent };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Height = 48, Padding = new Thickness(20, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
         head.Children.Add(new TextBlock { Text = "asukey", FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontSize = Theme.Caption, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false });
@@ -242,7 +242,7 @@ public sealed class LockView : Grid
         Item(T("Créer un nouveau coffre…"), () => _window.ShowOnboarding());
         Item(T("Mot de passe oublié…"), () => _ = RecoveryAsync());
         m.Items.Add(new MenuFlyoutSeparator());
-        Item(T("Recherche des mises à jour…"), () => _ = Updates.CheckAsync(_host));
+        Item(T("Rechercher une mise à jour"), () => _ = Updates.CheckAsync(_host));
         var help = new MenuFlyoutSubItem { Text = T("Aide") };
         var docs = new MenuFlyoutItem { Text = T("Guide de démarrage") };
         docs.Click += (_, _) => _ = GuideDialog.ShowAsync();

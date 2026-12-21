@@ -91,7 +91,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             [T("Clé secrète")] = "\uEA18", [T("Langue")] = "\uF2B7", [T("Raccourci de la recherche rapide")] = "\uE765",
             [T("Notifications d'échéance")] = "\uEA8F", [T("Vérifier les fuites de mots de passe")] = "\uE7BA",
             [T("Proposer le remplissage")] = "\uE70F", [T("Proposer d'enregistrer les nouveaux identifiants")] = "\uE74E",
-            [T("Associer un navigateur")] = "\uE71B", [T("Extension Chrome et Edge")] = "\uEA86", [T("Installer l'extension")] = "\uEA86",
+            [T("Associer un navigateur")] = "\uE71B", [T("Extension du navigateur")] = "\uEA86", [T("Installer l'extension")] = "\uEA86",
             [T("Choisir asukey dans Windows")] = "\uE8D7", [T("Gestionnaire de passkeys de Windows")] = "\uE8D7",
             [T("Demander l'autorisation à chaque utilisation")] = "\uE8FB", [T("Agent SSH")] = "\uE756", [T("Clés")] = "\uE8D7",
             [T("Sauvegarde automatique")] = "\uE895", [T("Sauvegarder maintenant")] = "\uE74E", [T("Nombre de sauvegardes conservées")] = "\uE81C",
@@ -371,7 +371,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Section(T("Navigateur"));
         Row(T("Installer l'extension"), T("Remplissage automatique dans Chrome, Edge, Brave et Firefox."),
             Ui.Button(T("Installer…"), () => _ = ExtensionsDialog.ShowAsync(_host), accent: true));
-        Row(T("Extension Chrome et Edge"), _host.Bridge.Listening ? T("Connexion locale active (127.0.0.1:{0}).", _host.Bridge.Port) : (_host.Bridge.Error == "PORT_IN_USE" ? T("Inactive : une autre copie d'asukey (par exemple la version installée) utilise déjà la connexion. Quitte-la : asukey reprend la main tout seul.") : T("Inactive : {0}", _host.Bridge.Error ?? T("désactivée"))),
+        Row(T("Extension du navigateur"), _host.Bridge.Listening ? T("Connexion locale active (127.0.0.1:{0}).", _host.Bridge.Port) : (_host.Bridge.Error == "PORT_IN_USE" ? T("Inactive : une autre copie d'asukey (par exemple la version installée) utilise déjà la connexion. Quitte-la : asukey reprend la main tout seul.") : T("Inactive : {0}", _host.Bridge.Error ?? T("désactivée"))),
             Ui.Toggle(st.BrowserBridge, v => { st.BrowserBridge = v; Save(); if (v) _host.Bridge.Start(); else _host.Bridge.Stop(); Build(); }));
         Row(T("Proposer le remplissage"), T("Icône asukey dans les champs de connexion."), Ui.Toggle(st.AutofillOffer, v => { st.AutofillOffer = v; Save(); }));
         Row(T("Liste sous le champ"), T("Tes identifiants s'affichent dès que tu cliques dans un champ de connexion. Sinon, clique sur l'icône."), Ui.Toggle(st.AutofillInlineMenu, v => { st.AutofillInlineMenu = v; Save(); }));
@@ -395,7 +395,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             var plan = Travel.Preview(S);
             Row(T("Mode voyage"), T("Retire de cet ordinateur les coffres qui ne sont pas « sûrs pour le voyage ». Ils sont placés dans une archive chiffrée que tu gardes ailleurs, puis réintégrés au retour."),
                 Ui.Button(T("Activer…"), () => _ = TravelOnAsync()));
-            Row(T("Coffres conservés"), plan.Keeping.Count > 0 ? string.Join(", ", plan.Keeping) : T("Aucun. Active « Sûr pour le voyage » dans un coffre (clic droit › Gérer)."), new Border());
+            Row(T("Coffres conservés"), plan.Keeping.Count > 0 ? string.Join(", ", plan.Keeping) : T("Aucun. Active « Sûr pour le voyage » dans un coffre (clic droit › Gérer le coffre…)."), new Border());
             Row(T("Coffres retirés"), plan.Leaving.Count > 0 ? T("{0} · {1} élément(s), {2} pièce(s) jointe(s)", string.Join(", ", plan.Leaving.Select(v => v.Name)), plan.Items, plan.Attachments) : T("Aucun"), new Border());
         }
 

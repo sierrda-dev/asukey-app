@@ -143,6 +143,8 @@ public static class ToolTests
         var pkg = SecureSend.Create("Wi-Fi bureau", [new SendField("Réseau", "Bureau", false), new SendField("Mot de passe", "S3cret<script>", true)], "Bienvenue", TimeSpan.FromDays(7), "Erc <test>");
         Assert.False(pkg.Html.Contains("S3cret", StringComparison.Ordinal) || pkg.Html.Contains("Bienvenue", StringComparison.Ordinal), "rien en clair");
         Assert.True(pkg.Html.Contains("Erc &lt;test&gt;", StringComparison.Ordinal), "expéditeur échappé");
+        Assert.True(pkg.Html.Contains("<title>Envoi sécurisé asukey</title>", StringComparison.Ordinal), "titre d'onglet asukey");
+        Assert.False(pkg.Html.Contains("Envoi sécurisé Coffre", StringComparison.Ordinal), "plus de nom Coffre dans l'onglet");
         var d = SecureSend.Open(pkg.Html, pkg.Code.ToLowerInvariant().Replace("-", " ", StringComparison.Ordinal));
         Assert.Equal("S3cret<script>", d["fields"]![1]!["value"]!.GetValue<string>());
         var bad = Assert.Throws<VaultException>(() => SecureSend.Open(pkg.Html, "AAAAA-AAAAA-AAAAA-AAAAA"));
