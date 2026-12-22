@@ -9,7 +9,8 @@ Le verre Liquid Glass est réservé à la navigation et aux commandes : barre d'
 
 - Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad, elle devient une barre en haut ou une barre latérale, y compris quand la fenêtre est redimensionnée.
 - Accueil, Éléments, Sentinelle et Recherche partagent la photo du compte et le bouton « + ».
-- L'accueil est personnalisable : alertes de la Sentinelle, champs épinglés, favoris, récents. Le bouton de personnalisation est dans la barre d'outils.
+- L'accueil est personnalisable : alertes de la Sentinelle, champs épinglés, favoris, récents. Le bouton de personnalisation est dans la barre d'outils. Le profil s'ouvre depuis la photo du compte.
+- La recherche montre d'abord les éléments consultés récemment. « Effacer » retire cette liste de cet iPhone.
 - Dans une liste d'éléments, la catégorie et le tri sont des menus de la barre d'outils, pas une barre opaque au-dessus de la liste.
 - Le bleu d'asukey a une variante sombre et une variante contraste élevé. Les icônes de barre ont un libellé pour VoiceOver.
 

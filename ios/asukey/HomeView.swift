@@ -88,21 +88,6 @@ struct HomeView: View {
                     SyncBanner().listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 }
             }
-            Section {
-                Button { model.showSettings = true } label: {
-                    HStack(spacing: 14) {
-                        PastelIcon(symbol: "person.fill", color: Theme.accent, size: 44, circle: true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Profil").font(.title3).foregroundStyle(.primary)
-                            Text(profileLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.vertical, 4)
-                }
-                .buttonStyle(.plain)
-            }
             if model.count(.all) == 0 && model.count(.archive) == 0 {
                 Section {
                     ContentUnavailableView {
@@ -198,11 +183,6 @@ struct HomeView: View {
         }
     }
 
-    private var profileLine: String {
-        let name = model.vault?.profileName ?? ""
-        return [name.isEmpty ? nil : name, model.vaultName].compactMap { $0 }.joined(separator: ", ")
-    }
-
     private func itemLink(_ item: Item) -> some View {
         NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
             .contextMenu { ItemMenu(item: item) }
@@ -289,6 +269,7 @@ struct CustomizeHomeView: View {
                                 Text(s.title).foregroundStyle(.primary)
                             }
                         }
+                        .buttonStyle(.plain)
                     }
                     .onMove { order.move(fromOffsets: $0, toOffset: $1) }
                 } header: { Text("Rubriques") } footer: {

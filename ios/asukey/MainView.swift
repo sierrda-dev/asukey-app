@@ -25,7 +25,7 @@ struct MainView: View {
             }
             .badge(sentinelBadge)
             Tab(value: .search, role: .search) {
-                NavigationStack { SearchView().itemDestinations().mainToolbar() }
+                NavigationStack { SearchView().itemDestinations() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -113,13 +113,7 @@ struct AccountMenu: View {
 
     var body: some View {
         Menu {
-            Section {
-                Button {} label: {
-                    Label(model.vault?.profileName.isEmpty == false ? model.vault!.profileName : model.vaultName, systemImage: "checkmark")
-                }
-                .disabled(true)
-            }
-            Section {
+            Section(model.vault?.profileName.isEmpty == false ? model.vault!.profileName : model.vaultName) {
                 Button("Profil…", systemImage: "person.crop.circle") { model.showProfile = true }
                 Toggle(isOn: $model.presentationMode) { Label("Mode présentation", systemImage: "eye.slash") }
             }
@@ -594,16 +588,25 @@ struct SearchView: View {
     @FocusState private var searchFocused: Bool
     @State private var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
 
-    /// Recherche : éléments, catégories, coffres et tags. Sans texte, les recherches récentes.
+    /// Recherche : éléments, catégories, coffres et tags. Sans texte, les éléments consultés récemment.
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let list = q.isEmpty ? [] : model.list(for: .all, query: q)
+        let recents = model.recentItems
         // Sans accents ni casse : « eleve » trouve « Élève », « cles » trouve « Clés d'API ».
         let fq = SearchText.fold(q)
         let cats = q.isEmpty ? [] : Category.allCases.filter { SearchText.fold(Theme.plural($0)).contains(fq) && model.count(.category($0)) > 0 }
         let vaults = q.isEmpty ? [] : (model.vault?.vaults ?? []).filter { SearchText.fold($0.name).contains(fq) }
         let tags = q.isEmpty ? [] : model.tags.filter { SearchText.fold($0).contains(fq) }
         List {
+            if q.isEmpty, !recents.isEmpty {
+                Section {
+                    ForEach(recents) { item in
+                        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
+                            .contextMenu { ItemMenu(item: item) }
+                    }
+                }
+            }
             if q.isEmpty, !recentSearches.isEmpty {
                 Section("Recherches récentes") {
                     ForEach(recentSearches, id: \.self) { term in
@@ -652,17 +655,32 @@ struct SearchView: View {
         }
         .listStyle(.insetGrouped)
         .overlay {
-            if q.isEmpty && recentSearches.isEmpty {
-                ContentUnavailableView("Recherches récentes", systemImage: "magnifyingglass",
-                                       description: Text("Les recherches que tu lances apparaîtront ici."))
+            if q.isEmpty && recents.isEmpty && recentSearches.isEmpty {
+                ContentUnavailableView("Récent", systemImage: "magnifyingglass",
+                                       description: Text("Les éléments que tu ouvres apparaîtront ici."))
             } else if !q.isEmpty && list.isEmpty && cats.isEmpty && vaults.isEmpty && tags.isEmpty {
                 ContentUnavailableView.search(text: q)
             }
         }
-        .navigationTitle("Rechercher")
+        .navigationTitle(q.isEmpty ? "Récent" : "Rechercher")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        .searchable(text: $query, placement: .toolbar, prompt: prompt)
         .searchFocused($searchFocused)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { AccountMenu() }
+                .sharedBackgroundVisibility(.hidden)
+            if q.isEmpty, !recents.isEmpty || !recentSearches.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Effacer") {
+                        model.clearRecentItems()
+                        recentSearches = []
+                        UserDefaults.standard.removeObject(forKey: "recentSearches")
+                    }
+                }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
+            }
+        }
         .onAppear { searchFocused = true }
         .onSubmit(of: .search) { remember(query) }
         .onDisappear { remember(query) }

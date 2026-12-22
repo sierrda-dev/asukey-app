@@ -288,7 +288,8 @@ struct SentinelView: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card()
+            .background(k.color.opacity(0.10), in: .rect(cornerRadius: 22))
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 22))
         }
         .buttonStyle(.plain)
     }
@@ -417,20 +418,22 @@ struct SentinelListView: View {
                 } footer: { Text("Ces alertes ne sont plus signalées pour ces éléments. Balaie vers la gauche pour les signaler de nouveau.") }
             } else if let k = SentinelView.Kind(rawValue: kind) {
                 let items = k.items(model.sentinel)
-                Section {
-                    ForEach(items) { item in
-                        row(item, k)
-                            .swipeActions {
-                                if model.canEdit(item) {
-                                    Button("Ignorer", systemImage: "eye.slash") { model.setIgnored(item, kind: k.ignoreKey, true) }.tint(.gray)
-                                }
-                                if k.needsNewPassword && model.canChangePassword(item) {
-                                    Button("Changer", systemImage: "key.viewfinder") { model.openChangePassword(item) }.tint(Theme.accent)
-                                }
-                            }
+                if k == .duplicates {
+                    ForEach(duplicateGroups(items)) { group in
+                        Section(group.title) {
+                            ForEach(group.items) { item in alertRow(item, k) }
+                        }
                     }
-                } footer: {
-                    Text(k.detail + (k.needsNewPassword ? " Balaie un élément vers la gauche pour ouvrir la page de changement de mot de passe du site, ou pour ignorer l'alerte." : " Balaie un élément vers la gauche pour ignorer l'alerte."))
+                    Section {
+                    } footer: {
+                        Text(k.detail + " Balaie un élément vers la gauche pour ignorer l'alerte.")
+                    }
+                } else {
+                    Section {
+                        ForEach(items) { item in alertRow(item, k) }
+                    } footer: {
+                        Text(k.detail + (k.needsNewPassword ? " Balaie un élément vers la gauche pour ouvrir la page de changement de mot de passe du site, ou pour ignorer l'alerte." : " Balaie un élément vers la gauche pour ignorer l'alerte."))
+                    }
                 }
             }
         }
@@ -458,6 +461,37 @@ struct SentinelListView: View {
     private func row(_ item: Item) -> some View {
         NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
             .contextMenu { ItemMenu(item: item) }
+    }
+
+    private func alertRow(_ item: Item, _ k: SentinelView.Kind) -> some View {
+        row(item, k)
+            .swipeActions {
+                if model.canEdit(item) {
+                    Button("Ignorer", systemImage: "eye.slash") { model.setIgnored(item, kind: k.ignoreKey, true) }.tint(.gray)
+                }
+                if k.needsNewPassword && model.canChangePassword(item) {
+                    Button("Changer", systemImage: "key.viewfinder") { model.openChangePassword(item) }.tint(Theme.accent)
+                }
+            }
+    }
+
+    private struct DuplicateGroup: Identifiable {
+        var id: String { title }
+        let title: String
+        let items: [Item]
+    }
+
+    /// Doublons regroupés par site, comme une liste de comptes à comparer.
+    private func duplicateGroups(_ items: [Item]) -> [DuplicateGroup] {
+        let grouped = Dictionary(grouping: items) { item -> String in
+            let host = item.host
+            if !host.isEmpty { return host }
+            let title = item.title.trimmingCharacters(in: .whitespaces)
+            return title.isEmpty ? "Sans titre" : title
+        }
+        return grouped.keys.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { key in
+            DuplicateGroup(title: key, items: grouped[key]!.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending })
+        }
     }
 }
 
