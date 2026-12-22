@@ -482,7 +482,7 @@ struct FieldRow: View {
         var out = AttributedString()
         for ch in s {
             var part = AttributedString(String(ch))
-            if ch.isASCII && ch.isNumber { part.foregroundColor = Theme.accent } else if !ch.isLetter && !ch.isNumber { part.foregroundColor = Theme.alert }
+            if ch.isASCII && ch.isNumber { part.swiftUI.foregroundColor = Theme.accent } else if !ch.isLetter && !ch.isNumber { part.swiftUI.foregroundColor = Theme.alert }
             out += part
         }
         return Text(out)
@@ -586,7 +586,7 @@ struct TotpRow: View {
     }
 
     static func spaced(_ code: String) -> String {
-        code.count == 6 ? code.prefix(3) + " " + code.suffix(3) : code
+        code.count == 6 ? "\(code.prefix(3)) \(code.suffix(3))" : code
     }
 
     /// Copie le code du moment (pas celui de l'affichage précédent).

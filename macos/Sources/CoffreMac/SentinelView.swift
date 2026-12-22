@@ -74,7 +74,7 @@ enum SentinelKind: String, Identifiable {
         case .twofa: return r.twoFactor
         case .expiring: return r.expiring
         case .old: return r.old
-        case .ignored: return r.ignored.map(\.item)
+        case .ignored: return r.ignored.map { $0.item }
         }
     }
 }

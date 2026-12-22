@@ -306,7 +306,7 @@ struct PrivacyTab: View {
                     Text("Une fois par jour, sur le site d'asukey.")
                 }
             } header: { Text("Ce qui peut sortir de ce Mac") } footer: {
-                Text("Rien d'autre n'est envoyé : asukey n'a ni compte en ligne ni statistiques.")
+                Text("asukey n'a ni compte en ligne ni statistiques d'utilisation.")
             }
             Section("Envoi sécurisé") {
                 LabeledContent {
