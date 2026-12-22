@@ -1,4 +1,4 @@
-# Captures de l'app Mac (clair et sombre) avec le coffre d'exemple, sur macOS 26 et 27 : à regarder avant de fusionner
+# Captures de l'app Mac (clair et sombre) avec le coffre d'exemple, sur macOS 26 (et 27 au lancement manuel) : à regarder avant de fusionner
 # un changement d'interface. Artefacts « captures-… ».
 name: Captures Mac
 
@@ -20,7 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [xcode-27, macos-latest]
+        # Les machines macOS 27 sont rares chez GitHub : un job resté sans machine 15 minutes est annulé et rougit la PR.
+        # macOS 27 est donc capturé seulement au lancement manuel (Actions › Captures Mac › Run workflow).
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-latest","xcode-27"]' || '["macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
