@@ -1,11 +1,10 @@
-# Captures de l'app Mac (clair et sombre) avec le coffre d'exemple, sur macOS 27 : à regarder avant de fusionner
+# Captures de l'app Mac (clair et sombre) avec le coffre d'exemple, sur macOS 26 et 27 : à regarder avant de fusionner
 # un changement d'interface. Artefacts « captures-… ».
 name: Captures Mac
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-oo23y8']
+  pull_request:
     paths: ['macos/**', '.github/workflows/mac-captures.yml']
 
 permissions:

@@ -425,10 +425,13 @@ struct AccentTint: ViewModifier {
 }
 
 extension View {
-    /// Action principale de la barre d'outils : verre teinté sur macOS 26 et plus, bouton plein avant.
+    /// Action principale de la barre d'outils : verre teinté sur macOS 26, bouton plein ailleurs.
     @ViewBuilder
     func prominentToolbarButton() -> some View {
-        if #available(macOS 26, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
+        // macOS 27 dessine .glassProminent comme un bouton ordinaire dans la barre d'outils.
+        if #available(macOS 27, *) { buttonStyle(.borderedProminent).tint(Theme.accent) }
+        else if #available(macOS 26, *) { buttonStyle(.glassProminent) }
+        else { buttonStyle(.borderedProminent) }
     }
 
     /// Pas d'anneau de focus du système (macOS 14 et plus) : pour un champ qui dessine déjà le sien.
