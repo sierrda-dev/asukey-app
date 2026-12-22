@@ -96,7 +96,7 @@ struct ItemDetailView: View {
 
     // MARK: Champs
 
-    private enum Line { case field(String, String, secret: Bool, url: Bool, strength: Bool), totp(String), passkey(rpId: String, userName: String) }
+    private enum Line { case field(String, String, secret: Bool, url: Bool, strength: Bool), totp(String), passkey(rpId: String, userName: String, created: Int64) }
 
     private var lines: [Line] {
         var out: [Line] = []
@@ -105,7 +105,7 @@ struct ItemDetailView: View {
             out.append(f.key == "totp" ? .totp(item.field("totp"))
                        : .field(f.label, item.field(f.key), secret: f.secret, url: false, strength: f.key == "password"))
         }
-        out += item.passkeys.map { .passkey(rpId: $0.rpId, userName: $0.userName) }
+        out += item.passkeys.map { .passkey(rpId: $0.rpId, userName: $0.userName, created: $0.created) }
         for f in all where f.key == "url" { out.append(.field(f.label, item.field("url"), secret: false, url: true, strength: false)) }
         for c in item.custom where !c.value.isEmpty {
             out.append(c.type == "totp" ? .totp(c.value) : .field(c.label.isEmpty ? "champ" : c.label, c.value, secret: c.isSecret, url: c.type == "url", strength: false))
@@ -124,14 +124,14 @@ struct ItemDetailView: View {
                     case let .field(label, value, secret, url, strength):
                         FieldRow(label: label, value: value, secret: secret, isURL: url, strength: strength)
                     case let .totp(raw): TotpRow(raw: raw)
-                    case let .passkey(rpId, userName): passkeyRow(rpId: rpId, userName: userName)
+                    case let .passkey(rpId, userName, created): passkeyRow(rpId: rpId, userName: userName, created: created)
                     }
                 }
             }
         }
     }
 
-    private func passkeyRow(rpId: String, userName: String) -> some View {
+    private func passkeyRow(rpId: String, userName: String, created: Int64) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 FieldLabel("clé d'accès")
