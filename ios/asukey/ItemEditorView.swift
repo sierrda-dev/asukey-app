@@ -404,6 +404,7 @@ struct GeneratorPanel: View {
             .padding(18)
         }
         .background(Color(.systemGroupedBackground))
+        .padding(.bottom, 8)
         .onAppear {
             guard !loaded else { return }
             loaded = true

@@ -26,6 +26,7 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                     .foregroundStyle(.primary)
                 }
+                .buttonStyle(.plain)
                 .accessibilityHint("Modifier le profil")
             }
 
@@ -54,7 +55,14 @@ struct SettingsView: View {
 
     private func page<D: View>(_ title: String, _ symbol: String, _ color: Color, @ViewBuilder _ dest: @escaping () -> D) -> some View {
         NavigationLink {
-            dest().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            dest()
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Terminé") { model.showSettings = false }
+                    }
+                }
         } label: {
             HStack(spacing: 14) {
                 PastelIcon(symbol: symbol, color: color, size: 36)

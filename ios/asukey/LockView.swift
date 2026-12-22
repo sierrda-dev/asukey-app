@@ -17,6 +17,7 @@ struct LockView: View {
     @State private var confirmForget = false
     @State private var needsSecretKey = false
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var photo: UIImage? { Avatar.image(model.lockPhoto) }
 
@@ -27,10 +28,14 @@ struct LockView: View {
                 Spacer(minLength: 40)
                 hero
                 Text("asukey est verrouillé").font(.title2.weight(.semibold)).padding(.top, 22)
-                Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary).padding(.top, 4)
+                Text("Déverrouille pour accéder à tes éléments")
+                    .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
+                    .padding(.top, 4)
                 Spacer(minLength: 30)
                 panel
-                Text(model.vaultName).font(.footnote).foregroundStyle(.secondary).padding(.top, 14)
+                Text(model.vaultName).font(.footnote)
+                    .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
+                    .padding(.top, 14)
                     .lineLimit(1).truncationMode(.middle)
             }
             .padding(.horizontal, 22)

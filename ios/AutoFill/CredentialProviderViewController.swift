@@ -154,7 +154,8 @@ struct AutoFillView: View {
                     lock
                 }
             }
-            .background(AmbientBackground())
+            .background(model.unlocked ? Color(.systemGroupedBackground) : Color.clear)
+            .background { if !model.unlocked { AmbientBackground() } }
             .navigationTitle("asukey")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -237,7 +238,7 @@ struct AutoFillView: View {
                 ForEach(others) { row($0) }
             }
         }
-        .scrollContentBackground(.hidden)
+        .listStyle(.insetGrouped)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher")
         .confirmationDialog("Remplir sur ce site ?", isPresented: Binding(get: { risky != nil }, set: { if !$0 { risky = nil } }),
                             titleVisibility: .visible, presenting: risky) { item in

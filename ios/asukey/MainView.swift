@@ -28,6 +28,7 @@ struct MainView: View {
                 NavigationStack { SearchView().itemDestinations() }
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(item: $model.editing) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew).environmentObject(model)
@@ -112,13 +113,7 @@ struct AccountMenu: View {
 
     var body: some View {
         Menu {
-            Section {
-                Button {} label: {
-                    Label(model.vault?.profileName.isEmpty == false ? model.vault!.profileName : model.vaultName, systemImage: "checkmark")
-                }
-                .disabled(true)
-            }
-            Section {
+            Section(model.vault?.profileName.isEmpty == false ? model.vault!.profileName : model.vaultName) {
                 Button("Profil…", systemImage: "person.crop.circle") { model.showProfile = true }
                 Toggle(isOn: $model.presentationMode) { Label("Mode présentation", systemImage: "eye.slash") }
             }
@@ -248,6 +243,7 @@ struct ItemsHomeView: View {
             }
         }
         .listSectionSpacing(18)
+        .listStyle(.insetGrouped)
         .navigationTitle("Éléments")
         .sheet(item: $managing) { m in VaultEditSheet(vaultId: m.id).environmentObject(model) }
         .refreshable { await model.sync(quiet: false, fetch: true) }
@@ -268,7 +264,7 @@ struct ItemsHomeView: View {
         } header: {
             CollapsibleHeader(title: title, expanded: open)
                 .textCase(nil)
-                .padding(.top, 6)
+                .padding(.top, 2)
         }
     }
 
@@ -348,13 +344,10 @@ struct ItemListView: View {
                 }
             }
         }
-        .listStyle(.plain)
-        .listSectionSpacing(6)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(8)
         .environment(\.editMode, $editMode)
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if !editMode.isEditing { listFilters }
-        }
         .overlay {
             if list.isEmpty { emptyState }
         }
@@ -375,17 +368,29 @@ struct ItemListView: View {
                 }
                 bulkBar
             } else {
-                if !list.isEmpty && !model.offline {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Menu("Catégorie", systemImage: "square.grid.2x2") {
+                            Button("Toutes les catégories") { category = nil }
+                            ForEach(Category.allCases.filter { model.count(.category($0)) > 0 }) { c in
+                                Button(Theme.plural(c)) { category = c }
+                            }
+                        }
+                        Menu("Trier", systemImage: "arrow.up.arrow.down") {
+                            Button("Date de modification") { sort = .updated }
+                            Button("Date de création") { sort = .created }
+                            Button("Titre") { sort = .title }
+                        }
+                        if !list.isEmpty && !model.offline {
+                            Divider()
                             Button("Sélectionner", systemImage: "checkmark.circle") {
                                 withAnimation { editMode = .active; selection.removeAll() }
                             }
-                        } label: {
-                            Image(systemName: "ellipsis")
                         }
-                        .accessibilityLabel("Plus d'actions")
+                    } label: {
+                        Image(systemName: "ellipsis")
                     }
+                    .accessibilityLabel("Catégorie, tri et actions")
                 }
                 if filter != .trash && filter != .archive {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -474,38 +479,6 @@ struct ItemListView: View {
         case .created: list.sort { $0.created > $1.created }
         }
         return list
-    }
-
-    private var listFilters: some View {
-        HStack {
-            Menu {
-                Button("Toutes les catégories") { category = nil }
-                ForEach(Category.allCases.filter { model.count(.category($0)) > 0 }) { c in
-                    Button(Theme.plural(c)) { category = c }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.grid.2x2")
-                    Text(category.map { Theme.plural($0) } ?? "Toutes les catégories")
-                    Image(systemName: "chevron.down").font(.caption.weight(.semibold))
-                }
-                .font(.subheadline.weight(.semibold))
-            }
-            Spacer()
-            Menu {
-                Button("Date de modification") { sort = .updated }
-                Button("Date de création") { sort = .created }
-                Button("Titre") { sort = .title }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-            }
-            .accessibilityLabel("Trier")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 
     private func monthGroups(_ items: [Item]) -> [MonthGroup] {
@@ -615,16 +588,25 @@ struct SearchView: View {
     @FocusState private var searchFocused: Bool
     @State private var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
 
-    /// Recherche : éléments, catégories, coffres et tags. Sans texte, les recherches récentes.
+    /// Recherche : éléments, catégories, coffres et tags. Sans texte, les éléments consultés récemment.
     var body: some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         let list = q.isEmpty ? [] : model.list(for: .all, query: q)
+        let recents = model.recentItems
         // Sans accents ni casse : « eleve » trouve « Élève », « cles » trouve « Clés d'API ».
         let fq = SearchText.fold(q)
         let cats = q.isEmpty ? [] : Category.allCases.filter { SearchText.fold(Theme.plural($0)).contains(fq) && model.count(.category($0)) > 0 }
         let vaults = q.isEmpty ? [] : (model.vault?.vaults ?? []).filter { SearchText.fold($0.name).contains(fq) }
         let tags = q.isEmpty ? [] : model.tags.filter { SearchText.fold($0).contains(fq) }
         List {
+            if q.isEmpty, !recents.isEmpty {
+                Section {
+                    ForEach(recents) { item in
+                        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
+                            .contextMenu { ItemMenu(item: item) }
+                    }
+                }
+            }
             if q.isEmpty, !recentSearches.isEmpty {
                 Section("Recherches récentes") {
                     ForEach(recentSearches, id: \.self) { term in
@@ -671,20 +653,34 @@ struct SearchView: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .overlay {
-            if q.isEmpty && recentSearches.isEmpty {
-                ContentUnavailableView("Recherches récentes", systemImage: "magnifyingglass",
-                                       description: Text("Les recherches que tu lances apparaîtront ici."))
+            if q.isEmpty && recents.isEmpty && recentSearches.isEmpty {
+                ContentUnavailableView("Récent", systemImage: "magnifyingglass",
+                                       description: Text("Les éléments que tu ouvres apparaîtront ici."))
             } else if !q.isEmpty && list.isEmpty && cats.isEmpty && vaults.isEmpty && tags.isEmpty {
                 ContentUnavailableView.search(text: q)
             }
         }
-        .navigationTitle("Rechercher")
+        .navigationTitle(q.isEmpty ? "Récent" : "Rechercher")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarLeading) { AccountMenu() }.sharedBackgroundVisibility(.hidden) }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        .searchable(text: $query, placement: .toolbar, prompt: prompt)
         .searchFocused($searchFocused)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { AccountMenu() }
+                .sharedBackgroundVisibility(.hidden)
+            if q.isEmpty, !recents.isEmpty || !recentSearches.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Effacer") {
+                        model.clearRecentItems()
+                        recentSearches = []
+                        UserDefaults.standard.removeObject(forKey: "recentSearches")
+                    }
+                }
+            } else {
+                ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
+            }
+        }
         .onAppear { searchFocused = true }
         .onSubmit(of: .search) { remember(query) }
         .onDisappear { remember(query) }

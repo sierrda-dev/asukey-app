@@ -3,6 +3,17 @@
 Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
+## Interface
+
+Le verre Liquid Glass est réservé à la navigation et aux commandes : barre d'onglets, barres d'outils, menus, boutons principaux. Les listes, fiches, réglages et cartes de la Sentinelle restent sur les fonds groupés du système, pour que le contenu reste lisible quand il défile sous les barres.
+
+- Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad, elle devient une barre en haut ou une barre latérale, y compris quand la fenêtre est redimensionnée.
+- Accueil, Éléments, Sentinelle et Recherche partagent la photo du compte et le bouton « + ».
+- L'accueil est personnalisable : alertes de la Sentinelle, champs épinglés, favoris, récents. Le bouton de personnalisation est dans la barre d'outils. Le profil s'ouvre depuis la photo du compte.
+- La recherche montre d'abord les éléments consultés récemment. « Effacer » retire cette liste de cet iPhone.
+- Dans une liste d'éléments, la catégorie et le tri sont des menus de la barre d'outils, pas une barre opaque au-dessus de la liste.
+- Le bleu d'asukey a une variante sombre et une variante contraste élevé. Les icônes de barre ont un libellé pour VoiceOver.
+
 Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone.
 
 ## Ce qu'il faut

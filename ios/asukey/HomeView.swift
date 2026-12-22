@@ -22,7 +22,7 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .pinned: return "pin.fill"
         case .favorites: return "star.fill"
         case .recent: return "clock.fill"
-        case .created: return "clock.badge.plus"
+        case .created: return "plus.circle.fill"
         case .frequent: return "chevron.forward.2"
         case .sentinel: return "exclamationmark.shield.fill"
         }
@@ -75,29 +75,17 @@ struct HomeLayout: DynamicProperty {
 
 // MARK: Accueil
 
-/// Accueil : récemment créé en haut, puis favoris s'il y en a, puis fréquemment utilisé. Six éléments par rubrique.
+/// Accueil personnalisable : alertes, champs épinglés, favoris, récents. Six éléments par rubrique.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
+    private var layout = HomeLayout()
+    @State private var customize = false
 
     var body: some View {
         List {
             if model.offline || model.pendingSave {
                 Section {
                     SyncBanner().listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-                }
-            }
-            Section {
-                Button { model.showSettings = true } label: {
-                    HStack(spacing: 14) {
-                        PastelIcon(symbol: "person.fill", color: Theme.accent, size: 44, circle: true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Profil").font(.title3).foregroundStyle(.primary)
-                            Text(profileLine).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.vertical, 4)
                 }
             }
             if model.count(.all) == 0 && model.count(.archive) == 0 {
@@ -114,29 +102,85 @@ struct HomeView: View {
                     .listRowBackground(Color.clear)
                 }
             } else {
-                homeSection("Récemment créé", items: Array(model.list(for: .all).sorted { $0.created > $1.created }.prefix(6)))
-                let favs = Array(model.list(for: .favorites).prefix(6))
-                if !favs.isEmpty { homeSection("Favoris", items: favs) }
-                homeSection("Fréquemment utilisé", items: Array(model.frequentItems.prefix(6)))
+                ForEach(layout.visible) { section in
+                    homeBlock(section)
+                }
             }
         }
+        .listStyle(.insetGrouped)
         .listSectionSpacing(14)
         .navigationTitle("Accueil")
         .refreshable { await model.sync(quiet: false, fetch: true) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Personnaliser l'accueil", systemImage: "slider.horizontal.3") { customize = true }
+            }
+        }
+        .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }
     }
 
     @ViewBuilder
-    private func homeSection(_ title: String, items: [Item]) -> some View {
-        if !items.isEmpty {
-            Section(title) {
-                ForEach(items) { itemLink($0) }
+    private func homeBlock(_ section: HomeSection) -> some View {
+        let open = layout.expanded(section)
+        switch section {
+        case .sentinel:
+            let kinds = SentinelView.Kind.allCases.filter { !$0.items(model.sentinel).isEmpty }
+            if !kinds.isEmpty {
+                Section {
+                    if open.wrappedValue {
+                        ForEach(kinds, id: \.self) { kind in
+                            NavigationLink(value: Route.sentinelList(kind.rawValue)) {
+                                HStack(spacing: 14) {
+                                    PastelIcon(symbol: kind.symbol, color: kind.color, size: 36)
+                                    Text(kind.title)
+                                    Spacer()
+                                    Text("\(kind.items(model.sentinel).count)").foregroundStyle(.secondary).monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+                } header: {
+                    CollapsibleHeader(title: section.title, symbol: section.symbol, color: section.color, expanded: open)
+                        .textCase(nil)
+                }
             }
+        case .pinned:
+            let fields = model.pinnedFields
+            if !fields.isEmpty {
+                Section {
+                    if open.wrappedValue {
+                        ForEach(fields) { field in
+                            PinnedFieldRow(item: field.item, field: field.field, label: field.label, secret: field.secret)
+                        }
+                    }
+                } header: {
+                    CollapsibleHeader(title: section.title, symbol: section.symbol, color: section.color, expanded: open)
+                        .textCase(nil)
+                }
+            }
+        case .favorites:
+            homeSection(section, items: Array(model.list(for: .favorites).prefix(6)), open: open)
+        case .created:
+            homeSection(section, items: Array(model.list(for: .all).sorted { $0.created > $1.created }.prefix(6)), open: open)
+        case .frequent:
+            homeSection(section, items: Array(model.frequentItems.prefix(6)), open: open)
+        case .recent:
+            homeSection(section, items: Array(model.recentItems.prefix(6)), open: open)
         }
     }
 
-    private var profileLine: String {
-        let name = model.vault?.profileName ?? ""
-        return [name.isEmpty ? nil : name, model.vaultName].compactMap { $0 }.joined(separator: ", ")
+    @ViewBuilder
+    private func homeSection(_ section: HomeSection, items: [Item], open: Binding<Bool>) -> some View {
+        if !items.isEmpty {
+            Section {
+                if open.wrappedValue {
+                    ForEach(items) { itemLink($0) }
+                }
+            } header: {
+                CollapsibleHeader(title: section.title, symbol: section.symbol, color: section.color, expanded: open)
+                    .textCase(nil)
+            }
+        }
     }
 
     private func itemLink(_ item: Item) -> some View {
@@ -225,6 +269,7 @@ struct CustomizeHomeView: View {
                                 Text(s.title).foregroundStyle(.primary)
                             }
                         }
+                        .buttonStyle(.plain)
                     }
                     .onMove { order.move(fromOffsets: $0, toOffset: $1) }
                 } header: { Text("Rubriques") } footer: {

@@ -569,6 +569,9 @@ final class AppModel: ObservableObject {
 
     var recentItems: [Item] { recent.compactMap { item($0) }.filter { $0.isActive } }
 
+    /// Efface les éléments consultés récemment, sur cet iPhone seulement.
+    func clearRecentItems() { recent = [] }
+
     func save(_ item: Item) {
         perform(editingIsNew ? "Élément créé" : "Modifications enregistrées") { try $0.upsert(item) }
         editing = nil
