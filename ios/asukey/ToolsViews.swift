@@ -177,7 +177,9 @@ struct SentinelView: View {
         ScrollView {
             VStack(spacing: 22) {
                 ScoreGauge(score: r.score, empty: r.total == 0)
-                    .frame(width: 270, height: 230)
+                    .frame(maxWidth: 320)
+                    .frame(height: 230)
+                    .frame(maxWidth: .infinity)
                     .padding(.top, 8)
 
                 ShareLink(item: "Mon score de sécurité asukey : \(r.score)/100 (\(Theme.verdict(r.score)))") {
@@ -254,11 +256,11 @@ struct SentinelView: View {
                 }
             }
             .padding(.horizontal, 18)
-            .padding(.bottom, 24)
+            .padding(.bottom, 36)
         }
         .background(Color(.systemGroupedBackground))
+        .contentMargins(.bottom, 12, for: .scrollContent)
         .navigationTitle("Sentinelle")
-        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.checkBreaches() }
     }
 
@@ -266,7 +268,7 @@ struct SentinelView: View {
         NavigationLink(value: Route.sentinelList(k.rawValue)) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top) {
-                    Text("\(count)").font(.system(size: 44, weight: .bold, design: .rounded)).foregroundStyle(.primary)
+                    Text("\(count)").font(.largeTitle.weight(.bold)).fontDesign(.rounded).foregroundStyle(.primary)
                     Spacer()
                     Image(systemName: k.symbol).font(.system(size: 34)).foregroundStyle(k.color.opacity(0.45))
                 }
@@ -286,10 +288,7 @@ struct SentinelView: View {
             }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                LinearGradient(colors: [k.color.opacity(0.12), Color(.secondarySystemGroupedBackground)], startPoint: .top, endPoint: .center),
-                in: .rect(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(k.color.opacity(0.15)))
+            .card()
         }
         .buttonStyle(.plain)
     }
@@ -302,6 +301,8 @@ struct ScoreGauge: View {
     let score: Int
     var empty = false
     private let start: Double = 150, sweep: Double = 240
+    @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 76
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         GeometryReader { geo in
@@ -341,11 +342,14 @@ struct ScoreGauge: View {
                 }
                 VStack(spacing: 2) {
                     Text(empty ? "—" : "\(score)")
-                        .font(.system(size: 76, weight: .heavy, design: .rounded))
+                        .font(.system(size: min(scoreSize, typeSize.isAccessibilitySize ? 56 : 84), weight: .heavy, design: .rounded))
                         .monospacedDigit()
+                        .minimumScaleFactor(0.6)
                         .contentTransition(.numericText())
                     Text(empty ? "AUCUN MOT DE PASSE" : Theme.verdict(score).uppercased())
                         .font(.headline).foregroundStyle(.secondary).kerning(0.5)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
                 }
                 .position(x: center.x, y: center.y + 6)
             }
@@ -430,6 +434,7 @@ struct SentinelListView: View {
                 }
             }
         }
+        .listStyle(.insetGrouped)
         .navigationTitle(kind == "strength" ? "Robustesse" : kind == "ignored" ? "Alertes ignorées" : SentinelView.Kind(rawValue: kind)?.title ?? "Sentinelle")
     }
 

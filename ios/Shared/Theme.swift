@@ -5,8 +5,15 @@ import UIKit
 /// Couleurs, icônes et formes communes, comme la version Windows : tuiles en carré arrondi (arrondi proportionnel
 /// à la taille), couleur par catégorie, bleu asukey.
 enum Theme {
-    /// Bleu d'asukey (#0570EB, comme Windows 0.3.1 et la version Mac).
-    static let accent = Color(red: 5 / 255, green: 112 / 255, blue: 235 / 255)
+    /// Bleu d'asukey (#0570EB, comme Windows 0.3.1 et la version Mac), plus clair en sombre et plus soutenu en contraste élevé.
+    static let accent = Color(uiColor: UIColor { traits in
+        let dark = traits.userInterfaceStyle == .dark
+        let high = traits.accessibilityContrast == .high
+        if dark && high { return UIColor(red: 0.55, green: 0.78, blue: 1, alpha: 1) }
+        if dark { return UIColor(red: 0.35, green: 0.68, blue: 1, alpha: 1) }
+        if high { return UIColor(red: 0, green: 0.27, blue: 0.68, alpha: 1) }
+        return UIColor(red: 5 / 255, green: 112 / 255, blue: 235 / 255, alpha: 1)
+    })
     static let blue = Color(red: 59 / 255, green: 111 / 255, blue: 242 / 255)
     static let purple = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
     static let brand = LinearGradient(colors: [blue, purple], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -32,17 +39,17 @@ enum Theme {
 
     static func color(_ c: Category) -> Color {
         switch c {
-        case .login: return Color(red: 0.16, green: 0.43, blue: 0.96)
-        case .password: return Color(red: 0.36, green: 0.36, blue: 0.85)
-        case .card: return Color(red: 0.94, green: 0.55, blue: 0.11)
-        case .identity: return Color(red: 0.10, green: 0.62, blue: 0.45)
-        case .note: return Color(red: 0.93, green: 0.73, blue: 0.10)
-        case .wifi: return Color(red: 0.05, green: 0.65, blue: 0.91)
-        case .bank: return Color(red: 0.06, green: 0.46, blue: 0.43)
-        case .apikey: return Color(red: 0.55, green: 0.36, blue: 0.96)
-        case .sshkey: return Color(red: 0.20, green: 0.25, blue: 0.33)
-        case .environment: return Color(red: 0.06, green: 0.46, blue: 0.43)
-        case .document: return Color(red: 0.86, green: 0.15, blue: 0.47)
+        case .login: return dynamic(light: 0x1F63F0, dark: 0x5B93FF)
+        case .password: return dynamic(light: 0x4A4AC4, dark: 0x8E8EF0)
+        case .card: return dynamic(light: 0xC46E08, dark: 0xF0A43A)
+        case .identity: return dynamic(light: 0x0E8A62, dark: 0x3DCAA0)
+        case .note: return dynamic(light: 0xA67C00, dark: 0xE0B83A)
+        case .wifi: return dynamic(light: 0x067EAE, dark: 0x3DB8E8)
+        case .bank: return dynamic(light: 0x0C6B66, dark: 0x3CB8B0)
+        case .apikey: return dynamic(light: 0x6D4AD4, dark: 0xA78BFA)
+        case .sshkey: return dynamic(light: 0x334155, dark: 0x94A3B8)
+        case .environment: return dynamic(light: 0x0C6B66, dark: 0x3CB8B0)
+        case .document: return dynamic(light: 0xC2186A, dark: 0xF472B6)
         }
     }
 
@@ -230,7 +237,7 @@ struct CollapsibleHeader: View {
         Button { withAnimation(.snappy) { expanded.toggle() } } label: {
             HStack(spacing: 12) {
                 if let symbol { PastelIcon(symbol: symbol, color: color, size: 36, circle: true) }
-                Text(title).font(.title3.weight(.bold)).foregroundStyle(.primary)
+                Text(title).font(.headline).foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.down")
                     .font(.body.weight(.semibold))

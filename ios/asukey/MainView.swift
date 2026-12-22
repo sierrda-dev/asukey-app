@@ -25,9 +25,10 @@ struct MainView: View {
             }
             .badge(sentinelBadge)
             Tab(value: .search, role: .search) {
-                NavigationStack { SearchView().itemDestinations() }
+                NavigationStack { SearchView().itemDestinations().mainToolbar() }
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(item: $model.editing) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew).environmentObject(model)
@@ -248,6 +249,7 @@ struct ItemsHomeView: View {
             }
         }
         .listSectionSpacing(18)
+        .listStyle(.insetGrouped)
         .navigationTitle("Éléments")
         .sheet(item: $managing) { m in VaultEditSheet(vaultId: m.id).environmentObject(model) }
         .refreshable { await model.sync(quiet: false, fetch: true) }
@@ -268,7 +270,7 @@ struct ItemsHomeView: View {
         } header: {
             CollapsibleHeader(title: title, expanded: open)
                 .textCase(nil)
-                .padding(.top, 6)
+                .padding(.top, 2)
         }
     }
 
@@ -348,13 +350,10 @@ struct ItemListView: View {
                 }
             }
         }
-        .listStyle(.plain)
-        .listSectionSpacing(6)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(8)
         .environment(\.editMode, $editMode)
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if !editMode.isEditing { listFilters }
-        }
         .overlay {
             if list.isEmpty { emptyState }
         }
@@ -375,17 +374,29 @@ struct ItemListView: View {
                 }
                 bulkBar
             } else {
-                if !list.isEmpty && !model.offline {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Menu("Catégorie", systemImage: "square.grid.2x2") {
+                            Button("Toutes les catégories") { category = nil }
+                            ForEach(Category.allCases.filter { model.count(.category($0)) > 0 }) { c in
+                                Button(Theme.plural(c)) { category = c }
+                            }
+                        }
+                        Menu("Trier", systemImage: "arrow.up.arrow.down") {
+                            Button("Date de modification") { sort = .updated }
+                            Button("Date de création") { sort = .created }
+                            Button("Titre") { sort = .title }
+                        }
+                        if !list.isEmpty && !model.offline {
+                            Divider()
                             Button("Sélectionner", systemImage: "checkmark.circle") {
                                 withAnimation { editMode = .active; selection.removeAll() }
                             }
-                        } label: {
-                            Image(systemName: "ellipsis")
                         }
-                        .accessibilityLabel("Plus d'actions")
+                    } label: {
+                        Image(systemName: "ellipsis")
                     }
+                    .accessibilityLabel("Catégorie, tri et actions")
                 }
                 if filter != .trash && filter != .archive {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -474,38 +485,6 @@ struct ItemListView: View {
         case .created: list.sort { $0.created > $1.created }
         }
         return list
-    }
-
-    private var listFilters: some View {
-        HStack {
-            Menu {
-                Button("Toutes les catégories") { category = nil }
-                ForEach(Category.allCases.filter { model.count(.category($0)) > 0 }) { c in
-                    Button(Theme.plural(c)) { category = c }
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "square.grid.2x2")
-                    Text(category.map { Theme.plural($0) } ?? "Toutes les catégories")
-                    Image(systemName: "chevron.down").font(.caption.weight(.semibold))
-                }
-                .font(.subheadline.weight(.semibold))
-            }
-            Spacer()
-            Menu {
-                Button("Date de modification") { sort = .updated }
-                Button("Date de création") { sort = .created }
-                Button("Titre") { sort = .title }
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
-            }
-            .accessibilityLabel("Trier")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 
     private func monthGroups(_ items: [Item]) -> [MonthGroup] {
@@ -671,7 +650,7 @@ struct SearchView: View {
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .overlay {
             if q.isEmpty && recentSearches.isEmpty {
                 ContentUnavailableView("Recherches récentes", systemImage: "magnifyingglass",
@@ -682,7 +661,6 @@ struct SearchView: View {
         }
         .navigationTitle("Rechercher")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarLeading) { AccountMenu() }.sharedBackgroundVisibility(.hidden) }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
         .searchFocused($searchFocused)
         .onAppear { searchFocused = true }

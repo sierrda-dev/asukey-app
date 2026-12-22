@@ -26,6 +26,7 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                     .foregroundStyle(.primary)
                 }
+                .buttonStyle(.plain)
                 .accessibilityHint("Modifier le profil")
             }
 

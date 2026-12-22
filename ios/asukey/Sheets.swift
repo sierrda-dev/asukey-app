@@ -25,6 +25,7 @@ struct NewItemSheet: View {
                 }
             }
             .overlay { if common.isEmpty && others.isEmpty { ContentUnavailableView.search(text: q) } }
+            .listStyle(.insetGrouped)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher une catégorie")
             .navigationTitle("Nouvel élément")
             .navigationBarTitleDisplayMode(.inline)
@@ -70,6 +71,7 @@ struct MoveItemSheet: View {
                     Text("« \(item.title) » quitte « \(model.vaultRef(item.vaultId)?.name ?? "son coffre") ».")
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("Déplacer vers")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } } }

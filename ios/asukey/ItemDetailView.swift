@@ -148,9 +148,14 @@ struct ItemDetailView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(item.tags, id: \.self) { t in
-                                NavigationLink(value: Route.filter(.tag(t))) { Label(t, systemImage: "tag.fill").font(.subheadline) }
-                                    .buttonStyle(.glass)
-                                    .tint(Theme.pastel(t))
+                                NavigationLink(value: Route.filter(.tag(t))) {
+                                    Label(t, systemImage: "tag.fill")
+                                        .font(.subheadline)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(Theme.pastel(t).opacity(0.22), in: .capsule)
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                         .padding(.vertical, 2)
@@ -217,14 +222,8 @@ struct ItemDetailView: View {
         .toolbar {
             if item.deletedAt == nil && model.canEdit(item) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { model.edit(item) } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "pencil")
-                            Text("Modifier").fontWeight(.semibold)
-                        }
-                    }
-                    .tint(Theme.accent)
-                    .accessibilityLabel("Modifier")
+                    Button("Modifier", systemImage: "pencil") { model.edit(item) }
+                        .accessibilityLabel("Modifier")
                 }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
@@ -376,15 +375,14 @@ struct SignInPath: View {
     }
 }
 
-/// Bouton ⋯ d'un champ (cercle gris).
+/// Bouton ⋯ d'un champ : icône système, cible d'au moins 44 pt, sans fond qui concurrence le verre.
 struct FieldMenuLabel: View {
     var body: some View {
         Image(systemName: "ellipsis")
-            .font(.body.weight(.bold))
+            .font(.body.weight(.semibold))
             .foregroundStyle(.secondary)
-            .frame(width: 34, height: 34)
-            .background(Circle().fill(Color(.tertiarySystemFill)))
-            .contentShape(Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 
