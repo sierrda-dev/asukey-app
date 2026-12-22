@@ -173,7 +173,12 @@ struct RootView: View {
         } message: { Text(model.error ?? "") }
         .sheet(item: $model.update) { info in UpdateSheet(info: info) }
         .tint(accent.isEmpty ? Theme.asukeyBlue : Theme.hex(accent))
-        .onAppear { CapturePrivacy.apply() }
+        .onAppear {
+            CapturePrivacy.apply()
+            #if CAPTURES
+            Captures.start(model)
+            #endif
+        }
     }
 }
 

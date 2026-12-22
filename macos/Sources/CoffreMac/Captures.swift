@@ -1,0 +1,77 @@
+#if CAPTURES
+import AppKit
+import CoffreKit
+import SwiftUI
+
+/// Captures automatiques des écrans (scripts/captures.sh, workflow « Captures Mac »). Compilé seulement avec
+/// `-DCAPTURES` : ce code, qui ouvre un coffre d'exemple sans rien demander, n'est jamais dans l'app distribuée.
+@MainActor
+enum Captures {
+    private static var started = false
+
+    static func start(_ model: AppModel) {
+        let env = ProcessInfo.processInfo.environment
+        guard !started, let out = env["ASUKEY_CAPTURES"], let vault = env["ASUKEY_VAULT"], let password = env["ASUKEY_PASSWORD"] else { return }
+        started = true
+        Task {
+            await run(model, URL(fileURLWithPath: out), URL(fileURLWithPath: vault), password)
+            exit(0)
+        }
+    }
+
+    private static func run(_ model: AppModel, _ out: URL, _ vault: URL, _ password: String) async {
+        let main = NSApp.windows.first { $0.canBecomeMain }
+        main?.setFrame(NSRect(x: 60, y: 60, width: 1280, height: 800), display: true)
+        for theme in ["light", "dark"] {
+            Theme.applyAppearance(theme)
+            model.lock()
+            model.choose(existing: vault)
+            await shot(main, out, "\(theme)-1-verrouillage")
+            do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); exit(1) }
+            model.filter = .all; model.selections = []
+            await shot(main, out, "\(theme)-2-vide")
+            if let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
+                model.selections = [item.id]
+                await shot(main, out, "\(theme)-3-fiche")
+                model.edit(item)
+                await shot(main?.attachedSheet ?? main, out, "\(theme)-4-editeur", sheetOf: main)
+                model.editing = nil
+                try? await Task.sleep(nanoseconds: 700_000_000)
+            }
+            model.selections = []
+            model.filter = .sentinel
+            await shot(main, out, "\(theme)-5-sentinelle")
+            model.filter = .all
+            for tab in ["general", "securite", "apparence"] {
+                ProfileFooter.openSettings(tab: tab)
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                let settings = NSApp.windows.first { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }
+                await shot(settings, out, "\(theme)-6-reglages-\(tab)")
+            }
+            NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
+        }
+    }
+
+    private static func shot(_ window: NSWindow?, _ out: URL, _ name: String, sheetOf: NSWindow? = nil) async {
+        if let sheetOf {
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            await take(sheetOf.attachedSheet ?? sheetOf, out, name)
+            return
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(nanoseconds: 1_300_000_000)
+        await take(window, out, name)
+    }
+
+    private static func take(_ window: NSWindow?, _ out: URL, _ name: String) async {
+        guard let window else { print("Fenêtre absente : \(name)"); return }
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        p.arguments = ["-x", "-o", "-l\(window.windowNumber)", out.appendingPathComponent(name + ".png").path]
+        try? p.run()
+        while p.isRunning { try? await Task.sleep(nanoseconds: 50_000_000) }
+        print("\(name) : \(Int(window.frame.width))×\(Int(window.frame.height))")
+    }
+}
+#endif
