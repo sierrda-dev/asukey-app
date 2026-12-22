@@ -59,6 +59,8 @@ struct Swatches: View {
     @Binding var selection: String
     let presets: [Theme.Preset]
     var fallback: Color = .accentColor
+    /// Coche posée sur `fallback` : blanche sur une couleur vive, couleur du texte sur un fond neutre.
+    var fallbackMark: Color = .white
     var custom = true
 
     var body: some View {
@@ -71,7 +73,7 @@ struct Swatches: View {
                     .overlay {
                         if selection.lowercased() == p.hex.lowercased() {
                             Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(p.hex.isEmpty || Theme.isDark(p.hex) ? Color.white : Color.black)
+                                .foregroundStyle(p.hex.isEmpty ? fallbackMark : Theme.isDark(p.hex) ? Color.white : Color.black)
                         }
                     }
                     .onTapGesture { selection = p.hex }
@@ -419,7 +421,7 @@ struct AppearanceTab: View {
             Section("Barre latérale") {
                 Toggle("Afficher les tags", isOn: $showTags)
                 Toggle("Afficher le nombre d'éléments", isOn: $showCounts)
-                LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor)) }
+                LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor), fallbackMark: .primary) }
             }
             Section("Couleur d'accent") {
                 Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Theme.asukeyBlue)

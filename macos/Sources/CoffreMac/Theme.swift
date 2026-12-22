@@ -428,8 +428,8 @@ extension View {
     /// Action principale de la barre d'outils : verre teinté sur macOS 26, bouton plein ailleurs.
     @ViewBuilder
     func prominentToolbarButton() -> some View {
-        // macOS 27 dessine .glassProminent comme un bouton ordinaire dans la barre d'outils.
-        if #available(macOS 27, *) { buttonStyle(.borderedProminent).tint(Theme.accent) }
+        // La barre d'outils de macOS 27 ramène les styles pleins du système à un bouton ordinaire : on dessine le nôtre.
+        if #available(macOS 27, *) { buttonStyle(FilledToolbarButton()) }
         else if #available(macOS 26, *) { buttonStyle(.glassProminent) }
         else { buttonStyle(.borderedProminent) }
     }
@@ -438,5 +438,22 @@ extension View {
     @ViewBuilder
     func withoutFocusRing() -> some View {
         if #available(macOS 14, *) { focusEffectDisabled() } else { self }
+    }
+}
+
+/// Bouton plein à la couleur d'accent, à la taille des boutons de la barre d'outils.
+private struct FilledToolbarButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(.iconOnly)
+            .font(.system(size: 14, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 36, height: 28)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.accent))
+            .brightness(configuration.isPressed ? -0.08 : 0)
+            .opacity(enabled ? 1 : 0.4)
+            .contentShape(Rectangle())
     }
 }
