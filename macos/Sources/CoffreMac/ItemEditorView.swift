@@ -56,7 +56,6 @@ struct ItemEditorView: View {
                 if item.category == .login, let sec = SignInSecurity(draftItem) {
                     Section {
                         SignInPath(item: draftItem, security: sec, canEdit: false, carded: false)
-                            .listRowInsets(EdgeInsets())
                             .accessibilityLabel("Aperçu Parcours : \(sec.title)")
                     }
                 }
@@ -64,40 +63,39 @@ struct ItemEditorView: View {
                     ForEach(Array(item.category.fields.enumerated()), id: \.offset) { _, f in
                         if f.key == "password" {
                             HStack {
-                                SecureOrPlainField(label: f.label, text: binding(f.key))
+                                SecureOrPlainField(label: caps(f.label), text: binding(f.key))
                                 Button { showGenerator = true } label: { Image(systemName: "key.viewfinder") }
                                     .help("Créer un nouveau mot de passe")
                                     .popover(isPresented: $showGenerator, arrowEdge: .bottom) {
                                         GeneratorView { pw in fieldValues["password"] = pw; showGenerator = false }
                                     }
                             }
-                            if let pw = fieldValues["password"], !pw.isEmpty { StrengthBadge(password: pw) }
+                            if let pw = fieldValues["password"], !pw.isEmpty { LabeledContent("Robustesse") { StrengthBadge(password: pw) } }
                         } else if f.key == "totp" {
-                            SecureOrPlainField(label: f.label, text: binding(f.key))
+                            SecureOrPlainField(label: caps(f.label), text: binding(f.key))
                             if let raw = fieldValues["totp"], !raw.isEmpty, let code = try? Totp.code(raw) {
-                                HStack(spacing: 8) {
-                                    Text("Aperçu").font(.caption).foregroundStyle(.secondary)
+                                LabeledContent("Code actuel") { HStack(spacing: 8) {
                                     Text(code.code.count == 6 ? String(code.code.prefix(3)) + " " + String(code.code.suffix(3)) : code.code)
-                                        .font(.system(.body, design: .monospaced).weight(.medium))
-                                    Text("· \(code.secondsLeft) s").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                }
+                                        .font(.body.weight(.medium)).monospacedDigit().foregroundStyle(.primary)
+                                    Text("\(code.secondsLeft) s").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                } }
                                 .accessibilityLabel("Aperçu du code 2FA : \(code.code), \(code.secondsLeft) secondes")
                             }
                         } else if f.secret {
-                            SecureOrPlainField(label: f.label, text: binding(f.key))
+                            SecureOrPlainField(label: caps(f.label), text: binding(f.key))
                         } else if f.key == "address" || f.key == "publicKey" {
-                            TextField(f.label, text: binding(f.key), axis: .vertical).lineLimit(2...6)
+                            TextField(caps(f.label), text: binding(f.key), prompt: Text("Facultatif"), axis: .vertical).lineLimit(2...6)
                         } else {
-                            TextField(f.label, text: binding(f.key))
+                            TextField(caps(f.label), text: binding(f.key), prompt: Text("Facultatif"))
                         }
                     }
                 }
                 Section("Champs personnalisés") {
                     ForEach($custom) { $c in
                         HStack {
-                            TextField("libellé", text: $c.label).frame(width: compact ? 120 : 160)
-                            if c.isSecret { SecureOrPlainField(label: "valeur", text: $c.value) }
-                            else { TextField("valeur", text: $c.value) }
+                            TextField("Libellé", text: $c.label, prompt: Text("Libellé")).labelsHidden().frame(width: compact ? 120 : 160)
+                            if c.isSecret { SecureOrPlainField(label: "Valeur", text: $c.value) }
+                            else { TextField("Valeur", text: $c.value) }
                             Button { custom.removeAll { $0.id == c.id } } label: { Image(systemName: "minus.circle.fill") }
                                 .buttonStyle(.borderless).foregroundStyle(.red).help("Retirer ce champ")
                         }
@@ -113,7 +111,7 @@ struct ItemEditorView: View {
                     TextEditor(text: $item.notes).font(.body).frame(minHeight: compact ? 64 : 90)
                 }
                 Section {
-                    TextField("tags (séparés par des virgules)", text: $tagsText)
+                    TextField("Tags", text: $tagsText, prompt: Text("Séparés par des virgules"))
                     if let v = model.vault, v.vaults.filter({ v.canEdit($0.id) }).count > 1 {
                         Picker("Coffre", selection: $item.vaultId) {
                             ForEach(v.vaults.filter { v.canEdit($0.id) }) { ref in Text(ref.shared ? "\(ref.name) (partagé)" : ref.name).tag(ref.id) }
@@ -169,6 +167,8 @@ struct ItemEditorView: View {
         Binding(get: { fieldValues[key] ?? "" }, set: { fieldValues[key] = $0 })
     }
 
+    private func caps(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
     private func save() {
         var it = item
         for (k, v) in fieldValues { it.setField(k, v.trimmingCharacters(in: k == "password" ? [] : .whitespacesAndNewlines)) }
@@ -187,8 +187,8 @@ struct SecureOrPlainField: View {
 
     var body: some View {
         HStack {
-            if visible { TextField(label, text: $text).font(.system(.body, design: .monospaced)) }
-            else { SecureField(label, text: $text) }
+            if visible { TextField(label, text: $text, prompt: Text("Facultatif")).font(.system(.body, design: .monospaced)) }
+            else { SecureField(label, text: $text, prompt: Text("Facultatif")) }
             Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye") }
                 .buttonStyle(.borderless).help(visible ? "Masquer" : "Afficher")
         }

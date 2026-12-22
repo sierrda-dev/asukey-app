@@ -15,6 +15,15 @@ struct Sidebar: View {
     @AppStorage("sidebarTagsOpen") private var tagsOpen = true
 
     var body: some View {
+        // Profil sous la liste, pas en surimpression : le verre de macOS 26 laisserait voir les lignes au travers.
+        VStack(spacing: 0) {
+            list
+            footer
+        }
+        .modifier(SidebarTint(hex: sidebarColor))
+    }
+
+    private var list: some View {
         List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f; model.clearSelection() } })) {
             Section {
                 row("Tous les éléments", "square.grid.2x2", .all)
@@ -52,23 +61,24 @@ struct Sidebar: View {
         .contextMenu {
             Button("Nouveau coffre…", systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let v = model.vault {
-                VStack(alignment: .leading, spacing: 4) {
-                    if v.isTravelMode {
-                        Button { ProfileFooter.openSettings(tab: "voyage") } label: {
-                            Label("Mode voyage activé", systemImage: "airplane").font(.callout.weight(.medium)).foregroundStyle(Theme.warn)
-                                .padding(.horizontal, 8).padding(.vertical, 4)
-                        }
-                        .buttonStyle(.plain)
-                        .help("\(v.travelVaults.count) coffre(s) retiré(s) de ce Mac. Clique pour les réintégrer.")
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        if let v = model.vault {
+            VStack(alignment: .leading, spacing: 4) {
+                if v.isTravelMode {
+                    Button { ProfileFooter.openSettings(tab: "voyage") } label: {
+                        Label("Mode voyage activé", systemImage: "airplane").font(.callout.weight(.medium)).foregroundStyle(Theme.warn)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
                     }
-                    ProfileFooter(name: v.profileName, photo: v.profilePhoto)
+                    .buttonStyle(.plain)
+                    .help("\(v.travelVaults.count) coffre(s) retiré(s) de ce Mac. Clique pour les réintégrer.")
                 }
-                .padding(.horizontal, 10).padding(.bottom, 10).padding(.top, 6)
+                ProfileFooter(name: v.profileName, photo: v.profilePhoto)
             }
+            .padding(.horizontal, 10).padding(.bottom, 10).padding(.top, 6)
         }
-        .modifier(SidebarTint(hex: sidebarColor))
     }
 
     private func row(_ title: String, _ symbol: String, _ f: Filter) -> some View {
@@ -174,10 +184,14 @@ struct ProfileFooter: View {
         .accessibilityLabel("Compte de \(name.isEmpty ? "ce coffre" : name)")
     }
 
+    @MainActor static var opener: (() -> Void)?
+
     /// Fenêtre Réglages (macOS 13 : showPreferencesWindow, macOS 14 et plus : showSettingsWindow).
+    /// macOS 26 ignore ce sélecteur privé : `opener` (action `openSettings` de SwiftUI, posée par la fenêtre) passe d'abord.
     /// `tab` : identifiant de rubrique (`compte`, `securite`, `general`, `apparence`, `coffres`, …).
     static func openSettings(tab: String? = nil) {
         if let tab { UserDefaults.standard.set(tab, forKey: "settingsTab") }
+        if let opener { opener(); return }
         if #available(macOS 14, *) { NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) }
         else { NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil) }
     }
@@ -211,6 +225,21 @@ struct SidebarTint: ViewModifier {
                 .scrollContentBackground(.hidden)
                 .background(Theme.hex(hex))
                 .environment(\.colorScheme, Theme.isDark(hex) ? .dark : .light)
+        }
+    }
+}
+
+/// Donne à `ProfileFooter.openSettings` l'action officielle d'ouverture des Réglages (macOS 14 et plus).
+struct SettingsOpener: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 14, *) { content.modifier(Catch()) } else { content }
+    }
+
+    @available(macOS 14, *)
+    private struct Catch: ViewModifier {
+        @Environment(\.openSettings) private var openSettings
+        func body(content: Content) -> some View {
+            content.onAppear { ProfileFooter.opener = { openSettings() } }
         }
     }
 }

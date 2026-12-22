@@ -64,12 +64,12 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(230)
+            .navigationSplitViewColumnWidth(min: 225, ideal: 230, max: 260)
             .modifier(NoSidebarToggle())
         } detail: {
             pane.formStyle(.grouped).navigationTitle(current.title)
         }
-        .frame(width: 860, height: 640)
+        .frame(width: 900, height: 640)
         .modifier(AccentTint())
         .onAppear { CapturePrivacy.apply() }
     }

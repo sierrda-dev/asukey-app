@@ -178,6 +178,7 @@ struct RootView: View {
         } message: { Text(model.error ?? "") }
         .sheet(item: $model.update) { info in UpdateSheet(info: info) }
         .modifier(AccentTint())
+        .modifier(SettingsOpener())
         .onAppear {
             CapturePrivacy.apply()
             #if CAPTURES

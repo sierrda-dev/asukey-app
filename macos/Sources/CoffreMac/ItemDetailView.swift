@@ -366,7 +366,7 @@ struct SignInPath: View {
                 stepView(steps[2], action: false)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 14)
+        .padding(.horizontal, carded ? 16 : 0).padding(.vertical, carded ? 14 : 4)
         .modifier(CardBackground(on: carded))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sécurité de connexion : \(security.title). \(security.line). \(steps.map(\.state).joined(separator: ". "))")
@@ -470,11 +470,11 @@ struct FieldRow: View {
         }
         if secret { return Self.colored(value).font(.system(size: 14, design: .monospaced)) }
         guard isURL, let r = value.range(of: "://") else {
-            return Text(value).font(.system(size: 14)).foregroundColor(isURL ? Theme.accent : nil)
+            return Text(value).font(.system(size: 14)).foregroundColor(isURL ? Theme.link : nil)
         }
         // Le domaine compte plus que le protocole ; « http:// » reste visible, il est signalé par la Sentinelle.
         return Text(value[..<r.upperBound]).font(.system(size: 14)).foregroundColor(.secondary)
-            + Text(value[r.upperBound...]).font(.system(size: 14)).foregroundColor(Theme.accent)
+            + Text(value[r.upperBound...]).font(.system(size: 14)).foregroundColor(Theme.link)
     }
 
     /// Secret affiché : chiffres en bleu, symboles en rouge, pour ne pas confondre 0 et O.
@@ -482,7 +482,7 @@ struct FieldRow: View {
         var out = AttributedString()
         for ch in s {
             var part = AttributedString(String(ch))
-            if ch.isASCII && ch.isNumber { part.swiftUI.foregroundColor = Theme.accent } else if !ch.isLetter && !ch.isNumber { part.swiftUI.foregroundColor = Theme.alert }
+            if ch.isASCII && ch.isNumber { part.swiftUI.foregroundColor = Theme.link } else if !ch.isLetter && !ch.isNumber { part.swiftUI.foregroundColor = Theme.alert }
             out += part
         }
         return Text(out)

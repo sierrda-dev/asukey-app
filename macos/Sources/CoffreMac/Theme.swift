@@ -33,6 +33,14 @@ enum Theme {
         return hex.isEmpty ? asukeyBlue : Self.hex(hex)
     }
 
+    /// Texte et icônes à la couleur d'accent posés sur le contenu : éclaircis en sombre, où le bleu plein manque de contraste.
+    static var link: Color {
+        let base = NSColor(accent).usingColorSpace(.sRGB) ?? .controlAccentColor
+        return Color(nsColor: NSColor(name: nil) { a in
+            a.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? (base.blended(withFraction: 0.35, of: .white) ?? base) : base
+        })
+    }
+
     // Surfaces du contenu : une page presque blanche, des cartes un ton au-dessus, un filet à peine visible.
     // Le verre reste réservé à la barre d'outils et à la barre latérale, dessinées par macOS.
     static let page = dynamic(light: 0xFAFAFB, dark: 0x1D1D1F)
@@ -421,5 +429,11 @@ extension View {
     @ViewBuilder
     func prominentToolbarButton() -> some View {
         if #available(macOS 26, *) { buttonStyle(.glassProminent) } else { buttonStyle(.borderedProminent) }
+    }
+
+    /// Pas d'anneau de focus du système (macOS 14 et plus) : pour un champ qui dessine déjà le sien.
+    @ViewBuilder
+    func withoutFocusRing() -> some View {
+        if #available(macOS 14, *) { focusEffectDisabled() } else { self }
     }
 }

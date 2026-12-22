@@ -31,6 +31,7 @@ cp -R Tests/Captures/. "$WORK/coffre"
 defaults delete dev.sierrda.asukey.captures 2>/dev/null || true
 defaults write dev.sierrda.asukey.captures updatesCheck -bool false
 defaults write dev.sierrda.asukey.captures autoBackup -bool false
+defaults write dev.sierrda.asukey.captures AppleShowScrollBars -string WhenScrolling
 
 ASUKEY_CAPTURES="$OUT" ASUKEY_VAULT="$WORK/coffre/asukey-demo.vault" ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
   "$APP/Contents/MacOS/asukey"

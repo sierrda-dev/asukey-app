@@ -313,7 +313,7 @@ struct SentinelTile: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).offset(x: hover ? 2 : 0)
                 }
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.link)
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .background(Color.primary.opacity(hover ? 0.035 : 0))
             }

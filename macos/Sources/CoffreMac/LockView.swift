@@ -51,7 +51,7 @@ struct LockView: View {
                 }
                 HStack(spacing: 0) {
                     SecureField("Mot de passe maître", text: $password)
-                        .textFieldStyle(.plain).padding(.horizontal, 12)
+                        .textFieldStyle(.plain).withoutFocusRing().padding(.horizontal, 12)
                         .focused($focused)
                         .onSubmit { Task { await unlock() } }
                     Divider().frame(height: 22)
@@ -83,17 +83,19 @@ struct LockView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.page)
+        .background(Theme.page.ignoresSafeArea())
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .navigationTitle("")
         .overlay(alignment: .bottom) {
             Text(model.autoLockMinutes > 0 ? "Verrouillé automatiquement après \(model.autoLockMinutes) min d'inactivité · ⌘Q pour quitter" : "⌘Q pour quitter")
                 .font(.caption).foregroundStyle(.secondary).padding(.bottom, 14)
         }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .topTrailing) {
             Menu {
-                Button("Ouvrir un autre coffre…") { model.forgetVault() }
-                Button("Rechercher une mise à jour…") { Task { await model.checkForUpdates(manual: true) } }
-            } label: { Image(systemName: "ellipsis") }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(14)
+                Button("Ouvrir un autre coffre…", systemImage: "folder") { model.forgetVault() }
+                Button("Rechercher une mise à jour…", systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
+            } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)) }
+            .menuStyle(.borderlessButton).tint(.secondary).menuIndicator(.hidden).fixedSize().padding(14)
             .accessibilityLabel("Menu")
         }
         .onAppear {
@@ -169,7 +171,9 @@ struct WelcomeView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.page)
+        .background(Theme.page.ignoresSafeArea())
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .navigationTitle("")
     }
 
     private func openExisting() {

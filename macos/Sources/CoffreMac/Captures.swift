@@ -32,6 +32,7 @@ enum Captures {
             await shot(main, out, "\(theme)-2-vide")
             if let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
                 model.selections = [item.id]
+                focusList(main)
                 await shot(main, out, "\(theme)-3-fiche")
                 model.edit(item)
                 await shot(main?.attachedSheet ?? main, out, "\(theme)-4-editeur", sheetOf: main)
@@ -42,6 +43,8 @@ enum Captures {
             model.filter = .sentinel
             await shot(main, out, "\(theme)-5-sentinelle")
             model.filter = .all
+            await panel(NewItemPanel(open: .constant(true)).environmentObject(model), out, "\(theme)-7-nouvel-element")
+            await panel(QuickAccessView().environmentObject(model), out, "\(theme)-8-acces-rapide")
             for tab in ["general", "securite", "apparence", "coffres"] {
                 ProfileFooter.openSettings(tab: tab)
                 try? await Task.sleep(nanoseconds: 900_000_000)
@@ -50,6 +53,23 @@ enum Captures {
             }
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
         }
+    }
+
+    /// Un popover ou un panneau de la barre des menus, posé seul dans une fenêtre.
+    private static func panel(_ view: some View, _ out: URL, _ name: String) async {
+        let host = NSHostingController(rootView: view.background(Color(nsColor: .windowBackgroundColor)).modifier(AccentTint()))
+        let w = NSWindow(contentViewController: host)
+        w.isReleasedWhenClosed = false
+        await shot(w, out, name)
+        w.close()
+    }
+
+    /// La liste (la plus haute après la barre latérale) prend le focus : sélection à la couleur d'accent, comme à l'usage.
+    private static func focusList(_ window: NSWindow?) {
+        func tables(_ v: NSView) -> [NSTableView] { ((v as? NSTableView).map { [$0] } ?? []) + v.subviews.flatMap(tables) }
+        guard let window, let root = window.contentView else { return }
+        let list = tables(root).max { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+        if let list { window.makeFirstResponder(list) }
     }
 
     private static func shot(_ window: NSWindow?, _ out: URL, _ name: String, sheetOf: NSWindow? = nil) async {

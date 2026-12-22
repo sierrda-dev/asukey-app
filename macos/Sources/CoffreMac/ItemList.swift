@@ -30,6 +30,7 @@ struct ItemList: View {
                 }
             }
             .listStyle(.inset)
+            .environment(\.defaultMinListHeaderHeight, 22)
             .scrollContentBackground(.hidden)
             .overlay { if list.isEmpty { EmptyList() } }
         }
@@ -133,7 +134,7 @@ struct ListHeader: View {
                 .pickerStyle(.inline).labelsHidden()
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: model.listCategory.map { Theme.symbol($0) } ?? "square.3.layers.3d").foregroundStyle(Theme.accent)
+                    Image(systemName: model.listCategory.map { Theme.symbol($0) } ?? "square.3.layers.3d").foregroundStyle(Theme.link)
                     Text(model.listCategory?.label ?? "Toutes les catégories").fontWeight(.medium)
                     Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                 }

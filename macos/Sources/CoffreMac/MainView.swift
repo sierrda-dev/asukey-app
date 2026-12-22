@@ -110,6 +110,7 @@ struct BrowseView: View {
                 if let item { ItemMenu(item: item) }
             } label: { Label("Plus d'actions", systemImage: "ellipsis") }
                 .menuIndicator(.hidden)
+                .tint(.primary)
                 .disabled(item == nil)
                 .help("Plus d'actions")
         }
@@ -133,19 +134,60 @@ struct BrowseView: View {
 
 /// « + » de la barre d'outils : toutes les catégories, l'identifiant d'abord (⌘N le crée directement).
 struct NewItemMenu: View {
-    @EnvironmentObject var model: AppModel
+    @State private var open = false
 
     var body: some View {
-        Menu {
-            ForEach(Category.allCases) { c in
-                Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
-                if c == .login { Divider() }
-            }
-        } label: { Label("Nouvel élément", systemImage: "plus") }
-            .menuIndicator(.hidden)
-            .menuStyle(.button)
+        // Un menu de barre d'outils ne prend jamais le style plein : bouton et popover à la place.
+        Button { open.toggle() } label: { Label("Nouvel élément", systemImage: "plus") }
             .prominentToolbarButton()
             .help("Nouvel élément (⌘N : identifiant)")
+            .popover(isPresented: $open, arrowEdge: .bottom) { NewItemPanel(open: $open) }
+    }
+}
+
+/// Types d'éléments à créer, avec les mêmes tuiles que dans la liste.
+struct NewItemPanel: View {
+    @EnvironmentObject var model: AppModel
+    @Binding var open: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Nouvel élément").font(.headline).padding(.horizontal, 8)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)], spacing: 2) {
+                ForEach(Category.allCases) { c in
+                    NewItemRow(category: c) {
+                        open = false
+                        // La feuille d'édition s'ouvre une fois le popover refermé.
+                        DispatchQueue.main.async { model.newItem(c) }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 400)
+    }
+}
+
+private struct NewItemRow: View {
+    let category: Category
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: Theme.symbol(category)).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(RoundedRectangle(cornerRadius: Theme.tileRadius(28), style: .continuous).fill(Theme.color(category).gradient))
+                Text(category.label).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 8).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hover ? 0.07 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
     }
 }
 
