@@ -1,6 +1,7 @@
 # asukey pour iPhone — 0.4.1
 
 Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
+Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
 ## Interface
 
@@ -11,7 +12,6 @@ Le verre Liquid Glass est réservé à la navigation et aux commandes : barre d'
 - L'accueil est personnalisable : alertes de la Sentinelle, champs épinglés, favoris, récents. Le bouton de personnalisation est dans la barre d'outils.
 - Dans une liste d'éléments, la catégorie et le tri sont des menus de la barre d'outils, pas une barre opaque au-dessus de la liste.
 - Le bleu d'asukey a une variante sombre et une variante contraste élevé. Les icônes de barre ont un libellé pour VoiceOver.
-Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
 Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone.
 
