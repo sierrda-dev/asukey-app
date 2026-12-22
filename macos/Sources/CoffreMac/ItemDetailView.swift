@@ -96,7 +96,7 @@ struct ItemDetailView: View {
 
     // MARK: Champs
 
-    private enum Line { case field(String, String, secret: Bool, url: Bool, strength: Bool), totp(String), passkey(PasskeyRecord) }
+    private enum Line { case field(String, String, secret: Bool, url: Bool, strength: Bool), totp(String), passkey(rpId: String, userName: String) }
 
     private var lines: [Line] {
         var out: [Line] = []
@@ -105,7 +105,7 @@ struct ItemDetailView: View {
             out.append(f.key == "totp" ? .totp(item.field("totp"))
                        : .field(f.label, item.field(f.key), secret: f.secret, url: false, strength: f.key == "password"))
         }
-        out += item.passkeys.map { .passkey($0) }
+        out += item.passkeys.map { .passkey(rpId: $0.rpId, userName: $0.userName) }
         for f in all where f.key == "url" { out.append(.field(f.label, item.field("url"), secret: false, url: true, strength: false)) }
         for c in item.custom where !c.value.isEmpty {
             out.append(c.type == "totp" ? .totp(c.value) : .field(c.label.isEmpty ? "champ" : c.label, c.value, secret: c.isSecret, url: c.type == "url", strength: false))
@@ -124,28 +124,28 @@ struct ItemDetailView: View {
                     case let .field(label, value, secret, url, strength):
                         FieldRow(label: label, value: value, secret: secret, isURL: url, strength: strength)
                     case let .totp(raw): TotpRow(raw: raw)
-                    case let .passkey(pk): passkeyRow(pk)
+                    case let .passkey(rpId, userName): passkeyRow(rpId: rpId, userName: userName)
                     }
                 }
             }
         }
     }
 
-    private func passkeyRow(_ pk: PasskeyRecord) -> some View {
+    private func passkeyRow(rpId: String, userName: String) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 FieldLabel("clé d'accès")
-                Text(pk.userName.isEmpty ? pk.rpId : pk.userName).font(.system(size: 14)).lineLimit(1)
+                Text(userName.isEmpty ? rpId : userName).font(.system(size: 14)).lineLimit(1)
             }
             Spacer()
-            if pk.created > 0 {
-                Text("Créée le \(Date(timeIntervalSince1970: Double(pk.created) / 1000).formatted(date: .abbreviated, time: .omitted))")
+            if created > 0 {
+                Text("Créée le \(Date(timeIntervalSince1970: Double(created) / 1000).formatted(date: .abbreviated, time: .omitted))")
                     .font(.callout).foregroundStyle(.secondary)
             }
             Image(systemName: "person.badge.key.fill").font(.system(size: 15)).foregroundStyle(Theme.stepPasskey)
         }
         .padding(.horizontal, 16).padding(.vertical, 11)
-        .help(pk.rpId)
+        .help(rpId)
     }
 
     // MARK: Notes, pièces jointes, accès
