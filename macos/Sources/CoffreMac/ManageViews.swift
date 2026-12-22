@@ -59,6 +59,8 @@ struct Swatches: View {
     @Binding var selection: String
     let presets: [Theme.Preset]
     var fallback: Color = .accentColor
+    /// Coche posée sur `fallback` : blanche sur une couleur vive, couleur du texte sur un fond neutre.
+    var fallbackMark: Color = .white
     var custom = true
 
     var body: some View {
@@ -71,7 +73,7 @@ struct Swatches: View {
                     .overlay {
                         if selection.lowercased() == p.hex.lowercased() {
                             Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(p.hex.isEmpty || Theme.isDark(p.hex) ? Color.white : Color.black)
+                                .foregroundStyle(p.hex.isEmpty ? fallbackMark : Theme.isDark(p.hex) ? Color.white : Color.black)
                         }
                     }
                     .onTapGesture { selection = p.hex }
@@ -270,7 +272,7 @@ struct AccountTab: View {
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Section("Remplissage par défaut") {
-                    Text("Choisis l'identité et la carte proposées en premier pour les formulaires (comme sous Windows). Sur Mac, elles s'utilisent aussi pour copier rapidement les champs ; le remplissage navigateur système des cartes et adresses arrivera avec l'extension Credential Provider signée.")
+                    Text("L'identité et la carte proposées en premier dans les formulaires.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Picker("Identité", selection: defaultIdentityBinding) {
                         Text("Aucune").tag("")
@@ -290,14 +292,6 @@ struct AccountTab: View {
                     if let card = model.vault?.defaultFill(category: .card) {
                         Button("Copier la carte par défaut") { copyCard(card) }
                     }
-                }
-                Section("Écran de verrouillage") {
-                    Toggle("Afficher ma photo de profil", isOn: $lockShowPhoto)
-                        .onChange(of: lockShowPhoto) { on in model.lockPhoto = on ? (photo ?? model.vault?.profilePhoto ?? "") : "" }
-                }
-                Section("Remplissage système (Safari / apps)") {
-                    Text("Le code du Credential Provider est prêt dans ce dépôt. Pour l'activer sur ton Mac, il faut un compte Apple Developer payant, un App Group et un projet Xcode qui emballe l'appex — détails dans docs/MAC-AUTOFILL.md.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .formStyle(.grouped)
@@ -427,10 +421,10 @@ struct AppearanceTab: View {
             Section("Barre latérale") {
                 Toggle("Afficher les tags", isOn: $showTags)
                 Toggle("Afficher le nombre d'éléments", isOn: $showCounts)
-                LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor)) }
+                LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor), fallbackMark: .primary) }
             }
             Section("Couleur d'accent") {
-                Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Color(red: 0.04, green: 0.42, blue: 0.95))
+                Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Theme.asukeyBlue)
                 Text("Boutons, sélection et liens.").font(.caption).foregroundStyle(.secondary)
             }
             // Aperçu live des pastilles (wave 3) : mini-liste qui suit accent / barre latérale / densité.
@@ -451,53 +445,55 @@ struct AppearanceListPreview: View {
     let sidebarHex: String
     let density: String
     let theme: String
+    @Environment(\.colorScheme) private var current
 
     private var accent: Color { accentHex.isEmpty ? Theme.asukeyBlue : Theme.hex(accentHex) }
     private var compact: Bool { density == "compact" }
     private var iconSize: CGFloat { compact ? 22 : 28 }
     private var rowPad: CGFloat { compact ? 4 : 7 }
 
-    private var previewScheme: ColorScheme? {
+    private var previewScheme: ColorScheme {
         switch theme {
         case "dark": return .dark
         case "light": return .light
-        default: return nil
+        default: return current
         }
     }
 
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-                Label("Tous les éléments", systemImage: "tray.full")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(accent)
-                Label("Identifiants", systemImage: "key.fill").font(.caption2).foregroundStyle(.secondary)
-                Label("Notes", systemImage: "note.text").font(.caption2).foregroundStyle(.secondary)
+                Label("Tous les éléments", systemImage: "square.grid.2x2").lineLimit(1)
+                    .padding(.horizontal, 6).padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.1)))
+                Label("Favoris", systemImage: "star").padding(.horizontal, 6)
+                Label("Sentinelle", systemImage: "checkmark.shield").padding(.horizontal, 6)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 12)
-            .frame(width: 118, alignment: .leading)
+            .font(.caption)
+            .foregroundStyle(.primary)
+            .padding(8)
+            .frame(width: 150, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(sidebarHex.isEmpty ? Color(nsColor: .controlBackgroundColor) : Theme.hex(sidebarHex))
-            .environment(\.colorScheme, sidebarHex.isEmpty ? (previewScheme ?? .light) : (Theme.isDark(sidebarHex) ? .dark : .light))
+            .background(sidebarHex.isEmpty ? Theme.dynamic(light: 0xF1F1F3, dark: 0x2A2A2D) : Theme.hex(sidebarHex))
+            .environment(\.colorScheme, sidebarHex.isEmpty ? previewScheme : (Theme.isDark(sidebarHex) ? .dark : .light))
 
             Divider()
 
             VStack(spacing: 0) {
-                previewRow(title: "Banque en ligne", subtitle: "identifiant · perso", selected: true)
-                Divider().padding(.leading, iconSize + 14)
-                previewRow(title: "Messagerie", subtitle: "identifiant", selected: false)
-                Divider().padding(.leading, iconSize + 14)
-                previewRow(title: "Note personnelle", subtitle: "note", selected: false)
+                previewRow(title: "Banque en ligne", subtitle: "camille@exemple.fr", selected: true)
+                previewRow(title: "Messagerie", subtitle: "camille", selected: false)
+                previewRow(title: "Vidéo à la demande", subtitle: "camille@exemple.fr", selected: false)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .textBackgroundColor))
+            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.page)
         }
-        .frame(height: compact ? 118 : 138)
+        .frame(height: compact ? 112 : 146)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         .tint(accent)
-        .environment(\.colorScheme, previewScheme ?? .light)
+        .environment(\.colorScheme, previewScheme)
         .animation(.easeOut(duration: 0.18), value: accentHex)
         .animation(.easeOut(duration: 0.18), value: sidebarHex)
         .animation(.easeOut(duration: 0.18), value: density)
@@ -509,20 +505,19 @@ struct AppearanceListPreview: View {
     private func previewRow(title: String, subtitle: String, selected: Bool) -> some View {
         HStack(spacing: compact ? 8 : 10) {
             RoundedRectangle(cornerRadius: Theme.tileRadius(iconSize), style: .continuous)
-                .fill(accent.gradient)
+                .fill(Theme.color(from: title).gradient)
                 .frame(width: iconSize, height: iconSize)
-                .overlay(
-                    Text(String(title.prefix(1))).font(.system(size: iconSize * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                )
+                .overlay(Text(title.prefix(2)).font(.system(size: iconSize * 0.4, weight: .semibold)).foregroundStyle(.white))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(compact ? .caption.weight(.semibold) : .callout.weight(.semibold)).lineLimit(1)
-                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(subtitle).font(.caption2).opacity(selected ? 0.85 : 0.6).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
+        .foregroundStyle(selected ? Color.white : Color.primary)
+        .padding(.horizontal, 8)
         .padding(.vertical, rowPad)
-        .background(selected ? accent.opacity(0.16) : Color.clear)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? accent : Color.clear))
     }
 }
 
@@ -540,7 +535,7 @@ struct VaultsTab: View {
                 Section("Coffres") {
                     ForEach(v.vaults) { ref in
                         HStack {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.hex(ref.color)).frame(width: 14, height: 14)
+                            VaultTile(ref: ref, size: 20)
                             Text(ref.name)
                             if ref.shared {
                                 Image(systemName: "person.2").foregroundStyle(.secondary)
@@ -584,17 +579,15 @@ struct VaultsTab: View {
     }
 }
 
-// MARK: - Réglages › Outils (import, export, sauvegardes, Mode voyage, journal)
+// MARK: - Réglages › Importer et exporter, Sauvegardes, Mode voyage, Journal
 
-struct ToolsTab: View {
+struct ImportTab: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("autoBackup") private var autoBackup = true
     @State private var format: Importers.Format = .csv
     @State private var target = ""
 
     var body: some View {
         if let v = model.vault {
-            let _ = model.revision
             Form {
                 Section("Importer") {
                     Picker("Depuis", selection: $format) { ForEach(Importers.Format.allCases) { f in Text(f.label).tag(f) } }
@@ -614,78 +607,114 @@ struct ToolsTab: View {
                         Button("Exporter en CSV…") { model.exportCSV() }
                     }
                 }
-                backups
-                travel(v)
-                journal(v)
             }
-            .formStyle(.grouped)
             .onAppear { if target.isEmpty { target = v.defaultVaultId } }
         } else {
             LockedPlaceholder()
         }
     }
+}
 
-    @ViewBuilder
-    private var backups: some View {
-        Section("Sauvegardes") {
-            Toggle("Sauvegarder automatiquement chaque jour (au déverrouillage)", isOn: $autoBackup)
-            LabeledContent("Dossier") {
-                Text(model.backupURL?.path ?? "—").font(.caption).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-            }
-            HStack {
-                Button("Changer de dossier…") { model.chooseBackupFolder() }
-                Spacer()
-                Button("Sauvegarder maintenant") { model.backupNow() }
-            }
-            if let folder = model.backupURL {
-                ForEach(Backups.list(folder).prefix(8)) { b in
+struct BackupsTab: View {
+    @EnvironmentObject var model: AppModel
+    @AppStorage("autoBackup") private var autoBackup = true
+
+    var body: some View {
+        if model.vault != nil {
+            let _ = model.revision
+            Form {
+                Section {
+                    Toggle("Sauvegarder automatiquement chaque jour (au déverrouillage)", isOn: $autoBackup)
+                    LabeledContent("Dossier") {
+                        Text(model.backupURL?.path ?? "—").font(.caption).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+                    }
                     HStack {
-                        Text(b.date.formatted(date: .abbreviated, time: .shortened))
-                        Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).foregroundStyle(.secondary)
+                        Button("Changer de dossier…") { model.chooseBackupFolder() }
                         Spacer()
-                        Button("Restaurer…") {
-                            if Panels.confirm("Restaurer cette sauvegarde ?", "Le coffre est verrouillé puis remplacé par la sauvegarde du \(b.date.formatted(date: .long, time: .shortened)). Le coffre actuel est gardé à côté (.avant-restauration).", "Restaurer", destructive: true) {
-                                model.restoreBackup(b.url)
+                        Button("Sauvegarder maintenant") { model.backupNow() }
+                    }
+                    if let folder = model.backupURL {
+                        ForEach(Backups.list(folder).prefix(8)) { b in
+                            HStack {
+                                Text(b.date.formatted(date: .abbreviated, time: .shortened))
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Restaurer…") {
+                                    if Panels.confirm("Restaurer cette sauvegarde ?", "Le coffre est verrouillé puis remplacé par la sauvegarde du \(b.date.formatted(date: .long, time: .shortened)). Le coffre actuel est gardé à côté (.avant-restauration).", "Restaurer", destructive: true) {
+                                        model.restoreBackup(b.url)
+                                    }
+                                }
                             }
+                        }
+                    }
+                    Text("Les sauvegardes sont chiffrées comme le coffre. Choisis de préférence un dossier sur un autre disque ou dans le cloud ; les 30 plus récentes sont gardées.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            LockedPlaceholder()
+        }
+    }
+}
+
+struct TravelTab: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if let v = model.vault {
+            let _ = model.revision
+            Form {
+                Section {
+                    if v.isTravelMode {
+                        Text("Activé : \(v.travelVaults.joined(separator: ", ")) retiré(s) de ce Mac.").fixedSize(horizontal: false, vertical: true)
+                        Button("Réintégrer l'archive de voyage…") { model.endTravel() }
+                    } else {
+                        Text("Avant de passer une frontière, retire de ce Mac les coffres non marqués « sûrs pour le voyage » : ils partent dans une archive chiffrée que tu ranges ailleurs, puis tu la réintègres au retour.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        ForEach(v.vaults) { ref in
+                            Toggle("\(ref.name) : sûr pour le voyage", isOn: Binding(get: { v.isSafeForTravel(ref.id) }, set: { on in _ = model.run { try $0.setSafeForTravel(ref.id, on) } }))
+                        }
+                        Button("Activer le Mode voyage…") { model.startTravel() }
+                    }
+                }
+            }
+        } else {
+            LockedPlaceholder()
+        }
+    }
+}
+
+struct JournalTab: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if let v = model.vault {
+            let _ = model.revision
+            let log = v.auditLog
+            Form {
+                Section {
+                    LabeledContent {
+                        Button("Exporter en CSV…") { model.exportAudit() }
+                    } label: {
+                        Text("\(log.count) événements")
+                        Text("Les 40 derniers sont affichés ici.")
+                    }
+                }
+                Section {
+                    ForEach(Array(log.suffix(40).reversed())) { a in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.label + (a.title.isEmpty ? "" : " · " + a.title)).lineLimit(2)
+                                Text([Theme.date(a.time), a.device, a.detail].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
                         }
                     }
                 }
             }
-            Text("Les sauvegardes sont chiffrées comme le coffre. Choisis de préférence un dossier sur un autre disque ou dans le cloud ; les 30 plus récentes sont gardées.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    @ViewBuilder
-    private func travel(_ v: Vault) -> some View {
-        Section("Mode voyage") {
-            if v.isTravelMode {
-                Text("Activé : \(v.travelVaults.joined(separator: ", ")) retiré(s) de ce Mac.").fixedSize(horizontal: false, vertical: true)
-                Button("Réintégrer l'archive de voyage…") { model.endTravel() }
-            } else {
-                Text("Avant de passer une frontière, retire de ce Mac les coffres non marqués « sûrs pour le voyage » : ils partent dans une archive chiffrée que tu ranges ailleurs, puis tu la réintègres au retour.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                ForEach(v.vaults) { ref in
-                    Toggle("\(ref.name) : sûr pour le voyage", isOn: Binding(get: { v.isSafeForTravel(ref.id) }, set: { on in _ = model.run { try $0.setSafeForTravel(ref.id, on) } }))
-                }
-                Button("Activer le Mode voyage…") { model.startTravel() }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func journal(_ v: Vault) -> some View {
-        let log = v.auditLog
-        Section("Journal d'activité (\(log.count) événements)") {
-            ForEach(Array(log.suffix(40).reversed())) { a in
-                HStack(alignment: .firstTextBaseline) {
-                    Text(Theme.date(a.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 130, alignment: .leading)
-                    Text(a.label + (a.title.isEmpty ? "" : " · " + a.title) + (a.detail.isEmpty ? "" : " · " + a.detail)).lineLimit(2)
-                    Spacer()
-                    Text(a.device).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            Button("Exporter le journal complet (CSV)…") { model.exportAudit() }
+        } else {
+            LockedPlaceholder()
         }
     }
 }

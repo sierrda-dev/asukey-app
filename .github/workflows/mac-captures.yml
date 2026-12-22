@@ -1,0 +1,35 @@
+# Captures de l'app Mac (clair et sombre) avec le coffre d'exemple, sur macOS 26 et 27 : à regarder avant de fusionner
+# un changement d'interface. Artefacts « captures-… ».
+name: Captures Mac
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['macos/**', '.github/workflows/mac-captures.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  captures:
+    name: Captures de l'app Mac
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compiler et capturer
+        run: macos/scripts/captures.sh captures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures-${{ matrix.os }}
+          path: macos/captures/
+          if-no-files-found: error

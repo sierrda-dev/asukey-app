@@ -9,6 +9,15 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 22 décembre 2026) : interface refaite
+
+- Interface refaite d'après la version Windows, avec les barres, menus et réglages habituels de macOS 26 et 27 (macOS 13 reste pris en charge).
+- Barre latérale : tous les éléments, favoris, Sentinelle, « Expire bientôt », coffres, partagés, tags, archives et corbeille ; profil en bas.
+- Fiche : tous les champs dans une seule carte, robustesse en pastille, parcours de sécurité de connexion, « Qui a accès ».
+- Sentinelle en pleine largeur : score, robustesse des mots de passe et une tuile par type d'alerte.
+- Réglages rangés comme ceux du Mac : Protection, Données, Application, Avancé.
+- Pour les développeurs : le workflow « Captures Mac » photographie chaque écran, en clair et en sombre, avec le coffre d'exemple.
+
 ## Prévu (travail du 19 décembre 2026) : interface et fonctions de la version Windows
 
 - Barre latérale : profil en haut, Développeur, Archives et Corbeille en bas. Recherche « Rechercher dans … », bouton bleu Nouvel élément.
