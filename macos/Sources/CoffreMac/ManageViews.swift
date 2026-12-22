@@ -443,53 +443,55 @@ struct AppearanceListPreview: View {
     let sidebarHex: String
     let density: String
     let theme: String
+    @Environment(\.colorScheme) private var current
 
     private var accent: Color { accentHex.isEmpty ? Theme.asukeyBlue : Theme.hex(accentHex) }
     private var compact: Bool { density == "compact" }
     private var iconSize: CGFloat { compact ? 22 : 28 }
     private var rowPad: CGFloat { compact ? 4 : 7 }
 
-    private var previewScheme: ColorScheme? {
+    private var previewScheme: ColorScheme {
         switch theme {
         case "dark": return .dark
         case "light": return .light
-        default: return nil
+        default: return current
         }
     }
 
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-                Label("Tous les éléments", systemImage: "tray.full")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(accent)
-                Label("Identifiants", systemImage: "key.fill").font(.caption2).foregroundStyle(.secondary)
-                Label("Notes", systemImage: "note.text").font(.caption2).foregroundStyle(.secondary)
+                Label("Tous les éléments", systemImage: "square.grid.2x2").lineLimit(1)
+                    .padding(.horizontal, 6).padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.1)))
+                Label("Favoris", systemImage: "star").padding(.horizontal, 6)
+                Label("Sentinelle", systemImage: "checkmark.shield").padding(.horizontal, 6)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 12)
-            .frame(width: 118, alignment: .leading)
+            .font(.caption)
+            .foregroundStyle(.primary)
+            .padding(8)
+            .frame(width: 150, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .top)
-            .background(sidebarHex.isEmpty ? Color(nsColor: .controlBackgroundColor) : Theme.hex(sidebarHex))
-            .environment(\.colorScheme, sidebarHex.isEmpty ? (previewScheme ?? .light) : (Theme.isDark(sidebarHex) ? .dark : .light))
+            .background(sidebarHex.isEmpty ? Theme.dynamic(light: 0xF1F1F3, dark: 0x2A2A2D) : Theme.hex(sidebarHex))
+            .environment(\.colorScheme, sidebarHex.isEmpty ? previewScheme : (Theme.isDark(sidebarHex) ? .dark : .light))
 
             Divider()
 
             VStack(spacing: 0) {
-                previewRow(title: "Banque en ligne", subtitle: "identifiant · perso", selected: true)
-                Divider().padding(.leading, iconSize + 14)
-                previewRow(title: "Messagerie", subtitle: "identifiant", selected: false)
-                Divider().padding(.leading, iconSize + 14)
-                previewRow(title: "Note personnelle", subtitle: "note", selected: false)
+                previewRow(title: "Banque en ligne", subtitle: "camille@exemple.fr", selected: true)
+                previewRow(title: "Messagerie", subtitle: "camille", selected: false)
+                previewRow(title: "Vidéo à la demande", subtitle: "camille@exemple.fr", selected: false)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(nsColor: .textBackgroundColor))
+            .padding(6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Theme.page)
         }
-        .frame(height: compact ? 118 : 138)
+        .frame(height: compact ? 112 : 146)
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
         .tint(accent)
-        .environment(\.colorScheme, previewScheme ?? .light)
+        .environment(\.colorScheme, previewScheme)
         .animation(.easeOut(duration: 0.18), value: accentHex)
         .animation(.easeOut(duration: 0.18), value: sidebarHex)
         .animation(.easeOut(duration: 0.18), value: density)
@@ -501,20 +503,19 @@ struct AppearanceListPreview: View {
     private func previewRow(title: String, subtitle: String, selected: Bool) -> some View {
         HStack(spacing: compact ? 8 : 10) {
             RoundedRectangle(cornerRadius: Theme.tileRadius(iconSize), style: .continuous)
-                .fill(accent.gradient)
+                .fill(Theme.color(from: title).gradient)
                 .frame(width: iconSize, height: iconSize)
-                .overlay(
-                    Text(String(title.prefix(1))).font(.system(size: iconSize * 0.42, weight: .semibold, design: .rounded)).foregroundStyle(.white)
-                )
+                .overlay(Text(title.prefix(2)).font(.system(size: iconSize * 0.4, weight: .semibold)).foregroundStyle(.white))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(compact ? .caption.weight(.semibold) : .callout.weight(.semibold)).lineLimit(1)
-                Text(subtitle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(subtitle).font(.caption2).opacity(selected ? 0.85 : 0.6).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
+        .foregroundStyle(selected ? Color.white : Color.primary)
+        .padding(.horizontal, 8)
         .padding(.vertical, rowPad)
-        .background(selected ? accent.opacity(0.16) : Color.clear)
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? accent : Color.clear))
     }
 }
 

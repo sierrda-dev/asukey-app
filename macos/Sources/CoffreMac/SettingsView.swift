@@ -64,8 +64,9 @@ struct SettingsView: View {
                 }
             }
             .listStyle(.sidebar)
-            .navigationSplitViewColumnWidth(min: 225, ideal: 230, max: 260)
             .modifier(NoSidebarToggle())
+            .frame(minWidth: 225)
+            .navigationSplitViewColumnWidth(min: 225, ideal: 230, max: 260)
         } detail: {
             pane.formStyle(.grouped).navigationTitle(current.title)
         }

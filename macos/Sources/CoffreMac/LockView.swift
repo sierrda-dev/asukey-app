@@ -64,7 +64,7 @@ struct LockView: View {
                 }
                 .frame(height: 42)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(failed ? Color.red : (focused ? Theme.accent : Color.primary.opacity(0.16)), lineWidth: focused || failed ? 1.5 : 1))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(failed ? Color.red : (focused ? Theme.accent : Color.primary.opacity(0.16)), lineWidth: focused || failed ? 2 : 1))
                 .offset(x: shake)
 
                 if model.needsSecretKey() {

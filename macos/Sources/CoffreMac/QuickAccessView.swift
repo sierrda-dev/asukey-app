@@ -57,11 +57,14 @@ struct QuickAccessView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .tag(item.id)
-                                .listRowBackground(i == highlight ? Theme.accent.opacity(0.12) : Color.clear)
+                                .listRowSeparator(.hidden)
                                 .accessibilityLabel("\(item.title), \(subtitle(item))")
                             }
                         }
-                        .listStyle(.plain)
+                        .listStyle(.inset)
+                        .scrollContentBackground(.hidden)
+                        // Une liste n'a pas de hauteur à elle dans un panneau : on la donne d'après le nombre de lignes.
+                        .frame(height: min(320, CGFloat(results.count) * 44 + 12))
                     }
                 }
             }
@@ -74,6 +77,7 @@ struct QuickAccessView: View {
                 .padding(.horizontal, 14).padding(.vertical, 8)
         }
         .frame(width: 360)
+        .background { shortcuts }
         .onAppear {
             query = ""
             highlight = 0
@@ -94,12 +98,25 @@ struct QuickAccessView: View {
         return Array(model.list(for: .all, query: q).prefix(20))
     }
 
+    /// Raccourcis annoncés en bas du panneau (Entrée seule passe par le champ de recherche).
+    private var shortcuts: some View {
+        Group {
+            Button("Copier l'identifiant") { activate(.username) }.keyboardShortcut(.return, modifiers: .option)
+            Button("Copier le code 2FA") { activate(.totp) }.keyboardShortcut(.return, modifiers: .control)
+            Button("Ouvrir le site") { activate(.open) }.keyboardShortcut("o")
+            Button("Suivant") { highlight = min(highlight + 1, max(results.count - 1, 0)) }.keyboardShortcut(.downArrow, modifiers: [])
+            Button("Précédent") { highlight = max(highlight - 1, 0) }.keyboardShortcut(.upArrow, modifiers: [])
+        }
+        .opacity(0)
+        .accessibilityHidden(true)
+    }
+
     private var hint: String {
         switch model.phase {
         case .unlocked:
-            return "Entrée : mot de passe · ⌥Entrée : identifiant · ⌃Entrée : 2FA · ⌘O : site"
+            return "↩ mot de passe   ⌥↩ identifiant   ⌃↩ code 2FA   ⌘O site"
         default:
-            return "asukey — accès rapide"
+            return "Accès rapide d'asukey"
         }
     }
 
