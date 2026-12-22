@@ -27,7 +27,7 @@ struct Sidebar: View {
             if let v = model.vault {
                 let mine = v.vaults.filter { !$0.shared }
                 let shared = v.vaults.filter(\.shared)
-                SidebarSection(title: "Mes coffres", open: $vaultsOpen) {
+                SidebarSection(title: "Mes coffres", open: $vaultsOpen, addLabel: "Nouveau coffre…", add: { ProfileFooter.openSettings(tab: "coffres") }) {
                     ForEach(mine) { vaultRow($0) }
                 }
                 SidebarSection(title: "Partagés", open: $sharedOpen) {
@@ -116,13 +116,26 @@ struct Sidebar: View {
 struct SidebarSection<Content: View>: View {
     let title: String
     @Binding var open: Bool
+    var addLabel = ""
+    var add: (() -> Void)?
     @ViewBuilder let content: Content
 
     var body: some View {
         if #available(macOS 14, *) {
-            Section(isExpanded: $open) { content } header: { Text(title) }
+            Section(isExpanded: $open) { content } header: { header }
         } else {
-            Section(title) { content }
+            Section { content } header: { header }
+        }
+    }
+
+    private var header: some View {
+        HStack {
+            Text(title)
+            if let add {
+                Spacer()
+                Button(addLabel, systemImage: "plus", action: add)
+                    .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help(addLabel)
+            }
         }
     }
 }
