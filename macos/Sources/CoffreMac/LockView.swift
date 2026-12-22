@@ -22,7 +22,7 @@ struct LockView: View {
         VStack(spacing: 16) {
             ZStack {
                 RoundedRectangle(cornerRadius: Theme.tileRadius(106), style: .continuous)
-                    .strokeBorder(AngularGradient(colors: [failed ? .red : Theme.asukeyBlue, Theme.hex("#2A8BFF"), .clear], center: .center), lineWidth: 3)
+                    .strokeBorder(AngularGradient(colors: [failed ? .red : Theme.accent, Theme.hex("#2A8BFF"), .clear], center: .center), lineWidth: 3)
                     .frame(width: 106, height: 106)
                     .rotationEffect(.degrees(spin ? 360 : 0))
                     .opacity(busy || failed ? 1 : 0)
@@ -35,8 +35,11 @@ struct LockView: View {
                     LogoTile(size: 88).accessibilityLabel("asukey")
                 }
             }
-            Text("asukey est verrouillé").font(.title2.weight(.semibold))
-            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary)
+            VStack(spacing: 4) {
+                Text("asukey est verrouillé").font(.title2.weight(.semibold))
+                Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary)
+            }
+            .padding(.bottom, 6)
 
             VStack(spacing: 10) {
                 if model.canUseTouchID {
@@ -55,13 +58,13 @@ struct LockView: View {
                     Button { Task { await unlock() } } label: {
                         if busy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.right").fontWeight(.semibold) }
                     }
-                    .buttonStyle(.plain).foregroundStyle(Color.accentColor).frame(width: 44, height: 40)
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent).frame(width: 44, height: 40)
                     .disabled(busy || password.isEmpty)
                     .help("Déverrouiller (Entrée)")
                 }
                 .frame(height: 42)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(failed ? Color.red : (focused ? Color.accentColor : Color.secondary.opacity(0.35))))
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(failed ? Color.red : (focused ? Theme.accent : Color.primary.opacity(0.16)), lineWidth: focused || failed ? 1.5 : 1))
                 .offset(x: shake)
 
                 if model.needsSecretKey() {
@@ -75,11 +78,12 @@ struct LockView: View {
                     Text("Verr. Maj est activée").font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .frame(width: 340)
+            .frame(width: 320)
             .disabled(busy)
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.page)
         .overlay(alignment: .bottom) {
             Text(model.autoLockMinutes > 0 ? "Verrouillé automatiquement après \(model.autoLockMinutes) min d'inactivité · ⌘Q pour quitter" : "⌘Q pour quitter")
                 .font(.caption).foregroundStyle(.secondary).padding(.bottom, 14)
@@ -88,8 +92,9 @@ struct LockView: View {
             Menu {
                 Button("Ouvrir un autre coffre…") { model.forgetVault() }
                 Button("Rechercher une mise à jour…") { Task { await model.checkForUpdates(manual: true) } }
-            } label: { Image(systemName: "ellipsis.circle") }
-            .menuStyle(.borderlessButton).fixedSize().padding(14)
+            } label: { Image(systemName: "ellipsis") }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().padding(14)
+            .accessibilityLabel("Menu")
         }
         .onAppear {
             focused = true
@@ -164,6 +169,7 @@ struct WelcomeView: View {
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Theme.page)
     }
 
     private func openExisting() {

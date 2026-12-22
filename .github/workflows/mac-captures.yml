@@ -1,5 +1,5 @@
 # Captures de l'app Mac (clair et sombre) avec le coffre d'exemple, sur macOS 27 : à regarder avant de fusionner
-# un changement d'interface. Artefact « captures-mac ».
+# un changement d'interface. Artefacts « captures-… ».
 name: Captures Mac
 
 on:
@@ -18,7 +18,11 @@ concurrency:
 jobs:
   captures:
     name: Captures de l'app Mac
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +31,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: captures-mac
+          name: captures-${{ matrix.os }}
           path: macos/captures/
           if-no-files-found: error

@@ -2,310 +2,391 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Sentinelle : score de sécurité, mots de passe faibles, réutilisés, comptes en double.
+/// Alertes de la Sentinelle, dans l'ordre et avec les textes de la version Windows.
+enum SentinelKind: String, Identifiable {
+    case breached, reused, weak, insecure, duplicate, passkey, twofa, expiring, old, ignored
+    var id: String { rawValue }
+
+    static let tiles: [SentinelKind] = [.breached, .reused, .weak, .insecure, .duplicate, .passkey, .twofa, .expiring, .old]
+
+    var title: String {
+        switch self {
+        case .breached: return "Mots de passe compromis"
+        case .reused: return "Mots de passe réutilisés"
+        case .weak: return "Mots de passe faibles"
+        case .insecure: return "Sites non sécurisés"
+        case .duplicate: return "Doublons"
+        case .passkey: return "Clés d'accès possibles"
+        case .twofa: return "2FA disponible"
+        case .expiring: return "Expirent bientôt"
+        case .old: return "Mots de passe anciens"
+        case .ignored: return "Alertes ignorées"
+        }
+    }
+
+    var line: String {
+        switch self {
+        case .breached: return "Apparus dans des fuites de données. Change-les en priorité."
+        case .reused: return "Utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques."
+        case .weak: return "Faciles à deviner. Remplace-les par des mots de passe robustes."
+        case .insecure: return "Sites en http:// : ce que tu y saisis circule en clair."
+        case .duplicate: return "Éléments identiques. Supprime ceux qui sont en trop."
+        case .passkey: return "Ces sites acceptent les clés d'accès, plus sûres que les mots de passe."
+        case .twofa: return "Ces sites proposent la 2FA, pas encore configurée."
+        case .expiring: return "Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."
+        case .old: return "Inchangés depuis plus d'un an."
+        case .ignored: return "Problèmes que tu as choisi de ne plus signaler."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .breached: return "exclamationmark.shield"
+        case .reused: return "arrow.triangle.2.circlepath"
+        case .weak: return "lock.trianglebadge.exclamationmark"
+        case .insecure: return "lock.open"
+        case .duplicate: return "square.on.square"
+        case .passkey: return "person.badge.key"
+        case .twofa: return "lock.shield"
+        case .expiring: return "clock"
+        case .old: return "calendar"
+        case .ignored: return "bell.slash"
+        }
+    }
+
+    var severity: (label: String, tint: Color) {
+        switch self {
+        case .breached, .reused, .weak, .insecure: return ("Urgent", Theme.alert)
+        case .expiring, .old: return ("À faire", Theme.warn)
+        case .passkey, .twofa: return ("Conseil", Theme.dynamic(light: 0x7C4DDB, dark: 0xA98BF5))
+        case .duplicate, .ignored: return ("Rangement", .secondary)
+        }
+    }
+
+    func items(_ r: SentinelReport) -> [Item] {
+        switch self {
+        case .breached: return r.breached
+        case .reused: return r.reused
+        case .weak: return r.weak
+        case .insecure: return r.insecure
+        case .duplicate: return r.duplicates
+        case .passkey: return r.passkeyAvailable
+        case .twofa: return r.twoFactor
+        case .expiring: return r.expiring
+        case .old: return r.old
+        case .ignored: return r.ignored.map(\.item)
+        }
+    }
+}
+
+/// Sentinelle sur toute la largeur, comme sous Windows : titre et cadran, robustesse globale, puis une tuile par problème.
+/// Une tuile ouvre sa liste à la place de la page ; la flèche de la barre d'outils revient.
 struct SentinelView: View {
     @EnvironmentObject var model: AppModel
     @State private var repairing = false
+    @State private var kind: SentinelKind?
 
     var body: some View {
-        let r = report
-        let tfa = model.items.filter { $0.isActive && SignInSecurity($0)?.offer(ignored: $0.ignored) == .twoFactor }
-        let issues = r.weak.count + r.reused.count + r.duplicates.count + tfa.count + (model.breachCheck ? r.breached.count : 0)
-        List(selection: Binding(
-            get: { model.selections.first },
-            set: { model.selection = $0 }
-        )) {
-            Section {
-                HStack(spacing: 16) {
-                    ZStack {
-                        Circle().stroke(Color.secondary.opacity(0.15), lineWidth: 8)
-                        Circle().trim(from: 0, to: CGFloat(r.score) / 100)
-                            .stroke(color(r.score), style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
-                        Text("\(r.score)").font(.title2.weight(.semibold).monospacedDigit())
-                    }
-                    .frame(width: 70, height: 70)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(headline(r, issues: issues)).font(.headline)
-                        Text(r.total == 0
-                             ? "Ajoute des identifiants pour que Sentinelle puisse analyser tes mots de passe, localement sur ce Mac."
-                             : "\(r.total) mot\(r.total > 1 ? "s" : "") de passe analysé\(r.total > 1 ? "s" : "") sur ce Mac, sans rien envoyer en ligne.")
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .padding(.vertical, 6)
-            }
-            if issues > 0 {
-                Section {
-                    Button("Réparer les alertes…") { repairing = true }
-                        .help("Changer un par un les mots de passe compromis, réutilisés et faibles")
+        let r = model.report
+        ScrollView {
+            Group {
+                if let kind {
+                    SentinelList(kind: kind)
+                } else {
+                    overview(r)
                 }
             }
-            if r.total > 0 && issues == 0 {
-                Section {
-                    Label("Rien à corriger pour l'instant : continue comme ça.", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(.green)
-                        .padding(.vertical, 2)
-                }
-            }
-            if model.breachCheck {
-                group("Mots de passe compromis", "exclamationmark.shield", r.breached, .red)
-                if let status = model.breachStatus { Text(status).font(.callout).foregroundStyle(.secondary) }
-            } else {
-                Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Vérifier si tes mots de passe apparaissent dans des fuites de données connues (Have I Been Pwned). Seuls les 5 premiers caractères d'une empreinte de chaque mot de passe sont envoyés, jamais le mot de passe.")
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button("Activer la vérification des fuites") { model.breachCheck = true; Task { await model.checkBreaches() } }
-                    }
-                    .padding(.vertical, 4)
-                } header: { Label("Mots de passe compromis", systemImage: "exclamationmark.shield") }
-            }
-            group("Mots de passe faibles", "exclamationmark.triangle", r.weak, .red)
-            group("Mots de passe réutilisés", "arrow.triangle.2.circlepath", r.reused, .orange)
-            group("Comptes en double", "square.on.square", r.duplicates, .yellow, change: false)
-            // Sites qui proposent la double authentification, pas encore activée (comme Windows).
-            if !tfa.isEmpty { group("2FA à activer", "lock.shield", tfa, .blue, change: false) }
+            .padding(.horizontal, 36).padding(.top, 24).padding(.bottom, 40)
+            .frame(maxWidth: 1040)
+            .frame(maxWidth: .infinity)
         }
-        .navigationTitle("Sentinelle")
+        .background(Theme.page)
+        .navigationTitle(kind?.title ?? "Sentinelle")
+        .navigationSubtitle("")
+        .toolbar {
+            if kind != nil {
+                ToolbarItem(placement: .navigation) {
+                    Button { kind = nil } label: { Label("Retour à la Sentinelle", systemImage: "chevron.left") }
+                        .help("Retour à la Sentinelle (⌘[)")
+                        .keyboardShortcut("[")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) { NewItemMenu() }
+        }
         .task(id: model.items.count) { if model.breachCheck { await model.checkBreaches() } }
         .sheet(isPresented: $repairing) { RepairSheet().environmentObject(model) }
-    }
-
-    private func headline(_ r: SentinelReport, issues: Int) -> String {
-        if r.total == 0 { return "Sentinelle est prête" }
-        if issues == 0 { return "Tout est en ordre" }
-        return r.score >= 80 ? "Bonne santé" : r.score >= 50 ? "À améliorer" : "Attention"
+        // La liste ouverte se ferme d'elle-même quand son dernier élément est réglé.
+        .onChange(of: model.revision) { _ in if let k = kind, k.items(model.report).isEmpty { kind = nil } }
     }
 
     @ViewBuilder
-    private func group(_ title: String, _ symbol: String, _ items: [Item], _ tint: Color, change: Bool = true) -> some View {
-        Section {
-            if items.isEmpty {
-                Label("Rien à signaler", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-            } else {
-                ForEach(items) { item in
+    private func overview(_ r: SentinelReport) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .center, spacing: 28) {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(headline(r)).font(.system(size: 26, weight: .bold))
+                        Text(r.total == 0
+                             ? "Ajoute ou importe des identifiants : l'analyse se fait sur ce Mac, sans rien envoyer en ligne."
+                             : "\(r.total) mot\(r.total > 1 ? "s" : "") de passe analysé\(r.total > 1 ? "s" : "") sur ce Mac, sans rien envoyer en ligne.")
+                            .font(.system(size: 14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(spacing: 10) {
-                        ItemIcon(item: item, size: 26)
-                        VStack(alignment: .leading) {
-                            Text(item.title).font(.body.weight(.semibold)).lineLimit(1)
-                            Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        if !model.alertIds.isEmpty {
+                            Button { repairing = true } label: { Label("Réparer \(model.alertIds.count) alerte\(model.alertIds.count > 1 ? "s" : "")", systemImage: "wrench.and.screwdriver") }
+                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .help("Changer un par un les mots de passe compromis, réutilisés et faibles")
                         }
-                        Spacer(minLength: 6)
-                        // De l'alerte à l'action en un clic (0.4.1) : la page du site pour changer le mot de passe.
-                        if change && ChangePasswordPage.canOpen(item.field("url")) && (model.vault?.canEdit(item.vaultId) ?? false) {
-                            Button("Changer") { model.openChangePassword(item) }
-                                .controlSize(.small)
-                                .help("Ouvrir la page du site pour changer ce mot de passe, puis le modifier ici")
+                        if model.breachCheck {
+                            Button { Task { await model.checkBreaches() } } label: { Label("Vérifier les fuites", systemImage: "arrow.clockwise") }
+                                .controlSize(.large)
+                                .disabled(model.breachStatus == "Vérification…")
                         }
                     }
-                    .tag(item.id)
-                    .contextMenu { ItemMenu(item: item) }
+                    if let status = model.breachStatus { Text(status).font(.callout).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+                ScoreGauge(score: r.total == 0 ? nil : r.score)
+            }
+            .padding(.bottom, 6)
+
+            if r.total > 0 { StrengthBar(items: model.items.filter { $0.isActive }) }
+            if !model.breachCheck { breachOffer }
+
+            let tiles = SentinelKind.tiles.filter { !$0.items(r).isEmpty }
+            let noKit = model.vault?.hasRecovery == false
+            if tiles.isEmpty && !noKit && r.total > 0 {
+                Card {
+                    Label("Rien à corriger pour l'instant : continue comme ça.", systemImage: "checkmark.seal.fill")
+                        .foregroundStyle(Theme.good).padding(16)
                 }
             }
-        } header: {
-            Label("\(title) (\(items.count))", systemImage: symbol).foregroundStyle(items.isEmpty ? Color.secondary : tint)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14, alignment: .top)], spacing: 14) {
+                if noKit {
+                    SentinelTile(count: 1, title: "Clé de récupération manquante", line: "Sans elle, un mot de passe maître oublié est irrécupérable. Crée ton kit d'urgence.",
+                                 symbol: "key", severity: SentinelKind.breached.severity, link: "Créer le kit") { model.makeEmergencyKit() }
+                }
+                ForEach(tiles) { k in
+                    SentinelTile(count: k.items(r).count, title: k.title, line: k.line, symbol: k.symbol, severity: k.severity, link: "Afficher les éléments") { kind = k }
+                }
+            }
+            if !r.ignored.isEmpty {
+                Button("Afficher les alertes ignorées (\(r.ignored.count))") { kind = .ignored }.buttonStyle(.link)
+            }
         }
     }
 
-    private var report: SentinelReport { model.sentinelReport() }
-
-    private func color(_ s: Int) -> Color { s >= 80 ? .green : s >= 50 ? .orange : .red }
-}
-
-/// Réglages (⌘,) : fenêtre à rubriques latérales, tuiles colorées, comme la fenêtre de référence.
-/// Les rubriques reprennent aussi celles de la version Windows.
-struct SettingsView: View {
-    @EnvironmentObject var model: AppModel
-    @AppStorage("settingsTab") private var tab = "general"
-
-    struct Pane: Identifiable {
-        let id: String
-        let title: String
-        let symbol: String
-        let color: Color
+    private var breachOffer: some View {
+        Card {
+            HStack(spacing: 14) {
+                Image(systemName: "exclamationmark.shield").font(.system(size: 20)).foregroundStyle(.secondary).frame(width: 28)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Chercher tes mots de passe dans les fuites connues").fontWeight(.semibold)
+                    Text("Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe.")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                Button("Activer") { model.breachCheck = true; Task { await model.checkBreaches() } }
+            }
+            .padding(16)
+        }
     }
 
-    static let panes: [Pane] = [
-        Pane(id: "general", title: "Général", symbol: "gearshape.fill", color: Color(red: 0.20, green: 0.48, blue: 0.96)),
-        Pane(id: "apparence", title: "Apparence", symbol: "paintpalette.fill", color: Color(red: 0.86, green: 0.28, blue: 0.55)),
-        Pane(id: "securite", title: "Sécurité", symbol: "lock.fill", color: Color(red: 0.95, green: 0.62, blue: 0.12)),
-        Pane(id: "confidentialite", title: "Confidentialité", symbol: "hand.raised.fill", color: Color(red: 0.20, green: 0.70, blue: 0.40)),
-        Pane(id: "navigateur", title: "Navigateur", symbol: "globe", color: Color(red: 0.45, green: 0.48, blue: 0.55)),
-        Pane(id: "remplissage", title: "Remplissage automatique", symbol: "rectangle.and.hand.point.up.left.fill", color: Color(red: 0.95, green: 0.55, blue: 0.15)),
-        Pane(id: "raccourcis", title: "Raccourcis clavier", symbol: "keyboard", color: Color(red: 0.40, green: 0.42, blue: 0.48)),
-        Pane(id: "developpeur", title: "Développeur", symbol: "chevron.left.forwardslash.chevron.right", color: Color(red: 0.18, green: 0.72, blue: 0.45)),
-        Pane(id: "compte", title: "Compte", symbol: "person.crop.circle.fill", color: Theme.asukeyBlue),
-        Pane(id: "coffres", title: "Coffres", symbol: "square.stack.3d.up.fill", color: Color(red: 0.49, green: 0.33, blue: 0.93)),
-        Pane(id: "sync", title: "Synchronisation", symbol: "arrow.triangle.2.circlepath", color: Color(red: 0.15, green: 0.55, blue: 0.85)),
-        Pane(id: "sauvegardes", title: "Sauvegardes", symbol: "externaldrive.fill", color: Color(red: 0.35, green: 0.40, blue: 0.50)),
-        Pane(id: "import", title: "Importer et exporter", symbol: "square.and.arrow.down.fill", color: Color(red: 0.05, green: 0.58, blue: 0.53)),
-        Pane(id: "partage", title: "Partage", symbol: "person.2.fill", color: Color(red: 0.30, green: 0.45, blue: 0.90)),
-        Pane(id: "urgence", title: "Accès d'urgence", symbol: "cross.case.fill", color: Color(red: 0.85, green: 0.25, blue: 0.30)),
-        Pane(id: "ssh", title: "Clés SSH", symbol: "terminal.fill", color: Color(red: 0.25, green: 0.28, blue: 0.36)),
-        Pane(id: "voyage", title: "Mode voyage", symbol: "airplane", color: Color(red: 0.20, green: 0.55, blue: 0.80)),
-        Pane(id: "journal", title: "Journal", symbol: "list.bullet.rectangle", color: Color(red: 0.45, green: 0.40, blue: 0.35)),
-        Pane(id: "generateur", title: "Générateur", symbol: "key.fill", color: Color(red: 0.55, green: 0.35, blue: 0.85)),
-        Pane(id: "apropos", title: "À propos", symbol: "info.circle.fill", color: Color(red: 0.20, green: 0.58, blue: 0.92)),
-    ]
+    private func headline(_ r: SentinelReport) -> String {
+        if r.total == 0 { return "La Sentinelle est prête" }
+        if model.alertIds.isEmpty { return "Tout est en ordre" }
+        return model.alertIds.count == 1 ? "1 mot de passe à changer" : "\(model.alertIds.count) mots de passe à changer"
+    }
+}
+
+/// Cadran du score : arc de 270° en dégradé bleu, le nombre et son appréciation au centre.
+struct ScoreGauge: View {
+    let score: Int?
 
     var body: some View {
-        HStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(Self.panes) { p in
-                        if p.id == "compte" || p.id == "apropos" { Divider().padding(.vertical, 6) }
-                        Button { tab = p.id } label: {
-                            HStack(spacing: 8) {
-                                SettingsTile(symbol: p.symbol, color: p.color)
-                                Text(p.title).lineLimit(1)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 5)
-                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tab == p.id ? Color.accentColor : Color.clear))
-                            .foregroundStyle(tab == p.id ? Color.white : Color.primary)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(8)
+        let value = CGFloat(score ?? 0) / 100
+        ZStack {
+            Circle().trim(from: 0, to: 0.75)
+                .stroke(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 13, lineCap: .round))
+                .rotationEffect(.degrees(135))
+            if score != nil {
+                Circle().trim(from: 0, to: max(0.01, 0.75 * value))
+                    .stroke(AngularGradient(colors: [Theme.hex("#7CC4F7"), Theme.asukeyBlue, Theme.hex("#5B3BEF")], center: .center, startAngle: .degrees(0), endAngle: .degrees(270)),
+                            style: StrokeStyle(lineWidth: 13, lineCap: .round))
+                    .rotationEffect(.degrees(135))
             }
-            .frame(width: 248)
-            .frame(maxHeight: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
-
-            Divider()
-
-            Group {
-                switch tab {
-                case "general", "outils": GeneralMacTab()
-                case "apparence": AppearanceTab()
-                case "securite": SecuritySettingsTab()
-                case "confidentialite": PrivacyTab()
-                case "navigateur", "remplissage": BrowserTab()
-                case "raccourcis": ShortcutsTab()
-                case "developpeur", "ssh": DeveloperTab()
-                case "coffres", "partage", "sync": VaultsTab()
-                case "sauvegardes", "import", "voyage", "journal": ToolsTab()
-                case "urgence": EmergencyTab()
-                case "generateur": GeneratorTab()
-                case "apropos": AboutSettingsTab()
-                default: AccountTab()
-                }
+            VStack(spacing: 0) {
+                Text(score.map(String.init) ?? "–").font(.system(size: 42, weight: .semibold, design: .rounded)).monospacedDigit()
+                Text(verdict).font(.callout.weight(.medium)).foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minWidth: 800, idealWidth: 880, minHeight: 620, idealHeight: 680)
-        .navigationTitle("Réglages")
-        .onAppear { CapturePrivacy.apply() }
+        .frame(width: 148, height: 148)
+        .padding(7)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(score.map { "Score de sécurité : \($0) sur 100, \(verdict)" } ?? "Pas encore de score")
+    }
+
+    /// Mêmes seuils que Windows (WatchtowerReport.Verdict).
+    private var verdict: String {
+        guard let s = score else { return "Pas de score" }
+        return s >= 90 ? "Fantastique" : s >= 75 ? "Très bon" : s >= 55 ? "Bon" : s >= 35 ? "Moyen" : "Faible"
     }
 }
 
-/// Tuile colorée d'une rubrique des Réglages : carré arrondi en dégradé, symbole blanc.
-struct SettingsTile: View {
+/// Robustesse globale : une barre en segments proportionnels et sa légende (mêmes seuils que Windows).
+struct StrengthBar: View {
+    let items: [Item]
+    private static let labels = ["Fantastique", "Très bon", "Bon", "Faible", "Très faible"]
+    private static let colors = ["#1F9D3A", "#4DBB4A", "#A3CF3B", "#F2C230", "#EF8A17"].map { Theme.hex($0) }
+
+    var body: some View {
+        let b = buckets
+        let shown = b.indices.filter { b[$0] > 0 }
+        let total = CGFloat(max(1, b.reduce(0, +)))
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Robustesse globale des mots de passe").font(.headline)
+                GeometryReader { g in
+                    let free = g.size.width - CGFloat(max(0, shown.count - 1)) * 3
+                    HStack(spacing: 3) {
+                        ForEach(shown, id: \.self) { i in
+                            Capsule().fill(Self.colors[i]).frame(width: max(8, free * CGFloat(b[i]) / total)).help("\(Self.labels[i]) : \(b[i])")
+                        }
+                    }
+                }
+                .frame(height: 12)
+                HStack(spacing: 18) {
+                    ForEach(shown, id: \.self) { i in
+                        HStack(spacing: 6) {
+                            Circle().fill(Self.colors[i]).frame(width: 8, height: 8)
+                            Text("\(Self.labels[i]) (\(b[i]))").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Robustesse globale : " + shown.map { "\(Self.labels[$0]) \(b[$0])" }.joined(separator: ", "))
+    }
+
+    private var buckets: [Int] {
+        var out = [0, 0, 0, 0, 0]
+        for it in items where !it.field("password").isEmpty {
+            let bits = Strength.evaluate(it.field("password")).bits
+            out[bits >= 100 ? 0 : bits >= 80 ? 1 : bits >= 60 ? 2 : bits >= 40 ? 3 : 4] += 1
+        }
+        return out
+    }
+}
+
+/// Tuile d'un problème : le nombre, sa gravité, l'explication ; toute la tuile se clique.
+struct SentinelTile: View {
+    let count: Int
+    let title: String
+    let line: String
     let symbol: String
-    let color: Color
+    let severity: (label: String, tint: Color)
+    let link: String
+    let action: () -> Void
+    @State private var hover = false
 
     var body: some View {
-        RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(color.gradient)
-            .frame(width: 24, height: 24)
-            .overlay(Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white))
-            .accessibilityHidden(true)
-    }
-}
-
-/// Réglages › Sécurité : verrouillage, presse-papiers, Sentinelle, kit d'urgence.
-struct SecuritySettingsTab: View {
-    @EnvironmentObject var model: AppModel
-    @AppStorage("autoLockMinutes") private var autoLockMinutes = 10
-    @AppStorage("clipboardSeconds") private var clipboardSeconds = 30
-    @AppStorage("lockOnSleep") private var lockOnSleep = true
-    @AppStorage("touchID") private var touchID = false
-    @AppStorage("breachCheck") private var breachCheck = false
-
-    var body: some View {
-        Form {
-            Section("Verrouillage") {
-                Picker("Verrouiller après", selection: $autoLockMinutes) {
-                    Text("1 minute").tag(1); Text("5 minutes").tag(5); Text("10 minutes").tag(10)
-                    Text("30 minutes").tag(30); Text("1 heure").tag(60); Text("Jamais").tag(0)
-                }
-                Toggle("Verrouiller quand le Mac se met en veille", isOn: $lockOnSleep)
-                Toggle("Déverrouiller avec Touch ID", isOn: $touchID)
-                    .disabled(!Keychain.biometryAvailable && !touchID)
-                    .onChange(of: touchID) { on in
-                        guard let url = model.vaultURL else { return }
-                        if on, let v = model.vault { Keychain.storeDataKey(v.dataKeyForKeychain, for: url) }
-                        if !on { Keychain.removeDataKey(for: url) }
+        Button(action: action) {
+            Card {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center, spacing: 10) {
+                        Text("\(count)").font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
+                        Chip(text: severity.label, tint: severity.tint)
+                        Spacer(minLength: 0)
+                        Image(systemName: symbol).font(.system(size: 24, weight: .light)).foregroundStyle(severity.tint)
                     }
-                if !Keychain.biometryAvailable {
-                    Text("Touch ID n'est pas disponible sur ce Mac.").font(.caption).foregroundStyle(.secondary)
-                } else if touchID && model.vault == nil {
-                    Text("Touch ID sera actif après le prochain déverrouillage avec le mot de passe.").font(.caption).foregroundStyle(.secondary)
+                    Text(title).font(.headline).padding(.top, 8)
+                    Text(line).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                        .lineLimit(3, reservesSpace: true).padding(.top, 3)
                 }
-            }
-            Section("Presse-papiers") {
-                Picker("Effacer les secrets copiés après", selection: $clipboardSeconds) {
-                    Text("15 secondes").tag(15); Text("30 secondes").tag(30); Text("1 minute").tag(60)
-                    Text("2 minutes").tag(120); Text("Jamais").tag(0)
+                .padding(16)
+                .background(LinearGradient(colors: [severity.tint.opacity(0.08), .clear], startPoint: .topLeading, endPoint: .center))
+                CardDivider(inset: 0)
+                HStack {
+                    Text(link).fontWeight(.medium)
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).offset(x: hover ? 2 : 0)
                 }
-                Text("Les secrets copiés sont marqués comme confidentiels : ils ne sont ni gardés par l'historique du presse-papiers ni envoyés à tes autres appareils.")
-                    .font(.caption).foregroundStyle(.secondary)
+                .foregroundStyle(Theme.accent)
+                .padding(.horizontal, 16).padding(.vertical, 10)
+                .background(Color.primary.opacity(hover ? 0.035 : 0))
             }
-            Section("Sentinelle") {
-                Toggle("Vérifier les fuites de mots de passe", isOn: $breachCheck)
-                Text("Have I Been Pwned, par k-anonymat : seuls les 5 premiers caractères d'une empreinte SHA-1 sont envoyés.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Mot de passe maître") {
-                MasterPasswordRow()
-            }
-            Section("Kit d'urgence") {
-                Text("Une page à imprimer avec une clé de récupération : elle permet de rouvrir ton coffre si tu oublies ton mot de passe maître. Créer un nouveau kit rend l'ancien inutilisable.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button(model.vault?.hasRecovery == true ? "Créer un nouveau kit d'urgence…" : "Créer un kit d'urgence…") { model.makeEmergencyKit() }
-                    .disabled(model.vault == nil)
-            }
+            .contentShape(Rectangle())
         }
-        .formStyle(.grouped)
+        .buttonStyle(.plain)
+        .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hover = inside } }
+        .accessibilityLabel("\(title), \(count), \(severity.label)")
+        .accessibilityHint(link)
     }
 }
 
-/// Réglages › Général : mises à jour.
-struct GeneralSettingsTab: View {
+/// Éléments d'une alerte : ouvrir la fiche, changer le mot de passe sur le site, ignorer.
+struct SentinelList: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("updatesCheck") private var updatesCheck = true
+    let kind: SentinelKind
+
+    private struct Row: Identifiable { let item: Item; let kind: String; var id: String { item.id + kind } }
 
     var body: some View {
-        Form {
-            Section("Mises à jour") {
-                Toggle("Rechercher les mises à jour automatiquement", isOn: $updatesCheck)
-                LabeledContent("Version", value: UpdateInfo.current)
-                Button("Rechercher maintenant") { Task { await model.checkForUpdates(manual: true) } }
+        let rows = kind == .ignored
+            ? model.report.ignored.map { Row(item: $0.item, kind: $0.kind) }
+            : kind.items(model.report).map { Row(item: $0, kind: kind.rawValue) }
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("\(kind.title) (\(rows.count))").font(.system(size: 26, weight: .bold))
+                Text(kind.line).font(.system(size: 14)).foregroundStyle(.secondary)
+            }
+            Card {
+                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                    if i > 0 { CardDivider(inset: 62) }
+                    SentinelRow(item: row.item, kind: row.kind, ignored: kind == .ignored)
+                }
             }
         }
-        .formStyle(.grouped)
+        .frame(maxWidth: 720)
     }
 }
 
-/// Réglages › À propos : logo, version, licence.
-struct AboutSettingsTab: View {
+private struct SentinelRow: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    let kind: String
+    let ignored: Bool
+    @State private var hover = false
+
     var body: some View {
-        VStack(spacing: 12) {
-            LogoTile(size: 88)
-            Text("asukey").font(.title.weight(.bold))
-            Text("Version \(UpdateInfo.current)").foregroundStyle(.secondary)
-            Text("asukey chiffre tes mots de passe sur ton Mac. Aucun compte en ligne.")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary)
-                .frame(maxWidth: 360)
-            HStack(spacing: 16) {
-                Link("Code source (GPLv3)", destination: URL(string: "https://github.com/sierrda-dev/asukey-app")!)
-                Link("Notes de version", destination: UpdateInfo.releasesURL)
+        let editable = model.vault?.canEdit(item.vaultId) ?? false
+        HStack(spacing: 12) {
+            ItemIcon(item: item, size: 34)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).fontWeight(.semibold).lineLimit(1)
+                Text(ignored ? (SentinelKind(rawValue: kind)?.title ?? kind) : item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
-            .padding(.top, 6)
+            Spacer(minLength: 8)
+            if ignored {
+                Button("Ne plus ignorer") { _ = model.run(nil) { try $0.setAlertIgnored(item.id, kind, false) } }.disabled(!editable)
+            } else {
+                if editable { Button("Ignorer") { model.ignoreSuggestion(item, kind) }.buttonStyle(.borderless).help("Ne plus signaler ce problème pour cet élément") }
+                // De l'alerte à l'action en un clic (0.4.1) : la page du site pour changer le mot de passe.
+                if editable && ["breached", "reused", "weak", "old"].contains(kind) && ChangePasswordPage.canOpen(item.field("url")) {
+                    Button("Changer sur le site") { model.openChangePassword(item) }
+                        .help("Ouvre la page du site où l'on change son mot de passe")
+                }
+            }
+            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 16).padding(.vertical, 11)
+        .background(Color.primary.opacity(hover ? 0.035 : 0))
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .onTapGesture { model.filter = .all; model.listCategory = nil; model.search = ""; model.selection = item.id }
+        .contextMenu { ItemMenu(item: item) }
+        .accessibilityElement(children: .contain)
     }
 }

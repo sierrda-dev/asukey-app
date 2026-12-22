@@ -18,7 +18,7 @@ struct CoffreMacApp: App {
                 .environmentObject(model)
                 .frame(minWidth: 640, minHeight: 520)
         }
-        .defaultSize(width: 1120, height: 720)
+        .defaultSize(width: 1200, height: 760)
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(after: .appInfo) {
@@ -26,19 +26,21 @@ struct CoffreMacApp: App {
             }
             CommandGroup(replacing: .newItem) {
                 Menu("Nouvel élément") {
-                    ForEach(Category.allCases) { c in Button(c.label) { model.newItem(c) } }
+                    ForEach(Category.allCases) { c in Button(c.label, systemImage: Theme.symbol(c)) { model.newItem(c) } }
                 }
                 .disabled(model.phase != .unlocked)
                 Button("Nouvel identifiant") { model.newItem(.login) }
                     .keyboardShortcut("n")
                     .disabled(model.phase != .unlocked)
+                Button("Nouveau coffre…") { ProfileFooter.openSettings(tab: "coffres") }
+                    .disabled(model.phase != .unlocked)
             }
             CommandMenu("asukey") {
                 // ⇧⌘, : Réglages › Compte (dédié ; ⌘, reste le raccourci système des Réglages).
-                Button("Compte…") { ProfileFooter.openSettings(tab: "compte") }
+                Button("Compte…", systemImage: "person.crop.circle") { ProfileFooter.openSettings(tab: "compte") }
                     .keyboardShortcut(",", modifiers: [.command, .shift])
                     .disabled(model.phase != .unlocked)
-                Button("Verrouiller") { model.lock() }
+                Button("Verrouiller", systemImage: "lock") { model.lock() }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .disabled(model.phase != .unlocked)
                 Divider()
@@ -46,7 +48,7 @@ struct CoffreMacApp: App {
             }
             // Après Couper/Copier/Coller/Tout sélectionner (pas de placement `.selectAll` : invalide → échec swift test).
             CommandGroup(after: .pasteboard) {
-                Button("Rechercher") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
+                Button("Rechercher", systemImage: "magnifyingglass") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
                     .keyboardShortcut("f")
                     .disabled(model.phase != .unlocked)
                 Button("Tout sélectionner") { model.selectAllVisible() }
@@ -61,30 +63,32 @@ struct CoffreMacApp: App {
                 let it = model.phase == .unlocked ? model.selectedItem : nil
                 let live = it.map { $0.deletedAt == nil } ?? false
                 let editable = live && (it.map { model.vault?.canEdit($0.vaultId) ?? false } ?? false)
-                Button("Copier le nom d'utilisateur") { model.copySelected("username") }
+                Button("Copier le nom d'utilisateur", systemImage: "person") { model.copySelected("username") }
                     .keyboardShortcut("c", modifiers: [.command, .option])
                     .disabled(!live || (it?.field("username").isEmpty ?? true) && (it?.field("email").isEmpty ?? true))
-                Button("Copier le mot de passe") { model.copySelected("password") }
+                Button("Copier le mot de passe", systemImage: "key") { model.copySelected("password") }
                     .keyboardShortcut("c", modifiers: [.command, .shift])
                     .disabled(!live || (it?.field("password").isEmpty ?? true))
-                Button("Copier le code 2FA") { model.copySelected("totp") }
+                Button("Copier le code 2FA", systemImage: "clock") { model.copySelected("totp") }
                     .keyboardShortcut("c", modifiers: [.command, .control])
                     .disabled(!live || !(it.map { !$0.field("totp").isEmpty || $0.custom.contains { c in c.type == "totp" } } ?? false))
                 Divider()
-                Button("Ouvrir le site") { if let u = it.flatMap({ Self.siteURL($0) }) { NSWorkspace.shared.open(u) } }
+                Button("Ouvrir le site", systemImage: "safari") { if let u = it.flatMap({ Self.siteURL($0) }) { NSWorkspace.shared.open(u) } }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
                     .disabled(!live || it.flatMap { Self.siteURL($0) } == nil)
-                Button("Changer le mot de passe sur le site") { if let it { model.openChangePassword(it) } }
+                Button("Changer le mot de passe sur le site", systemImage: "arrow.triangle.2.circlepath") { if let it { model.openChangePassword(it) } }
                     .disabled(!live || !(it.map { !$0.field("password").isEmpty && ChangePasswordPage.canOpen($0.field("url")) } ?? false))
                 Divider()
-                Button("Modifier") { if let it { model.edit(it) } }
+                Button("Modifier", systemImage: "pencil") { if let it { model.edit(it) } }
                     .keyboardShortcut("e")
                     .disabled(!editable)
-                Button(it?.fav == true ? "Retirer des favoris" : "Ajouter aux favoris") { if let it { model.toggleFavorite(it) } }
+                Button(it?.fav == true ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: "star") { if let it { model.toggleFavorite(it) } }
                     .keyboardShortcut("d")
                     .disabled(!live)
+                Button("Envoi sécurisé…", systemImage: "square.and.arrow.up") { model.secureSendItem = it }
+                    .disabled(!live)
                 // Sans raccourci : ⌘⌫ efface aussi le texte d'un champ (recherche), il ne doit jamais supprimer un élément.
-                Button("Mettre à la corbeille") { if let it { model.trash(it) } }
+                Button("Mettre à la corbeille", systemImage: "trash") { if let it { model.trash(it) } }
                     .disabled(!editable)
             }
         }
@@ -97,6 +101,7 @@ struct CoffreMacApp: App {
         MenuBarExtra(isInserted: menuBarInserted) {
             QuickAccessView()
                 .environmentObject(model)
+                .modifier(AccentTint())
         } label: {
             Image(systemName: model.phase == .unlocked ? "lock.open.fill" : "lock.fill")
                 .accessibilityLabel("asukey — accès rapide")
@@ -131,7 +136,6 @@ extension CoffreMacApp {
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("accentColor") private var accent = ""
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -155,8 +159,9 @@ struct RootView: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Theme.hairline))
+                .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
                 .padding(.bottom, 24)
                 .transition(.asymmetric(
                     insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)),
@@ -172,7 +177,7 @@ struct RootView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
         .sheet(item: $model.update) { info in UpdateSheet(info: info) }
-        .tint(accent.isEmpty ? Theme.asukeyBlue : Theme.hex(accent))
+        .modifier(AccentTint())
         .onAppear {
             CapturePrivacy.apply()
             #if CAPTURES

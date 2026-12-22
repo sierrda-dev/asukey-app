@@ -55,14 +55,9 @@ struct ItemEditorView: View {
             Form {
                 if item.category == .login, let sec = SignInSecurity(draftItem) {
                     Section {
-                        SignInPath(item: draftItem, security: sec, canEdit: false)
-                            .listRowInsets(EdgeInsets(top: compact ? 6 : 10, leading: 0, bottom: compact ? 6 : 10, trailing: 0))
+                        SignInPath(item: draftItem, security: sec, canEdit: false, carded: false)
+                            .listRowInsets(EdgeInsets())
                             .accessibilityLabel("Aperçu Parcours : \(sec.title)")
-                    } header: {
-                        Text("Parcours")
-                    } footer: {
-                        Text("Aperçu pendant la saisie : le niveau monte dès qu'un mot de passe ou un code 2FA est renseigné.")
-                            .font(.caption)
                     }
                 }
                 Section {

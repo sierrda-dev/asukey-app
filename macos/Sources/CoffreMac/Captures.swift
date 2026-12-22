@@ -42,7 +42,7 @@ enum Captures {
             model.filter = .sentinel
             await shot(main, out, "\(theme)-5-sentinelle")
             model.filter = .all
-            for tab in ["general", "securite", "apparence"] {
+            for tab in ["general", "securite", "apparence", "coffres"] {
                 ProfileFooter.openSettings(tab: tab)
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 let settings = NSApp.windows.first { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }

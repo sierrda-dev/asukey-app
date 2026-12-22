@@ -57,7 +57,7 @@ struct QuickAccessView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .tag(item.id)
-                                .listRowBackground(i == highlight ? Theme.asukeyBlue.opacity(0.12) : Color.clear)
+                                .listRowBackground(i == highlight ? Theme.accent.opacity(0.12) : Color.clear)
                                 .accessibilityLabel("\(item.title), \(subtitle(item))")
                             }
                         }

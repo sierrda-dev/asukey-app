@@ -270,7 +270,7 @@ struct AccountTab: View {
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Section("Remplissage par défaut") {
-                    Text("Choisis l'identité et la carte proposées en premier pour les formulaires (comme sous Windows). Sur Mac, elles s'utilisent aussi pour copier rapidement les champs ; le remplissage navigateur système des cartes et adresses arrivera avec l'extension Credential Provider signée.")
+                    Text("L'identité et la carte proposées en premier dans les formulaires.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Picker("Identité", selection: defaultIdentityBinding) {
                         Text("Aucune").tag("")
@@ -290,14 +290,6 @@ struct AccountTab: View {
                     if let card = model.vault?.defaultFill(category: .card) {
                         Button("Copier la carte par défaut") { copyCard(card) }
                     }
-                }
-                Section("Écran de verrouillage") {
-                    Toggle("Afficher ma photo de profil", isOn: $lockShowPhoto)
-                        .onChange(of: lockShowPhoto) { on in model.lockPhoto = on ? (photo ?? model.vault?.profilePhoto ?? "") : "" }
-                }
-                Section("Remplissage système (Safari / apps)") {
-                    Text("Le code du Credential Provider est prêt dans ce dépôt. Pour l'activer sur ton Mac, il faut un compte Apple Developer payant, un App Group et un projet Xcode qui emballe l'appex — détails dans docs/MAC-AUTOFILL.md.")
-                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .formStyle(.grouped)
@@ -430,7 +422,7 @@ struct AppearanceTab: View {
                 LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor)) }
             }
             Section("Couleur d'accent") {
-                Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Color(red: 0.04, green: 0.42, blue: 0.95))
+                Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Theme.asukeyBlue)
                 Text("Boutons, sélection et liens.").font(.caption).foregroundStyle(.secondary)
             }
             // Aperçu live des pastilles (wave 3) : mini-liste qui suit accent / barre latérale / densité.
@@ -540,7 +532,7 @@ struct VaultsTab: View {
                 Section("Coffres") {
                     ForEach(v.vaults) { ref in
                         HStack {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Theme.hex(ref.color)).frame(width: 14, height: 14)
+                            VaultTile(ref: ref, size: 20)
                             Text(ref.name)
                             if ref.shared {
                                 Image(systemName: "person.2").foregroundStyle(.secondary)
@@ -584,17 +576,15 @@ struct VaultsTab: View {
     }
 }
 
-// MARK: - Réglages › Outils (import, export, sauvegardes, Mode voyage, journal)
+// MARK: - Réglages › Importer et exporter, Sauvegardes, Mode voyage, Journal
 
-struct ToolsTab: View {
+struct ImportTab: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("autoBackup") private var autoBackup = true
     @State private var format: Importers.Format = .csv
     @State private var target = ""
 
     var body: some View {
         if let v = model.vault {
-            let _ = model.revision
             Form {
                 Section("Importer") {
                     Picker("Depuis", selection: $format) { ForEach(Importers.Format.allCases) { f in Text(f.label).tag(f) } }
@@ -614,78 +604,114 @@ struct ToolsTab: View {
                         Button("Exporter en CSV…") { model.exportCSV() }
                     }
                 }
-                backups
-                travel(v)
-                journal(v)
             }
-            .formStyle(.grouped)
             .onAppear { if target.isEmpty { target = v.defaultVaultId } }
         } else {
             LockedPlaceholder()
         }
     }
+}
 
-    @ViewBuilder
-    private var backups: some View {
-        Section("Sauvegardes") {
-            Toggle("Sauvegarder automatiquement chaque jour (au déverrouillage)", isOn: $autoBackup)
-            LabeledContent("Dossier") {
-                Text(model.backupURL?.path ?? "—").font(.caption).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-            }
-            HStack {
-                Button("Changer de dossier…") { model.chooseBackupFolder() }
-                Spacer()
-                Button("Sauvegarder maintenant") { model.backupNow() }
-            }
-            if let folder = model.backupURL {
-                ForEach(Backups.list(folder).prefix(8)) { b in
+struct BackupsTab: View {
+    @EnvironmentObject var model: AppModel
+    @AppStorage("autoBackup") private var autoBackup = true
+
+    var body: some View {
+        if model.vault != nil {
+            let _ = model.revision
+            Form {
+                Section {
+                    Toggle("Sauvegarder automatiquement chaque jour (au déverrouillage)", isOn: $autoBackup)
+                    LabeledContent("Dossier") {
+                        Text(model.backupURL?.path ?? "—").font(.caption).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+                    }
                     HStack {
-                        Text(b.date.formatted(date: .abbreviated, time: .shortened))
-                        Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).foregroundStyle(.secondary)
+                        Button("Changer de dossier…") { model.chooseBackupFolder() }
                         Spacer()
-                        Button("Restaurer…") {
-                            if Panels.confirm("Restaurer cette sauvegarde ?", "Le coffre est verrouillé puis remplacé par la sauvegarde du \(b.date.formatted(date: .long, time: .shortened)). Le coffre actuel est gardé à côté (.avant-restauration).", "Restaurer", destructive: true) {
-                                model.restoreBackup(b.url)
+                        Button("Sauvegarder maintenant") { model.backupNow() }
+                    }
+                    if let folder = model.backupURL {
+                        ForEach(Backups.list(folder).prefix(8)) { b in
+                            HStack {
+                                Text(b.date.formatted(date: .abbreviated, time: .shortened))
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Restaurer…") {
+                                    if Panels.confirm("Restaurer cette sauvegarde ?", "Le coffre est verrouillé puis remplacé par la sauvegarde du \(b.date.formatted(date: .long, time: .shortened)). Le coffre actuel est gardé à côté (.avant-restauration).", "Restaurer", destructive: true) {
+                                        model.restoreBackup(b.url)
+                                    }
+                                }
                             }
+                        }
+                    }
+                    Text("Les sauvegardes sont chiffrées comme le coffre. Choisis de préférence un dossier sur un autre disque ou dans le cloud ; les 30 plus récentes sont gardées.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            LockedPlaceholder()
+        }
+    }
+}
+
+struct TravelTab: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if let v = model.vault {
+            let _ = model.revision
+            Form {
+                Section {
+                    if v.isTravelMode {
+                        Text("Activé : \(v.travelVaults.joined(separator: ", ")) retiré(s) de ce Mac.").fixedSize(horizontal: false, vertical: true)
+                        Button("Réintégrer l'archive de voyage…") { model.endTravel() }
+                    } else {
+                        Text("Avant de passer une frontière, retire de ce Mac les coffres non marqués « sûrs pour le voyage » : ils partent dans une archive chiffrée que tu ranges ailleurs, puis tu la réintègres au retour.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        ForEach(v.vaults) { ref in
+                            Toggle("\(ref.name) : sûr pour le voyage", isOn: Binding(get: { v.isSafeForTravel(ref.id) }, set: { on in _ = model.run { try $0.setSafeForTravel(ref.id, on) } }))
+                        }
+                        Button("Activer le Mode voyage…") { model.startTravel() }
+                    }
+                }
+            }
+        } else {
+            LockedPlaceholder()
+        }
+    }
+}
+
+struct JournalTab: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        if let v = model.vault {
+            let _ = model.revision
+            let log = v.auditLog
+            Form {
+                Section {
+                    LabeledContent {
+                        Button("Exporter en CSV…") { model.exportAudit() }
+                    } label: {
+                        Text("\(log.count) événements")
+                        Text("Les 40 derniers sont affichés ici.")
+                    }
+                }
+                Section {
+                    ForEach(Array(log.suffix(40).reversed())) { a in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(a.label + (a.title.isEmpty ? "" : " · " + a.title)).lineLimit(2)
+                                Text([Theme.date(a.time), a.device, a.detail].filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
                         }
                     }
                 }
             }
-            Text("Les sauvegardes sont chiffrées comme le coffre. Choisis de préférence un dossier sur un autre disque ou dans le cloud ; les 30 plus récentes sont gardées.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    @ViewBuilder
-    private func travel(_ v: Vault) -> some View {
-        Section("Mode voyage") {
-            if v.isTravelMode {
-                Text("Activé : \(v.travelVaults.joined(separator: ", ")) retiré(s) de ce Mac.").fixedSize(horizontal: false, vertical: true)
-                Button("Réintégrer l'archive de voyage…") { model.endTravel() }
-            } else {
-                Text("Avant de passer une frontière, retire de ce Mac les coffres non marqués « sûrs pour le voyage » : ils partent dans une archive chiffrée que tu ranges ailleurs, puis tu la réintègres au retour.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                ForEach(v.vaults) { ref in
-                    Toggle("\(ref.name) : sûr pour le voyage", isOn: Binding(get: { v.isSafeForTravel(ref.id) }, set: { on in _ = model.run { try $0.setSafeForTravel(ref.id, on) } }))
-                }
-                Button("Activer le Mode voyage…") { model.startTravel() }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func journal(_ v: Vault) -> some View {
-        let log = v.auditLog
-        Section("Journal d'activité (\(log.count) événements)") {
-            ForEach(Array(log.suffix(40).reversed())) { a in
-                HStack(alignment: .firstTextBaseline) {
-                    Text(Theme.date(a.time)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 130, alignment: .leading)
-                    Text(a.label + (a.title.isEmpty ? "" : " · " + a.title) + (a.detail.isEmpty ? "" : " · " + a.detail)).lineLimit(2)
-                    Spacer()
-                    Text(a.device).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
-            Button("Exporter le journal complet (CSV)…") { model.exportAudit() }
+        } else {
+            LockedPlaceholder()
         }
     }
 }

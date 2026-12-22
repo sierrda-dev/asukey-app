@@ -138,7 +138,7 @@ struct RepairSheet: View {
                 Spacer()
                 Text(queue.isEmpty ? "" : "\(min(index + 1, queue.count)) sur \(queue.count)").foregroundStyle(.secondary)
             }
-            Text("Compromis, puis réutilisés, puis faibles — un par un.").font(.callout).foregroundStyle(.secondary)
+            Text("Les mots de passe compromis d'abord, puis les réutilisés, puis les faibles.").font(.callout).foregroundStyle(.secondary)
             if index >= queue.count {
                 Text(fixed == 0 ? "Réparation terminée." : "\(fixed) mot\(fixed > 1 ? "s" : "") de passe réparé\(fixed > 1 ? "s" : "").")
                 HStack { Spacer(); Button("Fermer") { dismiss() }.keyboardShortcut(.defaultAction) }
@@ -184,7 +184,7 @@ struct RepairSheet: View {
     }
 
     private func start() {
-        let report = model.sentinelReport()
+        let report = model.report
         var seen = Set<String>()
         var built: [(String, String)] = []
         func add(_ items: [Item], _ kind: String) {
@@ -201,7 +201,7 @@ struct RepairSheet: View {
     }
 
     private func skipResolved() {
-        let live = model.sentinelReport()
+        let live = model.report
         while index < queue.count {
             let id = queue[index].id
             let still = live.breached.contains { $0.id == id } || live.reused.contains { $0.id == id } || live.weak.contains { $0.id == id }
@@ -242,15 +242,22 @@ struct GeneralMacTab: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Conserver asukey dans la barre de menus", isOn: $menuBar)
-                Text("L'icône de la barre de menus ouvre l'accès rapide : chercher un élément et copier son mot de passe.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Démarrer à la connexion", isOn: $launchAtLogin)
+                Toggle(isOn: $launchAtLogin) { Text("Ouvrir asukey à la connexion") }
                     .onChange(of: launchAtLogin) { on in setLaunch(on) }
-                Toggle("Mettre en forme les notes avec Markdown", isOn: $markdownNotes)
-                Toggle("Préremplir le nom d'utilisateur lors de la création d'un nouveau compte", isOn: $prefillUsername)
-                Text("Le champ reprend le nom d'utilisateur le plus souvent utilisé, sinon l'e-mail du profil.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Toggle(isOn: $menuBar) {
+                    Text("Garder asukey dans la barre des menus")
+                    Text("L'icône ouvre l'accès rapide : chercher un élément et copier son mot de passe.")
+                }
+            }
+            Section("Éléments") {
+                Toggle(isOn: $prefillUsername) {
+                    Text("Préremplir le nom d'utilisateur")
+                    Text("Avec le plus souvent utilisé, sinon l'e-mail du profil.")
+                }
+                Toggle(isOn: $markdownNotes) {
+                    Text("Mettre en forme les notes")
+                    Text("Gras, italique et liens écrits en Markdown.")
+                }
             }
             Section("Par défaut") {
                 if let v = model.vault {
@@ -270,7 +277,6 @@ struct GeneralMacTab: View {
                 Button("Rechercher maintenant") { Task { await model.checkForUpdates(manual: true) } }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func setLaunch(_ on: Bool) {
@@ -286,31 +292,31 @@ struct GeneralMacTab: View {
 struct PrivacyTab: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("breachCheck") private var breachCheck = false
-    @AppStorage("hideFromCapture") private var hideFromCapture = false
-    @AppStorage("clipboardSeconds") private var clipboardSeconds = 30
+    @AppStorage("updatesCheck") private var updatesCheck = true
 
     var body: some View {
         Form {
-            Section("Ce qui peut sortir de ce Mac") {
-                Toggle("Vérifier les fuites de mots de passe", isOn: $breachCheck)
-                Text("Have I Been Pwned, par k-anonymat : seuls les 5 premiers caractères d'une empreinte SHA-1 sont envoyés, jamais le mot de passe.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Masquer asukey des captures d'écran", isOn: $hideFromCapture)
-                    .onChange(of: hideFromCapture) { _ in CapturePrivacy.apply() }
-                Text("La fenêtre n'apparaît pas dans les captures, les partages d'écran et les enregistrements.")
-                    .font(.caption).foregroundStyle(.secondary)
+            Section {
+                Toggle(isOn: $breachCheck) {
+                    Text("Vérifier les fuites de mots de passe")
+                    Text("Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe.")
+                }
+                Toggle(isOn: $updatesCheck) {
+                    Text("Rechercher les mises à jour")
+                    Text("Une fois par jour, sur le site d'asukey.")
+                }
+            } header: { Text("Ce qui peut sortir de ce Mac") } footer: {
+                Text("Rien d'autre n'est envoyé : asukey n'a ni compte en ligne ni statistiques.")
             }
-            Section("Presse-papiers") {
-                Picker("Effacer les secrets copiés après", selection: $clipboardSeconds) {
-                    Text("15 secondes").tag(15); Text("30 secondes").tag(30); Text("1 minute").tag(60)
-                    Text("2 minutes").tag(120); Text("Jamais").tag(0)
+            Section("Envoi sécurisé") {
+                LabeledContent {
+                    Button("Ouvrir…") { model.openingSend = true }.disabled(model.vault == nil)
+                } label: {
+                    Text("Ouvrir un envoi reçu")
+                    Text("La page HTML et le code reçus d'un autre utilisateur d'asukey.")
                 }
             }
-            Section("Envoi reçu") {
-                Button("Ouvrir un envoi sécurisé reçu…") { model.openingSend = true }
-            }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -326,14 +332,25 @@ enum CapturePrivacy {
 struct BrowserTab: View {
     var body: some View {
         Form {
-            Section("Navigateur") {
-                Text("Sur Mac, le remplissage dans Safari et les applications passe par l'extension système Credential Provider. Elle se compile avec asukey, mais son installation demande une signature Apple Developer. En attendant, l'accès rapide de la barre de menus copie l'identifiant et le mot de passe.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text("L'extension de navigateur de la version Windows (Chrome, Edge, Firefox) n'a pas encore d'équivalent Mac. Le coffre, lui, est le même fichier.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Section {
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Remplissage dans Safari et les apps")
+                        Text("Pas encore disponible : l'extension est prête, mais son installation demande une signature d'Apple.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                } icon: { Image(systemName: "safari").foregroundStyle(.secondary) }
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("En attendant, l'accès rapide")
+                        Text("L'icône d'asukey dans la barre des menus retrouve un élément et copie son mot de passe.")
+                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                } icon: { Image(systemName: "menubar.rectangle").foregroundStyle(.secondary) }
+            } footer: {
+                Text("L'extension Chrome, Edge et Firefox fonctionne pour l'instant avec la version Windows.")
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -346,13 +363,12 @@ struct ShortcutsTab: View {
 
     var body: some View {
         Form {
-            Section("Raccourcis") {
+            Section {
                 ForEach(rows, id: \.0) { row in
-                    LabeledContent(row.1, value: row.0)
+                    LabeledContent(row.1) { Text(row.0).font(.system(.body, design: .rounded).weight(.medium)).tracking(1.5) }
                 }
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -384,7 +400,6 @@ struct DeveloperTab: View {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .formStyle(.grouped)
     }
 }
 
@@ -420,7 +435,6 @@ struct EmergencyTab: View {
                 Button("Ouvrir…") { openReceived() }.disabled(model.vault == nil)
             }
         }
-        .formStyle(.grouped)
     }
 
     private func grant() {
@@ -466,7 +480,7 @@ struct GeneratorTab: View {
 
     var body: some View {
         Form {
-            Section("Mots de passe") {
+            Section("Générateur") {
                 Text("Le générateur s'ouvre depuis l'éditeur d'un élément, bouton à côté du mot de passe.")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -489,7 +503,6 @@ struct GeneratorTab: View {
                 }
             }
         }
-        .formStyle(.grouped)
     }
 
     private func make() async {
@@ -506,7 +519,7 @@ struct MasterPasswordRow: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        Button("Changer le mot de passe maître…") { change() }
+        Button("Changer…") { change() }
             .disabled(model.vault == nil)
     }
 

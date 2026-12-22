@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// Rubrique affichée dans la barre latérale.
 enum Filter: Hashable {
-    case all, favorites, trash, sentinel, archive, developer
+    case all, favorites, trash, sentinel, expiring, archive
     case category(Category)
     case vault(String)
     case tag(String)
@@ -42,7 +42,12 @@ final class AppModel: ObservableObject {
     @Published var editing: Item?
     @Published var editingIsNew = false
     /// Éléments dont le mot de passe apparaît dans une fuite connue (nil : pas encore vérifié).
-    @Published var breached: Set<String>?
+    @Published var breached: Set<String>? { didSet { analyse() } }
+    /// Analyse de la Sentinelle, refaite à chaque changement du coffre (pastilles, points de la liste, page Sentinelle).
+    @Published private(set) var report = SentinelReport()
+    /// Éléments à signaler d'un point dans la liste : mot de passe à changer, ou échéance proche.
+    @Published private(set) var alertIds: Set<String> = []
+    @Published private(set) var expiringIds: Set<String> = []
     @Published var breachStatus: String?
     /// Historique des versions affiché (fiche).
     @Published var versionsFor: Item?
@@ -214,7 +219,7 @@ final class AppModel: ObservableObject {
         editing = nil
         Strength.clearCache()
         Pwned.clearCache()
-        breached = nil; breachStatus = nil
+        breached = nil; breachStatus = nil // vide aussi l'analyse
         phase = .locked
     }
 
@@ -304,7 +309,15 @@ final class AppModel: ObservableObject {
         if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
     }
 
-    func refresh() { items = vault?.items ?? []; revision += 1 }
+    func refresh() { items = vault?.items ?? []; revision += 1; analyse() }
+
+    private func analyse() {
+        var r = Sentinel.analyse(items)
+        r.breached = items.filter { $0.isActive && breached?.contains($0.id) == true }
+        report = r
+        alertIds = Set((r.weak + r.reused + r.breached).map(\.id))
+        expiringIds = Set(r.expiring.map(\.id))
+    }
 
     /// Action sur le coffre ouvert, avec message de confirmation ou d'erreur.
     @discardableResult
@@ -333,7 +346,7 @@ final class AppModel: ObservableObject {
         switch filter {
         case .all, .sentinel: list = items.filter { $0.isActive }
         case .archive: list = items.filter { $0.archived && $0.deletedAt == nil }
-        case .developer: list = items.filter { $0.isActive && ($0.category == .sshkey || $0.category == .apikey || $0.category == .environment) }
+        case .expiring: list = report.expiring
         case .favorites: list = items.filter { $0.isActive && $0.fav }
         case .trash: list = items.filter { $0.deletedAt != nil }
         case .category(let c): list = items.filter { $0.isActive && $0.category == c }
@@ -359,15 +372,24 @@ final class AppModel: ObservableObject {
         return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
+    /// Titre de la fenêtre : la rubrique affichée.
+    var filterTitle: String {
+        switch filter {
+        case .all: return "Tous les éléments"
+        case .favorites: return "Favoris"
+        case .trash: return "Corbeille"
+        case .sentinel: return "Sentinelle"
+        case .expiring: return "Expire bientôt"
+        case .archive: return "Archives"
+        case .category(let c): return c.label
+        case .vault(let id): return vault?.vaults.first { $0.id == id }?.name ?? "asukey"
+        case .tag(let t): return t
+        }
+    }
+
     var tags: [String] { Array(Set(items.filter { $0.isActive }.flatMap { $0.tags })).sorted() }
 
     func count(_ f: Filter) -> Int { list(for: f).count }
-
-    func sentinelReport() -> SentinelReport {
-        var r = Sentinel.analyse(items)
-        r.breached = items.filter { $0.isActive && breached?.contains($0.id) == true }
-        return r
-    }
 
     /// Éléments sélectionnés encore visibles (après recherche / filtre).
     var selectedItems: [Item] {
