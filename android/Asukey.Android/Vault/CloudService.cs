@@ -102,6 +102,12 @@ sealed class CloudService
                     result.Add(new(i, folderId, path.Length == 0 ? "/" : path));
             }
         }
+        // Google Drive (drive.file) : un coffre envoyé par asukey dans un dossier créé avec l'app Google Drive n'est pas
+        // atteignable depuis la racine. On demande donc aussi la liste de tous les fichiers visibles par asukey.
+        if (store is GoogleDriveStore g)
+            foreach (var (item, parent) in await g.FilesAsync(".vault", ct))
+                if (!result.Any(c => c.Item.Id == item.Id))
+                    result.Add(new(item, parent, parent != null && await g.FolderNameAsync(parent, ct) is { } name ? name : "Google Drive"));
         return result.OrderByDescending(c => c.Item.Name.Equals("asukey.vault", StringComparison.OrdinalIgnoreCase))
                      .ThenByDescending(c => c.Item.Modified).ToList();
     }

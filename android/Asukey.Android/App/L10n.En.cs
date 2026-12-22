@@ -187,6 +187,7 @@ static partial class L10n
         ["Envoi de ton coffre chiffré…"] = "Uploading your encrypted vault…",
         ["Recherche de ton coffre…"] = "Looking for your vault…",
         ["Aucun coffre trouvé"] = "No vault found",
+        ["Sur Google Drive, asukey ne voit que les fichiers qu'il y a envoyés lui-même, pas ceux copiés par l'app Google Drive de ton ordinateur. Sur ton ordinateur, ouvre asukey › Réglages › Synchronisation et connecte Google Drive : il y enverra ton coffre, et ce téléphone le retrouvera."] = "On Google Drive, asukey only sees the files it uploaded itself, not those copied by the Google Drive app on your computer. On your computer, open asukey › Settings › Sync and connect Google Drive: it will upload your vault there, and this phone will find it.",
         ["Aucun fichier .vault sur ce compte. Active d'abord la synchronisation sur ton ordinateur (Réglages › Synchronisation)."] = "No .vault file on this account. First turn on sync on your computer (Settings › Sync).",
         ["Quel coffre ?"] = "Which vault?",
         ["Téléchargement de ton coffre…"] = "Downloading your vault…",
