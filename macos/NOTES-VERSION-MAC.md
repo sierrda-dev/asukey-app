@@ -12,12 +12,13 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 ## Prévu (travail du 22 décembre 2026) : interface refaite
 
 - Interface refaite d'après la version Windows, avec les barres, menus et réglages habituels de macOS 26 et 27 (macOS 13 reste pris en charge).
-- Barre latérale : tous les éléments, favoris, Sentinelle, « Expire bientôt », coffres, partagés, tags, archives et corbeille ; profil en bas.
+- Style épuré : la couleur est réservée aux coffres, aux logos des sites et aux actions ; tuiles, icônes et fonds sont neutres.
+- Barre latérale : tous les éléments, favoris, Sentinelle, puis les coffres (partagés compris) ; profil en bas, avec les archives et la corbeille dans son menu. Les tags sont dans le filtre de la liste (et dans la barre si on le demande dans Réglages › Apparence).
 - Fenêtre d'un seul tenant : la barre latérale et la barre du haut partagent le même fond, la liste et la fiche sont dans un panneau arrondi.
-- Barre du haut : page précédente et suivante (⌘[ et ⌘]), grande recherche, bouton « Nouvel élément ». Les actions de l'élément sont en haut de sa fiche.
+- Barre du haut : grande recherche et bouton « Nouvel élément » ; page précédente et suivante au clavier (⌘[ et ⌘]) et dans le menu. Les actions de l'élément sont en haut de sa fiche.
 - Logos des sites dans la liste, la fiche, la Sentinelle et l'accès rapide : téléchargés directement depuis chaque site, gardés sur le Mac, désactivables dans Réglages › Confidentialité. Jamais pour les adresses locales.
-- Fiche : tous les champs dans une seule carte, robustesse en pastille, parcours de sécurité de connexion, « Qui a accès ».
-- Sentinelle en pleine largeur : score, robustesse des mots de passe et une tuile par type d'alerte.
+- Fiche sans encadré : un clic sur une ligne la copie, la robustesse ne paraît que si le mot de passe est à changer, parcours de sécurité de connexion, « Qui a accès » pour les coffres partagés. Pièces jointes et envoi sécurisé dans le menu « ⋯ ».
+- Sentinelle : les mots de passe à changer, avec la raison de chacun, puis les autres points en simples lignes.
 - Réglages rangés comme ceux du Mac : Protection, Données, Application, Avancé.
 - Pour les développeurs : le workflow « Captures Mac » photographie chaque écran, en clair et en sombre, avec le coffre d'exemple.
 

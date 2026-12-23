@@ -354,19 +354,6 @@ struct StrengthBadge: View {
     }
 }
 
-/// Petite étiquette (tag, gravité, rôle).
-struct Chip: View {
-    let text: String
-    var tint: Color = .secondary
-
-    var body: some View {
-        Text(text).font(.callout.weight(.medium)).foregroundStyle(tint)
-            .lineLimit(1)
-            .padding(.horizontal, 9).padding(.vertical, 2.5)
-            .background(Capsule().fill(tint.opacity(0.13)))
-    }
-}
-
 /// Carte du contenu : un ton au-dessus de la page, filet fin. Les lignes se séparent avec `CardDivider`.
 struct Card<Content: View>: View {
     @ViewBuilder let content: Content
