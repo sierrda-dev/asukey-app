@@ -60,8 +60,12 @@ struct TopBar: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                 SearchField(text: $model.search, focused: $searching, prompt: prompt)
+                if !model.search.isEmpty {
+                    Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain).help("Effacer la recherche").accessibilityLabel("Effacer la recherche")
+                }
             }
-                .padding(.leading, 9).padding(.trailing, 5)
+                .padding(.leading, 9).padding(.trailing, 8)
                 .frame(width: searchWidth, height: 30)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.list))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -78,7 +82,8 @@ struct TopBar: View {
     }
 }
 
-/// Champ de recherche de macOS (croix, Échap), sans cadre ni loupe : TopBar les dessine. ⌘F lui donne le focus.
+/// Texte de la recherche, sans cadre : TopBar dessine la loupe, le bord et la croix. ⌘F lui donne le focus, Échap l'efface.
+/// (NSSearchField sans cadre montre sa propre loupe ou la cache selon le focus.)
 struct SearchField: NSViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
@@ -86,17 +91,17 @@ struct SearchField: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text, focused: $focused) }
 
-    func makeNSView(context: Context) -> NSSearchField {
+    func makeNSView(context: Context) -> NSTextField {
         let f = Field()
         f.onFocus = { [weak c = context.coordinator] in c?.focused.wrappedValue = true }
         f.isBezeled = false
+        f.isBordered = false
         f.drawsBackground = false
         f.focusRingType = .none
-        // Sans cadre, le champ cache sa loupe pendant la saisie : TopBar dessine la sienne.
-        (f.cell as? NSSearchFieldCell)?.searchButtonCell = nil
-        f.controlSize = .large
+        f.lineBreakMode = .byTruncatingTail
+        f.cell?.isScrollable = true
+        f.setAccessibilitySubrole(.searchField)
         f.font = .systemFont(ofSize: 14)
-        f.sendsSearchStringImmediately = true
         f.delegate = context.coordinator
         f.setContentHuggingPriority(.defaultLow, for: .horizontal)
         f.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -104,13 +109,13 @@ struct SearchField: NSViewRepresentable {
         return f
     }
 
-    func updateNSView(_ f: NSSearchField, context: Context) {
+    func updateNSView(_ f: NSTextField, context: Context) {
         context.coordinator.text = $text
         if f.stringValue != text { f.stringValue = text }
         f.placeholderString = prompt
     }
 
-    private final class Field: NSSearchField {
+    private final class Field: NSTextField {
         var onFocus: (() -> Void)?
 
         override func becomeFirstResponder() -> Bool {
@@ -121,16 +126,22 @@ struct SearchField: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSSearchFieldDelegate {
+    final class Coordinator: NSObject, NSTextFieldDelegate {
         var text: Binding<String>
         let focused: Binding<Bool>
-        private weak var field: NSSearchField?
+        private weak var field: NSTextField?
 
         init(text: Binding<String>, focused: Binding<Bool>) { self.text = text; self.focused = focused }
 
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard selector == #selector(NSResponder.cancelOperation(_:)) else { return false }
+            if text.wrappedValue.isEmpty { control.window?.makeFirstResponder(nil) } else { text.wrappedValue = "" }
+            return true
+        }
+
         func controlTextDidEndEditing(_ n: Notification) { focused.wrappedValue = false }
 
-        func observe(_ f: NSSearchField) {
+        func observe(_ f: NSTextField) {
             field = f
             NotificationCenter.default.addObserver(self, selector: #selector(focus), name: .asukeySearch, object: nil)
         }
@@ -138,7 +149,7 @@ struct SearchField: NSViewRepresentable {
         @objc private func focus() { if let field { field.window?.makeFirstResponder(field) } }
 
         func controlTextDidChange(_ n: Notification) {
-            if let f = n.object as? NSSearchField { text.wrappedValue = f.stringValue }
+            if let f = n.object as? NSTextField { text.wrappedValue = f.stringValue }
         }
     }
 }
