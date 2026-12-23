@@ -55,7 +55,7 @@ struct ItemEditorView: View {
             Form {
                 if item.category == .login, let sec = SignInSecurity(draftItem) {
                     Section {
-                        SignInPath(item: draftItem, security: sec, canEdit: false, carded: false)
+                        SignInPath(item: draftItem, security: sec, canEdit: false)
                             .accessibilityLabel("Aperçu Parcours : \(sec.title)")
                     }
                 }

@@ -7,7 +7,7 @@ import SwiftUI
 struct MainView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("sidebarShown") private var sidebarShown = true
-    @AppStorage("sidebarWidth") private var sidebarWidth = 236.0
+    @AppStorage("sidebarWidth") private var sidebarWidth = 220.0
     @AppStorage("sidebarColor") private var sidebarColor = ""
     @Environment(\.colorScheme) private var scheme
     @State private var narrow = false
@@ -26,9 +26,9 @@ struct MainView: View {
                 if model.filter == .sentinel { SentinelView() } else { BrowseView() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .modifier(ContentPanel(rounded: visible))
+            .modifier(ContentPanel(alone: !visible))
             .overlay(alignment: .leading) {
-                if visible { PaneDivider(width: $sidebarWidth, range: 210...320, line: false) }
+                if visible { PaneDivider(width: $sidebarWidth, range: 200...320, line: false) }
             }
         }
         .background(WindowChrome(hex: sidebarColor).ignoresSafeArea())
@@ -94,7 +94,7 @@ struct MainView: View {
 /// Liste et fiche côte à côte, avec un filet que l'on tire pour élargir la liste.
 struct BrowseView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("listWidth") private var listWidth = 320.0
+    @AppStorage("listWidth") private var listWidth = 336.0
 
     var body: some View {
         HStack(spacing: 0) {
@@ -136,13 +136,10 @@ struct DetailBar: View {
             Spacer(minLength: 0)
             if live {
                 IconButton(item.fav ? "star.fill" : "star", item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)",
-                           tint: item.fav ? .yellow : .secondary) { model.toggleFavorite(item) }
-                IconButton("square.and.arrow.up", "Envoi sécurisé : une page chiffrée, ouvrable avec un code envoyé à part") { model.secureSendItem = item }
-                Button { model.edit(item) } label: { Label("Modifier", systemImage: "pencil").labelStyle(.titleAndIcon) }
-                    .controlSize(.large)
+                           tint: item.fav ? Theme.hex("#F5B301") : .secondary) { model.toggleFavorite(item) }
+                QuietButton("Modifier") { model.edit(item) }
                     .disabled(!editable)
                     .help(editable ? "Modifier (⌘E)" : "Coffre partagé en lecture seule pour toi")
-                    .padding(.horizontal, 4)
             }
             Menu { ItemMenu(item: item) } label: {
                 Image(systemName: "ellipsis").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
@@ -201,9 +198,9 @@ private struct NewItemRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: Theme.symbol(category)).font(.system(size: 13, weight: .medium)).foregroundStyle(.white)
+                Image(systemName: Theme.symbol(category)).font(.system(size: 13, weight: .medium))
                     .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: Theme.tileRadius(28), style: .continuous).fill(Theme.color(category).gradient))
+                    .background(RoundedRectangle(cornerRadius: Theme.tileRadius(28), style: .continuous).fill(Theme.tile))
                 Text(category.label).lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -242,53 +239,15 @@ struct PaneDivider: View {
     }
 }
 
-/// Fiche vide : la serrure du logo en transparence, une invitation et les deux raccourcis les plus utiles.
+/// Fiche vide : la serrure du logo en transparence et une seule phrase.
 struct EmptyDetail: View {
-    @EnvironmentObject var model: AppModel
-
     var body: some View {
-        VStack(spacing: 22) {
-            KeyholeMark(size: 176).opacity(0.28)
-            VStack(spacing: 5) {
-                Text("Sélectionne un élément").font(.title3.weight(.semibold))
-                Text("Ou commence par l'un de ces raccourcis.").foregroundStyle(.secondary)
-            }
-            HStack(spacing: 8) {
-                KeyHint(keys: ["⌘", "N"], label: "Nouvel élément") { model.newItem(.login) }
-                KeyHint(keys: ["⌘", "F"], label: "Rechercher") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
-            }
+        VStack(spacing: 18) {
+            KeyholeMark(size: 132).opacity(0.22)
+            Text("Sélectionne un élément").font(.system(size: 14)).foregroundStyle(.secondary)
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-/// Raccourci cliquable : les touches dessinées, puis l'action.
-struct KeyHint: View {
-    let keys: [String]
-    let label: String
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                HStack(spacing: 4) {
-                    ForEach(keys, id: \.self) { k in
-                        Text(k).font(.system(size: 13, weight: .medium, design: .rounded))
-                            .frame(width: 26, height: 24)
-                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.card))
-                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.14)))
-                    }
-                }
-                Text(label).font(.callout).foregroundStyle(.secondary)
-            }
-            .frame(width: 124).padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(hover ? 0.05 : 0)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
     }
 }
 
@@ -412,6 +371,10 @@ struct ItemMenu: View {
             if !item.field("password").isEmpty && ChangePasswordPage.canOpen(item.field("url")) {
                 Button("Changer le mot de passe sur le site", systemImage: "arrow.triangle.2.circlepath") { model.openChangePassword(item) }
             }
+            if model.vault?.canEdit(item.vaultId) ?? false {
+                Button("Ajouter une pièce jointe…", systemImage: "paperclip") { model.addAttachment(to: item) }
+            }
+            Button("Envoi sécurisé…", systemImage: "square.and.arrow.up") { model.secureSendItem = item }
             Divider()
             Button(item.fav ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: item.fav ? "star.slash" : "star") { model.toggleFavorite(item) }
             if model.vault?.canEdit(item.vaultId) ?? false {

@@ -2,7 +2,7 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Liste des éléments : catégorie et tri en tête, puis les éléments groupés par mois (ou par initiale quand on trie par
+/// Liste des éléments : la rubrique et un filtre en tête, puis les éléments groupés par mois (ou par initiale quand on trie par
 /// nom). Sélection système : bleu plein quand la liste a le focus, gris quand il part ailleurs.
 struct ItemList: View {
     @EnvironmentObject var model: AppModel
@@ -13,7 +13,6 @@ struct ItemList: View {
 
     var body: some View {
         let list = sorted(model.filtered)
-        let colors = vaultColors
         VStack(spacing: 0) {
             ListHeader(sort: $sort)
             if model.searchQuery.hasFilters { SearchFilterBar() }
@@ -21,13 +20,13 @@ struct ItemList: View {
                 ForEach(grouped(list)) { g in
                     Section {
                         ForEach(g.items) { item in
-                            ItemRow(item: item, compact: density == "compact", vaultColor: colors[item.vaultId], mark: mark(item))
+                            ItemRow(item: item, compact: density == "compact")
                                 .tag(item.id)
                                 .contextMenu { ItemMenu(item: item) }
                                 .listRowSeparator(.hidden)
                         }
                     } header: {
-                        Text(g.id.uppercased()).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
+                        Text(g.id).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -38,20 +37,6 @@ struct ItemList: View {
         }
         .background(Theme.list)
         .onExitCommand { if model.bulkActive { model.clearSelection() } }
-    }
-
-    /// Couleur de chaque coffre, seulement quand la liste en mélange plusieurs.
-    private var vaultColors: [String: Color] {
-        if case .vault = model.filter { return [:] }
-        let refs = model.vault?.vaults ?? []
-        guard refs.count > 1 else { return [:] }
-        return Dictionary(refs.map { ($0.id, Theme.hex($0.color)) }, uniquingKeysWith: { a, _ in a })
-    }
-
-    private func mark(_ item: Item) -> ItemRow.Mark? {
-        guard item.isActive else { return nil }
-        if model.alertIds.contains(item.id) { return .alert }
-        return model.expiringIds.contains(item.id) ? .expiring : nil
     }
 
     private func sorted(_ l: [Item]) -> [Item] {
@@ -84,17 +69,14 @@ struct ItemList: View {
     }
 }
 
-/// Ligne de la liste : tuile, grand titre, identifiant nettement plus petit et gris ; à droite, l'étoile et le point d'alerte.
+/// Ligne de la liste : tuile, grand titre, identifiant nettement plus petit et gris. Rien d'autre.
 struct ItemRow: View {
-    enum Mark { case alert, expiring }
     let item: Item
     let compact: Bool
-    var vaultColor: Color?
-    var mark: Mark?
 
     var body: some View {
         HStack(spacing: compact ? 9 : 12) {
-            ItemIcon(item: item, size: compact ? 22 : 36, vaultColor: vaultColor)
+            ItemIcon(item: item, size: compact ? 22 : 38)
             if compact {
                 Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1).layoutPriority(1)
                 Text(item.subtitle).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
@@ -104,53 +86,38 @@ struct ItemRow: View {
                     Text(item.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            Spacer(minLength: 4)
-            if item.fav {
-                Image(systemName: "star.fill").font(.system(size: 10)).foregroundStyle(.yellow)
-                    .accessibilityLabel("Favori")
-            }
-            if let mark {
-                Circle().fill(mark == .alert ? Theme.alert : Theme.warn).frame(width: 7, height: 7)
-                    .help(mark == .alert ? "Mot de passe à changer : voir la Sentinelle" : "Expire bientôt")
-                    .accessibilityLabel(mark == .alert ? "Mot de passe à changer" : "Expire bientôt")
-            }
+            Spacer(minLength: 0)
         }
         .padding(.vertical, compact ? 1 : 8)
     }
 }
 
-/// En-tête de la liste : choix de la catégorie et tri.
+/// En-tête de la liste : le nom de la rubrique, et un seul menu pour la catégorie, le tag et le tri.
 struct ListHeader: View {
     @EnvironmentObject var model: AppModel
     @Binding var sort: String
     /// Même hauteur que la barre d'actions de la fiche, à côté.
-    static let height: CGFloat = 50
+    static let height: CGFloat = 54
 
     var body: some View {
-        let present = Category.allCases.filter { c in model.list(for: model.filter, query: model.search).contains { $0.category == c } }
-        HStack(spacing: 6) {
+        let all = model.list(for: model.filter, query: model.search)
+        let present = Category.allCases.filter { c in all.contains { $0.category == c } }
+        HStack(spacing: 8) {
+            Text(model.filterTitle).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+                .help("\(model.filtered.count) élément\(model.filtered.count > 1 ? "s" : "")")
+            Spacer(minLength: 0)
             Menu {
                 Picker("Catégorie", selection: $model.listCategory) {
-                    Label("Toutes les catégories", systemImage: "square.grid.2x2.fill").tag(Category?.none)
-                    Divider()
+                    Text("Toutes les catégories").tag(Category?.none)
                     ForEach(present) { c in Label(c.label, systemImage: Theme.symbol(c)).tag(Category?.some(c)) }
                 }
-                .pickerStyle(.inline).labelsHidden()
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: model.listCategory.map { Theme.symbol($0) } ?? "square.grid.2x2.fill").foregroundStyle(Theme.link)
-                    Text(model.listCategory?.label ?? "Toutes les catégories").font(.system(size: 14.5, weight: .medium))
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                .pickerStyle(.inline)
+                if !model.tags.isEmpty {
+                    Menu("Tags") {
+                        ForEach(model.tags, id: \.self) { t in Button(t) { model.filter = .tag(t); model.clearSelection() } }
+                    }
                 }
-                .contentShape(Rectangle())
-            }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-            .fixedSize()
-            .help("Filtrer par catégorie")
-            Text("\(model.filtered.count)").monospacedDigit().foregroundStyle(.secondary)
-                .accessibilityLabel("\(model.filtered.count) éléments")
-            Spacer()
-            Menu {
                 Picker("Trier par", selection: $sort) {
                     Text("Date de modification").tag("updated")
                     Text("Date de création").tag("created")
@@ -158,15 +125,20 @@ struct ListHeader: View {
                 }
                 .pickerStyle(.inline)
             } label: {
-                Image(systemName: "arrow.up.arrow.down").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                    .frame(width: 26, height: 24).contentShape(Rectangle())
+                HStack(spacing: 5) {
+                    Text(model.listCategory?.label ?? "Filtrer").font(.system(size: 13)).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+                .foregroundStyle(.secondary)
+                .frame(height: 26)
+                .contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .fixedSize()
-            .help("Trier")
-            .accessibilityLabel("Trier")
+            .help("Filtrer et trier")
+            .accessibilityLabel("Filtrer et trier")
         }
-        .padding(.leading, 20).padding(.trailing, 12)
+        .padding(.leading, 20).padding(.trailing, 18)
         .frame(height: Self.height)
         .onChange(of: model.filter) { _ in
             // La catégorie choisie ne survit pas à un changement de rubrique si elle n'y a plus d'éléments.

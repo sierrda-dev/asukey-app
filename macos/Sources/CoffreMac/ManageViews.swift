@@ -397,7 +397,7 @@ struct AccountTab: View {
 struct AppearanceTab: View {
     @AppStorage("theme") private var theme = "system"
     @AppStorage("density") private var density = "comfortable"
-    @AppStorage("sidebarTags") private var showTags = true
+    @AppStorage("sidebarTags") private var showTags = false
     @AppStorage("sidebarCounts") private var showCounts = false
     @AppStorage("sidebarColor") private var sidebarColor = ""
     @AppStorage("accentColor") private var accent = ""
@@ -463,12 +463,12 @@ struct AppearanceListPreview: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-                Label("Tous les éléments", systemImage: "square.grid.2x2").lineLimit(1)
+                Label("Tous les éléments", systemImage: "tray").lineLimit(1)
                     .padding(.horizontal, 6).padding(.vertical, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.1)))
                 Label("Favoris", systemImage: "star").padding(.horizontal, 6)
-                Label("Sentinelle", systemImage: "checkmark.shield").padding(.horizontal, 6)
+                Label("Sentinelle", systemImage: "shield").padding(.horizontal, 6)
             }
             .font(.caption)
             .foregroundStyle(.primary)
@@ -505,9 +505,9 @@ struct AppearanceListPreview: View {
     private func previewRow(title: String, subtitle: String, selected: Bool) -> some View {
         HStack(spacing: compact ? 8 : 10) {
             RoundedRectangle(cornerRadius: Theme.tileRadius(iconSize), style: .continuous)
-                .fill(Theme.color(from: title).gradient)
+                .fill(Theme.tile)
                 .frame(width: iconSize, height: iconSize)
-                .overlay(Text(title.prefix(2)).font(.system(size: iconSize * 0.4, weight: .semibold)).foregroundStyle(.white))
+                .overlay(Text(title.prefix(1)).font(.system(size: iconSize * 0.38, weight: .semibold)).foregroundStyle(Color.primaryInk))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(compact ? .caption.weight(.semibold) : .callout.weight(.semibold)).lineLimit(1)
                 Text(subtitle).font(.caption2).opacity(selected ? 0.85 : 0.6).lineLimit(1)

@@ -24,20 +24,23 @@ private struct SidebarMaterial: NSViewRepresentable {
     func updateNSView(_ v: NSVisualEffectView, context: Context) {}
 }
 
-/// Panneau du contenu : fond plein, coin arrondi du côté de la barre latérale, filet fin.
+/// Panneau du contenu : fond plein, posé dans la fenêtre avec une marge et quatre coins arrondis.
 struct ContentPanel: ViewModifier {
-    let rounded: Bool
+    /// Vrai quand la barre latérale est rangée : la marge passe aussi à gauche.
+    let alone: Bool
 
     func body(content: Content) -> some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: rounded ? 10 : 0, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         content
             .background(Theme.page)
             .clipShape(shape)
-            .overlay(shape.stroke(Color.primary.opacity(0.12), lineWidth: 1).allowsHitTesting(false))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.5).allowsHitTesting(false))
+            .padding(.leading, alone ? 8 : 0).padding([.trailing, .bottom], 8)
     }
 }
 
-/// Barre du haut : barre latérale, retour, suivant et recherche alignés sur la liste.
+/// Barre du haut : le bouton de la barre latérale et la recherche, alignée sur la liste. Page précédente et suivante restent
+/// dans le menu Présentation (⌘[ et ⌘]).
 struct TopBar: View {
     @EnvironmentObject var model: AppModel
     @Binding var sidebarShown: Bool
@@ -46,8 +49,8 @@ struct TopBar: View {
     let windowWidth: CGFloat
 
     /// Place prise par les pastilles de fenêtre et le bouton de la barre latérale, puis par « Nouvel élément ».
-    private var lead: CGFloat { sidebarShown ? max(sidebarWidth - 124, 6) : 6 }
-    private var searchWidth: CGFloat { min(max(windowWidth - lead - 124 - 70 - 210, 150), 440) }
+    private var lead: CGFloat { sidebarShown ? max(sidebarWidth - 124, 4) : 4 }
+    private var searchWidth: CGFloat { min(max(windowWidth - lead - 124 - 210, 150), 460) }
 
     var body: some View {
         HStack(spacing: 2) {
@@ -55,29 +58,18 @@ struct TopBar: View {
                 withAnimation(.easeOut(duration: 0.22)) { sidebarShown.toggle() }
             }
             Color.clear.frame(width: lead, height: 1)
-            IconButton("arrow.left", "Page précédente (⌘[)") { model.goBack() }.disabled(!model.canGoBack)
-            IconButton("arrow.right", "Page suivante (⌘])") { model.goForward() }.disabled(!model.canGoForward)
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
-                SearchField(text: $model.search, focused: $searching, prompt: prompt)
+                SearchField(text: $model.search, focused: $searching, prompt: "Rechercher")
                 if !model.search.isEmpty {
                     Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                         .buttonStyle(.plain).help("Effacer la recherche").accessibilityLabel("Effacer la recherche")
                 }
             }
-                .padding(.leading, 9).padding(.trailing, 8)
-                .frame(width: searchWidth, height: 30)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.list))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(searching ? Theme.accent : Color.primary.opacity(0.16), lineWidth: searching ? 2 : 1))
-                .padding(.leading, 8)
-        }
-    }
-
-    private var prompt: String {
-        switch model.filter {
-        case .all, .sentinel, .trash: return "Rechercher dans tous les coffres"
-        default: return "Rechercher dans \(model.filterTitle)"
+                .padding(.leading, 12).padding(.trailing, 10)
+                .frame(width: searchWidth, height: 32)
+                .background(Capsule().fill(Color.primary.opacity(0.07)))
+                .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 2).opacity(searching ? 1 : 0))
         }
     }
 }

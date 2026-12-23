@@ -39,30 +39,6 @@ enum SentinelKind: String, Identifiable {
         }
     }
 
-    var symbol: String {
-        switch self {
-        case .breached: return "exclamationmark.shield"
-        case .reused: return "arrow.triangle.2.circlepath"
-        case .weak: return "lock.trianglebadge.exclamationmark"
-        case .insecure: return "lock.open"
-        case .duplicate: return "square.on.square"
-        case .passkey: return "person.badge.key"
-        case .twofa: return "lock.shield"
-        case .expiring: return "clock"
-        case .old: return "calendar"
-        case .ignored: return "bell.slash"
-        }
-    }
-
-    var severity: (label: String, tint: Color) {
-        switch self {
-        case .breached, .reused, .weak, .insecure: return ("Urgent", Theme.alert)
-        case .expiring, .old: return ("À faire", Theme.warn)
-        case .passkey, .twofa: return ("Conseil", Theme.dynamic(light: 0x7C4DDB, dark: 0xA98BF5))
-        case .duplicate, .ignored: return ("Rangement", .secondary)
-        }
-    }
-
     func items(_ r: SentinelReport) -> [Item] {
         switch self {
         case .breached: return r.breached
@@ -79,19 +55,26 @@ enum SentinelKind: String, Identifiable {
     }
 }
 
-/// Sentinelle sur toute la largeur, comme sous Windows : titre et cadran, robustesse globale, puis une tuile par problème.
-/// Une tuile ouvre sa liste à la place de la page ; la flèche de la barre d'outils revient.
+/// Sentinelle épurée : une phrase, puis les mots de passe à changer avec la raison de chacun. Les autres points (2FA
+/// possible, sites non sécurisés, anciens…) suivent en simples lignes, qui ouvrent leur liste à la place de la page.
 struct SentinelView: View {
     @EnvironmentObject var model: AppModel
     @State private var repairing = false
+    @State private var showAll = false
     @State private var kind: SentinelKind?
+
+    /// Au-delà, « Tout afficher » : la page reste lisible avec un coffre fraîchement importé.
+    private static let limit = 8
+    private static let urgent: [SentinelKind] = [.breached, .reused, .weak]
+
+    private struct Alert: Identifiable { let item: Item; let kind: SentinelKind; var id: String { item.id } }
 
     var body: some View {
         let r = model.report
         ScrollView {
             Group {
                 if let kind {
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 18) {
                         Button { self.kind = nil } label: { Label("Sentinelle", systemImage: "chevron.left").foregroundStyle(Theme.link) }
                             .buttonStyle(.plain).help("Retour à la Sentinelle")
                         SentinelList(kind: kind)
@@ -100,8 +83,8 @@ struct SentinelView: View {
                     overview(r)
                 }
             }
-            .padding(.horizontal, 36).padding(.top, 24).padding(.bottom, 40)
-            .frame(maxWidth: 1040)
+            .padding(.horizontal, 40).padding(.top, 52).padding(.bottom, 48)
+            .frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
         .background(Theme.page)
@@ -111,210 +94,121 @@ struct SentinelView: View {
         .onChange(of: model.revision) { _ in if let k = kind, k.items(model.report).isEmpty { kind = nil } }
     }
 
-    @ViewBuilder
     private func overview(_ r: SentinelReport) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(alignment: .center, spacing: 28) {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(headline(r)).font(.system(size: 26, weight: .bold))
-                        Text(r.total == 0
-                             ? "Ajoute ou importe des identifiants : l'analyse se fait sur ce Mac, sans rien envoyer en ligne."
-                             : "\(r.total) mot\(r.total > 1 ? "s" : "") de passe analysé\(r.total > 1 ? "s" : "") sur ce Mac, sans rien envoyer en ligne.")
-                            .font(.system(size: 14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        let alerts = Self.alerts(r)
+        let others = SentinelKind.tiles.filter { !Self.urgent.contains($0) && !$0.items(r).isEmpty }
+        let noKit = model.vault?.hasRecovery == false
+        return VStack(alignment: .leading, spacing: 36) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(headline(r, alerts.count)).font(.system(size: 32, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                Text(line(r, alerts.count)).font(.system(size: 16)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if !alerts.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardDivider(inset: 0)
+                    ForEach(showAll ? alerts : Array(alerts.prefix(Self.limit))) { a in
+                        SentinelRow(item: a.item, kind: a.kind.rawValue, ignored: false, reason: Self.reason(a.item, a.kind, r))
+                        CardDivider(inset: 0)
                     }
-                    HStack(spacing: 10) {
-                        if !model.alertIds.isEmpty {
-                            Button { repairing = true } label: { Label("Réparer \(model.alertIds.count) alerte\(model.alertIds.count > 1 ? "s" : "")", systemImage: "wrench.and.screwdriver") }
-                                .buttonStyle(.borderedProminent).controlSize(.large)
-                                .help("Changer un par un les mots de passe compromis, réutilisés et faibles")
+                    HStack(spacing: 4) {
+                        QuietButton("Changer un par un") { repairing = true }
+                            .help("Changer un par un les mots de passe compromis, réutilisés et faibles")
+                        if alerts.count > Self.limit && !showAll { QuietButton("Tout afficher (\(alerts.count))") { showAll = true } }
+                    }
+                    .padding(.top, 14).padding(.leading, -10)
+                }
+            }
+            if noKit || !others.isEmpty || !model.breachCheck {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Pour aller plus loin").font(.system(size: 14, weight: .semibold)).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
+                    CardDivider(inset: 0)
+                    if noKit {
+                        SentinelLink(title: "Créer ton kit d'urgence", line: "Sans lui, un mot de passe maître oublié est irrécupérable.", count: nil) { model.makeEmergencyKit() }
+                    }
+                    if !model.breachCheck {
+                        SentinelLink(title: "Chercher tes mots de passe dans les fuites connues",
+                                     line: "Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe.", count: nil) {
+                            model.breachCheck = true
+                            Task { await model.checkBreaches() }
                         }
+                    }
+                    ForEach(others) { k in SentinelLink(title: k.title, line: k.line, count: k.items(r).count) { kind = k } }
+                }
+            }
+            if model.breachCheck || !r.ignored.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 4) {
                         if model.breachCheck {
-                            Button { Task { await model.checkBreaches() } } label: { Label("Vérifier les fuites", systemImage: "arrow.clockwise") }
-                                .controlSize(.large)
-                                .disabled(model.breachStatus == "Vérification…")
+                            QuietButton("Vérifier les fuites") { Task { await model.checkBreaches() } }.disabled(model.breachStatus == "Vérification…")
                         }
+                        if !r.ignored.isEmpty { QuietButton("Alertes ignorées (\(r.ignored.count))") { kind = .ignored } }
                     }
-                    if let status = model.breachStatus { Text(status).font(.callout).foregroundStyle(.secondary) }
+                    .padding(.leading, -10)
+                    if let status = model.breachStatus { Text(status).font(.system(size: 13)).foregroundStyle(.secondary) }
                 }
-                Spacer(minLength: 0)
-                ScoreGauge(score: r.total == 0 ? nil : r.score)
             }
-            .padding(.bottom, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
-            if r.total > 0 { StrengthBar(items: model.items.filter { $0.isActive }) }
-            if !model.breachCheck { breachOffer }
+    /// Un élément n'apparaît qu'une fois, pour sa raison la plus grave.
+    private static func alerts(_ r: SentinelReport) -> [Alert] {
+        var seen = Set<String>()
+        return urgent.flatMap { k in k.items(r).filter { seen.insert($0.id).inserted }.map { Alert(item: $0, kind: k) } }
+    }
 
-            let tiles = SentinelKind.tiles.filter { !$0.items(r).isEmpty }
-            let noKit = model.vault?.hasRecovery == false
-            if tiles.isEmpty && !noKit && r.total > 0 {
-                Card {
-                    Label("Rien à corriger pour l'instant : continue comme ça.", systemImage: "checkmark.seal.fill")
-                        .foregroundStyle(Theme.good).padding(16)
-                }
-            }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14, alignment: .top)], spacing: 14) {
-                if noKit {
-                    SentinelTile(count: 1, title: "Clé de récupération manquante", line: "Sans elle, un mot de passe maître oublié est irrécupérable. Crée ton kit d'urgence.",
-                                 symbol: "key", severity: SentinelKind.breached.severity, link: "Créer le kit") { model.makeEmergencyKit() }
-                }
-                ForEach(tiles) { k in
-                    SentinelTile(count: k.items(r).count, title: k.title, line: k.line, symbol: k.symbol, severity: k.severity, link: "Afficher les éléments") { kind = k }
-                }
-            }
-            if !r.ignored.isEmpty {
-                Button("Afficher les alertes ignorées (\(r.ignored.count))") { kind = .ignored }.buttonStyle(.link)
-            }
+    private static func reason(_ item: Item, _ kind: SentinelKind, _ r: SentinelReport) -> String {
+        switch kind {
+        case .breached: return "Ce mot de passe est apparu dans une fuite."
+        case .reused:
+            let same = r.reused.filter { $0.id != item.id && $0.field("password") == item.field("password") }
+            guard let first = same.first else { return "Mot de passe utilisé sur plusieurs sites." }
+            return same.count == 1 ? "Même mot de passe que \(first.title)." : "Même mot de passe que \(first.title) et \(same.count - 1) autre\(same.count > 2 ? "s" : "")."
+        default: return "Mot de passe facile à deviner."
         }
     }
 
-    private var breachOffer: some View {
-        Card {
-            HStack(spacing: 14) {
-                Image(systemName: "exclamationmark.shield").font(.system(size: 20)).foregroundStyle(.secondary).frame(width: 28)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Chercher tes mots de passe dans les fuites connues").fontWeight(.semibold)
-                    Text("Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe.")
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 8)
-                Button("Activer") { model.breachCheck = true; Task { await model.checkBreaches() } }
-            }
-            .padding(16)
-        }
-    }
-
-    private func headline(_ r: SentinelReport) -> String {
+    private func headline(_ r: SentinelReport, _ n: Int) -> String {
         if r.total == 0 { return "La Sentinelle est prête" }
-        if model.alertIds.isEmpty { return "Tout est en ordre" }
-        return model.alertIds.count == 1 ? "1 mot de passe à changer" : "\(model.alertIds.count) mots de passe à changer"
+        if n == 0 { return "Tout est en ordre" }
+        let words = ["Un", "Deux", "Trois", "Quatre", "Cinq", "Six", "Sept", "Huit", "Neuf", "Dix"]
+        return "\(n <= words.count ? words[n - 1] : "\(n)") mot\(n > 1 ? "s" : "") de passe à changer"
+    }
+
+    private func line(_ r: SentinelReport, _ n: Int) -> String {
+        if r.total == 0 { return "Ajoute ou importe des identifiants : l'analyse se fait sur ce Mac." }
+        if n == 0 { return "Aucun mot de passe à changer parmi les \(r.total) analysés sur ce Mac." }
+        return n == 1 ? "Les autres mots de passe de ton coffre sont en ordre." : "Les autres sont en ordre. Commence par le premier, c'est le plus urgent."
     }
 }
 
-/// Cadran du score : arc de 270° en dégradé bleu, le nombre et son appréciation au centre.
-struct ScoreGauge: View {
-    let score: Int?
-
-    var body: some View {
-        let value = CGFloat(score ?? 0) / 100
-        ZStack {
-            Circle().trim(from: 0, to: 0.75)
-                .stroke(Color.primary.opacity(0.08), style: StrokeStyle(lineWidth: 13, lineCap: .round))
-                .rotationEffect(.degrees(135))
-            if score != nil {
-                Circle().trim(from: 0, to: max(0.01, 0.75 * value))
-                    .stroke(AngularGradient(colors: [Theme.hex("#7CC4F7"), Theme.asukeyBlue, Theme.hex("#5B3BEF")], center: .center, startAngle: .degrees(0), endAngle: .degrees(270)),
-                            style: StrokeStyle(lineWidth: 13, lineCap: .round))
-                    .rotationEffect(.degrees(135))
-            }
-            VStack(spacing: 0) {
-                Text(score.map(String.init) ?? "–").font(.system(size: 42, weight: .semibold, design: .rounded)).monospacedDigit()
-                Text(verdict).font(.callout.weight(.medium)).foregroundStyle(.secondary)
-            }
-        }
-        .frame(width: 148, height: 148)
-        .padding(7)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(score.map { "Score de sécurité : \($0) sur 100, \(verdict)" } ?? "Pas encore de score")
-    }
-
-    /// Mêmes seuils que Windows (WatchtowerReport.Verdict).
-    private var verdict: String {
-        guard let s = score else { return "Pas de score" }
-        return s >= 90 ? "Fantastique" : s >= 75 ? "Très bon" : s >= 55 ? "Bon" : s >= 35 ? "Moyen" : "Faible"
-    }
-}
-
-/// Robustesse globale : une barre en segments proportionnels et sa légende (mêmes seuils que Windows).
-struct StrengthBar: View {
-    let items: [Item]
-    private static let labels = ["Fantastique", "Très bon", "Bon", "Faible", "Très faible"]
-    private static let colors = ["#1F9D3A", "#4DBB4A", "#A3CF3B", "#F2C230", "#EF8A17"].map { Theme.hex($0) }
-
-    var body: some View {
-        let b = buckets
-        let shown = b.indices.filter { b[$0] > 0 }
-        let total = CGFloat(max(1, b.reduce(0, +)))
-        Card {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Robustesse globale des mots de passe").font(.headline)
-                GeometryReader { g in
-                    let free = g.size.width - CGFloat(max(0, shown.count - 1)) * 3
-                    HStack(spacing: 3) {
-                        ForEach(shown, id: \.self) { i in
-                            Capsule().fill(Self.colors[i]).frame(width: max(8, free * CGFloat(b[i]) / total)).help("\(Self.labels[i]) : \(b[i])")
-                        }
-                    }
-                }
-                .frame(height: 12)
-                HStack(spacing: 18) {
-                    ForEach(shown, id: \.self) { i in
-                        HStack(spacing: 6) {
-                            Circle().fill(Self.colors[i]).frame(width: 8, height: 8)
-                            Text("\(Self.labels[i]) (\(b[i]))").font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            .padding(16)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Robustesse globale : " + shown.map { "\(Self.labels[$0]) \(b[$0])" }.joined(separator: ", "))
-    }
-
-    private var buckets: [Int] {
-        var out = [0, 0, 0, 0, 0]
-        for it in items where !it.field("password").isEmpty {
-            let bits = Strength.evaluate(it.field("password")).bits
-            out[bits >= 100 ? 0 : bits >= 80 ? 1 : bits >= 60 ? 2 : bits >= 40 ? 3 : 4] += 1
-        }
-        return out
-    }
-}
-
-/// Tuile d'un problème : le nombre, sa gravité, l'explication ; toute la tuile se clique.
-struct SentinelTile: View {
-    let count: Int
+/// Point secondaire de la Sentinelle : un titre, une explication, le nombre ; toute la ligne se clique.
+private struct SentinelLink: View {
     let title: String
     let line: String
-    let symbol: String
-    let severity: (label: String, tint: Color)
-    let link: String
+    let count: Int?
     let action: () -> Void
     @State private var hover = false
 
     var body: some View {
-        Button(action: action) {
-            Card {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .center, spacing: 10) {
-                        Text("\(count)").font(.system(size: 34, weight: .semibold, design: .rounded)).monospacedDigit()
-                        Chip(text: severity.label, tint: severity.tint)
-                        Spacer(minLength: 0)
-                        Image(systemName: symbol).font(.system(size: 24, weight: .light)).foregroundStyle(severity.tint)
+        VStack(spacing: 0) {
+            Button(action: action) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.system(size: 16, weight: .medium))
+                        Text(line).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                     }
-                    Text(title).font(.headline).padding(.top, 8)
-                    Text(line).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                        .lineLimit(3, reservesSpace: true).padding(.top, 3)
+                    Spacer(minLength: 8)
+                    if let count { Text("\(count)").font(.system(size: 14, weight: .medium)).monospacedDigit().foregroundStyle(.secondary) }
+                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).offset(x: hover ? 2 : 0)
                 }
-                .padding(16)
-                .background(LinearGradient(colors: [severity.tint.opacity(0.08), .clear], startPoint: .topLeading, endPoint: .center))
-                CardDivider(inset: 0)
-                HStack {
-                    Text(link).fontWeight(.medium)
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).offset(x: hover ? 2 : 0)
-                }
-                .foregroundStyle(Theme.link)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(Color.primary.opacity(hover ? 0.035 : 0))
+                .padding(.vertical, 13)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hover = inside } }
+            CardDivider(inset: 0)
         }
-        .buttonStyle(.plain)
-        .onHover { inside in withAnimation(.easeOut(duration: 0.14)) { hover = inside } }
-        .accessibilityLabel("\(title), \(count), \(severity.label)")
-        .accessibilityHint(link)
     }
 }
 
@@ -331,17 +225,17 @@ struct SentinelList: View {
             : kind.items(model.report).map { Row(item: $0, kind: kind.rawValue) }
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("\(kind.title) (\(rows.count))").font(.system(size: 26, weight: .bold))
-                Text(kind.line).font(.system(size: 14)).foregroundStyle(.secondary)
+                Text(kind.title).font(.system(size: 32, weight: .semibold))
+                Text(kind.line).font(.system(size: 16)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Card {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
-                    if i > 0 { CardDivider(inset: 62) }
+            LazyVStack(alignment: .leading, spacing: 0) {
+                CardDivider(inset: 0)
+                ForEach(rows) { row in
                     SentinelRow(item: row.item, kind: row.kind, ignored: kind == .ignored)
+                    CardDivider(inset: 0)
                 }
             }
         }
-        .frame(maxWidth: 720)
     }
 }
 
@@ -350,35 +244,48 @@ private struct SentinelRow: View {
     let item: Item
     let kind: String
     let ignored: Bool
+    /// Raison affichée sous le nom, à la place de l'identifiant.
+    var reason: String?
     @State private var hover = false
 
     var body: some View {
         let editable = model.vault?.canEdit(item.vaultId) ?? false
-        HStack(spacing: 12) {
-            ItemIcon(item: item, size: 34)
+        HStack(spacing: 16) {
+            ItemIcon(item: item, size: 38)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).fontWeight(.semibold).lineLimit(1)
-                Text(ignored ? (SentinelKind(rawValue: kind)?.title ?? kind) : item.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.title).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                Text(ignored ? (SentinelKind(rawValue: kind)?.title ?? kind) : reason ?? item.subtitle).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
             if ignored {
                 Button("Ne plus ignorer") { _ = model.run(nil) { try $0.setAlertIgnored(item.id, kind, false) } }.disabled(!editable)
-            } else {
-                if editable { Button("Ignorer") { model.ignoreSuggestion(item, kind) }.buttonStyle(.borderless).help("Ne plus signaler ce problème pour cet élément") }
+            } else if hover {
+                if editable { QuietButton("Ignorer") { model.ignoreSuggestion(item, kind) }.help("Ne plus signaler ce problème pour cet élément") }
                 // De l'alerte à l'action en un clic (0.4.1) : la page du site pour changer le mot de passe.
                 if editable && ["breached", "reused", "weak", "old"].contains(kind) && ChangePasswordPage.canOpen(item.field("url")) {
-                    Button("Changer sur le site") { model.openChangePassword(item) }
+                    QuietButton("Changer sur le site") { model.openChangePassword(item) }
                         .help("Ouvre la page du site où l'on change son mot de passe")
                 }
             }
-            Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
+            Button("Voir la fiche", action: open).buttonStyle(SoftCapsuleButton())
         }
-        .padding(.horizontal, 16).padding(.vertical, 11)
-        .background(Color.primary.opacity(hover ? 0.035 : 0))
+        .padding(.vertical, 14)
         .contentShape(Rectangle())
         .onHover { hover = $0 }
-        .onTapGesture { model.filter = .all; model.listCategory = nil; model.search = ""; model.selection = item.id }
+        .onTapGesture(perform: open)
         .contextMenu { ItemMenu(item: item) }
         .accessibilityElement(children: .contain)
+    }
+
+    private func open() { model.filter = .all; model.listCategory = nil; model.search = ""; model.selection = item.id }
+}
+
+/// Bouton en pastille grise, texte à la couleur d'accent.
+private struct SoftCapsuleButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.link).fixedSize()
+            .padding(.horizontal, 14).frame(height: 32)
+            .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.12 : 0.065)))
+            .contentShape(Capsule())
     }
 }

@@ -14,10 +14,11 @@ enum Theme {
     static let asukeyBlue = Color(red: 0x05 / 255, green: 0x70 / 255, blue: 0xEB / 255)
 
     /// Couleurs des étapes de la sécurité de connexion (« Parcours », Windows 0.4.1) : mot de passe orange,
-    /// 2FA jaune, clé d'accès vert, en clair et en sombre.
-    static let stepPassword = dynamic(light: 0xC25E00, dark: 0xF08A1C)
-    static let stepTwoFactor = dynamic(light: 0xA87C00, dark: 0xF2C230)
-    static let stepPasskey = dynamic(light: 0x0F7B0F, dark: 0x3CC56E)
+    /// 2FA jaune, clé d'accès vert, en pastilles pleines avec une coche foncée, les mêmes en clair et en sombre.
+    static let stepPassword = hex("#F08C1A")
+    static let stepTwoFactor = hex("#F2C230")
+    static let stepPasskey = hex("#2FAE62")
+    static let stepInk = hex("#1C1500")
 
     /// Couleur qui suit le thème clair ou sombre.
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -41,11 +42,13 @@ enum Theme {
         })
     }
 
-    // Surfaces du contenu : une page presque blanche, des cartes un ton au-dessus, un filet à peine visible.
+    // Surfaces du contenu : la page et la liste partagent un même fond, les tuiles sont neutres, un filet à peine visible.
     // Le verre reste réservé à la barre d'outils et à la barre latérale, dessinées par macOS.
-    static let page = dynamic(light: 0xFAFAFB, dark: 0x1D1D1F)
-    static let list = dynamic(light: 0xFFFFFF, dark: 0x202022)
-    static let card = dynamic(light: 0xFFFFFF, dark: 0x29292C)
+    static let page = dynamic(light: 0xFFFFFF, dark: 0x1B1C21)
+    static let list = page
+    /// Tuile sans logo : la couleur vient des logos des sites, pas des initiales.
+    static let tile = dynamic(light: 0xF1F2F5, dark: 0x2B2D34)
+    static let card = dynamic(light: 0xFFFFFF, dark: 0x25262C)
     static let hairline = Color.primary.opacity(0.09)
     static let cardRadius: CGFloat = 12
 
@@ -53,23 +56,6 @@ enum Theme {
     static let alert = dynamic(light: 0xD1281C, dark: 0xE5483C)
     static let warn = dynamic(light: 0xC27803, dark: 0xF0A72E)
     static let good = dynamic(light: 0x1A8A2E, dark: 0x3CC56E)
-
-    /// Couleur de la tuile de chaque catégorie (Theme.CategoryColor sous Windows).
-    static func color(_ c: Category) -> Color {
-        switch c {
-        case .login: return hex("#0A66F0")
-        case .password: return hex("#5B5BD6")
-        case .card: return hex("#0F8A6A")
-        case .identity: return hex("#C2410C")
-        case .note: return hex("#B7791F")
-        case .wifi: return hex("#0E7490")
-        case .bank: return hex("#7C3AED")
-        case .apikey: return hex("#475569")
-        case .sshkey: return hex("#334155")
-        case .environment: return hex("#0F766E")
-        case .document: return hex("#2563EB")
-        }
-    }
 
     /// Teinte stable tirée d'un nom, la même que sous Windows (Theme.FromText) : un site garde sa couleur partout.
     static func hue(_ text: String) -> (r: Double, g: Double, b: Double) {
@@ -94,16 +80,6 @@ enum Theme {
     static func color(from text: String) -> Color {
         let h = hue(text)
         return Color(red: h.r, green: h.g, blue: h.b)
-    }
-
-    /// Fond et encre d'un monogramme : pastel et encre foncée en clair, l'inverse en sombre.
-    static func monogram(_ text: String) -> (fill: Color, ink: Color) {
-        let h = hue(text)
-        func mix(_ to: Double, _ k: Double) -> UInt32 {
-            func ch(_ v: Double) -> UInt32 { UInt32(((v + (to - v) * k) * 255).rounded()) }
-            return ch(h.r) << 16 | ch(h.g) << 8 | ch(h.b)
-        }
-        return (dynamic(light: mix(1, 0.74), dark: mix(0, 0.52)), dynamic(light: mix(0, 0.5), dark: mix(1, 0.66)))
     }
 
     /// Icône d'un coffre : clés de VaultLook.Icons (Windows 0.2.0) traduites en symboles SF.
@@ -192,13 +168,11 @@ enum Theme {
     }
 }
 
-/// Tuile d'un élément, comme sous Windows : deux lettres sur un pastel propre au nom pour un identifiant, icône blanche
-/// sur la couleur de la catégorie pour le reste. Un point de la couleur du coffre peut mordre sur le coin.
+/// Tuile d'un élément : le logo du site s'il existe, sinon une initiale (identifiant) ou l'icône de la catégorie, sur un
+/// gris neutre.
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 32
-    /// Couleur du coffre, montrée quand la liste mélange plusieurs coffres.
-    var vaultColor: Color?
     /// Faux pendant une saisie : seul un logo déjà connu est montré, rien n'est demandé pour une adresse à moitié tapée.
     var download = true
     @State private var loaded: (host: String, image: NSImage)?
@@ -214,34 +188,20 @@ struct ItemIcon: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-        let dot = (size * 0.3).rounded()
         ZStack {
             if let logo {
                 Image(nsImage: logo).resizable().interpolation(.high).clipShape(shape)
                     .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
                     .transition(.opacity)
             } else if let letters = Self.letters(item) {
-                let tone = Theme.monogram(item.title)
-                shape.fill(tone.fill)
-                Text(letters).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(tone.ink)
+                shape.fill(Theme.tile)
+                Text(letters).font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(Color.primaryInk)
             } else {
-                shape.fill(Theme.color(item.category).gradient)
-                Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(.white)
+                shape.fill(Theme.tile)
+                Image(systemName: Theme.symbol(item.category)).font(.system(size: size * 0.38, weight: .medium)).foregroundStyle(Color.primaryInk)
             }
         }
         .frame(width: size, height: size)
-        // Le coin est évidé autour du point : il reste net sur la page comme sur la sélection bleue.
-        .mask {
-            shape.overlay(alignment: .bottomTrailing) {
-                if vaultColor != nil {
-                    Circle().frame(width: dot + 4, height: dot + 4).offset(x: 4, y: 4).blendMode(.destinationOut)
-                }
-            }
-            .compositingGroup()
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if let vaultColor { Circle().fill(vaultColor).frame(width: dot, height: dot).offset(x: 2, y: 2) }
-        }
         .accessibilityHidden(true)
         .task(id: host) {
             let host = host
@@ -255,7 +215,18 @@ struct ItemIcon: View {
         guard item.category == .login || item.category == .password else { return nil }
         let t = item.title.replacingOccurrences(of: "www.", with: "").filter { $0.isLetter || $0.isNumber }
         guard let first = t.first else { return nil }
-        return String(first).uppercased() + t.dropFirst().prefix(1)
+        return String(first).uppercased()
+    }
+}
+
+/// Repère d'un coffre dans la barre latérale et la fiche : un petit carré arrondi de sa couleur.
+struct VaultDot: View {
+    let ref: Vault.VaultRef
+    var size: CGFloat = 10
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.36, style: .continuous).fill(Theme.hex(ref.color)).frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }
 
@@ -457,6 +428,33 @@ extension View {
     }
 }
 
+extension Color {
+    /// Encre des tuiles : ne suit pas le blanc de la ligne sélectionnée, la tuile garde son fond.
+    static let primaryInk = Theme.dynamic(light: 0x15171C, dark: 0xF3F4F6)
+}
+
+/// Action écrite à la couleur d'accent, sans cadre : un fond léger apparaît au survol.
+struct QuietButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var hover = false
+    @Environment(\.isEnabled) private var enabled
+
+    init(_ title: String, action: @escaping () -> Void) { self.title = title; self.action = action }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.link)
+                .padding(.horizontal, 10).frame(height: 28)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hover && enabled ? 0.06 : 0)))
+                .opacity(enabled ? 1 : 0.4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+    }
+}
+
 /// Bouton plein à la couleur d'accent, avec son texte, pour la barre du haut.
 struct FilledToolbarButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
@@ -467,9 +465,9 @@ struct FilledToolbarButton: ButtonStyle {
             .font(.system(size: 13.5, weight: .medium))
             .foregroundStyle(.white)
             .fixedSize()
-            .padding(.horizontal, 13)
-            .frame(height: 30)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.accent))
+            .padding(.leading, 11).padding(.trailing, 15)
+            .frame(height: 32)
+            .background(Capsule().fill(Theme.accent))
             .brightness(configuration.isPressed ? -0.08 : 0)
             .opacity(enabled ? 1 : 0.4)
             .contentShape(Rectangle())
