@@ -20,9 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Les machines macOS 27 sont rares chez GitHub : un job resté sans machine 15 minutes est annulé et rougit la PR.
+        # macOS 26 sur Intel : ces machines-là démarrent tout de suite. Celles de macOS 27 (Apple Silicon) sont rares chez GitHub :
+        # un job resté sans machine 15 minutes est annulé et rougit la PR.
         # macOS 27 est donc capturé seulement au lancement manuel (Actions › Captures Mac › Run workflow).
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-latest","xcode-27"]' || '["macos-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26-intel","xcode-27"]' || '["macos-26-intel"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

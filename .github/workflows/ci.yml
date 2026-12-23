@@ -75,7 +75,8 @@ jobs:
 
   mac-core:
     name: Cœur Mac et iPhone (CoffreKit, swift test)
-    runs-on: macos-latest
+    # Intel, comme l'app iPhone : GitHub manque de machines Apple Silicon et annule un job resté 15 minutes sans machine.
+    runs-on: macos-26-intel
     needs: core
     steps:
       - uses: actions/checkout@v7
@@ -91,7 +92,7 @@ jobs:
 
   ios-app:
     name: Application iPhone (Xcode, simulateur iOS)
-    runs-on: macos-26
+    runs-on: macos-26-intel
     needs: core
     steps:
       - uses: actions/checkout@v7

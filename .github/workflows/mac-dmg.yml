@@ -16,6 +16,12 @@ on:
         description: 'Sauter swift test (déjà couvert par CI mac-core)'
         type: boolean
         default: true
+      machine:
+        description: 'Machine GitHub (même macOS et même Xcode, même app universelle)'
+        type: choice
+        # Intel par défaut : les machines Apple Silicon manquent souvent, et un job resté 15 minutes sans machine est annulé.
+        options: [macos-26-intel, macos-26]
+        default: macos-26-intel
 
 permissions:
   contents: read
@@ -23,7 +29,8 @@ permissions:
 jobs:
   dmg:
     name: asukey-mac.dmg
-    runs-on: macos-latest
+    runs-on: ${{ inputs.machine }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
 
