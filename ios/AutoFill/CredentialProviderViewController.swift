@@ -165,43 +165,50 @@ struct AutoFillView: View {
     }
 
     private var lock: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            LogoMark(size: 96)
-            Text("asukey est verrouillé").font(.title3.weight(.semibold))
-            if let h = model.hosts.first { Text("Remplir pour \(h)").foregroundStyle(.secondary) }
-            GlassEffectContainer(spacing: 12) {
-                VStack(spacing: 12) {
-                    if model.canUseBiometry {
-                        Button { Task { await model.unlockWithBiometry() } } label: {
-                            Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
-                                .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 18) {
+                    Spacer(minLength: 16)
+                    LogoMark(size: 96)
+                    Text("asukey est verrouillé").font(.title3.weight(.semibold))
+                    if let h = model.hosts.first { Text("Remplir pour \(h)").foregroundStyle(.secondary) }
+                    GlassEffectContainer(spacing: 12) {
+                        VStack(spacing: 12) {
+                            if model.canUseBiometry {
+                                Button { Task { await model.unlockWithBiometry() } } label: {
+                                    Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
+                                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                                }
+                                .buttonStyle(.glassProminent).controlSize(.large)
+                            }
+                            HStack(spacing: 0) {
+                                SecureField("Mot de passe maître", text: $password)
+                                    .focused($focused)
+                                    .submitLabel(.go)
+                                    .onSubmit { Task { await model.unlock(password: password); password = "" } }
+                                    .padding(.leading, 20)
+                                Button { Task { await model.unlock(password: password); password = "" } } label: {
+                                    Group { if model.busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.bold)) } }
+                                        .frame(width: 44, height: 44)
+                                }
+                                .buttonStyle(.glassProminent).buttonBorderShape(.circle)
+                                .disabled(model.busy || password.isEmpty)
+                                .padding(5)
+                            }
+                            .frame(height: 56)
+                            .glassEffect(.regular.interactive(), in: .capsule)
                         }
-                        .buttonStyle(.glassProminent).controlSize(.large)
                     }
-                    HStack(spacing: 0) {
-                        SecureField("Mot de passe maître", text: $password)
-                            .focused($focused)
-                            .submitLabel(.go)
-                            .onSubmit { Task { await model.unlock(password: password); password = "" } }
-                            .padding(.leading, 20)
-                        Button { Task { await model.unlock(password: password); password = "" } } label: {
-                            Group { if model.busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.bold)) } }
-                                .frame(width: 44, height: 44)
-                        }
-                        .buttonStyle(.glassProminent).buttonBorderShape(.circle)
-                        .disabled(model.busy || password.isEmpty)
-                        .padding(5)
-                    }
-                    .frame(height: 56)
-                    .glassEffect(.regular.interactive(), in: .capsule)
+                    if let e = model.error { Text(e).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center) }
+                    Spacer(minLength: 16)
                 }
+                .padding(.horizontal, 22)
+                .frame(maxWidth: 440)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: geo.size.height)
             }
-            if let e = model.error { Text(e).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center) }
-            Spacer()
-            Spacer()
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.horizontal, 22)
         .onAppear { if !model.canUseBiometry { focused = true } }
     }
 

@@ -111,7 +111,7 @@ private struct AppearanceSettings: View {
                 }
                 .disabled(cleared)
             } footer: {
-                Text("Comme sur Windows, le logo d'un site est téléchargé directement depuis ce site (jamais par un service tiers) et gardé sur cet iPhone. Seul le nom du site est demandé ; les adresses locales sont ignorées.")
+                Text("Comme sur Windows, le logo d'un site est téléchargé directement depuis ce site (jamais par un service tiers) et gardé sur cet appareil. Seul le nom du site est demandé ; les adresses locales sont ignorées.")
             }
         }
     }
@@ -125,10 +125,10 @@ private struct SecuritySettings: View {
                 if Keychain.biometryAvailable {
                     Toggle("Déverrouiller avec \(Keychain.biometryName)", isOn: Binding(get: { model.biometryEnabled }, set: { model.setBiometry($0) }))
                 } else {
-                    Text("Face ID n'est pas configuré sur cet iPhone").foregroundStyle(.secondary)
+                    Text("Face ID n'est pas configuré sur cet appareil").foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("Le mot de passe maître n'est jamais enregistré. \(Keychain.biometryName) libère une clé gardée dans le trousseau de cet iPhone ; elle est effacée si un nouveau visage est ajouté.")
+                Text("Le mot de passe maître n'est jamais enregistré. \(Keychain.biometryName) libère une clé gardée dans le trousseau de cet appareil ; elle est effacée si un nouveau visage est ajouté.")
             }
             Section {
                 Picker("Verrouillage automatique", selection: $model.autoLockMinutes) {
@@ -169,7 +169,7 @@ private struct PrivacySettings: View {
             Section {
                 LabeledContent("Données envoyées à asukey", value: "Aucune")
             } footer: {
-                Text("asukey n'a pas de serveur : ton coffre reste dans ton fichier, synchronisé par ton propre service (pCloud, OneDrive…). Les éléments consultés et les champs épinglés sont gardés sur cet iPhone uniquement.")
+                Text("asukey n'a pas de serveur : ton coffre reste dans ton fichier, synchronisé par ton propre service (pCloud, OneDrive…). Les éléments consultés et les champs épinglés sont gardés sur cet appareil uniquement.")
             }
         }
     }
@@ -238,7 +238,7 @@ private struct AliasSettings: View {
                     }
                     if hasToken { Button("Effacer le jeton", role: .destructive) { Keychain.aliasToken = ""; hasToken = false } }
                 } header: { Text("Jeton d'API") } footer: {
-                    Text("Gardé dans le trousseau de cet iPhone. asukey ne l'utilise que pour créer un alias, coffre ouvert, et n'envoie que le nom du site.")
+                    Text("Gardé dans le trousseau de cet appareil. asukey ne l'utilise que pour créer un alias, coffre ouvert, et n'envoie que le nom du site.")
                 }
                 if service == EmailAliases.addy {
                     Section {
@@ -290,7 +290,7 @@ private struct SyncSettings: View {
                 }
                 .disabled(model.syncing)
             } footer: {
-                Text("Les modifications faites sur le PC apparaissent ici dès que pCloud, OneDrive (ou ton dossier synchronisé) a récupéré le fichier. Sans connexion, asukey ouvre la copie chiffrée gardée sur cet iPhone, en lecture seule.")
+                Text("Les modifications faites sur le PC apparaissent ici dès que pCloud, OneDrive (ou ton dossier synchronisé) a récupéré le fichier. Sans connexion, asukey ouvre la copie chiffrée gardée sur cet appareil, en lecture seule.")
             }
             Section {
                 if let name = model.folderName {
@@ -316,7 +316,7 @@ private struct SyncSettings: View {
         .confirmationDialog("Ouvrir un autre coffre ?", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Choisir un autre fichier", role: .destructive) { model.forgetVault() }
         } message: {
-            Text("asukey oublie ce coffre sur cet iPhone (le fichier n'est pas supprimé).")
+            Text("asukey oublie ce coffre sur cet appareil (le fichier n'est pas supprimé).")
         }
     }
 }

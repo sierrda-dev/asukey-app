@@ -126,6 +126,54 @@ struct AccountMenu: View {
                 Button("Verrouiller", systemImage: "lock.fill") { model.lock() }
             }
         } label: {
+            AccountMenuLabel()
+        }
+        .accessibilityLabel("Compte et réglages")
+    }
+}
+
+/// Photo du compte dans une barre horizontale. Sur iPhone Duo, une barre verticale ignore les vues
+/// personnalisées : l'icône et le titre gardent le menu visible. `toolbarVerticalEdge` n'existe qu'à partir du SDK 27.1.
+private struct AccountMenuLabel: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        #if compiler(>=6.4)
+        if #available(iOS 27.1, *) {
+            DuoAwareAccountMenuLabel()
+        } else {
+            photo
+        }
+        #else
+        photo
+        #endif
+    }
+
+    private var photo: some View {
+        HStack(spacing: 6) {
+            Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 34)
+                .overlay(alignment: .bottomTrailing) {
+                    if model.offline || model.pendingSave {
+                        Circle().fill(.orange).frame(width: 10, height: 10)
+                            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
+                            .offset(x: 3, y: 3)
+                    }
+                }
+            Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+        }
+    }
+}
+
+#if compiler(>=6.4)
+@available(iOS 27.1, *)
+private struct DuoAwareAccountMenuLabel: View {
+    @EnvironmentObject var model: AppModel
+    @Environment(\.toolbarVerticalEdge) private var verticalEdge
+
+    var body: some View {
+        if verticalEdge != nil {
+            Label("Compte", systemImage: "person.crop.circle")
+        } else {
             HStack(spacing: 6) {
                 Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 34)
                     .overlay(alignment: .bottomTrailing) {
@@ -138,9 +186,9 @@ struct AccountMenu: View {
                 Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
             }
         }
-        .accessibilityLabel("Compte et réglages")
     }
 }
+#endif
 
 /// « + » : choix de la catégorie dans une feuille (désactivé hors ligne).
 struct NewItemButton: View {
@@ -282,7 +330,7 @@ struct ItemsHomeView: View {
     private func statusText(_ ref: Vault.VaultRef) -> String? {
         guard ref.shared else { return nil }
         switch ref.status {
-        case "missing": return "Fichier partagé introuvable sur cet iPhone"
+        case "missing": return "Fichier partagé introuvable sur cet appareil"
         case "revoked": return "Accès retiré"
         case "readonly": return "Lecture seule"
         case "invalid": return "Fichier partagé illisible"
@@ -356,13 +404,14 @@ struct ItemListView: View {
         .toolbar {
             if editMode.isEditing {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("OK") {
+                    Button("OK", systemImage: "checkmark") {
                         withAnimation { editMode = .inactive; selection.removeAll() }
                     }
                     .fontWeight(.semibold)
                 }
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(selection.count == list.count ? "Tout désélectionner" : "Tout sélectionner") {
+                    Button(selection.count == list.count ? "Tout désélectionner" : "Tout sélectionner",
+                           systemImage: selection.count == list.count ? "circle" : "checkmark.circle") {
                         selection = selection.count == list.count ? [] : Set(list.map(\.id))
                     }
                 }
@@ -671,7 +720,7 @@ struct SearchView: View {
                 .sharedBackgroundVisibility(.hidden)
             if q.isEmpty, !recents.isEmpty || !recentSearches.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Effacer") {
+                    Button("Effacer", systemImage: "xmark.circle") {
                         model.clearRecentItems()
                         recentSearches = []
                         UserDefaults.standard.removeObject(forKey: "recentSearches")

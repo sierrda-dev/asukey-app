@@ -69,9 +69,9 @@ struct DataSettings: View {
 
             Section {
                 Toggle("Sauvegarde automatique", isOn: $model.autoBackup)
-                NavigationLink("Sauvegardes de cet iPhone") { BackupsView().navigationTitle("Sauvegardes") }
+                NavigationLink("Sauvegardes de cet appareil") { BackupsView().navigationTitle("Sauvegardes") }
             } header: { Text("Sauvegardes") } footer: {
-                Text("Une fois par jour au déverrouillage, une copie chiffrée du coffre est gardée sur cet iPhone (Fichiers › Sur mon iPhone › asukey › Sauvegardes), 30 au plus.")
+                Text("Une fois par jour au déverrouillage, une copie chiffrée du coffre est gardée sur cet appareil (Fichiers › asukey › Sauvegardes), 30 au plus.")
             }
 
             Section {
@@ -145,7 +145,7 @@ struct DataSettings: View {
         let p = v.travelPreview()
         if p.leaving.isEmpty { return "Tous les coffres sont marqués sûrs pour le voyage : rien ne serait retiré. Change ce réglage dans chaque coffre." }
         if p.keeping.isEmpty { return "Marque d'abord au moins un coffre « sûr pour le voyage » (Réglages › Coffres et partage)." }
-        return "\(p.leaving.count) coffre(s) et \(p.items) élément(s) quitteront tes appareils : \(p.leaving.map(\.name).joined(separator: ", ")). Range l'archive hors de cet iPhone, par exemple dans pCloud."
+        return "\(p.leaving.count) coffre(s) et \(p.items) élément(s) quitteront tes appareils : \(p.leaving.map(\.name).joined(separator: ", ")). Range l'archive hors de cet appareil, par exemple dans pCloud."
     }
 }
 

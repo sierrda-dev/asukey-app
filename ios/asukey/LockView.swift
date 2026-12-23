@@ -24,22 +24,30 @@ struct LockView: View {
     var body: some View {
         ZStack {
             AmbientBackground()
-            VStack(spacing: 0) {
-                Spacer(minLength: 40)
-                hero
-                Text("asukey est verrouillé").font(.title2.weight(.semibold)).padding(.top, 22)
-                Text("Déverrouille pour accéder à tes éléments")
-                    .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
-                    .padding(.top, 4)
-                Spacer(minLength: 30)
-                panel
-                Text(model.vaultName).font(.footnote)
-                    .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
-                    .padding(.top, 14)
-                    .lineLimit(1).truncationMode(.middle)
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 24)
+                        hero
+                        Text("asukey est verrouillé").font(.title2.weight(.semibold)).padding(.top, 22)
+                        Text("Déverrouille pour accéder à tes éléments")
+                            .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
+                            .padding(.top, 4)
+                        Spacer(minLength: 24)
+                        panel
+                        Text(model.vaultName).font(.footnote)
+                            .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
+                            .padding(.top, 14)
+                            .lineLimit(1).truncationMode(.middle)
+                    }
+                    .padding(.horizontal, 22)
+                    .padding(.bottom, 16)
+                    .frame(maxWidth: 440)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: geo.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, 10)
         }
         .overlay(alignment: .topTrailing) {
             Menu {
@@ -54,7 +62,7 @@ struct LockView: View {
         .confirmationDialog("Ouvrir un autre coffre ?", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Choisir un autre fichier", role: .destructive) { model.forgetVault() }
         } message: {
-            Text("asukey oublie ce coffre sur cet iPhone (le fichier n'est pas supprimé) et te propose d'en choisir un autre.")
+            Text("asukey oublie ce coffre sur cet appareil (le fichier n'est pas supprimé) et te propose d'en choisir un autre.")
         }
         .task {
             needsSecretKey = model.needsSecretKey()
@@ -173,43 +181,51 @@ struct WelcomeView: View {
     var body: some View {
         ZStack {
             AmbientBackground()
-            VStack(spacing: 0) {
-                Spacer()
-                LogoMark(size: 128)
-                Text("Bienvenue dans asukey").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center).padding(.top, 26)
-                Text("Tes mots de passe, chiffrés sur tes appareils. Aucun compte en ligne.")
-                    .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 8)
-                Spacer()
-                VStack(alignment: .leading, spacing: 12) {
-                    step("1", "Sur ton PC, ton coffre (fichier .vault) doit être dans un dossier synchronisé : pCloud, OneDrive, Dropbox ou iCloud Drive.")
-                    step("2", "Sur cet iPhone, installe l'app du service (pCloud, OneDrive…) et connecte-toi.")
-                    step("3", "Touche « Ouvrir mon coffre » et choisis le fichier .vault dans Fichiers.")
-                }
-                .padding(20)
-                .glassCard()
-                GlassEffectContainer(spacing: 12) {
-                    VStack(spacing: 12) {
-                        Button { importing = true } label: {
-                            Group {
-                                if model.importing {
-                                    HStack(spacing: 8) { ProgressView(); Text("Téléchargement du coffre…") }
-                                } else {
-                                    Label("Ouvrir mon coffre", systemImage: "folder")
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 20)
+                        LogoMark(size: 128)
+                        Text("Bienvenue dans asukey").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center).padding(.top, 26)
+                        Text("Tes mots de passe, chiffrés sur tes appareils. Aucun compte en ligne.")
+                            .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 8)
+                        Spacer(minLength: 20)
+                        VStack(alignment: .leading, spacing: 12) {
+                            step("1", "Sur ton PC, ton coffre (fichier .vault) doit être dans un dossier synchronisé : pCloud, OneDrive, Dropbox ou iCloud Drive.")
+                            step("2", "Sur cet appareil, installe l'app du service (pCloud, OneDrive…) et connecte-toi.")
+                            step("3", "Touche « Ouvrir mon coffre » et choisis le fichier .vault dans Fichiers.")
+                        }
+                        .padding(20)
+                        .glassCard()
+                        GlassEffectContainer(spacing: 12) {
+                            VStack(spacing: 12) {
+                                Button { importing = true } label: {
+                                    Group {
+                                        if model.importing {
+                                            HStack(spacing: 8) { ProgressView(); Text("Téléchargement du coffre…") }
+                                        } else {
+                                            Label("Ouvrir mon coffre", systemImage: "folder")
+                                        }
+                                    }
+                                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                                 }
+                                .buttonStyle(.glassProminent).controlSize(.large)
+                                .disabled(model.importing)
+                                Button { creating = true } label: {
+                                    Text("Créer un nouveau coffre").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
+                                }
+                                .buttonStyle(.glass).controlSize(.large)
                             }
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
                         }
-                        .buttonStyle(.glassProminent).controlSize(.large)
-                        .disabled(model.importing)
-                        Button { creating = true } label: {
-                            Text("Créer un nouveau coffre").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                        }
-                        .buttonStyle(.glass).controlSize(.large)
+                        .padding(.top, 18)
                     }
+                    .padding(.horizontal, 22).padding(.bottom, 16)
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: geo.size.height)
                 }
-                .padding(.top, 18)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, 22).padding(.bottom, 12)
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "vault") ?? .data, .data], allowsMultipleSelection: false) { result in
             switch result {
@@ -249,7 +265,7 @@ struct CreateVaultView: View {
                     SecureField("Confirme le mot de passe maître", text: $confirm).textContentType(.newPassword)
                     if !password.isEmpty { StrengthBar(password: password).padding(.vertical, 4) }
                 } footer: {
-                    Text("Ce mot de passe ne peut pas être récupéré : note-le en lieu sûr. Le coffre est créé dans Fichiers › Sur mon iPhone › asukey ; tu pourras le déplacer vers pCloud ou OneDrive pour le retrouver sur ton PC.")
+                    Text("Ce mot de passe ne peut pas être récupéré : note-le en lieu sûr. Le coffre est créé dans Fichiers › asukey ; tu pourras le déplacer vers pCloud ou OneDrive pour le retrouver sur ton PC.")
                 }
             }
             .navigationTitle("Nouveau coffre")

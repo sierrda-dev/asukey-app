@@ -166,7 +166,7 @@ final class AppModel: ObservableObject {
             return
         }
         guard (try? VaultFile.parse(data)) != nil else {
-            error = "« \(url.lastPathComponent) » n'est pas un coffre asukey (fichier .vault créé par asukey sur Windows, Mac ou iPhone)."
+            error = "« \(url.lastPathComponent) » n'est pas un coffre asukey (fichier .vault créé par asukey sur Windows, Mac, iPhone ou iPad)."
             return
         }
         do {
@@ -287,7 +287,7 @@ final class AppModel: ObservableObject {
 
     private func confirmOlder(_ e: VaultRollbackError) async -> Bool {
         func when(_ ms: Int64) -> String { Theme.date(ms) }
-        let message = "Le fichier date du \(when(e.fileUpdated)), alors que cet iPhone a déjà ouvert une version plus récente (du \(when(e.lastSeen))).\n\nSi tu n'as pas restauré toi-même une ancienne copie, n'ouvre pas ce fichier : regarde l'historique des versions de ton dossier synchronisé pour retrouver la plus récente."
+        let message = "Le fichier date du \(when(e.fileUpdated)), alors que cet appareil a déjà ouvert une version plus récente (du \(when(e.lastSeen))).\n\nSi tu n'as pas restauré toi-même une ancienne copie, n'ouvre pas ce fichier : regarde l'historique des versions de ton dossier synchronisé pour retrouver la plus récente."
         return await withCheckedContinuation { cont in
             olderPrompt = OlderPrompt(message: message) { cont.resume(returning: $0) }
         }
