@@ -199,12 +199,28 @@ struct ItemIcon: View {
     var size: CGFloat = 32
     /// Couleur du coffre, montrée quand la liste mélange plusieurs coffres.
     var vaultColor: Color?
+    /// Faux pendant une saisie : seul un logo déjà connu est montré, rien n'est demandé pour une adresse à moitié tapée.
+    var download = true
+    @State private var loaded: (host: String, image: NSImage)?
+    @AppStorage(SiteLogos.settingKey) private var logosOn = true
+
+    /// Site dont le logo remplace les initiales (identifiants et mots de passe, comme sous Windows).
+    private var host: String { logosOn && (item.category == .login || item.category == .password) ? item.host : "" }
+
+    private var logo: NSImage? {
+        guard !host.isEmpty else { return nil }
+        return SiteLogos.shared.cached(host) ?? (loaded?.host == host ? loaded?.image : nil)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
         let dot = (size * 0.3).rounded()
         ZStack {
-            if let letters = Self.letters(item) {
+            if let logo {
+                Image(nsImage: logo).resizable().interpolation(.high).clipShape(shape)
+                    .overlay { shape.strokeBorder(.black.opacity(0.1), lineWidth: 0.5) }
+                    .transition(.opacity)
+            } else if let letters = Self.letters(item) {
                 let tone = Theme.monogram(item.title)
                 shape.fill(tone.fill)
                 Text(letters).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(tone.ink)
@@ -227,6 +243,12 @@ struct ItemIcon: View {
             if let vaultColor { Circle().fill(vaultColor).frame(width: dot, height: dot).offset(x: 2, y: 2) }
         }
         .accessibilityHidden(true)
+        .task(id: host) {
+            let host = host
+            guard download, !host.isEmpty, SiteLogos.shared.cached(host) == nil,
+                  let image = await SiteLogos.shared.logo(for: host), !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { loaded = (host, image) }
+        }
     }
 
     private static func letters(_ item: Item) -> String? {

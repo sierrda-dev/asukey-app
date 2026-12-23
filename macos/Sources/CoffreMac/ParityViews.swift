@@ -293,10 +293,16 @@ struct PrivacyTab: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("breachCheck") private var breachCheck = false
     @AppStorage("updatesCheck") private var updatesCheck = true
+    @AppStorage(SiteLogos.settingKey) private var siteLogos = true
 
     var body: some View {
         Form {
             Section {
+                Toggle(isOn: $siteLogos) {
+                    Text("Logos des sites")
+                    Text("Demandés directement à chaque site enregistré. Seul le nom du site est envoyé.")
+                }
+                .onChange(of: siteLogos) { on in if !on { SiteLogos.shared.clear() } }
                 Toggle(isOn: $breachCheck) {
                     Text("Vérifier les fuites de mots de passe")
                     Text("Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe.")

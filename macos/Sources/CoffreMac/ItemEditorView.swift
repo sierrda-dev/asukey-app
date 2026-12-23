@@ -45,7 +45,7 @@ struct ItemEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: compact ? 10 : 12) {
-                ItemIcon(item: draftItem, size: compact ? 32 : 40)
+                ItemIcon(item: draftItem, size: compact ? 32 : 40, download: false)
                 TextField(item.category.label, text: $item.title)
                     .textFieldStyle(.plain)
                     .font(compact ? .title3.weight(.semibold) : .title2.weight(.semibold))

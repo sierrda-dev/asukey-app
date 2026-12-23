@@ -73,6 +73,30 @@ enum Captures {
             }
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
         }
+        await logos(model, main, out)
+    }
+
+    /// Logos des sites : le coffre d'exemple n'a que des adresses inventées, donc de vrais sites y sont ajoutés
+    /// (dans la copie de travail) et leurs logos sont téléchargés comme à l'usage.
+    private static func logos(_ model: AppModel, _ main: NSWindow?, _ out: URL) async {
+        guard let vaultId = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") })?.vaultId else { return }
+        let sites = [("GitHub", "github.com"), ("Wikipédia", "fr.wikipedia.org"), ("Apple", "www.apple.com"), ("asukey", "asukey.com"),
+                     ("Spotify", "open.spotify.com"), ("La Poste", "www.laposte.fr"), ("Mozilla", "www.mozilla.org"), ("Box de la maison", "192.168.1.1")]
+        for (title, site) in sites {
+            var item = Item.new(category: .login, vaultId: vaultId, by: "captures")
+            item.title = title
+            item.setField("url", "https://\(site)")
+            item.setField("username", "camille.martin")
+            model.save(item)
+            print("Logo de \(site) : \(await SiteLogos.shared.logo(for: item.host) == nil ? "aucun" : "ok")")
+        }
+        model.filter = .all
+        for theme in ["light", "dark"] {
+            Theme.applyAppearance(theme)
+            model.selections = model.items.first { $0.title == "GitHub" }.map { [$0.id] } ?? []
+            focusList(main)
+            await shot(main, out, "\(theme)-11-logos")
+        }
     }
 
     /// Un popover ou un panneau de la barre des menus, posé seul dans une fenêtre.
