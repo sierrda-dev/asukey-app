@@ -140,7 +140,7 @@ private actor LogoLoader {
             guard !Task.isCancelled else { return .unreachable }
             guard let (data, http) = await get(url, limit: SiteIcons.maxBytes, truncate: false) else { continue }
             reached = true
-            if (200..<300).contains(http.statusCode), let tile = LogoTile.make(data) { return .found(tile) }
+            if (200..<300).contains(http.statusCode), let tile = SiteTile.make(data) { return .found(tile) }
         }
         if reached { return .none }
         // Le coffre retient « site.fr » pour « www.site.fr » : certains sites ne répondent qu'avec www.
@@ -186,7 +186,7 @@ private final class PublicRedirects: NSObject, URLSessionTaskDelegate {
 
 /// Met une icône de site au format des tuiles : carré de 128 pixels. Une icône pleine remplit la tuile ; un dessin
 /// détouré est posé sur du blanc avec une marge, pour rester lisible en sombre comme sur la sélection bleue.
-private enum LogoTile {
+private enum SiteTile {
     static let side = 128
 
     static func make(_ data: Data) -> Data? {
