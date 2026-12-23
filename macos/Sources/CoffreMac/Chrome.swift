@@ -57,8 +57,11 @@ struct TopBar: View {
             Color.clear.frame(width: lead, height: 1)
             IconButton("arrow.left", "Page précédente (⌘[)") { model.goBack() }.disabled(!model.canGoBack)
             IconButton("arrow.right", "Page suivante (⌘])") { model.goForward() }.disabled(!model.canGoForward)
-            SearchField(text: $model.search, focused: $searching, prompt: prompt)
-                .padding(.horizontal, 6)
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                SearchField(text: $model.search, focused: $searching, prompt: prompt)
+            }
+                .padding(.leading, 9).padding(.trailing, 5)
                 .frame(width: searchWidth, height: 30)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.list))
                 .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -75,7 +78,7 @@ struct TopBar: View {
     }
 }
 
-/// Champ de recherche de macOS (loupe, croix, Échap), sans son cadre : TopBar le dessine. ⌘F lui donne le focus.
+/// Champ de recherche de macOS (croix, Échap), sans cadre ni loupe : TopBar les dessine. ⌘F lui donne le focus.
 struct SearchField: NSViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
@@ -89,6 +92,8 @@ struct SearchField: NSViewRepresentable {
         f.isBezeled = false
         f.drawsBackground = false
         f.focusRingType = .none
+        // Sans cadre, le champ cache sa loupe pendant la saisie : TopBar dessine la sienne.
+        (f.cell as? NSSearchFieldCell)?.searchButtonCell = nil
         f.controlSize = .large
         f.font = .systemFont(ofSize: 14)
         f.sendsSearchStringImmediately = true

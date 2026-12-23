@@ -54,6 +54,15 @@ enum Captures {
             model.filter = .sentinel
             await shot(main, out, "\(theme)-5-sentinelle")
             model.filter = .all
+            if let main, let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
+                // Fenêtre étroite : barre latérale rangée, recherche raccourcie.
+                let frame = main.frame
+                model.selections = [item.id]
+                main.setFrame(NSRect(x: frame.minX, y: frame.minY, width: 760, height: frame.height), display: true)
+                await shot(main, out, "\(theme)-10-etroite")
+                main.setFrame(frame, display: true)
+                model.selections = []
+            }
             await panel(NewItemPanel(open: .constant(true)).environmentObject(model), out, "\(theme)-7-nouvel-element")
             await panel(QuickAccessView().environmentObject(model), out, "\(theme)-8-acces-rapide")
             for tab in ["general", "securite", "apparence", "coffres"] {
