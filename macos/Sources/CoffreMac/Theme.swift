@@ -218,7 +218,7 @@ struct ItemIcon: View {
         ZStack {
             if let logo {
                 Image(nsImage: logo).resizable().interpolation(.high).clipShape(shape)
-                    .overlay { shape.strokeBorder(.black.opacity(0.1), lineWidth: 0.5) }
+                    .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
                     .transition(.opacity)
             } else if let letters = Self.letters(item) {
                 let tone = Theme.monogram(item.title)
