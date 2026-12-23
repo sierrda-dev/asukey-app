@@ -70,7 +70,7 @@ Canal nommé `\\.\pipe\openssh-ssh-agent` réservé à l'utilisateur courant ; s
 
 ## Logos des sites
 
-Téléchargés directement depuis chaque site (https uniquement), sans cookie ni identifiant, 512 Kio au plus, formats d'image vérifiés. Depuis la 0.1.6.1, l'adresse IP réellement contactée est contrôlée à chaque connexion, redirections comprises : jamais de boucle locale, de réseau privé (box, NAS, imprimante), d'adresse de lien local ou réservée, même si un nom public y mène.
+Téléchargés directement depuis chaque site (https uniquement), sans cookie ni identifiant, 512 Kio au plus, formats d'image vérifiés. Depuis la 0.1.6.1, l'adresse IP réellement contactée est contrôlée à chaque connexion, redirections comprises : jamais de boucle locale, de réseau privé (box, NAS, imprimante), d'adresse de lien local ou réservée, même si un nom public y mène. Sur Mac, le nom est résolu et contrôlé avant chaque demande et chaque redirection (le système ouvre ensuite lui-même la connexion).
 
 ## Vérification des primitives cryptographiques
 

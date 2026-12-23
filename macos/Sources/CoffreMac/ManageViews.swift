@@ -398,7 +398,7 @@ struct AppearanceTab: View {
     @AppStorage("theme") private var theme = "system"
     @AppStorage("density") private var density = "comfortable"
     @AppStorage("sidebarTags") private var showTags = true
-    @AppStorage("sidebarCounts") private var showCounts = true
+    @AppStorage("sidebarCounts") private var showCounts = false
     @AppStorage("sidebarColor") private var sidebarColor = ""
     @AppStorage("accentColor") private var accent = ""
 

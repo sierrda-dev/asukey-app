@@ -2,23 +2,49 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Coffre ouvert. Deux colonnes système : la barre latérale, puis soit la liste et la fiche, soit la Sentinelle sur
-/// toute la largeur (comme sous Windows). La barre d'outils et la barre latérale gardent leur matière système ; le
-/// contenu dessous reste sur des fonds pleins.
+/// Coffre ouvert : la barre latérale et la barre du haut partagent un même fond ; la liste et la fiche, ou la Sentinelle
+/// sur toute la largeur, sont dans un panneau plein posé dessus.
 struct MainView: View {
     @EnvironmentObject var model: AppModel
-    @State private var columns: NavigationSplitViewVisibility = .all
+    @AppStorage("sidebarShown") private var sidebarShown = true
+    @AppStorage("sidebarWidth") private var sidebarWidth = 236.0
+    @AppStorage("sidebarColor") private var sidebarColor = ""
+    @Environment(\.colorScheme) private var scheme
     @State private var narrow = false
+    @State private var windowWidth: CGFloat = 1200
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            Sidebar()
-                .navigationSplitViewColumnWidth(min: 210, ideal: 236, max: 320)
-        } detail: {
-            if model.filter == .sentinel { SentinelView() } else { BrowseView() }
+        let visible = sidebarShown && !narrow
+        HStack(spacing: 0) {
+            if visible {
+                Sidebar()
+                    .frame(width: sidebarWidth)
+                    .environment(\.colorScheme, chromeScheme)
+                    .transition(.move(edge: .leading))
+            }
+            Group {
+                if model.filter == .sentinel { SentinelView() } else { BrowseView() }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(ContentPanel(rounded: visible))
+            .overlay(alignment: .leading) {
+                if visible { PaneDivider(width: $sidebarWidth, range: 210...320, line: false) }
+            }
         }
-        .searchable(text: $model.search, placement: .toolbar, prompt: "Rechercher dans tous les coffres")
-        .onReceive(NotificationCenter.default.publisher(for: .asukeySearch)) { _ in Self.focusSearch() }
+        .background(WindowChrome(hex: sidebarColor).ignoresSafeArea())
+        .navigationTitle("")
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                TopBar(sidebarShown: Binding(get: { visible }, set: { sidebarShown = $0; if $0 { narrow = false } }),
+                       sidebarWidth: sidebarWidth, windowWidth: windowWidth)
+                    .environment(\.colorScheme, chromeScheme)
+            }
+            .plain()
+            // Pousse « Nouvel élément » contre le bord droit.
+            if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
+            ToolbarItem(placement: .primaryAction) { NewItemMenu() }.plain()
+        }
         .sheet(item: $model.editing) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew)
         }
@@ -28,14 +54,18 @@ struct MainView: View {
         .sheet(isPresented: $model.openingSend) { OpenSendSheet() }
         .onAppear {
             if UserDefaults.standard.string(forKey: "openFilter") == "favorites" { model.filter = .favorites }
+            model.recordPlace()
         }
+        .onChange(of: model.filter) { _ in model.recordPlace() }
+        .onChange(of: model.selections) { _ in model.recordPlace() }
+        .onChange(of: sidebarShown) { if $0 { narrow = false } }
         .onChange(of: model.search) { q in
             // Le champ annonce « tous les coffres » : une recherche commencée dans la Sentinelle ou la corbeille part de tout.
             if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all }
             let keep = Set(model.filtered.map(\.id))
             model.selections = model.selections.intersection(keep)
         }
-        // Fenêtre étroite (0.4.1, comme Windows) : sous 960 points, la barre latérale se range d'elle-même pour laisser
+        // Fenêtre étroite (0.4.1, comme Windows) : sous 900 points, la barre latérale se range d'elle-même pour laisser
         // la place à la liste et à la fiche ; elle revient quand la fenêtre s'élargit.
         .background(GeometryReader { g in
             Color.clear
@@ -44,18 +74,21 @@ struct MainView: View {
         })
     }
 
-    /// ⌘F : le champ de recherche système de la barre d'outils.
-    private static func focusSearch() {
-        let window = NSApp.keyWindow ?? NSApp.mainWindow
-        window?.toolbar?.items.compactMap { $0 as? NSSearchToolbarItem }.first?.beginSearchInteraction()
+    /// Une teinte choisie dans Apparence décide du texte clair ou sombre de la barre latérale et de la barre du haut.
+    private var chromeScheme: ColorScheme {
+        sidebarColor.isEmpty ? scheme : (Theme.isDark(sidebarColor) ? .dark : .light)
     }
 
     private func adapt(_ width: CGFloat) {
-        let now = width < 960
-        guard now != narrow else { return }
-        narrow = now
-        withAnimation(.easeOut(duration: 0.22)) { columns = now ? .detailOnly : .all }
+        windowWidth = width
+        let now = width < 900
+        guard now != self.wasNarrow else { return }
+        wasNarrow = now
+        withAnimation(.easeOut(duration: 0.22)) { narrow = now }
     }
+
+    /// Dernière largeur vue : rouvrir la barre à la main dans une fenêtre étroite reste possible.
+    @State private var wasNarrow = false
 }
 
 /// Liste et fiche côte à côte, avec un filet que l'on tire pour élargir la liste.
@@ -67,12 +100,8 @@ struct BrowseView: View {
         HStack(spacing: 0) {
             ItemList().frame(width: listWidth)
             PaneDivider(width: $listWidth, range: 260...440)
-            detail.frame(minWidth: 340, maxWidth: .infinity, maxHeight: .infinity)
+            detail.frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Theme.page)
-        .navigationTitle(model.filterTitle)
-        .navigationSubtitle(subtitle)
-        .toolbar { toolbar }
     }
 
     private var detail: some View {
@@ -80,7 +109,10 @@ struct BrowseView: View {
             if model.bulkActive {
                 BulkDetailView()
             } else if let item = shown {
-                ItemDetailView(item: item).id(item.id)
+                VStack(spacing: 0) {
+                    DetailBar(item: item)
+                    ItemDetailView(item: item).id(item.id)
+                }
             } else {
                 EmptyDetail()
             }
@@ -90,56 +122,49 @@ struct BrowseView: View {
     }
 
     private var shown: Item? { model.selections.first.flatMap { id in model.items.first { $0.id == id } } }
+}
 
-    /// Trois groupes au plus : l'élément affiché, « Modifier », puis la seule action teintée, « Nouvel élément ».
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        let item = model.bulkActive ? nil : shown
-        let live = item.map { $0.deletedAt == nil } ?? false
-        let editable = live && (item.map { model.vault?.canEdit($0.vaultId) ?? false } ?? false)
-        ToolbarItemGroup(placement: .primaryAction) {
-            Button { if let item { model.toggleFavorite(item) } } label: {
-                Label(item?.fav == true ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: item?.fav == true ? "star.fill" : "star")
+/// Actions de l'élément affiché, en haut à droite de la fiche.
+struct DetailBar: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+
+    var body: some View {
+        let live = item.deletedAt == nil
+        let editable = live && (model.vault?.canEdit(item.vaultId) ?? false)
+        HStack(spacing: 4) {
+            Spacer(minLength: 0)
+            if live {
+                IconButton(item.fav ? "star.fill" : "star", item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)",
+                           tint: item.fav ? .yellow : .secondary) { model.toggleFavorite(item) }
+                IconButton("square.and.arrow.up", "Envoi sécurisé : une page chiffrée, ouvrable avec un code envoyé à part") { model.secureSendItem = item }
+                Button { model.edit(item) } label: { Label("Modifier", systemImage: "pencil").labelStyle(.titleAndIcon) }
+                    .controlSize(.large)
+                    .disabled(!editable)
+                    .help(editable ? "Modifier (⌘E)" : "Coffre partagé en lecture seule pour toi")
+                    .padding(.horizontal, 4)
             }
-            .disabled(!live)
-            .help(item?.fav == true ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)")
-            Button { model.secureSendItem = item } label: { Label("Envoi sécurisé", systemImage: "square.and.arrow.up") }
-                .disabled(!live)
-                .help("Envoi sécurisé : une page chiffrée, ouvrable avec un code envoyé à part")
-            Menu {
-                if let item { ItemMenu(item: item) }
-            } label: { Label("Plus d'actions", systemImage: "ellipsis") }
-                .menuIndicator(.hidden)
-                .tint(.primary)
-                .disabled(item == nil)
-                .help("Plus d'actions")
+            Menu { ItemMenu(item: item) } label: {
+                Image(systemName: "ellipsis").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    .frame(width: 28, height: 26).contentShape(Rectangle())
+            }
+            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+            .help("Plus d'actions")
+            .accessibilityLabel("Plus d'actions")
         }
-        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
-        ToolbarItem(placement: .primaryAction) {
-            Button("Modifier") { if let item { model.edit(item) } }
-                .disabled(!editable)
-                .help(live && !editable ? "Coffre partagé en lecture seule pour toi" : "Modifier (⌘E)")
-        }
-        if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
-        ToolbarItem(placement: .primaryAction) { NewItemMenu() }
-    }
-
-    private var subtitle: String {
-        let n = model.filtered.count
-        if model.bulkActive { return "\(model.selectedItems.count) sélectionnés" }
-        if !model.search.trimmingCharacters(in: .whitespaces).isEmpty { return n == 1 ? "1 résultat" : "\(n) résultats" }
-        return n == 1 ? "1 élément" : "\(n) éléments"
+        .padding(.horizontal, 16)
+        .frame(height: ListHeader.height)
     }
 }
 
-/// « + » de la barre d'outils : toutes les catégories, l'identifiant d'abord (⌘N le crée directement).
+/// « Nouvel élément », à droite de la barre du haut : toutes les catégories, l'identifiant d'abord (⌘N le crée directement).
 struct NewItemMenu: View {
     @State private var open = false
 
     var body: some View {
-        // Un menu de barre d'outils ne prend jamais le style plein : bouton et popover à la place.
+        // Bouton dessiné par nous : la barre d'outils ramène les styles pleins du système à des boutons ordinaires.
         Button { open.toggle() } label: { Label("Nouvel élément", systemImage: "plus") }
-            .prominentToolbarButton()
+            .buttonStyle(FilledToolbarButton())
             .help("Nouvel élément (⌘N : identifiant)")
             .popover(isPresented: $open, arrowEdge: .bottom) { NewItemPanel(open: $open) }
     }
@@ -195,10 +220,12 @@ private struct NewItemRow: View {
 struct PaneDivider: View {
     @Binding var width: Double
     let range: ClosedRange<Double>
+    /// Faux entre la barre latérale et le contenu, où le bord du panneau suffit.
+    var line = true
     @State private var start: Double?
 
     var body: some View {
-        Rectangle().fill(Theme.hairline).frame(width: 1)
+        Rectangle().fill(line ? Theme.hairline : Color.clear).frame(width: 1)
             .overlay {
                 Color.clear.frame(width: 9).contentShape(Rectangle())
                     .onHover { inside in if inside { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() } }
@@ -221,7 +248,7 @@ struct EmptyDetail: View {
 
     var body: some View {
         VStack(spacing: 22) {
-            KeyholeMark(size: 132).opacity(0.28)
+            KeyholeMark(size: 176).opacity(0.28)
             VStack(spacing: 5) {
                 Text("Sélectionne un élément").font(.title3.weight(.semibold))
                 Text("Ou commence par l'un de ces raccourcis.").foregroundStyle(.secondary)

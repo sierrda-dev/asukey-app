@@ -40,9 +40,29 @@ enum Captures {
                 try? await Task.sleep(nanoseconds: 700_000_000)
             }
             model.selections = []
+            NotificationCenter.default.post(name: .asukeySearch, object: nil)
+            model.search = "nébula"
+            await shot(main, out, "\(theme)-9-recherche")
+            model.search = ""
+            main?.makeFirstResponder(nil)
+            // Retour et suivant : on revient à la fiche, puis on repart.
+            let before = model.filter
+            model.filter = .favorites
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            model.goBack()
+            print("Retour : \(model.filter == before ? "ok" : "raté")")
             model.filter = .sentinel
             await shot(main, out, "\(theme)-5-sentinelle")
             model.filter = .all
+            if let main, let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
+                // Fenêtre étroite : barre latérale rangée, recherche raccourcie.
+                let frame = main.frame
+                model.selections = [item.id]
+                main.setFrame(NSRect(x: frame.minX, y: frame.minY, width: 760, height: frame.height), display: true)
+                await shot(main, out, "\(theme)-10-etroite")
+                main.setFrame(frame, display: true)
+                model.selections = []
+            }
             await panel(NewItemPanel(open: .constant(true)).environmentObject(model), out, "\(theme)-7-nouvel-element")
             await panel(QuickAccessView().environmentObject(model), out, "\(theme)-8-acces-rapide")
             for tab in ["general", "securite", "apparence", "coffres"] {
@@ -52,6 +72,30 @@ enum Captures {
                 await shot(settings, out, "\(theme)-6-reglages-\(tab)")
             }
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
+        }
+        await logos(model, main, out)
+    }
+
+    /// Logos des sites : le coffre d'exemple n'a que des adresses inventées, donc de vrais sites y sont ajoutés
+    /// (dans la copie de travail) et leurs logos sont téléchargés comme à l'usage.
+    private static func logos(_ model: AppModel, _ main: NSWindow?, _ out: URL) async {
+        guard let vaultId = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") })?.vaultId else { return }
+        let sites = [("GitHub", "github.com"), ("Wikipédia", "fr.wikipedia.org"), ("Apple", "www.apple.com"), ("asukey", "asukey.com"),
+                     ("Spotify", "open.spotify.com"), ("La Poste", "www.laposte.fr"), ("Mozilla", "www.mozilla.org"), ("Box de la maison", "192.168.1.1")]
+        for (title, site) in sites {
+            var item = Item.new(category: .login, vaultId: vaultId, by: "captures")
+            item.title = title
+            item.setField("url", "https://\(site)")
+            item.setField("username", "camille.martin")
+            model.save(item)
+            print("Logo de \(site) : \(await SiteLogos.shared.logo(for: item.host) == nil ? "aucun" : "ok")")
+        }
+        model.filter = .all
+        for theme in ["light", "dark"] {
+            Theme.applyAppearance(theme)
+            model.selections = model.items.first { $0.title == "GitHub" }.map { [$0.id] } ?? []
+            focusList(main)
+            await shot(main, out, "\(theme)-11-logos")
         }
     }
 

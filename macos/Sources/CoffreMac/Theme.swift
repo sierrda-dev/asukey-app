@@ -44,6 +44,7 @@ enum Theme {
     // Surfaces du contenu : une page presque blanche, des cartes un ton au-dessus, un filet à peine visible.
     // Le verre reste réservé à la barre d'outils et à la barre latérale, dessinées par macOS.
     static let page = dynamic(light: 0xFAFAFB, dark: 0x1D1D1F)
+    static let list = dynamic(light: 0xFFFFFF, dark: 0x202022)
     static let card = dynamic(light: 0xFFFFFF, dark: 0x29292C)
     static let hairline = Color.primary.opacity(0.09)
     static let cardRadius: CGFloat = 12
@@ -198,12 +199,28 @@ struct ItemIcon: View {
     var size: CGFloat = 32
     /// Couleur du coffre, montrée quand la liste mélange plusieurs coffres.
     var vaultColor: Color?
+    /// Faux pendant une saisie : seul un logo déjà connu est montré, rien n'est demandé pour une adresse à moitié tapée.
+    var download = true
+    @State private var loaded: (host: String, image: NSImage)?
+    @AppStorage(SiteLogos.settingKey) private var logosOn = true
+
+    /// Site dont le logo remplace les initiales (identifiants et mots de passe, comme sous Windows).
+    private var host: String { logosOn && (item.category == .login || item.category == .password) ? item.host : "" }
+
+    private var logo: NSImage? {
+        guard !host.isEmpty else { return nil }
+        return SiteLogos.shared.cached(host) ?? (loaded?.host == host ? loaded?.image : nil)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
         let dot = (size * 0.3).rounded()
         ZStack {
-            if let letters = Self.letters(item) {
+            if let logo {
+                Image(nsImage: logo).resizable().interpolation(.high).clipShape(shape)
+                    .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+                    .transition(.opacity)
+            } else if let letters = Self.letters(item) {
                 let tone = Theme.monogram(item.title)
                 shape.fill(tone.fill)
                 Text(letters).font(.system(size: size * 0.4, weight: .semibold, design: .rounded)).foregroundStyle(tone.ink)
@@ -226,6 +243,12 @@ struct ItemIcon: View {
             if let vaultColor { Circle().fill(vaultColor).frame(width: dot, height: dot).offset(x: 2, y: 2) }
         }
         .accessibilityHidden(true)
+        .task(id: host) {
+            let host = host
+            guard download, !host.isEmpty, SiteLogos.shared.cached(host) == nil,
+                  let image = await SiteLogos.shared.logo(for: host), !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.2)) { loaded = (host, image) }
+        }
     }
 
     private static func letters(_ item: Item) -> String? {
@@ -399,6 +422,7 @@ struct IconButton: View {
     var tint: Color = .secondary
     let action: () -> Void
     @State private var hover = false
+    @Environment(\.isEnabled) private var enabled
 
     init(_ symbol: String, _ help: String, tint: Color = .secondary, action: @escaping () -> Void) {
         self.symbol = symbol; self.help = help; self.tint = tint; self.action = action
@@ -408,7 +432,8 @@ struct IconButton: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(tint)
                 .frame(width: 28, height: 26)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(hover ? 0.08 : 0)))
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(hover && enabled ? 0.08 : 0)))
+                .opacity(enabled ? 1 : 0.4)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -425,15 +450,6 @@ struct AccentTint: ViewModifier {
 }
 
 extension View {
-    /// Action principale de la barre d'outils : verre teinté sur macOS 26, bouton plein ailleurs.
-    @ViewBuilder
-    func prominentToolbarButton() -> some View {
-        // La barre d'outils de macOS 27 ramène les styles pleins du système à un bouton ordinaire : on dessine le nôtre.
-        if #available(macOS 27, *) { buttonStyle(FilledToolbarButton()) }
-        else if #available(macOS 26, *) { buttonStyle(.glassProminent) }
-        else { buttonStyle(.borderedProminent) }
-    }
-
     /// Pas d'anneau de focus du système (macOS 14 et plus) : pour un champ qui dessine déjà le sien.
     @ViewBuilder
     func withoutFocusRing() -> some View {
@@ -441,16 +457,18 @@ extension View {
     }
 }
 
-/// Bouton plein à la couleur d'accent, à la taille des boutons de la barre d'outils.
-private struct FilledToolbarButton: ButtonStyle {
+/// Bouton plein à la couleur d'accent, avec son texte, pour la barre du haut.
+struct FilledToolbarButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .labelStyle(.iconOnly)
-            .font(.system(size: 14, weight: .semibold))
+            .labelStyle(.titleAndIcon)
+            .font(.system(size: 13.5, weight: .medium))
             .foregroundStyle(.white)
-            .frame(width: 36, height: 28)
+            .fixedSize()
+            .padding(.horizontal, 13)
+            .frame(height: 30)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.accent))
             .brightness(configuration.isPressed ? -0.08 : 0)
             .opacity(enabled ? 1 : 0.4)

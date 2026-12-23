@@ -13,6 +13,9 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 
 - Interface refaite d'après la version Windows, avec les barres, menus et réglages habituels de macOS 26 et 27 (macOS 13 reste pris en charge).
 - Barre latérale : tous les éléments, favoris, Sentinelle, « Expire bientôt », coffres, partagés, tags, archives et corbeille ; profil en bas.
+- Fenêtre d'un seul tenant : la barre latérale et la barre du haut partagent le même fond, la liste et la fiche sont dans un panneau arrondi.
+- Barre du haut : page précédente et suivante (⌘[ et ⌘]), grande recherche, bouton « Nouvel élément ». Les actions de l'élément sont en haut de sa fiche.
+- Logos des sites dans la liste, la fiche, la Sentinelle et l'accès rapide : téléchargés directement depuis chaque site, gardés sur le Mac, désactivables dans Réglages › Confidentialité. Jamais pour les adresses locales.
 - Fiche : tous les champs dans une seule carte, robustesse en pastille, parcours de sécurité de connexion, « Qui a accès ».
 - Sentinelle en pleine largeur : score, robustesse des mots de passe et une tuile par type d'alerte.
 - Réglages rangés comme ceux du Mac : Protection, Données, Application, Avancé.

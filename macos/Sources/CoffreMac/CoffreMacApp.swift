@@ -7,6 +7,7 @@ struct CoffreMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
     @AppStorage("menuBarIcon") private var menuBarIcon = true
+    @AppStorage("sidebarShown") private var sidebarShown = true
 
     private var menuBarInserted: Binding<Bool> {
         Binding(get: { menuBarIcon }, set: { menuBarIcon = $0 })
@@ -19,7 +20,7 @@ struct CoffreMacApp: App {
                 .frame(minWidth: 640, minHeight: 520)
         }
         .defaultSize(width: 1200, height: 760)
-        .windowToolbarStyle(.unified)
+        .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Rechercher une mise à jour…") { Task { await model.checkForUpdates(manual: true) } }
@@ -34,6 +35,16 @@ struct CoffreMacApp: App {
                     .disabled(model.phase != .unlocked)
                 Button("Nouveau coffre…") { ProfileFooter.openSettings(tab: "coffres") }
                     .disabled(model.phase != .unlocked)
+            }
+            CommandGroup(replacing: .sidebar) {
+                Button(sidebarShown ? "Masquer la barre latérale" : "Afficher la barre latérale", systemImage: "sidebar.left") { sidebarShown.toggle() }
+                    .keyboardShortcut("s", modifiers: [.command, .control])
+                    .disabled(model.phase != .unlocked)
+                Button("Page précédente", systemImage: "arrow.left") { model.goBack() }
+                    .keyboardShortcut("[").disabled(model.phase != .unlocked || !model.canGoBack)
+                Button("Page suivante", systemImage: "arrow.right") { model.goForward() }
+                    .keyboardShortcut("]").disabled(model.phase != .unlocked || !model.canGoForward)
+                Divider()
             }
             CommandMenu("asukey") {
                 // ⇧⌘, : Réglages › Compte (dédié ; ⌘, reste le raccourci système des Réglages).

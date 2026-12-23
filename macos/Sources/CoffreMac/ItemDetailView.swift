@@ -3,7 +3,7 @@ import CoffreKit
 import SwiftUI
 
 /// Fiche d'un élément, dans l'ordre de la version Windows : en-tête, sécurité de connexion, champs dans une seule carte,
-/// notes, pièces jointes, accès, dernière modification. Les actions sont dans la barre d'outils.
+/// notes, pièces jointes, accès, dernière modification. Les actions sont dans la barre au-dessus (DetailBar).
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -24,7 +24,7 @@ struct ItemDetailView: View {
                 access
                 ModifiedFooter(item: item)
             }
-            .padding(.horizontal, 32).padding(.top, 20).padding(.bottom, 36)
+            .padding(.horizontal, 32).padding(.top, 6).padding(.bottom, 36)
             .frame(maxWidth: 720, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
