@@ -6,7 +6,7 @@ sans avertissement Gatekeeper, il faut un **compte Apple Developer** (payant), u
 `tools/release.ps1` (champ `mac` + SHA-256 dans `version.json`).
 
 Les cloud workers et la CI Linux **n’ont pas** ton certificat. Tout ce qui suit se fait sur
-**ton Mac** (ou via Actions `macos-latest` une fois les secrets GitHub renseignés).
+**ton Mac** (ou via Actions `macos-26-intel` une fois les secrets GitHub renseignés).
 
 Ne colle jamais de clé, mot de passe Apple ID, ou contenu `.p8` dans le chat : utilise uniquement
 les **secrets GitHub** (ou le trousseau local).
