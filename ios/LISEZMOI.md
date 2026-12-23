@@ -1,29 +1,31 @@
-# asukey pour iPhone — 0.4.1
+# asukey pour iPhone, iPad et iPhone Duo — 0.4.1
 
-Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
+Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. L'app tourne sur iPhone, iPad et iPhone Duo, en portrait et en paysage, et se redimensionne quand la fenêtre change ou quand iPhone Duo se plie. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
 ## Interface
 
 Le verre Liquid Glass est réservé à la navigation et aux commandes : barre d'onglets, barres d'outils, menus, boutons principaux. Les listes, fiches, réglages et cartes de la Sentinelle restent sur les fonds groupés du système, pour que le contenu reste lisible quand il défile sous les barres.
 
-- Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad, elle devient une barre en haut ou une barre latérale, y compris quand la fenêtre est redimensionnée.
+- Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad et sur l'écran intérieur d'iPhone Duo, elle devient une barre en haut ou une barre latérale, y compris quand la fenêtre est redimensionnée ou que l'appareil se plie.
+- Sur iPhone Duo, compilé avec Xcode 27.1 ou plus récent, les barres passent sur le côté dans certaines positions. Le menu du compte reste alors accessible par son icône.
+- L'écran de verrouillage et l'accueil de premier lancement défilent quand la hauteur manque, par exemple en paysage.
 - Accueil, Éléments, Sentinelle et Recherche partagent la photo du compte et le bouton « + ».
 - L'accueil est personnalisable : alertes de la Sentinelle, champs épinglés, favoris, récents. Le bouton de personnalisation est dans la barre d'outils. Le profil s'ouvre depuis la photo du compte.
-- La recherche montre d'abord les éléments consultés récemment. « Effacer » retire cette liste de cet iPhone.
+- La recherche montre d'abord les éléments consultés récemment. « Effacer » retire cette liste de cet appareil.
 - Dans une liste d'éléments, la catégorie et le tri sont des menus de la barre d'outils, pas une barre opaque au-dessus de la liste.
 - Le bleu d'asukey a une variante sombre et une variante contraste élevé. Les icônes de barre ont un libellé pour VoiceOver.
 
-Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone.
+Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone, ton iPad ou ton iPhone Duo. Pour que l'app occupe tout l'écran d'iPhone Duo, compile-la avec Xcode 27.1 ou plus récent.
 
 ## Ce qu'il faut
 
 - Un Mac avec **Xcode 26** (ou plus récent).
-- Un iPhone sous **iOS 26**, et son câble.
+- Un iPhone, un iPad ou un iPhone Duo sous **iOS 26** ou plus récent, et son câble. iPhone Duo demande iOS 27.
 - Ton identifiant Apple (compte gratuit) : il suffit pour la version **asukey**.
 - La version **asukey + remplissage** demande un compte **Apple Developer payant** (99 $ par an) : Apple réserve le remplissage automatique des mots de passe aux comptes payants.
 
-## Installer sur ton iPhone (compte gratuit)
+## Installer sur ton iPhone, iPad ou iPhone Duo (compte gratuit)
 
 1. Garde la structure du dossier : `ios` et `macos` côte à côte (le projet utilise `../macos`).
 2. Ouvre `ios/asukey.xcodeproj` dans Xcode. Au premier lancement, Xcode résout le module CoffreKit (quelques secondes).
@@ -31,32 +33,32 @@ Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone.
 4. Dans le navigateur de gauche, clique sur le projet **asukey**, puis sur la cible **asukey-iOS** › onglet **Signing & Capabilities** :
    - **Team** : choisis ton nom (Personal Team).
    - Si Xcode signale que l'identifiant `dev.sierrda.asukey` est déjà pris, remplace-le par exemple par `dev.sierrda.asukey.erc`.
-5. Branche l'iPhone, déverrouille-le et touche « Se fier à cet ordinateur ».
-6. Sur l'iPhone : **Réglages › Confidentialité et sécurité › Mode développeur** › active-le (l'iPhone redémarre).
-7. En haut de Xcode, choisis le schéma **asukey** et ton iPhone, puis **▶︎ (Cmd+R)**.
-8. Première ouverture : l'iPhone refuse une app d'un « développeur non approuvé ». Va dans **Réglages › Général › VPN et gestion de l'appareil**, touche ton identifiant Apple, puis **Faire confiance**.
+5. Branche l'appareil, déverrouille-le et touche « Se fier à cet ordinateur ».
+6. Sur l'appareil : **Réglages › Confidentialité et sécurité › Mode développeur** › active-le (l'appareil redémarre).
+7. En haut de Xcode, choisis le schéma **asukey** et ton appareil, puis **▶︎ (Cmd+R)**.
+8. Première ouverture : l'appareil refuse une app d'un « développeur non approuvé ». Va dans **Réglages › Général › VPN et gestion de l'appareil**, touche ton identifiant Apple, puis **Faire confiance**.
 
-Avec un compte gratuit, l'app cesse de s'ouvrir au bout de **7 jours** : rebranche l'iPhone et relance ▶︎ depuis Xcode (le coffre et les réglages sont conservés).
+Avec un compte gratuit, l'app cesse de s'ouvrir au bout de **7 jours** : rebranche l'appareil et relance ▶︎ depuis Xcode (le coffre et les réglages sont conservés).
 
 Le schéma lance l'app en configuration **Release** : sans optimisation, la dérivation Argon2id du mot de passe maître prendrait plusieurs secondes.
 
 ## Ouvrir ton coffre du PC
 
 1. Sur le PC, ton fichier `.vault` doit être dans un dossier synchronisé (pCloud Drive, `OneDrive\Documents\asukey`…).
-2. Sur l'iPhone, installe l'app **pCloud** (ou OneDrive, Dropbox) et connecte-toi. Dans l'app **Fichiers**, pCloud doit apparaître dans « Emplacements » (sinon : Fichiers › ⋯ › Modifier › active pCloud).
+2. Sur l'appareil, installe l'app **pCloud** (ou OneDrive, Dropbox) et connecte-toi. Dans l'app **Fichiers**, pCloud doit apparaître dans « Emplacements » (sinon : Fichiers › ⋯ › Modifier › active pCloud).
 3. Dans asukey : **Ouvrir mon coffre** › choisis le fichier `.vault` › mot de passe maître (et clé secrète la première fois si ton coffre en a une).
 4. asukey propose ensuite Face ID.
 
-Les modifications faites sur l'iPhone sont écrites dans le même fichier : pCloud ou OneDrive les envoie au PC, et inversement (fusion élément par élément, comme entre deux PC). asukey demande la dernière version du fichier au retour dans l'app et quand tu tires la liste vers le bas.
+Les modifications faites sur l'appareil sont écrites dans le même fichier : pCloud ou OneDrive les envoie au PC, et inversement (fusion élément par élément, comme entre deux PC). asukey demande la dernière version du fichier au retour dans l'app et quand tu tires la liste vers le bas.
 
-**Hors ligne** : asukey garde sur l'iPhone une copie du coffre, chiffrée exactement comme le fichier (illisible sans ton mot de passe maître ou Face ID, exclue des sauvegardes). Si le fichier est injoignable (avion, métro, fichier pas encore téléchargé par pCloud), le coffre s'ouvre depuis cette copie, **en lecture seule**, avec un bandeau orange ; asukey se reconnecte tout seul au fichier dès qu'il redevient lisible.
+**Hors ligne** : asukey garde sur l'appareil une copie du coffre, chiffrée exactement comme le fichier (illisible sans ton mot de passe maître ou Face ID, exclue des sauvegardes). Si le fichier est injoignable (avion, métro, fichier pas encore téléchargé par pCloud), le coffre s'ouvre depuis cette copie, **en lecture seule**, avec un bandeau orange ; asukey se reconnecte tout seul au fichier dès qu'il redevient lisible.
 
 ## Version « asukey + remplissage » (compte Apple Developer payant)
 
 1. Cibles **asukey-iOS-remplissage** et **AutoFill** › **Signing & Capabilities** : choisis l'équipe payante.
 2. Si Xcode signale que le groupe d'apps `group.dev.sierrda.asukey` est pris, change-le dans `Config/asukeyAutoFill.entitlements`, `Config/AutoFill.entitlements` et `Shared/Platform.swift` (`AppGroup.id`).
 3. Choisis le schéma **asukey + remplissage** et lance ▶︎. Elle remplace la version gratuite (même identifiant d'app) ; ouvre ton coffre une fois.
-4. Sur l'iPhone : **Réglages › Général › Remplissage automatique et mots de passe** › active **asukey**.
+4. Sur l'appareil : **Réglages › Général › Remplissage automatique et mots de passe** › active **asukey**.
 5. Dans Safari ou une app, touche un champ de connexion : asukey propose les identifiants du site au-dessus du clavier, ou touche l'icône de clé › asukey.
 
 Le remplissage automatique lit le coffre en lecture seule, après Face ID. Il ne connaît que la liste des sites et des noms d'utilisateur fournie à iOS ; les mots de passe restent dans le coffre chiffré.

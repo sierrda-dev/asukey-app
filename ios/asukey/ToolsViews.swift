@@ -74,7 +74,7 @@ struct SyncBanner: View {
     private var detail: String {
         if model.offline {
             let when = LocalCache.date.map { " du \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
-            return "Le fichier du coffre est injoignable : tu consultes la copie de cet iPhone\(when). asukey se reconnecte tout seul."
+            return "Le fichier du coffre est injoignable : tu consultes la copie de cet appareil\(when). asukey se reconnecte tout seul."
         }
         return "Le fichier du coffre n'a pas pu être écrit. asukey réessaie toutes les 5 secondes ; ne verrouille pas tout de suite."
     }
@@ -257,6 +257,8 @@ struct SentinelView: View {
             }
             .padding(.horizontal, 18)
             .padding(.bottom, 36)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
         .contentMargins(.bottom, 12, for: .scrollContent)

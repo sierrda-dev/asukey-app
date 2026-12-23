@@ -157,7 +157,7 @@ struct SharedVaultSections: View {
                 LabeledContent("Ton rôle", value: Vault.roleLabels[members.first { $0.isMe }?.role ?? ""] ?? "—")
                 if let url = v.sharedFileURL(vaultId) { LabeledContent("Fichier", value: url.lastPathComponent) }
                 if ref.status == "missing" || ref.status == "invalid" {
-                    Label(ref.status == "missing" ? "Fichier partagé introuvable sur cet iPhone" : "Fichier partagé illisible", systemImage: "exclamationmark.triangle.fill")
+                    Label(ref.status == "missing" ? "Fichier partagé introuvable sur cet appareil" : "Fichier partagé illisible", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                     Button("Choisir le fichier partagé…") { pickFile = true }
                 }
