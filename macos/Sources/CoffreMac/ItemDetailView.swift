@@ -2,8 +2,8 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Fiche d'un élément, dans l'ordre de la version Windows : en-tête, sécurité de connexion, champs dans une seule carte,
-/// notes, pièces jointes, accès, dernière modification. Les actions sont dans la barre au-dessus (DetailBar).
+/// Fiche d'un élément, sans encadré : en-tête, champs, notes, sécurité de connexion, puis ce qui existe seulement (pièces
+/// jointes, membres d'un coffre partagé) et la dernière modification. Les actions sont dans la barre au-dessus (DetailBar).
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -12,20 +12,23 @@ struct ItemDetailView: View {
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
         let live = item.deletedAt == nil
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 24) {
                 header(canEdit)
                 if !live { trashBanner(canEdit) }
+                VStack(alignment: .leading, spacing: 0) {
+                    fields
+                    if !item.notes.isEmpty { notes }
+                }
                 if let sec = SignInSecurity(item) {
+                    Rectangle().fill(Theme.hairline).frame(height: 1)
                     SignInPath(item: item, security: sec, canEdit: canEdit && live)
                 }
-                fields
-                if !item.notes.isEmpty { notes }
                 attachments(canEdit && live)
                 access
                 ModifiedFooter(item: item)
             }
-            .padding(.horizontal, 32).padding(.top, 6).padding(.bottom, 36)
-            .frame(maxWidth: 720, alignment: .leading)
+            .padding(.horizontal, 40).padding(.top, 10).padding(.bottom, 40)
+            .frame(maxWidth: 580, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
     }
@@ -34,22 +37,21 @@ struct ItemDetailView: View {
 
     /// Grande tuile, titre, puis le coffre (cliquable pour déplacer) et les tags.
     private func header(_ canEdit: Bool) -> some View {
-        HStack(alignment: .center, spacing: 18) {
-            ItemIcon(item: item, size: 64)
-            VStack(alignment: .leading, spacing: 7) {
+        HStack(alignment: .center, spacing: 20) {
+            ItemIcon(item: item, size: 68)
+            VStack(alignment: .leading, spacing: 6) {
                 Text(item.title.isEmpty ? item.category.label : item.title)
-                    .font(.system(size: 26, weight: .bold)).textSelection(.enabled).lineLimit(2)
-                HStack(spacing: 6) {
+                    .font(.system(size: 28, weight: .semibold)).textSelection(.enabled).lineLimit(2)
+                HStack(spacing: 12) {
                     vaultMenu(canEdit)
                     ForEach(item.tags, id: \.self) { t in
-                        Button { model.filter = .tag(t) } label: { Chip(text: t, tint: Theme.good) }
+                        Button { model.filter = .tag(t) } label: { Text("#\(t)").font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1) }
                             .buttonStyle(.plain).help("Voir les éléments avec le tag « \(t) »")
                     }
                 }
             }
             Spacer(minLength: 0)
         }
-        .padding(.bottom, 2)
     }
 
     @ViewBuilder
@@ -64,15 +66,13 @@ struct ItemDetailView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 6) {
-                    VaultTile(ref: ref, size: 16)
-                    Text(ref.name).font(.callout.weight(.medium)).lineLimit(1)
+                HStack(spacing: 7) {
+                    VaultDot(ref: ref, size: 9)
+                    Text(ref.name).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1)
                     if movable { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary) }
                     if !canEdit { Image(systemName: "lock").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary) }
                 }
-                .padding(.leading, 5).padding(.trailing, 9).padding(.vertical, 3)
-                .background(Capsule().fill(Color.primary.opacity(0.06)))
-                .contentShape(Capsule())
+                .contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .fixedSize()
@@ -83,15 +83,12 @@ struct ItemDetailView: View {
     }
 
     private func trashBanner(_ canEdit: Bool) -> some View {
-        Card {
-            HStack(spacing: 12) {
-                Image(systemName: "trash").foregroundStyle(.secondary)
-                Text("Cet élément est dans la corbeille.")
-                Spacer()
-                Button("Restaurer") { model.restore(item) }.buttonStyle(.borderedProminent).disabled(!canEdit)
-            }
-            .padding(.horizontal, 16).padding(.vertical, 12)
+        HStack(spacing: 8) {
+            Text("Cet élément est dans la corbeille.").foregroundStyle(.secondary)
+            Spacer()
+            QuietButton("Restaurer") { model.restore(item) }.disabled(!canEdit)
         }
+        .font(.system(size: 14))
     }
 
     // MARK: Champs
@@ -115,18 +112,12 @@ struct ItemDetailView: View {
 
     @ViewBuilder
     private var fields: some View {
-        let all = lines
-        if !all.isEmpty {
-            Card {
-                ForEach(Array(all.enumerated()), id: \.offset) { i, line in
-                    if i > 0 { CardDivider() }
-                    switch line {
-                    case let .field(label, value, secret, url, strength):
-                        FieldRow(label: label, value: value, secret: secret, isURL: url, strength: strength)
-                    case let .totp(raw): TotpRow(raw: raw)
-                    case let .passkey(rpId, userName, created): passkeyRow(rpId: rpId, userName: userName, created: created)
-                    }
-                }
+        ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+            switch line {
+            case let .field(label, value, secret, url, strength):
+                FieldRow(label: label, value: value, secret: secret, isURL: url, strength: strength)
+            case let .totp(raw): TotpRow(raw: raw)
+            case let .passkey(rpId, userName, created): passkeyRow(rpId: rpId, userName: userName, created: created)
             }
         }
     }
@@ -135,24 +126,24 @@ struct ItemDetailView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 FieldLabel("clé d'accès")
-                Text(userName.isEmpty ? rpId : userName).font(.system(size: 14)).lineLimit(1)
+                Text(userName.isEmpty ? rpId : userName).font(.system(size: 16)).lineLimit(1)
             }
+            .layoutPriority(1)
             Spacer()
             if created > 0 {
                 Text("Créée le \(Date(timeIntervalSince1970: Double(created) / 1000).formatted(date: .abbreviated, time: .omitted))")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
             }
-            Image(systemName: "person.badge.key.fill").font(.system(size: 15)).foregroundStyle(Theme.stepPasskey)
         }
-        .padding(.horizontal, 16).padding(.vertical, 11)
+        .frame(minHeight: 60)
         .help(rpId)
     }
 
     // MARK: Notes, pièces jointes, accès
 
     private var notes: some View {
-        CardSection(title: "Notes") {
-            Card {
+        VStack(alignment: .leading, spacing: 4) {
+                FieldLabel("notes")
                 Group {
                     if UserDefaults.standard.object(forKey: "markdownNotes") as? Bool ?? true,
                        let rendered = try? AttributedString(markdown: item.notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
@@ -161,12 +152,11 @@ struct ItemDetailView: View {
                         Text(item.notes)
                     }
                 }
-                .font(.system(size: 14)).lineSpacing(3)
+                .font(.system(size: 16)).lineSpacing(3)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(16)
-            }
         }
+        .padding(.vertical, 10)
     }
 
     @ViewBuilder
@@ -174,37 +164,22 @@ struct ItemDetailView: View {
         let list = item.attachments
         if !list.isEmpty {
             CardSection(title: "Pièces jointes") {
-                Card {
-                    ForEach(Array(list.enumerated()), id: \.element.id) { i, att in
-                        if i > 0 { CardDivider(inset: 56) }
-                        AttachmentRow(item: item, attachment: att, canEdit: canEdit)
-                    }
-                }
+                ForEach(list, id: \.id) { AttachmentRow(item: item, attachment: $0, canEdit: canEdit) }
             }
-        }
-        if canEdit {
-            Button { model.addAttachment(to: item) } label: { Label("Ajouter une pièce jointe…", systemImage: "paperclip") }
-                .buttonStyle(.link)
-                .padding(.leading, 4)
-                .help("50 Mo au plus, chiffrée comme le reste du coffre")
         }
     }
 
-    /// Qui peut lire l'élément : les membres d'un coffre partagé, ou toi seul.
+    /// Qui peut lire l'élément, seulement dans un coffre partagé.
     @ViewBuilder
     private var access: some View {
-        if let v = model.vault, let ref = v.vaults.first(where: { $0.id == item.vaultId }) {
-            let members = ref.shared ? v.members(ref.id) : []
+        if let v = model.vault, let ref = v.vaults.first(where: { $0.id == item.vaultId }), ref.shared {
+            let members = v.members(ref.id)
             CardSection(title: "Qui a accès") {
-                Card {
-                    if members.isEmpty {
-                        person(v.profileName.isEmpty ? "Toi" : v.profileName, v.profilePhoto,
-                               ref.shared ? "La liste des membres n'est pas disponible sur ce Mac." : "Toi seul : ce coffre n'est pas partagé.")
-                    } else {
-                        ForEach(Array(members.enumerated()), id: \.element.id) { i, m in
-                            if i > 0 { CardDivider(inset: 58) }
-                            person(m.isMe ? "\(m.name) (toi)" : m.name, m.isMe ? v.profilePhoto : nil, Vault.roleLabels[m.role] ?? m.role)
-                        }
+                if members.isEmpty {
+                    person(v.profileName.isEmpty ? "Toi" : v.profileName, v.profilePhoto, "La liste des membres n'est pas disponible sur ce Mac.")
+                } else {
+                    ForEach(members, id: \.id) { m in
+                        person(m.isMe ? "\(m.name) (toi)" : m.name, m.isMe ? v.profilePhoto : nil, Vault.roleLabels[m.role] ?? m.role)
                     }
                 }
             }
@@ -213,25 +188,25 @@ struct ItemDetailView: View {
 
     private func person(_ name: String, _ photo: String?, _ line: String) -> some View {
         HStack(spacing: 12) {
-            Avatar(name: name.replacingOccurrences(of: " (toi)", with: ""), photo: photo, size: 30)
+            Avatar(name: name.replacingOccurrences(of: " (toi)", with: ""), photo: photo, size: 30).clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: 14))
                 Text(line).font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16).padding(.vertical, 11)
+        .padding(.vertical, 6)
     }
 }
 
-/// Titre de section au-dessus d'une carte.
+/// Titre de section de la fiche.
 struct CardSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline).padding(.leading, 4).accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 14, weight: .semibold)).accessibilityAddTraits(.isHeader)
             content
         }
     }
@@ -242,11 +217,11 @@ struct FieldLabel: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text.prefix(1).uppercased() + text.dropFirst()).font(.system(size: 11.5)).foregroundStyle(.secondary)
+        Text(text.prefix(1).uppercased() + text.dropFirst()).font(.system(size: 12)).foregroundStyle(.secondary)
     }
 }
 
-/// Pied de fiche repliable : « Dernière modification … », et une fois déplié la date de création et l'historique.
+/// Pied de fiche : « Modifié le … » ; un clic déplie l'heure exacte, la date de création et l'historique.
 struct ModifiedFooter: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -255,35 +230,29 @@ struct ModifiedFooter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.easeOut(duration: 0.18)) { open.toggle() } } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
-                        .rotationEffect(.degrees(open ? 90 : 0))
-                    Text("Dernière modification \(Self.when(item.updated))")
-                }
-                .foregroundStyle(.secondary)
+                Text("Modifié le \(Self.when(item.updated, "d MMMM yyyy"))")
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .help("Date exacte, création et historique")
             if open {
                 VStack(alignment: .leading, spacing: 6) {
+                    Text("Dernière modification \(Self.when(item.updated))")
                     if item.created > 0 { Text("Créé \(Self.when(item.created))") }
                     if !(item.json["versions"]?.array ?? []).isEmpty {
                         Button("Historique des versions…") { model.versionsFor = item }.buttonStyle(.link)
                     }
                 }
-                .font(.callout).foregroundStyle(.secondary)
-                .padding(.leading, 18)
             }
         }
-        .font(.callout)
-        .padding(.leading, 4)
+        .font(.system(size: 12)).foregroundStyle(.secondary)
     }
 
     /// « vendredi 18 décembre 2026 à 11:30 ».
-    static func when(_ ms: Int64) -> String {
+    static func when(_ ms: Int64, _ format: String = "EEEE d MMMM yyyy 'à' HH:mm") -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "EEEE d MMMM yyyy 'à' HH:mm"
+        f.dateFormat = format
         return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
     }
 }
@@ -299,9 +268,8 @@ struct AttachmentRow: View {
         HStack(spacing: 12) {
             Image(systemName: "paperclip")
                 .font(.system(size: 14))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 28, height: 28)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.accent.opacity(0.12)))
+                .frame(width: 30, height: 30)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.tile))
             VStack(alignment: .leading, spacing: 2) {
                 Text(attachment.name).lineLimit(1)
                 Text(byteLabel(attachment.size))
@@ -312,7 +280,7 @@ struct AttachmentRow: View {
             IconButton("square.and.arrow.down", "Enregistrer…") { model.exportAttachment(item, attachment) }
             if canEdit { IconButton("trash", "Retirer") { model.removeAttachment(item, attachment) } }
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.vertical, 6)
     }
 
     private func byteLabel(_ n: Int) -> String {
@@ -322,16 +290,14 @@ struct AttachmentRow: View {
     }
 }
 
-/// Sécurité de connexion (« Parcours », Windows 0.4.1) : le niveau et sa phrase, puis trois étapes reliées
-/// (mot de passe, 2FA, clé d'accès). Une étape configurée prend sa couleur avec une coche ; une étape absente reste
-/// un cercle en pointillé gris. L'étape à ajouter, s'il y en a une, est un cercle en pointillé bleu avec un « + ».
+/// Sécurité de connexion (« Parcours », Windows 0.4.1) : le niveau, puis trois étapes reliées (mot de passe, 2FA, clé
+/// d'accès). Une étape configurée prend sa couleur avec une coche ; une étape absente reste un cercle en pointillé gris.
+/// L'étape à ajouter, s'il y en a une, est un cercle en pointillé bleu avec un « + ». Un clic sur le titre donne le détail.
 struct SignInPath: View {
     @EnvironmentObject var model: AppModel
     let item: Item
     let security: SignInSecurity
     let canEdit: Bool
-    /// Faux dans l'éditeur, où la ligne du formulaire est déjà une carte.
-    var carded = true
     @State private var detail = false
 
     private struct Step { let label: String; let on: Bool; let color: Color; let state: String }
@@ -346,28 +312,20 @@ struct SignInPath: View {
         let text = [security.line, "", tfaState(offer), steps[2].state].joined(separator: "\n")
         VStack(alignment: .leading, spacing: 14) {
             Button { detail.toggle() } label: {
-                HStack(spacing: 8) {
-                    Text(security.title).font(.headline).foregroundStyle(.primary)
-                    Text(security.line).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                }
-                .contentShape(Rectangle())
+                Text(security.title).font(.system(size: 14, weight: .semibold)).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(text)
             .popover(isPresented: $detail, arrowEdge: .bottom) {
                 Text(text).fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(14)
             }
-            // Traits de longueur égale entre les cercles, premier et dernier libellés contre les bords de la carte.
             HStack(alignment: .top, spacing: 0) {
-                stepView(steps[0], action: false)
-                link(steps, 1)
-                stepView(steps[1], action: offer == .twoFactor)
-                link(steps, 2)
-                stepView(steps[2], action: false)
+                stepView(steps[0], action: false, last: false)
+                stepView(steps[1], action: offer == .twoFactor, last: false)
+                stepView(steps[2], action: false, last: true)
             }
         }
-        .padding(.horizontal, carded ? 16 : 0).padding(.vertical, carded ? 14 : 4)
-        .modifier(CardBackground(on: carded))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sécurité de connexion : \(security.title). \(security.line). \(steps.map(\.state).joined(separator: ". "))")
         .accessibilityHint("Appuie pour le détail des étapes")
@@ -377,24 +335,26 @@ struct SignInPath: View {
         security.hasTwoFactor ? "2FA : activée" : offer == .twoFactor ? "2FA : possible sur ce site" : "2FA : non configurée"
     }
 
+    /// Un cercle, le trait vers l'étape suivante, et le libellé aligné à gauche dessous.
     @ViewBuilder
-    private func stepView(_ s: Step, action: Bool) -> some View {
-        let column = VStack(spacing: 5) {
-            ZStack {
-                if s.on {
-                    Circle().fill(s.color.opacity(0.16))
-                    Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(s.color)
-                } else {
-                    Circle().strokeBorder(action ? Theme.accent : Color.secondary.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [2, 2]))
-                    if action { Image(systemName: "plus").font(.system(size: 12, weight: .bold)).foregroundStyle(Theme.accent) }
+    private func stepView(_ s: Step, action: Bool, last: Bool) -> some View {
+        let column = VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                ZStack {
+                    if s.on {
+                        Circle().fill(s.color)
+                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.stepInk)
+                    } else {
+                        Circle().strokeBorder(action ? Theme.link : Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2.5]))
+                        if action { Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.link) }
+                    }
                 }
+                .frame(width: 22, height: 22)
+                if !last { Capsule().fill(Theme.hairline).frame(height: 2).frame(maxWidth: .infinity).padding(.trailing, 6) }
             }
-            .frame(width: 28, height: 28)
-            Text(s.label).font(.caption.weight(s.on || action ? .semibold : .regular))
-                .foregroundStyle(s.on ? Color.primary : action ? Theme.accent : Color.secondary)
-                .lineLimit(1)
+            Text(s.label).font(.system(size: 13)).foregroundStyle(s.on ? Color.primary : action ? Theme.link : Color.secondary).lineLimit(1)
         }
-        .frame(width: 92)
+        .frame(maxWidth: .infinity, alignment: .leading)
 
         if action {
             Button { model.edit(item) } label: { column.contentShape(Rectangle()) }
@@ -406,25 +366,10 @@ struct SignInPath: View {
             column.help(s.state).accessibilityElement(children: .ignore).accessibilityLabel(s.state)
         }
     }
-
-    /// Trait entre deux étapes : coloré quand l'étape de droite est configurée, en dégradé si celle de gauche l'est aussi.
-    private func link(_ steps: [Step], _ right: Int) -> some View {
-        let r = steps[right], l = steps[right - 1]
-        let fill: AnyShapeStyle = r.on
-            ? AnyShapeStyle(LinearGradient(colors: [l.on ? l.color : r.color, r.color], startPoint: .leading, endPoint: .trailing))
-            : AnyShapeStyle(Color.secondary.opacity(0.25))
-        return Capsule().fill(fill).frame(height: 2).frame(maxWidth: .infinity).padding(.top, 13).padding(.horizontal, -24)
-    }
-}
-
-/// Fond de carte facultatif.
-struct CardBackground: ViewModifier {
-    let on: Bool
-    func body(content: Content) -> some View { if on { Card { content } } else { content.frame(maxWidth: .infinity, alignment: .leading) } }
 }
 
 /// Champ de la fiche : un clic n'importe où sur la ligne copie. Au survol, la ligne se teinte et les actions apparaissent
-/// à droite (afficher, ouvrir, copier) ; après la copie, l'icône devient une coche verte pendant 1,5 s, sur place.
+/// à droite (ouvrir, « Copier ») ; après la copie, « Copié » reste affiché en vert 1,5 s. L'œil des secrets est toujours là.
 struct FieldRow: View {
     @EnvironmentObject var model: AppModel
     let label: String
@@ -444,16 +389,17 @@ struct FieldRow: View {
             }
             Spacer(minLength: 8)
             HStack(spacing: 2) {
-                if secret {
-                    IconButton(revealed ? "eye.slash" : "eye", revealed ? "Masquer" : "Afficher") { revealed.toggle() }
-                }
                 if isURL, let u = URL(string: value.contains("://") ? value : "https://" + value) {
                     IconButton("arrow.up.right", "Ouvrir le site") { NSWorkspace.shared.open(u) }
                 }
-                CopyButton(copied: copied, action: copyNow)
+                CopyLabel(copied: copied)
             }
-            .opacity(hover || copied || revealed ? 1 : 0)
-            if strength && !value.isEmpty { StrengthBadge(password: value).padding(.leading, 4) }
+            .opacity(hover || copied ? 1 : 0)
+            // Un mot de passe solide n'a pas besoin de le dire : la pastille ne paraît que s'il faut le changer.
+            if strength && Strength.evaluate(value).score <= 2 { StrengthBadge(password: value).padding(.leading, 4) }
+            if secret {
+                IconButton(revealed ? "eye.slash" : "eye", revealed ? "Masquer" : "Afficher") { revealed.toggle() }
+            }
         }
         .modifier(RowSurface(hover: $hover, tap: copyNow))
         .accessibilityElement(children: .ignore)
@@ -466,15 +412,16 @@ struct FieldRow: View {
 
     private var content: Text {
         if secret && !revealed {
-            return Text(String(repeating: "•", count: min(max(value.count, 8), 16))).font(.system(size: 15, weight: .bold)).tracking(1.5)
+            return Text(String(repeating: "•", count: min(max(value.count, 8), 16))).font(.system(size: 16, weight: .bold)).tracking(1.5)
         }
-        if secret { return Self.colored(value).font(.system(size: 14, design: .monospaced)) }
+        if secret { return Self.colored(value).font(.system(size: 16, design: .monospaced)) }
         guard isURL, let r = value.range(of: "://") else {
-            return Text(value).font(.system(size: 14)).foregroundColor(isURL ? Theme.link : nil)
+            return Text(value).font(.system(size: 16)).foregroundColor(isURL ? Theme.link : nil)
         }
-        // Le domaine compte plus que le protocole ; « http:// » reste visible, il est signalé par la Sentinelle.
-        return Text(value[..<r.upperBound]).font(.system(size: 14)).foregroundColor(.secondary)
-            + Text(value[r.upperBound...]).font(.system(size: 14)).foregroundColor(Theme.link)
+        // « https:// » va de soi ; « http:// » et les autres restent visibles, la Sentinelle les signale.
+        let site = Text(value[r.upperBound...]).font(.system(size: 16)).foregroundColor(Theme.link)
+        if value.lowercased().hasPrefix("https://") { return site }
+        return Text(value[..<r.upperBound]).font(.system(size: 16)).foregroundColor(.secondary) + site
     }
 
     /// Secret affiché : chiffres en bleu, symboles en rouge, pour ne pas confondre 0 et O.
@@ -495,25 +442,26 @@ struct FieldRow: View {
     }
 }
 
-/// Copier, puis une coche verte tant que la confirmation dure.
-private struct CopyButton: View {
+/// « Copier » au survol, puis « Copié » en vert : toute la ligne est cliquable, ce texte ne fait que le dire.
+private struct CopyLabel: View {
     let copied: Bool
-    let action: () -> Void
     var body: some View {
-        IconButton(copied ? "checkmark" : "doc.on.doc", copied ? "Copié" : "Copier", tint: copied ? Theme.good : .secondary, action: action)
+        Text(copied ? "Copié" : "Copier").font(.system(size: 13, weight: .medium))
+            .foregroundStyle(copied ? Theme.good : .secondary).padding(.horizontal, 4)
     }
 }
 
-/// Marges, teinte au survol et clic d'une ligne de carte.
+/// Teinte au survol et clic d'une ligne de la fiche.
 private struct RowSurface: ViewModifier {
     @Binding var hover: Bool
     let tap: () -> Void
     func body(content: Content) -> some View {
         content
-            .padding(.leading, 16).padding(.trailing, 12)
-            .frame(minHeight: 54)
-            .padding(.vertical, 2)
-            .background(Color.primary.opacity(hover ? 0.035 : 0))
+            .padding(.leading, 14).padding(.trailing, 8)
+            .frame(minHeight: 60)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(hover ? 0.04 : 0)))
+            // La teinte déborde de la colonne : le texte, lui, reste aligné sur le titre.
+            .padding(.leading, -14).padding(.trailing, -8)
             .contentShape(Rectangle())
             .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hover = inside } }
             .onTapGesture(perform: tap)
@@ -535,7 +483,7 @@ private struct SecretRevealAction: ViewModifier {
     }
 }
 
-/// Code 2FA qui se renouvelle, avec le temps restant dans un petit anneau.
+/// Code 2FA qui se renouvelle, avec les secondes restantes à droite.
 struct TotpRow: View {
     @EnvironmentObject var model: AppModel
     let raw: String
@@ -543,23 +491,24 @@ struct TotpRow: View {
     @State private var copied = false
 
     var body: some View {
-        let period = max(1, (try? Totp.parse(raw).period) ?? 30)
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let r = try? Totp.code(raw, at: ctx.date)
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 3) {
                     FieldLabel("code à usage unique")
                     if let r {
-                        HStack(spacing: 12) {
-                            Text(Self.spaced(r.code)).font(.system(size: 19, weight: .medium, design: .rounded)).monospacedDigit()
-                            ring(r.secondsLeft, period)
-                        }
+                        Text(Self.spaced(r.code)).font(.system(size: 16)).monospacedDigit().tracking(0.6)
                     } else {
                         Text("Clé 2FA illisible").foregroundStyle(Theme.alert)
                     }
                 }
                 Spacer(minLength: 8)
-                if r != nil { CopyButton(copied: copied, action: copy).opacity(hover || copied ? 1 : 0) }
+                if let r {
+                    CopyLabel(copied: copied).opacity(hover || copied ? 1 : 0)
+                    Text("\(r.secondsLeft) s").font(.system(size: 13)).monospacedDigit()
+                        .foregroundStyle(r.secondsLeft <= 5 ? Theme.alert : .secondary)
+                        .frame(minWidth: 28, alignment: .trailing)
+                }
             }
             .modifier(RowSurface(hover: $hover, tap: copy))
             .accessibilityElement(children: .ignore)
@@ -567,21 +516,6 @@ struct TotpRow: View {
             .accessibilityHint("Appuie pour copier le code")
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(named: "Copier") { copy() }
-        }
-    }
-
-    private func ring(_ left: Int, _ period: Int) -> some View {
-        let tint = left <= 5 ? Theme.alert : Theme.accent
-        return HStack(spacing: 5) {
-            ZStack {
-                Circle().stroke(tint.opacity(0.18), lineWidth: 2.5)
-                Circle().trim(from: 0, to: CGFloat(left) / CGFloat(period))
-                    .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round)).rotationEffect(.degrees(-90))
-                    .animation(.linear(duration: 1), value: left)
-            }
-            .frame(width: 14, height: 14)
-            Text("\(left)").font(.callout).monospacedDigit().foregroundStyle(left <= 5 ? Theme.alert : .secondary)
-                .frame(minWidth: 16, alignment: .leading)
         }
     }
 

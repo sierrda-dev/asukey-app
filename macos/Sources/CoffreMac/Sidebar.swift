@@ -2,14 +2,14 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Barre latérale, dans l'ordre de la version Windows : rubriques, mes coffres, partagés, tags ; archives, corbeille et
-/// profil fixés en bas. Lignes et sélection sont celles de macOS ; le fond est celui de la fenêtre (WindowChrome).
+/// Barre latérale épurée : trois rubriques, les coffres (partagés compris), le profil en bas. Les icônes sont neutres, la
+/// couleur est réservée aux coffres. Archives et corbeille sont dans le menu du profil ; les tags sont dans le filtre de la
+/// liste, et ici seulement si on les demande dans Réglages › Apparence. Le fond est celui de la fenêtre (WindowChrome).
 struct Sidebar: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("sidebarTags") private var showTags = true
+    @AppStorage("sidebarTags") private var showTags = false
     @AppStorage("sidebarCounts") private var showCounts = false
     @AppStorage("sidebarVaultsOpen") private var vaultsOpen = true
-    @AppStorage("sidebarSharedOpen") private var sharedOpen = true
     @AppStorage("sidebarTagsOpen") private var tagsOpen = true
 
     var body: some View {
@@ -23,30 +23,18 @@ struct Sidebar: View {
     private var list: some View {
         List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f; model.clearSelection() } })) {
             Section {
-                row("Tous les éléments", "square.grid.2x2.fill", .all, Theme.accent)
-                row("Favoris", "star.fill", .favorites, Theme.hex("#F59E0B"))
-                alertRow("Sentinelle", "checkmark.shield.fill", .sentinel, model.alertIds.count, Theme.good)
-                if !model.expiringIds.isEmpty || model.filter == .expiring {
-                    alertRow("Expire bientôt", "clock.fill", .expiring, model.expiringIds.count, Theme.warn)
-                }
+                row("Tous les éléments", "tray", .all)
+                row("Favoris", "star", .favorites)
+                sentinelRow
             }
             if let v = model.vault {
-                let mine = v.vaults.filter { !$0.shared }
-                let shared = v.vaults.filter(\.shared)
                 SidebarSection(title: "Coffres", open: $vaultsOpen, addLabel: "Nouveau coffre…", add: { ProfileFooter.openSettings(tab: "coffres") }) {
-                    ForEach(mine) { vaultRow($0) }
-                }
-                SidebarSection(title: "Partagés", open: $sharedOpen) {
-                    ForEach(shared) { vaultRow($0) }
-                    if shared.isEmpty {
-                        Button { ProfileFooter.openSettings(tab: "coffres") } label: { Label("Partager un coffre…", systemImage: "person.badge.plus") }
-                            .buttonStyle(.plain)
-                    }
+                    ForEach(v.vaults.filter { !$0.shared } + v.vaults.filter(\.shared)) { vaultRow($0) }
                 }
             }
             if showTags && !model.tags.isEmpty {
                 SidebarSection(title: "Tags", open: $tagsOpen) {
-                    ForEach(model.tags, id: \.self) { row($0, "tag.fill", .tag($0), Theme.color(from: $0)) }
+                    ForEach(model.tags, id: \.self) { row($0, "tag", .tag($0)) }
                 }
             }
         }
@@ -61,8 +49,6 @@ struct Sidebar: View {
     private var footer: some View {
         if let v = model.vault {
             VStack(alignment: .leading, spacing: 2) {
-                PinnedRow(title: "Archives", symbol: "archivebox", on: model.filter == .archive) { open(.archive) }
-                PinnedRow(title: "Corbeille", symbol: "trash", on: model.filter == .trash) { open(.trash) }
                 if v.isTravelMode {
                     Button { ProfileFooter.openSettings(tab: "voyage") } label: {
                         Label("Mode voyage activé", systemImage: "airplane").font(.callout.weight(.medium)).foregroundStyle(Theme.warn)
@@ -77,43 +63,39 @@ struct Sidebar: View {
         }
     }
 
-    private func open(_ f: Filter) { model.filter = f; model.clearSelection() }
-
-    private func label(_ title: String, _ symbol: String, _ color: Color) -> some View {
-        Label { Text(title).lineLimit(1) } icon: { Image(systemName: symbol).foregroundStyle(color) }
+    private func label(_ title: String, _ symbol: String) -> some View {
+        Label { Text(title).lineLimit(1) } icon: { Image(systemName: symbol).foregroundStyle(.primary) }
             .font(.system(size: 14)).padding(.vertical, 5)
     }
 
-    private func row(_ title: String, _ symbol: String, _ f: Filter, _ color: Color) -> some View {
-        label(title, symbol, color)
+    private func row(_ title: String, _ symbol: String, _ f: Filter) -> some View {
+        label(title, symbol)
             .badge(showCounts ? model.count(f) : 0)
             .tag(f)
     }
 
-    /// Rubrique à alertes : le nombre en blanc sur rouge, comme sous Windows.
-    private func alertRow(_ title: String, _ symbol: String, _ f: Filter, _ alerts: Int, _ color: Color) -> some View {
-        HStack {
-            label(title, symbol, color)
+    /// Sentinelle : le nombre de mots de passe à changer, en gris à droite.
+    private var sentinelRow: some View {
+        let alerts = model.alertIds.count
+        return HStack {
+            label("Sentinelle", "shield")
             Spacer(minLength: 4)
             if alerts > 0 {
-                Text(alerts > 99 ? "99+" : "\(alerts)")
-                    .font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
-                    .padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-                    .background(Capsule().fill(Theme.alert))
+                Text(alerts > 99 ? "99+" : "\(alerts)").font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(.secondary)
             }
         }
-        .tag(f)
+        .tag(Filter.sentinel)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(alerts > 0 ? "\(title), \(alerts) alerte\(alerts > 1 ? "s" : "")" : title)
+        .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : "Sentinelle")
     }
 
     private func vaultRow(_ ref: Vault.VaultRef) -> some View {
         Label {
             HStack(spacing: 5) {
                 Text(ref.name).lineLimit(1)
-                if ref.shared, ref.status != "ok" { SharedBadge(status: ref.status) }
+                if ref.shared { SharedBadge(status: ref.status) }
             }
-        } icon: { VaultTile(ref: ref) }
+        } icon: { VaultDot(ref: ref) }
             .font(.system(size: 14)).padding(.vertical, 5)
             .badge(showCounts ? model.count(.vault(ref.id)) : 0)
             .tag(Filter.vault(ref.id))
@@ -126,21 +108,23 @@ struct Sidebar: View {
     }
 }
 
-/// Section repliable : chevron et titre à gauche, toujours visibles, bouton d'ajout à droite.
+/// Section repliable : un titre discret ; le chevron et le bouton d'ajout apparaissent au survol.
 struct SidebarSection<Content: View>: View {
     let title: String
     @Binding var open: Bool
     var addLabel = ""
     var add: (() -> Void)?
     @ViewBuilder let content: Content
+    @State private var hover = false
 
     var body: some View {
         Section { if open { content } } header: {
             HStack(spacing: 7) {
                 Button { withAnimation(.easeOut(duration: 0.18)) { open.toggle() } } label: {
                     HStack(spacing: 7) {
-                        Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).rotationEffect(.degrees(open ? 0 : -90))
-                        Text(title.uppercased()).font(.system(size: 11.5, weight: .semibold))
+                        Text(title).font(.system(size: 12, weight: .medium))
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).rotationEffect(.degrees(open ? 0 : -90))
+                            .opacity(hover || !open ? 1 : 0)
                     }
                     .contentShape(Rectangle())
                 }
@@ -150,38 +134,14 @@ struct SidebarSection<Content: View>: View {
                 Spacer(minLength: 0)
                 if let add {
                     Button(action: add) { Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).frame(width: 20, height: 20).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).help(addLabel).accessibilityLabel(addLabel)
+                        .buttonStyle(.plain).help(addLabel).accessibilityLabel(addLabel).opacity(hover ? 1 : 0)
                 }
             }
             .foregroundStyle(.secondary)
-            .padding(.top, 8).padding(.bottom, 2)
-        }
-    }
-}
-
-/// Ligne fixe sous la liste (Archives, Corbeille), avec le même aspect que les lignes du dessus.
-private struct PinnedRow: View {
-    let title: String
-    let symbol: String
-    let on: Bool
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 20)
-                Text(title)
-                Spacer(minLength: 0)
-            }
-            .font(.system(size: 14))
-            .padding(.horizontal, 8).frame(height: 32)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(on ? 0.12 : hover ? 0.05 : 0)))
+            .padding(.top, 10).padding(.bottom, 2)
             .contentShape(Rectangle())
+            .onHover { hover = $0 }
         }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -194,6 +154,9 @@ struct ProfileFooter: View {
 
     var body: some View {
         Menu {
+            Button("Archives", systemImage: "archivebox") { model.filter = .archive; model.clearSelection() }
+            Button("Corbeille", systemImage: "trash") { model.filter = .trash; model.clearSelection() }
+            Divider()
             Button("Compte…", systemImage: "person.crop.circle") { Self.openSettings(tab: "compte") }
             Button("Réglages…", systemImage: "gearshape") { Self.openSettings(tab: "general") }
             Button("Rechercher une mise à jour…", systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
@@ -202,8 +165,8 @@ struct ProfileFooter: View {
             Button("Verrouiller", systemImage: "lock") { model.lock() }
         } label: {
             HStack(spacing: 10) {
-                Avatar(name: name, photo: photo, size: 28)
-                Text(name.isEmpty ? "Mon compte" : name).font(.body.weight(.medium)).lineLimit(1)
+                Avatar(name: name, photo: photo, size: 28).clipShape(Circle())
+                Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 14)).lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
             }
@@ -215,7 +178,7 @@ struct ProfileFooter: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .onHover { hover = $0 }
-        .help("Compte, réglages, mises à jour, verrouillage")
+        .help("Archives, corbeille, compte, réglages, verrouillage")
         .accessibilityLabel("Compte de \(name.isEmpty ? "ce coffre" : name)")
     }
 
