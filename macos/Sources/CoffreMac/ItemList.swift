@@ -84,7 +84,7 @@ struct ItemList: View {
     }
 }
 
-/// Ligne de la liste : tuile, titre en gras, identifiant en gris ; à droite, l'étoile et le point d'alerte.
+/// Ligne de la liste : tuile, grand titre, identifiant nettement plus petit et gris ; à droite, l'étoile et le point d'alerte.
 struct ItemRow: View {
     enum Mark { case alert, expiring }
     let item: Item
@@ -96,11 +96,11 @@ struct ItemRow: View {
         HStack(spacing: compact ? 9 : 12) {
             ItemIcon(item: item, size: compact ? 22 : 36, vaultColor: vaultColor)
             if compact {
-                Text(item.title).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
-                Text(item.subtitle).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1).layoutPriority(1)
+                Text(item.subtitle).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
             } else {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.title).font(.system(size: 16, weight: .medium)).lineLimit(1)
                     Text(item.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
