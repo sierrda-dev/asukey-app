@@ -128,10 +128,11 @@ struct ItemDetailView: View {
                 FieldLabel("clé d'accès")
                 Text(userName.isEmpty ? rpId : userName).font(.system(size: 16)).lineLimit(1)
             }
+            .layoutPriority(1)
             Spacer()
             if created > 0 {
                 Text("Créée le \(Date(timeIntervalSince1970: Double(created) / 1000).formatted(date: .abbreviated, time: .omitted))")
-                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .frame(minHeight: 60)

@@ -138,7 +138,7 @@ struct ListHeader: View {
             .help("Filtrer et trier")
             .accessibilityLabel("Filtrer et trier")
         }
-        .padding(.leading, 20).padding(.trailing, 18)
+        .padding(.leading, 16).padding(.trailing, 18)
         .frame(height: Self.height)
         .onChange(of: model.filter) { _ in
             // La catégorie choisie ne survit pas à un changement de rubrique si elle n'y a plus d'éléments.
