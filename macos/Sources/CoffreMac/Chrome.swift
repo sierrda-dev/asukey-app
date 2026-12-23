@@ -41,6 +41,7 @@ struct ContentPanel: ViewModifier {
 struct TopBar: View {
     @EnvironmentObject var model: AppModel
     @Binding var sidebarShown: Bool
+    @State private var searching = false
     let sidebarWidth: CGFloat
     let windowWidth: CGFloat
 
@@ -56,8 +57,13 @@ struct TopBar: View {
             Color.clear.frame(width: lead, height: 1)
             IconButton("arrow.left", "Page précédente (⌘[)") { model.goBack() }.disabled(!model.canGoBack)
             IconButton("arrow.right", "Page suivante (⌘])") { model.goForward() }.disabled(!model.canGoForward)
-            SearchField(text: $model.search, prompt: prompt)
-                .frame(width: searchWidth).padding(.leading, 8)
+            SearchField(text: $model.search, focused: $searching, prompt: prompt)
+                .padding(.horizontal, 6)
+                .frame(width: searchWidth, height: 30)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.list))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(searching ? Theme.accent : Color.primary.opacity(0.16), lineWidth: searching ? 2 : 1))
+                .padding(.leading, 8)
         }
     }
 
@@ -69,15 +75,20 @@ struct TopBar: View {
     }
 }
 
-/// Champ de recherche de macOS (loupe, croix, Échap), en grande taille. ⌘F lui donne le focus.
+/// Champ de recherche de macOS (loupe, croix, Échap), sans son cadre : TopBar le dessine. ⌘F lui donne le focus.
 struct SearchField: NSViewRepresentable {
     @Binding var text: String
+    @Binding var focused: Bool
     let prompt: String
 
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text, focused: $focused) }
 
     func makeNSView(context: Context) -> NSSearchField {
-        let f = NSSearchField()
+        let f = Field()
+        f.onFocus = { [weak c = context.coordinator] in c?.focused.wrappedValue = true }
+        f.isBezeled = false
+        f.drawsBackground = false
+        f.focusRingType = .none
         f.controlSize = .large
         f.font = .systemFont(ofSize: 14)
         f.sendsSearchStringImmediately = true
@@ -94,12 +105,25 @@ struct SearchField: NSViewRepresentable {
         f.placeholderString = prompt
     }
 
+    private final class Field: NSSearchField {
+        var onFocus: (() -> Void)?
+
+        override func becomeFirstResponder() -> Bool {
+            let ok = super.becomeFirstResponder()
+            if ok { DispatchQueue.main.async { [weak self] in self?.onFocus?() } }
+            return ok
+        }
+    }
+
     @MainActor
     final class Coordinator: NSObject, NSSearchFieldDelegate {
         var text: Binding<String>
+        let focused: Binding<Bool>
         private weak var field: NSSearchField?
 
-        init(text: Binding<String>) { self.text = text }
+        init(text: Binding<String>, focused: Binding<Bool>) { self.text = text; self.focused = focused }
+
+        func controlTextDidEndEditing(_ n: Notification) { focused.wrappedValue = false }
 
         func observe(_ f: NSSearchField) {
             field = f

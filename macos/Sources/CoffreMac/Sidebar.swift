@@ -73,7 +73,7 @@ struct Sidebar: View {
                 }
                 ProfileFooter(name: v.profileName, photo: v.profilePhoto)
             }
-            .padding(.horizontal, 10).padding(.bottom, 10).padding(.top, 6)
+            .padding(.horizontal, 10).padding(.bottom, 10).padding(.top, 12)
         }
     }
 

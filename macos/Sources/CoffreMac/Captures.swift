@@ -40,6 +40,17 @@ enum Captures {
                 try? await Task.sleep(nanoseconds: 700_000_000)
             }
             model.selections = []
+            NotificationCenter.default.post(name: .asukeySearch, object: nil)
+            model.search = "nébula"
+            await shot(main, out, "\(theme)-9-recherche")
+            model.search = ""
+            main?.makeFirstResponder(nil)
+            // Retour et suivant : on revient à la fiche, puis on repart.
+            let before = model.filter
+            model.filter = .favorites
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            model.goBack()
+            print("Retour : \(model.filter == before ? "ok" : "raté")")
             model.filter = .sentinel
             await shot(main, out, "\(theme)-5-sentinelle")
             model.filter = .all

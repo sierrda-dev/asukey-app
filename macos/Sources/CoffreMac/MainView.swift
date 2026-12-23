@@ -41,6 +41,8 @@ struct MainView: View {
                     .environment(\.colorScheme, chromeScheme)
             }
             .plain()
+            // Pousse « Nouvel élément » contre le bord droit.
+            if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
             ToolbarItem(placement: .primaryAction) { NewItemMenu() }.plain()
         }
         .sheet(item: $model.editing) { item in
@@ -246,7 +248,7 @@ struct EmptyDetail: View {
 
     var body: some View {
         VStack(spacing: 22) {
-            KeyholeMark(size: 132).opacity(0.28)
+            KeyholeMark(size: 176).opacity(0.28)
             VStack(spacing: 5) {
                 Text("Sélectionne un élément").font(.title3.weight(.semibold))
                 Text("Ou commence par l'un de ces raccourcis.").foregroundStyle(.secondary)
