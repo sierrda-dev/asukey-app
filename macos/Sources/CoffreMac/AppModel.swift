@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
     @Published var listCategory: Category?
     /// Sélection de la liste (⌘-clic / ⇧-clic pour plusieurs ; actions groupées dès 2).
     @Published var selections: Set<String> = []
+    @Published private var places: [Place] = []
+    @Published private var placeIndex = 0
     /// Dernier élément cliqué seul (compatibilité menus / détail).
     var selection: String? {
         get { selections.count == 1 ? selections.first : nil }
@@ -216,6 +218,7 @@ final class AppModel: ObservableObject {
         vault = nil
         items = []
         selections = []
+        forgetPlaces()
         editing = nil
         Strength.clearCache()
         Pwned.clearCache()
@@ -401,6 +404,37 @@ final class AppModel: ObservableObject {
     var bulkActive: Bool { selectedItems.count > 1 }
 
     func clearSelection() { selections = [] }
+
+    // MARK: Retour et suivant
+
+    /// Endroit visité : une rubrique et l'élément affiché.
+    private struct Place: Equatable { let filter: Filter; let selection: String? }
+
+    var canGoBack: Bool { placeIndex > 0 }
+    var canGoForward: Bool { placeIndex < places.count - 1 }
+
+    /// Note l'endroit affiché. Une visite après un retour efface la suite, comme dans un navigateur.
+    func recordPlace() {
+        guard selections.count <= 1 else { return }
+        let here = Place(filter: filter, selection: selections.first)
+        guard places.indices.contains(placeIndex) else { places = [here]; placeIndex = 0; return }
+        guard places[placeIndex] != here else { return }
+        // Changer de rubrique vide la sélection dans la foulée : une seule étape pour les deux.
+        places = Array(places.prefix(placeIndex + 1).suffix(50)) + [here]
+        placeIndex = places.count - 1
+    }
+
+    func goBack() { visit(placeIndex - 1) }
+    func goForward() { visit(placeIndex + 1) }
+
+    private func visit(_ index: Int) {
+        guard places.indices.contains(index) else { return }
+        placeIndex = index
+        filter = places[index].filter
+        selections = places[index].selection.map { [$0] } ?? []
+    }
+
+    private func forgetPlaces() { places = []; placeIndex = 0 }
 
     func selectAllVisible() {
         let ids = filtered.map(\.id)

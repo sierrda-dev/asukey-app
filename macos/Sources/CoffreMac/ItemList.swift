@@ -19,13 +19,15 @@ struct ItemList: View {
             if model.searchQuery.hasFilters { SearchFilterBar() }
             List(selection: $model.selections) {
                 ForEach(grouped(list)) { g in
-                    Section(g.id) {
+                    Section {
                         ForEach(g.items) { item in
                             ItemRow(item: item, compact: density == "compact", vaultColor: colors[item.vaultId], mark: mark(item))
                                 .tag(item.id)
                                 .contextMenu { ItemMenu(item: item) }
                                 .listRowSeparator(.hidden)
                         }
+                    } header: {
+                        Text(g.id.uppercased()).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -34,7 +36,7 @@ struct ItemList: View {
             .scrollContentBackground(.hidden)
             .overlay { if list.isEmpty { EmptyList() } }
         }
-        .background(Theme.page)
+        .background(Theme.list)
         .onExitCommand { if model.bulkActive { model.clearSelection() } }
     }
 
@@ -92,13 +94,13 @@ struct ItemRow: View {
 
     var body: some View {
         HStack(spacing: compact ? 9 : 12) {
-            ItemIcon(item: item, size: compact ? 22 : 34, vaultColor: vaultColor)
+            ItemIcon(item: item, size: compact ? 22 : 36, vaultColor: vaultColor)
             if compact {
                 Text(item.title).fontWeight(.semibold).lineLimit(1).layoutPriority(1)
                 Text(item.subtitle).foregroundStyle(.secondary).lineLimit(1)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
+                    Text(item.title).font(.system(size: 14.5, weight: .semibold)).lineLimit(1)
                     Text(item.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -113,7 +115,7 @@ struct ItemRow: View {
                     .accessibilityLabel(mark == .alert ? "Mot de passe à changer" : "Expire bientôt")
             }
         }
-        .padding(.vertical, compact ? 1 : 6)
+        .padding(.vertical, compact ? 1 : 8)
     }
 }
 
@@ -121,21 +123,23 @@ struct ItemRow: View {
 struct ListHeader: View {
     @EnvironmentObject var model: AppModel
     @Binding var sort: String
+    /// Même hauteur que la barre d'actions de la fiche, à côté.
+    static let height: CGFloat = 50
 
     var body: some View {
         let present = Category.allCases.filter { c in model.list(for: model.filter, query: model.search).contains { $0.category == c } }
         HStack(spacing: 6) {
             Menu {
                 Picker("Catégorie", selection: $model.listCategory) {
-                    Label("Toutes les catégories", systemImage: "square.3.layers.3d").tag(Category?.none)
+                    Label("Toutes les catégories", systemImage: "square.grid.2x2.fill").tag(Category?.none)
                     Divider()
                     ForEach(present) { c in Label(c.label, systemImage: Theme.symbol(c)).tag(Category?.some(c)) }
                 }
                 .pickerStyle(.inline).labelsHidden()
             } label: {
                 HStack(spacing: 7) {
-                    Image(systemName: model.listCategory.map { Theme.symbol($0) } ?? "square.3.layers.3d").foregroundStyle(Theme.link)
-                    Text(model.listCategory?.label ?? "Toutes les catégories").fontWeight(.medium)
+                    Image(systemName: model.listCategory.map { Theme.symbol($0) } ?? "square.grid.2x2.fill").foregroundStyle(Theme.link)
+                    Text(model.listCategory?.label ?? "Toutes les catégories").font(.system(size: 14.5, weight: .medium))
                     Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
                 }
                 .contentShape(Rectangle())
@@ -143,6 +147,8 @@ struct ListHeader: View {
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .fixedSize()
             .help("Filtrer par catégorie")
+            Text("\(model.filtered.count)").monospacedDigit().foregroundStyle(.secondary)
+                .accessibilityLabel("\(model.filtered.count) éléments")
             Spacer()
             Menu {
                 Picker("Trier par", selection: $sort) {
@@ -160,7 +166,8 @@ struct ListHeader: View {
             .help("Trier")
             .accessibilityLabel("Trier")
         }
-        .padding(.leading, 20).padding(.trailing, 12).padding(.vertical, 7)
+        .padding(.leading, 20).padding(.trailing, 12)
+        .frame(height: Self.height)
         .onChange(of: model.filter) { _ in
             // La catégorie choisie ne survit pas à un changement de rubrique si elle n'y a plus d'éléments.
             if let c = model.listCategory, !model.list(for: model.filter).contains(where: { $0.category == c }) { model.listCategory = nil }

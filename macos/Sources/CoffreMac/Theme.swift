@@ -44,6 +44,7 @@ enum Theme {
     // Surfaces du contenu : une page presque blanche, des cartes un ton au-dessus, un filet à peine visible.
     // Le verre reste réservé à la barre d'outils et à la barre latérale, dessinées par macOS.
     static let page = dynamic(light: 0xFAFAFB, dark: 0x1D1D1F)
+    static let list = dynamic(light: 0xFFFFFF, dark: 0x202022)
     static let card = dynamic(light: 0xFFFFFF, dark: 0x29292C)
     static let hairline = Color.primary.opacity(0.09)
     static let cardRadius: CGFloat = 12
@@ -399,6 +400,7 @@ struct IconButton: View {
     var tint: Color = .secondary
     let action: () -> Void
     @State private var hover = false
+    @Environment(\.isEnabled) private var enabled
 
     init(_ symbol: String, _ help: String, tint: Color = .secondary, action: @escaping () -> Void) {
         self.symbol = symbol; self.help = help; self.tint = tint; self.action = action
@@ -408,7 +410,8 @@ struct IconButton: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(tint)
                 .frame(width: 28, height: 26)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(hover ? 0.08 : 0)))
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(hover && enabled ? 0.08 : 0)))
+                .opacity(enabled ? 1 : 0.4)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -425,15 +428,6 @@ struct AccentTint: ViewModifier {
 }
 
 extension View {
-    /// Action principale de la barre d'outils : verre teinté sur macOS 26, bouton plein ailleurs.
-    @ViewBuilder
-    func prominentToolbarButton() -> some View {
-        // La barre d'outils de macOS 27 ramène les styles pleins du système à un bouton ordinaire : on dessine le nôtre.
-        if #available(macOS 27, *) { buttonStyle(FilledToolbarButton()) }
-        else if #available(macOS 26, *) { buttonStyle(.glassProminent) }
-        else { buttonStyle(.borderedProminent) }
-    }
-
     /// Pas d'anneau de focus du système (macOS 14 et plus) : pour un champ qui dessine déjà le sien.
     @ViewBuilder
     func withoutFocusRing() -> some View {
@@ -441,16 +435,18 @@ extension View {
     }
 }
 
-/// Bouton plein à la couleur d'accent, à la taille des boutons de la barre d'outils.
-private struct FilledToolbarButton: ButtonStyle {
+/// Bouton plein à la couleur d'accent, avec son texte, pour la barre du haut.
+struct FilledToolbarButton: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .labelStyle(.iconOnly)
-            .font(.system(size: 14, weight: .semibold))
+            .labelStyle(.titleAndIcon)
+            .font(.system(size: 13.5, weight: .medium))
             .foregroundStyle(.white)
-            .frame(width: 36, height: 28)
+            .fixedSize()
+            .padding(.horizontal, 13)
+            .frame(height: 30)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.accent))
             .brightness(configuration.isPressed ? -0.08 : 0)
             .opacity(enabled ? 1 : 0.4)

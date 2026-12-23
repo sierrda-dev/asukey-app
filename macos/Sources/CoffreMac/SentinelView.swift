@@ -91,7 +91,11 @@ struct SentinelView: View {
         ScrollView {
             Group {
                 if let kind {
-                    SentinelList(kind: kind)
+                    VStack(alignment: .leading, spacing: 14) {
+                        Button { self.kind = nil } label: { Label("Sentinelle", systemImage: "chevron.left").foregroundStyle(Theme.link) }
+                            .buttonStyle(.plain).help("Retour à la Sentinelle")
+                        SentinelList(kind: kind)
+                    }
                 } else {
                     overview(r)
                 }
@@ -101,18 +105,6 @@ struct SentinelView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Theme.page)
-        .navigationTitle(kind?.title ?? "Sentinelle")
-        .navigationSubtitle("")
-        .toolbar {
-            if kind != nil {
-                ToolbarItem(placement: .navigation) {
-                    Button { kind = nil } label: { Label("Retour à la Sentinelle", systemImage: "chevron.left") }
-                        .help("Retour à la Sentinelle (⌘[)")
-                        .keyboardShortcut("[")
-                }
-            }
-            ToolbarItem(placement: .primaryAction) { NewItemMenu() }
-        }
         .task(id: model.items.count) { if model.breachCheck { await model.checkBreaches() } }
         .sheet(isPresented: $repairing) { RepairSheet().environmentObject(model) }
         // La liste ouverte se ferme d'elle-même quand son dernier élément est réglé.
