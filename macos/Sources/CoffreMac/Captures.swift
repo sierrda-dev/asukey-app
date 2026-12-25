@@ -25,6 +25,7 @@ enum Captures {
         for theme in ["light", "dark"] {
             Theme.applyAppearance(theme)
             model.lock()
+            model.lockShowPhoto = theme == "light"
             model.choose(existing: vault)
             await shot(main, out, "\(theme)-1-verrouillage")
             do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); exit(1) }
@@ -55,16 +56,14 @@ enum Captures {
             await shot(main, out, "\(theme)-5-sentinelle")
             // Changement de mot de passe pas à pas : étape 1, puis étape 3 (changement commencé).
             model.passwordChange = PasswordChangeRequest()
-            await shot(main?.attachedSheet ?? main, out, "\(theme)-11-changer-1", sheetOf: main)
+            await shot(main, out, "\(theme)-11-changer-1")
             model.passwordChange = nil
-            try? await Task.sleep(nanoseconds: 700_000_000)
             if let first = model.report.reused.first ?? model.report.weak.first {
                 model.run { try $0.setPendingPassword(first.id, "Exemple-7#captures-Kp9") }
                 model.passwordChange = PasswordChangeRequest(itemId: first.id)
-                await shot(main?.attachedSheet ?? main, out, "\(theme)-11-changer-3", sheetOf: main)
+                await shot(main, out, "\(theme)-11-changer-3")
                 model.passwordChange = nil
                 model.run { try $0.setPendingPassword(first.id, nil) }
-                try? await Task.sleep(nanoseconds: 700_000_000)
             }
             model.filter = .all
             if let main, let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
@@ -76,9 +75,41 @@ enum Captures {
                 main.setFrame(frame, display: true)
                 model.selections = []
             }
-            await panel(NewItemPanel(open: .constant(true)).environmentObject(model), out, "\(theme)-7-nouvel-element")
+            // Pilules ouvertes dans la fenêtre, puis plusieurs éléments cochés.
+            model.go(.all)
+            try? await Task.sleep(nanoseconds: 400_000_000) // changer d'élément referme les pilules
+            for (pill, name) in [(OpenPill.account, "compte"), (.filter, "filtrer"), (.newItem, "nouvel-element")] {
+                model.openPill = pill
+                await shot(main, out, "\(theme)-7-\(name)")
+            }
+            model.openPill = nil
+            if let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
+                model.selections = [item.id]
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                model.openPill = .options
+                await shot(main, out, "\(theme)-7-options")
+                model.openPill = nil
+            }
+            // Les plus récents : ce sont ceux qu'on voit en haut de la liste.
+            for item in model.filtered.filter({ !$0.title.hasPrefix("Nébula Mail") }).sorted(by: { $0.updated > $1.updated }).prefix(3) { model.togglePick(item.id) }
+            await shot(main, out, "\(theme)-12-selection")
+            model.clearSelection()
+            // Suki : conseil sur un élément à changer, fuite (simulée), copie d'un mot de passe.
+            if let bad = model.report.reused.first {
+                model.selections = [bad.id]
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                model.sukiOpen = model.sukiAdvice
+                await shot(main, out, "\(theme)-13-suki-conseil")
+                model.sukiOpen = nil
+                model.breached = [bad.id]
+                await shot(main, out, "\(theme)-13-suki-fuite")
+                model.breached = nil
+                model.copy("exemple", secret: true, what: "Mot de passe copié")
+                await shot(main, out, "\(theme)-13-suki-copie")
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+            }
             await panel(QuickAccessView().environmentObject(model), out, "\(theme)-8-acces-rapide")
-            for tab in ["general", "securite", "apparence", "coffres"] {
+            for tab in SettingsView.groups.flatMap(\.panes).map(\.id) {
                 ProfileFooter.openSettings(tab: tab)
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 let settings = NSApp.windows.first { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }

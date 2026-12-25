@@ -149,41 +149,14 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack {
             switch model.phase {
             case .welcome: WelcomeView()
             case .locked: LockView()
             case .unlocked: MainView()
             }
-            if let t = model.toast {
-                HStack(spacing: 12) {
-                    Text(t).font(.callout)
-                    if let undo = model.toastUndo {
-                        Button(undo.label) {
-                            undo.perform()
-                            withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
-                                model.toast = nil
-                                model.toastUndo = nil
-                            }
-                        }
-                        .buttonStyle(.borderless).font(.callout.weight(.semibold))
-                    }
-                }
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Theme.hairline))
-                .shadow(color: .black.opacity(0.14), radius: 14, y: 5)
-                .padding(.bottom, 24)
-                .transition(.asymmetric(
-                    insertion: .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96, anchor: .bottom)),
-                    removal: .opacity.combined(with: .scale(scale: 0.98, anchor: .bottom))
-                ))
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityLabel(t)
-            }
+            SukiDock()
         }
-        // Animation discrète (wave 3) : ressort amorti, sans rebond visible.
-        .animation(.spring(response: 0.34, dampingFraction: 0.88), value: model.toast)
         .alert("asukey", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
@@ -232,9 +205,10 @@ struct UpdateSheet: View {
                         catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
                     }
                 }
-                .keyboardShortcut(.defaultAction).disabled(busy)
+                .keyboardShortcut(.defaultAction).disabled(busy).buttonStyle(PillButton())
             }
         }
+        .buttonStyle(SoftPillButton())
         .padding(24)
         .frame(width: 460)
     }

@@ -131,7 +131,6 @@ struct ItemEditorView: View {
                         Button("Continuer la saisie") { withAnimation(.easeOut(duration: 0.15)) { confirmDiscard = false } }
                             .keyboardShortcut(.cancelAction)
                         Button("Abandonner", role: .destructive) { dismiss() }
-                            .buttonStyle(.borderedProminent).tint(.red)
                     }
                 } else {
                     HStack {
@@ -140,13 +139,15 @@ struct ItemEditorView: View {
                         }
                         Spacer()
                         Button("Annuler") { cancel() }.keyboardShortcut(.cancelAction)
-                        Button("Enregistrer") { save() }.keyboardShortcut("s").buttonStyle(.borderedProminent)
+                        Button("Enregistrer") { save() }.keyboardShortcut("s").buttonStyle(PillButton())
                     }
                 }
             }
+            .buttonStyle(SoftPillButton(height: 32))
             .padding(compact ? 12 : 16)
             .transition(.opacity)
         }
+        .tint(Theme.control)
         .interactiveDismissDisabled(dirty)
         .frame(width: compact ? 520 : 560, height: compact ? 560 : 640)
     }
@@ -211,7 +212,7 @@ struct GeneratorView: View {
                 Spacer()
                 Button { regenerate() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).help("Générer un autre")
                 Spacer()
-                Button("Utiliser") { model.generator = options; use(value) }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Button("Utiliser") { model.generator = options; use(value) }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction)
             }
             VStack(alignment: .leading, spacing: 0) {
                 colored(value).font(.system(size: 16, design: .monospaced)).textSelection(.enabled)
@@ -223,8 +224,9 @@ struct GeneratorView: View {
                 }
                 .frame(height: 3)
             }
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.secondary.opacity(0.25)))
+            .background(Color(nsColor: .textBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.secondary.opacity(0.25)))
             Text("\(Strength.evaluate(value).label) · \(Strength.evaluate(value).bits) bits").font(.caption).foregroundStyle(.secondary)
 
             Picker("Type", selection: $options.mode) {
@@ -250,6 +252,8 @@ struct GeneratorView: View {
             }
         }
         .toggleStyle(.switch)
+        .buttonStyle(SoftPillButton(height: 32))
+        .tint(Theme.control)
         .padding(16)
         .frame(width: 360)
         .onAppear { options = model.generator; regenerate() }
@@ -261,7 +265,7 @@ struct GeneratorView: View {
     private func colored(_ s: String) -> Text {
         s.reduce(Text("")) { acc, ch in
             let t = Text(String(ch))
-            if ch.isASCII && ch.isNumber { return acc + t.foregroundColor(.accentColor) }
+            if ch.isASCII && ch.isNumber { return acc + t.foregroundColor(Theme.link) }
             if !ch.isLetter && !ch.isNumber { return acc + t.foregroundColor(.red) }
             return acc + t
         }

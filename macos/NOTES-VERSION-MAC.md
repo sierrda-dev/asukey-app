@@ -9,6 +9,18 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 25 décembre 2026, 1.0.0) : style pilule et Suki, comme Windows 1.0
+
+- **Style pilule** : boutons, champs et rubriques sont des capsules, les menus deviennent des pilules, noires en clair et blanches en sombre. Le bleu est réservé à « Nouvel élément », à l'élément ouvert et aux liens.
+- **Compte** : une pilule pleine en bas de la barre latérale (photo, nom, dossier du coffre). Un clic ouvre compte, partage, autre coffre, réglages, aide et verrouillage.
+- **Barre latérale** : les tags y sont de nouveau, Archives et Corbeille aussi, juste au-dessus du compte.
+- **« Filtrer », « Nouvel élément » et « Options »** ouvrent une pilule. Celle des options sort sous la barre de la fiche ; un deuxième clic la referme.
+- **Plusieurs éléments** : clique sur l'icône d'un élément pour le cocher. Une pilule en bas propose de déplacer, ajouter un tag, mettre en favoris, archiver ou mettre à la corbeille. La fiche ouverte reste affichée.
+- **Suki** : en bas à droite, elle donne le conseil du moment quand tu cliques. Elle ne parle d'elle-même que pour un mot de passe trouvé dans une fuite, porte les messages courts, et regarde ailleurs quand tu copies ou tapes un mot de passe. Réglages › Apparence › Suki : toujours, au clic, ou jamais.
+- **Sentinelle** : « comptes en ordre » avec un bloc par compte, ce qu'il faut changer d'abord, puis « Quand tu auras le temps ».
+- **Changer un mot de passe** : dans la fenêtre, une étape à la fois, portée par Suki.
+- Archiver et mettre à la corbeille s'annulent depuis le message.
+
 ## Prévu (travail du 25 décembre 2026) : changer un mot de passe pas à pas
 
 - Sentinelle et fiche : « Changer » ouvre trois étapes (copier, changer sur le site, confirmer). La fiche garde l'ancien mot de passe jusqu'à la confirmation, et « Reprendre » retrouve un changement commencé, même sur un autre appareil. Même parcours sur l'iPhone.

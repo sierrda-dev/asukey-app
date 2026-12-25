@@ -23,7 +23,9 @@ struct MainView: View {
                     .transition(.move(edge: .leading))
             }
             Group {
-                if model.filter == .sentinel { SentinelView() } else { BrowseView() }
+                if let request = model.passwordChange { PasswordChangePage(request: request).id(request.id) }
+                else if model.filter == .sentinel { SentinelView() }
+                else { BrowseView() }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(ContentPanel(alone: !visible))
@@ -31,6 +33,7 @@ struct MainView: View {
                 if visible { PaneDivider(width: $sidebarWidth, range: 200...320, line: false) }
             }
         }
+        .overlay { PillLayer(listLeading: visible ? sidebarWidth : 8) }
         .background(WindowChrome(hex: sidebarColor).ignoresSafeArea())
         .navigationTitle("")
         .toolbarBackground(.hidden, for: .windowToolbar)
@@ -48,7 +51,6 @@ struct MainView: View {
         .sheet(item: $model.editing) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew)
         }
-        .sheet(item: $model.passwordChange) { r in PasswordChangeSheet(request: r).environmentObject(model) }
         .sheet(item: $model.versionsFor) { item in VersionsView(item: item) }
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
         .sheet(item: $model.secureSendItem) { item in SecureSendSheet(item: item) }
@@ -58,11 +60,16 @@ struct MainView: View {
             model.recordPlace()
         }
         .onChange(of: model.filter) { _ in model.recordPlace() }
-        .onChange(of: model.selections) { _ in model.recordPlace() }
+        .onChange(of: model.selections) { _ in
+            model.recordPlace()
+            // Autre élément : les options et le conseil de Suki parlaient du précédent.
+            model.openPill = nil; model.sukiOpen = nil
+        }
         .onChange(of: sidebarShown) { if $0 { narrow = false } }
         .onChange(of: model.search) { q in
             // Le champ annonce « tous les coffres » : une recherche commencée dans la Sentinelle ou la corbeille part de tout.
             if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all }
+            if !q.isEmpty { model.passwordChange = nil; model.openPill = nil }
             let keep = Set(model.filtered.map(\.id))
             model.selections = model.selections.intersection(keep)
         }
@@ -101,17 +108,20 @@ struct BrowseView: View {
         HStack(spacing: 0) {
             ItemList().frame(width: listWidth)
             PaneDivider(width: $listWidth, range: 260...440)
-            detail.frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+            detail.frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
         }
+        .overlay(alignment: .bottom) {
+            if model.bulkActive { BulkPill().padding(.horizontal, 12).padding(.bottom, Theme.dockBottom - 8).transition(Motion.popping(from: .bottom)) }
+        }
+        .animation(Motion.pop, value: model.bulkActive)
     }
 
     private var detail: some View {
         Group {
-            if model.bulkActive {
-                BulkDetailView()
-            } else if let item = shown {
+            if let item = model.openItem {
                 VStack(spacing: 0) {
                     DetailBar(item: item)
+                    if model.openPill == .options { OptionsPill(item: item).transition(Motion.popping(from: .topTrailing)) }
                     ItemDetailView(item: item).id(item.id)
                 }
             } else {
@@ -119,10 +129,8 @@ struct BrowseView: View {
             }
         }
         .transition(.opacity)
-        .animation(.easeOut(duration: 0.16), value: model.selections)
+        .animation(.easeOut(duration: 0.16), value: model.openId)
     }
-
-    private var shown: Item? { model.selections.first.flatMap { id in model.items.first { $0.id == id } } }
 }
 
 /// Actions de l'élément affiché, en haut à droite de la fiche.
@@ -138,79 +146,59 @@ struct DetailBar: View {
             if live {
                 IconButton(item.fav ? "star.fill" : "star", item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)",
                            tint: item.fav ? Theme.hex("#F5B301") : .secondary) { model.toggleFavorite(item) }
-                QuietButton("Modifier") { model.edit(item) }
+                QuietButton("Modifier") { model.openPill = nil; model.edit(item) }
                     .disabled(!editable)
                     .help(editable ? "Modifier (⌘E)" : "Coffre partagé en lecture seule pour toi")
             }
-            Menu { ItemMenu(item: item) } label: {
-                Image(systemName: "ellipsis").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
-                    .frame(width: 28, height: 26).contentShape(Rectangle())
+            if live {
+                let open = model.openPill == .options
+                Button { withAnimation(Motion.pop) { model.openPill = open ? nil : .options } } label: {
+                    Text("Options").font(.system(size: 14, weight: open ? .semibold : .regular)).padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(open ? "Refermer les options" : "Changer, envoyer, joindre un fichier, archiver, supprimer")
+                .accessibilityValue(open ? "ouvert" : "fermé")
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            .help("Plus d'actions")
-            .accessibilityLabel("Plus d'actions")
         }
         .padding(.horizontal, 16)
         .frame(height: ListHeader.height)
     }
 }
 
-/// « Nouvel élément », à droite de la barre du haut : toutes les catégories, l'identifiant d'abord (⌘N le crée directement).
+/// Options de l'élément, sous la barre de la fiche : seulement ce qui n'est pas déjà sur la fiche.
+struct OptionsPill: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+
+    var body: some View {
+        ActionPill(parts: parts).padding(.horizontal, 14).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private var parts: [PillPart] {
+        let editable = model.vault?.canEdit(item.vaultId) ?? false
+        var out: [PillPart] = []
+        if editable && item.pendingPassword == nil && !item.field("password").isEmpty {
+            out.append(.action("Changer", tip: "Changer le mot de passe pas à pas", symbol: "arrow.triangle.2.circlepath") { model.startPasswordChange(item.id) })
+        }
+        out.append(.action("Envoyer", tip: "Envoi sécurisé…", symbol: "paperplane") { model.secureSendItem = item })
+        if editable {
+            out.append(.action("Fichier", tip: "Ajouter une pièce jointe…", symbol: "paperclip") { model.addAttachment(to: item) })
+            out.append(.action(item.archived ? "Désarchiver" : "Archiver", tip: item.archived ? "Sortir des archives" : "Archiver", symbol: "archivebox") { model.archive(item, !item.archived) })
+            out.append(.action("Corbeille", tip: "Mettre à la corbeille", symbol: "trash", danger: true) { model.trash(item) })
+        }
+        return out
+    }
+}
+
+/// « Nouvel élément », à droite de la barre du haut : ouvre la pilule des catégories (⌘N crée directement un identifiant).
 struct NewItemMenu: View {
-    @State private var open = false
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         // Bouton dessiné par nous : la barre d'outils ramène les styles pleins du système à des boutons ordinaires.
-        Button { open.toggle() } label: { Label("Nouvel élément", systemImage: "plus") }
+        Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } } label: { Label("Nouvel élément", systemImage: "plus") }
             .buttonStyle(FilledToolbarButton())
             .help("Nouvel élément (⌘N : identifiant)")
-            .popover(isPresented: $open, arrowEdge: .bottom) { NewItemPanel(open: $open) }
-    }
-}
-
-/// Types d'éléments à créer, avec les mêmes tuiles que dans la liste.
-struct NewItemPanel: View {
-    @EnvironmentObject var model: AppModel
-    @Binding var open: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Nouvel élément").font(.headline).padding(.horizontal, 8)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 4), GridItem(.flexible(), spacing: 4)], spacing: 2) {
-                ForEach(Category.allCases) { c in
-                    NewItemRow(category: c) {
-                        open = false
-                        // La feuille d'édition s'ouvre une fois le popover refermé.
-                        DispatchQueue.main.async { model.newItem(c) }
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .frame(width: 400)
-    }
-}
-
-private struct NewItemRow: View {
-    let category: Category
-    let action: () -> Void
-    @State private var hover = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: Theme.symbol(category)).font(.system(size: 13, weight: .medium))
-                    .frame(width: 28, height: 28)
-                    .background(RoundedRectangle(cornerRadius: Theme.tileRadius(28), style: .continuous).fill(Theme.tile))
-                Text(category.label).lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 8).padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hover ? 0.07 : 0)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hover = $0 }
     }
 }
 
@@ -240,116 +228,108 @@ struct PaneDivider: View {
     }
 }
 
-/// Fiche vide : la serrure du logo en transparence et une seule phrase.
+/// Fiche vide : une invitation, deux raccourcis et les éléments ouverts récemment, sans illustration.
 struct EmptyDetail: View {
+    @EnvironmentObject var model: AppModel
+
     var body: some View {
+        let recent = model.recentIds.compactMap { id in model.items.first { $0.id == id && $0.isActive } }.prefix(4)
         VStack(spacing: 18) {
-            KeyholeMark(size: 132).opacity(0.22)
-            Text("Sélectionne un élément").font(.system(size: 14)).foregroundStyle(.secondary)
+            Text("Sélectionne un élément").font(.system(size: 18, weight: .semibold))
+            HStack(spacing: 8) {
+                shortcut("⌘N", "Nouvel élément") { withAnimation(Motion.pop) { model.openPill = .newItem } }
+                shortcut("⌘F", "Rechercher") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
+            }
+            if !recent.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Ouverts récemment").font(.system(size: 12)).foregroundStyle(.secondary).padding(.leading, 10).padding(.bottom, 4)
+                    ForEach(recent) { item in
+                        Button { model.selection = item.id } label: {
+                            HStack(spacing: 12) {
+                                ItemIcon(item: item, size: 24)
+                                Text(item.title.isEmpty ? item.category.label : item.title).font(.system(size: 14)).lineLimit(1)
+                            }
+                            .padding(.horizontal, 10).frame(height: 36).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+
+    private func shortcut(_ keys: String, _ label: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            VStack(spacing: 6) {
+                Text(keys).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 26).background(Capsule().fill(Color.primary.opacity(0.08)))
+                Text(label).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            .frame(minWidth: 104).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 }
 
-/// Actions groupées quand plusieurs éléments sont sélectionnés (favoris, tag, archives, corbeille).
-struct BulkDetailView: View {
+/// Plusieurs éléments sélectionnés : leurs actions, dans une pilule en bas de la liste et de la fiche. La fiche reste ouverte.
+struct BulkPill: View {
     @EnvironmentObject var model: AppModel
-    @State private var tagDraft = ""
+    /// Les coffres où déplacer, dans la même pilule.
+    @State private var moving = false
+    @State private var tagging = false
+    @State private var tag = ""
     @State private var confirmPurge = false
 
     var body: some View {
-        let items = model.selectedItems
-        let editable = items.filter { model.vault?.canEdit($0.vaultId) ?? false }
-        let inTrash = items.allSatisfy { $0.deletedAt != nil }
-        let allFav = editable.allSatisfy(\.fav)
-        let allArchived = editable.allSatisfy(\.archived)
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(items.count) éléments sélectionnés").font(.title2.weight(.bold))
-                    Text("⌘-clic : ajouter ou retirer · ⇧-clic : plage · Échap : annuler")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
-                if editable.count < items.count {
-                    Label("\(items.count - editable.count) élément(s) en lecture seule ne seront pas modifiés.", systemImage: "exclamationmark.triangle")
-                        .font(.callout).foregroundStyle(.orange)
-                }
-                Card {
-                    if inTrash {
-                        bulkRow("Restaurer", "Les éléments reviennent dans leur coffre.", "arrow.uturn.backward") {
-                            model.bulkRestore()
-                        }
-                        CardDivider(inset: 56)
-                        bulkRow("Supprimer définitivement", "Impossible à annuler.", "trash", danger: true) {
-                            confirmPurge = true
-                        }
-                    } else {
-                        bulkRow(allFav ? "Retirer des favoris" : "Ajouter aux favoris",
-                                "Ils apparaîtront dans Favoris.", allFav ? "star.slash" : "star") {
-                            model.bulkFavorite(!allFav)
-                        }
-                        CardDivider(inset: 56)
-                        HStack(spacing: 8) {
-                            TextField("Ajouter un tag…", text: $tagDraft)
-                                .textFieldStyle(.roundedBorder)
-                                .frame(maxWidth: 220)
-                            Button("Ajouter") {
-                                model.bulkAddTag(tagDraft)
-                                tagDraft = ""
-                            }
-                            .disabled(tagDraft.trimmingCharacters(in: .whitespaces).isEmpty || editable.isEmpty)
-                        }
-                        .padding(.leading, 56).padding(.trailing, 16).padding(.vertical, 12)
-                        CardDivider(inset: 56)
-                        bulkRow(allArchived ? "Sortir des archives" : "Archiver",
-                                "Les éléments archivés restent dans le coffre.", "archivebox") {
-                            model.bulkArchive(!allArchived)
-                        }
-                        CardDivider(inset: 56)
-                        bulkRow("Mettre à la corbeille", "Récupérables dans la corbeille.", "trash", danger: true) {
-                            model.bulkTrash()
-                        }
-                    }
-                }
-                Button("Tout désélectionner") { model.clearSelection() }
-                    .buttonStyle(.borderless)
-                    .padding(.top, 8)
+        let editable = model.selectedItems.filter { model.vault?.canEdit($0.vaultId) ?? false }
+        ActionPill(parts: parts)
+            .shadow(color: .black.opacity(0.18), radius: 14, y: 5)
+            .background {
+                // Échap : comme « Fermer », sauf quand une pilule ouverte le prend déjà.
+                if model.openPill == nil { Button("Fermer") { close() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
             }
-            .padding(28)
-            .frame(maxWidth: 560, alignment: .leading)
-            .frame(maxWidth: .infinity)
-        }
-        .confirmationDialog("Supprimer \(editable.count) éléments définitivement ?", isPresented: $confirmPurge) {
-            Button("Supprimer", role: .destructive) { model.bulkPurge() }
-            Button("Annuler", role: .cancel) {}
-        } message: {
-            Text("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible.")
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(items.count) éléments sélectionnés")
+            .alert("Ajouter un tag", isPresented: $tagging) {
+                TextField("Tag", text: $tag)
+                Button("Ajouter") { model.bulkAddTag(tag); tag = "" }
+                Button("Annuler", role: .cancel) { tag = "" }
+            }
+            .confirmationDialog(editable.count == 1 ? "Supprimer 1 élément définitivement ?" : "Supprimer \(editable.count) éléments définitivement ?", isPresented: $confirmPurge) {
+                Button("Supprimer", role: .destructive) { model.bulkPurge() }
+                Button("Annuler", role: .cancel) {}
+            } message: {
+                Text("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible.")
+            }
     }
 
-    private func bulkRow(_ title: String, _ desc: String, _ symbol: String, danger: Bool = false, action: @escaping () -> Void) -> some View {
-        HStack(alignment: .center, spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 15)).foregroundStyle(danger ? Theme.alert : Theme.accent)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill((danger ? Theme.alert : Theme.accent).opacity(0.12)))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.semibold))
-                Text(desc).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer()
-            if danger {
-                Button("Supprimer", role: .destructive, action: action)
-                    .disabled(model.selectedItems.filter { model.vault?.canEdit($0.vaultId) ?? false }.isEmpty)
-            } else {
-                Button("Appliquer", action: action)
-                    .disabled(model.selectedItems.filter { model.vault?.canEdit($0.vaultId) ?? false }.isEmpty)
-            }
+    private func close() { withAnimation(Motion.pop) { model.clearSelection() } }
+
+    private var parts: [PillPart] {
+        let items = model.selectedItems
+        let editable = items.filter { model.vault?.canEdit($0.vaultId) ?? false }
+        let locked = items.count - editable.count
+        let targets = (model.vault?.vaults ?? []).filter { model.vault?.canEdit($0.id) ?? false }
+        if moving {
+            return [.action("Retour", tip: "Retour", symbol: "chevron.left", stay: true) { withAnimation(Motion.pop) { moving = false } }, .rule]
+                + targets.map { v in .action(v.name, tip: "Déplacer dans \(v.name)", symbol: Theme.vaultSymbol(v)) { moving = false; model.bulkMove(to: v.id, name: v.name) } }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        var out: [PillPart] = [.caption(items.count == 1 ? "1 élément" : "\(items.count) éléments", detail: locked > 0 ? "dont \(locked) en lecture seule" : nil)]
+        if editable.isEmpty {
+            // Rien à modifier : seulement « Fermer ».
+        } else if items.allSatisfy({ $0.deletedAt != nil }) {
+            out.append(.action("Restaurer", tip: "Les éléments reviennent dans leur coffre", symbol: "arrow.uturn.backward") { model.bulkRestore() })
+            out.append(.action("Supprimer", tip: "Supprimer définitivement", symbol: "trash", danger: true) { confirmPurge = true })
+        } else {
+            let fav = editable.allSatisfy(\.fav), archived = editable.allSatisfy(\.archived)
+            if targets.count > 1 { out.append(.action("Déplacer", tip: "Déplacer vers un autre coffre", symbol: "folder", stay: true) { withAnimation(Motion.pop) { moving = true } }) }
+            out.append(.action("Tag", tip: "Ajouter un tag", symbol: "tag") { tagging = true })
+            out.append(.action("Favoris", tip: fav ? "Retirer des favoris" : "Ajouter aux favoris", symbol: fav ? "star.slash" : "star") { model.bulkFavorite(!fav) })
+            out.append(.action(archived ? "Désarchiver" : "Archiver", tip: "Les éléments archivés restent dans le coffre", symbol: "archivebox") { model.bulkArchive(!archived) })
+            out.append(.action("Corbeille", tip: "Mettre à la corbeille", symbol: "trash", danger: true) { model.bulkTrash() })
+        }
+        out.append(.rule)
+        out.append(.action("Fermer", tip: "Tout désélectionner (Échap)", symbol: "xmark") { close() })
+        return out
     }
 }
 

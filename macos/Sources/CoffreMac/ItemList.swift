@@ -14,13 +14,16 @@ struct ItemList: View {
     var body: some View {
         let list = sorted(model.filtered)
         VStack(spacing: 0) {
-            ListHeader(sort: $sort)
+            ListHeader()
             if model.searchQuery.hasFilters { SearchFilterBar() }
-            List(selection: $model.selections) {
+            List(selection: Binding(get: { model.selections }, set: { model.select($0) })) {
                 ForEach(grouped(list)) { g in
                     Section {
                         ForEach(g.items) { item in
-                            ItemRow(item: item, compact: density == "compact")
+                            ItemRow(item: item, compact: density == "compact", checking: model.bulkActive, checked: model.bulkActive && model.selections.contains(item.id),
+                                    alert: model.alertIds.contains(item.id) ? Theme.alert : model.expiringIds.contains(item.id) ? Theme.warn : nil) {
+                                withAnimation(Motion.pop) { model.togglePick(item.id) }
+                            }
                                 .tag(item.id)
                                 .contextMenu { ItemMenu(item: item) }
                                 .listRowSeparator(.hidden)
@@ -33,6 +36,8 @@ struct ItemList: View {
             .listStyle(.inset)
             .environment(\.defaultMinListHeaderHeight, 22)
             .scrollContentBackground(.hidden)
+            // La dernière ligne reste accessible au-dessus de la pilule de sélection.
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: model.bulkActive ? Theme.dockHeight + 24 : 0) }
             .overlay { if list.isEmpty { EmptyList() } }
         }
         .background(Theme.list)
@@ -69,14 +74,21 @@ struct ItemList: View {
     }
 }
 
-/// Ligne de la liste : tuile, grand titre, identifiant nettement plus petit et gris. Rien d'autre.
+/// Ligne de la liste : tuile, grand titre, identifiant nettement plus petit et gris, et un point quand il y a quelque chose à
+/// changer. Un clic sur la tuile coche l'élément.
 struct ItemRow: View {
     let item: Item
     let compact: Bool
+    /// Des éléments sont en cours de sélection.
+    let checking: Bool
+    let checked: Bool
+    let alert: Color?
+    let toggle: () -> Void
+    @State private var hover = false
 
     var body: some View {
         HStack(spacing: compact ? 9 : 12) {
-            ItemIcon(item: item, size: compact ? 22 : 38)
+            tile
             if compact {
                 Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1).layoutPriority(1)
                 Text(item.subtitle).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
@@ -87,56 +99,59 @@ struct ItemRow: View {
                 }
             }
             Spacer(minLength: 0)
+            if let alert { Circle().fill(alert).frame(width: 7, height: 7).accessibilityLabel("À vérifier") }
         }
         .padding(.vertical, compact ? 1 : 8)
     }
+
+    /// Logo ou initiale ; coche pleine quand l'élément est sélectionné avec d'autres, case vide au survol.
+    private var tile: some View {
+        let size: CGFloat = compact ? 22 : 38
+        let shape = RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
+        return Button(action: toggle) {
+            ZStack {
+                ItemIcon(item: item, size: size).opacity(checked || hover ? 0 : 1)
+                if checked {
+                    shape.fill(Theme.pillFill)
+                    Image(systemName: "checkmark").font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(Theme.pillInk)
+                } else if hover {
+                    shape.fill(Theme.tile)
+                    shape.strokeBorder(Color.primaryInk.opacity(0.4), lineWidth: 1.5)
+                    Image(systemName: "checkmark").font(.system(size: size * 0.4, weight: .bold)).foregroundStyle(Color.primaryInk.opacity(0.4))
+                }
+            }
+            .frame(width: size, height: size)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .help(checked ? "Retirer de la sélection" : checking ? "Ajouter à la sélection" : "Sélectionner cet élément")
+        .accessibilityLabel(checked ? "Retirer \(item.title) de la sélection" : "Sélectionner \(item.title)")
+    }
 }
 
-/// En-tête de la liste : le nom de la rubrique, et un seul menu pour la catégorie, le tag et le tri.
+/// En-tête de la liste : le nom de la rubrique, et « Filtrer », qui ouvre la pilule des catégories et du tri.
 struct ListHeader: View {
     @EnvironmentObject var model: AppModel
-    @Binding var sort: String
     /// Même hauteur que la barre d'actions de la fiche, à côté.
     static let height: CGFloat = 54
 
     var body: some View {
-        let all = model.list(for: model.filter, query: model.search)
-        let present = Category.allCases.filter { c in all.contains { $0.category == c } }
         HStack(spacing: 8) {
             Text(model.filterTitle).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
                 .help("\(model.filtered.count) élément\(model.filtered.count > 1 ? "s" : "")")
             Spacer(minLength: 0)
-            Menu {
-                Picker("Catégorie", selection: $model.listCategory) {
-                    Text("Toutes les catégories").tag(Category?.none)
-                    ForEach(present) { c in Label(c.label, systemImage: Theme.symbol(c)).tag(Category?.some(c)) }
-                }
-                .pickerStyle(.inline)
-                if !model.tags.isEmpty {
-                    Menu("Tags") {
-                        ForEach(model.tags, id: \.self) { t in Button(t) { model.filter = .tag(t); model.clearSelection() } }
-                    }
-                }
-                Picker("Trier par", selection: $sort) {
-                    Text("Date de modification").tag("updated")
-                    Text("Date de création").tag("created")
-                    Text("Nom").tag("title")
-                }
-                .pickerStyle(.inline)
-            } label: {
-                HStack(spacing: 5) {
-                    Text(model.listCategory?.label ?? "Filtrer").font(.system(size: 13)).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-                }
-                .foregroundStyle(.secondary)
-                .frame(height: 26)
-                .contentShape(Rectangle())
+            Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } } label: {
+                Text(model.listCategory?.label ?? "Filtrer").font(.system(size: 14, weight: model.listCategory == nil ? .regular : .medium)).lineLimit(1)
+                    .foregroundStyle(model.listCategory == nil ? Color.primary : Theme.link)
+                    .frame(height: 28)
+                    .contentShape(Rectangle())
             }
-            .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+            .buttonStyle(.plain)
             .fixedSize()
             .help("Filtrer et trier")
-            .accessibilityLabel("Filtrer et trier")
+            .accessibilityLabel(model.listCategory.map { "Filtre : \($0.label)" } ?? "Filtrer et trier")
         }
         .padding(.leading, 16).padding(.trailing, 18)
         .frame(height: Self.height)
@@ -176,7 +191,7 @@ struct SearchFilterBar: View {
             Label(title, systemImage: systemImage)
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 8).padding(.vertical, 4)
-                .background(Capsule().fill(Theme.accent.opacity(0.12)))
+                .background(Capsule().fill(Color.primary.opacity(0.08)))
         }
         .buttonStyle(.plain)
         .help("Retirer ce filtre")
@@ -208,9 +223,9 @@ struct EmptyList: View {
                     Button("Effacer la recherche") { model.search = "" }
                     if model.filter != .all { Button("Chercher partout") { model.filter = .all } }
                 } else if case .category(let c) = model.filter {
-                    Button("Nouveau : \(c.label.lowercased())") { model.newItem(c) }.buttonStyle(.borderedProminent)
+                    Button("Nouveau : \(c.label.lowercased())") { model.newItem(c) }.buttonStyle(PillButton())
                 } else if model.filter == .all || model.filter == .favorites || isVaultOrTag {
-                    Button("Nouvel identifiant") { model.newItem(.login) }.buttonStyle(.borderedProminent)
+                    Button("Nouvel identifiant") { model.newItem(.login) }.buttonStyle(PillButton())
                     Menu("Autre élément") {
                         ForEach(Category.allCases.filter { $0 != .login }) { c in
                             Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
@@ -219,6 +234,7 @@ struct EmptyList: View {
                     .fixedSize()
                 }
             }
+            .buttonStyle(SoftPillButton(height: 32))
             .padding(.top, 4)
         }
         .padding(28)

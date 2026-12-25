@@ -99,7 +99,7 @@ correspond.
 
 ## 5. Jour J : version + journal
 
-État actuel (préparation) : Info.plist Mac encore en **0.1.5.2**, produit Windows en **0.4.3**.
+État actuel (préparation) : Info.plist Mac et produit Windows en **1.0.0**.
 Notes Mac en attente dans `macos/NOTES-VERSION-MAC.md` (retirées du journal public tant que
 non publié).
 

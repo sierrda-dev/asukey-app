@@ -21,8 +21,10 @@ struct QuickAccessView: View {
                     Text("\(results.count)").font(.caption.monospacedDigit()).foregroundStyle(.tertiary)
                 }
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            Divider()
+            .padding(.horizontal, 14).frame(height: 36)
+            .background(Capsule().fill(Color.primary.opacity(0.05)))
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.28)))
+            .padding(10)
             Group {
                 switch model.phase {
                 case .welcome:

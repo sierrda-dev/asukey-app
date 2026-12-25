@@ -25,12 +25,28 @@ final class AppModel: ObservableObject {
     /// Catégorie choisie dans l'en-tête de la liste (« Toutes les catégories » quand nil), en plus de la rubrique.
     @Published var listCategory: Category?
     /// Sélection de la liste (⌘-clic / ⇧-clic pour plusieurs ; actions groupées dès 2).
-    @Published var selections: Set<String> = []
+    @Published var selections: Set<String> = [] {
+        didSet {
+            if selections.isEmpty { picking = false }
+            if !picking && selections.count <= 1 { openId = selections.first }
+        }
+    }
+    /// Éléments cochés un par un (clic sur leur icône) : la pilule de sélection paraît dès le premier.
+    @Published private(set) var picking = false
+    /// Élément dont la fiche est affichée ; il le reste pendant qu'on en coche d'autres.
+    @Published private(set) var openId: String?
+    /// Éléments ouverts récemment, le dernier d'abord (fiche vide).
+    private(set) var recentIds: [String] = []
+    /// Pilule ouverte dans la fenêtre (compte, filtre, nouvel élément, options).
+    @Published var openPill: OpenPill?
+    /// Conseil demandé à Suki, et éléments dont elle ne reparle plus d'elle-même jusqu'au verrouillage.
+    @Published var sukiOpen: SukiAdvice?
+    @Published var sukiLater: Set<String> = []
     @Published private var places: [Place] = []
     @Published private var placeIndex = 0
     /// Dernier élément cliqué seul (compatibilité menus / détail).
     var selection: String? {
-        get { selections.count == 1 ? selections.first : nil }
+        get { selections.count == 1 && !picking ? selections.first : nil }
         set {
             if let newValue { selections = [newValue] }
             else { selections = [] }
@@ -40,6 +56,8 @@ final class AppModel: ObservableObject {
     @Published var toast: String?
     /// Action proposée avec le message (« Annuler »), le temps qu'il reste affiché.
     @Published var toastUndo: ToastAction?
+    /// Le message annonce la copie d'un secret : Suki regarde ailleurs.
+    @Published private(set) var toastSecret = false
     @Published var update: UpdateInfo?
     @Published var editing: Item?
     @Published var editingIsNew = false
@@ -225,6 +243,8 @@ final class AppModel: ObservableObject {
         Strength.clearCache()
         Pwned.clearCache()
         passwordChange = nil
+        // Les phrases de Suki et les messages peuvent nommer un élément : rien n'en reste une fois verrouillé.
+        openPill = nil; sukiOpen = nil; sukiLater = []; recentIds = []; toast = nil; toastUndo = nil
         breached = nil; breachStatus = nil // vide aussi l'analyse
         phase = .locked
     }
@@ -404,9 +424,49 @@ final class AppModel: ObservableObject {
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
-    var bulkActive: Bool { selectedItems.count > 1 }
+    var bulkActive: Bool { picking ? !selections.isEmpty : selections.count > 1 }
 
-    func clearSelection() { selections = [] }
+    var openItem: Item? { openId.flatMap { id in items.first { $0.id == id } } }
+
+    /// Fin de la sélection. Des éléments étaient cochés : la fiche ouverte reste affichée.
+    func clearSelection() {
+        let back = bulkActive ? openId : nil
+        picking = false
+        selections = back.map { [$0] } ?? []
+    }
+
+    /// Clic sur l'icône d'un élément : le cocher ou le décocher.
+    func togglePick(_ id: String) {
+        openPill = nil; sukiOpen = nil
+        if !bulkActive {
+            picking = true
+            selections = [id]
+        } else {
+            picking = true
+            if selections.contains(id) { selections.remove(id) } else { selections.insert(id) }
+        }
+        if selections.isEmpty, let openId { selections = [openId] }
+    }
+
+    /// Sélection faite dans la liste elle-même (clic, ⌘-clic, ⇧-clic, flèches).
+    func select(_ ids: Set<String>) {
+        if ids.count <= 1 { picking = false }
+        selections = ids
+    }
+
+    /// Changer de rubrique : la fiche se vide, un changement de mot de passe en cours se ferme (il se reprend plus tard).
+    func go(_ to: Filter) {
+        passwordChange = nil; openPill = nil; sukiOpen = nil
+        filter = to
+        picking = false
+        selections = []
+    }
+
+    /// Changer un mot de passe pas à pas, dans la fenêtre.
+    func startPasswordChange(_ itemId: String? = nil) {
+        openPill = nil; sukiOpen = nil
+        passwordChange = PasswordChangeRequest(itemId: itemId)
+    }
 
     // MARK: Retour et suivant
 
@@ -418,7 +478,8 @@ final class AppModel: ObservableObject {
 
     /// Note l'endroit affiché. Une visite après un retour efface la suite, comme dans un navigateur.
     func recordPlace() {
-        guard selections.count <= 1 else { return }
+        guard selections.count <= 1, !picking else { return }
+        if let id = selections.first { recentIds = Array(([id] + recentIds.filter { $0 != id }).prefix(8)) }
         let here = Place(filter: filter, selection: selections.first)
         guard places.indices.contains(placeIndex) else { places = [here]; placeIndex = 0; return }
         guard places[placeIndex] != here else { return }
@@ -442,7 +503,7 @@ final class AppModel: ObservableObject {
     func selectAllVisible() {
         let ids = filtered.map(\.id)
         guard !ids.isEmpty else { return }
-        selections = Set(ids)
+        select(Set(ids))
     }
 
     // MARK: Modifications
@@ -505,12 +566,18 @@ final class AppModel: ObservableObject {
     }
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
-    func trash(_ item: Item) { perform { try $0.moveToTrash(item.id) }; selections.remove(item.id) }
+    func trash(_ item: Item) {
+        guard run(nil, { try $0.moveToTrash(item.id) }) else { return }
+        selections.remove(item.id)
+        show("Élément dans la corbeille", undo: ToastAction(label: "Annuler") { [weak self] in self?.restore(item) })
+    }
     func restore(_ item: Item) { perform { try $0.restore(item.id) } }
     func archive(_ item: Item, _ on: Bool) {
-        perform { try $0.setArchived(item.id, on) }
+        guard run(nil, { try $0.setArchived(item.id, on) }) else { return }
         if on && filter != .archive { selections.remove(item.id) }
-        show(on ? "Élément archivé" : "Élément sorti des archives")
+        show(on ? "Élément archivé" : "Élément sorti des archives", undo: on ? ToastAction(label: "Annuler") { [weak self] in
+            self?.run(nil) { try $0.setArchived(item.id, false) }
+        } : nil)
     }
     func purge(_ item: Item) { perform { try $0.purge(item.id) }; selections.remove(item.id) }
 
@@ -533,7 +600,9 @@ final class AppModel: ObservableObject {
         let ids = list.map(\.id)
         perform { v in for id in ids { try v.moveToTrash(id) } }
         selections.subtract(ids)
-        show(ids.count == 1 ? "Élément dans la corbeille" : "\(ids.count) éléments dans la corbeille")
+        show(ids.count == 1 ? "Élément dans la corbeille" : "\(ids.count) éléments dans la corbeille", undo: ToastAction(label: "Annuler") { [weak self] in
+            self?.run(nil) { v in for id in ids { try v.restore(id) } }
+        })
     }
 
     func bulkRestore() {
@@ -557,7 +626,23 @@ final class AppModel: ObservableObject {
         guard !list.isEmpty else { return }
         perform { v in for it in list { try v.setArchived(it.id, on) } }
         if on && filter != .archive { selections.subtract(list.map(\.id)) }
-        show(on ? "Éléments archivés" : "Éléments sortis des archives")
+        let ids = list.map(\.id)
+        show(on ? "Éléments archivés" : "Éléments sortis des archives", undo: on ? ToastAction(label: "Annuler") { [weak self] in
+            self?.run(nil) { v in for id in ids { try v.setArchived(id, false) } }
+        } : nil)
+    }
+
+    func bulkMove(to vaultId: String, name: String) {
+        let list = editable(selectedItems.filter { $0.deletedAt == nil && $0.vaultId != vaultId })
+        guard !list.isEmpty else { return }
+        let ok = run(nil) { v in
+            for it in list {
+                var moved = it
+                moved.vaultId = vaultId
+                try v.upsert(moved)
+            }
+        }
+        if ok { show(list.count == 1 ? "Élément déplacé dans \(name)" : "\(list.count) éléments déplacés dans \(name)") }
     }
 
     func bulkAddTag(_ tag: String) {
@@ -593,7 +678,7 @@ final class AppModel: ObservableObject {
             pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         }
         clipboardChange = pb.changeCount
-        show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what)
+        show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what, secret: secret)
         guard secret, clipboardSeconds > 0 else { return }
         let change = clipboardChange
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(clipboardSeconds)) {
@@ -601,16 +686,17 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func show(_ message: String, undo: ToastAction? = nil) {
+    func show(_ message: String, undo: ToastAction? = nil, secret: Bool = false) {
         // Assigne sous animation pour que le toast entre / sorte proprement (wave 3).
-        withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+        withAnimation(Motion.pop) {
             toast = message
             toastUndo = undo
+            toastSecret = secret
         }
         let m = message
         DispatchQueue.main.asyncAfter(deadline: .now() + (undo == nil ? 2.5 : 5)) { [weak self] in
             guard let self, self.toast == m else { return }
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.88)) {
+            withAnimation(Motion.pop) {
                 self.toast = nil
                 self.toastUndo = nil
             }
