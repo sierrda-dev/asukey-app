@@ -178,9 +178,6 @@ public sealed partial class WatchtowerView
         root.Children.Add(account);
         root.Children.Add(Ui.Text(Why(it, step.Kind, s), 14));
 
-        /* ---------- Étapes : une pilule dit où on en est, et la page ne montre que l'étape en cours (1.0.0) ---------- */
-        root.Children.Add(new Grid { ColumnDefinitions = { new ColumnDefinition { MaxWidth = 460 } }, Children = { StepPill(stage) } }); // alignée à gauche, comme le reste
-
         /* ---------- Nouveau mot de passe, visible du début à la fin ---------- */
         var preview = new TextBlock { FontFamily = Theme.Mono, FontSize = 16, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetName(preview, T("Nouveau mot de passe"));
@@ -208,14 +205,14 @@ public sealed partial class WatchtowerView
         {
             heading = T("Copie le nouveau mot de passe");
             help = hasSite ? T("asukey le garde de côté dans la fiche. Tu le colleras ensuite sur le site.") : T("asukey le garde de côté dans la fiche. Tu le colleras ensuite là où il sert.");
-            main = Ui.Button(T("Copier"), () => _ = CopyProposedAsync(it), accent: true, glyph: "\uE8C8");
+            main = Suki.PillButton(T("Copier"), () => _ = CopyProposedAsync(it), height: 44);
             others.Add(Ui.Subtle(T("En proposer un autre"), () => { ProposePassword(it); Build(); }));
         }
         else if (stage == 2)
         {
             heading = T("Change-le sur le site");
             help = T("asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.");
-            main = Ui.Button(T("Ouvrir le site"), () => _ = OpenSiteAsync(it), accent: true, glyph: "\uE8A7");
+            main = Suki.PillButton(T("Ouvrir le site"), () => _ = OpenSiteAsync(it), height: 44);
             others.Add(old);
             others.Add(Ui.Subtle(T("C'est déjà fait"), () => { _siteOpened = true; Build(); }));
         }
@@ -224,20 +221,17 @@ public sealed partial class WatchtowerView
             heading = hasSite ? T("C'est changé sur le site ?") : T("Change-le là où il sert, puis confirme");
             help = hasSite ? T("Confirme seulement quand le site a accepté le nouveau mot de passe.")
                 : T("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.");
-            main = Ui.Button(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _ = ConfirmAsync(it), accent: true, glyph: "\uE73E");
+            main = Suki.PillButton(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _ = ConfirmAsync(it), height: 44);
             others.Add(old);
             if (hasSite) others.Add(Ui.Subtle(T("Rouvrir le site"), () => _ = OpenSiteAsync(it)));
         }
         if (it.Pending != null) others.Add(Ui.Subtle(T("Je ne l'ai pas changé"), () => _ = AbandonAsync(it)));
-        main.Height = 40; main.CornerRadius = Theme.Pill(40); main.Padding = new Thickness(22, 0, 22, 1); main.HorizontalAlignment = HorizontalAlignment.Left;
-        var now = Ui.Heading(heading, Theme.Subtitle);
-        AutomationProperties.SetHeadingLevel(now, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        AutomationProperties.SetName(now, T("Étape {0} sur 3, en cours : {1}", stage, heading));
-        root.Children.Add(Ui.V(4, now, Ui.Text(help, 14, muted: true)));
+        // Suki porte l'étape en cours : ce qu'il faut faire, où on en est, et le bouton. La page ne montre qu'une étape à la fois.
+        root.Children.Add(Suki.Hero(SukiShown, stage == 3 ? Mood.Curious : Mood.Focused, heading, help, main, stage, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2));
         root.Children.Add(previewBox);
         var more = Ui.H(4, others.ToArray());
-        more.Margin = new Thickness(-10, 0, 0, 0);
-        root.Children.Add(Ui.V(8, main, more));
+        more.Margin = new Thickness(-10, -8, 0, 0);
+        root.Children.Add(more);
         var safe = Ui.Text(T("Tant que tu n'as pas confirmé, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors."), 13, muted: true);
         safe.Margin = new Thickness(0, 6, 0, 0);
         root.Children.Add(safe);
@@ -254,43 +248,16 @@ public sealed partial class WatchtowerView
         _ = DispatcherQueue.TryEnqueue(() => main.Focus(FocusState.Programmatic));
     }
 
-    /// <summary>Les trois étapes dans une pilule : faites (coche), en cours (inversée), à venir (atténuées).</summary>
-    private static Border StepPill(int stage)
-    {
-        var g = new Grid { ColumnSpacing = 4 };
-        var names = new[] { T("Copier"), T("Changer"), T("Confirmer") };
-        for (var i = 0; i < names.Length; i++)
-        {
-            var (n, now, done) = (i + 1, i + 1 == stage, i + 1 < stage);
-            var ink = now ? Theme.PillFill : Theme.PillInk;
-            FrameworkElement mark = done ? Ui.Icon("\uE73E", 14, ink) : new TextBlock { Text = n.ToString(Culture), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink };
-            var step = Ui.H(8, mark, new TextBlock { Text = names[i], FontSize = Theme.Body, FontWeight = now ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, Foreground = ink });
-            step.HorizontalAlignment = HorizontalAlignment.Center; step.VerticalAlignment = VerticalAlignment.Center;
-            step.Opacity = now || done || Theme.HighContrast ? 1 : 0.65;
-            var part = new Border { Height = 40, CornerRadius = Theme.Pill(40), Background = now ? Theme.PillInk : Theme.Transparent, Child = step };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            Grid.SetColumn(part, i); g.Children.Add(part);
-        }
-        var pill = new Border { Height = 52, CornerRadius = Theme.Pill(52), Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), Padding = new Thickness(5), MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Stretch, Child = g };
-        AutomationProperties.SetName(pill, T("Étape {0} sur 3 : {1}", stage, names[stage - 1]));
-        return pill;
-    }
-
     private void BuildRepairDone()
     {
         if (_host.Session is not { } s) return;
         _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches);
         var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 40, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
         var clear = _report.Alerts == 0;
-        var doneTitle = Ui.Heading(clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), 24);
-        AutomationProperties.SetHeadingLevel(doneTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        root.Children.Add(Ui.H(12, Ui.Icon("\uE73E", 28, Theme.Good), doneTitle));
         var changed = _repairFixed switch { 0 => T("Aucun mot de passe n'a été changé."), 1 => T("1 mot de passe changé."), _ => T("{0} mots de passe changés.", _repairFixed) };
-        var summary = Ui.Text(changed + " " + T("Comptes en ordre : {0} sur {1}.", _report.Total - _report.Alerts, _report.Total), 14, muted: true);
-        AutomationProperties.SetLiveSetting(summary, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
-        root.Children.Add(summary);
-        var back = Ui.Button(T("Retour à la Sentinelle"), () => StopRepair(notify: false), accent: true);
-        root.Children.Add(back);
+        var back = Suki.PillButton(T("Retour à la Sentinelle"), () => StopRepair(notify: false), height: 44);
+        root.Children.Add(Suki.Hero(SukiShown, clear || _repairFixed > 0 ? Mood.Happy : Mood.Calm, clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), changed, back));
+        root.Children.Add(Blocks(_report.Total - _report.Alerts, _report.Total));
         Content = Scrolled(root);
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
     }

@@ -93,7 +93,7 @@ public sealed class ItemDetail : Grid
         Children.Add(bar);
 
         /* ---------- Corps ---------- */
-        var body = new StackPanel { MaxWidth = 664, Padding = new Thickness(32, 14, 32, 48), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var body = new StackPanel { MaxWidth = 664, Padding = new Thickness(32, 14, 32, 88), HorizontalAlignment = HorizontalAlignment.Stretch }; // 88 : la fin de la fiche passe au-dessus de Suki
         var scroll = new ScrollViewer { Content = new Grid { Children = { body } } };
         var page = SlimScroll.Wrap(scroll); Grid.SetRow(page, 2); Children.Add(page);
 
@@ -118,7 +118,7 @@ public sealed class ItemDetail : Grid
             body.Children.Add(Notice(Sentence(string.Join(" · ", issues.Select(x => x == "expiring" && Watchtower.ExpiryOf(it) is { } when
                     ? (when < DateTime.Today ? T("expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("expire le {0}", when.ToString("d MMMM yyyy", Culture)))
                     : IssueLabel(x)))) + ".", issues.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn,
-                canEdit && it.Pending == null && it.Field("password").Length > 0 ? Ui.Tonal(T("Changer"), () =>
+                canEdit && it.Pending == null && it.Field("password").Length > 0 && !_shell.SukiSpeaksFor(it) ? Ui.Tonal(T("Changer"), () =>
                 {
                     if (issues.Any(x => x is "breached" or "weak" or "reused" or "old")) _shell.ChangePasswordGuided(it.Id);
                     else _ = _shell.EditAsync(it);
