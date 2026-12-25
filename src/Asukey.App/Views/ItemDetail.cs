@@ -722,7 +722,7 @@ public sealed class ItemDetail : Grid
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
             };
             Ui.Paint(o, Theme.Transparent, Theme.Hover, Theme.Ink);
-            AutomationProperties.SetName(o, label);
+            AutomationProperties.SetName(o, label); ToolTipService.SetToolTip(o, label);
             o.Click += (_, _) => a();
             list.Add(o);
         }
@@ -731,7 +731,7 @@ public sealed class ItemDetail : Grid
         foreach (var (label, run) in ShareFlows.ItemActions(_host, _shell, _it)) Item(label, "\uE716", run);
         if (canEdit)
         {
-            Item(T("Ajouter une pièce jointe…"), "\uE723", () => _ = AddFileAsync()); // sur tout élément, pas seulement les documents (0.1.5)
+            Item(T("Ajouter un fichier…"), "\uE723", () => _ = AddFileAsync()); // sur tout élément, pas seulement les documents (0.1.5)
             Item(T("Dupliquer"), "\uE8C8", () =>
             {
                 var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
@@ -744,7 +744,8 @@ public sealed class ItemDetail : Grid
         if (list.Count == 0) return null;
 
         var grid = new Grid { ColumnSpacing = 8, Margin = new Thickness(-12, 0, -12, 8) }; // icônes alignées avec le titre
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // Première colonne à la largeur de ses libellés : rien de coupé quand la fiche est étroite.
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MaxWidth = 280 });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         for (var i = 0; i < list.Count; i++)
         {

@@ -408,7 +408,7 @@ internal static class ShareFlows
             var target = v;
             list.Add((T("Partager dans « {0} »…", v.Name), () => _ = ShareInAsync(host, shell, it, target)));
         }
-        list.Add((T("Partager dans un nouveau coffre…"), () => _ = CreateAsync(host, shell, it.Id)));
+        list.Add((list.Count == 0 ? T("Partager…") : T("Nouveau coffre partagé…"), () => _ = CreateAsync(host, shell, it.Id)));
         return list;
     }
 
