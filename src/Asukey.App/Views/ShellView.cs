@@ -234,7 +234,8 @@ public sealed partial class ShellView : Grid
         KeyboardAccelerators.Add(Accel(VirtualKey.Left, VirtualKeyModifiers.Menu, () => GoHistory(-1)));
         KeyboardAccelerators.Add(Accel(VirtualKey.Right, VirtualKeyModifiers.Menu, () => GoHistory(1)));
         _host.DataChanged += OnDataChanged;
-        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
+        _host.Cloud.StatusChanged += OnCloudStatus;
+        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; _host.Cloud.StatusChanged -= OnCloudStatus; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
         Loaded += async (_, _) =>
         {
             _window.RefreshRegions();

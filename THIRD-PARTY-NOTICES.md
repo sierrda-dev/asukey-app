@@ -17,7 +17,9 @@ leurs propres licences, toutes compatibles avec la GPLv3.
 | hash-wasm (génération des vecteurs de test, non livré) | `tools/vectors` | MIT |
 
 Les noms et logos de services tiers (OneDrive, Google Drive, Dropbox, 1Password, Bitwarden…) appartiennent à leurs
-propriétaires ; ils ne servent qu'à désigner ces services.
+propriétaires ; ils ne servent qu'à désigner ces services. Les logos de Google Drive et de Dropbox
+(`src/Asukey.App/Assets/Services`) ne sont pas sous GPLv3 : voir les règles de chaque marque dans
+[LISEZMOI.txt](src/Asukey.App/Assets/Services/LISEZMOI.txt).
 
 Le nom « asukey » et son logo ne sont pas couverts par la GPLv3 : une version modifiée distribuée par quelqu'un
 d'autre doit porter un autre nom et un autre logo, pour que personne ne la confonde avec l'asukey officiel.

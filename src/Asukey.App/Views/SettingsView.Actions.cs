@@ -23,45 +23,22 @@ public sealed partial class SettingsView : UserControl
      * Connexion directe (OneDrive, Google Drive) : Coffre envoie lui-même le coffre chiffré, rien à installer.
      * Via l'application du service (OneDrive, Dropbox, Google Drive, iCloud, pCloud) : le coffre est placé dans un
      * dossier que l'application synchronise. */
-    private static readonly (string Name, string Install, uint Color)[] CloudServices =
+    private static readonly (string Name, string Install)[] CloudServices =
     [
-        ("OneDrive", "https://www.microsoft.com/microsoft-365/onedrive/download", 0x0F6CBD),
-        ("Dropbox", "https://www.dropbox.com/install", 0x0061FE),
-        ("Google Drive", "https://www.google.com/drive/download/", 0x1E8E3E),
-        ("iCloud Drive", "https://apps.microsoft.com/search?query=iCloud", 0x3B82F6),
-        ("pCloud", "https://www.pcloud.com/download-free-online-cloud-file-storage.html", 0x17BED0),
-        ("WebDAV", "", 0x5B5FC7),
+        ("OneDrive", "https://www.microsoft.com/microsoft-365/onedrive/download"),
+        ("Dropbox", "https://www.dropbox.com/install"),
+        ("Google Drive", "https://www.google.com/drive/download/"),
+        ("iCloud Drive", "https://apps.microsoft.com/search?query=iCloud"),
+        ("pCloud", "https://www.pcloud.com/download-free-online-cloud-file-storage.html"),
+        ("WebDAV", ""),
     ];
-    private static readonly (string Id, uint Color)[] DirectServices = [("onedrive", 0x0F6CBD), ("gdrive", 0x1E8E3E), ("dropbox", 0x0061FE), ("webdav", 0x5B5FC7)];
+    private static readonly string[] DirectServices = ["onedrive", "gdrive", "dropbox", "webdav"];
 
     /// <summary>Services proposés (0.1.9 ; Dropbox et WebDAV en 0.3.1) ; les autres restent affichés s'ils sont déjà utilisés.</summary>
     private static readonly string[] OfferedServices = ["OneDrive", "Google Drive", "Dropbox", "WebDAV"];
 
-    /// <summary>
-    /// Tuile du service (0.1.9) : son logo officiel s'il a été déposé dans Assets\Services\&lt;service&gt;.png
-    /// (onedrive.png, googledrive.png…, fourni par l'éditeur du service), sinon un nuage sur la couleur du service.
-    /// </summary>
-    private static Border ServiceTile(string name, uint rgb, double size = 40, string glyph = "\uE753")
-    {
-        var file = Path.Combine(AppContext.BaseDirectory, "Assets", "Services", name.Replace(" ", "", StringComparison.Ordinal).ToLowerInvariant() + ".png");
-        if (File.Exists(file))
-            return new Border
-            {
-                Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = Theme.Surface, BorderBrush = Theme.Line, BorderThickness = new Thickness(1),
-                Child = new Microsoft.UI.Xaml.Controls.Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(file)), Width = size * 0.62, Height = size * 0.62, Stretch = Stretch.Uniform },
-            };
-        return new Border
-        {
-            Width = size, Height = size, CornerRadius = Theme.Tile(size),
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)),
-            Child = Ui.Icon(glyph, size * 0.5, Theme.White),
-        };
-    }
-
-    private static uint ColorOf(string name) => CloudServices.FirstOrDefault(c => c.Name == name).Color is var c and not 0 ? c : 0x0A66F0;
-
     /// <summary>Ligne avec la tuile du service à la place du titre seul.</summary>
-    private void ServiceRow(string name, uint rgb, string desc, FrameworkElement action, string glyph = "\uE753")
+    private void ServiceRow(string name, string desc, FrameworkElement action, string glyph = "\uE753")
     {
         if (!_active) return;
         if (_group == null) NewGroup();
@@ -70,7 +47,7 @@ public sealed partial class SettingsView : UserControl
         if (row.Children.OfType<StackPanel>().FirstOrDefault() is { } texts)
         {
             row.Children.Remove(texts);
-            var tile = ServiceTile(name, rgb, 36, glyph); tile.VerticalAlignment = VerticalAlignment.Center;
+            var tile = ServiceLogo.Tile(name, 32, glyph);
             var lead = new Grid { ColumnSpacing = 12 };
             lead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             lead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -101,7 +78,7 @@ public sealed partial class SettingsView : UserControl
             hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             hero.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var tile = current != null ? ServiceTile(current, ColorOf(current), 52) : ServiceTile("", 0x8A8A96, 52, "\uE895");
+            var tile = current != null ? ServiceLogo.Tile(current, 44) : ServiceLogo.Tile("", 44, "\uE895");
             tile.VerticalAlignment = VerticalAlignment.Top;
             hero.Children.Add(tile);
             var when = link?.LastSync is { } t ? t.ToLocalTime().ToString("d MMM, HH:mm", Culture) : null;
@@ -144,8 +121,8 @@ public sealed partial class SettingsView : UserControl
         // du service installée sur ce PC ; le reste dans le menu ⋯ de la ligne.
         SubTitle(T("Services"));
         var roots = SyncFolders.Roots().ToList();
-        string? DirectId(string name) => DirectServices.Select(d => d.Id).FirstOrDefault(id => CloudApps.Name(id) == name);
-        foreach (var (name, install, rgb) in CloudServices)
+        string? DirectId(string name) => DirectServices.FirstOrDefault(id => CloudApps.Name(id) == name);
+        foreach (var (name, install) in CloudServices)
         {
             // Pour l'instant : OneDrive et Google Drive ; un autre service reste affiché s'il est déjà utilisé.
             if (!OfferedServices.Contains(name) && desktop != name && (link == null || CloudApps.Name(link.Provider) != name)) continue;
@@ -165,12 +142,12 @@ public sealed partial class SettingsView : UserControl
                 var when = link.LastSync is { } t ? t.ToLocalTime().ToString("d MMM, HH:mm", Culture) : T("jamais");
                 var desc = T("Dossier « {0} » · synchronisé : {1}", link.FolderPath, when) + (link.LastError is { } err ? "\n" + err : "");
                 MoreItem(T("Changer de dossier…"), () => _ = ChangeCloudFolderAsync(id));
-                ServiceRow(name, rgb, desc, WithMore(Ui.Button(T("Se déconnecter"), () => _ = DisconnectCloudAsync(name))));
+                ServiceRow(name, desc, WithMore(Ui.Button(T("Se déconnecter"), () => _ = DisconnectCloudAsync(name))));
                 continue;
             }
             if (desktop == name)
             {
-                ServiceRow(name, rgb, T("Synchronisé par l'application {0} : {1}", name, Path.GetDirectoryName(S.FilePath) ?? root ?? ""),
+                ServiceRow(name, T("Synchronisé par l'application {0} : {1}", name, Path.GetDirectoryName(S.FilePath) ?? root ?? ""),
                     Ui.Button(T("Afficher le dossier"), () => _ = Windows.System.Launcher.LaunchFolderPathAsync(Path.GetDirectoryName(S.FilePath)!)));
                 continue;
             }
@@ -211,7 +188,7 @@ public sealed partial class SettingsView : UserControl
                         : T("Installe l'application {0}, puis reviens ici.", name);
                 action = Ui.Button(T("Installer l'application…"), () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri(install)));
             }
-            ServiceRow(name, rgb, text, WithMore(action), name == "WebDAV" ? "\uE774" : "\uE753");
+            ServiceRow(name, text, WithMore(action), name == "WebDAV" ? "\uE774" : "\uE753");
         }
         Row(T("Autre dossier"), T("Syncthing, NAS ou tout autre dossier synchronisé sur ce PC."),
             Ui.Button(T("Choisir un dossier…"), () => _ = MoveVaultAsync()));

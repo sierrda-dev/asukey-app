@@ -1177,6 +1177,7 @@ public static partial class Strings
         ["Ton coffre ne sera plus synchronisé avec {0}."] = "Your vault will no longer be synced with {0}.",
         ["Choisir le dossier…"] = "Choose folder…",
         ["Sur ce PC"] = "On this PC",
+        ["Synchro à vérifier"] = "Check sync",
         ["Dossier de synchronisation ({0})"] = "Sync folder ({0})",
         ["Choisir ce dossier"] = "Choose this folder",
         ["Arrêter la connexion directe ?"] = "Stop the direct connection?",

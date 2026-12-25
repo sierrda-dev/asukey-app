@@ -208,6 +208,12 @@ internal static class Theme
     public static SolidColorBrush SideHover => S(0x0A000000, 0x0FFFFFFF);
     public static SolidColorBrush SideSelected => _side is null ? (Glass ? B(0x0F000000, 0x14FFFFFF) : B(0xFFE1E1E3, 0xFF2E2E33)) : S(0x1A000000, 0x29FFFFFF);
     public static SolidColorBrush SideText => Hc(HcText, S(0xFF1F1F23, 0xFFF0F0F3));
+    /// <summary>Pilule du compte : noire sur une barre claire, blanche sur une barre sombre, même quand sa couleur est choisie.</summary>
+    public static SolidColorBrush SidePill => Hc(HcWindow, S(0xFF000000, 0xFFFFFFFF));
+    public static SolidColorBrush SidePillHover => Hc(HcGray, S(0xFF2B2B2F, 0xFFE4E4E8));
+    public static SolidColorBrush SidePillInk => Hc(HcText, S(0xFFFFFFFF, 0xFF1A1B1F));
+    public static SolidColorBrush SidePillMuted => Hc(HcText, S(0xBFFFFFFF, 0xB31A1B1F));
+    public static SolidColorBrush SidePillLine => Hc(HcText, S(0x00FFFFFF, 0x00FFFFFF));
     public static SolidColorBrush SideMuted => Hc(HcGray, S(0xFF66666E, 0xA8FFFFFF));
     public static SolidColorBrush SideIcon => Hc(HcText, S(0xFF55555E, 0xC8FFFFFF));
     public static SolidColorBrush SideLine => _side is null ? (Glass ? Transparent : B(0xFFE3E3E6, 0xFF2C2C31)) : S(0x17000000, 0x22FFFFFF);
