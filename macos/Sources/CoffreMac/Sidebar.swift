@@ -129,22 +129,24 @@ struct Sidebar: View {
     }
 }
 
-/// Ligne de la barre latérale : capsule grise quand elle est ouverte, plus légère au survol.
-private struct SideRowStyle: ButtonStyle {
+/// Ligne d'une barre latérale (fenêtre et Réglages) : capsule grise quand elle est ouverte, plus légère au survol.
+struct SideRowStyle: ButtonStyle {
     let selected: Bool
+    var height: CGFloat = 34
 
-    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration, selected: selected) }
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration, selected: selected, height: height) }
 
     private struct Row: View {
         let configuration: Configuration
         let selected: Bool
+        let height: CGFloat
         @State private var hover = false
 
         var body: some View {
             configuration.label
                 .padding(.leading, 10).padding(.trailing, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: 34)
+                .frame(height: height)
                 .background(Capsule().fill(Color.primary.opacity(selected ? 0.1 : configuration.isPressed ? 0.09 : hover ? 0.05 : 0)))
                 .contentShape(Capsule())
                 .onHover { hover = $0 }
@@ -203,15 +205,15 @@ struct ProfileFooter: View {
             HStack(spacing: 10) {
                 Avatar(name: name, photo: photo, size: 38).clipShape(Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 14, weight: .semibold))
+                    Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 13.5, weight: .semibold))
                     Text(place).font(.system(size: 11.5)).opacity(0.75)
                 }
                 .lineLimit(1)
-                Spacer(minLength: 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).opacity(0.75).rotationEffect(.degrees(open ? 180 : 0))
             }
             .foregroundStyle(Theme.pillInk)
-            .padding(.leading, 7).padding(.trailing, 18)
+            .padding(.leading, 7).padding(.trailing, 14)
             .frame(height: Theme.dockHeight)
             .background(Capsule().fill(Theme.pillFill))
             .contentShape(Capsule())

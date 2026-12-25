@@ -7,6 +7,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("settingsTab") private var tab = "general"
+    @FocusState private var focused: Bool
 
     struct Pane: Identifiable {
         let id: String
@@ -53,25 +54,53 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
-            List(selection: Binding(get: { current.id }, set: { if let id = $0 { tab = id } })) {
-                ForEach(Self.groups.indices, id: \.self) { i in
-                    Section {
-                        ForEach(Self.groups[i].panes) { p in
-                            Label { Text(p.title) } icon: { Image(systemName: p.symbol).foregroundStyle(.primary) }.tag(p.id)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Self.groups.indices, id: \.self) { i in
+                        if let t = Self.groups[i].title {
+                            Text(t).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                                .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 2)
+                                .accessibilityAddTraits(.isHeader)
                         }
-                    } header: { if let t = Self.groups[i].title { Text(t) } }
+                        ForEach(Self.groups[i].panes) { row($0) }
+                    }
                 }
+                .padding(.horizontal, 10).padding(.vertical, 6)
             }
-            .listStyle(.sidebar)
+            // Flèches ↑ ↓ : rubrique précédente ou suivante, comme dans une liste.
+            .focusable()
+            .withoutFocusRing()
+            .focused($focused)
+            .onMoveCommand { move($0) }
             .modifier(NoSidebarToggle())
             .frame(minWidth: 225)
             .navigationSplitViewColumnWidth(min: 225, ideal: 230, max: 260)
         } detail: {
             pane.formStyle(.grouped).buttonStyle(SoftPillButton()).tint(Theme.control).navigationTitle(current.title)
         }
-        .frame(width: 900, height: 640)
+        .frame(width: 900, height: 700)
         .modifier(AccentTint())
         .onAppear { CapturePrivacy.apply() }
+    }
+
+    private func row(_ p: Pane) -> some View {
+        let selected = p.id == current.id
+        return Button { focused = true; tab = p.id } label: {
+            HStack(spacing: 9) {
+                Image(systemName: p.symbol).font(.system(size: 13)).frame(width: 20)
+                Text(p.title).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
+            }
+        }
+        .buttonStyle(SideRowStyle(selected: selected, height: 28))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        guard direction == .up || direction == .down else { return }
+        let ids = Self.groups.flatMap(\.panes).map(\.id)
+        guard let i = ids.firstIndex(of: current.id) else { return }
+        let next = i + (direction == .down ? 1 : -1)
+        if ids.indices.contains(next) { tab = ids[next] }
     }
 
     @ViewBuilder

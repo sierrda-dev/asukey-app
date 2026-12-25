@@ -77,6 +77,7 @@ enum Captures {
             }
             // Pilules ouvertes dans la fenêtre, puis plusieurs éléments cochés.
             model.go(.all)
+            try? await Task.sleep(nanoseconds: 400_000_000) // changer d'élément referme les pilules
             for (pill, name) in [(OpenPill.account, "compte"), (.filter, "filtrer"), (.newItem, "nouvel-element")] {
                 model.openPill = pill
                 await shot(main, out, "\(theme)-7-\(name)")
@@ -89,7 +90,8 @@ enum Captures {
                 await shot(main, out, "\(theme)-7-options")
                 model.openPill = nil
             }
-            for item in model.filtered.filter({ !$0.title.hasPrefix("Nébula Mail") }).prefix(3) { model.togglePick(item.id) }
+            // Les plus récents : ce sont ceux qu'on voit en haut de la liste.
+            for item in model.filtered.filter({ !$0.title.hasPrefix("Nébula Mail") }).sorted(by: { $0.updated > $1.updated }).prefix(3) { model.togglePick(item.id) }
             await shot(main, out, "\(theme)-12-selection")
             model.clearSelection()
             // Suki : conseil sur un élément à changer, fuite (simulée), copie d'un mot de passe.
