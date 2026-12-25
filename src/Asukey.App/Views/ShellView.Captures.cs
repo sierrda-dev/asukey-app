@@ -124,6 +124,7 @@ public sealed partial class ShellView
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
         host.Settings.LockPhoto = "data:image/png;base64," + Portrait;
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage-photo");
+        Motion.Forced = true; // la vague, le réveil et le trajet de Suki
         Find<PasswordBox>(window.Root)!.Password = "saisie"; await ScreenAsync(window, "verrouillage-saisie", 60, 120, 200, 1000, 3000);
         await ShotAsync(window, "verrouillage-saisie");
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync(); await ScreenAsync(window, "verrouillage-erreur", 700, 900, 1100, 1400, 1800, 4500);
