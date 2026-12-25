@@ -273,8 +273,6 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     }
 
     /* ---------------- Lignes ---------------- */
-    private static Border Rule() => new() { Height = 1, Background = Theme.Hairline };
-
     /// <summary>Titre de groupe et sa liste, séparée par des traits fins.</summary>
     private static StackPanel Group(StackPanel root, string title)
     {
@@ -282,12 +280,12 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         t.Margin = new Thickness(0, 40, 0, 10);
         AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         root.Children.Add(t);
-        var rows = new StackPanel { Children = { Rule() } };
+        var rows = new StackPanel { Children = { Ui.Rule() } };
         root.Children.Add(rows);
         return rows;
     }
 
-    private static void AddRow(StackPanel rows, FrameworkElement row) { rows.Children.Add(row); rows.Children.Add(Rule()); }
+    private static void AddRow(StackPanel rows, FrameworkElement row) { rows.Children.Add(row); rows.Children.Add(Ui.Rule()); }
 
     /// <summary>Bouton sur toute la largeur ; le survol déborde de 12 px, le texte reste aligné avec les titres.</summary>
     private static Button RowButton(UIElement content, string name, Action click)
@@ -393,7 +391,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         var intro = Ui.Text(ignored ? T("asukey ne te signale plus ces problèmes.") : KindHelp(kind), 14, muted: true);
         intro.Margin = new Thickness(0, 0, 0, 18);
         root.Children.Add(intro);
-        var rows = new StackPanel { Children = { Rule() } };
+        var rows = new StackPanel { Children = { Ui.Rule() } };
         foreach (var (id, k) in ids)
         {
             var it = s.Get(id)!;

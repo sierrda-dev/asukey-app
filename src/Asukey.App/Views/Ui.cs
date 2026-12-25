@@ -65,10 +65,10 @@ internal static class Ui
 
     public static TextBlock Title(string text) => Heading(text, Theme.TitleSize);
 
-    /// <summary>Petit titre de section au-dessus d'une carte (gris, 12 px).</summary>
+    /// <summary>Titre de section (0.4.4 : corps en gras, comme dans la fiche et la Sentinelle).</summary>
     public static TextBlock Subtitle(string text) => new()
     {
-        Text = text, FontSize = Theme.Caption, FontFamily = Theme.Text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Muted, Margin = new Thickness(4, 14, 0, 2),
+        Text = text, FontSize = Theme.Body, FontFamily = Theme.Text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(0, 14, 0, 2),
     };
 
     /// <summary>Glyphe d'une icône de coffre (0.2.0, clés de VaultLook.Icons).</summary>
@@ -123,17 +123,6 @@ internal static class Ui
         }
         b.Background = bg; b.Foreground = fg; b.BorderBrush = border ?? bg;
         return b;
-    }
-
-    /// <summary>
-    /// Survol teinté de la couleur d'accent (0.3.1), le même bleu atténué que le survol de la liste, pour les lignes et
-    /// les cartes (coffres, catégories). Un seul passage par <see cref="Paint"/>, appelé une fois à la création : remplacer
-    /// ensuite une entrée de ces ressources faisait planter WinUI (0x800F0902, « Déplacer »). Contour fixe facultatif.
-    /// </summary>
-    public static T AccentHover<T>(T b, Brush? rest = null, Brush? restBorder = null) where T : Control
-    {
-        var hover = Theme.HighContrast ? (Brush)Theme.Hover : Theme.Soft(Theme.AccentFill, Theme.Dark ? (byte)0x3D : (byte)0x2E);
-        return Paint(b, rest ?? Theme.Transparent, hover, Theme.Ink, restBorder);
     }
 
     /// <summary>
@@ -247,36 +236,52 @@ internal static class Ui
         Background = Theme.CardBg, BorderBrush = Theme.Glass ? Theme.LayerStroke : Theme.Line2, BorderThickness = new Thickness(1),
     };
 
-    /// <summary>Ligne de réglage : libellé + description à gauche, contrôle à droite.</summary>
-    /// <summary>
-    /// Carte de réglage de Windows 11 (0.1.9, comme SettingsCard de l'application Paramètres) : icône facultative,
-    /// titre, description en texte secondaire, contrôle à droite ; chaque réglage est sa propre carte, espacée de 4 px.
-    /// <paramref name="card"/> faux : simple ligne, pour une carte qui en contient déjà d'autres.
-    /// </summary>
-    public static Grid SettingRow(string title, string? description, FrameworkElement control, string? glyph = null, bool card = true)
+    /// <summary>Trait fin entre deux lignes ou deux sections (0.4.4).</summary>
+    public static Border Rule() => new() { Height = 1, Background = Theme.Hairline };
+
+    /// <summary>Numéro d'étape dans un cercle gris clair (0.4.4).</summary>
+    public static Border StepNumber(int n) => new()
     {
-        var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(16, 12, 16, 12), MinHeight = 64 };
-        if (card)
-        {
-            g.Background = Theme.CardBg; g.BorderBrush = Theme.Glass ? Theme.LayerStroke : Theme.Line2;
-            g.BorderThickness = new Thickness(1); g.CornerRadius = Theme.RadiusControl;
-        }
+        Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Theme.Tonal, VerticalAlignment = VerticalAlignment.Top,
+        Child = new TextBlock { Text = n.ToString(Culture), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink2, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+    };
+
+    /// <summary>Étape numérotée d'une marche à suivre : le numéro, puis le contenu.</summary>
+    public static Grid Step(int n, UIElement content)
+    {
+        var g = new Grid { ColumnSpacing = 14 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.Children.Add(StepNumber(n));
+        var body = new Border { Child = content, Padding = new Thickness(0, 2, 0, 0) };
+        Grid.SetColumn(body, 1); g.Children.Add(body);
+        return g;
+    }
+
+    /// <summary>
+    /// Ligne de réglage (0.4.4 : sans carte, un trait fin dessous) : icône facultative, titre, description en texte
+    /// secondaire, contrôle à droite.
+    /// </summary>
+    public static Grid SettingRow(string title, string? description, FrameworkElement control, string? glyph = null)
+    {
+        var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 13, 0, 13), MinHeight = 60, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 0, 1) };
+        var first = glyph != null ? 1 : 0; // colonne du texte
         if (glyph != null)
         {
-            var icon = Icon(glyph, 20, Theme.Ink2); icon.VerticalAlignment = VerticalAlignment.Center; icon.Margin = new Thickness(2, 0, 4, 0);
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var icon = Icon(glyph, 20, Theme.Ink2); icon.VerticalAlignment = VerticalAlignment.Center;
             g.Children.Add(icon);
         }
-        var left = V(0, Text(title, Theme.Body));
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = V(1, Text(title, Theme.Body));
         if (!string.IsNullOrEmpty(description)) left.Children.Add(Text(description, Theme.Caption, muted: true));
         left.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(left, 1); g.Children.Add(left);
+        Grid.SetColumn(left, first); g.Children.Add(left);
         control.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(control, title);
-        Grid.SetColumn(control, 2); g.Children.Add(control);
-        // Carte étroite (0.4.1) : le contrôle passe sous le texte au lieu de l'écraser (sauf les interrupteurs, petits).
+        if (control is not TextBlock) AutomationProperties.SetName(control, title);
+        Grid.SetColumn(control, first + 1); g.Children.Add(control);
+        // Ligne étroite (0.4.1) : le contrôle passe sous le texte au lieu de l'écraser (sauf les interrupteurs, petits).
         if (control is not ToggleSwitch)
         {
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -286,10 +291,10 @@ internal static class Ui
             var stacked = false;
             g.SizeChanged += (_, e) =>
             {
-                var narrow = e.NewSize.Width < 460;
+                var narrow = e.NewSize.Width < 430;
                 if (narrow == stacked) return;
                 stacked = narrow;
-                Grid.SetRow(control, narrow ? 1 : 0); Grid.SetColumn(control, narrow ? 1 : 2);
+                Grid.SetRow(control, narrow ? 1 : 0); Grid.SetColumn(control, narrow ? first : first + 1);
                 control.HorizontalAlignment = narrow ? HorizontalAlignment.Left : alignment;
                 control.Margin = narrow ? new Thickness(0, 10, 0, 0) : margin;
             };
@@ -297,12 +302,12 @@ internal static class Ui
         return g;
     }
 
-    /// <summary>Groupe de cartes de réglages, espacées de 4 px (0.1.9).</summary>
-    public static Border Group(params Grid[] rows)
+    /// <summary>Groupe de lignes de réglages : un trait au-dessus de la première, un sous chacune (0.4.4).</summary>
+    public static StackPanel Group(params Grid[] rows)
     {
-        var s = new StackPanel { Spacing = 4 };
+        var s = new StackPanel { Children = { Rule() } };
         foreach (var r in rows) s.Children.Add(r);
-        return new Border { Child = s };
+        return s;
     }
 
     public static ToggleSwitch Toggle(bool value, Action<bool> changed)

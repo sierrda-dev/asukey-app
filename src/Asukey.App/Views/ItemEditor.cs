@@ -17,9 +17,8 @@ public enum EditorResult { Cancelled, Saved, Back }
 
 /// <summary>
 /// Création et modification d'un élément, dans une fenêtre modale :
-/// ← titre ✕ ; grande icône et titre ; carte des champs (libellés violets, saisie sans cadre) ;
-/// sites web sur fond gris (« + ajouter un autre site web ») ; « + ajouter plus » ; remarques ; tags ;
-/// pied avec propriétaire | coffre ▾ et « Enregistrer ».
+/// ← titre ✕ ; icône et titre ; champs, sites web, « + ajouter plus », remarques et tags les uns sous les autres, séparés
+/// par des traits fins (sans cartes ni fonds gris depuis 0.4.4) ; pied avec le coffre ▾ et « Enregistrer ».
 /// </summary>
 internal static class ItemEditor
 {
@@ -38,7 +37,7 @@ internal static class ItemEditor
         }
     }
 
-    /* ---------------- Saisie sans cadre (dans les cartes) ---------------- */
+    /* ---------------- Saisie sans cadre ---------------- */
     private static T Bare<T>(T c) where T : Control
     {
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled",
@@ -49,24 +48,26 @@ internal static class ItemEditor
         return c;
     }
 
-    private static TextBlock Label(string text, bool purple = true) => new() { Text = text, FontSize = Theme.Caption, Foreground = purple ? Theme.FieldLabel : Theme.Ink2, Margin = new Thickness(0, 0, 0, 1) };
+    private static TextBlock Label(string text) => new() { Text = text.Length > 0 ? char.ToUpper(text[0], Culture) + text[1..] : text, FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(0, 0, 0, 1) };
 
-    /// <summary>Ligne d'une carte : libellé au-dessus, saisie dessous, actions à droite.</summary>
-    private static Grid FieldRow(string label, FrameworkElement input, params FrameworkElement[] right)
+    /// <summary>Champ : trait fin, libellé au-dessus, saisie dessous, actions à droite. Le libellé passe en bleu pendant la saisie.</summary>
+    private static Grid FieldRow(FrameworkElement label, FrameworkElement input, params FrameworkElement[] right)
     {
-        var g = new Grid { Padding = new Thickness(16, 8, 10, 8), ColumnSpacing = 6, MinHeight = 52, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 0, 1) };
+        var g = new Grid { Padding = new Thickness(0, 9, 0, 9), ColumnSpacing = 6, MinHeight = 58, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(Ui.V(0, Label(label), input));
+        g.Children.Add(Ui.V(0, label, input));
         if (right.Length > 0) { var r = Ui.H(4, right); r.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(r, 1); g.Children.Add(r); }
+        if (label is TextBlock t)
+        {
+            input.GotFocus += (_, _) => t.Foreground = Theme.AccentText;
+            input.LostFocus += (_, _) => t.Foreground = Theme.Muted;
+        }
         return g;
     }
 
-    private static Border Block(UIElement child, bool white) => new()
-    {
-        Child = child, CornerRadius = Theme.RadiusCard, Background = white ? Theme.Surface : Theme.Field,
-        BorderBrush = white ? Theme.Line2 : Theme.Field, BorderThickness = new Thickness(1),
-    };
+    /// <summary>Bloc précédé d'un trait fin.</summary>
+    private static Border Block(UIElement child) => new() { Child = child, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0) };
 
     /// <summary>
     /// « Comportement du remplissage automatique » d'une adresse (0.1.4) : tout le site (par défaut), cet hôte
@@ -142,19 +143,13 @@ internal static class ItemEditor
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         content.Children.Add(Ui.H(6, Ui.Icon("", 11, Theme.AccentText), new TextBlock { Text = text, FontSize = Theme.Body, Foreground = Theme.AccentText }));
         if (chevron) { var c = Ui.Icon("", 11, Theme.Ink2); Grid.SetColumn(c, 1); content.Children.Add(c); }
-        var b = new Button { Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(16, 8, 14, 8), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(0) };
+        var b = new Button { Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 46, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(-12, 0, -12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.AccentText);
         b.Click += (_, _) => click();
         return b;
     }
 
-    private static Button MinusButton(string name, Action click)
-    {
-        var b = Ui.IconButton("", name, click, Theme.Bad);
-        b.Content = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), BorderBrush = Theme.Bad, BorderThickness = new Thickness(1.5), Child = Ui.Icon("", 9, Theme.Bad) };
-        ((FontIcon)((Border)b.Content).Child).HorizontalAlignment = HorizontalAlignment.Center;
-        return b;
-    }
+    private static Button MinusButton(string name, Action click) => Ui.IconButton("\uE711", name, click);
 
     /// <summary>Alias e-mail (0.4.1) : le champ attend pendant la création chez le service ; l'erreur s'affiche en bas.</summary>
     private static async Task FillAliasAsync(AppHost host, TextBox box, string site)
@@ -176,10 +171,10 @@ internal static class ItemEditor
         dialog.Resources["ContentDialogPadding"] = new Thickness(0);
         var inputs = new Dictionary<string, Func<string>>();
         var textBoxes = new Dictionary<string, TextBox>();
-        var body = new StackPanel { Spacing = 12, Padding = new Thickness(32, 18, 32, 24), Width = 600 };
+        var body = new StackPanel { Padding = new Thickness(32, 6, 32, 24), Width = 600 };
 
         /* ---------- En-tête : ← Nouvel élément ✕ ---------- */
-        var head = new Grid { Height = 56, Padding = new Thickness(12, 0, 12, 0), BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 0, 1) };
+        var head = new Grid { Height = 56, Padding = new Thickness(12, 0, 12, 0) };
         if (canGoBack)
         {
             var back = Ui.IconButton("", T("Retour"), () => { result = EditorResult.Back; dialog.Hide(); }, Theme.Ink2);
@@ -213,7 +208,7 @@ internal static class ItemEditor
             };
         }
         var iconGrid = new Grid { Width = 64, Height = 64 };
-        var tile = Ui.Tile(it.Category, it.Title, 60);
+        var tile = Ui.QuietTile(it.Category, it.Title, 60);
         iconGrid.Children.Add(tile);
         var catButton = new Button
         {
@@ -228,7 +223,7 @@ internal static class ItemEditor
             var cats = new MenuFlyout();
             foreach (var c in Categories.All.Where(c => c != it.Category))
             {
-                var mi = new MenuFlyoutItem { Text = Ui.CategoryLabel(c), Icon = Ui.Icon(Ui.CategoryGlyph(c), 16, new SolidColorBrush(Theme.CategoryColor(c))) };
+                var mi = new MenuFlyoutItem { Text = Ui.CategoryLabel(c), Icon = Ui.Icon(Ui.CategoryGlyph(c), 16) };
                 var cat = c;
                 mi.Click += (_, _) => { switchTo = cat; dialog.Hide(); }; // le titre, les sites, les remarques et les tags sont repris après la fermeture
                 cats.Items.Add(mi);
@@ -238,16 +233,16 @@ internal static class ItemEditor
         else catButton.Visibility = Visibility.Collapsed;
         iconGrid.Children.Add(catButton);
         if (it.Category is Categories.Login or Categories.Password)
-            title.TextChanged += (_, _) => iconGrid.Children[0] = Ui.Tile(it.Category, title.Text, 60);
-        var heroRow = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 4, 0, 8) };
+            title.TextChanged += (_, _) => iconGrid.Children[0] = Ui.QuietTile(it.Category, title.Text, 60);
+        var heroRow = new Grid { ColumnSpacing = 16, Margin = new Thickness(0, 4, 0, 22) };
         heroRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         heroRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         heroRow.Children.Add(iconGrid);
         Grid.SetColumn(title, 1); heroRow.Children.Add(title);
         body.Children.Add(heroRow);
 
-        /* ---------- Carte des champs ---------- */
-        var card = new StackPanel();
+        /* ---------- Champs ---------- */
+        var fields = new StackPanel();
         var optional = it.Category == Categories.Login ? new HashSet<string> { "signin", "email", "totp" } : [];
         var defs = FieldDefs.For(it.Category).Where(d => d.Kind != FieldKind.Url).ToList();
         void AddField(FieldDef d)
@@ -265,7 +260,7 @@ internal static class ItemEditor
                         // Au clic : mot de passe en clair et proposition « Créer un nouveau mot de passe » (0.1.4).
                         PasswordGenerator.Attach(pw, host);
                         var gen = Ui.IconButton("\uE8D7", T("Créer un nouveau mot de passe"), () => PasswordGenerator.Open(pw, host));
-                        card.Children.Add(FieldRow(d.Label.ToLower(Culture), pw, strength, gen));
+                        fields.Children.Add(FieldRow(Label(d.Label), pw, strength, gen));
                         inputs[d.Key] = () => pw.Password;
                         break;
                     }
@@ -273,7 +268,7 @@ internal static class ItemEditor
                     {
                         var pw = Bare(new PasswordBox { Password = value, PasswordRevealMode = PasswordRevealMode.Peek });
                         AutomationProperties.SetName(pw, d.Label);
-                        card.Children.Add(FieldRow(d.Label.ToLower(Culture), pw));
+                        fields.Children.Add(FieldRow(Label(d.Label), pw));
                         inputs[d.Key] = () => pw.Password;
                         break;
                     }
@@ -284,7 +279,7 @@ internal static class ItemEditor
                         foreach (var name in FieldDefs.SignInProviders) cb.Items.Add(name);
                         if (Array.IndexOf(FieldDefs.SignInProviders, value) is var idx and >= 0) cb.SelectedIndex = idx;
                         AutomationProperties.SetName(cb, d.Label);
-                        card.Children.Add(FieldRow(d.Label.ToLower(Culture), cb));
+                        fields.Children.Add(FieldRow(Label(d.Label), cb));
                         inputs[d.Key] = () => (cb.SelectedItem as string ?? cb.Text ?? "").Trim();
                         break;
                     }
@@ -300,7 +295,7 @@ internal static class ItemEditor
                             catch (FormatException) { info.Text = T("Clé non reconnue"); }
                         }
                         tb.TextChanged += (_, _) => Show(); Show();
-                        card.Children.Add(FieldRow(d.Label.ToLower(Culture), tb, info));
+                        fields.Children.Add(FieldRow(Label(d.Label), tb, info));
                         inputs[d.Key] = () => tb.Text.Trim();
                         break;
                     }
@@ -342,11 +337,11 @@ internal static class ItemEditor
                         }
                         if (d.Kind == FieldKind.Email && host.Settings.AliasService.Length > 0)
                             right.Add(Ui.IconButton("\uE715", T("Créer un alias {0} pour ce site", EmailAliases.Label(host.Settings.AliasService)), () => _ = FillAliasAsync(host, tb, AliasSite())));
-                        card.Children.Add(FieldRow(d.Label.ToLower(Culture), tb, right.ToArray()));
+                        fields.Children.Add(FieldRow(Label(d.Label), tb, right.ToArray()));
                         if (d.Key == "privateKey" && it.Category == Categories.SshKey)
                         {
                             var genKey = AddLink(T("Générer une clé Ed25519"), () => tb.Text = SshKey.Generate("ed25519", title.Text.Trim()).ToOpenSsh());
-                            card.Children.Add(genKey);
+                            fields.Children.Add(genKey);
                         }
                         break;
                     }
@@ -354,20 +349,8 @@ internal static class ItemEditor
         }
         string AliasSite() => textBoxes.TryGetValue("url", out var ab) && ab.Text.Trim().Length > 0 ? ab.Text.Trim() : title.Text.Trim();
         foreach (var d in defs.Where(d => !optional.Contains(d.Key) || it.Field(d.Key).Length > 0)) AddField(d);
-        if (card.Children.Count > 0)
-        {
-            if (card.Children[^1] is Grid last) last.BorderThickness = new Thickness(0);
-            body.Children.Add(Block(card, white: true));
-        }
-        void AddOptional(FieldDef d)
-        {
-            foreach (var g in card.Children.OfType<Grid>()) g.BorderThickness = new Thickness(0, 0, 0, 1);
-            AddField(d);
-            if (card.Children[^1] is Grid last) last.BorderThickness = new Thickness(0);
-            if (!body.Children.OfType<Border>().Any(b => b.Child == card)) body.Children.Insert(1, Block(card, white: true));
-        }
-
-        /* ---------- Sites web (fond gris, ≡ … ⊖) ---------- */
+        body.Children.Add(fields);
+        /* ---------- Sites web ---------- */
         var hasUrl = FieldDefs.For(it.Category).Any(d => d.Key == "url");
         var siteRows = new StackPanel();
         var sites = new List<(CustomField? Field, TextBox Box)>();
@@ -385,17 +368,14 @@ internal static class ItemEditor
                     if (title.Text.Trim().Length == 0 && box.Text.Trim().Length > 0 && ServiceCatalog.TitleFor(box.Text.Trim()) is { Length: > 0 } t) title.Text = t;
                 };
             }
-            var row = new Grid { Padding = new Thickness(16, 8, 8, 8), ColumnSpacing = 6, MinHeight = 52, BorderBrush = Theme.Surface, BorderThickness = new Thickness(0, 0, 0, 1) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(Ui.V(0, Label(field?.Label is { Length: > 0 } l ? l : T("site web"), purple: false), box));
             var entry = (field, box);
+            Grid row = null!;
             var minus = MinusButton(T("Retirer ce site web"), () => { if (sites.Count > 1 || field != null) { siteRows.Children.Remove(row); sites.Remove(entry); } else box.Text = ""; });
             siteModes[box] = field == null ? it.UrlMatch : field.Match;
             var autofill = Ui.IconButton("\uE9E9", T("Comportement du remplissage automatique"), () => { }, Theme.Ink2);
             autofill.Flyout = AutofillFlyout(box, () => siteModes[box], m => { siteModes[box] = m; Ui.Paint(autofill, Theme.Transparent, Theme.Hover, m == null ? Theme.Ink2 : Theme.Accent); });
             if (siteModes[box] != null) Ui.Paint(autofill, Theme.Transparent, Theme.Hover, Theme.Accent);
-            var r = Ui.H(2, autofill, minus); Grid.SetColumn(r, 1); row.Children.Add(r);
+            row = FieldRow(Label(field?.Label is { Length: > 0 } l ? l : T("site web")), box, autofill, minus);
             sites.Add(entry);
             siteRows.Children.Add(row);
         }
@@ -403,50 +383,42 @@ internal static class ItemEditor
         {
             AddSite(it.Field("url"), null);
             foreach (var c in it.Custom.Where(c => c.Type == "url")) AddSite(c.Value, c);
-            var sitesBlock = Ui.V(0, siteRows, AddLink(T("ajouter un autre site web"), () => AddSite("", new CustomField { Id = Enc.Id(), Type = "url" })));
-            var handle = Ui.Icon("", 14, Theme.Ink2);
-            handle.Margin = new Thickness(-24, 18, 0, 0); handle.HorizontalAlignment = HorizontalAlignment.Left; handle.VerticalAlignment = VerticalAlignment.Top;
-            body.Children.Add(new Grid { Children = { Block(sitesBlock, white: false), handle } });
+            body.Children.Add(siteRows);
+            body.Children.Add(Block(AddLink(T("ajouter un autre site web"), () => AddSite("", new CustomField { Id = Enc.Id(), Type = "url" }))));
         }
 
         /* ---------- Champs personnalisés et « + ajouter plus » ---------- */
         var customPanel = new StackPanel();
-        var customBlock = Block(customPanel, white: false);
-        customBlock.Visibility = Visibility.Collapsed;
         var customRows = new List<(CustomField Field, TextBox Label, Control Value)>();
         void AddCustom(CustomField f)
         {
             var label = Bare(new TextBox { PlaceholderText = f.Type == "question" ? T("Question (ex. nom de ton premier animal)") : it.Category == Categories.Environment ? T("NOM_DE_VARIABLE") : T("libellé"), Text = f.Label, FontSize = Theme.Caption });
-            label.Foreground = Theme.FieldLabel;
+            label.Foreground = Theme.Muted;
             Control val = f.Type is "secret" or "question" ? Bare(new PasswordBox { Password = f.Value, PasswordRevealMode = PasswordRevealMode.Peek }) : (Control)Bare(new TextBox { Text = f.Value, PlaceholderText = T("valeur") });
             AutomationProperties.SetName(label, T("Libellé du champ"));
             AutomationProperties.SetName(val, T("Valeur du champ"));
-            var row = new Grid { Padding = new Thickness(16, 8, 8, 8), ColumnSpacing = 6, MinHeight = 52, BorderBrush = Theme.Surface, BorderThickness = new Thickness(0, 0, 0, 1) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.Children.Add(Ui.V(0, label, val));
+            Grid row = null!;
             var entry = (f, label, val);
-            var acts = Ui.H(2);
+            var acts = new List<FrameworkElement>();
             if (val is PasswordBox secretBox)
             {
                 // Réponse générée : une vraie réponse se devine ou se trouve sur les réseaux sociaux.
-                acts.Children.Add(Ui.IconButton("", f.Type == "question" ? T("Générer une réponse") : T("Générer un mot de passe"),
+                acts.Add(Ui.IconButton("", f.Type == "question" ? T("Générer une réponse") : T("Générer un mot de passe"),
                     () => { secretBox.Password = f.Type == "question" ? UsernameGenerator.SecurityAnswer() : Generator.Generate(host.Settings.Generator); secretBox.PasswordRevealMode = PasswordRevealMode.Visible; }));
                 if (f.Type == "question" && f.Value.Length == 0) secretBox.Password = UsernameGenerator.SecurityAnswer();
             }
-            acts.Children.Add(MinusButton(T("Retirer le champ"), () => { customPanel.Children.Remove(row); customRows.Remove(entry); if (customRows.Count == 0) customBlock.Visibility = Visibility.Collapsed; }));
-            Grid.SetColumn(acts, 1); row.Children.Add(acts);
+            acts.Add(MinusButton(T("Retirer le champ"), () => { customPanel.Children.Remove(row); customRows.Remove(entry); }));
+            row = FieldRow(label, val, [.. acts]);
             customRows.Add(entry);
             customPanel.Children.Add(row);
-            customBlock.Visibility = Visibility.Visible;
         }
         foreach (var c in it.Custom.Where(c => c.Type != "url" || !hasUrl)) AddCustom(c);
-        body.Children.Add(customBlock);
+        body.Children.Add(customPanel);
         if (it.Category == Categories.Environment)
         {
             // Environnement (éléments créés avant la 0.2.0) : une variable par champ.
             if (customRows.Count == 0) AddCustom(new CustomField { Id = Enc.Id(), Type = "secret" });
-            body.Children.Add(Block(AddLink(T("ajouter une variable"), () => AddCustom(new CustomField { Id = Enc.Id(), Type = "secret" })), white: false));
+            body.Children.Add(Block(AddLink(T("ajouter une variable"), () => AddCustom(new CustomField { Id = Enc.Id(), Type = "secret" }))));
         }
 
         var addMenu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
@@ -456,7 +428,7 @@ internal static class ItemEditor
             foreach (var d in defs.Where(d => optional.Contains(d.Key) && !inputs.ContainsKey(d.Key)))
             {
                 var mi = new MenuFlyoutItem { Text = d.Label, Icon = Ui.Icon(d.Kind == FieldKind.SignIn ? "\uE77B" : d.Kind == FieldKind.Totp ? "" : "") };
-                var def = d; mi.Click += (_, _) => AddOptional(def);
+                var def = d; mi.Click += (_, _) => AddField(def);
                 addMenu.Items.Add(mi);
             }
             if (addMenu.Items.Count > 0) addMenu.Items.Add(new MenuFlyoutSeparator());
@@ -471,12 +443,12 @@ internal static class ItemEditor
         var addMore = AddLink(T("ajouter plus"), () => { }, chevron: true);
         addMore.Flyout = addMenu;
         RefreshAddMenu();
-        body.Children.Add(Block(addMore, white: false));
+        body.Children.Add(Block(addMore));
 
         /* ---------- Remarques ---------- */
         var notes = Bare(new TextBox { Text = it.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40, PlaceholderText = T("Ajoute ici une remarque sur cet élément.") });
         AutomationProperties.SetName(notes, T("Remarques"));
-        body.Children.Add(Block(new StackPanel { Padding = new Thickness(16, 10, 16, 12), Children = { Label(T("remarques"), purple: false), notes } }, white: false));
+        body.Children.Add(Block(new StackPanel { Padding = new Thickness(0, 9, 0, 12), Children = { Label(T("remarques")), notes } }));
 
         /* ---------- Tags ---------- */
         var tagList = it.Tags.ToList();
@@ -493,9 +465,9 @@ internal static class ItemEditor
                 var chip = new Button
                 {
                     Content = Ui.H(6, Ui.Icon("", 11, Theme.Tag), new TextBlock { Text = t, FontSize = Theme.Caption }, Ui.Icon("", 9, Theme.Ink2)),
-                    Padding = new Thickness(10, 4, 10, 4), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(0),
+                    Padding = new Thickness(10, 4, 10, 4), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
                 };
-                Ui.Paint(chip, Theme.Field, Theme.Line2, Theme.Ink);
+                Ui.Paint(chip, Theme.Tonal, Theme.TonalHover, Theme.Ink);
                 AutomationProperties.SetName(chip, T("Retirer le tag {0}", t));
                 chip.Click += (_, _) => { tagList.Remove(tag); RenderTags(); };
                 tagPanel.Children.Add(chip);
@@ -503,8 +475,8 @@ internal static class ItemEditor
             tagPanel.Children.Add(tagInput);
             tagPanel.Children.Add(addTag);
         }
-        addTag = new Button { Content = Ui.H(6, Ui.Icon("", 11, Theme.AccentText), new TextBlock { Text = T("Ajouter un tag"), FontSize = Theme.Body }), Padding = new Thickness(12, 4, 12, 5), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(0) };
-        Ui.Paint(addTag, Theme.Field, Theme.Line2, Theme.AccentText);
+        addTag = new Button { Content = Ui.H(6, Ui.Icon("", 11, Theme.AccentText), new TextBlock { Text = T("Ajouter un tag"), FontSize = Theme.Body }), Padding = new Thickness(12, 4, 12, 5), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        Ui.Paint(addTag, Theme.Tonal, Theme.TonalHover, Theme.AccentText);
         addTag.Click += (_, _) => { tagInput.Visibility = Visibility.Visible; addTag.Visibility = Visibility.Collapsed; tagInput.Focus(FocusState.Programmatic); };
         void CommitTag()
         {
@@ -516,29 +488,22 @@ internal static class ItemEditor
         tagInput.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; CommitTag(); } else if (e.Key == Windows.System.VirtualKey.Escape) { e.Handled = true; tagInput.Text = ""; CommitTag(); } };
         tagInput.LostFocus += (_, _) => CommitTag();
         RenderTags();
-        body.Children.Add(Ui.V(6, new TextBlock { Text = T("tags"), FontSize = Theme.Caption, Foreground = Theme.FieldLabel, Margin = new Thickness(16, 6, 0, 0) }, new Border { Padding = new Thickness(12, 0, 0, 0), Child = tagWrap }));
+        body.Children.Add(Block(new StackPanel { Spacing = 6, Padding = new Thickness(0, 9, 0, 12), Children = { Label(T("tags")), tagWrap } }));
 
         var error = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false };
         body.Children.Add(error);
 
-        /* ---------- Pied : propriétaire | coffre ▾   [Enregistrer] ---------- */
+        /* ---------- Pied : coffre ▾   [Enregistrer] ---------- */
         var vaults = s.Vaults.Where(v => s.CanEdit(v.Id)).ToList();
-        var owner = s.Data.Profile?.FullName is { Length: > 0 } n ? n : Environment.UserName;
-        var vaultButton = new Button { Padding = new Thickness(8, 5, 10, 5), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1) };
-        Ui.Paint(vaultButton, Theme.Surface, Theme.Surface2, Theme.Ink, Theme.Line2);
+        var vaultButton = new Button { Padding = new Thickness(8, 5, 10, 5), MinHeight = 34, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        Ui.Paint(vaultButton, Theme.Transparent, Theme.Hover, Theme.Ink);
         void RenderVault()
         {
             var v = vaults.FirstOrDefault(x => x.Id == it.VaultId) ?? vaults.FirstOrDefault();
             if (v != null) it.VaultId = v.Id;
-            var dot = Ui.VaultTile(v, 20); // couleur et icône du coffre (0.2.0)
-            vaultButton.Content = Ui.H(8, Ui.Avatar(owner, s.Data.Profile?.Photo, 20), new TextBlock { Text = owner, FontSize = Theme.Body },
-                new Border { Width = 1, Height = 16, Background = Theme.Line2 }, dot, new TextBlock { Text = v?.Name ?? "", FontSize = Theme.Body }, Ui.Icon("", 10, Theme.Ink2));
+            var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")) }; // même repère que dans la fiche
+            vaultButton.Content = Ui.H(8, dot, new TextBlock { Text = v?.Name ?? "", FontSize = Theme.Body }, Ui.Icon("", 10, Theme.Ink2));
             AutomationProperties.SetName(vaultButton, T("Coffre : {0}", v?.Name ?? ""));
-            if (v != null && !Theme.HighContrast)
-            {
-                var c = new SolidColorBrush(Theme.Parse(v.Color));
-                Ui.Paint(vaultButton, Theme.Soft(c, Theme.Dark ? (byte)0x33 : (byte)0x1F), Theme.Soft(c, Theme.Dark ? (byte)0x4D : (byte)0x33), Theme.Ink, Theme.Soft(c, 0x66));
-            }
         }
         var vaultMenu = new MenuFlyout();
         foreach (var v in vaults)
@@ -551,7 +516,7 @@ internal static class ItemEditor
         RenderVault();
         var save = Ui.Button(T("Enregistrer"), () => { }, accent: true);
         save.MinHeight = 34; save.CornerRadius = Theme.RadiusControl; save.BorderThickness = new Thickness(0);
-        var foot = new Grid { Padding = new Thickness(24, 12, 20, 12), BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0) };
+        var foot = new Grid { Padding = new Thickness(24, 12, 32, 12), BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0) };
         var footRight = Ui.H(10, vaultButton, save); footRight.HorizontalAlignment = HorizontalAlignment.Right;
         foot.Children.Add(footRight);
 

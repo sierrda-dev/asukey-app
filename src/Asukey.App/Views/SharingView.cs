@@ -2,6 +2,7 @@
 using Asukey.Core.Sharing;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using static Asukey.Core.L10n.Strings;
@@ -9,7 +10,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Page Partage (0.1.5.2) : accueil qui explique le partage en trois étapes, coffres partagés (membres, invitations
+/// Page Partage (épurée en 0.4.4) : accueil qui explique le partage en trois étapes, coffres partagés (membres, invitations
 /// en cours, état du fichier), invitations reçues et activité récente des autres membres.
 /// </summary>
 public sealed class SharingView : UserControl
@@ -43,59 +44,55 @@ public sealed class SharingView : UserControl
     private void Build()
     {
         var s = _host.Session!;
-        var root = new StackPanel { Spacing = 18, Padding = new Thickness(32, 22, 32, 48), MaxWidth = 1100, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var root = new StackPanel { Padding = new Thickness(32, 40, 32, 48), MaxWidth = 784, HorizontalAlignment = HorizontalAlignment.Stretch };
         var shared = s.Vaults.Where(v => v.Shared).ToList();
 
         /* ---------- En-tête ---------- */
-        var head = new Grid { ColumnSpacing = 16 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(Ui.V(8,
-            Ui.H(12, Ui.Icon("", 26, Theme.Ink2), Ui.Heading(T("Partage"), 28)),
-            new TextBlock { Text = T("Partage des mots de passe avec ta famille ou ton équipe. Chaque coffre partagé est chiffré pour ses membres et synchronisé par OneDrive, Google Drive ou Dropbox."), FontSize = Theme.Body, Foreground = Theme.Ink2, TextWrapping = TextWrapping.Wrap, MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20 }));
+        var head = Ui.V(8, Ui.Heading(T("Partage"), 28),
+            Ui.Text(T("Partage des mots de passe avec ta famille ou ton équipe. Chaque coffre partagé est chiffré pour ses membres et synchronisé par OneDrive, Google Drive ou Dropbox."), 14, muted: true));
+        AutomationProperties.SetHeadingLevel(head.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         if (s.Policy.AllowSharing)
         {
             var actions = Ui.H(8,
-                Ui.Button(T("J'ai reçu une invitation"), () => _ = ShareFlows.JoinAsync(_host, _shell), glyph: ""),
-                Ui.Button(T("Nouveau coffre partagé"), () => _ = ShareFlows.CreateAsync(_host, _shell), accent: true, glyph: ""));
-            actions.VerticalAlignment = VerticalAlignment.Top;
-            Grid.SetColumn(actions, 1); head.Children.Add(actions);
+                Ui.Button(shared.Count == 0 ? T("Créer mon premier coffre partagé") : T("Nouveau coffre partagé"), () => _ = ShareFlows.CreateAsync(_host, _shell), accent: true),
+                Ui.LinkButton(T("J'ai reçu une invitation"), () => _ = ShareFlows.JoinAsync(_host, _shell)));
+            actions.Margin = new Thickness(0, 12, 0, 0);
+            head.Children.Add(actions);
         }
         root.Children.Add(head);
 
         if (!s.Policy.AllowSharing)
         {
-            root.Children.Add(Ui.Banner(T("Le partage est désactivé par ton organisation."), "warn"));
-            Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+            root.Children.Add(WithTop(Ui.Banner(T("Le partage est désactivé par ton organisation."), "warn")));
+            Content = SlimScroll.Wrap(new ScrollViewer { Content = new Grid { Children = { root } } });
             return;
         }
 
         /* ---------- Invitations reçues ---------- */
         if (_received.Count > 0)
-            root.Children.Add(Ui.Banner(_received.Count == 1
+            root.Children.Add(WithTop(Ui.Banner(_received.Count == 1
                     ? T("{0} t'invite dans « {1} ».", _received[0].Invitation.OwnerName, _received[0].Invitation.VaultName)
                     : T("Tu as {0} invitations en attente.", _received.Count), "info",
-                Ui.Button(T("Rejoindre…"), () => _ = ShareFlows.JoinAsync(_host, _shell), accent: true)));
+                Ui.Button(T("Rejoindre…"), () => _ = ShareFlows.JoinAsync(_host, _shell)))));
 
         /* ---------- Accueil : comment ça marche ---------- */
-        if (shared.Count == 0) root.Children.Add(Welcome());
+        if (shared.Count == 0) Welcome(root);
         else
         {
-            root.Children.Add(Ui.Subtitle(T("Tes coffres partagés")));
-            foreach (var v in shared) root.Children.Add(VaultCard(v));
+            var vaults = Section(root, T("Tes coffres partagés"));
+            foreach (var v in shared) { vaults.Children.Add(VaultRow(v)); vaults.Children.Add(Ui.Rule()); }
 
             /* ---------- Activité ---------- */
             // Les 5 dernières, puis « Tout afficher » (0.2.0) : la page reste courte.
             var activity = s.Shared.Activity(max: _allActivity ? 50 : 6);
             if (activity.Count > 0)
             {
-                root.Children.Add(Ui.Subtitle(T("Activité récente")));
-                var rows = Ui.V(10);
+                var rows = Section(root, T("Activité récente"));
                 foreach (var a in activity.Take(_allActivity ? 50 : 5))
                 {
                     var by = a.By.Length == 0 ? T("Quelqu'un") : a.By;
                     var text = a.Deleted ? T("{0} a mis « {1} » à la corbeille", by, a.ItemTitle) : T("{0} a modifié « {1} »", by, a.ItemTitle);
-                    var row = new Grid { ColumnSpacing = 12 };
+                    var row = new Grid { ColumnSpacing = 12, MinHeight = 56, Padding = new Thickness(0, 8, 0, 8) };
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -103,69 +100,56 @@ public sealed class SharingView : UserControl
                     var mid = Ui.V(0, Ui.Text(text, 13.5), Ui.Text(a.VaultName, 12, muted: true)); Grid.SetColumn(mid, 1); row.Children.Add(mid);
                     var when = Ui.Text(ShareFlows.Ago(a.When), 12, muted: true); when.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(when, 2); row.Children.Add(when);
                     rows.Children.Add(row);
+                    rows.Children.Add(Ui.Rule());
                 }
                 if (!_allActivity && activity.Count > 5)
                 {
-                    // Lien bleu avec flèche, comme « Afficher les éléments » de la Sentinelle.
-                    var more = new HyperlinkButton { Foreground = Theme.AccentText, Padding = new Thickness(4, 4, 4, 0), HorizontalAlignment = HorizontalAlignment.Left };
-                    more.Content = Ui.H(8, new TextBlock { Text = T("Tout afficher"), FontSize = Theme.Body }, Ui.Icon("\uE72A", 12, Theme.AccentText));
+                    var more = new HyperlinkButton { Content = T("Tout afficher"), Foreground = Theme.AccentText, Padding = new Thickness(0, 12, 0, 4) };
                     more.Click += (_, _) => { _allActivity = true; Build(); };
                     rows.Children.Add(more);
                 }
-                root.Children.Add(Ui.Card(rows));
             }
         }
 
         /* ---------- Sécurité, en bref ---------- */
-        root.Children.Add(Ui.Card(Ui.V(6,
-            Ui.H(8, Ui.Icon("", 16, Theme.Good), Ui.Text(T("Comment c'est protégé"), 14, bold: true)),
-            Ui.Text(T("Chaque coffre partagé a sa propre clé, chiffrée pour chaque membre. Le service de stockage ne voit qu'un fichier illisible. Un code d'invitation ne sert qu'une fois et expire. Une personne non confirmée ne peut rien modifier. Retirer un membre change la clé du coffre."), 12.5, muted: true))));
+        var how = Section(root, T("Comment c'est protégé"));
+        var protection = Ui.Text(T("Chaque coffre partagé a sa propre clé, chiffrée pour chaque membre. Le service de stockage ne voit qu'un fichier illisible. Un code d'invitation ne sert qu'une fois et expire. Une personne non confirmée ne peut rien modifier. Retirer un membre change la clé du coffre."), 12.5, muted: true);
+        protection.Margin = new Thickness(0, 14, 0, 0);
+        how.Children.Add(protection);
 
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        Content = SlimScroll.Wrap(new ScrollViewer { Content = new Grid { Children = { root } } });
     }
 
-    /// <summary>Accueil quand aucun coffre n'est encore partagé : trois étapes illustrées et les deux actions.</summary>
-    private UIElement Welcome()
+    private static T WithTop<T>(T e) where T : FrameworkElement { e.Margin = new Thickness(0, 24, 0, 0); return e; }
+
+    /// <summary>Titre de section et sa liste, séparée par des traits fins.</summary>
+    private static StackPanel Section(StackPanel root, string title)
     {
-        var steps = new Grid { ColumnSpacing = 14 };
-        (string glyph, string title, string text)[] items =
+        var t = Ui.Text(title, 15, bold: true);
+        t.Margin = new Thickness(0, 40, 0, 10);
+        AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        root.Children.Add(t);
+        var rows = Ui.Group();
+        root.Children.Add(rows);
+        return rows;
+    }
+
+    /// <summary>Accueil quand aucun coffre n'est encore partagé : trois étapes.</summary>
+    private static void Welcome(StackPanel root)
+    {
+        var rows = Section(root, T("Comment ça marche"));
+        (string Title, string Text)[] steps =
         [
-            ("", T("1. Crée un coffre partagé"), T("Choisis un modèle (Famille, Couple, Équipe) et un emplacement.")),
-            ("", T("2. Invite en un message"), T("asukey crée un code de six mots à envoyer à la personne.")),
-            ("", T("3. Tout le monde est à jour"), T("Les modifications sont synchronisées en quelques secondes. L'activité indique qui a changé quoi.")),
+            (T("Crée un coffre partagé"), T("Choisis un modèle (Famille, Couple, Équipe) et un emplacement.")),
+            (T("Invite en un message"), T("asukey crée un code de six mots à envoyer à la personne.")),
+            (T("Tout le monde est à jour"), T("Les modifications sont synchronisées en quelques secondes. L'activité indique qui a changé quoi.")),
         ];
-        for (var i = 0; i < items.Length; i++)
+        for (var i = 0; i < steps.Length; i++)
         {
-            steps.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var (glyph, title, text) = items[i];
-            var bubble = new Border
-            {
-                Width = 48, Height = 48, CornerRadius = new CornerRadius(24), Background = Theme.AccentSoft, HorizontalAlignment = HorizontalAlignment.Left,
-                Child = new FontIcon { Glyph = glyph, FontFamily = Theme.Icons, FontSize = 20, Foreground = Theme.AccentText, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-            };
-            var card = Ui.Card(Ui.V(10, bubble, Ui.Text(title, 15, bold: true), Ui.Text(text, 13, muted: true)), 20);
-            Grid.SetColumn(card, i); steps.Children.Add(card);
+            var row = Ui.Step(i + 1, Ui.V(1, Ui.Text(steps[i].Title, 14, bold: true), Ui.Text(steps[i].Text, 13, muted: true)));
+            row.Padding = new Thickness(0, 14, 0, 14);
+            rows.Children.Add(row); rows.Children.Add(Ui.Rule());
         }
-        var hero = Ui.V(18,
-            new Border
-            {
-                CornerRadius = Theme.RadiusCard, Padding = new Thickness(28, 26, 28, 26),
-                Background = new LinearGradientBrush
-                {
-                    StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
-                    GradientStops = { new GradientStop { Color = Theme.Parse("#2f6df6"), Offset = 0 }, new GradientStop { Color = Theme.Parse("#7c4dff"), Offset = 1 } },
-                },
-                Child = Ui.V(10,
-                    new TextBlock { Text = T("Partage tes mots de passe, simplement"), FontSize = Theme.TitleSize, FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.White, TextWrapping = TextWrapping.Wrap },
-                    new TextBlock { Text = T("Partage les comptes communs, comme le Wi-Fi ou les abonnements. Tes mots de passe personnels restent privés."), FontSize = Theme.Body, Foreground = Theme.White, Opacity = 0.92, TextWrapping = TextWrapping.Wrap, MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left },
-                    Ui.H(8,
-                        Ui.Paint(new Button { Content = Ui.H(8, Ui.Icon("", 14, Theme.Ink), Ui.Text(T("Créer mon premier coffre partagé"), 14, bold: true)), Padding = new Thickness(16, 9, 16, 9), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) },
-                            Theme.White, Theme.Surface2, Theme.Ink).WithClick(() => _ = ShareFlows.CreateAsync(_host, _shell)),
-                        Ui.Paint(new Button { Content = Ui.Text(T("J'ai reçu une invitation"), 14), Padding = new Thickness(16, 9, 16, 9), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1), BorderBrush = Theme.White },
-                            Theme.Transparent, Theme.Soft(Theme.White, 0x22), Theme.White).WithClick(() => _ = ShareFlows.JoinAsync(_host, _shell)))),
-            },
-            steps);
-        return hero;
     }
 
     private bool _allActivity;
@@ -190,26 +174,22 @@ public sealed class SharingView : UserControl
         return s.Vaults.Where(v => v.Shared).Any(v => s.Shared.MemberList(v.Id).Any(m => m.IsMe && string.Equals(m.Name, by, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private UIElement VaultCard(VaultView v)
+    private Grid VaultRow(VaultView v)
     {
         var s = _host.Session!;
         var members = s.Shared.MemberList(v.Id);
         var invites = s.Shared.Invitations(v.Id).Where(i => i.Open).ToList();
         var pending = s.Data.Vaults.FirstOrDefault(x => x.Id == v.Id)?.Share?.Pending == true;
 
-        var g = new Grid { ColumnSpacing = 16 };
+        var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 18, 0, 18) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var color = Theme.Parse(v.Color);
-        g.Children.Add(new Border
-        {
-            Width = 46, Height = 46, CornerRadius = Theme.Tile(46), Background = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Top,
-            Child = new FontIcon { Glyph = "", FontFamily = Theme.Icons, FontSize = 20, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        });
+        var tile = Ui.VaultTile(v, 36); tile.VerticalAlignment = VerticalAlignment.Top;
+        g.Children.Add(tile);
 
         var role = v.IsOwner ? T("Propriétaire") : pending ? T("En attente") : v.Role == "editor" ? T("Modification") : T("Lecture seule");
-        var title = Ui.H(10, Ui.Text(v.Name, 17, bold: true, wrap: false), Ui.Chip(role));
+        var title = Ui.H(10, Ui.Text(v.Name, 15, bold: true, wrap: false), Ui.Text(role, 12, muted: true, wrap: false));
         var (statusText, statusColor) = v.Status switch
         {
             "missing" => (T("Fichier introuvable sur cet ordinateur"), Theme.Warn),
@@ -263,11 +243,6 @@ public sealed class SharingView : UserControl
         if (v.Status is "ok") buttons.Children.Add(Ui.Button(T("Ouvrir"), () => _shell.Go("vault:" + v.Id), glyph: ""));
         buttons.Children.Add(Ui.Subtle(T("Gérer…"), () => _ = VaultDialogs.ManageAsync(_host, v.Id), ""));
         mid.Children.Add(buttons);
-        return Ui.Card(g, 18);
+        return g;
     }
-}
-
-internal static class ButtonExtensions
-{
-    public static Button WithClick(this Button b, Action click) { b.Click += (_, _) => click(); return b; }
 }

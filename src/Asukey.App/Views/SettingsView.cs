@@ -14,15 +14,15 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Réglages, organisés comme ceux de Windows 11 : une colonne de cartes par thème.</summary>
+/// <summary>Réglages : rubriques à gauche, lignes séparées par des traits fins à droite (sans cartes depuis 0.4.4).</summary>
 public sealed partial class SettingsView : UserControl // ScrollViewer est scellé dans WinUI 3
 {
     private readonly AppHost _host;
     private readonly MainWindow _window;
     private readonly ShellView _shell;
-    // Mise en page de l'application Paramètres de Windows 11 (0.1.9) : marges 40 / 28, largeur de lecture 1000 px.
-    private readonly StackPanel _root = new() { Spacing = 4, Padding = new Thickness(40, 28, 40, 48), MaxWidth = 1000, HorizontalAlignment = HorizontalAlignment.Stretch };
-    // Mêmes rubriques que la barre latérale (0.1.9) : hauteur, espacement, marges, icône et barre d'accent identiques.
+    // Mise en page de l'application Paramètres de Windows 11 (0.1.9) : marges 40 / 28.
+    private readonly StackPanel _root = new() { Spacing = 4, Padding = new Thickness(40, 28, 40, 48), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
+    // Rubriques comme dans la barre latérale : icône, espacement et barre d'accent identiques.
     private readonly StackPanel _nav = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 20, 10, 16) };
     private readonly List<string> _sections = [];
     // Rubriques déjà affichées (0.1.5) : revenir sur une rubrique la réaffiche sans tout reconstruire.
@@ -35,19 +35,19 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     public SettingsView(AppHost host, MainWindow window, ShellView shell, string? section = null)
     {
         _host = host; _window = window; _shell = shell; _current = section;
-        // Réglages en deux colonnes : rubriques avec leurs tuiles de couleur | contenu.
+        // Réglages en deux colonnes : rubriques | contenu.
         var g = new Grid { Background = Theme.Glass ? Theme.Transparent : Theme.Surface }; // sur Mica : la couche de contenu de la fenêtre
-        var navCol = new ColumnDefinition { Width = new GridLength(250) };
+        var navCol = new ColumnDefinition { Width = new GridLength(232) };
         g.ColumnDefinitions.Add(navCol);
         // Fenêtre étroite (0.4.1) : rubriques plus étroites et marges réduites, le contenu garde la place.
         g.SizeChanged += (_, e) =>
         {
             var narrow = e.NewSize.Width < 760;
-            navCol.Width = new GridLength(narrow ? 190 : 250);
+            navCol.Width = new GridLength(narrow ? 190 : 232);
             _root.Padding = narrow ? new Thickness(20, 20, 20, 40) : new Thickness(40, 28, 40, 48);
         };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var navScroll = new ScrollViewer { Content = _nav, Background = Theme.SideBg, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0) };
+        var navScroll = new ScrollViewer { Content = _nav, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };
         g.Children.Add(SlimScroll.Wrap(navScroll));
         var content = new ScrollViewer { Content = _root };
         Grid.SetColumn(content, 1); g.Children.Add(SlimScroll.Wrap(content));
@@ -69,45 +69,15 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         _current ??= title;
         _active = title == _current;
         _group = null;
-        if (_active && heading) { var h = Ui.Heading(title, Theme.TitleSize); h.Margin = new Thickness(0, 0, 0, 12); _root.Children.Add(h); }
+        if (_active && heading) { var h = Ui.Heading(title, Theme.TitleSize); h.Margin = new Thickness(0, 0, 0, 14); _root.Children.Add(h); }
     }
 
     private void Row(string title, string? desc, FrameworkElement control)
     {
         if (!_active) return;
         if (_group == null) NewGroup();
-        _group!.Children.Add(Ui.SettingRow(title, desc, control, RowGlyph(title)));
+        _group!.Children.Add(Ui.SettingRow(title, desc, control));
     }
-
-    /// <summary>Icône de chaque carte de réglage (0.2.0), comme dans Paramètres de Windows : on repère une ligne sans la lire.</summary>
-    private static string? RowGlyph(string title)
-    {
-        _rowGlyphs ??= new Dictionary<string, string>
-        {
-            [T("Verrouillage automatique")] = "\uE823", [T("Verrouiller quand Windows est verrouillé")] = "\uE72E",
-            [T("Verrouiller quand la fenêtre est réduite")] = "\uE7C4", [T("Photo sur l'écran de verrouillage")] = "\uE77B",
-            [T("Effacer le presse-papiers")] = "\uE77F", [T("Masquer asukey des captures d'écran")] = "\uED1A",
-            [T("Windows Hello")] = "\uE928", [T("Clés de sécurité (FIDO2)")] = "\uE8D7", [T("Service d'alias e-mail")] = "\uE715", [T("Mot de passe maître")] = "\uE8D7", [T("Kit d'urgence")] = "\uE8A5",
-            [T("Clé secrète")] = "\uEA18", [T("Langue")] = "\uF2B7", [T("Raccourci de la recherche rapide")] = "\uE765",
-            [T("Notifications d'échéance")] = "\uEA8F", [T("Vérifier les fuites de mots de passe")] = "\uE7BA",
-            [T("Proposer le remplissage")] = "\uE70F", [T("Proposer d'enregistrer les nouveaux identifiants")] = "\uE74E",
-            [T("Associer un navigateur")] = "\uE71B", [T("Extension du navigateur")] = "\uEA86", [T("Installer l'extension")] = "\uEA86",
-            [T("Choisir asukey dans Windows")] = "\uE8D7", [T("Gestionnaire de passkeys de Windows")] = "\uE8D7",
-            [T("Demander l'autorisation à chaque utilisation")] = "\uE8FB", [T("Agent SSH")] = "\uE756", [T("Clés")] = "\uE8D7",
-            [T("Sauvegarde automatique")] = "\uE895", [T("Sauvegarder maintenant")] = "\uE74E", [T("Nombre de sauvegardes conservées")] = "\uE81C",
-            [T("Dossier")] = "\uE8B7", [T("Autre dossier")] = "\uE8B7", [T("Sur ce PC")] = "\uE7F8",
-            [T("Importer")] = "\uE896", [T("Exporter en CSV")] = "\uE898",
-            [T("Mode voyage")] = "\uE709", [T("Mode voyage activé")] = "\uE709", [T("Coffres conservés")] = "\uE8FB", [T("Coffres retirés")] = "\uE711",
-            [T("Contact de confiance")] = "\uE77B", [T("Ouvrir un accès d'urgence reçu")] = "\uE8E5",
-            [T("Mon code de partage")] = "\uE72D", [T("Rejoindre un coffre partagé")] = "\uE716",
-            [T("Logos des sites")] = "\uE8B9", [T("Mises à jour")] = "\uE895", [T("Synchronisation")] = "\uE753",
-            [T("Extension de navigateur")] = "\uEA86", [T("Analyses de la Sentinelle")] = "\uEA18", [T("Statistiques et rapports d'erreur")] = "\uE9D9",
-            [T("Mots de passe")] = "\uE8D7", [T("Noms d'utilisateur")] = "\uE77B", [T("Adresse de base des alias")] = "\uE715",
-        };
-        return _rowGlyphs.TryGetValue(title, out var g) ? g : null;
-    }
-
-    private static Dictionary<string, string>? _rowGlyphs; // recréé si la langue change : voir Build()
 
     /// <summary>
     /// Code d'association (0.2.1) : « Générer un code », puis le code dans une pastille à copier d'un clic
@@ -151,10 +121,10 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         return host;
     }
 
-    /// <summary>Nouveau groupe de cartes de réglages (0.1.9 : une carte par réglage, espacées de 4 px).</summary>
+    /// <summary>Nouveau groupe de lignes, précédé d'un trait fin.</summary>
     private void NewGroup()
     {
-        _group = new StackPanel { Spacing = 4 };
+        _group = Ui.Group();
         _root.Children.Add(_group);
     }
 
@@ -176,17 +146,16 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             var group = NavGroup(name);
             if (group != lastGroup)
             {
-                if (group.Length == 0) _nav.Children.Add(new Border { Height = 1, Background = Theme.Line2, Margin = new Thickness(12, 8, 12, 6) });
-                else _nav.Children.Add(new TextBlock { Text = group, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.SideMuted, Margin = new Thickness(12, lastGroup == null ? 0 : 14, 0, 4) });
+                if (group.Length == 0) _nav.Children.Add(new Border { Height = 1, Background = Theme.Hairline, Margin = new Thickness(12, 8, 12, 6) });
+                else _nav.Children.Add(new TextBlock { Text = group, FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(12, lastGroup == null ? 0 : 14, 0, 4) });
                 lastGroup = group;
             }
             var on = name == _current;
-            var (glyph, color) = NavIcon(name);
-            // Comme la navigation de Paramètres de Windows 11 (0.1.9) : icône colorée, nom, rubrique ouverte en fond
-            // discret avec une petite barre de la couleur d'accent à gauche.
-            var icon = Ui.Icon(glyph, 16, Theme.HighContrast ? Theme.Ink : new SolidColorBrush(color));
+            // Comme la barre latérale (0.4.4) : icône grise, nom, rubrique ouverte en fond discret avec une petite barre
+            // de la couleur d'accent à gauche.
+            var icon = Ui.Icon(NavIcon(name), 16, Theme.Ink2);
             icon.HorizontalAlignment = HorizontalAlignment.Left; icon.VerticalAlignment = VerticalAlignment.Center;
-            var label = new TextBlock { Text = name, FontSize = Theme.NavText, Foreground = Theme.SideText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var label = new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             if (on) label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
             var inner = new Grid { ColumnSpacing = 12 };
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
@@ -196,10 +165,10 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             Grid.SetColumn(label, 1); inner.Children.Add(label);
             var b = new Button
             {
-                Content = inner, Height = Theme.NavItemHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = inner, Height = Theme.Compact ? 32 : 38, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(12, 0, 12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
             };
-            if (on) Ui.Paint(b, Theme.SideSelected, Theme.SideSelected, Theme.SideText); else Ui.Paint(b, Theme.Transparent, Theme.SideHover, Theme.SideText);
+            if (on) Ui.Paint(b, Theme.RowSelected, Theme.RowSelected, Theme.Ink); else Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             AutomationProperties.SetName(b, name);
             var target = name;
             b.Click += (_, _) => ShowSection(target);
@@ -236,24 +205,19 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         _ => "",
     };
 
-    /// <summary>Icône et couleur de chaque rubrique (tuiles pastel de la colonne de gauche).</summary>
-    internal static (string Glyph, Windows.UI.Color Color) NavIcon(string section)
-    {
-        static Windows.UI.Color C(uint rgb) => Windows.UI.Color.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-        foreach (var (name, glyph, rgb) in Sections()) if (name == section) return (glyph, C(rgb));
-        return ("\uE713", C(0x6B7280));
-    }
+    /// <summary>Icône d'une rubrique.</summary>
+    internal static string NavIcon(string section) => Sections().FirstOrDefault(s => s.Name == section).Glyph ?? "\uE713";
 
-    /// <summary>Rubriques des réglages (nom, icône, couleur) ; aussi proposées par la recherche du haut (0.1.9).</summary>
-    internal static (string Name, string Glyph, uint Rgb)[] Sections()
+    /// <summary>Rubriques des réglages (nom et icône) ; aussi proposées par la recherche du haut (0.1.9).</summary>
+    internal static (string Name, string Glyph)[] Sections()
     {
-        return new (string Name, string Glyph, uint Rgb)[]
+        return new (string Name, string Glyph)[]
         {
-            (T("Sécurité"), "\uE72E", 0xD9822B), (T("Clés d'accès"), "\uE8D7", 0x0A66F0), (T("Confidentialité"), "\uE72E", 0x0D9488), (T("Navigateur"), "\uE774", 0x6B7280),
-            (T("Mode voyage"), "\uE709", 0x0EA5E9), (T("Synchronisation"), "\uE895", 0x0D9488), (T("Sauvegardes"), "\uE74E", 0x4F46E5),
-            (T("Importer et exporter"), "\uE896", 0x16A34A), (T("Partage"), "\uE72D", 0x9333EA), (T("Accès d'urgence"), "\uEA18", 0xDC2626),
-            (T("Clés SSH"), "\uE8D7", 0xCA8A04), (T("Journal d'activité"), "\uE81C", 0x475569),
-            (T("Générateur"), "\uE72C", 0xDB2777), (T("Apparence"), "\uE790", 0xC026D3), (T("À propos"), "\uE946", 0x2563EB),
+            (T("Sécurité"), "\uE72E"), (T("Clés d'accès"), "\uE8D7"), (T("Confidentialité"), "\uE72E"), (T("Navigateur"), "\uE774"),
+            (T("Mode voyage"), "\uE709"), (T("Synchronisation"), "\uE895"), (T("Sauvegardes"), "\uE74E"),
+            (T("Importer et exporter"), "\uE896"), (T("Partage"), "\uE72D"), (T("Accès d'urgence"), "\uEA18"),
+            (T("Clés SSH"), "\uE8D7"), (T("Journal d'activité"), "\uE81C"),
+            (T("Générateur"), "\uE72C"), (T("Apparence"), "\uE790"), (T("À propos"), "\uE946"),
         };
     }
 
@@ -276,7 +240,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private void Build()
     {
         if (_current != null) _pages.Remove(_current);
-        _root.Children.Clear(); _sections.Clear(); _rowGlyphs = null;
+        _root.Children.Clear(); _sections.Clear();
         var st = _host.Settings;
         if (_host.Policy.Source != null)
             _root.Children.Add(new InfoBar { Margin = new Thickness(0, 0, 0, 8), IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Informational, Title = T("Géré par {0}", _host.Policy.Organization ?? T("ton organisation")), Message = T("Certains réglages sont imposés par la stratégie {0}.", _host.Policy.Source) });
@@ -476,10 +440,16 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         foreach (var a in S.Data.Audit.TakeLast(60).Reverse())
             audit.Children.Add(new Grid
             {
-                Padding = new Thickness(12, 4, 12, 4),
+                Padding = new Thickness(0, 7, 0, 7), BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0),
                 Children = { Ui.Text($"{Ui.Date(a.T)} · {AuditLabel(a.A)}{(a.Title != null ? " · " + a.Title : "")}{(a.D != null ? " · " + a.D : "")} · {a.Dev}", 12, wrap: false) },
             });
-        if (_active) _root.Children.Add(new Expander { Header = T("{0} événements enregistrés (5 000 au maximum)", S.Data.Audit.Count), Content = Ui.V(8, audit, Ui.Button(T("Exporter le journal (CSV)…"), () => _ = ExportAuditAsync())), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+        if (_active)
+        {
+            _root.Children.Add(Ui.V(12, Ui.Text(T("{0} événements enregistrés (5 000 au maximum)", S.Data.Audit.Count), 14, muted: true),
+                Ui.Button(T("Exporter le journal (CSV)…"), () => _ = ExportAuditAsync())));
+            audit.Margin = new Thickness(0, 16, 0, 0);
+            _root.Children.Add(audit);
+        }
 
         /* ---------- Apparence ---------- */
         /* ---------- Générateur (0.0.6) ---------- */

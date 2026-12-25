@@ -119,23 +119,23 @@ public sealed class LockView : Grid
         };
         Ui.Paint(_hello, Theme.Accent, Theme.AccentText, Theme.White);
         _hello.Click += (_, _) => _ = HelloAsync();
-        // Clé de sécurité FIDO2 (0.4.1) : bouton secondaire, encadré, sous Windows Hello (ou seul s'il n'y a pas Hello).
+        // Clé de sécurité FIDO2 (0.4.1) : bouton secondaire, sous Windows Hello (ou seul s'il n'y a pas Hello).
         _securityKey = new Button
         {
             Content = Ui.H(8, Ui.Icon("\uE8D7", 16, Theme.AccentText), new TextBlock { Text = T("Déverrouiller avec une clé de sécurité"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
-            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
+            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), Visibility = Visibility.Collapsed,
         };
-        Ui.Paint(_securityKey, Theme.Surface, Theme.Hover, Theme.AccentText, Theme.Line2);
+        Ui.Paint(_securityKey, Theme.Tonal, Theme.TonalHover, Theme.AccentText, Theme.HighContrast ? Theme.Ink : null);
         _securityKey.Click += (_, _) => _ = SecurityKeyAsync();
         ToolTipService.SetToolTip(_securityKey, T("YubiKey ou autre clé FIDO2 : insère-la, saisis son code PIN et touche-la."));
         var orLine = new Grid { ColumnSpacing = 10, Visibility = Visibility.Collapsed };
         orLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         orLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         orLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        orLine.Children.Add(new Border { Height = 1, Background = Theme.Line2, VerticalAlignment = VerticalAlignment.Center });
+        orLine.Children.Add(new Border { Height = 1, Background = Theme.Hairline, VerticalAlignment = VerticalAlignment.Center });
         var orText = new TextBlock { Text = T("ou"), FontSize = Theme.Caption, Foreground = Theme.Muted };
         Grid.SetColumn(orText, 1); orLine.Children.Add(orText);
-        var orRight = new Border { Height = 1, Background = Theme.Line2, VerticalAlignment = VerticalAlignment.Center };
+        var orRight = new Border { Height = 1, Background = Theme.Hairline, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(orRight, 2); orLine.Children.Add(orRight);
 
         // Champ : saisie sans cadre | séparateur | flèche bleue, dans un rectangle arrondi.
@@ -185,17 +185,9 @@ public sealed class LockView : Grid
         stack.Children.Add(halo);
         stack.Children.Add(title);
         stack.Children.Add(subtitle);
-        // Sur le fond Mica (0.1.6) : Windows Hello et le mot de passe dans une carte claire translucide, comme Windows 11.
-        var unlockBox = Ui.V(14, Ui.V(8, _hello, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint);
-        if (Theme.Glass)
-        {
-            var card = Ui.Card(unlockBox, 20);
-            card.Margin = new Thickness(0, 6, 0, 0);
-            stack.Children.Add(card);
-        }
-        else stack.Children.Add(unlockBox);
+        stack.Children.Add(Ui.V(14, Ui.V(8, _hello, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint)); // sans carte depuis 0.4.4
         stack.Children.Add(forgot);
-        stack.Width = Theme.Glass ? 380 : 340;
+        stack.Width = 340;
         stack.HorizontalAlignment = HorizontalAlignment.Center; stack.VerticalAlignment = VerticalAlignment.Center;
         stack.Margin = new Thickness(16, 48, 16, 56);
         Children.Add(stack);

@@ -38,7 +38,7 @@ public sealed partial class SettingsView
         st.Density == "comfortable" && st.Zoom == 100 && !st.SidebarCounts && st.SidebarColor.Length == 0 && st.AccentColor.Length == 0 && st.Backdrop == "mica";
 
     private void SubHeading(string text) =>
-        _root.Children.Add(new TextBlock { Text = text, FontSize = Theme.Body, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(1, 20, 0, 4) });
+        _root.Children.Add(new TextBlock { Text = text, FontSize = Theme.Body, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(0, 28, 0, 8) });
 
     private void BuildAppearance(AppSettings st)
     {
@@ -46,8 +46,7 @@ public sealed partial class SettingsView
 
         // Thème : liste à côté du libellé.
         var theme = Ui.Combo(new[] { ("system", T("Comme Windows")), ("light", T("Clair")), ("dark", T("Sombre")) }, st.Theme, v => { st.Theme = v; ApplyAppearance(); });
-        var themeLabel = Ui.Text(T("Thème :"), 14.5); themeLabel.VerticalAlignment = VerticalAlignment.Center;
-        _root.Children.Add(Ui.H(10, themeLabel, theme));
+        _root.Children.Add(Ui.Group(Ui.SettingRow(T("Thème"), null, theme)));
 
         // Transparence : toujours Mica depuis 0.3.0 (Acrylique de 0.1.8 à 0.2.1) (plus de choix ; Windows passe seul à un fond uni si besoin).
 
@@ -90,7 +89,7 @@ public sealed partial class SettingsView
         _root.Children.Add(Ui.Text(T("Boutons, sélection et liens. Les interrupteurs et cases à cocher changent au prochain démarrage."), 12.5, muted: true));
 
         SubHeading(T("Langue et raccourci"));
-        _group = null; // les lignes suivantes (langue, raccourci) dans une nouvelle carte
+        _group = null; // les lignes suivantes (langue, raccourci) dans un nouveau groupe
     }
 
     /// <summary>Aperçu d'une densité : trois lignes « Aa », bordure bleue si choisie.</summary>

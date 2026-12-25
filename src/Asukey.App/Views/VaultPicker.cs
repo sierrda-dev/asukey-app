@@ -91,9 +91,9 @@ internal static class VaultPicker
                 var b = new Button
                 {
                     Content = row, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-                    Padding = new Thickness(10, 7, 10, 7), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(1), IsEnabled = enabled,
+                    Padding = new Thickness(10, 7, 10, 7), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), IsEnabled = enabled,
                 };
-                Ui.AccentHover(b); // grisé par l'opacité de la ligne, sans autre ressource
+                Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink); // grisé par l'opacité de la ligne, sans autre ressource
                 AutomationProperties.SetName(b, reason != null ? $"{v.Name}, {reason}" : v.Name);
                 b.Click += (_, _) => pick(vault);
                 list.Children.Add(b);

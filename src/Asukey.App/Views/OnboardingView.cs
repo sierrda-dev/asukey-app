@@ -13,25 +13,24 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Première configuration (refonte 0.3.1) : comme le reste d'asukey. Une seule surface (Mica, claire ou sombre comme
-/// Windows), une colonne centrée mise en page comme l'écran de verrouillage, des cartes au style des Réglages.
+/// Première configuration (épurée en 0.4.4) : une seule surface (Mica, claire ou sombre comme Windows), une colonne
+/// centrée, des lignes séparées par des traits fins, un seul bouton bleu par étape. Ni cartes ni tuiles de couleur.
 /// Étapes : accueil, puis 1 profil, 2 mot de passe maître, 3 protection (kit d'urgence, Windows Hello),
 /// 4 bien démarrer (import, extension, logos, passkeys), avec un repère « Étape n sur 4 » en haut.
 /// Rien ne tourne en continu : seule la coche de « Ton coffre est créé » s'anime, une fois. Animations coupées si
 /// Windows les désactive.
 /// </summary>
-public sealed class OnboardingView : Grid
+public sealed partial class OnboardingView : Grid
 {
     private const int Steps = 4;
     private readonly AppHost _host;
     private readonly MainWindow _window;
     private readonly ContentControl _step = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false };
-    private readonly StackPanel _stepper = new() { Spacing = 8 };
+    private readonly Grid _stepper = new() { ColumnSpacing = 16 };
     private readonly Profile _profile = new() { FirstName = "" };
     private string? _photo;
 
     private static bool Animations => new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
-    private static Brush Stroke => Theme.Glass ? Theme.LayerStroke : Theme.Line2;
 
     public OnboardingView(AppHost host, MainWindow window)
     {
@@ -39,7 +38,7 @@ public sealed class OnboardingView : Grid
         Background = Theme.Bg;
         // Colonne centrée de 440 px ; elle défile si la fenêtre est basse.
         var column = new Grid { MaxWidth = 488, Padding = new Thickness(24, 56, 24, 40), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Stretch };
-        column.Children.Add(Ui.V(20, _stepper, _step));
+        column.Children.Add(Ui.V(28, _stepper, _step));
         Children.Add(new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         StepWelcome();
     }
@@ -48,22 +47,17 @@ public sealed class OnboardingView : Grid
 
     private static string[] StepNames => [T("Profil"), T("Mot de passe maître"), T("Protection"), T("Bien démarrer")];
 
-    /// <summary>Repère d'étape : « Étape 2 sur 4 · Mot de passe maître » et quatre traits, remplis jusqu'à l'étape en cours.</summary>
+    /// <summary>Repère d'étape : « Étape 2 sur 4 · Mot de passe maître » à gauche, quatre petits traits à droite.</summary>
     private void Stepper(int current)
     {
         _stepper.Children.Clear();
         _stepper.Visibility = current < 1 ? Visibility.Collapsed : Visibility.Visible;
         if (current < 1) return;
         var label = Ui.Styled(T("Étape {0} sur {1} · {2}", current, Steps, StepNames[current - 1]), TextKind.Caption, Theme.Muted);
-        var bars = new Grid { ColumnSpacing = 4 };
+        var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         for (var i = 1; i <= Steps; i++)
-        {
-            bars.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var bar = new Border { Height = 3, CornerRadius = new CornerRadius(1.5), Background = i <= current ? Theme.Accent : Theme.Line2 };
-            Grid.SetColumn(bar, i - 1);
-            bars.Children.Add(bar);
-        }
-        AutomationProperties.SetName(bars, label.Text);
+            bars.Children.Add(new Border { Width = 20, Height = 3, CornerRadius = new CornerRadius(1.5), Background = i <= current ? Theme.Accent : Theme.Hairline });
+        AutomationProperties.SetAccessibilityView(bars, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw); // le texte dit déjà l'étape
         _stepper.Children.Add(label);
         _stepper.Children.Add(bars);
     }
@@ -97,7 +91,7 @@ public sealed class OnboardingView : Grid
     {
         var h = Ui.Styled(title, TextKind.Title);
         AutomationProperties.SetHeadingLevel(h, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var p = Ui.V(6, h);
+        var p = Ui.V(8, h);
         if (lead != null) p.Children.Add(Ui.Styled(lead, TextKind.Body, Theme.Muted));
         return p;
     }
@@ -114,20 +108,17 @@ public sealed class OnboardingView : Grid
         return logo;
     }
 
-    /// <summary>Ligne de carte : tuile d'icône teintée d'accent, titre, description, et un contrôle à droite.</summary>
+    /// <summary>Ligne : icône grise, titre, description, et un contrôle à droite.</summary>
     private static Grid Row(string glyph, string title, TextBlock description, FrameworkElement? control = null)
     {
-        var g = new Grid { ColumnSpacing = 14, Padding = new Thickness(16, 12, 16, 12), MinHeight = 60 };
+        var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 14, 0, 14), MinHeight = 60 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = new Border
-        {
-            Width = 36, Height = 36, CornerRadius = Theme.RadiusControl, Background = Theme.AccentSoft, VerticalAlignment = VerticalAlignment.Center,
-            Child = new FontIcon { Glyph = glyph, FontFamily = Theme.Icons, FontSize = Ui.Crisp(18), Foreground = Theme.AccentText },
-        };
-        g.Children.Add(tile);
-        var text = Ui.V(0, Ui.Styled(title, TextKind.BodyStrong), description);
+        var icon = Ui.Icon(glyph, 20, Theme.Ink2);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(icon);
+        var text = Ui.V(1, Ui.Styled(title, TextKind.BodyStrong), description);
         text.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(text, 1); g.Children.Add(text);
         if (control != null)
@@ -143,23 +134,19 @@ public sealed class OnboardingView : Grid
 
     private static TextBlock Note(string text) => Ui.Styled(text, TextKind.Caption, Theme.Muted);
 
-    /// <summary>Carte des Réglages : les lignes visibles, séparées par un trait fin.</summary>
-    private static Border Card(params Grid[] rows)
+    /// <summary>Les lignes visibles, chacune entre deux traits fins.</summary>
+    private static StackPanel Lines(params Grid[] rows)
     {
-        var s = new StackPanel();
+        var s = new StackPanel { Children = { Ui.Rule() } };
         foreach (var r in rows)
         {
-            if (s.Children.Count > 0)
-            {
-                var line = new Border { Height = 1, Background = Stroke };
-                // Le trait suit la ligne : masqué avec elle (Windows Hello indisponible, par exemple).
-                r.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => line.Visibility = r.Visibility);
-                line.Visibility = r.Visibility;
-                s.Children.Add(line);
-            }
-            s.Children.Add(r);
+            var line = Ui.Rule();
+            // Le trait suit la ligne : masqué avec elle (Windows Hello indisponible, par exemple).
+            r.RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => line.Visibility = r.Visibility);
+            line.Visibility = r.Visibility;
+            s.Children.Add(r); s.Children.Add(line);
         }
-        return new Border { Child = s, CornerRadius = Theme.RadiusCard, Background = Theme.CardBg, BorderBrush = Stroke, BorderThickness = new Thickness(1) };
+        return s;
     }
 
     private static Button Primary(string label, Action click, bool stretch = false)
@@ -178,14 +165,22 @@ public sealed class OnboardingView : Grid
         return b;
     }
 
+    /// <summary>Action secondaire en texte bleu, sans cadre.</summary>
+    private static Button Quiet(string label, Action click)
+    {
+        var b = Ui.LinkButton(label, click);
+        b.MinHeight = 36;
+        return b;
+    }
+
     /// <summary>Bas d'étape : « Retour » à gauche (facultatif), l'action principale à droite.</summary>
     private static Grid Nav(Action? back, params FrameworkElement[] right)
     {
         var g = new Grid { Margin = new Thickness(0, 4, 0, 0) };
         if (back != null)
         {
-            var b = Secondary(T("Retour"), back);
-            b.HorizontalAlignment = HorizontalAlignment.Left;
+            var b = Quiet(T("Retour"), back);
+            b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(-12, 0, 0, 0); // texte aligné avec le reste
             g.Children.Add(b);
         }
         var r = Ui.H(12, right);
@@ -196,17 +191,18 @@ public sealed class OnboardingView : Grid
 
     /* ---------------- Étapes ---------------- */
 
-    /// <summary>Accueil : le logo, trois promesses dans une carte, puis « Créer mon coffre » ou « J'ai déjà un coffre ».</summary>
+    /// <summary>Accueil : le logo, trois promesses, puis « Créer mon coffre » ou « J'ai déjà un coffre ».</summary>
     private void StepWelcome()
     {
-        var promises = Card(
+        var promises = Lines(
             Row("", T("Chiffré sur ton ordinateur"), T("Ton coffre reste sur ton PC, ou dans le cloud de ton choix.")),
             Row("", T("Aucun compte, aucun abonnement"), T("Un seul mot de passe maître, pas d'adresse e-mail.")),
             Row("", T("Dans ton navigateur"), T("Remplissage dans Chrome, Edge, Brave et Firefox.")));
         var start = Primary(T("Créer mon coffre"), StepProfile, stretch: true);
-        var join = Secondary(T("J'ai déjà un coffre sur un autre appareil"), StepJoin, stretch: true);
-        Show(0, Ui.V(20,
-            Logo(64),
+        var join = Quiet(T("J'ai déjà un coffre sur un autre appareil"), StepJoin);
+        join.HorizontalAlignment = HorizontalAlignment.Stretch;
+        Show(0, Ui.V(24,
+            Logo(56),
             Header(T("Bienvenue dans asukey"), T("Ton gestionnaire de mots de passe. Crée ton coffre, ou ouvre celui d'un autre appareil.")),
             promises,
             Ui.V(8, start, join)));
@@ -236,7 +232,7 @@ public sealed class OnboardingView : Grid
             _profile.FirstName = first.Text.Trim(); _profile.LastName = last.Text.Trim(); _profile.Photo = _photo;
             StepPassword();
         });
-        Show(1, Ui.V(20,
+        Show(1, Ui.V(24,
             Header(T("Qui utilise asukey ?"), T("Ton prénom et ta photo s'affichent sur l'écran de verrouillage.")),
             who, first, last,
             Note(T("Ces informations restent sur cet ordinateur.")),
@@ -250,7 +246,7 @@ public sealed class OnboardingView : Grid
     /// </summary>
     private void StepJoin()
     {
-        var list = Ui.V(8);
+        var list = Ui.V(0);
         void Use(string file) { _host.Settings.VaultPath = file; _host.SaveSettings(); _window.ShowLockScreen(); }
         var found = SyncFolders.FindVaults();
         if (found.Count == 0)
@@ -259,11 +255,12 @@ public sealed class OnboardingView : Grid
         {
             var row = new Button
             {
-                Content = Ui.V(2, Ui.Styled(T("{0} · {1}", provider, file.Name), TextKind.BodyStrong), Ui.Styled(T("Modifié le {0} · {1}", file.LastWriteTime.ToString("d MMMM yyyy, HH:mm", Culture), file.DirectoryName ?? ""), TextKind.Caption, Theme.Muted, wrap: false)),
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(16, 10, 16, 10), CornerRadius = Theme.RadiusCard,
+                Content = Ui.V(1, Ui.Styled(T("{0} · {1}", provider, file.Name), TextKind.BodyStrong), Ui.Styled(T("Modifié le {0} · {1}", file.LastWriteTime.ToString("d MMMM yyyy, HH:mm", Culture), file.DirectoryName ?? ""), TextKind.Caption, Theme.Muted, wrap: false)),
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, MinHeight = 60, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(-12, 0, -12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
             };
-            Ui.Paint(row, Theme.CardBg, Theme.Surface2, Theme.Ink, Stroke);
+            Ui.Paint(row, Theme.Transparent, Theme.Hover, Theme.Ink);
             var path = file.FullName; row.Click += (_, _) => Use(path);
+            list.Children.Add(Ui.Rule());
             list.Children.Add(row);
         }
         // Connexion directe au compte (0.1.5.1) : le coffre est téléchargé depuis le dossier choisi.
@@ -275,13 +272,14 @@ public sealed class OnboardingView : Grid
         }
         if (direct.Children.Count > 0) direct.Children.Insert(0, Ui.Styled(T("Coffre synchronisé avec un compte :"), TextKind.BodyStrong));
         if (found.Count > 0) list.Children.Insert(0, Ui.Styled(direct.Children.Count > 0 ? T("Ou trouvé sur ce PC :") : T("Trouvé sur ce PC :"), TextKind.BodyStrong));
+        if (list.Children.Count > 1) { ((FrameworkElement)list.Children[0]).Margin = new Thickness(0, 0, 0, 10); list.Children.Add(Ui.Rule()); }
         async void PickFile()
         {
             var f = await Ui.PickOpenAsync(".vault");
             if (f != null) Use(f);
         }
         var pick = found.Count == 0 ? Primary(T("Choisir le fichier du coffre…"), PickFile, stretch: true) : Secondary(T("Choisir le fichier du coffre…"), PickFile, stretch: true, glyph: "");
-        Show(0, Ui.V(20,
+        Show(0, Ui.V(24,
             Header(T("Ouvrir mon coffre"), T("Ton coffre doit être synchronisé depuis l'autre appareil (Réglages › Synchronisation). Connecte ici le même service, puis ouvre le coffre avec ton mot de passe maître.")),
             direct, list, pick,
             Nav(StepWelcome)));
@@ -296,7 +294,7 @@ public sealed class OnboardingView : Grid
         for (var i = 0; i < 4; i++)
         {
             segments.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var seg = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Theme.Line2 };
+            var seg = new Border { Height = 4, CornerRadius = new CornerRadius(2), Background = Theme.Hairline };
             Grid.SetColumn(seg, i); segments.Children.Add(seg);
         }
         var label = Ui.Styled("", TextKind.CaptionStrong, Theme.Muted, wrap: false);
@@ -311,11 +309,11 @@ public sealed class OnboardingView : Grid
             var s = Strength.Evaluate(pw.Password);
             var color = s.Score switch { <= 1 => Theme.Bad, 2 => Theme.Warn, _ => Theme.Good };
             var lit = pw.Password.Length == 0 ? 0 : Math.Clamp(s.Score, 1, 4);
-            for (var i = 0; i < 4; i++) ((Border)segments.Children[i]).Background = i < lit ? color : Theme.Line2;
+            for (var i = 0; i < 4; i++) ((Border)segments.Children[i]).Background = i < lit ? color : Theme.Hairline;
             label.Text = pw.Password.Length == 0 ? "" : $"{T(s.Label)} · {Strength.CrackTime(s.Bits)}";
             label.Foreground = pw.Password.Length == 0 ? Theme.Muted : color;
         };
-        var suggest = new HyperlinkButton { Content = Ui.H(6, new FontIcon { Glyph = "", FontFamily = Theme.Icons, FontSize = 14 }, new TextBlock { Text = T("Proposer une phrase de passe") }), Padding = new Thickness(0, 4, 4, 4) };
+        var suggest = new HyperlinkButton { Content = Ui.H(6, new FontIcon { Glyph = "", FontFamily = Theme.Icons, FontSize = 14 }, new TextBlock { Text = T("Proposer une phrase de passe") }), Padding = new Thickness(0, 4, 4, 4), Foreground = Theme.AccentText };
         suggest.Click += (_, _) =>
         {
             var p = Generator.Generate(new GeneratorOptions("memorable", Words: 5));
@@ -342,7 +340,7 @@ public sealed class OnboardingView : Grid
             catch (IOException e) { error.Message = e.Message; error.IsOpen = true; }
             finally { create.IsEnabled = true; busy.IsActive = false; }
         });
-        Show(2, Ui.V(20,
+        Show(2, Ui.V(24,
             Header(T("Ton mot de passe maître"), T("Le seul mot de passe à retenir. Personne ne peut le réinitialiser. En cas d'oubli, le kit d'urgence de l'étape suivante permet de récupérer ton coffre.")),
             pw, meter, pw2, suggest, error,
             Nav(StepProfile, busy, create)));
@@ -379,10 +377,10 @@ public sealed class OnboardingView : Grid
         var helloRow = Row("", T("Windows Hello"), helloNote, hello);
         helloRow.Visibility = Visibility.Collapsed;
         hello.Loaded += async (_, _) => helloRow.Visibility = await WindowsHello.IsAvailableAsync() ? Visibility.Visible : Visibility.Collapsed;
-        var protect = Card(Row("", T("Kit d'urgence"), kitNote, kit), helloRow);
+        var protect = Lines(Row("", T("Kit d'urgence"), kitNote, kit), helloRow);
         var next = Primary(T("Continuer"), () => StepStart(s));
         // Le coffre existe déjà : pas de retour en arrière.
-        Show(3, Ui.V(20,
+        Show(3, Ui.V(24,
             Celebration(),
             Header(T("Protège ton accès"), T("Deux sécurités, à faire une fois.")),
             protect,
@@ -475,9 +473,9 @@ public sealed class OnboardingView : Grid
             rows.Add(Row("", T("Gestionnaire de passkeys de Windows"), T("Enregistre les passkeys des sites et des applications dans asukey, avec Windows Hello."), passkeys));
         }
         var open = Primary(T("Ouvrir asukey"), () => _host.Opened(s, viaPassword: true));
-        Show(4, Ui.V(20,
+        Show(4, Ui.V(24,
             Header(T("Bien démarrer"), T("Tout se retrouve plus tard dans les Réglages.")),
-            Card([.. rows]),
+            Lines([.. rows]),
             Nav(null, open)));
         open.Loaded += (_, _) => open.Focus(FocusState.Programmatic);
     }

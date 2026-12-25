@@ -1,6 +1,7 @@
 #if CAPTURES
 using System.Runtime.InteropServices.WindowsRuntime;
 using Asukey.App.Services;
+using Asukey.Core.Model;
 using Asukey.Core.Tools;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
@@ -32,6 +33,7 @@ public sealed partial class ShellView
             host.Opened(DemoVault.Create(path), viaPassword: true);
             await Task.Delay(2500);
             await window.Shell!.CaptureAllAsync(window);
+            await CaptureOutsideAsync(host, window, path);
         }
         catch (Exception e)
         {
@@ -43,15 +45,7 @@ public sealed partial class ShellView
 
     private async Task CaptureAllAsync(MainWindow window)
     {
-        var size = 0;
-        async Task Shot(string name)
-        {
-            await Task.Delay(900); // fondus terminés
-            await SaveAsync(window.Root, $"{++size:00}-{name}");
-            var popups = VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Root.XamlRoot);
-            for (var i = 0; i < popups.Count; i++)
-                if (popups[i].Child is FrameworkElement { ActualWidth: > 8 } child) await SaveAsync(child, $"{size:00}-{name}-menu{i}");
-        }
+        Task Shot(string name) => ShotAsync(window, name);
         string Id(string title) => S.Items.First(i => i.Title == title).Id;
         async Task Menu(Button b, string name)
         {
@@ -70,13 +64,69 @@ public sealed partial class ShellView
         Navigate("watchtower"); await Shot("sentinelle");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");
         ChangePasswordGuided(Id("Marché Vert")); await Shot("changer");
-        ShowSettings(Asukey.Core.L10n.Strings.T("Apparence")); await Shot("reglages");
+        foreach (var (section, _) in SettingsView.Sections())
+        {
+            ShowSettings(section); await Shot("reglages-" + string.Concat(section.Normalize(System.Text.NormalizationForm.FormD).Where(char.IsAsciiLetter)).ToLowerInvariant());
+        }
+        Go("sharing"); await Shot("partage");
+        Go("profile"); await Shot("profil");
+        await Dialog(() => NewItemDialog.PickAsync(), "nouvel-element");
+        await Dialog(() => ItemEditor.EditAsync(_host, S.Get(Id("Nébula Mail"))!.Clone(), isNew: false), "modifier");
+        await Dialog(() => ItemEditor.EditAsync(_host, S.NewItem(Categories.Card), isNew: true), "nouvelle-carte");
+        await Dialog(() => AccountDialogs.ManageAsync(_host, this), "compte");
+        await Dialog(() => AccountDialogs.OtherDeviceAsync(_host), "autre-appareil");
+        await Dialog(() => ExtensionsDialog.ShowAsync(_host), "extension");
+        await Dialog(() => ShareFlows.CreateAsync(_host, this), "nouveau-coffre-partage");
+        await Dialog(() => VaultDialogs.LookAsync(_host, S.Vaults[1].Id), "couleur-coffre");
         Navigate("all"); Select(Id("Nébula Mail"));
         SetSidebarCollapsed(true); await Shot("sans-barre"); SetSidebarCollapsed(false); await Task.Delay(400);
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 760)); await Shot("fenetre-moyenne");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(600, 760)); await Shot("fenetre-etroite");
         ShowNarrowDetail(); await Shot("fenetre-etroite-fiche");
         Navigate("watchtower"); await Shot("fenetre-etroite-sentinelle");
+    }
+
+    /// <summary>Hors du coffre ouvert : écran de verrouillage, puis chaque étape du premier démarrage.</summary>
+    private static async Task CaptureOutsideAsync(AppHost host, MainWindow window, string path)
+    {
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
+        var session = host.Session!;
+        host.Settings.VaultPath = path; // l'écran de verrouillage demande un coffre existant
+        host.Lock();
+        await Task.Delay(600);
+        window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
+        window.ShowOnboarding(); await ShotAsync(window, "demarrage-accueil");
+        var view = Find<OnboardingView>(window.Root)!;
+        foreach (var (name, show) in view.CaptureSteps(session)) { show(); await ShotAsync(window, "demarrage-" + name); }
+    }
+
+    private static int _shots;
+
+    private static async Task ShotAsync(MainWindow window, string name)
+    {
+        await Task.Delay(900); // fondus terminés
+        await SaveAsync(window.Root, $"{++_shots:00}-{name}");
+        var popups = VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Root.XamlRoot);
+        for (var i = 0; i < popups.Count; i++)
+            if (popups[i].Child is FrameworkElement { ActualWidth: > 8 } child) await SaveAsync(child, $"{_shots:00}-{name}-menu{i}");
+    }
+
+    /// <summary>Ouvre une boîte de dialogue, la capture, puis la ferme.</summary>
+    private async Task Dialog(Func<Task> open, string name)
+    {
+        var shown = open();
+        await ShotAsync(App.Window, name);
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot))
+            if (popup.Child is { } child && Find<ContentDialog>(child) is { } dialog) dialog.Hide();
+        await Task.WhenAny(shown, Task.Delay(1500));
+    }
+
+    private static T? Find<T>(DependencyObject root) where T : class
+    {
+        if (root is T hit) return hit;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (Find<T>(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
     }
 
     private static async Task SaveAsync(FrameworkElement e, string name)
@@ -99,6 +149,14 @@ public sealed partial class ShellView
         enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)bmp.PixelWidth, (uint)bmp.PixelHeight, 96, 96, pixels);
         await enc.FlushAsync();
     }
+}
+
+public sealed partial class OnboardingView
+{
+    internal IEnumerable<(string Name, Action Show)> CaptureSteps(VaultSession s) =>
+    [
+        ("ouvrir", StepJoin), ("profil", StepProfile), ("mot-de-passe", StepPassword), ("protection", () => StepSecurity(s)), ("bien-demarrer", () => StepStart(s)),
+    ];
 }
 
 public sealed partial class WatchtowerView

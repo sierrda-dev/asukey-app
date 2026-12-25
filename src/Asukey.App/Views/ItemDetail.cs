@@ -302,14 +302,12 @@ public sealed class ItemDetail : Grid
     }
 
     /* ---------- Mise en page sans cadre (0.4.4) ---------- */
-    private static Border Rule() => new() { Height = 1, Background = Theme.Hairline };
-
     private static string Sentence(string s) => s.Length > 0 ? char.ToUpper(s[0], Culture) + s[1..] : s;
 
     /// <summary>Lignes séparées par un trait fin ; <paramref name="first"/> : un trait aussi au-dessus de la première.</summary>
     private static StackPanel Lines(StackPanel rows, bool first = false)
     {
-        for (var i = rows.Children.Count - 1; i >= (first ? 0 : 1); i--) rows.Children.Insert(i, Rule());
+        for (var i = rows.Children.Count - 1; i >= (first ? 0 : 1); i--) rows.Children.Insert(i, Ui.Rule());
         return rows;
     }
 
@@ -318,11 +316,11 @@ public sealed class ItemDetail : Grid
     {
         var t = new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(0, 23, 0, 8) };
         AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        return new StackPanel { Children = { Rule(), t, content, new Border { Height = 18 } } };
+        return new StackPanel { Children = { Ui.Rule(), t, content, new Border { Height = 18 } } };
     }
 
     /// <summary>Ligne qui se déplie : trait fin, texte gris, chevron à droite. Remplace les Expander encadrés.</summary>
-    private static StackPanel Disclosure(string title, FrameworkElement content)
+    internal static StackPanel Disclosure(string title, FrameworkElement content)
     {
         content.Visibility = Visibility.Collapsed;
         var chevron = Ui.Icon("\uE70D", 12, Theme.Ink2); chevron.VerticalAlignment = VerticalAlignment.Center;
@@ -346,7 +344,7 @@ public sealed class ItemDetail : Grid
             chevron.Glyph = open ? "\uE70E" : "\uE70D";
             AutomationProperties.SetItemStatus(b, open ? T("Déplié") : T("Replié"));
         };
-        return new StackPanel { Children = { Rule(), b, content } };
+        return new StackPanel { Children = { Ui.Rule(), b, content } };
     }
 
     /// <summary>Alerte de la fiche : le texte dans sa couleur, l'action à droite, sans bandeau.</summary>
@@ -534,7 +532,7 @@ public sealed class ItemDetail : Grid
         }
         info.Margin = new Thickness(-6, 20, 0, 12);
         track.Margin = new Thickness(0, 0, 0, 26);
-        return new StackPanel { Children = { Rule(), info, track } };
+        return new StackPanel { Children = { Ui.Rule(), info, track } };
     }
 
     private static string IssueLabel(string code) => code switch

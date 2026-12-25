@@ -21,7 +21,7 @@ internal static class ExtensionsDialog
 
     private static UIElement Chooser(AppHost host, ContentDialog d)
     {
-        var list = Ui.V(8,
+        var list = Ui.V(0,
             Ui.Text(T("Remplis tes identifiants et utilise tes passkeys dans le navigateur."), 13.5, muted: true));
         if (!BrowserExtensions.Available)
         {
@@ -34,11 +34,11 @@ internal static class ExtensionsDialog
             var prepared = BrowserExtensions.PreparedVersion(b.Firefox);
             var status = !installed ? T("Navigateur non détecté sur ce PC")
                 : prepared != null ? T("Extension {0} prête dans {1}", prepared, Path.GetDirectoryName(BrowserExtensions.FolderFor(b.Firefox)) ?? "") : T("Détecté");
-            var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(12, 10, 12, 10) };
+            var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(0, 12, 0, 12), BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 0, 1) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var tile = new Border { Width = 34, Height = 34, CornerRadius = Theme.Tile(34), Background = Theme.Surface2, Child = Ui.Icon(b.Firefox ? "" : "", 16, Theme.Ink2) };
+            var tile = new Border { Width = 34, Height = 34, CornerRadius = Theme.Tile(34), Background = Theme.QuietTile, Child = Ui.Icon(b.Firefox ? "" : "", 16, Theme.Ink2) };
             row.Children.Add(tile);
             var text = Ui.V(0, Ui.Text(b.Name, 14.5, bold: true), Ui.Text(status, 12.5, muted: true)); text.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(text, 1); row.Children.Add(text);
@@ -63,8 +63,9 @@ internal static class ExtensionsDialog
                 : Ui.Button(prepared != null ? T("Réinstaller") : T("Installer"), () => d.Content = Steps(host, d, target), accent: installed && prepared == null);
             go.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(go, 2); row.Children.Add(go);
-            list.Children.Add(Ui.Card(row, 0));
+            list.Children.Add(row);
         }
+        list.Children.Add(new Border { Height = 12 });
         list.Children.Add(Ui.Text(T("Opera, Vivaldi et autres navigateurs Chromium : utilise l'extension Chrome."), 12, muted: true));
         return Ui.DialogScroll(list, 520, 460);
     }
@@ -92,15 +93,9 @@ internal static class ExtensionsDialog
 
         static UIElement Step(int n, string text, UIElement? extra = null)
         {
-            var num = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Theme.AccentSoft, Child = new TextBlock { Text = n.ToString(Culture), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.AccentText, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
-            var g = new Grid { ColumnSpacing = 12 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.Children.Add(num);
             var body = Ui.V(8, Ui.Text(text, 13.5));
             if (extra != null) body.Children.Add(extra);
-            Grid.SetColumn(body, 1); g.Children.Add(body);
-            return g;
+            return Ui.Step(n, body);
         }
 
         var open = Ui.Button(T("Ouvrir {0}", b.ExtensionsPage), () =>

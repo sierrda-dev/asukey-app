@@ -153,8 +153,7 @@ public sealed partial class ShellView
                 foreach (var s in sections)
                 {
                     var name = s.Name;
-                    var (glyph, color) = SettingsView.NavIcon(name);
-                    SuggestRow(SuggestGlyph(glyph, new SolidColorBrush(color)), name, T("Réglages"), () => ShowSettings(name));
+                    SuggestRow(SuggestGlyph(s.Glyph, Theme.Ink2), name, T("Réglages"), () => ShowSettings(name));
                 }
             }
 

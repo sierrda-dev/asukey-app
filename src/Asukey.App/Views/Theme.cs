@@ -200,12 +200,6 @@ internal static class Theme
     public static SolidColorBrush SideIcon => Hc(HcText, S(0xFF55555E, 0xC8FFFFFF));
     public static SolidColorBrush SideLine => _side is null ? (Glass ? Transparent : B(0xFFE3E3E6, 0xFF2C2C31)) : S(0x17000000, 0x22FFFFFF);
 
-    /// <summary>Fonds gris clair des zones de saisie de l'éditeur (adresses, remarques).</summary>
-    public static SolidColorBrush Field => B(0xFFF0F0F2, 0xFF242428);
-
-    /// <summary>Libellés des champs (0.1.6, Fluent) : gris secondaire, comme les libellés de Windows 11.</summary>
-    // Libellés de champ en indigo (0.3.1) : on repère d'un coup d'œil le nom du champ au-dessus de sa valeur.
-    public static SolidColorBrush FieldLabel => Hc(HcGray, B(0xFF5B5FC7, 0xFFA5A8F0));
     public static SolidColorBrush Tag => B(0xFF2FA866, 0xFF46C27F);
     public static SolidColorBrush White => new(Colors.White);
     public static SolidColorBrush Transparent => new(Colors.Transparent);

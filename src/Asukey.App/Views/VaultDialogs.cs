@@ -56,7 +56,7 @@ internal static class VaultDialogs
         preview.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var previewName = new TextBlock { Text = v.Name, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetColumn(previewName, 1);
-        var previewBox = new Border { Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusCard, Child = preview };
+        var previewBox = new Border { Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusControl, Child = preview };
 
         var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var iconGrid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 6, ItemWidth = 48, ItemHeight = 44 };
@@ -70,7 +70,7 @@ internal static class VaultDialogs
             preview.Children.Add(Ui.VaultTile(vv, 28));
             preview.Children.Add(previewName);
             var c = new SolidColorBrush(Theme.Parse(color));
-            previewBox.Background = Theme.HighContrast ? Theme.Transparent : Theme.Soft(c, Theme.Dark ? (byte)0x40 : (byte)0x26);
+            previewBox.Background = Theme.HighContrast ? Theme.Transparent : Theme.Tonal;
             foreach (var (b, k) in colorButtons)
             {
                 var on = k == color;
@@ -271,7 +271,7 @@ internal static class VaultDialogs
                 var role = Ui.Combo(new[] { ("editor", T("Modification")), ("viewer", T("Lecture seule")) }, "viewer", _ => { });
                 advanced.Children.Add(Ui.Text(T("Ancienne méthode : la personne t'envoie son code de partage (COFFRE1-…), puis ouvre le fichier .coffre-partage."), 12, muted: true));
                 advanced.Children.Add(code); advanced.Children.Add(check); advanced.Children.Add(role);
-                panel.Children.Add(new Expander { Header = T("Inviter avec un code de partage (avancé)"), Content = advanced, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch });
+                panel.Children.Add(ItemDetail.Disclosure(T("Inviter avec un code de partage (avancé)"), advanced));
                 advanced.Children.Add(Ui.Button(T("Inviter"), () => _ = Run(async () =>
                 {
                     var p = await host.VaultAsync(() => s.Shared.Invite(v.Id, code.Text.Trim(), role.SelectedIndex == 0 ? "editor" : "viewer"));

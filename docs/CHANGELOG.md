@@ -12,6 +12,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Barre latérale : Tous les éléments, Favoris, Sentinelle et tes coffres (partagés compris, avec une petite icône). Archives, Corbeille, Réglages, partage et Aide sont dans le menu de ton profil, en bas.
   - Liste : le titre de la vue est toujours affiché. Le bouton « Filtrer » réunit catégories, tags et tri. Les tags et catégories ne s’épinglent plus dans la barre latérale.
   - Fiche : plus de cartes. Clique sur un champ pour le copier, sur l’œil pour afficher un mot de passe, sur l’étoile pour les favoris. « Envoi sécurisé » est dans le menu « ⋯ ».
+  - Partout ailleurs aussi : premier démarrage, écran de verrouillage, Réglages, À propos, Profil, Partage, éditeur, « Nouvel élément » et fenêtres. Des lignes séparées par des traits fins remplacent les cartes, les icônes de rubriques sont grises, et le bleu est réservé à l’action principale.
 - **Sentinelle, comptes en ordre** : le score sur 100 disparaît. Un anneau montre combien de comptes sont en ordre, une liste dit quoi changer d’abord, et le reste attend dans « Quand tu auras le temps ». Les éléments qui expirent bientôt y sont aussi.
 
 ## 0.4.3

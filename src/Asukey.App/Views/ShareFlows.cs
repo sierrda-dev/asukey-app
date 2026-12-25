@@ -55,16 +55,6 @@ internal static class ShareFlows
         return Ui.Date(unixMs);
     }
 
-    private static Border Step(string number, string title, string text) => new()
-    {
-        Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusControl, Background = Theme.Surface2,
-        Child = Ui.H(10, new Border
-        {
-            Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Theme.Accent, VerticalAlignment = VerticalAlignment.Top,
-            Child = new TextBlock { Text = number, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        }, Ui.V(2, Ui.Text(title, 13.5, bold: true), Ui.Text(text, 12.5, muted: true))),
-    };
-
     /* ================= Assistant de création ================= */
 
     /// <summary>Nouveau coffre partagé : modèle, nom, service de stockage ; puis invitation. <paramref name="itemId"/> : élément à y placer.</summary>
@@ -80,7 +70,7 @@ internal static class ShareFlows
         void Paint()
         {
             for (var i = 0; i < tileButtons.Count; i++)
-                Ui.Paint(tileButtons[i], templates[i] == chosen ? Theme.AccentSoft : Theme.Surface2, Theme.Hover, Theme.Ink, templates[i] == chosen ? Theme.Accent : Theme.Line);
+                Ui.Paint(tileButtons[i], templates[i] == chosen ? Theme.AccentSoft : Theme.Transparent, Theme.Hover, Theme.Ink, templates[i] == chosen ? Theme.Accent : Theme.Hairline);
         }
         for (var i = 0; i < templates.Length; i++)
         {
@@ -90,7 +80,7 @@ internal static class ShareFlows
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(6, 10, 6, 10),
                 CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1.5),
-                Content = Ui.V(6, Ui.Icon(t.Glyph, 22, new SolidColorBrush(Theme.Parse(t.Color))), Ui.Text(t.Name, 13, bold: true)),
+                Content = Ui.V(6, Ui.Icon(t.Glyph, 22, Theme.Ink2), Ui.Text(t.Name, 13, bold: true)),
             };
             ToolTipService.SetToolTip(b, t.Hint);
             b.Click += (_, _) =>
@@ -294,9 +284,9 @@ internal static class ShareFlows
         var big = new TextBlock
         {
             Text = code.Replace("-", " · ", StringComparison.Ordinal), FontFamily = Theme.Mono, FontSize = Theme.Subtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = Theme.AccentText, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
+            Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
         };
-        var codeCard = new Border { Child = big, Padding = new Thickness(16, 14, 16, 14), CornerRadius = Theme.RadiusCard, Background = Theme.AccentSoft };
+        var codeCard = new Border { Child = big, Padding = new Thickness(16, 14, 16, 14), CornerRadius = Theme.RadiusControl, Background = Theme.Tonal };
         var buttons = Ui.H(8,
             Ui.Button(T("Copier le message"), () => host.CopyPublic(message, T("Message copié.")), accent: true, glyph: ""),
             Ui.Button(T("Envoyer par e-mail"), () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri("mailto:?subject=" + Uri.EscapeDataString(T("Invitation à mon coffre asukey « {0} »", v.Name)) + "&body=" + Uri.EscapeDataString(message))), glyph: ""),

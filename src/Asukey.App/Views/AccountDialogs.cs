@@ -78,7 +78,7 @@ internal static class AccountDialogs
         var texts = Ui.V(1, Ui.Text(title, 14.5, bold: true, wrap: false), Ui.Text(subtitle, 12.5, muted: true, wrap: false));
         texts.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(texts, 1); g.Children.Add(texts);
-        if (badge != null) { var chip = Ui.Chip(badge, Theme.AccentText, Theme.AccentSoft); Grid.SetColumn(chip, 2); g.Children.Add(chip); }
+        if (badge != null) { var chip = Ui.Text(badge, 12.5, muted: true, wrap: false); chip.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(chip, 2); g.Children.Add(chip); }
         var chev = Ui.Icon("", 12, Theme.Muted); chev.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chev, 3); g.Children.Add(chev);
         var b = new Button { Content = g, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
@@ -132,12 +132,7 @@ internal static class AccountDialogs
         var steps = new StackPanel { Spacing = 10, MaxWidth = 480 };
         void Step(int n, string text)
         {
-            var g = new Grid { ColumnSpacing = 12 };
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.Children.Add(new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Theme.Accent, VerticalAlignment = VerticalAlignment.Top, Child = new TextBlock { Text = n.ToString(Culture), Foreground = Theme.White, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
-            var t = Ui.Text(text, 13.5); Grid.SetColumn(t, 1); g.Children.Add(t);
-            steps.Children.Add(g);
+            steps.Children.Add(Ui.Step(n, Ui.Text(text, 13.5)));
         }
         if (synced)
         {
@@ -178,7 +173,7 @@ internal static class AccountDialogs
         /* ---------- Colonne de gauche : rubriques ---------- */
         var nav = new StackPanel { Spacing = 4, Width = 230, Padding = new Thickness(0, 0, 16, 0) };
         var pane = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top };
-        var sections = new List<(string Name, string Glyph, uint Color, Func<FrameworkElement> Build)>();
+        var sections = new List<(string Name, string Glyph, Func<FrameworkElement> Build)>();
         var current = 0;
         void ShowSection(int i)
         {
@@ -186,12 +181,11 @@ internal static class AccountDialogs
             nav.Children.Clear();
             for (var k = 0; k < sections.Count; k++)
             {
-                var (name, glyph, rgb, _) = sections[k];
+                var (name, glyph, _) = sections[k];
                 var on = k == current;
-                var c = Windows.UI.Color.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
                 FrameworkElement lead = k == 0
                     ? Ui.Avatar(FullName().Length > 0 ? FullName() : Environment.UserName, photo, 28)
-                    : new Border { Width = 28, Height = 28, CornerRadius = Theme.Tile(28), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x38, c.R, c.G, c.B)), Child = Ui.Icon(glyph, 14, new SolidColorBrush(c)) };
+                    : new Border { Width = 28, Height = 28, Child = Ui.Icon(glyph, 16, Theme.Ink2) };
                 var label = Ui.Text(name, 14, wrap: false); label.VerticalAlignment = VerticalAlignment.Center;
                 if (on) label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
                 var b = new Button { Content = Ui.H(12, lead, label), Height = 44, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 0, 10, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
@@ -204,7 +198,7 @@ internal static class AccountDialogs
         }
 
         // Vos détails : photo, nom, coordonnées.
-        sections.Add((T("Vos détails"), "", 0, () =>
+        sections.Add((T("Vos détails"), "", () =>
         {
             var avatarHost = new ContentControl { Content = Ui.Avatar(FullName().Length > 0 ? FullName() : Environment.UserName, photo, 88), HorizontalAlignment = HorizontalAlignment.Center };
             void RefreshAvatar() => avatarHost.Content = Ui.Avatar(FullName().Length > 0 ? FullName() : Environment.UserName, photo, 88);
@@ -228,12 +222,12 @@ internal static class AccountDialogs
             var fields = Ui.V(12, names, email, phone);
             return Ui.V(14, avatarHost, heading, buttons,
                 Ui.Subtitle(T("Vos détails")),
-                Ui.Card(fields, 16),
+                fields,
                 Ui.Text(T("Stocké dans ton coffre chiffré. Ton nom est visible par les membres de tes coffres partagés."), 12, muted: true));
         }));
 
         // Connexion et récupération : mot de passe maître, Windows Hello, clé secrète, kit d'urgence.
-        sections.Add((T("Connexion et récupération"), "", 0xDB2777, () =>
+        sections.Add((T("Connexion et récupération"), "", () =>
         {
             var hello = host.Settings.HelloBlob != null;
             var keys = host.SecurityKeysForVault.Count;
@@ -249,7 +243,7 @@ internal static class AccountDialogs
         }));
 
         // Appareils : synchronisation et fichier du coffre.
-        sections.Add((T("Appareils et synchronisation"), "", 0x0D9488, () =>
+        sections.Add((T("Appareils et synchronisation"), "", () =>
         {
             var link = host.Settings.Cloud;
             var desktop = SyncFolders.ProviderOf(s.FilePath);

@@ -78,8 +78,7 @@ public sealed partial class SettingsView : UserControl
     private void SubTitle(string text)
     {
         if (!_active) return;
-        // Titre de groupe de Paramètres de Windows 11 (0.1.9) : corps en semi-gras, 20 px au-dessus.
-        _root.Children.Add(new TextBlock { Text = text, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(1, 20, 0, 4) });
+        SubHeading(text);
         _group = null;
     }
 
@@ -130,8 +129,8 @@ public sealed partial class SettingsView : UserControl
                 var chip = Ui.Chip(T("Synchronisé"), glyph: "\uE73E"); chip.VerticalAlignment = VerticalAlignment.Top;
                 Grid.SetColumn(chip, 2); hero.Children.Add(chip);
             }
-            var card = Ui.Card(hero, 20); card.Margin = new Thickness(0, 4, 0, 0);
-            _root.Children.Add(card);
+            hero.Margin = new Thickness(0, 6, 0, 4);
+            _root.Children.Add(hero);
         }
 
         // Un seul bloc, une ligne par service (0.1.8) : connexion directe quand asukey la propose, sinon l'application

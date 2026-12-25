@@ -94,7 +94,7 @@ public sealed partial class ShellView
         var allArchived = items.All(i => i.Archived == true);
         var allFav = items.All(i => i.Fav);
 
-        var panel = new StackPanel { Spacing = 4, Padding = new Thickness(32, 28, 32, 32), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
+        var panel = new StackPanel { Padding = new Thickness(32, 28, 32, 32), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
         panel.Children.Add(Ui.Heading(T("{0} éléments sélectionnés", items.Count), Theme.TitleSize));
         var hint = Ui.Text(T("Ctrl+clic : ajouter ou retirer · Maj+clic : plage · Ctrl+A : tout · Échap : annuler"), Theme.Caption, muted: true);
         hint.Margin = new Thickness(0, 0, 0, 12);
@@ -106,6 +106,7 @@ public sealed partial class ShellView
                 Message = T("{0} élément(s) en lecture seule (coffre partagé) ne seront pas modifiés.", items.Count - editable.Count),
             });
 
+        panel.Children.Add(Ui.Rule());
         Grid BulkRow(string title, string desc, string glyph, string button, Func<Task> run, bool danger = false)
             => Ui.SettingRow(title, desc, Ui.Button(button, () => _ = run(), danger: danger), glyph);
 
