@@ -44,7 +44,7 @@ public sealed class SharingView : UserControl
     private void Build()
     {
         var s = _host.Session!;
-        var root = new StackPanel { Padding = new Thickness(32, 40, 32, 48), MaxWidth = 784, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var root = new StackPanel { Padding = new Thickness(32, 40, 32, 88), MaxWidth = 784, HorizontalAlignment = HorizontalAlignment.Stretch };
         var shared = s.Vaults.Where(v => v.Shared).ToList();
 
         /* ---------- En-tête ---------- */

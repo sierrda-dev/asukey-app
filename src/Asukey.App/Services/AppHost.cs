@@ -41,6 +41,8 @@ public sealed partial class AppHost : IBridgeHost
     public event Action<string>? Toast;
     /// <summary>Message avec bouton « Annuler » (déplacement, mise à la corbeille).</summary>
     public event Action<string, Action>? UndoToast;
+    /// <summary>Un secret vient d'être copié (1.0.0), juste après son message : Suki regarde ailleurs.</summary>
+    public event Action? SecretCopied;
 
     private MainWindow _window = null!;
     private DispatcherQueue _ui = null!;
@@ -430,6 +432,7 @@ public sealed partial class AppHost : IBridgeHost
         CopyCount++;
         if (item != null) Session?.LogAccess("copy", item, what);
         Toast?.Invoke(Copied(what, label));
+        if (what is "password" or "history" or "totp") SecretCopied?.Invoke();
         _clipTimer?.Stop();
         if (Settings.ClipboardSeconds <= 0) return;
         _clipTimer = _ui.CreateTimer();

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
+using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
@@ -59,6 +60,12 @@ public sealed partial class ShellView
         Select(Id("Nébula Mail")); await Shot("fiche");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
+        window.Suki.CaptureAsk(); await ScreenAsync(window, "suki-conseil"); await Shot("suki-conseil");
+        Select(Id("Voyages Alizé")); window.Suki.CaptureAsk(); await Shot("suki-en-ordre");
+        _host.Breaches = new Dictionary<string, int> { [S.Get(Id("Mutuelle Azur"))!.Field("password")] = 12 };
+        InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite");
+        window.Suki.Say(T("Mot de passe copié")); window.Suki.LookAway(); await Shot("suki-copie"); await Task.Delay(2500);
+        _host.Breaches = null; InvalidateReport(); CurrentReport(); Select(Id("Marché Vert"));
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
         await Menu(_filterButton, "filtrer");
         await Menu(_newItem, "nouvel-element-pilule");
@@ -111,6 +118,7 @@ public sealed partial class ShellView
         host.Lock();
         await Task.Delay(600);
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
+        Find<PasswordBox>(window.Root)!.Password = "saisie"; await ShotAsync(window, "verrouillage-saisie");
         window.ShowOnboarding(); await ShotAsync(window, "demarrage-accueil");
         var view = Find<OnboardingView>(window.Root)!;
         foreach (var (name, show) in view.CaptureSteps(session)) { show(); await ShotAsync(window, "demarrage-" + name); }
@@ -216,6 +224,12 @@ public sealed partial class ShellView
         enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)bmp.PixelWidth, (uint)bmp.PixelHeight, 96, 96, pixels);
         await enc.FlushAsync();
     }
+}
+
+internal sealed partial class Suki
+{
+    /// <summary>Comme un clic sur Suki au repos.</summary>
+    internal void CaptureAsk() { _open = Ask?.Invoke(); Refresh(); }
 }
 
 public sealed partial class OnboardingView

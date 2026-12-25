@@ -20,14 +20,11 @@ public sealed class MainWindow : Window
     public nint Hwnd { get; }
     private readonly AppHost _host;
     private readonly ContentControl _content = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-    private readonly Border _toast = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 22), CornerRadius = Theme.Pill(36), Padding = new Thickness(18, 8, 18, 9), MaxWidth = 560, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
-    private readonly HyperlinkButton _toastAction = new() { Padding = new Thickness(8, 0, 4, 0), Visibility = Visibility.Collapsed, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-    private Action? _toastUndo;
-    private readonly TextBlock _toastText = new() { FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.Medium, TextWrapping = TextWrapping.Wrap };
+    /// <summary>Suki (1.0.0), en bas à droite : conseils et messages courts, par-dessus tous les écrans.</summary>
+    internal Suki Suki { get; } = new();
     private readonly Native.SubclassProc _proc; // gardé en vie pour le ramasse-miettes
     /// <summary>Source des changements de thème de Windows (0.3.0), gardée en vie pour que l'abonnement tienne.</summary>
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _toastTimer;
     private FrameworkElement[] _interactive = [];
     public ShellView? Shell { get; private set; }
 
@@ -46,16 +43,13 @@ public sealed class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter p) { p.PreferredMinimumWidth = 520; p.PreferredMinimumHeight = 520; } // fenêtre étroite possible depuis la 0.4.1
 
         ApplyBackdrop();
-        PaintToast();
-        _toast.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { _toastText, _toastAction } }; // pastille sobre en bas au centre (0.2.0)
-        _toastAction.Click += (_, _) => { var a = _toastUndo; _toastUndo = null; _toast.Visibility = Visibility.Collapsed; a?.Invoke(); };
+        Suki.Configure(_host.Settings.Suki);
         // Passage verrouillage ↔ coffre ouvert : fondu et légère montée (0.4.2, Views/Motion.cs), au lieu d'un remplacement sec.
         // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
         _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
         Ui.AccentResources(Root); // boutons principaux dans la couleur des pilules
         Root.Children.Add(_content);
-        Root.Children.Add(_toast);
-        SetupToastAnimations();
+        Root.Children.Add(Suki);
         Content = Root;
         Root.SizeChanged += (_, _) => { ApplyZoom(); UpdateRegions(); };
 
@@ -65,8 +59,9 @@ public sealed class MainWindow : Window
 
         _host.Unlocked += ShowShell;
         _host.Locked += ShowLock;
-        _host.Toast += m => ShowToast(m);
-        _host.UndoToast += (m, undo) => ShowToast(m, undo);
+        _host.Toast += m => Suki.Say(m);
+        _host.UndoToast += (m, undo) => Suki.Say(m, undo);
+        _host.SecretCopied += Suki.LookAway;
 
         // Messages Windows : raccourci global et verrouillage de la session.
         _proc = WndProc;
@@ -200,7 +195,7 @@ public sealed class MainWindow : Window
         try { Ui.AccentResources(Root); }
         catch (System.Runtime.InteropServices.COMException e) { Diagnostics.Log("Couleur des boutons d'accent : " + e.Message); }
         ApplyBackdrop();
-        PaintToast();
+        Suki.Configure(_host.Settings.Suki);
         CaptionOnDark(Theme.Dark);
         ApplyZoom();
         if (Shell == null) { ShowLock(); return; }
@@ -322,12 +317,12 @@ public sealed class MainWindow : Window
 
     private void ShowLock()
     {
-        Shell = null; HideToast();
+        Shell = null; Suki.Forget();
         CaptionOnDark(Theme.Dark);
         _content.Content = _host.VaultExists ? new LockView(_host, this) : WithDragStrip(new OnboardingView(_host, this)); // l'écran de verrouillage gère sa propre bande de titre
     }
 
-    public void ShowOnboarding() { Shell = null; HideToast(); CaptionOnDark(Theme.Dark); _content.Content = WithDragStrip(new OnboardingView(_host, this)); }
+    public void ShowOnboarding() { Shell = null; Suki.Forget(); CaptionOnDark(Theme.Dark); _content.Content = WithDragStrip(new OnboardingView(_host, this)); }
     public void ShowLockScreen() => ShowLock();
 
     /// <summary>Déverrouillage demandé depuis le navigateur (0.4.0) : premier plan, puis Windows Hello sur l'écran de verrouillage.</summary>
@@ -346,74 +341,10 @@ public sealed class MainWindow : Window
             _themePending = false;
             Ui.AccentResources(Root);
             ApplyBackdrop();
-            PaintToast();
+            Suki.Configure(_host.Settings.Suki);
         }
         CaptionOnDark(Theme.Dark);
         Shell = new ShellView(_host, this);
         _content.Content = Shell;
-    }
-
-    /// <summary>
-    /// Toast animé (0.3.0) : entrée en fondu avec un glissement de 8 px vers le haut (250 ms), sortie en fondu (150 ms).
-    /// Animations implicites de Composition, déclenchées par Visibility et jouées hors du fil de l'interface. Rien si
-    /// Windows a coupé les animations (Accessibilité › Effets visuels).
-    /// </summary>
-    private void SetupToastAnimations()
-    {
-        try
-        {
-            if (!_uiSettings.AnimationsEnabled) return;
-            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetIsTranslationEnabled(_toast, true);
-            var c = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_toast).Compositor;
-            var ease = c.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(0.1f, 0.9f), new System.Numerics.Vector2(0.2f, 1f));
-            var fadeIn = c.CreateScalarKeyFrameAnimation();
-            fadeIn.Target = "Opacity"; fadeIn.Duration = TimeSpan.FromMilliseconds(250);
-            fadeIn.InsertKeyFrame(0, 0); fadeIn.InsertKeyFrame(1, 1, ease);
-            var slideIn = c.CreateVector3KeyFrameAnimation();
-            slideIn.Target = "Translation"; slideIn.Duration = TimeSpan.FromMilliseconds(250);
-            slideIn.InsertKeyFrame(0, new System.Numerics.Vector3(0, 8, 0)); slideIn.InsertKeyFrame(1, System.Numerics.Vector3.Zero, ease);
-            var show = c.CreateAnimationGroup(); show.Add(fadeIn); show.Add(slideIn);
-            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetImplicitShowAnimation(_toast, show);
-            var fadeOut = c.CreateScalarKeyFrameAnimation();
-            fadeOut.Target = "Opacity"; fadeOut.Duration = TimeSpan.FromMilliseconds(150);
-            fadeOut.InsertKeyFrame(0, 1); fadeOut.InsertKeyFrame(1, 0);
-            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetImplicitHideAnimation(_toast, fadeOut);
-        }
-        catch (Exception e) { Diagnostics.Log("Animation du toast : " + e.Message); }
-    }
-
-    /// <summary>Même pilule que les options de la fiche (1.0.0) : noire en clair, blanche en sombre.</summary>
-    private void PaintToast()
-    {
-        _toast.Background = Theme.PillFill; _toast.BorderBrush = Theme.PillLine; _toast.BorderThickness = new Thickness(1);
-        _toastText.Foreground = Theme.PillInk; _toastAction.Foreground = Theme.PillLink;
-    }
-
-    /// <summary>Message du bas remonté au-dessus de la pilule de sélection, tant qu'elle est là.</summary>
-    public void LiftToast(bool up) => _toast.Margin = new Thickness(0, 0, 0, up ? 96 : 22);
-
-    /// <summary>Coffre verrouillé : le message disparaît tout de suite, il peut contenir le nom d'un élément.</summary>
-    private void HideToast()
-    {
-        _toastTimer?.Stop(); _toastUndo = null;
-        _toast.Visibility = Visibility.Collapsed; _toastText.Text = "";
-        LiftToast(false);
-    }
-
-    /// <summary>Message éphémère en bas de la fenêtre ; avec <paramref name="undo"/>, un bouton « Annuler » reste 6 secondes.</summary>
-    public void ShowToast(string message, Action? undo = null)
-    {
-        _toastText.Text = message;
-        _toastUndo = undo;
-        _toastAction.Content = Asukey.Core.L10n.Strings.T("Annuler");
-        _toastAction.Visibility = undo != null ? Visibility.Visible : Visibility.Collapsed;
-        _toast.IsHitTestVisible = undo != null;
-        _toast.Visibility = Visibility.Visible;
-        _toastTimer?.Stop();
-        _toastTimer = DispatcherQueue.CreateTimer();
-        _toastTimer.Interval = TimeSpan.FromSeconds(undo != null ? 6 : 2.6);
-        _toastTimer.IsRepeating = false;
-        _toastTimer.Tick += (_, _) => { _toast.Visibility = Visibility.Collapsed; _toastUndo = null; };
-        _toastTimer.Start();
     }
 }

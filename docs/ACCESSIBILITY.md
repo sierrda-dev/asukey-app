@@ -10,6 +10,7 @@ Objectif visé : conformité WCAG 2.2 niveau AA (règles internationales d’acc
 - Utiliser un lecteur d’écran : les boutons-icônes, pastilles de coffre, suggestions et barre latérale ont un nom lu à voix haute. Les infobulles aident aussi à la souris.
 - Choisir le thème clair, sombre ou le contraste élevé de Windows. Les tailles de texte de Windows sont respectées.
 - Lire un état sans dépendre seulement de la couleur : les badges, textes d’état et pastilles de la Sentinelle ont un libellé.
+- Demander un conseil à Suki au clavier : elle est le dernier arrêt de Tab. Son message est lu sans prendre le focus, et Échap la replie. Son visage n’apporte aucune information de plus que son texte.
 - Entendre le temps restant d’un code 2FA. Les messages importants passent par les bandeaux de Windows.
 
 Dans l’extension du navigateur : les fenêtres se ferment avec Échap, le focus arrive sur le premier choix, et le statut est annoncé.

@@ -18,7 +18,7 @@ public sealed partial class ShellView
     private void ShowEmptyDetail()
     {
         StopOtpTimers(); _selected = null; EndBulk();
-        HighlightSelection();
+        HighlightSelection(); UpdateSuki();
         if (_narrowDetail) { _narrowDetail = false; ApplyBrowseLayout(); } // fenêtre étroite : rien à afficher, la liste revient
         // Zone utile (0.2.0) : l'illustration, une invitation, trois raccourcis et les éléments ouverts récemment.
         var panel = new StackPanel { Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420, Margin = new Thickness(24) };

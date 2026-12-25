@@ -21,7 +21,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private readonly MainWindow _window;
     private readonly ShellView _shell;
     // Mise en page de l'application Paramètres de Windows 11 (0.1.9) : marges 40 / 28.
-    private readonly StackPanel _root = new() { Spacing = 4, Padding = new Thickness(40, 28, 40, 48), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly StackPanel _root = new() { Spacing = 4, Padding = new Thickness(40, 28, 40, 88), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
     // Rubriques comme dans la barre latérale : icône, espacement et capsule identiques.
     private readonly StackPanel _nav = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 20, 10, 16) };
     private readonly List<string> _sections = [];
@@ -44,7 +44,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         {
             var narrow = e.NewSize.Width < 760;
             navCol.Width = new GridLength(narrow ? 190 : 232);
-            _root.Padding = narrow ? new Thickness(20, 20, 20, 40) : new Thickness(40, 28, 40, 48);
+            _root.Padding = narrow ? new Thickness(20, 20, 20, 40) : new Thickness(40, 28, 40, 88);
         };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var navScroll = new ScrollViewer { Content = _nav, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };

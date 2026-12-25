@@ -110,6 +110,7 @@ public sealed partial class ShellView
             _listPane.Visibility = Visibility.Visible; _detailHost.Visibility = Visibility.Collapsed;
             _listPane.BorderThickness = new Thickness(0);
         }
+        UpdateSuki();
     }
 
     /// <summary>Un élément vient d'être ouvert : en fenêtre étroite, la fiche prend la place de la liste.</summary>
