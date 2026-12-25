@@ -120,7 +120,7 @@ public sealed partial class ShellView
 
     /// <summary>
     /// Pilule « Filtrer » (1.0.0), remplie à chaque ouverture : les catégories présentes dans la vue, les plus fournies
-    /// d'abord dans la limite de cinq (le reste dans « Autres »), puis l'ordre de la liste. Le choix en vigueur est inversé.
+    /// d'abord dans la limite de cinq (le reste derrière « Autres », dans la même pilule), puis l'ordre de la liste.
     /// </summary>
     private void FillFilterPill(ActionPill m)
     {
@@ -138,15 +138,12 @@ public sealed partial class ShellView
         }
         if (shown.Count < present.Count)
         {
-            var rest = new MenuFlyout();
-            foreach (var c in present.Except(shown))
+            m.Add(T("Autres"), T("Autres catégories"), "\uE712", () => m.Refill(p =>
             {
-                var category = c;
-                var mi = new MenuFlyoutItem { Text = Ui.CategoryLabel(c), Icon = Ui.Icon(Ui.CategoryGlyph(c), 16), KeyboardAcceleratorTextOverride = counts[c].ToString(Culture) };
-                mi.Click += (_, _) => { m.Picked?.Invoke(); Choose(category); };
-                rest.Items.Add(mi);
-            }
-            m.Add(T("Autres"), T("Autres catégories"), "\uE712", () => { }, menu: rest);
+                p.Add(T("Retour"), T("Retour"), "\uE72B", () => p.Refill(FillFilterPill), stay: true);
+                p.Separator();
+                foreach (var c in present.Except(shown)) p.Add(ShortLabel(c), $"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(c));
+            }), stay: true);
         }
         m.Separator();
         foreach (var (key, label, tip, glyph) in new[]

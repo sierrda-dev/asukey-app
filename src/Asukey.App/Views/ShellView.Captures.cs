@@ -68,6 +68,10 @@ public sealed partial class ShellView
         _host.Breaches = null; InvalidateReport(); CurrentReport(); Select(Id("Marché Vert"));
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
         await Menu(_filterButton, "filtrer");
+        _filterButton.Flyout.ShowAt(_filterButton);
+        if ((_filterButton.Flyout as Flyout)?.Content is ActionPill filters && filters.TryPress(T("Autres catégories"))) await ScreenAsync(window, "filtrer-autres");
+        _filterButton.Flyout.Hide(); await Task.Delay(300);
+        ShowEmptyDetail(); await Shot("fiche-vide");
         await Menu(_newItem, "nouvel-element-pilule");
         foreach (var t in new[] { "Voyages Alizé", "Marché Vert", "Codes de l'alarme" }) TogglePick(Id(t));
         await Shot("selection"); EndBulk();

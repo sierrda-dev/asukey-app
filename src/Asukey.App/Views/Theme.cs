@@ -149,6 +149,7 @@ internal static class Theme
     public static SolidColorBrush PillLine => Hc(HcText, B(0x00FFFFFF, 0x00FFFFFF));
     public static SolidColorBrush PillRule => Hc(HcText, B(0x33FFFFFF, 0x29141E3C));
     public static SolidColorBrush PillHover => Hc(HcGray, B(0x26FFFFFF, 0x17141E3C));
+    public static SolidColorBrush PillOn => Hc(HcGray, B(0x38FFFFFF, 0x1F141E3C)); // choix en vigueur
     public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFB3261A));
     public static SolidColorBrush PillLink => Hc(HcLink, B(0xFF8CC0FF, 0xFF0560CC));
     public static SolidColorBrush RowSelected => HighContrast ? Transparent : B(0x0F000000, 0x14FFFFFF);

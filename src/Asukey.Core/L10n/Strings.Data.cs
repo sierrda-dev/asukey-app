@@ -81,7 +81,6 @@ public static partial class Strings
         ["Raccourci de la recherche rapide"] = "Quick search shortcut",
         ["Cherche un élément depuis n'importe quelle application et copie son mot de passe avec Entrée."] = "Search for an item from any app and copy its password with Enter.",
         ["Sélectionne un élément"] = "Select an item",
-        ["Ou commence par l'un de ces raccourcis."] = "Or start with one of these shortcuts.",
         ["Rechercher"] = "Search",
         ["Ouverts récemment"] = "Recently opened",
         ["Protection"] = "Protection",
