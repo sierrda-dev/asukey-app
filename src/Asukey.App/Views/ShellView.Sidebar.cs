@@ -161,8 +161,6 @@ public sealed partial class ShellView
     /// <summary>Reconstruit la barre latérale (après une modification du compte).</summary>
     public void RefreshSidebar() => BuildSidebar();
 
-    // État de la synchronisation, sous le nom du compte.
-    private readonly TextBlock _accountState = new() { FontSize = Theme.Caption, TextTrimming = TextTrimming.CharacterEllipsis };
     private (string Path, bool Synced)? _desktopSync;
 
     /// <summary>
@@ -181,9 +179,8 @@ public sealed partial class ShellView
         if (avatar is Border round) round.CornerRadius = Theme.Pill(40);
         inner.Children.Add(avatar);
         var label = new TextBlock { Text = name, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.SidePillInk, TextTrimming = TextTrimming.CharacterEllipsis };
-        (_accountState.Parent as Panel)?.Children.Remove(_accountState);
-        _accountState.Foreground = Theme.SidePillMuted;
-        var texts = Ui.V(0, label, _accountState); texts.VerticalAlignment = VerticalAlignment.Center;
+        var state = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.SidePillMuted, TextTrimming = TextTrimming.CharacterEllipsis };
+        var texts = Ui.V(0, label, state); texts.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(texts, 1); inner.Children.Add(texts);
         var chev = Ui.Icon("\uE70E", 12, Theme.SidePillMuted); chev.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chev, 2); inner.Children.Add(chev);
@@ -195,12 +192,14 @@ public sealed partial class ShellView
         Ui.Paint(profile, Theme.SidePill, Theme.SidePillHover, Theme.SidePillInk, Theme.SidePillLine);
         profile.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedLeft);
         ToolTipService.SetToolTip(profile, T("Compte, partage et réglages"));
-        _account = (profile, name);
+        _account = profile; _accountName = name; _accountState = state;
         UpdateAccountState();
         return profile;
     }
 
-    private (Button Button, string Name)? _account;
+    private Button? _account;
+    private TextBlock? _accountState; // état de la synchronisation, sous le nom
+    private string _accountName = "";
 
     /// <summary>
     /// « Synchronisé », « Synchro à vérifier » ou « Sur ce PC ». Le service n'est pas nommé : quelqu'un qui regarde l'écran
@@ -208,13 +207,13 @@ public sealed partial class ShellView
     /// </summary>
     private void UpdateAccountState()
     {
-        if (_account is not { } account || _host.Session is not { } s) return;
+        if (_account is not { } account || _accountState is not { } state || _host.Session is not { } s) return;
         var link = _host.Cloud.Link;
         if (link == null && _desktopSync?.Path != s.FilePath) _desktopSync = (s.FilePath, SyncFolders.ProviderOf(s.FilePath) != null);
-        _accountState.Text = link?.LastError != null ? T("Synchro à vérifier")
+        state.Text = link?.LastError != null ? T("Synchro à vérifier")
             : link is { LastSync: null } ? T("Pas encore synchronisé")
             : link != null || _desktopSync?.Synced == true ? T("Synchronisé") : T("Sur ce PC");
-        AutomationProperties.SetName(account.Button, T("Compte : {0}", account.Name) + ", " + _accountState.Text);
+        AutomationProperties.SetName(account, T("Compte : {0}", _accountName) + ", " + state.Text);
     }
 
     private void OnCloudStatus() => DispatcherQueue.TryEnqueue(UpdateAccountState);

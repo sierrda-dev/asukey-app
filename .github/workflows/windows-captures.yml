@@ -43,6 +43,10 @@ jobs:
             Get-ChildItem $dir | Select-Object Name, Length | Format-Table
             if (Test-Path "$dir\erreur.txt") { Get-Content "$dir\erreur.txt" }
             $log = "$env:LOCALAPPDATA\asukey\asukey.log"; if (Test-Path $log) { Get-Content $log -Tail 40 -Encoding utf8 }
+            if ($ended -and $p.ExitCode -ne 0) {
+              '{0} : code de sortie 0x{1:X8}' -f $theme, $p.ExitCode
+              Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime' } -MaxEvents 4 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
+            }
             if (-not $ended -or $p.ExitCode -ne 0) { throw "Captures ($theme) : échec" }
           }
       - uses: actions/upload-artifact@v7
