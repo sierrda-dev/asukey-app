@@ -43,10 +43,11 @@ public sealed partial class OnboardingView : Grid
         Background = Theme.Bg;
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var column = new StackPanel { Spacing = 32, MaxWidth = 688, Padding = new Thickness(24, 0, 24, 16), Children = { _suki, _answers } };
+        var column = new StackPanel { Spacing = 32, HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(24, 0, 24, 16), Children = { _suki, _answers } };
         var scroll = new ScrollViewer { Content = column, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         // Suki garde la même place d'une question à l'autre, au quart de la hauteur ; la page défile si la fenêtre est basse.
-        scroll.SizeChanged += (_, e) => column.Margin = new Thickness(0, Math.Clamp(e.NewSize.Height * 0.26, 56, 260), 0, 0);
+        // Largeur posée ici : laissée au contenu, elle décalerait la pilule à chaque question.
+        SizeChanged += (_, e) => { column.Width = Math.Min(688, e.NewSize.Width); column.Margin = new Thickness(0, Math.Clamp(e.NewSize.Height * 0.235, 56, 240), 0, 0); };
         SetRow(_footer, 1);
         Children.Add(scroll); Children.Add(_footer);
         var name = Ui.Styled("asukey", TextKind.CaptionStrong, Theme.Muted);
@@ -103,6 +104,7 @@ public sealed partial class OnboardingView : Grid
             place.HorizontalAlignment = HorizontalAlignment.Center; place.VerticalAlignment = VerticalAlignment.Center;
             _footer.Children.Add(place);
         }
+        _footer.Visibility = back == null && topic == null ? Visibility.Collapsed : Visibility.Visible;
         if (skip)
         {
             var s = Quiet(T("Passer la suite"), Finish);
@@ -364,9 +366,7 @@ public sealed partial class OnboardingView : Grid
                 else _suki.Say(Mood.Worried, T("Trop facile à deviner."), T("Allonge-le : quelques mots sans rapport entre eux suffisent."));
                 pw.Focus(FocusState.Programmatic); return;
             }
-            var chosen = pw.Password;
-            pw.Password = "";
-            AskAgain(chosen);
+            AskAgain(pw.Password); // le champ n'est pas vidé : PasswordChanged, différé, ferait reposer cette question à Suki
         }
         var field = Field(T("Mot de passe maître"), pw, Free(Next));
         field.Children.Add(meter);
@@ -378,8 +378,8 @@ public sealed partial class OnboardingView : Grid
     private void AskAgain(string password)
     {
         var pw = new PasswordBox();
-        var ring = new ProgressRing { IsActive = false, Width = 24, Height = 24, VerticalAlignment = VerticalAlignment.Center };
-        pw.PasswordChanged += (_, _) => { if (!_busy) _suki.Look(Mood.Away); };
+        var ring = new ProgressRing { IsActive = false, Visibility = Visibility.Collapsed, Width = 24, Height = 24, VerticalAlignment = VerticalAlignment.Center };
+        pw.PasswordChanged += (_, _) => { if (!_busy && pw.Password.Length > 0) _suki.Look(Mood.Away); };
         async void Create()
         {
             if (pw.Password != password)
@@ -390,7 +390,7 @@ public sealed partial class OnboardingView : Grid
             }
             await RunAsync(async () =>
             {
-                ring.IsActive = true; pw.IsEnabled = false;
+                ring.IsActive = true; ring.Visibility = Visibility.Visible; pw.IsEnabled = false;
                 _suki.Say(Mood.Focused, T("Je prépare ton coffre."), T("Je le chiffre sur cet ordinateur. Ça prend quelques secondes."));
                 try
                 {
@@ -403,7 +403,7 @@ public sealed partial class OnboardingView : Grid
                 {
                     _suki.Say(Mood.Worried, T("Je n'ai pas pu créer ton coffre."), e.Message);
                 }
-                finally { ring.IsActive = false; pw.IsEnabled = true; }
+                finally { ring.IsActive = false; ring.Visibility = Visibility.Collapsed; pw.IsEnabled = true; }
             });
             if (_session != null) AskKit(_session);
         }

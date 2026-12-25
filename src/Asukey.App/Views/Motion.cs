@@ -24,9 +24,20 @@ internal static class Motion
 
     private static readonly Windows.UI.ViewManagement.UISettings Settings = new();
 
+#if CAPTURES
+    /// <summary>La machine des captures coupe les animations : les rejouer quand même pour les voir.</summary>
+    internal static bool Force;
+#endif
+
     public static bool Enabled
     {
-        get { try { return Settings.AnimationsEnabled; } catch { return true; } }
+        get
+        {
+#if CAPTURES
+            if (Force) return true;
+#endif
+            try { return Settings.AnimationsEnabled; } catch { return true; }
+        }
     }
 
     /// <summary>

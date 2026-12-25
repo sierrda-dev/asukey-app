@@ -83,7 +83,12 @@ internal sealed partial class SukiHero : Grid
         var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
         var wide = Math.Min(WideMax, Math.Max(NapWidth, ActualWidth));
         var sb = Board(480, ease, (_pill, "Width", NapWidth, wide), (_pill, "Height", NapHeight, Tall), (_face, "Width", NapFace, Face), (_face, "Height", NapFace * 56 / 96, Face * 56 / 96));
-        sb.Completed += (_, _) => { sb.Stop(); done.TrySetResult(); };
+        sb.Completed += (_, _) =>
+        {
+            // Tailles finales posées avant l'arrêt : sinon la petite pilule reviendrait le temps d'une image.
+            _pill.Width = wide; _pill.Height = Tall; _face.Width = Face; _face.Height = Face * 56 / 96;
+            sb.Stop(); done.TrySetResult();
+        };
         // La fenêtre peut se fermer pendant l'étirement : l'animation ne finirait jamais.
         Unloaded += (_, _) => done.TrySetResult();
         sb.Begin();

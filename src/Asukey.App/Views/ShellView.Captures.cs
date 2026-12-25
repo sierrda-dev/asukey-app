@@ -124,16 +124,22 @@ public sealed partial class ShellView
         await Task.Delay(600);
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
         Find<PasswordBox>(window.Root)!.Password = "saisie"; await ShotAsync(window, "verrouillage-saisie");
-        window.ShowOnboarding(); await ScreenAsync(window, "demarrage-reveil");
-        await Task.Delay(1500); await ShotAsync(window, "demarrage-accueil");
+        Motion.Force = true;
+        window.ShowOnboarding(); await ScreenAsync(window, "demarrage-reveil", 500, 1300, 1550, 1650, 1750, 1900, 3000);
+        Motion.Force = false;
+        await ShotAsync(window, "demarrage-accueil");
         var view = Find<OnboardingView>(window.Root)!;
-        foreach (var (name, show) in view.CaptureSteps(session)) { show(); await ShotAsync(window, "demarrage-" + name); }
+        var steps = view.CaptureSteps(session).ToList();
+        foreach (var (name, show) in steps) { show(); await ShotAsync(window, "demarrage-" + name); }
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 700));
-        await ShotAsync(window, "demarrage-etroit");
+        steps.First(s => s.Name == "import").Show(); await ShotAsync(window, "demarrage-etroit-import");
+        steps.First(s => s.Name == "bilan").Show(); await ShotAsync(window, "demarrage-etroit-bilan");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
         await Task.Delay(500);
         var again = DemoVault.Create(path + "2"); // le coffre d'exemple a été fermé par le verrouillage
-        view.CaptureOpen(again); await ScreenAsync(window, "demarrage-ouverture");
+        Motion.Force = true;
+        view.CaptureOpen(again); await ScreenAsync(window, "demarrage-ouverture", 60, 150, 250, 350, 450, 550, 1500);
+        Motion.Force = false;
         await ShotAsync(window, "demarrage-coffre");
     }
 
@@ -167,16 +173,17 @@ public sealed partial class ShellView
     }
 
     /// <summary>L'écran lui-même, avec Mica, les fenêtres flottantes et le mouvement : pendant l'animation, puis une fois finie.</summary>
-    private static async Task ScreenAsync(MainWindow window, string name)
+    private static async Task ScreenAsync(MainWindow window, string name, params int[] times)
     {
         var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
         var shots = new List<(string Name, byte[] Pixels)>();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (var at in new[] { 60, 120, 200, 1000 })
+        if (times.Length == 0) times = [60, 120, 200, 1000];
+        foreach (var at in times)
         {
             await Task.Delay((int)Math.Max(1, at - clock.ElapsedMilliseconds));
             var ms = clock.ElapsedMilliseconds;
-            shots.Add(($"ecran-{name}-{(at == 1000 ? "fin" : ms.ToString("000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
+            shots.Add(($"ecran-{name}-{(at == times[^1] ? "fin" : ms.ToString("000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
         }
         foreach (var (file, pixels) in shots)
         {
@@ -257,7 +264,7 @@ public sealed partial class OnboardingView
         [
             ("ailleurs", Join), ("prenom", () => { _profile.FirstName = "Camille"; AskName(); }), ("prenom-vide", () => { Find<TextBox>().Text = ""; Press(T("C'est moi")); }),
             ("mot-de-passe", AskPassword), ("mot-de-passe-saisi", () => Find<PasswordBox>().Password = "violon marée cactus"), ("mot-de-passe-idee", () => Press(T("Une idée ?"))),
-            ("mot-de-passe-faible", () => { Find<PasswordBox>().Password = "soleil"; Press(T("Continuer")); }), ("mot-de-passe-encore", () => AskAgain("a")),
+            ("mot-de-passe-faible", () => Find<PasswordBox>().Password = "soleil"), ("mot-de-passe-refuse", () => Press(T("Continuer"))), ("mot-de-passe-encore", () => AskAgain("a")),
             ("mot-de-passe-different", () => { Find<PasswordBox>().Password = "b"; Press(T("Créer mon coffre")); }),
             ("kit", () => AskKit(s)), ("hello", () => AskHello(s)), ("import", () => AskImport(s)),
             ("import-fini", () => Did(Topic.Import, T("{0} éléments", 42), Mood.Happy, T("Import depuis {0} terminé : {1}.", "Chrome", T("{0} éléments", 42)), T("Supprime le fichier exporté : il contient tes mots de passe en clair."))),
