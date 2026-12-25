@@ -3,7 +3,8 @@
 (() => {
   'use strict';
   if (!globalThis.__coffreUI) return;
-  const { panel, close, toast, call, markup } = globalThis.__coffreUI;
+  const { panel, close, toast, call, markup, sukiOn } = globalThis.__coffreUI;
+  const { face, vars } = globalThis.AsukeySuki;
   const t = (k, fr, ...subs) => { try { return chrome.i18n.getMessage(k, subs) || fr.replace(/\$(\d)/g, (_, n) => subs[n - 1] ?? ''); } catch { return fr.replace(/\$(\d)/g, (_, n) => subs[n - 1] ?? ''); } };
   const HOST = location.hostname;
   // Formulaires intégrés (iframes, 0.1.8) : connexion ou paiement dans un cadre. Les cadres minuscules sont ignorés.
@@ -161,25 +162,27 @@
       closeMenu();
       const host = document.createElement('asukey-menu');
       const root = host.attachShadow({ mode: 'closed' });
-      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-      const bg = dark ? '#212125' : '#fff', muted = dark ? '#c6c6c9' : '#616161', line = dark ? '#34343b' : 'rgba(0,0,0,.08)', hover = dark ? '#152c4a' : '#e4effd'; // couleurs de l'app
-      markup(root, `<style>:host{all:initial}
-        .m{position:fixed;z-index:2147483647;box-sizing:border-box;max-height:340px;overflow:auto;padding:6px;border-radius:8px;font:13.5px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
-          background:${bg};color:${dark ? '#fff' : '#1c1c1c'};box-shadow:0 12px 32px rgba(0,0,0,.22),0 0 0 1px ${line};animation:in .12s ease-out;text-align:left}
-        @keyframes in{from{opacity:0;transform:translateY(-4px)}}
-        .h{display:flex;align-items:center;gap:8px;padding:4px 8px 6px;font-weight:600;font-size:12.5px;color:${muted}}
-        .h .lg{width:10px;height:15px;flex:none;line-height:0}.h .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .d{margin:0 8px 8px;color:${muted};font-size:12.5px;word-break:break-word}
-        .o{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:8px;padding:6px 8px;margin:0;background:transparent;color:inherit;font:inherit;cursor:pointer;box-sizing:border-box}
-        .o:hover,.o.sel{background:${hover}}.o:focus-visible{outline:2px solid #0570EB;outline-offset:-2px}
-        .o.primary{background:#0570EB;color:#fff}.o.primary:hover,.o.primary.sel{background:#0461cc}
-        .av{width:28px;height:28px;border-radius:50%;background:#0570EB;color:#fff;display:grid;place-items:center;font-weight:600;flex:none}
-        .ic{width:28px;height:28px;display:grid;place-items:center;flex:none}
+      // 1.0.0 : pilule noire en clair, blanche en sombre, comme les menus de l'application ; les choix sont des capsules.
+      markup(root, `<style>:host{all:initial}${vars('.m')}
+        .m{position:fixed;z-index:2147483647;box-sizing:border-box;max-height:340px;overflow:auto;padding:8px;border-radius:28px;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+          background:var(--pill);color:var(--pillInk);box-shadow:0 0 0 1px var(--pillRing),0 14px 36px rgba(0,0,0,.26);animation:in .2s cubic-bezier(.2,1.2,.4,1);transform-origin:38px 0;text-align:left;scrollbar-width:thin;scrollbar-color:var(--pillRule) transparent}
+        @keyframes in{from{opacity:0;transform:scale(.5)}}
+        .h{display:flex;align-items:center;gap:10px;padding:5px 14px 7px 12px;font-size:13px;color:var(--pillInk2)}
+        .h .lg{width:12px;height:18px;flex:none;line-height:0}.h .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .h.talk{gap:4px;padding:2px 12px 8px 0;color:inherit}.h.talk .lg{width:84px;height:49px}.h.talk .tt{white-space:normal;font-weight:600;font-size:15px}
+        .h .tx{flex:1;white-space:normal}.d{margin:1px 0 0;font-size:13px;overflow-wrap:anywhere}.m>.d{margin:0 14px 8px}
+        .o{display:flex;gap:12px;align-items:center;width:100%;min-height:50px;text-align:left;border:0;border-radius:25px;padding:5px 16px 5px 8px;margin:0;background:transparent;color:inherit;font:inherit;cursor:pointer;box-sizing:border-box}
+        .o:hover,.o.sel{background:var(--pillHover)}
+        .o.primary{background:var(--pillInk);color:var(--pill)}.o.primary:hover,.o.primary.sel{background:var(--pillMain)}
+        .av{width:36px;height:36px;border-radius:10px;background:var(--pillHover);display:grid;place-items:center;font-weight:600;flex:none}
+        .ic{width:36px;height:36px;display:grid;place-items:center;flex:none}
         .tx{min-width:0;flex:1}.tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .tx small{display:block;color:${muted};font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.o.primary small{color:rgba(255,255,255,.8)}
-        .sep{height:1px;background:${line};margin:4px}
+        .tx small{display:block;color:var(--pillInk2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.o.primary small{color:inherit;opacity:.76}.o[data-v=gen] small{white-space:normal}
+        .sep{height:1px;background:var(--pillRule);margin:5px 14px}
         .spin{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;flex:none}
-        @keyframes r{to{transform:rotate(360deg)}}</style><div class="m" role="listbox" aria-label="asukey"></div>`);
+        @keyframes r{to{transform:rotate(360deg)}}
+        @media (prefers-reduced-motion:reduce){.m{animation:none}.spin{animation-duration:3s}}
+        @media (forced-colors:active){.m,.o.sel{border:1px solid ButtonText}}</style><div class="m" role="listbox" aria-label="asukey"></div>`);
       const box = root.querySelector('.m');
       box.addEventListener('mousedown', e => e.preventDefault()); // le focus reste dans le champ
       box.addEventListener('click', e => {
@@ -205,11 +208,17 @@
   function draw(v) {
     const box = menu.box;
     box.replaceChildren();
-    const h = E('div', 'h'); const lg = E('span', 'lg'); markup(lg, LOGO); h.append(lg, E('span', 'tt', v.title));
+    // Suki ne se montre que lorsqu'elle a quelque chose à dire (verrouillé, site inconnu) ; sinon, l'en-tête reste discret.
+    const talk = !!v.mood && sukiOn();
+    const h = E('div', talk ? 'h talk' : 'h'), lg = E('span', 'lg');
+    if (talk) lg.appendChild(face(v.mood, 84)); else markup(lg, LOGO);
+    const tx = E('span', 'tx'); tx.appendChild(E('span', 'tt', v.title));
+    const text = withNote(v.note, v.text);
+    if (text && talk) tx.appendChild(E('p', 'd', text));
+    h.append(lg, talk ? tx : tx.firstChild);
     if (v.busy) h.appendChild(E('span', 'spin'));
     box.appendChild(h);
-    const text = withNote(v.note, v.text);
-    if (text) box.appendChild(E('p', 'd', text));
+    if (text && !talk) box.appendChild(E('p', 'd', text));
     for (const it of v.items || []) box.appendChild(row(it.value, it.label, it.sub));
     if ((v.items || []).length && (v.actions || []).length) box.appendChild(E('div', 'sep'));
     for (const a of v.actions || []) box.appendChild(row(a.value, a.label, a.sub, { glyph: a.glyph, primary: a.primary }));
@@ -219,7 +228,7 @@
     const r = menuFor.isConnected ? menuFor.getBoundingClientRect() : null;
     if (!r || !r.width) { closeMenu(); return; }
     const box = menu.box;
-    const w = Math.min(Math.max(r.width, 290), 380, innerWidth - 16);
+    const w = Math.min(Math.max(r.width, 320), 400, innerWidth - 16);
     const left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
     box.style.width = w + 'px';
     const h = box.offsetHeight || 200;
@@ -282,7 +291,7 @@
     if (!status.unlocked) {
       if (auto && autoLocked) return; // une seule proposition automatique par page
       autoLocked = true;
-      showMenu(el, { kind: 'locked', note, title: t('locked', 'asukey est verrouillé'), text: t('unlockToFill', 'Déverrouille asukey pour remplir ce formulaire.'),
+      showMenu(el, { kind: 'locked', mood: 'asleep', note, title: t('locked', 'asukey est verrouillé'), text: t('unlockToFill', 'Déverrouille asukey pour remplir ce formulaire.'),
         actions: [{ label: t('unlock', 'Déverrouiller'), sub: t('unlockSub', 'Windows Hello ou mot de passe maître'), value: 'unlock', glyph: 'lock', primary: true }] });
       return;
     }
@@ -291,7 +300,7 @@
     if (kind) { if (!auto) { closeMenu(); fillForm(el, kind); } return; }
     const v = listView(el, auto);
     if (auto && !v.auto) return;
-    if (!v.items.length) { const look = await lookalikeText(); if (look) { v.title = t('lookTitle', 'Attention : site inconnu'); v.text = look; } }
+    if (!v.items.length) { const look = await lookalikeText(); if (look) { v.title = t('lookTitle', 'Attention : site inconnu'); v.text = look; v.mood = 'worried'; } }
     v.note = note;
     if (document.activeElement !== el && auto) return; // le champ a perdu le focus pendant la requête
     showMenu(el, v);
@@ -300,12 +309,12 @@
   /** Déverrouillage depuis le champ : asukey lance Windows Hello (ou attend le mot de passe maître), puis rend la main au navigateur. */
   async function unlockFrom(el) {
     const token = {};
-    showMenu(el, { kind: 'wait', busy: true, note: menuView && menuView.note, title: t('unlocking', 'Déverrouillage dans asukey…'),
+    showMenu(el, { kind: 'wait', mood: 'focused', busy: true, note: menuView && menuView.note, title: t('unlocking', 'Déverrouillage dans asukey…'),
       text: t('unlockingText', 'Valide Windows Hello ou saisis ton mot de passe maître dans asukey. Tes identifiants s\'afficheront ici.'),
       actions: [{ label: t('cancel', 'Annuler'), value: 'cancel', glyph: 'x' }] });
     unlockToken = token;
     const r = await call('unlock', {});
-    if (!r.ok && r.error !== 'LOCKED') { closeMenu(); toast(t('notRunning', 'asukey n\'est pas lancé')); return; }
+    if (!r.ok && r.error !== 'LOCKED') { closeMenu(); toast(t('notRunning', 'asukey n\'est pas lancé'), 'asleep'); return; }
     for (const end = Date.now() + 120000; Date.now() < end;) {
       await new Promise(res => setTimeout(res, 700));
       if (unlockToken !== token) return; // liste fermée ou annulée
@@ -381,7 +390,7 @@
     if (!text) return;
     lookWarned = true;
     const site = lookalike.site;
-    const v = await panel({ title: t('lookTitle', 'Attention : site inconnu'), text,
+    const v = await panel({ mood: 'worried', title: t('lookTitle', 'Attention : site inconnu'), text,
       actions: [{ label: t('lookTrust', 'C\'est le bon site'), value: 'trust' }, { label: t('lookGo', 'Aller sur $1', site), kind: 'primary', value: 'go' }] });
     if (v === 'trust') { await trust(); lookalike = null; }
     else if (v === 'go' && /^[a-z0-9.-]+$/i.test(site)) location.assign('https://' + site + '/');
@@ -389,7 +398,7 @@
 
   async function fill(el, id) {
     const r = await call('login/fill', { id });
-    if (!r.ok) { toast(t('fillFailed', 'Remplissage impossible')); return; }
+    if (!r.ok) { toast(t('fillFailed', 'Remplissage impossible'), 'worried'); return; }
     const f = fieldsIn(scope(el));
     if (f.user && r.username) setValue(f.user, r.username);
     const pw = isPassword(el) ? el : f.pw[0];
@@ -434,9 +443,9 @@
       if (!withOtp.some(l => l.id === v)) return;
       return fillOtp.call(null, el, lastFilled = v);
     }
-    if (!pick) { toast(t('noOtp', 'Aucun code 2FA pour ce site')); return; }
+    if (!pick) { toast(t('noOtp', 'Aucun code 2FA pour ce site'), 'curious'); return; }
     const r = await call('login/fill', { id: pick });
-    if (r.ok && r.totp) setOtp(el, r.totp); else toast(t('noOtp', 'Aucun code 2FA pour ce site'));
+    if (r.ok && r.totp) setOtp(el, r.totp); else toast(t('noOtp', 'Aucun code 2FA pour ce site'), 'curious');
   }
 
   async function generate(el) {
@@ -448,7 +457,7 @@
     const r = await call('generate', { rules: String(field.getAttribute('passwordrules') || '').slice(0, 2000), minLength: len(field.minLength), maxLength: len(field.maxLength) });
     if (!r.ok) return;
     for (const p of targets) setValue(p, r.password);
-    toast(r.rules ? t('generatedRules', 'Mot de passe généré selon les règles du site. Il sera proposé à l\'enregistrement.') : t('generated', 'Mot de passe généré. Il sera proposé à l\'enregistrement.'));
+    toast(r.rules ? t('generatedRules', 'Mot de passe généré selon les règles du site. Il sera proposé à l\'enregistrement.') : t('generated', 'Mot de passe généré. Il sera proposé à l\'enregistrement.'), 'away');
   }
 
   /* ---------- Cartes bancaires et identités (0.0.6) ---------- */
@@ -522,7 +531,7 @@
 
   async function fillForm(el, kind) {
     const r = await call('fill/list', { kind });
-    if (!r.ok) { toast(t('fillFailed', 'Remplissage impossible')); return; }
+    if (!r.ok) { toast(t('fillFailed', 'Remplissage impossible'), 'worried'); return; }
     if (!r.items.length) { toast(kind === 'card' ? t('noCard', 'Aucune carte bancaire dans asukey') : t('noIdentity', 'Aucune identité dans asukey')); return; }
     const v = await panel({
       title: kind === 'card' ? t('cardTitle', 'Remplir avec une carte') : t('identityTitle', 'Remplir avec une identité'),
@@ -532,7 +541,7 @@
     });
     if (!r.items.some(i => i.id === v)) return;
     const g = await call('fill/get', { id: v });
-    if (!g.ok) { toast(t('fillFailed', 'Remplissage impossible')); return; }
+    if (!g.ok) { toast(t('fillFailed', 'Remplissage impossible'), 'worried'); return; }
     const root = el.form || scope(el);
     if (kind === 'card') fillCard(root, g.fields); else fillIdentity(root, g.fields);
   }
@@ -554,7 +563,7 @@
     if (!otp) { await fill(el, c.id); return true; }
     lastFilled = c.id;
     const r = await call('login/fill', { id: c.id });
-    if (r.ok && r.totp) setOtp(el, r.totp); else toast(t('noOtp', 'Aucun code 2FA pour ce site'));
+    if (r.ok && r.totp) setOtp(el, r.totp); else toast(t('noOtp', 'Aucun code 2FA pour ce site'), 'curious');
     return true;
   }
 
@@ -687,6 +696,7 @@
       const look = r.state === 'new' && r.lookalike && r.lookalike.site && !(await trusted())
         ? t('lookSave', 'Attention : cette page n\'est pas $1, mais son adresse lui ressemble.', r.lookalike.site) + ' ' : '';
       const v = await panel({
+        mood: look ? 'worried' : 'curious',
         title: r.sso && r.state === 'update' ? t('ssoUpdateTitle', 'Noter le service de connexion ?') : r.state === 'update' ? t('updateTitle', 'Mettre à jour le mot de passe ?') : t('saveTitle', 'Enregistrer dans asukey ?'),
         text: look + via + (r.username ? r.username + ' · ' : '') + (r.state === 'update' ? r.title : r.host) + (locked ? ' — ' + t('saveLockedHint', 'asukey va s\'ouvrir pour être déverrouillé.') : ''),
         actions: [{ label: t('notNow', 'Pas maintenant'), value: 'drop' },
@@ -718,7 +728,7 @@
         if (!ready) { toast(t('saveFailed', 'Enregistrement impossible')); return; }
       }
       const s = (await ask('pending/save')) || {};
-      toast(s.ok ? t('saved', 'Enregistré dans asukey') : s.error === 'LOCKED' ? t('locked', 'asukey est verrouillé') : t('saveFailed', 'Enregistrement impossible'));
+      toast(s.ok ? t('saved', 'Enregistré dans asukey') : s.error === 'LOCKED' ? t('locked', 'asukey est verrouillé') : t('saveFailed', 'Enregistrement impossible'), s.ok ? 'happy' : s.error === 'LOCKED' ? 'asleep' : 'worried');
     } finally { checking = false; }
   }
 

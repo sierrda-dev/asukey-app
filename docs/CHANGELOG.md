@@ -13,6 +13,9 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Elle ne parle d’elle-même que pour un mot de passe trouvé dans une fuite. « Plus tard » la fait patienter jusqu’au prochain verrouillage.
   - Elle ouvre la Sentinelle, te guide pendant les trois étapes d’un changement, et porte les messages courts comme « Mot de passe copié ». Quand tu copies ou tapes un mot de passe, elle regarde ailleurs.
   - Ses conseils sont calculés sur ton ordinateur, rien n’est envoyé. Réglages › Apparence › Suki : toujours, seulement si tu cliques, ou jamais.
+- **Extension du navigateur, même style** : la fenêtre, la liste sous les champs et les bulles deviennent des pilules, noires en clair et blanches en sombre.
+  - Fenêtre : « Ce site », « Tous » et « Favoris » sont visibles d’un coup d’œil. Clique sur un champ pour le copier. Le menu « ⋯ » est retiré, il répétait ces copies.
+  - Suki y est aussi. Un clic, et elle te dit si le mot de passe a fuité, s’il sert ailleurs ou s’il est facile à deviner. « Le changer » ouvre asukey au bon endroit. Elle suit ton choix dans Réglages › Apparence › Suki.
 - **Sentinelle, changer un mot de passe pas à pas** : asukey t’accompagne en trois étapes. Copie le nouveau mot de passe, change-le sur le site, puis confirme ici. Ta fiche garde l’ancien jusqu’à ta confirmation : tu ne peux plus te retrouver avec un mot de passe que le site ne connaît pas.
 - **Reprendre plus tard** : dès que tu copies le nouveau mot de passe, il est gardé à côté de l’ancien. Tu peux fermer asukey et cliquer sur « Reprendre », dans la fiche ou dans la Sentinelle, même sur un autre appareil. « Je ne l’ai pas changé » annule.
 - **Depuis une alerte ou une fiche** : « Changer » ouvre directement ce mot de passe, avec la raison de l’alerte et le nom des autres comptes qui utilisent le même.

@@ -118,9 +118,6 @@
  "popupGenerate": {
   "message": "Generate"
  },
- "popupCopied": {
-  "message": "Copied"
- },
  "popupOpen": {
   "message": "Open asukey"
  },
@@ -250,17 +247,11 @@
  "popupOfflineHelp": {
   "message": "The extension only works when asukey is open on your computer."
  },
- "popupSuggestions": {
-  "message": "Suggestions"
- },
  "popupAll": {
-  "message": "All logins"
+  "message": "All"
  },
  "popupFavorites": {
   "message": "Favorites"
- },
- "popupResults": {
-  "message": "Results"
  },
  "popupNoResult": {
   "message": "No results."
@@ -271,38 +262,23 @@
  "popupPick": {
   "message": "Select a login"
  },
- "popupAutofill": {
-  "message": "Autofill"
- },
  "popupOtherSite": {
   "message": "This login isn't saved for the open site"
- },
- "popupMore": {
-  "message": "More actions"
- },
- "popupCopyUser": {
-  "message": "Copy username"
- },
- "popupCopyPassword": {
-  "message": "Copy password"
- },
- "popupCopyTotp": {
-  "message": "Copy 2FA code"
  },
  "popupClickCopy": {
   "message": "Click to copy"
  },
  "popupUsername": {
-  "message": "username"
+  "message": "Username"
  },
  "popupPassword": {
-  "message": "password"
+  "message": "Password"
  },
  "popupTotp": {
   "message": "2FA code"
  },
  "popupWebsite": {
-  "message": "website"
+  "message": "Website"
  },
  "popupCopyFailed": {
   "message": "Copy failed"
@@ -508,5 +484,67 @@
     "content": "$2"
    }
   }
+ },
+ "popupThisSite": {
+  "message": "This site"
+ },
+ "popupClose": {
+  "message": "Close"
+ },
+ "popupCopiedUser": {
+  "message": "Username copied"
+ },
+ "popupCopiedPassword": {
+  "message": "Password copied"
+ },
+ "popupCopiedTotp": {
+  "message": "2FA code copied"
+ },
+ "sukiAsk": {
+  "message": "Ask Suki for advice"
+ },
+ "sukiPending": {
+  "message": "Change started, waiting for you to confirm"
+ },
+ "sukiPendingText": {
+  "message": "Your item keeps the old password in the meantime."
+ },
+ "sukiResume": {
+  "message": "Resume"
+ },
+ "sukiLeak": {
+  "message": "This password has leaked"
+ },
+ "sukiLeakText": {
+  "message": "Shall we change it together? It only takes a minute."
+ },
+ "sukiChange": {
+  "message": "Change it"
+ },
+ "sukiReused": {
+  "message": "Same password as $TITLE$",
+  "placeholders": {
+   "title": {
+    "content": "$1"
+   }
+  }
+ },
+ "sukiReusedMany": {
+  "message": "Password used on several sites"
+ },
+ "sukiReusedText": {
+  "message": "If one of the sites leaks, the others fall with it."
+ },
+ "sukiWeak": {
+  "message": "This password is easy to guess"
+ },
+ "sukiWeakText": {
+  "message": "asukey can suggest a strong one."
+ },
+ "sukiOk": {
+  "message": "All good here"
+ },
+ "sukiOkText": {
+  "message": "No problem found with this login."
  }
 }

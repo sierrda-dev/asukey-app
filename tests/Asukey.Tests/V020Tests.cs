@@ -69,8 +69,56 @@ public static class V020Tests
         Assert.False((await Call("sso/save", "{\"origin\":\"https://evil.fr\",\"provider\":\"Apple\",\"id\":\"" + bare.Id + "\"}")).GetProperty("ok").GetBoolean(), "autre site : refusé");
     }
 
+    [Test("Extension : conseil de Suki pour un identifiant, et « Le changer » ouvert dans asukey (1.0.0)")]
+    public static async Task PopupAdviceAndChange()
+    {
+        using var s = VaultSession.Create(Path.Combine(Tmp.Dir(), "Coffre.vault"), Tmp.Pw, null);
+        string Login(string title, string password)
+        {
+            var it = s.NewItem(Categories.Login);
+            it.Title = title; it.Fields["password"] = password; it.Fields["url"] = "https://" + title + ".example"; s.Upsert(it);
+            return it.Id;
+        }
+        var good = Login("solide", "Vague-Lune-Tracteur-88-Kiwi");
+        var weak = Login("faible", "azerty12");
+        var one = Login("mail", "Meme-mot-de-passe-77!"); Login("banque", "Meme-mot-de-passe-77!");
+        var leak = Login("fuite", "Volcan-Phare-Mistral-42-Zut");
+        var host = new Host(s) { Breaches = new Dictionary<string, int>(StringComparer.Ordinal) { ["Volcan-Phare-Mistral-42-Zut"] = 3 } };
+        var port = FreePort();
+        using var bridge = new BridgeServer(host, port);
+        bridge.Start();
+        var (code, _) = bridge.NewPairingCode();
+        var paired = await Http(port, Post(port, "pair", "{\"code\":\"" + code + "\",\"name\":\"Test\"}"));
+        var token = JsonElement.Parse(paired[paired.IndexOf('{', StringComparison.Ordinal)..]).GetProperty("token").GetString();
+        async Task<JsonElement> Call(string route, string id)
+        {
+            var r = await Http(port, Post(port, route, "{\"id\":\"" + id + "\"}", token));
+            return JsonElement.Parse(r[r.IndexOf('{', StringComparison.Ordinal)..]);
+        }
+        async Task<string?> Kind(string id) => (await Call("popup/item", id)).GetProperty("advice").GetProperty("kind").GetString();
+
+        Assert.Equal("ok", await Kind(good), "rien à signaler");
+        Assert.Equal("weak", await Kind(weak), "facile à deviner");
+        Assert.Equal("breached", await Kind(leak), "trouvé dans une fuite");
+        var advice = (await Call("popup/item", one)).GetProperty("advice");
+        Assert.Equal("reused", advice.GetProperty("kind").GetString(), "réutilisé");
+        Assert.Equal("banque", advice.GetProperty("with").GetString(), "l'autre compte est nommé");
+        Assert.False((await Http(port, Post(port, "popup/item", "{\"id\":\"" + leak + "\"}", token))).Contains("Volcan", StringComparison.Ordinal), "jamais le mot de passe");
+        var ignored = s.Get(weak)!.Clone(); ignored.Ignore = ["weak"]; s.Upsert(ignored);
+        Assert.Equal("ok", await Kind(weak), "alerte ignorée dans la Sentinelle : ignorée ici aussi");
+        s.SetPendingPassword(leak, "Un-Nouveau-Mot-De-Passe-9!");
+        Assert.Equal("pending", await Kind(leak), "changement commencé");
+
+        Assert.True((await Call("popup/change", leak)).GetProperty("ok").GetBoolean(), "changement demandé");
+        Assert.Equal(leak, host.Changed, "asukey sait quel élément changer");
+        Assert.False((await Call("popup/change", "inconnu")).GetProperty("ok").GetBoolean(), "élément inconnu refusé");
+    }
+
     private sealed class Host(VaultSession s) : IBridgeHost
     {
+        public string? Changed { get; private set; }
+        public IReadOnlyDictionary<string, int>? Breaches { get; init; }
+        public void ChangePassword(string id) => Changed = id;
         public VaultSession? Session => s;
         public AppSettings Settings { get; } = new();
         public void SaveSettings() { }
