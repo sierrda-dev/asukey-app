@@ -33,6 +33,8 @@ internal static class Theme
     /// <summary>Tuiles carrées (icônes d'éléments, photos de profil, icônes de coffre) : carré arrondi proportionnel.</summary>
     public static CornerRadius Tile(double size) => new(Math.Round(size * 0.28));
     /// <summary>Pastilles, puces et cercles (0.3.0) : rayon égal à la moitié de la hauteur.</summary>
+    /// <summary>Pilules posées en bas de la fenêtre (compte à gauche, Suki à droite) : même hauteur et même distance au bord.</summary>
+    public const double DockHeight = 56, DockBottom = 12;
     public static CornerRadius Pill(double height) => new(height / 2);
 
     /* ---------- Personnalisation (0.1.5.1) : Réglages › Apparence ---------- */

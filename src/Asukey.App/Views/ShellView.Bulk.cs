@@ -18,7 +18,7 @@ public sealed partial class ShellView
     private string? _anchor;
 
     // Pilule posée en bas de la liste et de la fiche.
-    private readonly Grid _bulkHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20), Visibility = Visibility.Collapsed };
+    private readonly Grid _bulkHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, Theme.DockBottom), Visibility = Visibility.Collapsed };
 
     private bool BulkActive => _multi.Count > 0;
     private bool IsRowSelected(string id) => !BulkActive && id == _selected;

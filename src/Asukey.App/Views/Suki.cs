@@ -129,11 +129,11 @@ internal sealed partial class Suki : Grid
 
     public Suki()
     {
-        HorizontalAlignment = HorizontalAlignment.Right; VerticalAlignment = VerticalAlignment.Bottom; Margin = new Thickness(16, 0, 22, 20);
-        _coinFace = new SukiFace(75, Mood.Calm);
-        _coin = new Button { Width = 76, Height = 44, Padding = new Thickness(0), CornerRadius = Theme.Pill(44), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
+        HorizontalAlignment = HorizontalAlignment.Right; VerticalAlignment = VerticalAlignment.Bottom; Margin = new Thickness(16, 0, 22, Theme.DockBottom);
+        _coinFace = new SukiFace(84, Mood.Calm);
+        _coin = new Button { Width = 92, Height = Theme.DockHeight, Padding = new Thickness(0), CornerRadius = Theme.Pill(Theme.DockHeight), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
         _coin.Click += (_, _) => { _open = Ask?.Invoke(); Refresh(); FocusLast(_bubble); };
-        _bubble = new Border { MinHeight = 66, CornerRadius = Theme.Pill(66), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
+        _bubble = new Border { MinHeight = Theme.DockHeight, CornerRadius = Theme.Pill(Theme.DockHeight), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
         Children.Add(_coin); Children.Add(_bubble);
         // Échap depuis la bulle : comme « Plus tard ».
         KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape && _message == null && _open != null) { e.Handled = true; Later(); } };
@@ -150,7 +150,7 @@ internal sealed partial class Suki : Grid
     {
         _mode = mode is OnClick or Never ? mode : Always;
         RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark; // contour de focus lisible sur la pilule
-        _coin.Content = new SukiFace(75, _rest);
+        _coin.Content = new SukiFace(84, _rest);
         _coin.BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0);
         Ui.Paint(_coin, Theme.PillFill, new SolidColorBrush(Theme.Mix(Theme.PillFill.Color, Theme.PillInk.Color, 0.18)), Theme.PillInk, Theme.HighContrast ? Theme.PillLine : null);
         AutomationProperties.SetName(_coin, T("Suki, demander un conseil"));
@@ -197,7 +197,7 @@ internal sealed partial class Suki : Grid
     public void Lift(bool up)
     {
         _busy = up;
-        Margin = new Thickness(16, 0, 22, up ? 96 : 20);
+        Margin = new Thickness(16, 0, 22, up ? 88 : Theme.DockBottom);
         Refresh();
     }
 
@@ -207,7 +207,7 @@ internal sealed partial class Suki : Grid
         _timer.Stop(); _message = null; _open = null; _later.Clear();
         _hasHome = false; _busy = false; _hero = false; _rest = Mood.Calm;
         Ask = null; Dismissed = null;
-        Margin = new Thickness(16, 0, 22, 20);
+        Margin = new Thickness(16, 0, 22, Theme.DockBottom);
         Refresh();
         _shown = null; _bubble.Child = null; _bubbleFace = null;
     }
@@ -258,7 +258,7 @@ internal sealed partial class Suki : Grid
         _bubbleFace = null;
         if (WithFace)
         {
-            _bubbleFace = new SukiFace(84, mood);
+            _bubbleFace = new SukiFace(68, mood);
             _bubbleFace.VerticalAlignment = VerticalAlignment.Center; _bubbleFace.Margin = new Thickness(0, 0, 4, 0);
             row.Children.Add(_bubbleFace);
         }
@@ -273,8 +273,7 @@ internal sealed partial class Suki : Grid
         SetColumn(buttons, 2); row.Children.Add(buttons);
         _bubble.Child = row;
         _bubble.MaxWidth = WithFace ? 620 : 560;
-        _bubble.MinHeight = WithFace ? 66 : 48; _bubble.CornerRadius = Theme.Pill(WithFace ? 66 : 48);
-        _bubble.Padding = new Thickness(WithFace ? 5 : 20, WithFace ? 8 : 3, buttons.Children.Count > 0 ? (WithFace ? 12 : 4) : 14, WithFace ? 8 : 3);
+        _bubble.Padding = new Thickness(WithFace ? 8 : 20, 7, buttons.Children.Count > 0 ? 7 : 20, 7);
 
         // Lu par le Narrateur sans prendre le focus.
         AutomationProperties.SetName(_bubble, detail == null ? title : title + ". " + detail);

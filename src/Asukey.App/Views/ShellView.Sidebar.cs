@@ -186,8 +186,8 @@ public sealed partial class ShellView
         Grid.SetColumn(chev, 2); inner.Children.Add(chev);
         var profile = new Button
         {
-            Content = inner, Height = 56, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(7, 0, 18, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Theme.Pill(56), BorderThickness = new Thickness(1),
+            Content = inner, Height = Theme.DockHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(7, 0, 18, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Theme.Pill(Theme.DockHeight), BorderThickness = new Thickness(1),
         };
         Ui.Paint(profile, Theme.SidePill, Theme.SidePillHover, Theme.SidePillInk, Theme.SidePillLine);
         profile.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedLeft);
