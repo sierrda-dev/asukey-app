@@ -108,7 +108,7 @@ public sealed class QuickAccessWindow : Window
             var vault = several ? s.Vaults.FirstOrDefault(v => v.Id == it.VaultId) : null;
             var sub = it.Field("username") is { Length: > 0 } u ? u : Ui.CategoryLabel(it.Category);
             if (vault != null) sub += " · " + vault.Name;
-            AddRow(ShellView.ItemIcon(it, 32, vault != null ? Theme.Parse(vault.Color) : null), it.Title, sub, it, null);
+            AddRow(ShellView.ItemIcon(it, 32), it.Title, sub, it, null);
         }
         AddActions(q);
         if (_results.Count == 0)
@@ -147,7 +147,6 @@ public sealed class QuickAccessWindow : Window
                 _host.Copy(pw, null, "generated");
                 Close();
             }),
-            ("\uE7F4", _host.Presenting ? T("Arrêter le mode présentation") : T("Mode présentation"), T("Secrets masqués, asukey visible dans les partages d'écran"), () => { _host.SetPresenting(!_host.Presenting); Close(); }),
             ("\uE8A7", T("Ouvrir asukey"), T("Fenêtre principale"), () => { Close(); _host.ShowWindow(); }),
             ("\uE72E", T("Verrouiller asukey"), "Ctrl+L", () => { Close(); _host.Lock(); }),
         };

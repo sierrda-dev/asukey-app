@@ -46,14 +46,13 @@ public sealed class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter p) { p.PreferredMinimumWidth = 520; p.PreferredMinimumHeight = 520; } // fenêtre étroite possible depuis la 0.4.1
 
         ApplyBackdrop();
-        _toast.Background = Theme.Ink; _toastText.Foreground = Theme.Surface;
+        PaintToast();
         _toast.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { _toastText, _toastAction } }; // pastille sobre en bas au centre (0.2.0)
-        _toastAction.Foreground = Theme.Surface;
         _toastAction.Click += (_, _) => { var a = _toastUndo; _toastUndo = null; _toast.Visibility = Visibility.Collapsed; a?.Invoke(); };
         // Passage verrouillage ↔ coffre ouvert : fondu et légère montée (0.4.2, Views/Motion.cs), au lieu d'un remplacement sec.
         // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
         _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
-        Ui.AccentResources(Root); // boutons d'accent de la fenêtre dans le bleu d'asukey (0.3.1)
+        Ui.AccentResources(Root); // boutons principaux dans la couleur des pilules
         Root.Children.Add(_content);
         Root.Children.Add(_toast);
         SetupToastAnimations();
@@ -197,11 +196,11 @@ public sealed class MainWindow : Window
     public void ReloadAppearance(string? settingsSection)
     {
         Theme.Configure(_host.Settings);
-        // Couleur d'accent changée : boutons d'accent reconstruits dans le nouveau bleu.
+        // Thème changé : boutons principaux noirs en clair, blancs en sombre.
         try { Ui.AccentResources(Root); }
         catch (System.Runtime.InteropServices.COMException e) { Diagnostics.Log("Couleur des boutons d'accent : " + e.Message); }
         ApplyBackdrop();
-        _toast.Background = Theme.Ink; _toastText.Foreground = Theme.Surface; _toastAction.Foreground = Theme.Surface;
+        PaintToast();
         CaptionOnDark(Theme.Dark);
         ApplyZoom();
         if (Shell == null) { ShowLock(); return; }
@@ -222,37 +221,7 @@ public sealed class MainWindow : Window
         AppWindow.TitleBar.ButtonHoverForegroundColor = dark ? Colors.White : Colors.Black;
     }
 
-    public void ApplyCaptureProtection()
-    {
-        Native.SetWindowDisplayAffinity(Hwnd, _host.CaptureAffinity);
-        ApplyPresentingFrame();
-    }
-
-    /// <summary>
-    /// Mode présentation (0.2.0) : un simple contour orange autour de la fenêtre, pour voir d'un coup
-    /// d'œil, comme pendant un partage d'écran, qu'asukey est visible par les autres. Rien en contraste élevé : Windows
-    /// impose ses couleurs ; la pastille « Mode présentation » en haut reste là.
-    /// </summary>
-    private void ApplyPresentingFrame()
-    {
-        var on = _host.Presenting && !Theme.HighContrast;
-        var color = on ? 0x0B9EF5u /* #F59E0B en 0xBBGGRR */ : Native.DWMWA_COLOR_DEFAULT;
-        try { Native.DwmSetWindowAttribute(Hwnd, Native.DWMWA_BORDER_COLOR, ref color, sizeof(uint)); } catch (DllNotFoundException) { }
-        if (on && (_presentFrame == null || !Root.Children.Contains(_presentFrame)))
-        {
-            var amber = Windows.UI.Color.FromArgb(0xFF, 0xF5, 0x9E, 0x0B);
-            _presentFrame = new Grid { IsHitTestVisible = false };
-            _presentFrame.Children.Add(new Border { BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(amber), CornerRadius = new CornerRadius(8) });
-            Root.Children.Add(_presentFrame);
-        }
-        else if (!on && _presentFrame != null)
-        {
-            if (Root.Children.Contains(_presentFrame)) Root.Children.Remove(_presentFrame);
-            _presentFrame = null;
-        }
-    }
-
-    private Grid? _presentFrame;
+    public void ApplyCaptureProtection() => Native.SetWindowDisplayAffinity(Hwnd, _host.CaptureAffinity);
 
     public void RegisterHotKey()
     {
@@ -353,12 +322,12 @@ public sealed class MainWindow : Window
 
     private void ShowLock()
     {
-        Shell = null;
+        Shell = null; HideToast();
         CaptionOnDark(Theme.Dark);
         _content.Content = _host.VaultExists ? new LockView(_host, this) : WithDragStrip(new OnboardingView(_host, this)); // l'écran de verrouillage gère sa propre bande de titre
     }
 
-    public void ShowOnboarding() { Shell = null; CaptionOnDark(Theme.Dark); _content.Content = WithDragStrip(new OnboardingView(_host, this)); }
+    public void ShowOnboarding() { Shell = null; HideToast(); CaptionOnDark(Theme.Dark); _content.Content = WithDragStrip(new OnboardingView(_host, this)); }
     public void ShowLockScreen() => ShowLock();
 
     /// <summary>Déverrouillage demandé depuis le navigateur (0.4.0) : premier plan, puis Windows Hello sur l'écran de verrouillage.</summary>
@@ -375,8 +344,9 @@ public sealed class MainWindow : Window
         if (_themePending)
         {
             _themePending = false;
+            Ui.AccentResources(Root);
             ApplyBackdrop();
-            _toast.Background = Theme.Ink; _toastText.Foreground = Theme.Surface; _toastAction.Foreground = Theme.Surface;
+            PaintToast();
         }
         CaptionOnDark(Theme.Dark);
         Shell = new ShellView(_host, this);
@@ -410,6 +380,24 @@ public sealed class MainWindow : Window
             Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetImplicitHideAnimation(_toast, fadeOut);
         }
         catch (Exception e) { Diagnostics.Log("Animation du toast : " + e.Message); }
+    }
+
+    /// <summary>Même pilule que les options de la fiche (1.0.0) : noire en clair, blanche en sombre.</summary>
+    private void PaintToast()
+    {
+        _toast.Background = Theme.PillFill; _toast.BorderBrush = Theme.PillLine; _toast.BorderThickness = new Thickness(1);
+        _toastText.Foreground = Theme.PillInk; _toastAction.Foreground = Theme.PillLink;
+    }
+
+    /// <summary>Message du bas remonté au-dessus de la pilule de sélection, tant qu'elle est là.</summary>
+    public void LiftToast(bool up) => _toast.Margin = new Thickness(0, 0, 0, up ? 96 : 22);
+
+    /// <summary>Coffre verrouillé : le message disparaît tout de suite, il peut contenir le nom d'un élément.</summary>
+    private void HideToast()
+    {
+        _toastTimer?.Stop(); _toastUndo = null;
+        _toast.Visibility = Visibility.Collapsed; _toastText.Text = "";
+        LiftToast(false);
     }
 
     /// <summary>Message éphémère en bas de la fenêtre ; avec <paramref name="undo"/>, un bouton « Annuler » reste 6 secondes.</summary>

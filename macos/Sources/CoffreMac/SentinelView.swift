@@ -59,7 +59,6 @@ enum SentinelKind: String, Identifiable {
 /// possible, sites non sécurisés, anciens…) suivent en simples lignes, qui ouvrent leur liste à la place de la page.
 struct SentinelView: View {
     @EnvironmentObject var model: AppModel
-    @State private var repairing = false
     @State private var showAll = false
     @State private var kind: SentinelKind?
 
@@ -89,7 +88,6 @@ struct SentinelView: View {
         }
         .background(Theme.page)
         .task(id: model.items.count) { if model.breachCheck { await model.checkBreaches() } }
-        .sheet(isPresented: $repairing) { RepairSheet().environmentObject(model) }
         // La liste ouverte se ferme d'elle-même quand son dernier élément est réglé.
         .onChange(of: model.revision) { _ in if let k = kind, k.items(model.report).isEmpty { kind = nil } }
     }
@@ -111,7 +109,7 @@ struct SentinelView: View {
                         CardDivider(inset: 0)
                     }
                     HStack(spacing: 4) {
-                        QuietButton("Changer un par un") { repairing = true }
+                        QuietButton("Changer un par un") { model.passwordChange = PasswordChangeRequest() }
                             .help("Changer un par un les mots de passe compromis, réutilisés et faibles")
                         if alerts.count > Self.limit && !showAll { QuietButton("Tout afficher (\(alerts.count))") { showAll = true } }
                     }
@@ -212,7 +210,7 @@ private struct SentinelLink: View {
     }
 }
 
-/// Éléments d'une alerte : ouvrir la fiche, changer le mot de passe sur le site, ignorer.
+/// Éléments d'une alerte : ouvrir la fiche, changer le mot de passe pas à pas, ignorer.
 struct SentinelList: View {
     @EnvironmentObject var model: AppModel
     let kind: SentinelKind
@@ -261,13 +259,14 @@ private struct SentinelRow: View {
                 Button("Ne plus ignorer") { _ = model.run(nil) { try $0.setAlertIgnored(item.id, kind, false) } }.disabled(!editable)
             } else if hover {
                 if editable { QuietButton("Ignorer") { model.ignoreSuggestion(item, kind) }.help("Ne plus signaler ce problème pour cet élément") }
-                // De l'alerte à l'action en un clic (0.4.1) : la page du site pour changer le mot de passe.
-                if editable && ["breached", "reused", "weak", "old"].contains(kind) && ChangePasswordPage.canOpen(item.field("url")) {
-                    QuietButton("Changer sur le site") { model.openChangePassword(item) }
-                        .help("Ouvre la page du site où l'on change son mot de passe")
-                }
             }
-            Button("Voir la fiche", action: open).buttonStyle(SoftCapsuleButton())
+            // De l'alerte à l'action en un clic : le changement pas à pas. Un clic sur la ligne ouvre la fiche.
+            if !ignored && editable && ["breached", "reused", "weak", "old"].contains(kind) {
+                Button(item.pendingPassword == nil ? "Changer" : "Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
+                    .buttonStyle(SoftCapsuleButton()).help("Changer ce mot de passe pas à pas")
+            } else {
+                Button("Voir la fiche", action: open).buttonStyle(SoftCapsuleButton())
+            }
         }
         .padding(.vertical, 14)
         .contentShape(Rectangle())

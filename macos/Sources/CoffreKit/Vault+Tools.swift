@@ -26,6 +26,7 @@ public struct AuditEntry: Identifiable, Hashable {
         "secret_key_enable": "Clé secrète activée", "secret_key_disable": "Clé secrète désactivée", "travel_on": "Mode voyage activé",
         "travel_off": "Mode voyage désactivé", "travel_safe": "Coffre sûr pour le voyage", "cli_read": "Lu par la ligne de commande",
         "cli_refused": "Ligne de commande refusée", "autotype": "Saisie automatique", "large_type": "Affiché en grand",
+        "pw_change_start": "Changement de mot de passe commencé", "pw_change_cancel": "Changement de mot de passe abandonné",
         "alert_ignore": "Alerte Sentinelle ignorée", "alert_restore": "Alerte Sentinelle rétablie", "archive": "Archivage", "unarchive": "Sorti des archives",
         "vault_create": "Coffre créé", "vault_rename": "Coffre renommé", "vault_delete": "Coffre supprimé", "kdf_upgrade": "Protection du mot de passe renforcée",
         "restore_backup": "Sauvegarde restaurée",

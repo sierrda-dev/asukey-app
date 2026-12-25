@@ -55,16 +55,6 @@ internal static class ShareFlows
         return Ui.Date(unixMs);
     }
 
-    private static Border Step(string number, string title, string text) => new()
-    {
-        Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusControl, Background = Theme.Surface2,
-        Child = Ui.H(10, new Border
-        {
-            Width = 24, Height = 24, CornerRadius = new CornerRadius(12), Background = Theme.Accent, VerticalAlignment = VerticalAlignment.Top,
-            Child = new TextBlock { Text = number, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        }, Ui.V(2, Ui.Text(title, 13.5, bold: true), Ui.Text(text, 12.5, muted: true))),
-    };
-
     /* ================= Assistant de création ================= */
 
     /// <summary>Nouveau coffre partagé : modèle, nom, service de stockage ; puis invitation. <paramref name="itemId"/> : élément à y placer.</summary>
@@ -80,7 +70,7 @@ internal static class ShareFlows
         void Paint()
         {
             for (var i = 0; i < tileButtons.Count; i++)
-                Ui.Paint(tileButtons[i], templates[i] == chosen ? Theme.AccentSoft : Theme.Surface2, Theme.Hover, Theme.Ink, templates[i] == chosen ? Theme.Accent : Theme.Line);
+                Ui.Paint(tileButtons[i], templates[i] == chosen ? Theme.Tonal : Theme.Transparent, Theme.Hover, Theme.Ink, templates[i] == chosen ? Theme.Ink : Theme.Hairline);
         }
         for (var i = 0; i < templates.Length; i++)
         {
@@ -90,7 +80,7 @@ internal static class ShareFlows
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Padding = new Thickness(6, 10, 6, 10),
                 CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1.5),
-                Content = Ui.V(6, Ui.Icon(t.Glyph, 22, new SolidColorBrush(Theme.Parse(t.Color))), Ui.Text(t.Name, 13, bold: true)),
+                Content = Ui.V(6, Ui.Icon(t.Glyph, 22, Theme.Ink2), Ui.Text(t.Name, 13, bold: true)),
             };
             ToolTipService.SetToolTip(b, t.Hint);
             b.Click += (_, _) =>
@@ -294,9 +284,9 @@ internal static class ShareFlows
         var big = new TextBlock
         {
             Text = code.Replace("-", " · ", StringComparison.Ordinal), FontFamily = Theme.Mono, FontSize = Theme.Subtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-            Foreground = Theme.AccentText, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
+            Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center,
         };
-        var codeCard = new Border { Child = big, Padding = new Thickness(16, 14, 16, 14), CornerRadius = Theme.RadiusCard, Background = Theme.AccentSoft };
+        var codeCard = new Border { Child = big, Padding = new Thickness(16, 14, 16, 14), CornerRadius = Theme.RadiusControl, Background = Theme.Tonal };
         var buttons = Ui.H(8,
             Ui.Button(T("Copier le message"), () => host.CopyPublic(message, T("Message copié.")), accent: true, glyph: ""),
             Ui.Button(T("Envoyer par e-mail"), () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri("mailto:?subject=" + Uri.EscapeDataString(T("Invitation à mon coffre asukey « {0} »", v.Name)) + "&body=" + Uri.EscapeDataString(message))), glyph: ""),
@@ -407,35 +397,34 @@ internal static class ShareFlows
 
     /* ================= Partager un élément ================= */
 
-    /// <summary>Sous-menu « Partager avec… » d'un élément : coffres partagés modifiables, ou nouveau coffre partagé.</summary>
-    public static MenuFlyoutSubItem? ItemMenu(AppHost host, ShellView shell, VaultItem it)
+    /// <summary>Options de partage d'un élément : chaque coffre partagé modifiable, ou un nouveau coffre partagé.</summary>
+    public static List<(string Label, Action Run)> ItemActions(AppHost host, ShellView shell, VaultItem it)
     {
         var s = host.Session!;
-        if (!s.Policy.AllowSharing || it.DeletedAt != null || !s.CanEdit(it.VaultId)) return null;
-        var sub = new MenuFlyoutSubItem { Text = T("Partager avec…"), Icon = Ui.Icon("") };
+        var list = new List<(string, Action)>();
+        if (!s.Policy.AllowSharing || it.DeletedAt != null || !s.CanEdit(it.VaultId)) return list;
         foreach (var v in s.Vaults.Where(v => v.Shared && v.Id != it.VaultId && s.CanEdit(v.Id)))
         {
-            var mi = new MenuFlyoutItem { Text = v.Name, Icon = Ui.Icon("", 14, new SolidColorBrush(Theme.Parse(v.Color))) };
             var target = v;
-            mi.Click += async (_, _) =>
-            {
-                var members = s.Shared.MemberList(target.Id).Where(m => !m.IsMe).Select(m => m.Name).ToList();
-                var who = members.Count == 0 ? T("Les futurs membres") : string.Join(", ", members);
-                if (!await Dialogs.ConfirmAsync(null, T("Partager « {0} » ?", it.Title), T("« {0} » passe dans le coffre partagé « {1} ». {2} pourront le voir.", it.Title, target.Name, who), T("Partager"))) return;
-                try
-                {
-                    var c = it.Clone(); c.VaultId = target.Id; await host.VaultAsync(() => s.Upsert(c));
-                    host.Notify(T("« {0} » est partagé dans « {1} ».", it.Title, target.Name));
-                    shell.OpenItem(it.Id);
-                }
-                catch (Exception ex) when (ex is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(Error(ex)); }
-            };
-            sub.Items.Add(mi);
+            list.Add((T("Partager dans « {0} »…", v.Name), () => _ = ShareInAsync(host, shell, it, target)));
         }
-        if (sub.Items.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
-        var create = new MenuFlyoutItem { Text = T("Nouveau coffre partagé…"), Icon = Ui.Icon("") };
-        create.Click += (_, _) => _ = CreateAsync(host, shell, it.Id);
-        sub.Items.Add(create);
-        return sub;
+        list.Add((list.Count == 0 ? T("Partager…") : T("Nouveau coffre partagé…"), () => _ = CreateAsync(host, shell, it.Id)));
+        return list;
+    }
+
+    private static async Task ShareInAsync(AppHost host, ShellView shell, VaultItem it, VaultView target)
+    {
+        if (host.Session is not { } s) return;
+        var members = s.Shared.MemberList(target.Id).Where(m => !m.IsMe).Select(m => m.Name).ToList();
+        var who = members.Count == 0 ? T("Les futurs membres") : string.Join(", ", members);
+        if (!await Dialogs.ConfirmAsync(null, T("Partager « {0} » ?", it.Title), T("« {0} » passe dans le coffre partagé « {1} ». {2} pourront le voir.", it.Title, target.Name, who), T("Partager"))) return;
+        if (host.Session != s) return; // verrouillé pendant la question
+        try
+        {
+            var c = it.Clone(); c.VaultId = target.Id; await host.VaultAsync(() => s.Upsert(c));
+            host.Notify(T("« {0} » est partagé dans « {1} ».", it.Title, target.Name));
+            shell.OpenItem(it.Id);
+        }
+        catch (Exception ex) when (ex is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(Error(ex)); }
     }
 }

@@ -10,8 +10,8 @@ namespace Asukey.Droid.UI;
 
 /// <summary>
 /// Sentinelle › À regarder : feuille d'un élément signalé, pour agir sur place sans quitter la Sentinelle.
-/// Identifiant et mot de passe (masqué, à afficher), copier, ouvrir le site, remplacer par un mot de passe généré
-/// (adapté aux règles du site), ignorer l'alerte ; la fiche complète reste à un geste.
+/// Identifiant et mot de passe (masqué, à afficher), copier, ouvrir le site, changer le mot de passe
+/// pas à pas, ignorer l'alerte ; la fiche complète reste à un geste.
 /// </summary>
 static class WatchSheet
 {
@@ -58,50 +58,15 @@ static class WatchSheet
             Ui.Pad(row, 16, 12, 8, 12);
             fields.Add(row);
 
-            // Remplacer : on propose un mot de passe robuste, on l'enregistre seulement sur « Enregistrer ».
+            // Changer : le parcours pas à pas (copier, changer sur le site, confirmer), qui garde l'ancien jusqu'au bout.
             if (s.CanEdit(it.VaultId) && kind is "breached" or "weak" or "reused" or "old")
             {
-                var proposal = Ui.Text(a, "", Resource.Attribute.textAppearanceTitleMedium);
-                Ui.UseMono(proposal);
-                proposal.SetTextIsSelectable(true);
-                var proposalStrength = Ui.Small(a, "");
-                void Propose()
-                {
-                    var host = Watchtower.HostOf(it.Field("url"));
-                    var rules = PasswordRules.For(host.Length > 0 ? host : null, null);
-                    proposal.Text = rules != null ? PasswordRules.Generate(rules, App.Settings.Generator) : Generator.Generate(App.Settings.Generator);
-                    proposalStrength.Text = StrengthLine(proposal.Text!);
-                }
-                var replace = Ui.V(a, 8,
-                    Ui.Label(a, T("Nouveau mot de passe")), proposal, proposalStrength,
-                    Ui.H(a, 8,
-                        Ui.Button(a, T("Nouveau"), ButtonKind.Tonal, Resource.Drawable.ms_refresh, Propose),
-                        Ui.Button(a, T("Copier"), ButtonKind.Tonal, Resource.Drawable.ms_content_copy, () => Security.SecureClipboard.Copy(col, T("Mot de passe"), proposal.Text ?? ""))),
-                    Ui.Small(a, T("Change-le d'abord sur le site, puis enregistre-le ici.")),
-                    Ui.Button(a, T("Enregistrer"), ButtonKind.Filled, Resource.Drawable.ms_check, () =>
-                    {
-                        if (App.Session is not { } now || now.Get(it.Id) is not { } live || string.IsNullOrEmpty(proposal.Text)) return;
-                        var clone = live.Clone();
-                        clone.Fields["password"] = proposal.Text!;
-                        now.Upsert(clone);
-                        App.InvalidateReport();
-                        sheet.Dismiss();
-                        Ui.Snack(a.Window!.DecorView.FindViewById(Android.Resource.Id.Content)!, T("Mot de passe remplacé."));
-                    }));
-                var replaceCard = Ui.Card(a, Ui.Pad(replace, 16, 16, 16, 16), Ui.ContainerHigh(a), 20);
-                replaceCard.Visibility = ViewStates.Gone;
-                var start = Ui.Button(a, T("Remplacer par un mot de passe robuste"), ButtonKind.Tonal, Resource.Drawable.ms_lock_reset);
-                start.Click += (_, _) =>
-                {
-                    Propose();
-                    start.Visibility = ViewStates.Gone;
-                    if (!Ui.ReduceMotion(a)) AndroidX.Transitions.TransitionManager.BeginDelayedTransition(col);
-                    replaceCard.Visibility = ViewStates.Visible;
-                };
                 col.AddView(fields);
-                col.AddView(start);
-                col.AddView(replaceCard);
                 fields = null;
+                var change = Ui.Button(a, it.Pending != null ? T("Reprendre") : T("Changer ce mot de passe pas à pas"), ButtonKind.Filled, Resource.Drawable.ms_lock_reset,
+                    () => { sheet.Dismiss(); a.ChangePassword(it.Id); });
+                change.LayoutParameters = Ui.Lp();
+                col.AddView(change);
             }
         }
         if (fields != null) col.AddView(fields);

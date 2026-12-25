@@ -14,7 +14,7 @@ struct ItemDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 header(canEdit)
-                if !live { trashBanner(canEdit) }
+                if !live { trashBanner(canEdit) } else if canEdit { passwordNotice }
                 VStack(alignment: .leading, spacing: 0) {
                     fields
                     if !item.notes.isEmpty { notes }
@@ -79,6 +79,21 @@ struct ItemDetailView: View {
             .allowsHitTesting(movable)
             .help(movable ? "Déplacer dans un autre coffre" : canEdit ? "Coffre de l'élément" : "Coffre partagé en lecture seule pour toi")
             .accessibilityLabel("Coffre : \(ref.name)")
+        }
+    }
+
+    /// Changement commencé ou mot de passe à changer : une phrase et l'action.
+    @ViewBuilder
+    private var passwordNotice: some View {
+        let started = item.pendingPassword != nil
+        if started || model.alertIds.contains(item.id) {
+            HStack(spacing: 8) {
+                Text(started ? "Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation." : "La Sentinelle te conseille de changer ce mot de passe.")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                QuietButton(started ? "Reprendre" : "Changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
+            }
+            .font(.system(size: 14))
         }
     }
 

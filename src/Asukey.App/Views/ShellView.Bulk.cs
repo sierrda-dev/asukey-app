@@ -8,17 +8,41 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Sélection multiple et actions groupées (0.1.9) : Ctrl+clic ajoute ou retire un élément, Maj+clic sélectionne une
-/// plage, Ctrl+A tout, Échap annule. Dès deux éléments, la fiche laisse place aux actions groupées : favoris, tag,
-/// déplacement vers un coffre, archives, corbeille (ou restauration et suppression définitive dans la corbeille).
+/// Sélection de plusieurs éléments : un clic sur l'icône d'un élément le coche (1.0.0) ; Ctrl+clic ajoute ou retire,
+/// Maj+clic prend une plage, Ctrl+A tout, Échap annule. Une pilule en bas propose les actions : déplacer, tag, favoris,
+/// archiver, corbeille (ou restaurer et supprimer dans la corbeille). La fiche ouverte reste en place.
 /// </summary>
 public sealed partial class ShellView
 {
     private readonly HashSet<string> _multi = [];
     private string? _anchor;
 
-    private bool BulkActive => _multi.Count > 1;
-    private bool IsRowSelected(string id) => BulkActive ? _multi.Contains(id) : id == _selected;
+    // Pilule posée en bas de la liste et de la fiche.
+    private readonly Grid _bulkHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 20), Visibility = Visibility.Collapsed };
+
+    private bool BulkActive => _multi.Count > 0;
+    private bool IsRowSelected(string id) => !BulkActive && id == _selected;
+
+    private void InitBulk()
+    {
+        Grid.SetColumnSpan(_bulkHost, 2);
+        _browse.Children.Add(_bulkHost);
+        _browse.SizeChanged += (_, _) => FitBulk();
+        _bulkHost.KeyDown += (_, e) => { if (e.Key == VirtualKey.Escape && BulkActive) { EndBulk(); e.Handled = true; } };
+    }
+
+    private void FitBulk()
+    {
+        if (_bulkHost.Children.FirstOrDefault() is ActionPill pill && _browse.ActualWidth > 0) pill.Width = Math.Min(pill.Wanted, _browse.ActualWidth - 24);
+    }
+
+    /// <summary>Icône d'un élément cliquée : coché ou décoché.</summary>
+    private void TogglePick(string id)
+    {
+        if (!_multi.Remove(id)) _multi.Add(id);
+        _anchor = id;
+        AfterMultiChange();
+    }
 
     private static bool IsKeyDown(VirtualKey k) =>
         Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
@@ -32,7 +56,7 @@ public sealed partial class ShellView
             var a = _itemIds.IndexOf(from); var b = _itemIds.IndexOf(id);
             _multi.Clear();
             for (var i = Math.Min(a, b); i <= Math.Max(a, b); i++) _multi.Add(_itemIds[i]);
-            AfterMultiChange(id);
+            AfterMultiChange();
             return;
         }
         if (IsKeyDown(VirtualKey.Control))
@@ -40,7 +64,7 @@ public sealed partial class ShellView
             if (_multi.Count == 0 && _selected != null) _multi.Add(_selected);
             if (!_multi.Remove(id)) _multi.Add(id);
             _anchor = id;
-            AfterMultiChange(id);
+            AfterMultiChange();
             return;
         }
         _anchor = id;
@@ -49,11 +73,9 @@ public sealed partial class ShellView
         if (_factory.Realized.TryGetValue(id, out var row)) row.Button.Focus(FocusState.Pointer);
     }
 
-    private void AfterMultiChange(string last)
+    private void AfterMultiChange()
     {
-        if (_multi.Count == 0) { ShowEmptyDetail(); return; }
-        if (_multi.Count == 1) { var only = _multi.First(); _multi.Clear(); Select(only); return; }
-        _selected = last;
+        if (!BulkActive) { EndBulk(); return; }
         HighlightSelection();
         ShowBulk();
     }
@@ -64,13 +86,17 @@ public sealed partial class ShellView
         if (_itemIds.Count == 0) return;
         _multi.Clear();
         foreach (var id in _itemIds) _multi.Add(id);
-        AfterMultiChange(_itemIds[0]);
+        AfterMultiChange();
     }
 
-    private void ClearMulti()
+    /// <summary>Fin de la sélection : tout est décoché et la pilule disparaît.</summary>
+    private void EndBulk()
     {
-        if (_multi.Count == 0) return;
         _multi.Clear();
+        if (_bulkHost.Visibility == Visibility.Collapsed) return;
+        _bulkHost.Visibility = Visibility.Collapsed; _bulkHost.Children.Clear();
+        _repeater.Margin = new Thickness(10, 0, 10, 8);
+        _window.LiftToast(false);
         HighlightSelection();
     }
 
@@ -84,46 +110,41 @@ public sealed partial class ShellView
 
     private List<VaultItem> MultiItems() => [.. _multi.Select(id => S.Get(id)).OfType<VaultItem>()];
 
+    private static string Many(int n, string one, string many) => n == 1 ? one : T(many, n);
+
     private void ShowBulk()
     {
-        StopOtpTimers();
         PruneMulti(); // seulement les éléments encore affichés (après une recherche, par exemple)
+        if (!BulkActive) { EndBulk(); return; }
         var items = MultiItems();
         var editable = items.Where(i => S.CanEdit(i.VaultId)).ToList();
-        var inTrash = items.All(i => i.DeletedAt != null);
-        var allArchived = items.All(i => i.Archived == true);
-        var allFav = items.All(i => i.Fav);
+        var locked = items.Count - editable.Count; // coffre partagé en lecture seule
+        var m = new ActionPill();
+        m.Caption(items.Count == 1 ? T("1 élément") : T("{0} éléments", items.Count), locked > 0 ? T("dont {0} en lecture seule", locked) : null);
+        void Do(string label, string tip, string glyph, Func<Task> run, bool danger = false) => m.Add(label, tip, glyph, () => _ = run(), danger: danger);
 
-        var panel = new StackPanel { Spacing = 4, Padding = new Thickness(32, 28, 32, 32), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
-        panel.Children.Add(Ui.Heading(T("{0} éléments sélectionnés", items.Count), Theme.TitleSize));
-        var hint = Ui.Text(T("Ctrl+clic : ajouter ou retirer · Maj+clic : plage · Ctrl+A : tout · Échap : annuler"), Theme.Caption, muted: true);
-        hint.Margin = new Thickness(0, 0, 0, 12);
-        panel.Children.Add(hint);
-        if (editable.Count < items.Count)
-            panel.Children.Add(new InfoBar
-            {
-                IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Margin = new Thickness(0, 0, 0, 8),
-                Message = T("{0} élément(s) en lecture seule (coffre partagé) ne seront pas modifiés.", items.Count - editable.Count),
-            });
-
-        Grid BulkRow(string title, string desc, string glyph, string button, Func<Task> run, bool danger = false)
-            => Ui.SettingRow(title, desc, Ui.Button(button, () => _ = run(), danger: danger), glyph);
-
-        if (inTrash)
+        if (editable.Count == 0) { } // rien à modifier : seulement « Fermer »
+        else if (items.All(i => i.DeletedAt != null))
         {
-            panel.Children.Add(BulkRow(T("Restaurer"), T("Les éléments reviennent dans leur coffre."), "", T("Restaurer"), async () => { await _host.VaultAsync(() => { foreach (var i in editable) S.Restore(i.Id); }); await AfterBulk(T("{0} éléments restaurés.", editable.Count)); }));
-            panel.Children.Add(BulkRow(T("Supprimer définitivement"), T("Impossible à annuler."), "", T("Supprimer…"), async () =>
+            Do(T("Restaurer"), T("Les éléments reviennent dans leur coffre."), "\uE777", async () =>
             {
-                if (!await Dialogs.ConfirmAsync(null, T("Supprimer {0} éléments définitivement ?", editable.Count), T("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible."), T("Supprimer"), destructive: true)) return;
+                await _host.VaultAsync(() => { foreach (var i in editable) S.Restore(i.Id); });
+                AfterBulk(Many(editable.Count, T("1 élément restauré."), "{0} éléments restaurés."));
+            });
+            Do(T("Supprimer"), T("Supprimer définitivement"), "\uE74D", async () =>
+            {
+                if (!await Dialogs.ConfirmAsync(null, Many(editable.Count, T("Supprimer 1 élément définitivement ?"), "Supprimer {0} éléments définitivement ?"), T("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible."), T("Supprimer"), destructive: true)) return;
                 await _host.VaultAsync(() => { foreach (var i in editable) S.Purge(i.Id); });
-                await AfterBulk(T("{0} éléments supprimés.", editable.Count));
-            }, danger: true));
+                AfterBulk(Many(editable.Count, T("1 élément supprimé."), "{0} éléments supprimés."));
+            }, danger: true);
         }
         else
         {
-            panel.Children.Add(BulkRow(allFav ? T("Retirer des favoris") : T("Ajouter aux favoris"), T("Ils apparaîtront dans Favoris."), allFav ? "" : "",
-                allFav ? T("Retirer") : T("Ajouter"), async () => { await _host.VaultAsync(() => { foreach (var i in editable) S.SetFavorite(i.Id, !allFav); }); await AfterBulk(null); }));
-            panel.Children.Add(BulkRow(T("Ajouter un tag"), T("Le même tag sur tous les éléments sélectionnés."), "", T("Ajouter…"), async () =>
+            var allArchived = items.All(i => i.Archived == true);
+            var allFav = items.All(i => i.Fav);
+            var targets = S.Vaults.Where(v => S.CanEdit(v.Id)).ToList();
+            if (targets.Count > 1) Do(T("Déplacer"), T("Déplacer vers un autre coffre"), "\uE8DE", () => MoveBulkAsync(editable, targets));
+            Do(T("Tag"), T("Ajouter un tag"), "\uE8EC", async () =>
             {
                 var tag = (await Dialogs.PromptAsync(T("Ajouter un tag"), T("Tag"), action: T("Ajouter")))?.Trim();
                 if (string.IsNullOrEmpty(tag)) return;
@@ -131,47 +152,74 @@ public sealed partial class ShellView
                 {
                     var c = i.Clone(); c.Tags.Add(tag); await _host.VaultAsync(() => S.Upsert(c));
                 }
-                await AfterBulk(T("Tag « {0} » ajouté à {1} éléments.", tag, editable.Count));
-            }));
-            var targets = S.Vaults.Where(v => S.CanEdit(v.Id)).ToList();
-            if (targets.Count > 1)
-                panel.Children.Add(BulkRow(T("Déplacer vers un autre coffre"), T("Tous les éléments sélectionnés changent de coffre."), "", T("Choisir…"), () => MoveBulkAsync(editable, targets)));
-            panel.Children.Add(BulkRow(allArchived ? T("Désarchiver") : T("Archiver"), T("Les éléments archivés restent dans le coffre, mais n'apparaissent plus dans la liste ni dans le remplissage."), "",
-                allArchived ? T("Désarchiver") : T("Archiver"), async () => { await _host.VaultAsync(() => { foreach (var i in editable) S.Archive(i.Id, !allArchived); }); await AfterBulk(null); }));
-            panel.Children.Add(BulkRow(T("Mettre à la corbeille"), T("Récupérables dans la corbeille."), "", T("Supprimer"), async () =>
+                AfterBulk(editable.Count == 1 ? T("Tag « {0} » ajouté.", tag) : T("Tag « {0} » ajouté à {1} éléments.", tag, editable.Count));
+            });
+            Do(T("Favoris"), allFav ? T("Retirer des favoris") : T("Ajouter aux favoris"), "\uE734", async () =>
+            {
+                await _host.VaultAsync(() => { foreach (var i in editable) S.SetFavorite(i.Id, !allFav); });
+                AfterBulk(allFav ? T("Retirés des favoris.") : T("Ajoutés aux favoris."));
+            });
+            Do(allArchived ? T("Désarchiver") : T("Archiver"), T("Les éléments archivés restent dans le coffre, mais n'apparaissent plus dans la liste ni dans le remplissage."), "\uE7B8", async () =>
+            {
+                var ids = editable.Select(i => i.Id).ToList();
+                await _host.VaultAsync(() => { foreach (var id in ids) S.Archive(id, !allArchived); });
+                if (!allArchived) _host.NotifyUndo(Many(ids.Count, T("1 élément archivé."), "{0} éléments archivés."), () => _ = UndoBulkArchiveAsync(ids));
+                AfterBulk(null);
+            });
+            Do(T("Corbeille"), T("Mettre à la corbeille"), "\uE74D", async () =>
             {
                 var ids = editable.Select(i => i.Id).ToList();
                 await _host.VaultAsync(() => { foreach (var id in ids) S.Trash(id); });
-                _host.NotifyUndo(T("{0} éléments dans la corbeille.", ids.Count), () => _ = UndoBulkTrashAsync(ids));
-                await AfterBulk(null);
-            }, danger: true));
+                _host.NotifyUndo(Many(ids.Count, T("1 élément dans la corbeille."), "{0} éléments dans la corbeille."), () => _ = UndoBulkTrashAsync(ids));
+                AfterBulk(null);
+            }, danger: true);
         }
-        var clear = Ui.Subtle(T("Tout désélectionner"), () => { ClearMulti(); if (_selected != null) Select(_selected); else ShowEmptyDetail(); }, "");
-        clear.Margin = new Thickness(0, 12, 0, 0); clear.HorizontalAlignment = HorizontalAlignment.Left;
-        panel.Children.Add(clear);
-        // Fondu à l'entrée dans la sélection multiple seulement, pas à chaque élément ajouté.
-        var entering = (_detail.Content as FrameworkElement)?.Tag as string != "bulk";
-        var host = SlimScroll.Wrap(new ScrollViewer { Content = panel });
-        host.Tag = "bulk";
-        _detail.Content = host;
-        if (entering) Motion.Enter(host, Motion.SwapMs, 4);
+        m.Separator();
+        m.Add(T("Fermer"), T("Tout désélectionner") + " (" + T("Échap") + ")", "\uE711", EndBulk);
+
+        var entering = _bulkHost.Visibility == Visibility.Collapsed;
+        _bulkHost.Children.Clear(); _bulkHost.Children.Add(m);
+        FitBulk();
+        if (!entering) return;
+        _bulkHost.Visibility = Visibility.Visible;
+        _repeater.Margin = new Thickness(10, 0, 10, 92); // la dernière ligne reste accessible au-dessus de la pilule
+        _window.LiftToast(true);
+        Motion.Pop(m, open: true, (float)((double.IsNaN(m.Width) ? m.Wanted : m.Width) / 2), fromLeft: true, fromBottom: true);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, RevealPicked);
+    }
+
+    /// <summary>Ligne cochée tout en bas : la liste remonte juste assez pour qu'elle reste visible au-dessus de la pilule.</summary>
+    private void RevealPicked()
+    {
+        if (!BulkActive || _anchor is not { } id) return;
+        if (!_factory.Realized.TryGetValue(id, out var line)) return;
+        var row = line.Button;
+        var hidden = row.TransformToVisual(_rowsScroll).TransformPoint(default).Y + row.ActualHeight - (_rowsScroll.ActualHeight - 92);
+        if (hidden > 0) _rowsScroll.ChangeView(null, _rowsScroll.VerticalOffset + hidden, null);
+    }
+
+    private async Task UndoBulkArchiveAsync(List<string> ids)
+    {
+        if (_host.Session is not { } s) return;
+        await _host.VaultAsync(() => { foreach (var id in ids) s.Archive(id, false); });
+        AfterRemoval();
     }
 
     private async Task MoveBulkAsync(List<VaultItem> items, List<Asukey.Core.Vault.VaultView> targets)
     {
         // Même fenêtre que pour un seul élément (0.3.1) : recherche, coffre actuel grisé quand tous viennent du même.
         var sources = items.Select(i => i.VaultId).Distinct().ToList();
-        if (await VaultPicker.ShowAsync(_host, T("Déplacer {0} éléments dans :", items.Count), sources.Count == 1 ? sources[0] : null) is not { } target
+        if (await VaultPicker.ShowAsync(_host, Many(items.Count, T("Déplacer 1 élément dans :"), "Déplacer {0} éléments dans :"), sources.Count == 1 ? sources[0] : null) is not { } target
             || !targets.Any(v => v.Id == target.Id)) return;
-        if (target.Shared && !await Dialogs.ConfirmAsync(null, T("Déplacer vers « {0} » ?", target.Name), T("Les membres de ce coffre partagé pourront voir ces {0} éléments.", items.Count), T("Déplacer"))) return;
+        if (target.Shared && !await Dialogs.ConfirmAsync(null, T("Déplacer vers « {0} » ?", target.Name), Many(items.Count, T("Les membres de ce coffre partagé pourront voir cet élément."), "Les membres de ce coffre partagé pourront voir ces {0} éléments."), T("Déplacer"))) return;
         var moved = new List<(string Id, string From)>();
         foreach (var i in items.Where(i => i.VaultId != target.Id))
         {
             moved.Add((i.Id, i.VaultId));
             var c = i.Clone(); c.VaultId = target.Id; await _host.VaultAsync(() => S.Upsert(c));
         }
-        _host.NotifyUndo(T("{0} éléments déplacés vers {1}.", moved.Count, target.Name), () => _ = UndoBulkMoveAsync(moved));
-        await AfterBulk(null);
+        _host.NotifyUndo(moved.Count == 1 ? T("1 élément déplacé vers {0}.", target.Name) : T("{0} éléments déplacés vers {1}.", moved.Count, target.Name), () => _ = UndoBulkMoveAsync(moved));
+        AfterBulk(null);
     }
 
     private async Task UndoBulkTrashAsync(List<string> ids)
@@ -193,14 +241,14 @@ public sealed partial class ShellView
     }
 
     /// <summary>Après une action groupée : liste et barre latérale à jour, sélection gardée si les éléments sont encore affichés.</summary>
-    private Task AfterBulk(string? message)
+    private void AfterBulk(string? message)
     {
-        MarkReportDirty(); _expiring = null;
+        if (_host.Session == null) return;
+        MarkReportDirty();
         BuildSidebar(); RefreshList(); PruneMulti();
         if (message != null) _host.Notify(message);
-        if (BulkActive) { HighlightSelection(); ShowBulk(); }
-        else if (_multi.Count == 1) { var only = _multi.First(); _multi.Clear(); Select(only); }
-        else { _multi.Clear(); if (_itemIds.Count > 0) Select(_itemIds[0], record: false); else ShowEmptyDetail(); }
-        return Task.CompletedTask;
+        if (BulkActive) { HighlightSelection(); ShowBulk(); RefreshDetail(); return; }
+        EndBulk();
+        if (_selected != null && _entryIndex.ContainsKey(_selected)) Select(_selected, record: false); else ShowEmptyDetail();
     }
 }

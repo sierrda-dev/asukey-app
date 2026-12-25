@@ -17,7 +17,9 @@ namespace Asukey.App.Views;
 /// Suggestions de la recherche du haut (0.1.9, comme la recherche de Paramètres de Windows 11) : sous le champ, les
 /// éléments récents (champ vide) ou ceux qui correspondent, les rubriques des réglages, et « Créer un identifiant ».
 /// La liste de gauche continue de se filtrer pendant la saisie ; les suggestions servent à ouvrir directement.
-/// Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Échap pour fermer. Les lignes ne prennent pas le focus : la saisie
+/// À droite d'un élément, deux boutons copient l'identifiant ou le mot de passe sans ouvrir la fiche (1.0.0).
+/// Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Maj+Entrée pour copier l'identifiant (comme la recherche rapide),
+/// Ctrl+Maj+C pour copier le mot de passe, Échap pour fermer. Les lignes ne prennent pas le focus : la saisie
 /// continue dans le champ.
 /// </summary>
 public sealed partial class ShellView
@@ -25,7 +27,7 @@ public sealed partial class ShellView
     private const int MaxItemSuggestions = 5;
     private readonly Popup _suggest = new() { IsLightDismissEnabled = false, ShouldConstrainToRootBounds = true };
     private readonly StackPanel _suggestRows = new() { Spacing = 1 };
-    private readonly List<(Button Row, Action Go)> _suggestItems = [];
+    private readonly List<(Button Row, Action Go, Action? CopyUser, Action? CopySecret)> _suggestItems = [];
     private int _suggestIndex = -1;
     private bool _suggestMuted; // pendant une action choisie : vider le champ ne doit pas rouvrir la liste
     private FrameworkElement? _suggestAnchor;
@@ -36,7 +38,7 @@ public sealed partial class ShellView
         var panel = new Border
         {
             Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Child = _suggestRows,
+            CornerRadius = new CornerRadius(20), Padding = new Thickness(5), Child = _suggestRows,
             Translation = new System.Numerics.Vector3(0, 0, 32), Shadow = new ThemeShadow(),
         };
         _suggest.Child = panel;
@@ -61,10 +63,19 @@ public sealed partial class ShellView
         {
             case VirtualKey.Down: HighlightSuggestion(Math.Min(_suggestIndex + 1, _suggestItems.Count - 1)); e.Handled = true; break;
             case VirtualKey.Up: HighlightSuggestion(Math.Max(_suggestIndex - 1, -1)); e.Handled = true; break;
+            case VirtualKey.Enter when _suggestIndex >= 0 && IsDown(VirtualKey.Shift):
+                if (_suggestItems[_suggestIndex].CopyUser is { } copyUser) RunSuggestion(copyUser);
+                e.Handled = true; break;
+            case VirtualKey.C when _suggestIndex >= 0 && IsDown(VirtualKey.Control) && IsDown(VirtualKey.Shift):
+                if (_suggestItems[_suggestIndex].CopySecret is { } copySecret) RunSuggestion(copySecret);
+                e.Handled = true; break;
             case VirtualKey.Enter when _suggestIndex >= 0: RunSuggestion(_suggestItems[_suggestIndex].Go); e.Handled = true; break;
             case VirtualKey.Escape: HideSuggestions(); e.Handled = true; break;
         }
     }
+
+    private static bool IsDown(VirtualKey key) =>
+        Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
     private static bool IsInside(DependencyObject? d, DependencyObject root)
     {
@@ -153,8 +164,7 @@ public sealed partial class ShellView
                 foreach (var s in sections)
                 {
                     var name = s.Name;
-                    var (glyph, color) = SettingsView.NavIcon(name);
-                    SuggestRow(SuggestGlyph(glyph, new SolidColorBrush(color)), name, T("Réglages"), () => ShowSettings(name));
+                    SuggestRow(SuggestGlyph(s.Glyph, Theme.Ink2), name, T("Réglages"), () => ShowSettings(name));
                 }
             }
 
@@ -182,8 +192,29 @@ public sealed partial class ShellView
     {
         var id = it.Id;
         var sub = it.Field("username") is { Length: > 0 } u ? u : it.Field("email") is { Length: > 0 } m ? m : Watchtower.HostOf(it.Field("url")) is { Length: > 0 } h ? h : Ui.CategoryLabel(it.Category);
-        SuggestRow(ItemIcon(it, 24), it.Title.Length > 0 ? it.Title : Ui.CategoryLabel(it.Category), sub, () => OpenItem(id));
+        SuggestRow(ItemIcon(it, 24), it.Title.Length > 0 ? it.Title : Ui.CategoryLabel(it.Category), sub, () => OpenItem(id),
+            CopyAction(it, it.Field("username") is { Length: > 0 } name ? name : it.Field("email"), "username", T("Identifiant")), Secret(it), SecretLabel(it.Category));
     }
+
+    /// <summary>Copie du secret principal : mot de passe, ou numéro de carte, IBAN, clé d'API selon la catégorie.</summary>
+    private Action? Secret(VaultItem it) => it.Category switch
+    {
+        Categories.Card => CopyAction(it, it.Field("number"), "number", T("Numéro")),
+        Categories.Bank => CopyAction(it, it.Field("iban"), "iban", T("IBAN")),
+        Categories.ApiKey => CopyAction(it, it.Field("credential"), "credential", T("Clé d'API")),
+        _ => CopyAction(it, it.Field("password"), "password", T("Mot de passe")),
+    };
+
+    private static string SecretLabel(string category) => category switch
+    {
+        Categories.Card => T("Copier le numéro"),
+        Categories.Bank => T("Copier l'IBAN"),
+        Categories.ApiKey => T("Copier la clé d'API"),
+        _ => T("Copier le mot de passe"),
+    };
+
+    private Action? CopyAction(VaultItem it, string value, string what, string label) =>
+        value.Length > 0 ? () => _host.Copy(value, it, what, label) : null;
 
     private static Border SuggestGlyph(string glyph, Brush color) => new()
     {
@@ -191,7 +222,7 @@ public sealed partial class ShellView
         Child = Ui.Icon(glyph, 15, color),
     };
 
-    private void SuggestRow(FrameworkElement icon, string title, string sub, Action go)
+    private void SuggestRow(FrameworkElement icon, string title, string sub, Action go, Action? copyUser = null, Action? copySecret = null, string secretLabel = "")
     {
         var g = new Grid { ColumnSpacing = 12 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -212,7 +243,20 @@ public sealed partial class ShellView
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, title + ", " + sub);
         b.Click += (_, _) => RunSuggestion(go);
-        _suggestRows.Children.Add(b);
-        _suggestItems.Add((b, go));
+        // Boutons de copie posés sur la ligne : toujours visibles, sans prendre le focus du champ.
+        var copies = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        void CopyButton(string glyph, string label, string keys, Action copy)
+        {
+            var c = Ui.IconButton(glyph, label, () => RunSuggestion(copy), Theme.Ink2);
+            c.AllowFocusOnInteraction = false; c.IsTabStop = false;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(c, label + " · " + title);
+            ToolTipService.SetToolTip(c, $"{label} ({keys})");
+            copies.Children.Add(c);
+        }
+        if (copyUser != null) CopyButton("\uE77B", T("Copier l'identifiant"), T("Maj+Entrée"), copyUser);
+        if (copySecret != null) CopyButton("\uE8D7", secretLabel, T("Ctrl+Maj+C"), copySecret);
+        g.Padding = new Thickness(0, 0, copies.Children.Count * 34, 0);
+        _suggestRows.Children.Add(new Grid { Children = { b, copies } });
+        _suggestItems.Add((b, go, copyUser, copySecret));
     }
 }

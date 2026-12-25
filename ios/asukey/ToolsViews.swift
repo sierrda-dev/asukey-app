@@ -209,6 +209,14 @@ struct SentinelView: View {
                     .buttonStyle(.plain)
                 }
 
+                let toChange = Set((r.breached + r.reused + r.weak).filter { model.canEdit($0) }.map(\.id)).count
+                if toChange > 0 {
+                    Button { model.passwordChange = PasswordChangeRequest() } label: {
+                        Label(toChange == 1 ? "Changer 1 mot de passe" : "Changer \(toChange) mots de passe", systemImage: "key.viewfinder").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.glassProminent).controlSize(.large)
+                }
+
                 let kinds = Kind.allCases.filter { !$0.items(r).isEmpty }
                 if kinds.isEmpty && r.total > 0 {
                     HStack(spacing: 14) {
@@ -434,7 +442,7 @@ struct SentinelListView: View {
                     Section {
                         ForEach(items) { item in alertRow(item, k) }
                     } footer: {
-                        Text(k.detail + (k.needsNewPassword ? " Balaie un élément vers la gauche pour ouvrir la page de changement de mot de passe du site, ou pour ignorer l'alerte." : " Balaie un élément vers la gauche pour ignorer l'alerte."))
+                        Text(k.detail + (k.needsNewPassword ? " Balaie un élément vers la gauche pour changer son mot de passe pas à pas, ou pour ignorer l'alerte." : " Balaie un élément vers la gauche pour ignorer l'alerte."))
                     }
                 }
             }
@@ -471,8 +479,8 @@ struct SentinelListView: View {
                 if model.canEdit(item) {
                     Button("Ignorer", systemImage: "eye.slash") { model.setIgnored(item, kind: k.ignoreKey, true) }.tint(.gray)
                 }
-                if k.needsNewPassword && model.canChangePassword(item) {
-                    Button("Changer", systemImage: "key.viewfinder") { model.openChangePassword(item) }.tint(Theme.accent)
+                if k.needsNewPassword && model.canEdit(item) {
+                    Button(item.pendingPassword == nil ? "Changer" : "Reprendre", systemImage: "key.viewfinder") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }.tint(Theme.accent)
                 }
             }
     }

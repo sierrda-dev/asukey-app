@@ -64,7 +64,7 @@ internal static class PasswordGenerator
         AutomationProperties.SetName(preview, T("Mot de passe proposé"));
         var bar = new Border { Height = 3, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2) };
         var barTrack = new Grid { Height = 3, Background = Theme.Line2, Children = { bar } };
-        var box = new Border { BorderBrush = Theme.Line2, BorderThickness = new Thickness(1, 1, 1, 0), CornerRadius = new CornerRadius(8, 8, 0, 0), Background = Theme.Surface, Child = preview };
+        var box = new Border { CornerRadius = new CornerRadius(14, 14, 4, 4), Background = Theme.Tonal, Child = preview };
         var strengthText = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(2, 4, 0, 0) };
 
         var options = new StackPanel();
@@ -89,7 +89,7 @@ internal static class PasswordGenerator
 
         Grid Row(string label, FrameworkElement control, bool line = true)
         {
-            var g = new Grid { MinHeight = 46, Padding = new Thickness(2, 6, 2, 6), BorderBrush = Theme.Line2, BorderThickness = new Thickness(0, 0, 0, line ? 1 : 0) };
+            var g = new Grid { MinHeight = 46, Padding = new Thickness(2, 6, 2, 6), BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 0, line ? 1 : 0) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center });

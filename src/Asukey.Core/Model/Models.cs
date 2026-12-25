@@ -37,7 +37,7 @@ public sealed class Profile
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";
     public string Phone { get; set; } = "";
-    /// <summary>Adresse e-mail du compte (0.1.6, Gérer le compte › Vos détails).</summary>
+    /// <summary>Adresse e-mail du compte (0.1.6, Gérer le compte › Tes informations).</summary>
     public string Email { get; set; } = "";
     public string? Photo { get; set; }
     /// <summary>Identité et carte proposées en premier pour remplir les formulaires (page Profil, 0.0.9).</summary>
@@ -141,6 +141,11 @@ public sealed class VaultItem
     public string? By { get; set; }
     /// <summary>Alertes Watchtower ignorées pour cet élément (weak, reused, twofa, passkey, old, insecure, expiring, duplicate…), 0.1.0.</summary>
     public List<string>? Ignore { get; set; }
+    /// <summary>
+    /// Nouveau mot de passe proposé, pas encore confirmé (1.0.0) : le site a peut-être toujours l'ancien, qui reste dans
+    /// <see cref="Fields"/> jusqu'à la confirmation. Voir <c>VaultSession.SetPendingPassword</c>.
+    /// </summary>
+    public HistoryEntry? Pending { get; set; }
     /// <summary>Remplissage automatique sur le site principal (0.1.4) : null = tout le site, « host » = cet hôte seulement, « never » = jamais.</summary>
     public string? UrlMatch { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }

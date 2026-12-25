@@ -53,6 +53,19 @@ enum Captures {
             print("Retour : \(model.filter == before ? "ok" : "raté")")
             model.filter = .sentinel
             await shot(main, out, "\(theme)-5-sentinelle")
+            // Changement de mot de passe pas à pas : étape 1, puis étape 3 (changement commencé).
+            model.passwordChange = PasswordChangeRequest()
+            await shot(main?.attachedSheet ?? main, out, "\(theme)-11-changer-1", sheetOf: main)
+            model.passwordChange = nil
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if let first = model.report.reused.first ?? model.report.weak.first {
+                model.run { try $0.setPendingPassword(first.id, "Exemple-7#captures-Kp9") }
+                model.passwordChange = PasswordChangeRequest(itemId: first.id)
+                await shot(main?.attachedSheet ?? main, out, "\(theme)-11-changer-3", sheetOf: main)
+                model.passwordChange = nil
+                model.run { try $0.setPendingPassword(first.id, nil) }
+                try? await Task.sleep(nanoseconds: 700_000_000)
+            }
             model.filter = .all
             if let main, let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
                 // Fenêtre étroite : barre latérale rangée, recherche raccourcie.

@@ -1,4 +1,5 @@
 ﻿using Asukey.App.Services;
+using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
@@ -10,33 +11,31 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Watchtower (0.1.0) : titre, explication et « Partager mon score », cadran du score
-/// à droite ; barre de robustesse globale ; grandes tuiles (nombre, titre, explication, icône pâle) avec
-/// « Afficher les éléments → » ; alertes ignorées. Depuis 0.4.2 : parcours guidé « Réparer les alertes »
-/// (file compromis → réutilisés → faibles, générateur intégré).
+/// Sentinelle : combien de comptes sont en ordre, ce qu'il faut changer (du plus urgent au moins urgent), puis ce qui peut
+/// attendre. Refaite en 1.0.0 : plus de score sur 100 ni de tuiles, un anneau avec un trait par compte. « Changer » ouvre
+/// le parcours pas à pas (WatchtowerView.Repair.cs) ; chaque sujet « Quand tu auras le temps » ouvre sa liste.
 /// </summary>
 public sealed partial class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
 {
     private readonly AppHost _host;
     private readonly ShellView _shell;
-    // Panneau de détail (liste d'une tuile, alertes ignorées) : recréé à chaque construction de la page. Le garder
-    // d'une page à l'autre plantait au retour du parcours « Réparer » (0x800F1000, « Aucun composant installé
-    // n'a été détecté ») : l'ancienne page, détachée, pouvait encore le retenir pour WinUI. On retient seulement
-    // ce qu'il affichait, et on le réaffiche à partir du nouveau rapport.
-    private StackPanel _detail = new() { Spacing = 8 };
-    private (string Title, string Kind)? _detailShown;
+    // Liste ouverte par-dessus la page (un sujet, ou les alertes ignorées). La page entière est reconstruite à chaque fois :
+    // garder un panneau d'une page à l'autre plantait dans WinUI (0x800F1000).
+    private string? _listShown;
+    private bool _allAlerts; // « Tout afficher » dans « À changer »
     private WatchtowerReport _report;
-    private IReadOnlyDictionary<string, int>? _breaches;
 
     // Parcours guidé (0.4.2) : file d'attente visible dans la Sentinelle, pas seulement l'éditeur en boucle.
     private List<RepairStep>? _repairQueue;
     private int _repairIndex;
     private int _repairFixed;
     private string _proposed = "";
+    private bool _siteOpened;          // page du site ouverte pour l'élément en cours
+    private string? _forcedRepair;     // élément choisi par l'utilisateur : proposé même sans alerte urgente
 
-    public WatchtowerView(AppHost host, ShellView shell, WatchtowerReport report, IReadOnlyDictionary<string, int>? breaches = null)
+    public WatchtowerView(AppHost host, ShellView shell, WatchtowerReport report)
     {
-        _host = host; _shell = shell; _report = report; _breaches = breaches;
+        _host = host; _shell = shell; _report = report;
         Background = Theme.Bg;
         Build();
     }
@@ -44,7 +43,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private void Rebuild()
     {
         var s = _host.Session!;
-        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _breaches);
+        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _host.Breaches);
         _shell.InvalidateReport();
         Build();
     }
@@ -53,245 +52,312 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     {
         if (_repairQueue != null) { BuildRepair(); return; }
 
+        if (_listShown != null && BuildList(_listShown)) return;
+        _listShown = null;
+
         var s = _host.Session!;
         var report = _report;
-        var empty = report.Total == 0;
-        var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 22, 32, 48), MaxWidth = 1160, HorizontalAlignment = HorizontalAlignment.Stretch };
-
-        /* ---------- En-tête : titre, explication, partage | cadran ---------- */
-        var head = new Grid { ColumnSpacing = 24 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var left = Ui.V(10,
-            Ui.H(12, Ui.Icon("", 26, Theme.Ink2), Ui.Heading(T("Sentinelle"), 28)),
-            new TextBlock { Text = T("Alertes sur la sécurité de tes éléments. L'analyse est faite sur cet ordinateur."), FontSize = Theme.Body, Foreground = Theme.Ink2, TextWrapping = TextWrapping.Wrap, MaxWidth = 600, HorizontalAlignment = HorizontalAlignment.Left, LineHeight = 20 });
-        var actions = Ui.H(8);
-        // Réparer d'abord (parcours guidé) ; partager le score reste un lien secondaire.
-        if (!empty)
+        var root = Page();
+        if (report.Total == 0)
         {
-            var urgent = report.Breached.Count + report.Reused.Count + report.Weak.Count;
-            if (urgent > 0)
-                actions.Children.Add(Ui.Button(T("Réparer {0} alerte(s)", urgent), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
-            var shareScore = new HyperlinkButton { Content = T("Partager mon score"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center };
-            shareScore.Click += (_, _) => _host.CopyPublic(
-                T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).", report.Score, T(report.Verdict), report.Total, report.Alerts),
-                T("Score copié. Il ne contient aucune information sur tes éléments."));
-            actions.Children.Add(shareScore);
-        }
-        if (_host.Settings.BreachCheck)
-        {
-            var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
-            actions.Children.Add(Ui.Button(T("Vérifier les fuites maintenant"), async () =>
-            {
-                status.Text = T("Vérification…");
-                try
-                {
-                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-                    var pws = s.Items.Where(i => i.IsActive && i.Field("password").Length > 0).Select(i => i.Field("password")).Distinct().ToList();
-                    var found = await new Hibp(http).CheckAsync(pws);
-                    if (_host.Session is not { } now) return;
-                    _breaches = found;
-                    Rebuild();
-                    // Résultat annoncé (0.1.8) : la page se reconstruit sans rien dire sinon.
-                    var leaked = found.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
-                    var items = now.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
-                    if (leaked.Count == 0)
-                        await Dialogs.InfoAsync(T("Aucune fuite détectée"), T("Aucun de tes {0} mots de passe n'apparaît dans les fuites de données connues.", pws.Count));
-                    else
-                        await Dialogs.InfoAsync(T("Mots de passe dans des fuites"), T("{0} élément(s) utilisent un mot de passe apparu dans des fuites de données. Change-les en priorité.", items));
-                }
-                catch (HttpRequestException e) { status.Text = ""; await Dialogs.ErrorAsync(T("Service indisponible : {0}", e.Message)); }
-                catch (TaskCanceledException) { status.Text = ""; await Dialogs.ErrorAsync(T("Délai dépassé.")); }
-            }, glyph: ""));
-            actions.Children.Add(status);
-        }
-        left.Children.Add(actions);
-        if (!_host.Settings.BreachCheck)
-            left.Children.Add(Ui.Text(T("Active « Vérifier les fuites » dans Réglages › Confidentialité."), 12, muted: true));
-        head.Children.Add(left);
-        var dial = Gauge(empty ? null : report.Score, empty ? T("PAS DE SCORE") : T(report.Verdict).ToUpper(Culture));
-        Grid.SetColumn(dial, 1); head.Children.Add(dial);
-        root.Children.Add(head);
-
-        if (empty)
-        {
-            root.Children.Add(Ui.Card(Ui.V(6, Ui.Text(T("Pas encore de score"), 16, bold: true),
-                Ui.Text(T("Ajoute ou importe des identifiants pour les analyser."), 14, muted: true)), 22));
-            Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+            var none = Ui.Heading(T("Rien à surveiller pour l'instant"), 28);
+            AutomationProperties.SetHeadingLevel(none, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+            root.Children.Add(none);
+            root.Children.Add(Ui.Text(T("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer."), 14, muted: true));
+            Content = Scrolled(root);
             return;
         }
 
-        /* ---------- Robustesse globale ---------- */
-        root.Children.Add(StrengthCard(report));
+        var alerts = report.Alerts;
+        var queue = Watchtower.RepairQueue(report, s.Get, s.CanEdit); // un élément compte une fois, même avec deux alertes
+        root.Children.Add(Header(report, alerts, queue.Count));
 
-        /* ---------- Tuiles ---------- */
-        var tiles = new Grid { ColumnSpacing = 14, RowSpacing = 14 };
-        for (var c = 0; c < 3; c++) tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var red = Windows.UI.Color.FromArgb(0xFF, 0xE5, 0x48, 0x4D);
-        var purple = Windows.UI.Color.FromArgb(0xFF, 0x8E, 0x5C, 0xE6);
-        var grey = Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x8F, 0x98);
-        var amber = Windows.UI.Color.FromArgb(0xFF, 0xE0, 0x8A, 0x1E);
-        void Tile(int count, string title, string desc, string glyph, Windows.UI.Color tint, string link, Action open)
+        /* ---------- À changer ---------- */
+        if (alerts > 0)
         {
-            if (count == 0) return;
-            var n = tiles.Children.Count;
-            if (n % 3 == 0) tiles.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var t = TileCard(count, title, desc, glyph, tint, link, open);
-            Grid.SetRow(t, n / 3); Grid.SetColumn(t, n % 3);
-            tiles.Children.Add(t);
+            var steps = queue.Concat(ReadOnlyAlerts(report, queue)).ToList();
+            var rows = Group(root, T("À changer"));
+            const int First = 8;
+            foreach (var step in _allAlerts ? steps : steps.Take(First))
+            {
+                var it = s.Get(step.Id)!;
+                var target = step.Id;
+                Button? change = null;
+                if (s.CanEdit(it.VaultId))
+                {
+                    change = Ui.Tonal(it.Pending != null ? T("Reprendre") : T("Changer"), () => StartRepairFor(target));
+                    AutomationProperties.SetName(change, (it.Pending != null ? T("Reprendre") : T("Changer")) + " · " + it.Title);
+                }
+                AddRow(rows, ItemRow(it, Reason(it, step.Kind, s), change));
+            }
+            if (!_allAlerts && steps.Count > First)
+                AddRow(rows, LinkRow(T("Tout afficher ({0})", steps.Count), () => { _allAlerts = true; Build(); }));
         }
-        void List(string title, string desc, List<string> ids, string kind) => ShowList(title, desc, ids, kind);
-        var show = T("Afficher les éléments");
+
+        /* ---------- Quand tu auras le temps ---------- */
+        var later = new List<(string Glyph, string Title, string Line, Action Open)>();
+        void Topic(string kind, string glyph, int n, string one, string many, string text)
+        {
+            if (n > 0) later.Add((glyph, n == 1 ? one : T(many, n), text, () => ShowList(kind)));
+        }
         if (!s.HasRecovery)
-            Tile(1, T("Clé de récupération manquante"), T("Crée ton kit d'urgence. Sans clé de récupération, un mot de passe maître oublié est irrécupérable."), "", red, T("Configurer"), () => _shell.ShowSettings(T("Sécurité")));
-        Tile(report.Breached.Count, T("Mots de passe compromis"), T("Mots de passe apparus dans des fuites de données. Change-les en priorité."), "", red, show, () => List(T("Mots de passe compromis"), "", report.Breached, "breached"));
-        Tile(report.Reused.Count, T("Mots de passe réutilisés"), T("Mots de passe utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques."), "", red, show, () => List(T("Mots de passe réutilisés"), "", report.Reused, "reused"));
-        Tile(report.Weak.Count, T("Mots de passe faibles"), T("Mots de passe faciles à deviner. Remplace-les par des mots de passe robustes."), "", red, show, () => List(T("Mots de passe faibles"), "", report.Weak, "weak"));
-        Tile(report.Insecure.Count, T("Sites non sécurisés"), T("Sites en http:// : ce que tu y saisis circule en clair."), "", red, show, () => List(T("Sites non sécurisés"), "", report.Insecure, "insecure"));
-        Tile(report.Duplicates.Count, T("Doublons"), T("Éléments identiques. Supprime les doublons."), "", grey, show, () => List(T("Doublons"), "", report.Duplicates, "duplicate"));
-        Tile(report.PasskeyAvailable.Count, T("Clés d'accès possibles"), T("Ces sites acceptent les passkeys, plus sûres que les mots de passe."), "", purple, show, () => List(T("Clés d'accès possibles"), "", report.PasskeyAvailable, "passkey"));
-        Tile(report.TwoFactor.Count, T("2FA disponible"), T("Sites qui proposent la 2FA, pas encore configurée."), "", purple, show, () => List(T("2FA disponible"), "", report.TwoFactor, "twofa"));
-        Tile(report.Expiring.Count, T("Expirent bientôt"), T("Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."), "", amber, show, () => List(T("Expirent bientôt"), "", report.Expiring, "expiring"));
-        Tile(report.Old.Count, T("Mots de passe anciens"), T("Inchangés depuis plus d'un an."), "", amber, show, () => List(T("Mots de passe anciens"), "", report.Old, "old"));
-        // Dernière ligne incomplète (0.2.0) : la dernière tuile prend la place restante, plutôt qu'une carte seule
-        // au milieu d'un grand vide.
-        if (tiles.Children.Count % 3 != 0 && tiles.Children[^1] is Border lastTile)
+            later.Add(("\uEB51", T("Créer ton kit d'urgence"), T("Pour retrouver ton coffre si tu oublies le mot de passe maître"), () => _shell.ShowSettings(T("Sécurité"))));
+        Topic("expiring", "\uE823", report.Expiring.Count, T("1 élément expire bientôt"), "{0} éléments expirent bientôt", T("Cartes, papiers, documents ou clés"));
+        Topic("twofa", "\uE916", report.TwoFactor.Count, T("Activer la 2FA sur 1 site"), "Activer la 2FA sur {0} sites", T("Un code en plus du mot de passe"));
+        Topic("passkey", "\uE8D7", report.PasskeyAvailable.Count, T("Créer une clé d'accès sur 1 site"), "Créer une clé d'accès sur {0} sites", T("Plus sûre qu'un mot de passe, et rien à retenir"));
+        Topic("insecure", "\uE774", report.Insecure.Count, T("1 adresse de site non sécurisée"), "{0} adresses de site non sécurisées", T("En http://, ce que tu saisis circule en clair"));
+        Topic("old", "\uE81C", report.Old.Count, T("1 mot de passe a plus d'un an"), "{0} mots de passe ont plus d'un an", T("À renouveler pour tes comptes importants"));
+        Topic("duplicate", "\uE8C8", report.Duplicates.Count, T("1 doublon à ranger"), "{0} doublons à ranger", T("Éléments identiques, tu peux n'en garder qu'un"));
+        if (later.Count > 0)
         {
-            Grid.SetColumnSpan(lastTile, 3 - (tiles.Children.Count - 1) % 3);
-            if (lastTile.Child is Grid tg && tg.Children.OfType<Grid>().FirstOrDefault() is { } tb) tb.MinHeight = 0; // carte large : pas de vide en hauteur
-        }
-        if (tiles.Children.Count > 0) root.Children.Add(tiles);
-        else root.Children.Add(Ui.Banner(T("Aucun problème détecté."), "good"));
-
-        // Panneau de détail neuf à chaque construction (voir _detail), rouvert sur ce qu'il montrait.
-        _detail = new StackPanel { Spacing = 8 };
-        root.Children.Add(_detail);
-        ReopenDetail(report);
-
-        /* ---------- Alertes ignorées ---------- */
-        if (report.Ignored.Count > 0)
-        {
-            var ignored = new HyperlinkButton { HorizontalAlignment = HorizontalAlignment.Right, Foreground = Theme.AccentText };
-            ignored.Content = Ui.H(8, Ui.Icon("", 14, Theme.AccentText), new TextBlock { Text = T("Afficher les alertes ignorées ({0})", report.Ignored.Count), FontSize = Theme.Body });
-            ignored.Click += (_, _) => ShowIgnored();
-            root.Children.Add(ignored);
+            var rows = Group(root, T("Quand tu auras le temps"));
+            foreach (var (glyph, title, text, open) in later) AddRow(rows, TopicRow(glyph, title, text, open));
         }
 
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        /* ---------- Fuites et alertes ignorées ---------- */
+        root.Children.Add(Footer(report, s));
+        Content = Scrolled(root);
     }
 
-    /* ---------------- Cadran ---------------- */
-
-    /// <summary>Cadran en arc de 270° : graduations, arc dégradé bleu jusqu'au score, repère triangulaire, score et appréciation.</summary>
-    private static Grid Gauge(int? score, string label)
+    /// <summary>En-tête : ce qu'il y a à faire, avec le bouton pour commencer, et l'anneau des comptes en ordre.</summary>
+    private Grid Header(WatchtowerReport report, int alerts, int toChange)
     {
-        const double size = 190, cx = 95, cy = 95, r = 80;
-        var c = new Canvas { Width = size, Height = size };
-        static Windows.Foundation.Point P(double cx, double cy, double r, double deg) => new(cx + r * Math.Cos(deg * Math.PI / 180), cy + r * Math.Sin(deg * Math.PI / 180));
-        Microsoft.UI.Xaml.Shapes.Path Arc(double from, double to, double radius, Brush brush, double thickness) => new()
+        var headline = Ui.Heading(alerts switch { 0 => T("Tout est en ordre"), 1 => T("1 mot de passe à changer"), _ => T("{0} mots de passe à changer", alerts) }, 28);
+        headline.LineHeight = 38;
+        AutomationProperties.SetHeadingLevel(headline, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        var line = Ui.Text(alerts == 0 ? T("Aucun mot de passe à changer. asukey te préviendra si ça change.")
+            : toChange == 0 ? T("Ils sont dans des coffres en lecture seule : leur propriétaire peut les changer.")
+            : T("Commence par le premier, une minute suffit."), 14, muted: true);
+        var left = Ui.V(8, headline, line);
+        left.VerticalAlignment = VerticalAlignment.Center;
+        if (toChange > 0)
         {
-            Stroke = brush, StrokeThickness = thickness, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
-            Data = new PathGeometry { Figures = { new PathFigure { StartPoint = P(cx, cy, radius, from), IsClosed = false, Segments = { new ArcSegment { Point = P(cx, cy, radius, to), Size = new Windows.Foundation.Size(radius, radius), SweepDirection = SweepDirection.Clockwise, IsLargeArc = to - from > 180 } } } } },
+            var start = Ui.Button(toChange == 1 ? T("Changer ce mot de passe") : T("Changer un par un"), () => _ = StartRepairAsync(), accent: true);
+            start.Margin = new Thickness(0, 12, 0, 0);
+            left.Children.Add(start);
+        }
+        var head = new Grid { ColumnSpacing = 40 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var ring = Ring(report.Total - alerts, report.Total);
+        Grid.SetColumn(ring, 1); head.Children.Add(left); head.Children.Add(ring);
+        // Fenêtre étroite : l'anneau passe au-dessus du texte.
+        var stacked = false;
+        head.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 480;
+            if (narrow == stacked) return;
+            stacked = narrow;
+            Grid.SetRow(left, narrow ? 1 : 0); Grid.SetColumnSpan(left, narrow ? 2 : 1);
+            Grid.SetColumn(ring, narrow ? 0 : 1); Grid.SetColumnSpan(ring, narrow ? 2 : 1);
+            ring.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            ring.Margin = new Thickness(0, 0, 0, narrow ? 24 : 0);
         };
-        c.Children.Add(Arc(135, 405, r, Theme.Line, 14));
-        var value = score ?? 0;
-        if (score != null && value > 0)
+        return head;
+    }
+
+    /// <summary>Page défilante. La grille autour garde la colonne centrée : posée seule dans le ScrollViewer, elle débordait à droite.</summary>
+    private static Grid Scrolled(StackPanel page) => SlimScroll.Wrap(new ScrollViewer { Content = new Grid { Children = { page } } });
+
+    private static StackPanel Page() => new() { Padding = new Thickness(32, 40, 32, 48), MaxWidth = 744, HorizontalAlignment = HorizontalAlignment.Stretch };
+
+    /// <summary>Alertes d'éléments qu'on ne peut pas modifier (coffre partagé en lecture seule) : montrées, sans bouton.</summary>
+    private IEnumerable<RepairStep> ReadOnlyAlerts(WatchtowerReport r, List<RepairStep> queue)
+    {
+        var s = _host.Session!;
+        var seen = queue.Select(q => q.Id).ToHashSet();
+        foreach (var (ids, kind) in new[] { (r.Breached, "breached"), (r.Reused, "reused"), (r.Weak, "weak") })
+            foreach (var id in ids)
+                if (s.Get(id) != null && seen.Add(id)) yield return new RepairStep(id, kind);
+    }
+
+    /// <summary>Raison en quelques mots, sous le nom du compte.</summary>
+    private static string Reason(VaultItem it, string kind, VaultSession s)
+    {
+        if (it.Pending != null) return T("Changement commencé, à confirmer");
+        if (kind == "breached") return T("Trouvé dans une fuite de données");
+        if (kind == "weak") return T("Facile à deviner");
+        var same = Watchtower.SamePassword(s.Items, it);
+        return same.Count switch
         {
-            var grad = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 1), EndPoint = new Windows.Foundation.Point(1, 0) };
-            grad.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0xFF, 0x7C, 0xC4, 0xF7), Offset = 0 });
-            grad.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0xFF, 0x0B, 0x6C, 0xF2), Offset = 0.6 });
-            grad.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0xFF, 0x2A, 0x3B, 0x8F), Offset = 1 });
-            c.Children.Add(Arc(135, 135 + 270 * Math.Max(value, 1) / 100.0, r, grad, 14));
-        }
-        // Graduations
-        for (var i = 0; i <= 30; i++)
+            0 => T("Mot de passe utilisé sur plusieurs sites"),
+            1 => T("Même mot de passe que {0}", same[0].Title),
+            _ => T("Même mot de passe que {0} et {1} autre(s)", same[0].Title, same.Count - 1),
+        };
+    }
+
+    /// <summary>Bas de page : vérification des fuites, et alertes ignorées.</summary>
+    private StackPanel Footer(WatchtowerReport report, VaultSession s)
+    {
+        var foot = new StackPanel { Spacing = 10, Margin = new Thickness(0, 28, 0, 0) };
+        if (_host.Settings.BreachCheck)
         {
-            var deg = 135 + 270.0 * i / 30;
-            var a = P(cx, cy, r - 3, deg); var b = P(cx, cy, r + 3, deg);
-            c.Children.Add(new Microsoft.UI.Xaml.Shapes.Line { X1 = a.X, Y1 = a.Y, X2 = b.X, Y2 = b.Y, Stroke = new SolidColorBrush(Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)), StrokeThickness = 1 });
+            var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
+            var check = Ui.Tonal(T("Vérifier les fuites maintenant"), () => { });
+            check.Click += (_, _) => _ = CheckBreachesAsync(s, check, status);
+            foot.Children.Add(Ui.H(12, check, status));
         }
-        // Repère triangulaire à l'intérieur de l'arc, à la position du score
-        if (score != null)
+        else foot.Children.Add(Ui.Text(T("Active « Vérifier les fuites » dans Réglages › Confidentialité."), 12, muted: true));
+        if (report.Ignored.Count > 0)
         {
-            var deg = 135 + 270 * value / 100.0;
-            var tip = P(cx, cy, r - 16, deg); var b1 = P(cx, cy, r - 30, deg - 6); var b2 = P(cx, cy, r - 30, deg + 6);
-            c.Children.Add(new Microsoft.UI.Xaml.Shapes.Polygon { Points = { tip, b1, b2 }, Fill = Theme.Accent });
+            var see = Ui.Tonal(T("Afficher les alertes ignorées ({0})", report.Ignored.Count), () => ShowList("ignored"));
+            see.HorizontalAlignment = HorizontalAlignment.Left; foot.Children.Add(see);
         }
-        var g = new Grid { Width = size, Height = size };
-        g.Children.Add(c);
-        var text = Ui.V(0,
-            new TextBlock { Text = score?.ToString(Culture) ?? "—", FontSize = Theme.TitleLarge, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontFamily = Theme.Display, Foreground = Theme.Ink, HorizontalAlignment = HorizontalAlignment.Center },
-            new TextBlock { Text = label, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 40, Foreground = Theme.Ink2, HorizontalAlignment = HorizontalAlignment.Center });
-        text.VerticalAlignment = VerticalAlignment.Center; text.Margin = new Thickness(0, 12, 0, 0);
-        g.Children.Add(text);
-        AutomationProperties.SetName(g, score == null ? label : T("Score de sécurité : {0} sur 100, {1}", score.Value, label));
+        foot.Children.Add(Ui.Text(T("L'analyse est faite sur cet ordinateur."), 12, muted: true));
+        return foot;
+    }
+
+    private async Task CheckBreachesAsync(VaultSession s, Button check, TextBlock status)
+    {
+        check.IsEnabled = false;
+        status.Text = T("Vérification…");
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            var pws = s.Items.Where(i => i.IsActive && i.Field("password").Length > 0).Select(i => i.Field("password")).Distinct().ToList();
+            var found = await new Hibp(http).CheckAsync(pws);
+            if (_host.Session is not { } now) return;
+            _host.Breaches = found;
+            Rebuild();
+            // Résultat annoncé (0.1.8) : la page se reconstruit sans rien dire sinon.
+            var leaked = found.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
+            var items = now.Items.Count(i => i.IsActive && leaked.Contains(i.Field("password")));
+            if (leaked.Count == 0)
+                await Dialogs.InfoAsync(T("Aucune fuite détectée"), T("Aucun de tes {0} mots de passe n'apparaît dans les fuites de données connues.", pws.Count));
+            else
+                await Dialogs.InfoAsync(T("Mots de passe dans des fuites"), T("{0} élément(s) utilisent un mot de passe apparu dans des fuites de données. Change-les en priorité.", items));
+        }
+        catch (HttpRequestException e) { status.Text = ""; check.IsEnabled = true; await Dialogs.ErrorAsync(T("Service indisponible : {0}", e.Message)); }
+        catch (TaskCanceledException) { status.Text = ""; check.IsEnabled = true; await Dialogs.ErrorAsync(T("Délai dépassé.")); }
+    }
+
+    /* ---------------- Anneau ---------------- */
+
+    /// <summary>
+    /// Anneau des comptes en ordre : un trait par compte, plein s'il est en ordre, gris sinon. Au-delà de 60 comptes les
+    /// traits se toucheraient : un seul arc, à la même proportion.
+    /// </summary>
+    private static Grid Ring(int ok, int total)
+    {
+        const double size = 172, c = size / 2, r = 76, thick = 12;
+        static Windows.Foundation.Point P(double a) => new(c + r * Math.Sin(a), c - r * Math.Cos(a));
+        static Microsoft.UI.Xaml.Shapes.Path Arc(double from, double to, Brush brush) => new()
+        {
+            Stroke = brush, StrokeThickness = thick,
+            Data = new PathGeometry
+            {
+                Figures =
+                {
+                    new PathFigure
+                    {
+                        StartPoint = P(from), IsClosed = false,
+                        Segments = { new ArcSegment { Point = P(to), Size = new Windows.Foundation.Size(r, r), SweepDirection = SweepDirection.Clockwise, IsLargeArc = to - from > Math.PI } },
+                    },
+                },
+            },
+        };
+        var on = Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
+        Brush off = Theme.HighContrast ? Theme.Muted : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x38 : (byte)0x24);
+        var canvas = new Canvas { Width = size, Height = size };
+        const double full = 2 * Math.PI;
+        if (total <= 60)
+        {
+            var step = full / total;
+            var gap = total == 1 ? 0.001 : Math.Min(0.11, step * 0.42); // un cercle fermé ne se dessine pas d'un seul arc
+            for (var i = 0; i < total; i++) canvas.Children.Add(Arc(i * step + gap / 2, (i + 1) * step - gap / 2, i < ok ? on : off));
+        }
+        else
+        {
+            canvas.Children.Add(Arc(0, full - 0.001, off));
+            if (ok > 0) canvas.Children.Add(Arc(0, Math.Min(full * ok / total, full - 0.001), on));
+        }
+        var number = new TextBlock { Text = ok.ToString(Culture), FontSize = Theme.TitleLarge + 4, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontFamily = Theme.Display, Foreground = Theme.Ink, HorizontalAlignment = HorizontalAlignment.Center, TextLineBounds = TextLineBounds.Tight };
+        var text = Ui.V(9, number, new TextBlock { Text = T("sur {0} en ordre", total), FontSize = Theme.Caption, Foreground = Theme.Muted, HorizontalAlignment = HorizontalAlignment.Center });
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var g = new Grid { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Children = { canvas, text } };
+        AutomationProperties.SetName(g, T("Comptes en ordre : {0} sur {1}.", ok, total));
         return g;
     }
 
-    /* ---------------- Robustesse globale ---------------- */
-    private static Border StrengthCard(WatchtowerReport r)
+    /* ---------------- Lignes ---------------- */
+    /// <summary>Titre de groupe et sa liste, séparée par des traits fins.</summary>
+    private static StackPanel Group(StackPanel root, string title)
     {
-        var colors = new[] { "#1a9e0b", "#2fbf2f", "#86d93a", "#f5d623", "#f59e0b" };
-        var bar = new Grid { Height = 16, ColumnSpacing = 3 };
-        var total = Math.Max(1, r.StrengthBuckets.Sum());
-        var legend = Ui.H(18);
-        for (var i = 0; i < 5; i++)
-        {
-            var n = r.StrengthBuckets[i];
-            if (n == 0) continue;
-            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(n, total / 40.0), GridUnitType.Star) });
-            var seg = new Border { CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Theme.Parse(colors[i])) };
-            ToolTipService.SetToolTip(seg, $"{T(WatchtowerReport.BucketLabels[i])} : {n}");
-            Grid.SetColumn(seg, bar.ColumnDefinitions.Count - 1);
-            bar.Children.Add(seg);
-            legend.Children.Add(Ui.H(6, new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Theme.Parse(colors[i])), VerticalAlignment = VerticalAlignment.Center },
-                new TextBlock { Text = $"{T(WatchtowerReport.BucketLabels[i])} ({n})", FontSize = Theme.Caption, Foreground = Theme.Ink2 }));
-        }
-        return new Border
-        {
-            CornerRadius = Theme.RadiusCard, Background = Theme.CardBg, BorderBrush = Theme.Glass ? Theme.LayerStroke : Theme.Line2, BorderThickness = new Thickness(1), Padding = new Thickness(18, 16, 18, 16),
-            Child = Ui.V(12, Ui.Text(T("Robustesse globale des mots de passe"), 17, bold: true), bar, legend),
-        };
+        var t = Ui.Text(title, 15, bold: true);
+        t.Margin = new Thickness(0, 40, 0, 10);
+        AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        root.Children.Add(t);
+        var rows = new StackPanel { Children = { Ui.Rule() } };
+        root.Children.Add(rows);
+        return rows;
     }
 
-    /* ---------------- Tuiles ---------------- */
-    private static Border TileCard(int count, string title, string desc, string glyph, Windows.UI.Color tint, string link, Action open)
+    private static void AddRow(StackPanel rows, FrameworkElement row) { rows.Children.Add(row); rows.Children.Add(Ui.Rule()); }
+
+    /// <summary>Bouton sur toute la largeur ; le survol déborde de 12 px, le texte reste aligné avec les titres.</summary>
+    private static Button RowButton(UIElement content, string name, Action click)
     {
-        var g = new Grid();
-        g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var body = new Grid { Padding = new Thickness(16, 14, 16, 14), MinHeight = 168 };
-        body.Background = new LinearGradientBrush
+        var b = new Button
         {
-            StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
-            GradientStops = { new GradientStop { Color = Windows.UI.Color.FromArgb(0x16, tint.R, tint.G, tint.B), Offset = 0 }, new GradientStop { Color = Windows.UI.Color.FromArgb(0x00, tint.R, tint.G, tint.B), Offset = 0.7 } },
+            Content = content, MinHeight = 60, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(-12, 0, -12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        // Gravité visible (0.2.0) : icône dans la couleur de la gravité, et pastille « Urgent / À faire / Conseil ».
-        var tintBrush = new SolidColorBrush(tint);
-        var icon = new FontIcon { Glyph = glyph, FontFamily = Theme.Icons, FontSize = 40, Foreground = Theme.HighContrast ? Theme.Ink : new SolidColorBrush(Windows.UI.Color.FromArgb(0xB0, tint.R, tint.G, tint.B)), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 4, 4, 0) };
-        body.Children.Add(icon);
-        var severity = tint.R > 0xD0 && tint.G < 0x60 ? T("Urgent") : tint.R > 0xD0 ? T("À faire") : tint.B > 0xD0 ? T("Conseil") : T("Rangement");
-        var chip = Ui.Chip(severity, Theme.HighContrast ? Theme.Ink : tintBrush, Theme.HighContrast ? Theme.Transparent : Theme.Soft(tintBrush, 0x26));
-        chip.HorizontalAlignment = HorizontalAlignment.Left;
-        var number = Ui.H(10, new TextBlock { Text = count.ToString(Culture), FontSize = 40, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontFamily = Theme.Display, Foreground = Theme.Ink }, chip);
-        chip.VerticalAlignment = VerticalAlignment.Center;
-        var text = Ui.V(6,
-            number,
-            new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) },
-            new TextBlock { Text = desc, FontSize = Theme.Caption, Foreground = Theme.Ink2, TextWrapping = TextWrapping.Wrap, LineHeight = 16 });
-        body.Children.Add(text);
-        g.Children.Add(body);
-        var footContent = new Grid();
-        footContent.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        footContent.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        footContent.Children.Add(new TextBlock { Text = link, FontSize = Theme.Body, Foreground = Theme.AccentText });
-        var arrow = Ui.Icon("", 14, Theme.AccentText); Grid.SetColumn(arrow, 1); footContent.Children.Add(arrow);
-        var foot = new Button { Content = footContent, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(16, 11, 16, 12), CornerRadius = new CornerRadius(0, 0, 8, 8), BorderThickness = new Thickness(0, 1, 0, 0) };
-        Ui.Paint(foot, Theme.Surface, Theme.Surface2, Theme.AccentText, Theme.Line);
-        foot.Click += (_, _) => open();
-        AutomationProperties.SetName(foot, $"{title} ({count}) : {link}");
-        Grid.SetRow(foot, 1); g.Children.Add(foot);
-        return new Border { CornerRadius = Theme.RadiusCard, Background = Theme.CardBg, BorderBrush = Theme.Glass ? Theme.LayerStroke : Theme.Line2, BorderThickness = new Thickness(1), Child = g };
+        Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
+        b.Click += (_, _) => click();
+        AutomationProperties.SetName(b, name);
+        return b;
+    }
+
+    private static StackPanel TwoLines(string title, string line, bool strong)
+    {
+        var m = Ui.V(1, Ui.Text(title, 14, bold: strong, wrap: false), Ui.Text(line, 12.5, muted: true, wrap: false));
+        m.VerticalAlignment = VerticalAlignment.Center;
+        return m;
+    }
+
+    private static Button TopicRow(string glyph, string title, string line, Action open)
+    {
+        var g = new Grid { ColumnSpacing = 14 };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var icon = Ui.Icon(glyph, 16, Theme.Ink2); icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = Theme.Pill(36), Background = Theme.QuietTile, VerticalAlignment = VerticalAlignment.Center, Child = icon });
+        var text = TwoLines(title, line, strong: false);
+        Grid.SetColumn(text, 1); g.Children.Add(text);
+        var chevron = Ui.Icon("\uE76C", 14, Theme.Muted); chevron.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(chevron, 2); g.Children.Add(chevron);
+        return RowButton(g, $"{title}. {line}", open);
+    }
+
+    private static Button LinkRow(string text, Action click)
+    {
+        var b = RowButton(new TextBlock { Text = text, FontSize = Theme.Body, Foreground = Theme.AccentText }, text, click);
+        b.MinHeight = 48;
+        return b;
+    }
+
+    /// <summary>Un élément : icône, nom, une ligne de texte ; un clic ouvre sa fiche. <paramref name="action"/> à droite.</summary>
+    private Grid ItemRow(VaultItem it, string line, FrameworkElement? action)
+    {
+        var g = new Grid { ColumnSpacing = 14 };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var icon = ShellView.ItemIcon(it, 36); icon.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(icon);
+        var m = TwoLines(it.Title, line, strong: true);
+        Grid.SetColumn(m, 1); g.Children.Add(m);
+        var id = it.Id;
+        var open = RowButton(g, $"{it.Title}. {line}", () => _shell.OpenItem(id));
+        // L'action est à côté du bouton de la ligne, pas dedans : deux arrêts distincts au clavier.
+        var row = new Grid { ColumnSpacing = 20 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(open);
+        if (action != null) { action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 1); row.Children.Add(action); }
+        return row;
     }
 
     /* ---------------- Listes ---------------- */
@@ -302,27 +368,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         "twofa" => T("2FA disponible"), "expiring" => T("Expirent bientôt"), "old" => T("Mots de passe anciens"), _ => kind,
     };
 
-    private Button ItemRow(string id, FrameworkElement? action)
-    {
-        var s = _host.Session!;
-        var it = s.Get(id)!;
-        var g = new Grid { ColumnSpacing = 12 };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(ShellView.ItemIcon(it, 32));
-        var m = Ui.V(0, Ui.Text(it.Title, 14, bold: true, wrap: false), Ui.Text(it.Field("username").Length > 0 ? it.Field("username") : Ui.CategoryLabel(it.Category), 12.5, muted: true, wrap: false));
-        m.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(m, 1); g.Children.Add(m);
-        if (action != null) { action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 2); g.Children.Add(action); }
-        var b = new Button { Content = g, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 10, 10, 10), CornerRadius = new CornerRadius(0), BorderThickness = new Thickness(0, 0, 0, 1) };
-        Ui.Paint(b, Theme.Transparent, Theme.Surface2, Theme.Ink, Theme.Line);
-        b.Click += (_, _) => _shell.OpenItem(id);
-        AutomationProperties.SetName(b, it.Title);
-        return b;
-    }
-
-    /// <summary>Liste du rapport qui correspond à une tuile.</summary>
+    /// <summary>Liste du rapport qui correspond à un sujet.</summary>
     private static List<string>? IdsFor(WatchtowerReport r, string kind) => kind switch
     {
         "breached" => r.Breached, "reused" => r.Reused, "weak" => r.Weak, "insecure" => r.Insecure,
@@ -330,82 +376,80 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         "expiring" => r.Expiring, "old" => r.Old, _ => null,
     };
 
-    /// <summary>Après une reconstruction (ex. « Ignorer »), réaffiche le détail ouvert avec les données à jour.</summary>
-    private void ReopenDetail(WatchtowerReport report)
+    private void ShowList(string kind)
     {
-        if (_detailShown is not { } shown) return;
-        if (shown.Kind == "ignored")
-        {
-            if (report.Ignored.Count > 0) ShowIgnored(); else _detailShown = null;
-            return;
-        }
-        if (IdsFor(report, shown.Kind) is { Count: > 0 } ids) ShowList(shown.Title, "", ids, shown.Kind);
-        else _detailShown = null;
+        _listShown = kind;
+        Build();
     }
 
-    private void CloseDetail()
-    {
-        _detailShown = null;
-        _detail.Children.Clear();
-    }
-
-    private void ShowList(string title, string desc, List<string> ids, string kind)
+    /// <summary>
+    /// Liste d'un sujet (ou des alertes ignorées), à la place de la page, avec « ← Sentinelle ». Faux si elle est vide :
+    /// la page principale s'affiche (dernière alerte ignorée ou corrigée).
+    /// </summary>
+    private bool BuildList(string kind)
     {
         var s = _host.Session!;
-        _detailShown = (title, kind);
-        _detail.Children.Clear();
-        var head = new Grid();
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.Children.Add(Ui.Text($"{title} ({ids.Count})", 15, bold: true));
-        var close = Ui.IconButton("", T("Fermer"), CloseDetail, Theme.Ink2);
-        Grid.SetColumn(close, 1); head.Children.Add(close);
-        _detail.Children.Add(head);
-        var box = new StackPanel();
-        foreach (var id in ids.Where(i => s.Get(i) != null))
+        var ignored = kind == "ignored";
+        var ids = (ignored ? _report.Ignored : (IdsFor(_report, kind) ?? []).Select(id => (Id: id, Kind: kind))).Where(x => s.Get(x.Id) != null).ToList();
+        if (ids.Count == 0) return false;
+
+        var root = Page();
+        root.Padding = new Thickness(32, 14, 32, 48);
+        var back = BackButton(() => { _listShown = null; Build(); });
+        root.Children.Add(back);
+        var title = Ui.Heading(ignored ? T("Alertes ignorées") : KindLabel(kind), 24);
+        title.Margin = new Thickness(0, 16, 0, 6);
+        AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        root.Children.Add(title);
+        var intro = Ui.Text(ignored ? T("asukey ne te signale plus ces problèmes.") : KindHelp(kind), 14, muted: true);
+        intro.Margin = new Thickness(0, 0, 0, 18);
+        root.Children.Add(intro);
+        var rows = new StackPanel { Children = { Ui.Rule() } };
+        foreach (var (id, k) in ids)
         {
             var it = s.Get(id)!;
-            FrameworkElement? ignore = null;
+            var acts = Ui.H(4);
             if (s.CanEdit(it.VaultId))
             {
-                var b = new Button { Content = T("Ignorer"), Padding = new Thickness(10, 4, 10, 4), FontSize = Theme.Caption };
-                ToolTipService.SetToolTip(b, T("Ne plus signaler ce problème pour cet élément"));
-                var itemId = id;
-                b.Click += (_, _) => _ = IgnoreAsync(s, itemId, kind, true);
-                ignore = b;
+                // De l'alerte au changement pas à pas (1.0.0) : copier le nouveau, le changer sur le site, confirmer.
+                if (!ignored && k == "old") acts.Children.Add(Ui.Tonal(it.Pending != null ? T("Reprendre") : T("Changer"), () => StartRepairFor(id)));
+                var toggle = Ui.Subtle(ignored ? T("Ne plus ignorer") : T("Ignorer"), () => _ = IgnoreAsync(s, id, k, !ignored));
+                if (!ignored) ToolTipService.SetToolTip(toggle, T("Ne plus signaler ce problème pour cet élément"));
+                acts.Children.Add(toggle);
             }
-            // Changer sur le site (0.4.0) : de l'alerte à la page du site où l'on change son mot de passe.
-            if (kind is "breached" or "reused" or "weak" or "old" && ChangePassword.Available(it))
-            {
-                var change = new Button { Content = T("Changer sur le site"), Padding = new Thickness(10, 4, 10, 4), FontSize = Theme.Caption };
-                ToolTipService.SetToolTip(change, T("Ouvre la page du site où l'on change son mot de passe"));
-                var target = it;
-                change.Click += (_, _) => _ = ChangePassword.OpenAsync(_host, target);
-                ignore = ignore == null ? change : (FrameworkElement)Ui.H(8, change, ignore);
-            }
-            box.Children.Add(ItemRow(id, ignore));
+            var line = ignored ? KindLabel(k) : k == "expiring" && Watchtower.ExpiryOf(it) is { } when
+                ? (when < DateTime.Today ? T("Expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("Expire le {0}", when.ToString("d MMMM yyyy", Culture)))
+                : RowView.SubtitleOf(it);
+            AddRow(rows, ItemRow(it, line, acts.Children.Count > 0 ? acts : null));
         }
-        _detail.Children.Add(Ui.Card(box, 0));
-        _detail.StartBringIntoView();
-        _ = desc;
+        root.Children.Add(rows);
+        Content = Scrolled(root);
+        _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
+        return true;
     }
 
-    private void ShowIgnored()
+    private static string KindHelp(string kind) => kind switch
     {
-        var s = _host.Session!;
-        _detailShown = ("", "ignored"); // titre recalculé par ShowIgnored
-        _detail.Children.Clear();
-        _detail.Children.Add(Ui.Text(T("Alertes ignorées ({0})", _report.Ignored.Count), 15, bold: true));
-        var box = new StackPanel();
-        foreach (var (id, kind) in _report.Ignored.Where(x => s.Get(x.Id) != null))
+        "insecure" => T("Sites en http:// : ce que tu y saisis circule en clair."),
+        "duplicate" => T("Éléments identiques. Supprime les doublons."),
+        "passkey" => T("Ces sites acceptent les passkeys, plus sûres que les mots de passe."),
+        "twofa" => T("Sites qui proposent la 2FA, pas encore configurée."),
+        "expiring" => T("Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."),
+        "old" => T("Inchangés depuis plus d'un an."),
+        _ => "",
+    };
+
+    private static Button BackButton(Action click)
+    {
+        var b = new Button
         {
-            var restore = new Button { Content = T("Ne plus ignorer"), Padding = new Thickness(10, 4, 10, 4), FontSize = Theme.Caption };
-            restore.Click += (_, _) => _ = IgnoreAsync(s, id, kind, false);
-            var right = Ui.H(10, Ui.Text(KindLabel(kind), 12.5, muted: true), restore);
-            box.Children.Add(ItemRow(id, right));
-        }
-        _detail.Children.Add(Ui.Card(box, 0));
-        _detail.StartBringIntoView();
+            Content = Ui.H(8, Ui.Icon("\uE72B", 14, Theme.AccentText), new TextBlock { Text = T("Sentinelle"), FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center }),
+            MinHeight = 32, Padding = new Thickness(10, 5, 12, 6), Margin = new Thickness(-10, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.AccentText);
+        AutomationProperties.SetName(b, T("Revenir à la Sentinelle"));
+        b.Click += (_, _) => click();
+        return b;
     }
 
     private async Task IgnoreAsync(VaultSession s, string id, string kind, bool ignored)
@@ -413,5 +457,4 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         await _host.VaultAsync(() => s.SetAlertIgnored(id, kind, ignored));
         Rebuild();
     }
-
 }

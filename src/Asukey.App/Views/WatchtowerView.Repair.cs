@@ -12,9 +12,9 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Parcours guidé « Réparer les alertes » (0.4.2) : file compromis → réutilisés → faibles, avec générateur
-/// intégré, copie, ouverture de la page du site, et marquage traité / ignoré / passé — dans la Sentinelle,
-/// sans enchaîner l'éditeur complet.
+/// Changer un mot de passe pas à pas (1.0.0, avant : « Réparer les alertes » 0.4.2) : copier le nouveau, le changer sur le
+/// site, confirmer. L'ancien reste dans la fiche jusqu'à la confirmation, et le nouveau est enregistré à côté dès qu'il est
+/// copié (<see cref="VaultItem.Pending"/>) : on peut s'arrêter à tout moment et reprendre, même sur un autre appareil.
 /// </summary>
 public sealed partial class WatchtowerView
 {
@@ -24,15 +24,32 @@ public sealed partial class WatchtowerView
         var queue = Watchtower.RepairQueue(_report, s.Get, s.CanEdit);
         if (queue.Count == 0)
         {
-            await Dialogs.InfoAsync(T("Rien à réparer"), T("Aucun mot de passe compromis, réutilisé ou faible à corriger."));
+            await Dialogs.InfoAsync(T("Rien à changer"), T("Aucun mot de passe compromis, réutilisé ou faible."));
             return;
         }
+        Begin(queue, null);
+    }
+
+    /// <summary>Commence par un élément précis (ligne d'une alerte, fiche), puis propose les autres.</summary>
+    public void StartRepairFor(string id)
+    {
+        if (_host.Session is not { } s || s.Get(id) is not { } it || !s.CanEdit(it.VaultId)) return;
+        var queue = Watchtower.RepairQueue(_report, s.Get, s.CanEdit);
+        var at = queue.FindIndex(q => q.Id == id);
+        var step = at >= 0 ? queue[at] : new RepairStep(id, _report.Old.Contains(id) ? "old" : "");
+        if (at >= 0) queue.RemoveAt(at);
+        queue.Insert(0, step);
+        Begin(queue, id);
+    }
+
+    private void Begin(List<RepairStep> queue, string? forced)
+    {
         _repairQueue = queue;
-        _detailShown = null; // au retour, la Sentinelle s'ouvre sans ancienne liste
+        _listShown = null; // au retour, la Sentinelle s'ouvre sans ancienne liste
         _repairIndex = 0;
         _repairFixed = 0;
+        _forcedRepair = forced;
         _proposed = "";
-        AdvanceToNextOpen();
         Build();
     }
 
@@ -41,27 +58,45 @@ public sealed partial class WatchtowerView
         var fixedCount = _repairFixed;
         _repairQueue = null;
         _repairIndex = 0;
+        _forcedRepair = null;
         _proposed = "";
         Rebuild();
         if (notify && fixedCount > 0)
-            _host.Notify(T("{0} mot(s) de passe réparé(s).", fixedCount));
-        else if (notify)
-            _host.Notify(T("Réparation terminée."));
+            _host.Notify(fixedCount == 1 ? T("1 mot de passe changé.") : T("{0} mots de passe changés.", fixedCount));
     }
 
-    /// <summary>Saute les éléments déjà résolus (ex. un jumeau réutilisé réparé juste avant).</summary>
+    /// <summary>Saute les éléments déjà réglés (ex. un jumeau réutilisé changé juste avant) et prépare le suivant.</summary>
     private void AdvanceToNextOpen()
     {
         if (_repairQueue == null || _host.Session is not { } s) return;
+        WatchtowerReport? live = null;
         while (_repairIndex < _repairQueue.Count)
         {
-            var step = _repairQueue[_repairIndex];
-            if (s.Get(step.Id) == null) { _repairIndex++; continue; }
-            var live = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _breaches);
-            if (!Watchtower.StillNeedsRepair(live, step.Id)) { _repairIndex++; continue; }
-            ProposePassword(s.Get(step.Id)!);
-            return;
+            var id = _repairQueue[_repairIndex].Id;
+            if (s.Get(id) is { DeletedAt: null } it
+                && (id == _forcedRepair || it.Pending != null
+                    || Watchtower.StillNeedsRepair(live ??= Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches), id)))
+            {
+                if (_proposed.Length == 0) Prepare(it);
+                return;
+            }
+            NextStep();
         }
+    }
+
+    private void NextStep()
+    {
+        _repairIndex++;
+        _forcedRepair = null;
+        _proposed = "";
+    }
+
+    /// <summary>Mot de passe déjà en attente (changement commencé), sinon un nouveau.</summary>
+    private void Prepare(VaultItem it)
+    {
+        _siteOpened = it.Pending != null; // repris : on ne sait pas si le site a été changé, on demande de confirmer
+        if (it.Pending != null) _proposed = it.Pending.V;
+        else ProposePassword(it);
     }
 
     private void ProposePassword(VaultItem it)
@@ -71,6 +106,25 @@ public sealed partial class WatchtowerView
         _proposed = rules != null
             ? PasswordRules.Generate(rules, _host.Settings.Generator)
             : Generator.Generate(_host.Settings.Generator);
+    }
+
+    private string Why(VaultItem it, string kind, VaultSession s)
+    {
+        switch (kind)
+        {
+            case "breached": return T("Ce mot de passe est apparu dans une fuite de données. Change-le avant les autres.");
+            case "reused":
+                var same = Watchtower.SamePassword(s.Items, it);
+                return same.Count switch
+                {
+                    0 => T("Ce mot de passe a servi sur plusieurs sites. Donne à celui-ci le sien."),
+                    1 => T("{0} utilise le même mot de passe. Si l'un des deux fuit, l'autre tombe aussi.", same[0].Title),
+                    _ => T("{0} et {1} autre(s) utilisent le même mot de passe. Si l'un fuit, tous tombent.", same[0].Title, same.Count - 1),
+                };
+            case "weak": return T("Ce mot de passe est facile à deviner.");
+            case "old": return T("Ce mot de passe n'a pas changé depuis plus d'un an.");
+            default: return T("Donne un nouveau mot de passe à ce compte.");
+        }
     }
 
     private void BuildRepair()
@@ -88,242 +142,235 @@ public sealed partial class WatchtowerView
         }
 
         var step = _repairQueue[_repairIndex];
-        var it = s.Get(step.Id);
-        if (it == null) { AdvanceToNextOpen(); Build(); return; }
+        var it = s.Get(step.Id)!;
+        var hasSite = ChangePassword.Available(it);
+        var copied = it.Pending?.V == _proposed;
+        var stage = !copied ? 1 : hasSite && !_siteOpened ? 2 : 3;
 
-        var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 22, 32, 48), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var total = _repairQueue.Count;
-        var current = _repairIndex + 1;
+        var root = new StackPanel { Spacing = 18, Padding = new Thickness(32, 14, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
 
-        /* ---------- En-tête : arrêt · titre · progression ---------- */
-        var head = new Grid { ColumnSpacing = 12 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        /* ---------- Retour · reste ---------- */
+        var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var stop = Ui.Subtle(T("Arrêter"), () => StopRepair(notify: true), "\uE72B");
-        AutomationProperties.SetName(stop, T("Arrêter la réparation"));
-        ToolTipService.SetToolTip(stop, T("Arrêter et revenir à la Sentinelle"));
+        var stop = BackButton(() => StopRepair(notify: true));
+        AutomationProperties.SetName(stop, T("Arrêter et revenir à la Sentinelle"));
         head.Children.Add(stop);
-        var title = Ui.Heading(T("Réparer ma sécurité"), 24);
-        AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var titles = Ui.V(2,
-            title,
-            Ui.Text(T("Compromis, puis réutilisés, puis faibles — un par un."), 13, muted: true));
-        Grid.SetColumn(titles, 1); head.Children.Add(titles);
-        var progressLabel = Ui.Text(T("{0} sur {1}", current, total), 14, bold: true);
-        progressLabel.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(progressLabel, T("Étape {0} sur {1}", current, total));
-        Grid.SetColumn(progressLabel, 2); head.Children.Add(progressLabel);
+        var left = _repairQueue.Count - _repairIndex;
+        var remaining = Ui.Text(left == 1 ? T("Le dernier") : T("Encore {0}", left), 13, muted: true);
+        remaining.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(remaining, 1); head.Children.Add(remaining);
         root.Children.Add(head);
 
-        var bar = new ProgressBar
-        {
-            Minimum = 0, Maximum = total, Value = _repairFixed,
-            Height = 6, Foreground = Theme.Accent, Background = Theme.Line2,
-        };
-        AutomationProperties.SetName(bar, T("Progression : {0} réparé(s) sur {1}", _repairFixed, total));
-        AutomationProperties.SetLiveSetting(bar, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        root.Children.Add(bar);
-
-        /* ---------- Carte de l'étape ---------- */
-        var red = Windows.UI.Color.FromArgb(0xFF, 0xE5, 0x48, 0x4D);
-        var amber = Windows.UI.Color.FromArgb(0xFF, 0xE0, 0x8A, 0x1E);
-        var (kindTitle, kindDesc, tint) = step.Kind switch
-        {
-            "breached" => (T("Mot de passe compromis"), T("Apparu dans une fuite de données. Change-le en priorité, puis mets à jour le site."), red),
-            "reused" => (T("Mot de passe réutilisé"), T("Le même mot de passe sert ailleurs. Remplace-le par un mot de passe unique."), red),
-            _ => (T("Mot de passe faible"), T("Facile à deviner. Remplace-le par un mot de passe robuste."), amber),
-        };
-        var tintBrush = new SolidColorBrush(tint);
-        var chip = Ui.Chip(kindTitle, Theme.HighContrast ? Theme.Ink : tintBrush, Theme.HighContrast ? Theme.Transparent : Theme.Soft(tintBrush, 0x26));
-
-        var itemRow = new Grid { ColumnSpacing = 12 };
-        itemRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        itemRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        itemRow.Children.Add(ShellView.ItemIcon(it, 40));
+        /* ---------- Compte et raison ---------- */
+        var account = new Grid { ColumnSpacing = 14 };
+        account.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        account.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        account.Children.Add(ShellView.ItemIcon(it, 48));
+        var title = Ui.Heading(it.Title, 24);
+        AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         var sub = it.Field("username").Length > 0 ? it.Field("username")
             : it.Field("email").Length > 0 ? it.Field("email")
             : Watchtower.HostOf(it.Field("url")) is { Length: > 0 } h ? h : Ui.CategoryLabel(it.Category);
-        var meta = Ui.V(2, Ui.Text(it.Title, 16, bold: true, wrap: false), Ui.Text(sub, 13, muted: true, wrap: false));
-        meta.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(meta, 1); itemRow.Children.Add(meta);
+        var names = Ui.V(2, title, Ui.Text(sub, 13, muted: true, wrap: false));
+        names.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(names, 1); account.Children.Add(names);
+        root.Children.Add(account);
+        root.Children.Add(Ui.Text(Why(it, step.Kind, s), 14));
 
-        /* ---------- Générateur intégré ---------- */
+        /* ---------- Étapes : une pilule dit où on en est, et la page ne montre que l'étape en cours (1.0.0) ---------- */
+        root.Children.Add(new Grid { ColumnDefinitions = { new ColumnDefinition { MaxWidth = 460 } }, Children = { StepPill(stage) } }); // alignée à gauche, comme le reste
+
+        /* ---------- Nouveau mot de passe, visible du début à la fin ---------- */
         var preview = new TextBlock { FontFamily = Theme.Mono, FontSize = 16, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetName(preview, T("Nouveau mot de passe"));
-        var strengthText = Ui.Text("", 12, muted: true);
-        void PaintProposed()
+        foreach (var ch in _proposed)
         {
-            preview.Inlines.Clear();
-            foreach (var ch in _proposed)
-            {
-                var run = new Run { Text = ch.ToString() };
-                if (char.IsAsciiDigit(ch)) run.Foreground = Theme.Accent;
-                else if (!char.IsLetter(ch)) run.Foreground = Theme.Bad;
-                preview.Inlines.Add(run);
-            }
-            var st = Strength.Evaluate(_proposed);
-            strengthText.Text = $"{T(st.Label)} · {st.Bits} bits · {T(Strength.CrackTime(st.Bits))}";
+            var run = new Run { Text = ch.ToString() };
+            if (char.IsAsciiDigit(ch)) run.Foreground = Theme.Accent;
+            else if (!char.IsLetter(ch)) run.Foreground = Theme.Bad;
+            preview.Inlines.Add(run);
         }
-        PaintProposed();
+        var again = Ui.IconButton("\uE8C8", copied ? T("Copier à nouveau") : T("Copier"), () => _ = CopyProposedAsync(it), Theme.Ink2);
+        again.VerticalAlignment = VerticalAlignment.Top; again.Margin = new Thickness(8, -4, -6, -4);
+        preview.VerticalAlignment = VerticalAlignment.Center;
+        var previewRow = new Grid();
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        previewRow.Children.Add(preview); Grid.SetColumn(again, 1); previewRow.Children.Add(again);
+        var previewBox = new Border { CornerRadius = new CornerRadius(24), Background = Theme.Tonal, Padding = new Thickness(20, 13, 14, 13), Child = previewRow };
 
-        var previewBox = new Border
+        /* ---------- L'étape en cours ---------- */
+        var old = Ui.Subtle(T("Copier l'ancien"), () => _host.Copy(it.Field("password"), it, "password", T("Ancien mot de passe")));
+        Button main; string heading, help;
+        var others = new List<Button>();
+        if (stage == 1)
         {
-            BorderBrush = Theme.Line2, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusControl,
-            Background = Theme.Surface, Padding = new Thickness(14, 12, 14, 12), Child = preview,
-        };
-        var regen = Ui.Button(T("Nouveau"), () => { ProposePassword(it); PaintProposed(); }, glyph: "\uE72C");
-        var copy = Ui.Button(T("Copier"), () => _host.Copy(_proposed, it, "password", T("Nouveau mot de passe")), glyph: "\uE8C8");
-        var genRow = Ui.H(8, regen, copy);
-
-        var save = Ui.Button(T("Enregistrer et suivant"), () => _ = SaveAndNext(it), accent: true, glyph: "\uE73E");
-        AutomationProperties.SetName(save, T("Enregistrer le nouveau mot de passe et passer au suivant"));
-        var actions = new StackPanel { Spacing = 10, Orientation = Orientation.Horizontal };
-        actions.Children.Add(save);
-        if (ChangePassword.Available(it))
-            actions.Children.Add(Ui.Button(T("Changer sur le site"), () => _ = ChangePassword.OpenAsync(_host, it), glyph: "\uE8A7"));
-        actions.Children.Add(Ui.Button(T("Modifier…"), () => _ = EditThenResumeAsync(it), glyph: "\uE70F"));
-
-        var secondary = Ui.H(16,
-            Link(T("Passer"), SkipCurrent),
-            Link(T("Ignorer cette alerte"), () => _ = IgnoreCurrent(it, step.Kind)));
-
-        var status = new TextBlock
-        {
-            Text = T("{0} · {1}", kindTitle, it.Title),
-            FontSize = 1, Opacity = 0, Height = 0,
-            IsTextSelectionEnabled = false,
-        };
-        AutomationProperties.SetLiveSetting(status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
-        AutomationProperties.SetName(status, T("{0}. {1}. Élément « {2} ».", kindTitle, kindDesc, it.Title));
-
-        var card = Ui.Card(Ui.V(14,
-            status,
-            chip,
-            Ui.Text(kindDesc, 13, muted: true),
-            itemRow,
-            Ui.Text(T("Nouveau mot de passe"), 13, bold: true),
-            previewBox,
-            strengthText,
-            genRow,
-            actions,
-            secondary), 20);
-        root.Children.Add(card);
-
-        /* ---------- Aperçu de la file ---------- */
-        var queueHeading = Ui.Text(T("File d'attente"), 13, bold: true);
-        AutomationProperties.SetHeadingLevel(queueHeading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        var upcoming = Ui.V(6, queueHeading);
-        var list = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetName(list, T("File d'attente, {0} élément(s) restant(s)", total - _repairIndex));
-        for (var i = _repairIndex; i < Math.Min(_repairIndex + 6, _repairQueue.Count); i++)
-        {
-            var q = _repairQueue[i];
-            var qi = s.Get(q.Id);
-            if (qi == null) continue;
-            var currentStep = i == _repairIndex;
-            var mark = currentStep ? "●" : "○";
-            var label = $"{mark}  {qi.Title}  ·  {KindShort(q.Kind)}";
-            var row = Ui.Text(label, 12.5, muted: !currentStep, wrap: false);
-            AutomationProperties.SetName(row, currentStep
-                ? T("En cours : {0}, {1}", qi.Title, KindShort(q.Kind))
-                : T("À venir : {0}, {1}", qi.Title, KindShort(q.Kind)));
-            list.Children.Add(row);
+            heading = T("Copie le nouveau mot de passe");
+            help = hasSite ? T("asukey le garde de côté dans la fiche. Tu le colleras ensuite sur le site.") : T("asukey le garde de côté dans la fiche. Tu le colleras ensuite là où il sert.");
+            main = Ui.Button(T("Copier"), () => _ = CopyProposedAsync(it), accent: true, glyph: "\uE8C8");
+            others.Add(Ui.Subtle(T("En proposer un autre"), () => { ProposePassword(it); Build(); }));
         }
-        if (_repairQueue.Count - _repairIndex > 6)
-            list.Children.Add(Ui.Text(T("… et {0} de plus", _repairQueue.Count - _repairIndex - 6), 12, muted: true));
-        upcoming.Children.Add(list);
-        root.Children.Add(upcoming);
+        else if (stage == 2)
+        {
+            heading = T("Change-le sur le site");
+            help = T("asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.");
+            main = Ui.Button(T("Ouvrir le site"), () => _ = OpenSiteAsync(it), accent: true, glyph: "\uE8A7");
+            others.Add(old);
+            others.Add(Ui.Subtle(T("C'est déjà fait"), () => { _siteOpened = true; Build(); }));
+        }
+        else
+        {
+            heading = hasSite ? T("C'est changé sur le site ?") : T("Change-le là où il sert, puis confirme");
+            help = hasSite ? T("Confirme seulement quand le site a accepté le nouveau mot de passe.")
+                : T("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.");
+            main = Ui.Button(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _ = ConfirmAsync(it), accent: true, glyph: "\uE73E");
+            others.Add(old);
+            if (hasSite) others.Add(Ui.Subtle(T("Rouvrir le site"), () => _ = OpenSiteAsync(it)));
+        }
+        if (it.Pending != null) others.Add(Ui.Subtle(T("Je ne l'ai pas changé"), () => _ = AbandonAsync(it)));
+        main.Height = 40; main.CornerRadius = Theme.Pill(40); main.Padding = new Thickness(22, 0, 22, 1); main.HorizontalAlignment = HorizontalAlignment.Left;
+        var now = Ui.Heading(heading, Theme.Subtitle);
+        AutomationProperties.SetHeadingLevel(now, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        AutomationProperties.SetName(now, T("Étape {0} sur 3, en cours : {1}", stage, heading));
+        root.Children.Add(Ui.V(4, now, Ui.Text(help, 14, muted: true)));
+        root.Children.Add(previewBox);
+        var more = Ui.H(4, others.ToArray());
+        more.Margin = new Thickness(-10, 0, 0, 0);
+        root.Children.Add(Ui.V(8, main, more));
+        var safe = Ui.Text(T("Tant que tu n'as pas confirmé, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors."), 13, muted: true);
+        safe.Margin = new Thickness(0, 6, 0, 0);
+        root.Children.Add(safe);
+        root.Children.Add(Ui.Rule());
 
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
-        _ = DispatcherQueue.TryEnqueue(() => save.Focus(FocusState.Programmatic));
+        var links = Ui.H(4,
+            Ui.Subtle(T("Plus tard"), () => { NextStep(); Build(); }),
+            Ui.Subtle(T("Modifier la fiche…"), () => _ = EditThenResumeAsync(it)));
+        if (step.Kind.Length > 0) links.Children.Add(Ui.Subtle(T("Ignorer cette alerte"), () => _ = IgnoreCurrent(it, step.Kind)));
+        links.Margin = new Thickness(-10, -8, 0, 0);
+        root.Children.Add(links);
+
+        Content = Scrolled(root);
+        _ = DispatcherQueue.TryEnqueue(() => main.Focus(FocusState.Programmatic));
+    }
+
+    /// <summary>Les trois étapes dans une pilule : faites (coche), en cours (inversée), à venir (atténuées).</summary>
+    private static Border StepPill(int stage)
+    {
+        var g = new Grid { ColumnSpacing = 4 };
+        var names = new[] { T("Copier"), T("Changer"), T("Confirmer") };
+        for (var i = 0; i < names.Length; i++)
+        {
+            var (n, now, done) = (i + 1, i + 1 == stage, i + 1 < stage);
+            var ink = now ? Theme.PillFill : Theme.PillInk;
+            FrameworkElement mark = done ? Ui.Icon("\uE73E", 14, ink) : new TextBlock { Text = n.ToString(Culture), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink };
+            var step = Ui.H(8, mark, new TextBlock { Text = names[i], FontSize = Theme.Body, FontWeight = now ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, Foreground = ink });
+            step.HorizontalAlignment = HorizontalAlignment.Center; step.VerticalAlignment = VerticalAlignment.Center;
+            step.Opacity = now || done || Theme.HighContrast ? 1 : 0.65;
+            var part = new Border { Height = 40, CornerRadius = Theme.Pill(40), Background = now ? Theme.PillInk : Theme.Transparent, Child = step };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(part, i); g.Children.Add(part);
+        }
+        var pill = new Border { Height = 52, CornerRadius = Theme.Pill(52), Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), Padding = new Thickness(5), MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Stretch, Child = g };
+        AutomationProperties.SetName(pill, T("Étape {0} sur 3 : {1}", stage, names[stage - 1]));
+        return pill;
     }
 
     private void BuildRepairDone()
     {
-        var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 22, 32, 48), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var doneTitle = Ui.Heading(T("Réparation terminée"), 24);
+        if (_host.Session is not { } s) return;
+        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches);
+        var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 40, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var clear = _report.Alerts == 0;
+        var doneTitle = Ui.Heading(clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), 24);
         AutomationProperties.SetHeadingLevel(doneTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         root.Children.Add(Ui.H(12, Ui.Icon("\uE73E", 28, Theme.Good), doneTitle));
-        var summary = Ui.Text(
-            _repairFixed == 0
-                ? T("Aucun mot de passe n'a été modifié. Tu peux reprendre quand tu veux.")
-                : T("{0} mot(s) de passe réparé(s). Score actuel : {1}/100.", _repairFixed, _report.Score),
-            14, muted: true);
+        var changed = _repairFixed switch { 0 => T("Aucun mot de passe n'a été changé."), 1 => T("1 mot de passe changé."), _ => T("{0} mots de passe changés.", _repairFixed) };
+        var summary = Ui.Text(changed + " " + T("Comptes en ordre : {0} sur {1}.", _report.Total - _report.Alerts, _report.Total), 14, muted: true);
         AutomationProperties.SetLiveSetting(summary, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
         root.Children.Add(summary);
         var back = Ui.Button(T("Retour à la Sentinelle"), () => StopRepair(notify: false), accent: true);
         root.Children.Add(back);
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        Content = Scrolled(root);
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
     }
 
-    private async Task SaveAndNext(VaultItem it)
+    /// <summary>Écrit dans le coffre ; faux si le coffre a refusé (l'erreur est affichée).</summary>
+    private async Task<bool> WriteAsync(Action<VaultSession> change)
     {
-        if (_host.Session is not { } s || _proposed.Length == 0) return;
-        if (_proposed == it.Field("password"))
-        {
-            _host.Notify(T("Génère un nouveau mot de passe avant d'enregistrer."));
-            return;
-        }
-        var copy = it.Clone();
-        copy.Fields["password"] = _proposed;
-        try { await _host.VaultAsync(() => s.Upsert(copy)); }
-        catch (VaultException e) { _ = Dialogs.ErrorAsync(e.Message); return; }
-        _repairFixed++;
-        _host.Copy(_proposed, copy, "password", T("Nouveau mot de passe"));
-        _host.Notify(T("« {0} » mis à jour. Mot de passe copié.", copy.Title));
-        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _breaches);
-        _shell.InvalidateReport();
-        _repairIndex++;
-        _proposed = "";
+        if (_host.Session is not { } s) return false;
+        try { await _host.VaultAsync(() => change(s)); }
+        catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); return false; }
+        return _host.Session != null && _repairQueue != null;
+    }
+
+    /// <summary>Le nouveau mot de passe est enregistré avant d'être copié : rien n'arrive sur un site sans être dans le coffre.</summary>
+    private async Task CopyProposedAsync(VaultItem it)
+    {
+        var password = _proposed;
+        if (!await WriteAsync(s => s.SetPendingPassword(it.Id, password))) return;
+        _host.Copy(password, it, "password", T("Nouveau mot de passe"));
         Build();
+    }
+
+    private async Task OpenSiteAsync(VaultItem it)
+    {
+        // Ouvrir le site sans avoir copié : on enregistre et on copie d'abord.
+        var password = _proposed;
+        if (_host.Session?.Get(it.Id)?.Pending?.V != password)
+        {
+            if (!await WriteAsync(s => s.SetPendingPassword(it.Id, password))) return;
+            _host.Copy(password, it, "password", T("Nouveau mot de passe"));
+        }
+        _siteOpened = true;
+        Build();
+        await ChangePassword.OpenAsync(_host, it);
+    }
+
+    private async Task ConfirmAsync(VaultItem it)
+    {
+        if (!await WriteAsync(s => s.ConfirmPendingPassword(it.Id))) return;
+        _repairFixed++;
+        _host.Notify(T("{0} est à jour. L'ancien mot de passe reste dans l'historique de la fiche.", it.Title));
+        RefreshReport();
+        NextStep();
+        Build();
+    }
+
+    private async Task AbandonAsync(VaultItem it)
+    {
+        if (!await WriteAsync(s => s.SetPendingPassword(it.Id, null))) return;
+        _proposed = ""; _siteOpened = false;
+        _forcedRepair = it.Id; // on reste sur cet élément, avec un nouveau mot de passe
+        Build();
+    }
+
+    private void RefreshReport()
+    {
+        if (_host.Session is not { } s) return;
+        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches);
+        _shell.InvalidateReport();
     }
 
     private async Task EditThenResumeAsync(VaultItem it)
     {
+        var before = it.Field("password");
         await _shell.EditAsync(it);
         if (_host.Session is not { } s || _repairQueue == null) return;
-        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _breaches);
-        _shell.InvalidateReport();
-        // Si l'édition a résolu l'alerte, on compte comme traité et on avance.
-        if (!Watchtower.StillNeedsRepair(_report, it.Id))
-        {
-            _repairFixed++;
-            _repairIndex++;
-            _proposed = "";
-        }
-        else
-            ProposePassword(s.Get(it.Id) ?? it);
-        Build();
-    }
-
-    private void SkipCurrent()
-    {
-        _repairIndex++;
-        _proposed = "";
+        RefreshReport();
+        // Mot de passe changé dans l'éditeur : l'élément est traité.
+        if (s.Get(it.Id) is not { } now || now.Field("password") != before) { if (s.Get(it.Id) != null) _repairFixed++; NextStep(); }
         Build();
     }
 
     private async Task IgnoreCurrent(VaultItem it, string kind)
     {
-        if (_host.Session is not { } s) return;
-        await _host.VaultAsync(() => s.SetAlertIgnored(it.Id, kind, true));
-        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _breaches);
-        _shell.InvalidateReport();
-        _repairIndex++;
-        _proposed = "";
+        if (!await WriteAsync(s => s.SetAlertIgnored(it.Id, kind, true))) return;
+        RefreshReport();
+        NextStep();
         _host.Notify(T("Alerte ignorée pour « {0} ».", it.Title));
         Build();
     }
-
-    private static string KindShort(string kind) => kind switch
-    {
-        "breached" => T("compromis"),
-        "reused" => T("réutilisé"),
-        "weak" => T("faible"),
-        _ => kind,
-    };
 
     private static HyperlinkButton Link(string label, Action click)
     {

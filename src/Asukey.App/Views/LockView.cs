@@ -115,27 +115,27 @@ public sealed class LockView : Grid
         _hello = new Button
         {
             Content = Ui.H(8, Ui.Icon("", 16, Theme.White), new TextBlock { Text = T("Déverrouiller avec Windows Hello"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
-            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), Visibility = Visibility.Collapsed,
+            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.Pill(40), BorderThickness = new Thickness(0), Visibility = Visibility.Collapsed,
         };
-        Ui.Paint(_hello, Theme.Accent, Theme.AccentText, Theme.White);
+        Ui.Paint(_hello, Theme.PillFill, new SolidColorBrush(Theme.Mix(Theme.PillFill.Color, Theme.PillInk.Color, 0.18)), Theme.PillInk);
         _hello.Click += (_, _) => _ = HelloAsync();
-        // Clé de sécurité FIDO2 (0.4.1) : bouton secondaire, encadré, sous Windows Hello (ou seul s'il n'y a pas Hello).
+        // Clé de sécurité FIDO2 (0.4.1) : bouton secondaire, sous Windows Hello (ou seul s'il n'y a pas Hello).
         _securityKey = new Button
         {
             Content = Ui.H(8, Ui.Icon("\uE8D7", 16, Theme.AccentText), new TextBlock { Text = T("Déverrouiller avec une clé de sécurité"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
-            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
+            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.Pill(40), BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), Visibility = Visibility.Collapsed,
         };
-        Ui.Paint(_securityKey, Theme.Surface, Theme.Hover, Theme.AccentText, Theme.Line2);
+        Ui.Paint(_securityKey, Theme.Tonal, Theme.TonalHover, Theme.AccentText, Theme.HighContrast ? Theme.Ink : null);
         _securityKey.Click += (_, _) => _ = SecurityKeyAsync();
         ToolTipService.SetToolTip(_securityKey, T("YubiKey ou autre clé FIDO2 : insère-la, saisis son code PIN et touche-la."));
         var orLine = new Grid { ColumnSpacing = 10, Visibility = Visibility.Collapsed };
         orLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         orLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         orLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        orLine.Children.Add(new Border { Height = 1, Background = Theme.Line2, VerticalAlignment = VerticalAlignment.Center });
+        orLine.Children.Add(new Border { Height = 1, Background = Theme.Hairline, VerticalAlignment = VerticalAlignment.Center });
         var orText = new TextBlock { Text = T("ou"), FontSize = Theme.Caption, Foreground = Theme.Muted };
         Grid.SetColumn(orText, 1); orLine.Children.Add(orText);
-        var orRight = new Border { Height = 1, Background = Theme.Line2, VerticalAlignment = VerticalAlignment.Center };
+        var orRight = new Border { Height = 1, Background = Theme.Hairline, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(orRight, 2); orLine.Children.Add(orRight);
 
         // Champ : saisie sans cadre | séparateur | flèche bleue, dans un rectangle arrondi.
@@ -143,12 +143,12 @@ public sealed class LockView : Grid
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused", "TextControlBorderBrushDisabled" })
             _pw.Resources[key] = Theme.Transparent;
         _pw.PlaceholderText = T("Mot de passe maître");
-        _pw.BorderThickness = new Thickness(0); _pw.Background = Theme.Transparent; _pw.FontSize = Theme.Body; _pw.Padding = new Thickness(14, 5, 6, 6); _pw.VerticalAlignment = VerticalAlignment.Center; // marges de Windows (5 en haut, 6 en bas) : texte et indication centrés, le champ étant lui-même centré dans le cadre
+        _pw.BorderThickness = new Thickness(0); _pw.Background = Theme.Transparent; _pw.FontSize = Theme.Body; _pw.Padding = new Thickness(18, 5, 6, 6); _pw.VerticalAlignment = VerticalAlignment.Center; // marges de Windows (5 en haut, 6 en bas) : texte et indication centrés, le champ étant lui-même centré dans le cadre
         AutomationProperties.SetName(_pw, T("Mot de passe maître"));
         _pw.KeyDown += (sender, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; _ = UnlockAsync(); } };
         _unlock = new Button
         {
-            Width = 44, Height = 42, Padding = new Thickness(0), CornerRadius = new CornerRadius(0, 4, 4, 0), BorderThickness = new Thickness(0),
+            Width = 44, Height = 42, Padding = new Thickness(0), CornerRadius = new CornerRadius(0, 21, 21, 0), BorderThickness = new Thickness(0),
             Content = new Grid { Children = { Ui.Icon("", 16, Theme.Accent), _busy } },
         };
         Ui.Paint(_unlock, Theme.Transparent, Theme.Hover, Theme.Accent);
@@ -163,8 +163,8 @@ public sealed class LockView : Grid
         var divider = new Border { Background = Theme.Line2, Margin = new Thickness(0, 9, 0, 9) };
         Grid.SetColumn(divider, 1); field.Children.Add(divider);
         Grid.SetColumn(_unlock, 2); field.Children.Add(_unlock);
-        _box = new Border { Height = 44, CornerRadius = Theme.RadiusControl, Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1), Child = field, RenderTransform = _shake };
-        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.Accent; UpdateCapsLock(); };
+        _box = new Border { Height = 44, CornerRadius = Theme.Pill(44), Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1), Child = field, RenderTransform = _shake };
+        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.Ink; UpdateCapsLock(); };
         _pw.LostFocus += (_, _) => { _box.BorderBrush = Theme.Line2; _caps.Visibility = Visibility.Collapsed; };
         _pw.KeyUp += (_, _) => UpdateCapsLock();
 
@@ -185,17 +185,9 @@ public sealed class LockView : Grid
         stack.Children.Add(halo);
         stack.Children.Add(title);
         stack.Children.Add(subtitle);
-        // Sur le fond Mica (0.1.6) : Windows Hello et le mot de passe dans une carte claire translucide, comme Windows 11.
-        var unlockBox = Ui.V(14, Ui.V(8, _hello, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint);
-        if (Theme.Glass)
-        {
-            var card = Ui.Card(unlockBox, 20);
-            card.Margin = new Thickness(0, 6, 0, 0);
-            stack.Children.Add(card);
-        }
-        else stack.Children.Add(unlockBox);
+        stack.Children.Add(Ui.V(14, Ui.V(8, _hello, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint)); // sans carte depuis 1.0.0
         stack.Children.Add(forgot);
-        stack.Width = Theme.Glass ? 380 : 340;
+        stack.Width = 340;
         stack.HorizontalAlignment = HorizontalAlignment.Center; stack.VerticalAlignment = VerticalAlignment.Center;
         stack.Margin = new Thickness(16, 48, 16, 56);
         Children.Add(stack);

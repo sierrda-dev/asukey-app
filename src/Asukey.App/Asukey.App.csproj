@@ -28,6 +28,8 @@
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
     <!-- Démarrage plus rapide (0.1.5) : code précompilé dans le paquet de publication (release.ps1 -NoReadyToRun pour s'en passer). -->
     <PublishReadyToRun Condition="'$(Configuration)' == 'Release' and '$(PublishReadyToRun)' == ''">true</PublishReadyToRun>
+    <!-- Captures d'écran avec le coffre d'exemple (ShellView.Captures.cs) : jamais dans l'app distribuée. -->
+    <DefineConstants Condition="'$(Captures)' == 'true'">$(DefineConstants);CAPTURES</DefineConstants>
     <!-- WMC1006 : le compilateur XAML cherche Asukey.Core.dll avant qu'il soit compilé ; sans conséquence. -->
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);WMC1006</MSBuildWarningsAsMessages>
   </PropertyGroup>
@@ -41,7 +43,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Assets\**" />
+    <!-- Copiés aussi à côté de l'app : sans paquet MSIX, la police d'icônes et les logos manquaient (1.0.0). -->
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\*.md" Link="docs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Extension de navigateur intégrée à l'application (0.1.5.1) : installée depuis asukey (menu ⋯ › Installer l'extension). -->
     <Content Include="..\..\extension\**" Exclude="..\..\extension\**\*.test.js;..\..\extension\**\*.e2e.js" Link="Extensions\navigateur\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

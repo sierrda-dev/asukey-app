@@ -9,6 +9,10 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 25 décembre 2026) : changer un mot de passe pas à pas
+
+- Sentinelle et fiche : « Changer » ouvre trois étapes (copier, changer sur le site, confirmer). La fiche garde l'ancien mot de passe jusqu'à la confirmation, et « Reprendre » retrouve un changement commencé, même sur un autre appareil. Même parcours sur l'iPhone.
+
 ## Prévu (travail du 22 décembre 2026) : interface refaite
 
 - Interface refaite d'après la version Windows, avec les barres, menus et réglages habituels de macOS 26 et 27 (macOS 13 reste pris en charge).

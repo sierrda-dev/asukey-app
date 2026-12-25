@@ -101,4 +101,120 @@ internal static class Motion
         try { p.BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(ms) }; }
         catch (Exception ex) { Diagnostics.Log("Fondu du fond : " + ex.Message); }
     }
+
+    /// <summary>Déroulement d'un volet (options de la fiche, historique) : assez lent pour suivre le mouvement.</summary>
+    public const int UnrollMs = 240;
+
+    /// <summary>Chevron de <paramref name="size"/> px qui pivote d'un demi-tour quand son volet s'ouvre.</summary>
+    public static void Turn(FrameworkElement chevron, bool open, float size)
+    {
+        try
+        {
+            chevron.Width = chevron.Height = size;
+            chevron.CenterPoint = new Vector3(size / 2, size / 2, 0);
+            chevron.RotationTransition = Enabled ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(UnrollMs) } : null;
+            chevron.Rotation = open ? 180 : 0;
+        }
+        catch (Exception ex) { Diagnostics.Log("Chevron : " + ex.Message); }
+    }
+
+    /// <summary>
+    /// Pilule qui sort d'un bouton (1.0.0) : elle grandit avec un léger rebond depuis un point de son bord haut (ou
+    /// bas), à <paramref name="inset"/> px de la droite (ou de la gauche), et y retourne en se fermant.
+    /// </summary>
+    public static void Pop(FrameworkElement e, bool open, float inset, bool fromLeft = false, bool fromBottom = false)
+    {
+        Visual? visual = null;
+        try
+        {
+            visual = ElementCompositionPreview.GetElementVisual(e);
+            visual.StopAnimation("Scale"); visual.StopAnimation("Opacity");
+            if (!Enabled) { visual.Scale = Vector3.One; visual.Opacity = 1; return; }
+            var c = visual.Compositor;
+            // La largeur n'est connue qu'après la mise en page : le point de départ la suit.
+            var center = c.CreateExpressionAnimation($"Vector3({(fromLeft ? "r" : "this.Target.Size.X - r")}, {(fromBottom ? "this.Target.Size.Y" : "0")}, 0)");
+            center.SetScalarParameter("r", inset);
+            visual.StartAnimation("CenterPoint", center);
+            var small = new Vector3(0.25f, 0.25f, 1);
+            if (open)
+            {
+                visual.Opacity = 1;
+                var spring = c.CreateSpringVector3Animation();
+                spring.InitialValue = small; spring.FinalValue = Vector3.One;
+                spring.DampingRatio = 0.72f; spring.Period = TimeSpan.FromMilliseconds(60);
+                visual.StartAnimation("Scale", spring);
+                return;
+            }
+            var ease = c.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f));
+            var shrink = c.CreateVector3KeyFrameAnimation();
+            shrink.InsertKeyFrame(1f, small, ease); shrink.Duration = TimeSpan.FromMilliseconds(UnrollMs - 60);
+            var fade = c.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(1f, 0f, ease); fade.Duration = TimeSpan.FromMilliseconds(UnrollMs - 60);
+            visual.StartAnimation("Scale", shrink); visual.StartAnimation("Opacity", fade);
+        }
+        catch (Exception ex)
+        {
+            if (visual != null) { visual.Scale = Vector3.One; visual.Opacity = 1; }
+            Diagnostics.Log("Pilule : " + ex.Message);
+        }
+    }
+}
+
+/// <summary>
+/// Volet qui se déroule (1.0.0) : sa hauteur passe de 0 à celle de son contenu, et ce qui suit descend avec lui.
+/// Fermé, le contenu est retiré de la tabulation. Immédiat quand Windows coupe les animations.
+/// </summary>
+internal sealed class Unroll : Grid
+{
+    private readonly FrameworkElement _content;
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _running;
+
+    public bool IsOpen { get; private set; }
+
+    public Unroll(FrameworkElement content)
+    {
+        _content = content;
+        content.VerticalAlignment = VerticalAlignment.Top;
+        content.Visibility = Visibility.Collapsed;
+        Height = 0;
+        Children.Add(content);
+        var clip = new Microsoft.UI.Xaml.Media.RectangleGeometry();
+        Clip = clip;
+        // 12 px de marge de chaque côté : la teinte de survol des lignes déborde du texte.
+        SizeChanged += (_, e) => clip.Rect = new Windows.Foundation.Rect(-12, 0, e.NewSize.Width + 24, e.NewSize.Height);
+    }
+
+    public void Toggle()
+    {
+        IsOpen = !IsOpen;
+        var from = ActualHeight;
+        _running?.Stop(); _running = null;
+        if (IsOpen) _content.Visibility = Visibility.Visible;
+        if (!Motion.Enabled || !IsLoaded) { Finish(); return; }
+        double to = 0;
+        if (IsOpen)
+        {
+            _content.Measure(new Windows.Foundation.Size(ActualWidth, double.PositiveInfinity));
+            to = _content.DesiredSize.Height;
+        }
+        Height = from;
+        var a = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = from, To = to, Duration = TimeSpan.FromMilliseconds(Motion.UnrollMs), EnableDependentAnimation = true, // la hauteur déplace la suite de la page
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(a, this);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(a, "Height");
+        var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard { Children = { a } };
+        sb.Completed += (_, _) => { if (!ReferenceEquals(_running, sb)) return; _running = null; Finish(); sb.Stop(); };
+        _running = sb;
+        sb.Begin();
+        if (IsOpen) Motion.Enter(_content, Motion.UnrollMs, 0);
+    }
+
+    private void Finish()
+    {
+        Height = IsOpen ? double.NaN : 0;
+        if (!IsOpen) _content.Visibility = Visibility.Collapsed;
+    }
 }

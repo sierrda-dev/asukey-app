@@ -65,11 +65,18 @@ public sealed partial class SettingsView : UserControl
     {
         if (!_active) return;
         if (_group == null) NewGroup();
-        var row = Ui.SettingRow("", desc, action);
-        if (row.Children.OfType<StackPanel>().FirstOrDefault() is { } texts && texts.Children.Count > 0)
+        var row = Ui.SettingRow(name, desc, action);
+        // Logo dans sa propre colonne : le nom et la description restent alignés (1.0.0).
+        if (row.Children.OfType<StackPanel>().FirstOrDefault() is { } texts)
         {
-            var title = Ui.Text(name, 14.5, bold: true); title.VerticalAlignment = VerticalAlignment.Center;
-            texts.Children[0] = Ui.H(12, ServiceTile(name, rgb, 36, glyph), title);
+            row.Children.Remove(texts);
+            var tile = ServiceTile(name, rgb, 36, glyph); tile.VerticalAlignment = VerticalAlignment.Center;
+            var lead = new Grid { ColumnSpacing = 12 };
+            lead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            lead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var column = Grid.GetColumn(texts); Grid.SetColumn(texts, 1);
+            lead.Children.Add(tile); lead.Children.Add(texts);
+            Grid.SetColumn(lead, column); row.Children.Add(lead);
         }
         AutomationProperties.SetName(action, name);
         _group!.Children.Add(row);
@@ -78,8 +85,7 @@ public sealed partial class SettingsView : UserControl
     private void SubTitle(string text)
     {
         if (!_active) return;
-        // Titre de groupe de Paramètres de Windows 11 (0.1.9) : corps en semi-gras, 20 px au-dessus.
-        _root.Children.Add(new TextBlock { Text = text, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(1, 20, 0, 4) });
+        SubHeading(text);
         _group = null;
     }
 
@@ -130,8 +136,8 @@ public sealed partial class SettingsView : UserControl
                 var chip = Ui.Chip(T("Synchronisé"), glyph: "\uE73E"); chip.VerticalAlignment = VerticalAlignment.Top;
                 Grid.SetColumn(chip, 2); hero.Children.Add(chip);
             }
-            var card = Ui.Card(hero, 20); card.Margin = new Thickness(0, 4, 0, 0);
-            _root.Children.Add(card);
+            hero.Margin = new Thickness(0, 6, 0, 4);
+            _root.Children.Add(hero);
         }
 
         // Un seul bloc, une ligne par service (0.1.8) : connexion directe quand asukey la propose, sinon l'application
@@ -338,7 +344,7 @@ public sealed partial class SettingsView : UserControl
     /* ---------- Accès d'urgence (0.1.1) ---------- */
     private async Task EmergencyGrantAsync()
     {
-        var code = await Dialogs.PromptAsync(T("Contact de confiance"), T("Colle le code de partage de ton contact. Il le trouve dans Réglages › Partage › Mon code de partage."), action: "Continuer");
+        var code = await Dialogs.PromptAsync(T("Contact de confiance"), T("Colle le code de partage de ton contact. Il le trouve dans Coffres partagés (menu du profil) › Mon code de partage."), action: "Continuer");
         if (string.IsNullOrWhiteSpace(code)) return;
         SharePerson who;
         try { who = ShareCrypto.ParseShareCode(code); }

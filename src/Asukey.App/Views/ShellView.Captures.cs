@@ -1,0 +1,242 @@
+#if CAPTURES
+using System.Runtime.InteropServices.WindowsRuntime;
+using Asukey.App.Services;
+using Asukey.Core.Model;
+using Asukey.Core.Tools;
+using Asukey.Core.Vault;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+
+namespace Asukey.App.Views;
+
+/// <summary>
+/// Captures des écrans avec le coffre d'exemple (données inventées), pour voir l'interface avant de fusionner un changement :
+/// workflow « Captures Windows ». Ce mode n'existe que dans une compilation avec -p:Captures=true, jamais dans l'app
+/// distribuée. Dossier de sortie : ASUKEY_CAPTURES.
+/// </summary>
+public sealed partial class ShellView
+{
+    private static string _out = "";
+
+    public static async void Capture(AppHost host, MainWindow window)
+    {
+        var code = 0;
+        try
+        {
+            _out = Environment.GetEnvironmentVariable("ASUKEY_CAPTURES")!;
+            Directory.CreateDirectory(_out);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
+            var path = Path.Combine(Path.GetTempPath(), "asukey-demo-" + Environment.ProcessId + ".vault");
+            host.Opened(DemoVault.Create(path), viaPassword: true);
+            await Task.Delay(2500);
+            await window.Shell!.CaptureAllAsync(window);
+            await CaptureOutsideAsync(host, window, path);
+        }
+        catch (Exception e)
+        {
+            code = 1;
+            await File.WriteAllTextAsync(Path.Combine(_out, "erreur.txt"), e.ToString());
+        }
+        Environment.Exit(code);
+    }
+
+    private async Task CaptureAllAsync(MainWindow window)
+    {
+        Task Shot(string name) => ShotAsync(window, name);
+        string Id(string title) => S.Items.First(i => i.Title == title).Id;
+        async Task Menu(Button b, string name)
+        {
+            b.Flyout.ShowAt(b);
+            if (b.Flyout is Flyout) await ScreenAsync(window, name); // pilule flottante, avec son mouvement
+            await Shot(name); b.Flyout.Hide(); await Task.Delay(300);
+        }
+
+        await Shot("liste");
+        Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
+        Select(Id("Nébula Mail")); await Shot("fiche");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
+        Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
+        Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
+        await Menu(_filterButton, "filtrer");
+        await Menu(_newItem, "nouvel-element-pilule");
+        foreach (var t in new[] { "Voyages Alizé", "Marché Vert", "Codes de l'alarme" }) TogglePick(Id(t));
+        await Shot("selection"); EndBulk();
+        await Menu(_sideBottom.Children.OfType<Button>().Last(), "menu-profil");
+        Navigate("vault:" + S.Vaults[1].Id); await Shot("coffre");
+        Navigate("tag:" + AllTags()[0]); await Shot("tag");
+        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = "";
+        Navigate("archived"); await Shot("archives");
+        Navigate("watchtower"); await Shot("sentinelle");
+        ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");
+        ChangePasswordGuided(Id("Marché Vert")); await Shot("changer");
+        await ((WatchtowerView)_main.Child).CaptureStepAsync(2); await Shot("changer-site");
+        await ((WatchtowerView)_main.Child).CaptureStepAsync(3); await Shot("changer-confirmer");
+        foreach (var (section, _) in SettingsView.Sections())
+        {
+            ShowSettings(section); await Shot("reglages-" + string.Concat(section.Normalize(System.Text.NormalizationForm.FormD).Where(char.IsAsciiLetter)).ToLowerInvariant());
+        }
+        Go("sharing"); await Shot("partage");
+        Go("profile"); await Shot("profil");
+        await Dialog(() => NewItemDialog.PickAsync(), "nouvel-element");
+        await Dialog(() => ItemEditor.EditAsync(_host, S.Get(Id("Nébula Mail"))!.Clone(), isNew: false), "modifier");
+        await Dialog(() => ItemEditor.EditAsync(_host, S.NewItem(Categories.Card), isNew: true), "nouvelle-carte");
+        await Dialog(() => AccountDialogs.ManageAsync(_host, this), "compte");
+        await Dialog(() => AccountDialogs.OtherDeviceAsync(_host), "autre-appareil");
+        await Dialog(() => ExtensionsDialog.ShowAsync(_host), "extension");
+        await Dialog(() => ShareFlows.CreateAsync(_host, this), "nouveau-coffre-partage");
+        await Dialog(() => VaultDialogs.LookAsync(_host, S.Vaults[1].Id), "couleur-coffre");
+        Navigate("all"); Select(Id("Nébula Mail"));
+        SetSidebarCollapsed(true); await Shot("sans-barre"); SetSidebarCollapsed(false); await Task.Delay(400);
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 760)); await Shot("fenetre-moyenne");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(600, 760)); await Shot("fenetre-etroite");
+        await Menu(_paneTools.Children.OfType<Button>().First(), "fenetre-etroite-compte");
+        TogglePick(Id("Voyages Alizé")); await Shot("fenetre-etroite-selection"); EndBulk();
+        ShowNarrowDetail(); await Shot("fenetre-etroite-fiche");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-etroite-options");
+        Navigate("watchtower"); await Shot("fenetre-etroite-sentinelle");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1600, 860)); Navigate("all"); Select(Id("Nébula Mail"));
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-large-options");
+        await ((ItemDetail)_detail.Content).CaptureArchiveAsync(); await Shot("message-annuler");
+    }
+
+    /// <summary>Hors du coffre ouvert : écran de verrouillage, puis chaque étape du premier démarrage.</summary>
+    private static async Task CaptureOutsideAsync(AppHost host, MainWindow window, string path)
+    {
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
+        var session = host.Session!;
+        host.Settings.VaultPath = path; // l'écran de verrouillage demande un coffre existant
+        host.Lock();
+        await Task.Delay(600);
+        window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
+        window.ShowOnboarding(); await ShotAsync(window, "demarrage-accueil");
+        var view = Find<OnboardingView>(window.Root)!;
+        foreach (var (name, show) in view.CaptureSteps(session)) { show(); await ShotAsync(window, "demarrage-" + name); }
+    }
+
+    private static int _shots;
+
+    private static async Task ShotAsync(MainWindow window, string name)
+    {
+        await Task.Delay(900); // fondus terminés
+        await SaveAsync(window.Root, $"{++_shots:00}-{name}");
+        var popups = VisualTreeHelper.GetOpenPopupsForXamlRoot(window.Root.XamlRoot);
+        for (var i = 0; i < popups.Count; i++)
+            if (popups[i].Child is FrameworkElement { ActualWidth: > 8 } child) await SaveAsync(child, $"{_shots:00}-{name}-menu{i}");
+    }
+
+    /// <summary>Ouvre une boîte de dialogue, la capture, puis la ferme.</summary>
+    private async Task Dialog(Func<Task> open, string name)
+    {
+        var shown = open();
+        await ShotAsync(App.Window, name);
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot))
+            if (popup.Child is { } child && Find<ContentDialog>(child) is { } dialog) dialog.Hide();
+        await Task.WhenAny(shown, Task.Delay(1500));
+    }
+
+    private static T? Find<T>(DependencyObject root) where T : class
+    {
+        if (root is T hit) return hit;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (Find<T>(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
+    }
+
+    /// <summary>L'écran lui-même, avec Mica, les fenêtres flottantes et le mouvement : pendant l'animation, puis une fois finie.</summary>
+    private static async Task ScreenAsync(MainWindow window, string name)
+    {
+        var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
+        var shots = new List<(string Name, byte[] Pixels)>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var at in new[] { 60, 120, 200, 1000 })
+        {
+            await Task.Delay((int)Math.Max(1, at - clock.ElapsedMilliseconds));
+            var ms = clock.ElapsedMilliseconds;
+            shots.Add(($"ecran-{name}-{(at == 1000 ? "fin" : ms.ToString("000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
+        }
+        foreach (var (file, pixels) in shots)
+        {
+            using var f = File.Create(Path.Combine(_out, file + ".png"));
+            var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, f.AsRandomAccessStream());
+            enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)s.Width, (uint)s.Height, 96, 96, pixels);
+            await enc.FlushAsync();
+        }
+    }
+
+    private static class Gdi
+    {
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetDC(nint w);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(nint w, nint dc);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleBitmap(nint dc, int w, int h);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint o);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool BitBlt(nint to, int x, int y, int w, int h, nint from, int fx, int fy, uint op);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern int GetDIBits(nint dc, nint bmp, uint start, uint lines, byte[] bits, int[] info, uint usage);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteObject(nint o);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
+
+        public static byte[] Screen(int x, int y, int w, int h)
+        {
+            var screen = GetDC(0); var dc = CreateCompatibleDC(screen); var bmp = CreateCompatibleBitmap(screen, w, h);
+            var old = SelectObject(dc, bmp);
+            BitBlt(dc, 0, 0, w, h, screen, x, y, 0x40CC0020); // SRCCOPY | CAPTUREBLT
+            SelectObject(dc, old);
+            var bits = new byte[w * h * 4];
+            _ = GetDIBits(dc, bmp, 0, (uint)h, bits, [40, w, -h, 1 | (32 << 16), 0, 0, 0, 0, 0, 0], 0); // BITMAPINFOHEADER, 32 bits, de haut en bas
+            DeleteObject(bmp); DeleteDC(dc); _ = ReleaseDC(0, screen);
+            return bits;
+        }
+    }
+
+    private static async Task SaveAsync(FrameworkElement e, string name)
+    {
+        var bmp = new RenderTargetBitmap();
+        await bmp.RenderAsync(e);
+        if (bmp.PixelWidth == 0 || bmp.PixelHeight == 0)
+        {
+            await File.AppendAllTextAsync(Path.Combine(_out, "journal.txt"), $"{name} : image vide, {e.GetType().Name} {e.ActualWidth}x{e.ActualHeight}\n");
+            return;
+        }
+        var pixels = (await bmp.GetPixelsAsync()).ToArray();
+        // Mica n'est pas dans l'image : on met la teinte moyenne que Windows donnerait derrière les zones transparentes.
+        var (r, g, b) = Theme.Dark ? (0x1D, 0x20, 0x28) : (0xEB, 0xF1, 0xFA);
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            var rest = 255 - pixels[i + 3]; // alpha prémultiplié
+            pixels[i] = (byte)(pixels[i] + b * rest / 255);
+            pixels[i + 1] = (byte)(pixels[i + 1] + g * rest / 255);
+            pixels[i + 2] = (byte)(pixels[i + 2] + r * rest / 255);
+            pixels[i + 3] = 255;
+        }
+        using var file = File.Create(Path.Combine(_out, name + ".png"));
+        var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());
+        enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)bmp.PixelWidth, (uint)bmp.PixelHeight, 96, 96, pixels);
+        await enc.FlushAsync();
+    }
+}
+
+public sealed partial class OnboardingView
+{
+    internal IEnumerable<(string Name, Action Show)> CaptureSteps(VaultSession s) =>
+    [
+        ("ouvrir", StepJoin), ("profil", StepProfile), ("mot-de-passe", StepPassword), ("protection", () => StepSecurity(s)), ("bien-demarrer", () => StepStart(s)),
+    ];
+}
+
+public sealed partial class WatchtowerView
+{
+    /// <summary>Étape 2 (copié) ou 3 (site ouvert), sans ouvrir de navigateur ni toucher au presse-papiers.</summary>
+    internal async Task CaptureStepAsync(int stage)
+    {
+        var id = _repairQueue![_repairIndex].Id;
+        await WriteAsync(s => s.SetPendingPassword(id, _proposed));
+        _siteOpened = stage == 3;
+        Build();
+    }
+
+    internal void CaptureList() => ShowList(new[] { "twofa", "old", "insecure", "duplicate", "expiring" }.First(k => IdsFor(_report, k)!.Count > 0));
+}
+#endif

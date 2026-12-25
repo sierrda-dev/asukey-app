@@ -22,14 +22,10 @@ public sealed class LargeTypeWindow : Window
 
     public static void Show(AppHost host, string title, string value)
     {
-        if (host.Presenting) { host.Notify(T("Affichage en grand indisponible pendant le mode présentation.")); return; }
         var w = new LargeTypeWindow(host, title, value);
         Open.Add(w);
         w.Activate();
     }
-
-    /// <summary>Ferme toutes les fenêtres (verrouillage de Coffre).</summary>
-    public static void CloseAll() { foreach (var w in Open.ToList()) w.Close(); }
 
     private LargeTypeWindow(AppHost host, string title, string value)
     {

@@ -2,6 +2,16 @@
 
 Ce journal décrit les changements de l’application Android présente dans le dépôt. Cette application n’est pas encore sur le Play Store. La version la plus récente est en haut.
 
+## 0.4.16
+
+- **Sentinelle, changer un mot de passe pas à pas** (comme Windows 0.4.4) : copier le nouveau, le changer sur le site,
+  confirmer. La fiche garde l'ancien mot de passe jusqu'à la confirmation. Avant, « Enregistrer et suivant » le
+  remplaçait sans savoir si le site avait été changé.
+- **Reprendre plus tard** : le nouveau mot de passe est gardé dès qu'il est copié. Si l'app se verrouille pendant le
+  passage sur le site, « Reprendre » l'attend dans la fiche et dans la Sentinelle, sur tous les appareils.
+- **Depuis une fiche ou une alerte** : « Changer ce mot de passe pas à pas » remplace « Remplacer par un mot de passe
+  robuste ». Le geste retour quitte le parcours sans rien perdre.
+
 ## 0.4.15
 
 Deuxième vague d'idées tirées de Google Health (5.0 et 5.14) :

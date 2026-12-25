@@ -17,7 +17,7 @@ public sealed partial class ShellView
 {
     private void ShowEmptyDetail()
     {
-        StopOtpTimers(); _selected = null; _multi.Clear();
+        StopOtpTimers(); _selected = null; EndBulk();
         HighlightSelection();
         if (_narrowDetail) { _narrowDetail = false; ApplyBrowseLayout(); } // fenêtre étroite : rien à afficher, la liste revient
         // Zone utile (0.2.0) : l'illustration, une invitation, trois raccourcis et les éléments ouverts récemment.
@@ -28,7 +28,7 @@ public sealed partial class ShellView
         panel.Children.Add(Ui.V(4, title, sub));
 
         var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-        keys.Children.Add(Shortcut("Ctrl+N", T("Nouvel élément"), () => _ = NewItemPickerAsync()));
+        keys.Children.Add(Shortcut("Ctrl+N", T("Nouvel élément"), OpenNewItemPill));
         keys.Children.Add(Shortcut("Ctrl+F", T("Rechercher"), FocusSearch));
         panel.Children.Add(keys);
 

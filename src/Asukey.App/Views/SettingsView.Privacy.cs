@@ -20,11 +20,11 @@ public sealed partial class SettingsView
         intro.Margin = new Thickness(0, -4, 0, 12);
         _root.Children.Add(intro);
 
-        SubHeading(T("Facultatif")); _group = null; // nouvelle carte sous l'intertitre
+        SubHeading(T("Facultatif")); _group = null; // nouveau groupe sous l'intertitre
         Row(T("Logos des sites"), T("Demandés directement à chaque site enregistré. Seul le nom du site est envoyé."),
             Ui.Toggle(st.SiteLogos, v => { st.SiteLogos = v; SiteLogos.Enabled = v; if (!v) SiteLogos.Clear(); Save(); ApplyAppearance(); }));
         Row(T("Vérifier les fuites de mots de passe"), T("Via Have I Been Pwned. Seuls les 5 premiers caractères d'une empreinte SHA-1 sont envoyés, jamais un mot de passe."),
-            Ui.Toggle(st.BreachCheck, v => { st.BreachCheck = v; Save(); }));
+            Ui.Toggle(st.BreachCheck, v => { st.BreachCheck = v; Save(); if (!v) { _host.Breaches = null; _shell.InvalidateReport(); } }));
         Row(T("Sites qui acceptent les clés d'accès"), T("Une fois par semaine, la liste publique de passkeys.2fa.directory est téléchargée en entier. Elle est la même pour tout le monde : aucun de tes sites n'est envoyé."),
             Ui.Toggle(st.PasskeyDirectory, v =>
             {
@@ -55,5 +55,5 @@ public sealed partial class SettingsView
         _root.Children.Add(policy);
     }
 
-    private static Border LocalChip(string text) => Ui.Chip(text, Theme.HighContrast ? Theme.Ink : Theme.Good, Theme.HighContrast ? Theme.Transparent : Theme.Soft(Theme.Good, 0x26), "\uE73E");
+    private static TextBlock LocalChip(string text) => Ui.Text(text, Theme.Caption, muted: true, wrap: false);
 }

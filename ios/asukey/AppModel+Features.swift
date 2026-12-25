@@ -105,6 +105,20 @@ extension AppModel {
         perform(on ? "Alerte ignorée pour « \(item.title) »" : "Alerte de nouveau signalée") { try $0.setIgnored(item.id, kind: kind, on) }
     }
 
+    // MARK: Changer un mot de passe pas à pas
+
+    /// Nouveau mot de passe gardé à côté de l'ancien jusqu'à la confirmation ; nil abandonne le changement.
+    func setPendingPassword(_ item: Item, _ password: String?) -> Bool {
+        perform(nil) { try $0.setPendingPassword(item.id, password) }
+    }
+
+    /// Changé sur le site : le nouveau remplace l'ancien, qui rejoint l'historique.
+    func confirmPendingPassword(_ item: Item) -> Bool {
+        guard perform("\(item.title) est à jour", { try $0.confirmPendingPassword(item.id) }) else { return false }
+        breached?.remove(item.id)
+        return true
+    }
+
     /// Page « changer le mot de passe » du site (adresse standard /.well-known/change-password, reconnue par la
     /// plupart des grands sites, comme dans Mots de passe d'Apple et 1Password).
     /// « Changer le mot de passe sur le site » (Windows 0.4.0) : page connue de la liste d'Apple, sinon

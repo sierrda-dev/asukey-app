@@ -11,11 +11,12 @@ namespace Asukey.App.Views;
 /// </summary>
 internal static class Theme
 {
-    /* ---------- Formes (0.1.6, Fluent de Windows 11) : contrôles à 4 px, cartes et fenêtres à 8 px ---------- */
-    /// <summary>Petits boutons d'icône, lignes de liste, éléments de menu.</summary>
-    public static readonly CornerRadius RadiusSmall = new(4);
-    /// <summary>Boutons, champs de saisie, listes déroulantes, rubriques de navigation.</summary>
-    public static readonly CornerRadius RadiusControl = new(4);
+    /* ---------- Formes (1.0.0) : tout est arrondi. Un contrôle de 32 px est une capsule, les lignes ont 16 px ----------
+       Même valeur dans App.xaml (ControlCornerRadius) pour les contrôles de WinUI. */
+    /// <summary>Petits boutons d'icône (30 à 32 px) : ronds.</summary>
+    public static readonly CornerRadius RadiusSmall = new(16);
+    /// <summary>Boutons, champs de saisie, listes déroulantes, lignes cliquables.</summary>
+    public static readonly CornerRadius RadiusControl = new(16);
     /// <summary>Rubriques de navigation (barre latérale et Réglages, 0.1.9) : même hauteur et même espacement partout.</summary>
     public static double NavItemHeight => Compact ? 34 : 42;
     public const double NavSpacing = 4;
@@ -26,11 +27,11 @@ internal static class Theme
     /// <summary>Largeurs des fenêtres de dialogue élargies (0.3.0) : deux tailles au lieu de quatre (620, 640, 720, 820).</summary>
     public const double DialogMedium = 640, DialogLarge = 820;
     /// <summary>Cartes, blocs, bandeaux, bulles et panneaux.</summary>
-    public static readonly CornerRadius RadiusCard = new(8);
+    public static readonly CornerRadius RadiusCard = new(16);
     /// <summary>Couche de contenu posée sur le fond Mica : seul le coin en haut à gauche est arrondi (comme les apps de Windows 11).</summary>
-    public static readonly CornerRadius RadiusLayer = new(8, 0, 0, 0);
+    public static readonly CornerRadius RadiusLayer = new(16, 0, 0, 0);
     /// <summary>Tuiles carrées (icônes d'éléments, photos de profil, icônes de coffre) : carré arrondi proportionnel.</summary>
-    public static CornerRadius Tile(double size) => new(Math.Round(size * 0.22));
+    public static CornerRadius Tile(double size) => new(Math.Round(size * 0.28));
     /// <summary>Pastilles, puces et cercles (0.3.0) : rayon égal à la moitié de la hauteur.</summary>
     public static CornerRadius Pill(double height) => new(height / 2);
 
@@ -134,9 +135,22 @@ internal static class Theme
     public static SolidColorBrush CardBg => Hc(HcWindow, Glass ? B(0xFFFFFFFF, 0x0FFFFFFF) : Surface);
     public static SolidColorBrush Surface => Hc(HcWindow, B(0xFFFFFFFF, 0xFF19191C));
     public static SolidColorBrush Surface2 => Hc(HcWindow, B(0xFFF4F4F6, 0xFF212125));
+    /// <summary>Tuile neutre des éléments sans logo (1.0.0).</summary>
+    public static SolidColorBrush QuietTile => B(0xFFEFF1F5, 0xFF35373E);
+    /// <summary>Fond gris clair des boutons secondaires en bout de ligne (1.0.0).</summary>
+    public static SolidColorBrush Tonal => B(0x12141E3C, 0x17FFFFFF);
+    public static SolidColorBrush TonalHover => B(0x1C141E3C, 0x22FFFFFF);
     public static SolidColorBrush Hover => B(0x0A000000, 0x0FFFFFFF);
     public static SolidColorBrush Selected => AccentSoft;
     /// <summary>Ligne de liste sélectionnée (0.1.6, Fluent) : fond discret, l'accent est porté par la petite barre à gauche.</summary>
+    /// <summary>Pilule (1.0.0) : options de la fiche, menu du compte et messages du bas. Noire en clair, blanche en sombre.</summary>
+    public static SolidColorBrush PillFill => Hc(HcWindow, B(0xFF000000, 0xFFFFFFFF));
+    public static SolidColorBrush PillInk => Hc(HcText, B(0xFFFFFFFF, 0xFF1A1B1F));
+    public static SolidColorBrush PillLine => Hc(HcText, B(0x00FFFFFF, 0x00FFFFFF));
+    public static SolidColorBrush PillRule => Hc(HcText, B(0x33FFFFFF, 0x29141E3C));
+    public static SolidColorBrush PillHover => Hc(HcGray, B(0x26FFFFFF, 0x17141E3C));
+    public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFB3261A));
+    public static SolidColorBrush PillLink => Hc(HcLink, B(0xFF8CC0FF, 0xFF0560CC));
     public static SolidColorBrush RowSelected => HighContrast ? Transparent : B(0x0F000000, 0x14FFFFFF);
     /// <summary>Texte principal (TextFillColorPrimary de WinUI).</summary>
     public static SolidColorBrush Ink => Hc(HcText, B(0xE4000000, 0xFFFFFFFF));
@@ -146,6 +160,10 @@ internal static class Theme
     /// <summary>Texte ou icône d'un bouton désactivé (0.1.8).</summary>
     public static SolidColorBrush Disabled => Hc(HcGray, B(0x5C000000, 0x5DFFFFFF));
     public static SolidColorBrush Line => Hc(HcText, B(0xFFECECEF, 0xFF26262B));
+    /// <summary>Trait fin entre les lignes de la fiche et de la Sentinelle (1.0.0) : visible aussi en sombre.</summary>
+    public static SolidColorBrush Hairline => Hc(HcText, B(0xFFE4E6EB, 0xFF3D3F45));
+    /// <summary>Contour de la recherche du haut (1.0.0) : au moins 3:1 sur la fenêtre, en clair comme en sombre.</summary>
+    public static SolidColorBrush SearchLine => Hc(HcText, B(0xFF82868F, 0xFF7C808A));
     /// <summary>Séparation nette entre la liste et la fiche (0.3.1) : trait presque noir en sombre, gris en clair.</summary>
     public static SolidColorBrush Divider => Hc(HcText, B(0xFFD6D6DC, 0xFF0C0C0E));
     public static SolidColorBrush Line2 => Hc(HcText, B(0xFFDEDEE3, 0xFF34343B));
@@ -174,9 +192,10 @@ internal static class Theme
     public static SolidColorBrush WarnFill => Hc(HcText, B(0xFFC25E00, 0xFFE07B00));
     public static SolidColorBrush BadFill => Hc(HcText, B(0xFFC42B1C, 0xFFD13438));
     // Étapes de la sécurité de connexion (0.4.1), une fois configurées : mot de passe orange, 2FA jaune, clé d'accès verte.
-    public static SolidColorBrush StepPassword => Hc(HcText, B(0xFFC25E00, 0xFFF08A1C));
-    public static SolidColorBrush StepTwoFactor => Hc(HcText, B(0xFFA87C00, 0xFFF2C230));
-    public static SolidColorBrush StepPasskey => Hc(HcText, B(0xFF0F7B0F, 0xFF3CC56E));
+    // 1.0.0 : disques pleins, mêmes couleurs en clair et en sombre, coche foncée dessus.
+    public static SolidColorBrush StepPassword => Hc(HcText, new(C(0xFFF08C1A)));
+    public static SolidColorBrush StepTwoFactor => Hc(HcText, new(C(0xFFF2C230)));
+    public static SolidColorBrush StepPasskey => Hc(HcText, new(C(0xFF3CB867)));
     public static SolidColorBrush Star => new(C(0xFFF59E0B));
 
     // Barre latérale claire (gris très léger), dans l'esprit de Windows 11 ; ou couleur choisie (0.1.5.1), avec un
@@ -192,12 +211,6 @@ internal static class Theme
     public static SolidColorBrush SideIcon => Hc(HcText, S(0xFF55555E, 0xC8FFFFFF));
     public static SolidColorBrush SideLine => _side is null ? (Glass ? Transparent : B(0xFFE3E3E6, 0xFF2C2C31)) : S(0x17000000, 0x22FFFFFF);
 
-    /// <summary>Fonds gris clair des zones de saisie de l'éditeur (adresses, remarques).</summary>
-    public static SolidColorBrush Field => B(0xFFF0F0F2, 0xFF242428);
-
-    /// <summary>Libellés des champs (0.1.6, Fluent) : gris secondaire, comme les libellés de Windows 11.</summary>
-    // Libellés de champ en indigo (0.3.1) : on repère d'un coup d'œil le nom du champ au-dessus de sa valeur.
-    public static SolidColorBrush FieldLabel => Hc(HcGray, B(0xFF5B5FC7, 0xFFA5A8F0));
     public static SolidColorBrush Tag => B(0xFF2FA866, 0xFF46C27F);
     public static SolidColorBrush White => new(Colors.White);
     public static SolidColorBrush Transparent => new(Colors.Transparent);

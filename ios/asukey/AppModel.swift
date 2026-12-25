@@ -43,6 +43,8 @@ final class AppModel: ObservableObject {
     @Published var editingIsNew = false
     /// Historique des versions affiché (fiche).
     @Published var versionsFor: Item?
+    /// Changement de mot de passe pas à pas affiché.
+    @Published var passwordChange: PasswordChangeRequest?
     /// Feuilles ouvertes depuis n'importe quel onglet (comme 1Password : réglages et générateur depuis le compte).
     @Published var showSettings = false
     @Published var showGenerator = false
@@ -64,7 +66,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastSync: Date?
     @Published private(set) var syncing = false
     /// Sentinelle : éléments dont le mot de passe apparaît dans une fuite connue (nil : pas encore vérifié).
-    @Published private(set) var breached: Set<String>?
+    @Published var breached: Set<String>?
     @Published private(set) var breachStatus: String?
 
     private(set) var vault: Vault?
@@ -323,6 +325,7 @@ final class AppModel: ObservableObject {
         items = []
         editing = nil
         versionsFor = nil
+        passwordChange = nil
         moving = nil
         largeType = nil
         showSettings = false
@@ -484,7 +487,7 @@ final class AppModel: ObservableObject {
         copy.json["fav"] = .bool(false)
         copy.json["created"] = now
         copy.json["updated"] = now
-        for key in ["versions", "history", "passkeys", "attachments"] { copy.json[key] = nil }
+        for key in ["versions", "history", "pending", "passkeys", "attachments"] { copy.json[key] = nil }
         perform("Élément dupliqué") { try $0.upsert(copy) }
     }
 

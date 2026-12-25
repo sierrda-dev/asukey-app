@@ -50,7 +50,7 @@ Dans Chrome ou Edge, l’export se trouve dans **Paramètres › Mots de passe �
 
 L’extension remplit tes identifiants dans Chrome, Edge, Brave et Firefox. Elle peut aussi utiliser les passkeys. Une **passkey** (clé d’accès) sert à se connecter sans taper de mot de passe.
 
-1. Dans asukey : menu **⋯** en haut de la barre latérale › **Installer l’extension de navigateur…** (ou **Réglages › Navigateur › Installer…**).
+1. Dans asukey : **Réglages › Navigateur › Installer…**.
 2. Choisis ton navigateur, puis **Ouvrir la boutique**.
 3. Installe l’extension depuis la boutique du navigateur.
 4. Dans l’extension, clique **Connecter à asukey**. asukey passe devant et demande **Autoriser ce navigateur ?**. Accepte.
@@ -83,7 +83,7 @@ Un coffre partagé est un fichier chiffré rangé dans un **dossier synchronisé
 
 Dès que la personne a tapé le code, asukey l’ajoute au coffre à ta prochaine ouverture. Tu vois alors un message du type « Marie a rejoint « Famille » ».
 
-Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : bouton **Envoi sécurisé** sur la fiche, ou menu **⋯** de la fiche › **Envoi sécurisé…**. L’envoi sécurisé crée une page chiffrée pour une personne, avec un code à transmettre à part.
+Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : bouton **Options** de la fiche › **Envoyer**. L’envoi sécurisé crée une page chiffrée pour une personne, avec un code à transmettre à part.
 
 ### La personne invitée
 

@@ -14,25 +14,23 @@ namespace Asukey.Droid.UI;
 /// <summary>
 /// Sentinelle : score, alertes, parcours « Réparer » (compromis → réutilisés → faibles), comme Windows 0.4.2.
 /// </summary>
-sealed class WatchtowerPage
+sealed partial class WatchtowerPage
 {
     readonly MainActivity a;
     public View View { get; }
     readonly LinearLayout col;
-    List<RepairStep>? repairQueue;
+    readonly ScrollView scroll;
     /// <summary>Dernier score montré par le cadran ; null = repartir de 0 (arrivée sur l'onglet).</summary>
     int? shownScore;
     /// <summary>Catégories d'alertes dépliées dans « À regarder ».</summary>
     readonly HashSet<string> expanded = [];
-    int repairIndex, repairFixed;
-    string proposed = "";
 
     public WatchtowerPage(MainActivity a)
     {
         this.a = a;
         col = Ui.V(a, 12);
         Ui.Pad(col, 0, 16, 0, 32);
-        var scroll = new ScrollView(a);
+        scroll = new ScrollView(a);
         scroll.AddView(col);
         View = Ui.WideContent(a, scroll);
     }
@@ -150,7 +148,7 @@ sealed class WatchtowerPage
         {
             var queue = Watchtower.RepairQueue(r, session.Get, session.CanEdit);
             if (queue.Count > 0)
-                col.AddView(Ui.Margins(Ui.Button(c, T("Réparer {0} alerte(s)", queue.Count), ButtonKind.Filled, Resource.Drawable.ms_restart_alt, StartRepair), c, 16, 12, 16, 0));
+                col.AddView(Ui.Margins(Ui.Button(c, queue.Count == 1 ? T("Changer 1 mot de passe") : T("Changer {0} mots de passe", queue.Count), ButtonKind.Filled, Resource.Drawable.ms_lock_reset, StartRepair), c, 16, 12, 16, 0));
         }
 
         if (App.Settings.BreachCheck)
@@ -419,133 +417,6 @@ sealed class WatchtowerPage
         var card = Ui.Card(c, Ui.Pad(col, 18, 16, 18, 14), radiusDp: 24);
         card.ContentDescription = $"{T("Évolution sur {0} jours", days)}. {summary}";
         return card;
-    }
-
-    void StartRepair()
-    {
-        if (App.Session is not { } s || App.Report() is not { } r) return;
-        var queue = Watchtower.RepairQueue(r, s.Get, s.CanEdit);
-        if (queue.Count == 0)
-        {
-            Ui.Snack(View, T("Rien à réparer pour le moment."));
-            return;
-        }
-        repairQueue = queue;
-        repairIndex = 0;
-        repairFixed = 0;
-        proposed = "";
-        AdvanceRepair();
-        BuildRepair();
-    }
-
-    void StopRepair(bool notify)
-    {
-        var fixedCount = repairFixed;
-        repairQueue = null;
-        repairIndex = 0;
-        proposed = "";
-        Refresh();
-        if (notify)
-            Ui.Snack(View, fixedCount > 0 ? T("{0} mot(s) de passe réparé(s).", fixedCount) : T("Réparation terminée."));
-    }
-
-    void AdvanceRepair()
-    {
-        if (repairQueue == null || App.Session is not { } s) return;
-        while (repairIndex < repairQueue.Count)
-        {
-            var step = repairQueue[repairIndex];
-            if (s.Get(step.Id) == null) { repairIndex++; continue; }
-            var live = Watchtower.Analyse(s.Items.Where(x => x.IsActive), App.Breaches);
-            if (!Watchtower.StillNeedsRepair(live, step.Id)) { repairIndex++; continue; }
-            Propose(s.Get(step.Id)!);
-            return;
-        }
-    }
-
-    void Propose(VaultItem it)
-    {
-        var host = Watchtower.HostOf(it.Field("url"));
-        var rules = PasswordRules.For(host.Length > 0 ? host : null, null);
-        proposed = rules != null ? PasswordRules.Generate(rules, App.Settings.Generator) : Generator.Generate(App.Settings.Generator);
-    }
-
-    void BuildRepair()
-    {
-        col.RemoveAllViews();
-        if (repairQueue == null || App.Session is not { } s) { StopRepair(false); return; }
-        AdvanceRepair();
-        if (repairIndex >= repairQueue.Count)
-        {
-            var done = Ui.Card(a, Ui.Pad(Ui.V(a, 12,
-                Ui.Title(a, T("Réparation terminée")),
-                Ui.Body(a, repairFixed == 0
-                    ? T("Aucun mot de passe n'a été modifié. Tu peux reprendre quand tu veux.")
-                    : T("{0} mot(s) de passe réparé(s). Score actuel : {1}/100.", repairFixed, App.Report()?.Score ?? 0), muted: true),
-                Ui.Button(a, T("Retour à la Sentinelle"), ButtonKind.Filled, click: () => StopRepair(false))), 20, 20, 20, 20));
-            col.AddView(Ui.Margins(done, a, 16, 16, 16, 0));
-            return;
-        }
-
-        var step = repairQueue[repairIndex];
-        var it = s.Get(step.Id);
-        if (it == null) { AdvanceRepair(); BuildRepair(); return; }
-        var c = a;
-        col.AddView(Ui.Pad(Ui.H(c, 8,
-            Ui.Button(c, T("Arrêter"), ButtonKind.Text, click: () => StopRepair(true)),
-            Ui.Fill(c),
-            Ui.Small(c, T("{0} sur {1}", repairIndex + 1, repairQueue.Count))), 16, 0, 16, 0));
-
-        var (kindTitle, kindDesc, tint) = step.Kind switch
-        {
-            "breached" => (T("Mot de passe compromis"), T("Apparu dans une fuite. Change-le en priorité, puis mets à jour le site."), Ui.Error(c)),
-            "reused" => (T("Mot de passe réutilisé"), T("Le même mot de passe sert ailleurs. Remplace-le par un mot de passe unique."), Ui.Error(c)),
-            _ => (T("Mot de passe faible"), T("Facile à deviner. Remplace-le par un mot de passe robuste."), Ui.Warn(c)),
-        };
-
-        var preview = Ui.Text(c, proposed, Resource.Attribute.textAppearanceTitleMedium);
-        Ui.UseMono(preview);
-        preview.SetTextIsSelectable(true);
-        var st = Strength.Evaluate(proposed);
-        var strength = Ui.Small(c, $"{T(st.Label)} · {st.Bits} bits");
-
-        var card = Ui.Card(c, Ui.Pad(Ui.V(c, 12,
-            Ui.Text(c, kindTitle, Resource.Attribute.textAppearanceTitleSmallEmphasized, tint),
-            Ui.Small(c, kindDesc),
-            Ui.Row(c, it.Title, Search.Subtitle(it), leading: Ui.Avatar(c, it, 40)),
-            Ui.Label(c, T("Nouveau mot de passe")),
-            preview, strength,
-            Ui.H(c, 8,
-                Ui.Button(c, T("Nouveau"), ButtonKind.Tonal, Resource.Drawable.ms_refresh, () => { Propose(it); BuildRepair(); }),
-                Ui.Button(c, T("Copier"), ButtonKind.Tonal, Resource.Drawable.ms_content_copy, () => SecureClipboard.Copy(View, T("Mot de passe"), proposed))),
-            Ui.Button(c, T("Enregistrer et suivant"), ButtonKind.Filled, Resource.Drawable.ms_check, () => SaveAndNext(it)),
-            Ui.H(c, 16,
-                Ui.Button(c, T("Passer"), ButtonKind.Text, click: () => { repairIndex++; AdvanceRepair(); BuildRepair(); }),
-                Ui.Button(c, T("Ignorer"), ButtonKind.Text, click: () => Ignore(it, step.Kind)))), 20, 20, 20, 20));
-        col.AddView(Ui.Margins(card, c, 16, 8, 16, 0));
-    }
-
-    void SaveAndNext(VaultItem it)
-    {
-        if (App.Session is not { } s || proposed.Length == 0) return;
-        var clone = it.Clone();
-        clone.Fields["password"] = proposed;
-        s.Upsert(clone);
-        repairFixed++;
-        repairIndex++;
-        App.InvalidateReport();
-        AdvanceRepair();
-        BuildRepair();
-    }
-
-    void Ignore(VaultItem it, string kind)
-    {
-        if (App.Session is not { } s) return;
-        s.SetAlertIgnored(it.Id, kind, true);
-        App.InvalidateReport();
-        repairIndex++;
-        AdvanceRepair();
-        BuildRepair();
     }
 
     async Task CheckBreachesAsync()

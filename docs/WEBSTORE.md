@@ -1,6 +1,6 @@
 # Publier l'extension asukey (Chrome, Edge, Firefox)
 
-**Tu cherches seulement à installer l’extension ?** Dans asukey : menu **⋯** › **Installer l’extension de navigateur…**, puis suis les étapes du [guide](GUIDE.md). Cette page sert à publier l’extension dans les boutiques.
+**Tu cherches seulement à installer l’extension ?** Dans asukey : **Réglages › Navigateur › Installer…**, puis suis les étapes du [guide](GUIDE.md). Cette page sert à publier l’extension dans les boutiques.
 
 Depuis 0.1.8, l'extension se publie dans les trois boutiques. Une fois publiée, « Installer l'extension » dans asukey ouvre la boutique au lieu du mode développeur du navigateur (plus d'avertissement, mises à jour automatiques), ce que demande aussi la certification du Microsoft Store.
 

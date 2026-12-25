@@ -89,6 +89,7 @@ public sealed class MainActivity : BaseActivity
         OnBack(() =>
         {
             if (page == 0 && items.HandleBack()) return;
+            if (page == 1 && watchtower.HandleBack()) return;
             if (page == 2 && settings.HandleBack()) return;
             if (page != 0) { ShowPage(0); return; }
             MoveTaskToBack(true);
@@ -114,6 +115,12 @@ public sealed class MainActivity : BaseActivity
     {
         if (i?.GetStringExtra("item") is { Length: > 0 } id && App.Session?.Get(id) != null)
             OpenItemDetail(id);
+        // « Changer » depuis une fiche ouverte hors du coffre (ItemActivity).
+        if (i?.GetStringExtra("change") is { Length: > 0 } change)
+        {
+            i.RemoveExtra("change");
+            ChangePassword(change);
+        }
         // Raccourci « Rechercher » de l'icône (0.4.15) : le coffre s'ouvre sur la recherche, clavier sorti.
         if (i?.GetStringExtra("action") == "search")
         {
@@ -175,6 +182,13 @@ public sealed class MainActivity : BaseActivity
     }
 
     public void ShowPage(int p) => nav.SelectedItemId = p;
+
+    /// <summary>Changement de mot de passe pas à pas, sur l'onglet Sentinelle.</summary>
+    public void ChangePassword(string id)
+    {
+        ShowPage(1);
+        watchtower.StartRepairFor(id);
+    }
 
     /// <summary>Fiche dans le shell du Coffre (volet tablette ou overlay téléphone). False hors coffre prêt.</summary>
     public bool OpenItemDetail(string id)

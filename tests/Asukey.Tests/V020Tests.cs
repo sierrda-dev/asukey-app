@@ -9,7 +9,7 @@ using Asukey.Core.Vault;
 
 namespace Asukey.Tests;
 
-/// <summary>0.2.0 : couleur et icône des coffres, palette de commandes, mode présentation.</summary>
+/// <summary>0.2.0 : couleur et icône des coffres, palette de commandes, protection des captures.</summary>
 public static class V020Tests
 {
     [Test("Coffres : couleur et icône enregistrées, icône par défaut selon le type, icône inconnue refusée")]
@@ -168,20 +168,15 @@ public static class V020Tests
         Assert.True(File.Exists(Path.Combine(root.FullName, "tools/verifier-publication.ps1")), "outil de vérification de la publication");
     }
 
-    [Test("Mode présentation : jamais enregistré, arrêté au verrouillage, et respecté par l'affichage des secrets")]
-    public static void PresentationMode()
+    [Test("Captures d'écran : chaque fenêtre suit le réglage « Masquer des captures », sans mode qui le contourne")]
+    public static void CaptureProtection()
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "asukey.sln"))) root = root.Parent;
         if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
         string Read(string rel) => File.ReadAllText(Path.Combine(root.FullName, rel));
-        Assert.False(Read("src/Asukey.Core/Settings/AppSettings.cs").Contains("Presenting", StringComparison.Ordinal), "pas un réglage enregistré");
-        var host = Read("src/Asukey.App/Services/AppHost.cs");
-        Assert.True(host.Contains("if (Presenting) { Presenting = false;", StringComparison.Ordinal), "arrêté au verrouillage");
-        Assert.True(host.Contains("Settings.HideFromCapture && !Presenting", StringComparison.Ordinal), "visible dans les captures seulement en présentation");
-        Assert.True(Read("src/Asukey.App/Views/ItemDetail.cs").Contains("secret && _host.Presenting", StringComparison.Ordinal), "pas de bouton Afficher");
-        Assert.True(Read("src/Asukey.App/Views/LargeTypeWindow.cs").Contains("if (host.Presenting)", StringComparison.Ordinal), "pas d'affichage en grand");
+        Assert.True(Read("src/Asukey.App/Services/AppHost.cs").Contains("CaptureAffinity => Settings.HideFromCapture ?", StringComparison.Ordinal), "le réglage seul décide");
         foreach (var f in new[] { "src/Asukey.App/MainWindow.cs", "src/Asukey.App/Views/QuickAccessWindow.cs", "src/Asukey.App/Views/LargeTypeWindow.cs" })
-            Assert.False(Read(f).Contains("HideFromCapture ?", StringComparison.Ordinal), "fenêtre qui ignore le mode présentation : " + f);
+            Assert.True(Read(f).Contains("CaptureAffinity", StringComparison.Ordinal), "fenêtre visible dans les captures : " + f);
     }
 }

@@ -48,6 +48,7 @@ struct MainView: View {
         .sheet(item: $model.editing) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew)
         }
+        .sheet(item: $model.passwordChange) { r in PasswordChangeSheet(request: r).environmentObject(model) }
         .sheet(item: $model.versionsFor) { item in VersionsView(item: item) }
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
         .sheet(item: $model.secureSendItem) { item in SecureSendSheet(item: item) }

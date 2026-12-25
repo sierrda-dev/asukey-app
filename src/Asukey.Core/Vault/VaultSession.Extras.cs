@@ -132,6 +132,28 @@ public sealed partial class VaultSession
         }, ignored ? "alert_ignore" : "alert_restore", touch: Get(itemId) is { } x && IsShared(x.VaultId)); // la fusion des coffres partagés se fie à la date
     }
 
+    /// <summary>
+    /// Changement de mot de passe commencé (1.0.0) : garde le nouveau à côté de l'ancien, qui continue de servir au
+    /// remplissage. Enregistré et synchronisé tout de suite : fermer asukey après avoir changé le mot de passe sur le site
+    /// ne fait rien perdre. null abandonne le changement.
+    /// </summary>
+    public void SetPendingPassword(string itemId, string? password)
+    {
+        if (Get(itemId)?.Pending?.V == password) return;
+        Mutate(itemId, it => it.Pending = string.IsNullOrEmpty(password) ? null : new HistoryEntry { V = password, T = Clock.Now() },
+            password == null ? "pw_change_cancel" : "pw_change_start");
+    }
+
+    /// <summary>Le mot de passe est changé sur le site : le nouveau remplace l'ancien, qui rejoint l'historique.</summary>
+    public void ConfirmPendingPassword(string itemId)
+    {
+        if (Get(itemId) is not { Pending.V: { Length: > 0 } next } it) return;
+        var copy = it.Clone();
+        copy.Fields["password"] = next;
+        copy.Pending = null;
+        Upsert(copy);
+    }
+
     /// <summary>Identité (ou carte) par défaut pour le remplissage ; null pour aucune.</summary>
     public void SetDefaultFill(string category, string? itemId)
     {

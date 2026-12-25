@@ -42,7 +42,7 @@ public sealed class PasskeyProvider : IPluginHandler
     /// <summary>Démarre le serveur COM (et enregistre asukey auprès de Windows si l'option est active).</summary>
     public void Start(bool register)
     {
-        if (!Supported || Running) return;
+        if (!Supported || !Updates.IsPackaged || Running) return;
         PluginComServer.Start(this, Log);
         Running = true;
         if (register) _ = RegisterAsync();

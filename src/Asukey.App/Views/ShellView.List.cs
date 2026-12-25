@@ -25,7 +25,6 @@ public sealed partial class ShellView
             _ => S.Items.Where(i => i.IsActive),
         };
         if (_filter == "fav") items = items.Where(i => i.Fav);
-        else if (_filter == "expiring") { var ids = Expiring().Select(x => x.Item.Id).ToHashSet(); items = items.Where(i => ids.Contains(i.Id)); }
         else if (_filter.StartsWith("vault:", StringComparison.Ordinal)) items = items.Where(i => i.VaultId == _filter[6..]);
         else if (_filter.StartsWith("tag:", StringComparison.Ordinal)) items = items.Where(i => i.Tags.Contains(_filter[4..], StringComparer.CurrentCultureIgnoreCase));
         else if (_filter.StartsWith("cat:", StringComparison.Ordinal)) items = items.Where(i => i.Category == _filter[4..]); // barre latérale (0.1.5.1)
@@ -65,7 +64,7 @@ public sealed partial class ShellView
                 Ui.Button(T("Reprendre"), async () =>
                 {
                     var isNew = S.Get(draft.Id) == null;
-                    if (await ItemEditor.EditAsync(_host, draft.Clone(), isNew)) { MarkReportDirty(); _expiring = null; OpenItem(draft.Id); }
+                    if (await ItemEditor.EditAsync(_host, draft.Clone(), isNew)) { MarkReportDirty(); OpenItem(draft.Id); }
                 }, accent: true),
                 Ui.Subtle(T("Supprimer"), () => _ = DiscardDraftAsync(draft.Id)));
 
@@ -97,7 +96,7 @@ public sealed partial class ShellView
             var empty = Ui.V(8,
                 Ui.Icon(Query.Length > 0 ? "" : _filter == "trash" ? "" : "", 40, Theme.Line2),
                 Ui.Heading(Query.Length > 0 ? T("Aucun résultat") : _filter == "trash" ? T("La corbeille est vide") : T("Aucun élément"), 16),
-                Ui.Text(Query.Length > 0 ? T("Rien ne correspond à « {0} ».", Query) : _filter == "trash" ? "" : T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), 13, muted: true));
+                Ui.Text(Query.Length > 0 ? T("Rien ne correspond à « {0} ».", Query) : _filter is "trash" or "archived" ? "" : T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), 13, muted: true));
             // Liste vide (0.3.1) : les deux actions sous la main, plutôt qu'un renvoi vers les réglages.
             if (Query.Length == 0 && _filter is not ("trash" or "archived"))
             {
@@ -110,7 +109,7 @@ public sealed partial class ShellView
             // Filtres qui restent (0.4.2) : de quoi élargir d'un clic quand ils ne laissent plus rien.
             var widen = new List<UIElement>();
             if (_category != null)
-                widen.Add(Ui.Subtle(T("Toutes les catégories"), () => { _category = null; UpdateCategoryButton(); RefreshList(); }));
+                widen.Add(Ui.Subtle(T("Toutes les catégories"), () => { _category = null; UpdateFilterButton(); RefreshList(); }));
             if (Query.Length > 0 && _filter.StartsWith("vault:", StringComparison.Ordinal) && S.Vaults.Count > 1)
                 widen.Add(Ui.Subtle(T("Chercher dans tous les coffres"), () => Navigate("all")));
             if (widen.Count > 0)
@@ -132,10 +131,10 @@ public sealed partial class ShellView
             string? group = null;
             foreach (var it in items)
             {
-                // Groupes : par mois (« NOVEMBRE 2026 ») pour les tris par date, par lettre pour le tri par titre.
+                // Groupes : par mois (« Novembre 2026 ») pour les tris par date, par lettre pour le tri par titre.
                 var g = _sort == "title"
                     ? (it.Title.Length > 0 && char.IsLetter(it.Title[0]) ? it.Title[..1].ToUpper(Culture) : "#")
-                    : DateTimeOffset.FromUnixTimeMilliseconds(_sort == "created" ? it.Created : it.Updated).ToLocalTime().ToString("MMMM yyyy", Culture).ToUpper(Culture);
+                    : Sentence(DateTimeOffset.FromUnixTimeMilliseconds(_sort == "created" ? it.Created : it.Updated).ToLocalTime().ToString("MMMM yyyy", Culture));
                 if (g != group) { group = g; entries.Add(new HeaderEntry(g, entries.Count == 0)); }
                 _entryIndex[it.Id] = entries.Count;
                 _itemIds.Add(it.Id);
@@ -159,18 +158,13 @@ public sealed partial class ShellView
         if (watch.ElapsedMilliseconds > 100) Diagnostics.Log($"Performance : liste de {items.Count} éléments en {watch.ElapsedMilliseconds} ms");
     }
 
-    /// <summary>Icône d'élément avec, pour les favoris, une petite étoile en bas à droite.</summary>
-    /// <summary>Couleur du coffre à montrer sur la ligne : seulement si la vue mélange plusieurs coffres.</summary>
-    private Windows.UI.Color? RowVaultColor(VaultItem it)
-    {
-        if (_filter.StartsWith("vault:", StringComparison.Ordinal) || S.Vaults.Count < 2) return null;
-        return S.Vaults.FirstOrDefault(v => v.Id == it.VaultId) is { } v ? Theme.Parse(v.Color) : null;
-    }
+    private static string Sentence(string s) => s.Length > 0 ? char.ToUpper(s[0], Culture) + s[1..] : s;
 
-    internal static Grid ItemIcon(VaultItem it, double size, Windows.UI.Color? vault = null)
+    /// <summary>Icône d'un élément : logo du site, ou tuile neutre (1.0.0, sans étoile ni pastille du coffre).</summary>
+    internal static Grid ItemIcon(VaultItem it, double size)
     {
-        var g = new Grid { Width = size + size * 0.12, Height = size + size * 0.12 };
-        var tile = Ui.Tile(it.Category, it.Title, size);
+        var g = new Grid { Width = size, Height = size };
+        var tile = Ui.QuietTile(it.Category, it.Title, size);
         tile.HorizontalAlignment = HorizontalAlignment.Left; tile.VerticalAlignment = VerticalAlignment.Top;
         g.Children.Add(tile);
         // Logo du site (0.1.6) : remplace la tuile colorée dès qu'il est chargé (téléchargé depuis le site lui-même).
@@ -184,22 +178,6 @@ public sealed partial class ShellView
             };
             g.Children.Add(logo);
             SiteLogos.Request(host, bmp => { logo.Background = new ImageBrush { ImageSource = bmp, Stretch = Stretch.UniformToFill }; logo.Visibility = Visibility.Visible; tile.Visibility = Visibility.Collapsed; });
-        }
-        if (it.Fav)
-        {
-            var star = new FontIcon { Glyph = "", FontSize = Math.Round(size * 0.42), Foreground = Theme.Star, FontFamily = Theme.Icons, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
-            g.Children.Add(star);
-        }
-        // Coffre de l'élément (0.2.0) : pastille de sa couleur en haut à droite, quand la liste mélange plusieurs coffres.
-        if (vault is { } vc && !Theme.HighContrast)
-        {
-            var d = Math.Round(size * 0.34);
-            g.Children.Add(new Border
-            {
-                Width = d, Height = d, CornerRadius = new CornerRadius(d / 2), Background = new SolidColorBrush(vc),
-                BorderBrush = Theme.Bg, BorderThickness = new Thickness(1.5),
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -2, -2, 0),
-            });
         }
         return g;
     }
@@ -224,7 +202,7 @@ public sealed partial class ShellView
     /// <summary>Met à jour la sélection des seules lignes affichées.</summary>
     private void HighlightSelection()
     {
-        foreach (var (id, row) in _factory.Realized) row.SetSelected(IsRowSelected(id), _factory.Active);
+        foreach (var (id, row) in _factory.Realized) row.SetSelected(IsRowSelected(id), _factory.Active, _multi.Contains(id));
     }
 
     /// <summary>
@@ -276,7 +254,7 @@ public sealed partial class ShellView
     {
         // Sélection multiple (0.1.9) : Ctrl+A tout, Échap annule.
         if (e.Key == VirtualKey.A && IsKeyDown(VirtualKey.Control)) { SelectAll(); e.Handled = true; return; }
-        if (e.Key == VirtualKey.Escape && BulkActive) { ClearMulti(); if (_selected != null) Select(_selected); e.Handled = true; return; }
+        if (e.Key == VirtualKey.Escape && BulkActive) { EndBulk(); e.Handled = true; return; }
         if (e.Key is not (VirtualKey.Down or VirtualKey.Up) || _itemIds.Count == 0) return;
         var i = _selected != null ? _itemIds.IndexOf(_selected) : -1;
         i = Math.Clamp(i + (e.Key == VirtualKey.Down ? 1 : -1), 0, _itemIds.Count - 1);
