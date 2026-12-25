@@ -65,11 +65,18 @@ public sealed partial class SettingsView : UserControl
     {
         if (!_active) return;
         if (_group == null) NewGroup();
-        var row = Ui.SettingRow("", desc, action);
-        if (row.Children.OfType<StackPanel>().FirstOrDefault() is { } texts && texts.Children.Count > 0)
+        var row = Ui.SettingRow(name, desc, action);
+        // Logo dans sa propre colonne : le nom et la description restent alignés (0.4.4).
+        if (row.Children.OfType<StackPanel>().FirstOrDefault() is { } texts)
         {
-            var title = Ui.Text(name, 14.5, bold: true); title.VerticalAlignment = VerticalAlignment.Center;
-            texts.Children[0] = Ui.H(12, ServiceTile(name, rgb, 36, glyph), title);
+            row.Children.Remove(texts);
+            var tile = ServiceTile(name, rgb, 36, glyph); tile.VerticalAlignment = VerticalAlignment.Center;
+            var lead = new Grid { ColumnSpacing = 12 };
+            lead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            lead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var column = Grid.GetColumn(texts); Grid.SetColumn(texts, 1);
+            lead.Children.Add(tile); lead.Children.Add(texts);
+            Grid.SetColumn(lead, column); row.Children.Add(lead);
         }
         AutomationProperties.SetName(action, name);
         _group!.Children.Add(row);

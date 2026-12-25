@@ -49,7 +49,8 @@ public sealed partial class SettingsView
         var foot = new StackPanel { Spacing = 2, Margin = new Thickness(0, 20, 0, 20) };
         HyperlinkButton Link(string text, Action click)
         {
-            var l = new HyperlinkButton { Content = text, FontSize = Theme.Caption, Foreground = Theme.AccentText, Padding = new Thickness(0, 4, 0, 4) };
+            var l = new HyperlinkButton { Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap }, FontSize = Theme.Caption, Foreground = Theme.AccentText, Padding = new Thickness(0, 4, 0, 4) };
+            AutomationProperties.SetName(l, text);
             l.Click += (_, _) => click();
             return l;
         }

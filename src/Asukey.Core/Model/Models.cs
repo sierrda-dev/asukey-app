@@ -37,7 +37,7 @@ public sealed class Profile
     public string FirstName { get; set; } = "";
     public string LastName { get; set; } = "";
     public string Phone { get; set; } = "";
-    /// <summary>Adresse e-mail du compte (0.1.6, Gérer le compte › Vos détails).</summary>
+    /// <summary>Adresse e-mail du compte (0.1.6, Gérer le compte › Tes informations).</summary>
     public string Email { get; set; } = "";
     public string? Photo { get; set; }
     /// <summary>Identité et carte proposées en premier pour remplir les formulaires (page Profil, 0.0.9).</summary>

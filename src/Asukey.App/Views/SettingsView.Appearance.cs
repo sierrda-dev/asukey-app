@@ -138,7 +138,7 @@ public sealed partial class SettingsView
     /// <summary>Pastilles de couleur (carré arrondi), la choisie entourée ; la dernière ouvre un nuancier personnalisé.</summary>
     private static StackPanel Swatches((string Hex, string Name)[] presets, string current, Action<string> choose, Windows.UI.Color defaultColor)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         var isPreset = presets.Any(p => string.Equals(p.Hex, current, StringComparison.OrdinalIgnoreCase));
         foreach (var (hex, name) in presets)
         {

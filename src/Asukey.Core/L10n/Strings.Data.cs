@@ -1240,7 +1240,7 @@ public static partial class Strings
         ["Synchronise d'abord ton coffre dans Réglages › Synchronisation."] = "First sync your vault in Settings › Sync.",
         ["Installe ensuite asukey sur l'autre appareil et choisis « J'utilise déjà asukey sur un autre appareil »."] = "Then install asukey on the other device and choose “I already use asukey on another device”.",
         ["Ouvrir Synchronisation"] = "Open Sync",
-        ["Vos détails"] = "Your details",
+        ["Tes informations"] = "Your details",
         ["Ton nom"] = "Your name",
         ["Stocké dans ton coffre chiffré. Ton nom est visible par les membres de tes coffres partagés."] = "Stored in your encrypted vault. Your name is visible to members of your shared vaults.",
         ["Connexion et récupération"] = "Sign-in and recovery",

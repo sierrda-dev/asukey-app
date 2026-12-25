@@ -168,10 +168,10 @@ internal static class AccountDialogs
 
         var d = new ContentDialog { Title = T("Gérer le compte"), PrimaryButtonText = T("Enregistrer"), CloseButtonText = T("Fermer") };
         d.Resources["ContentDialogMaxWidth"] = Theme.DialogLarge;
-        d.Resources["ContentDialogMinWidth"] = 720.0;
+        d.Resources["ContentDialogMinWidth"] = 740.0;
 
         /* ---------- Colonne de gauche : rubriques ---------- */
-        var nav = new StackPanel { Spacing = 4, Width = 230, Padding = new Thickness(0, 0, 16, 0) };
+        var nav = new StackPanel { Spacing = 4, Width = 262, Padding = new Thickness(0, 0, 16, 0) };
         var pane = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top };
         var sections = new List<(string Name, string Glyph, Func<FrameworkElement> Build)>();
         var current = 0;
@@ -197,8 +197,8 @@ internal static class AccountDialogs
             pane.Content = sections[i].Build();
         }
 
-        // Vos détails : photo, nom, coordonnées.
-        sections.Add((T("Vos détails"), "", () =>
+        // Tes informations : photo, nom, coordonnées.
+        sections.Add((T("Tes informations"), "", () =>
         {
             var avatarHost = new ContentControl { Content = Ui.Avatar(FullName().Length > 0 ? FullName() : Environment.UserName, photo, 88), HorizontalAlignment = HorizontalAlignment.Center };
             void RefreshAvatar() => avatarHost.Content = Ui.Avatar(FullName().Length > 0 ? FullName() : Environment.UserName, photo, 88);
@@ -221,7 +221,7 @@ internal static class AccountDialogs
             names.Children.Add(first); Grid.SetColumn(last, 1); names.Children.Add(last);
             var fields = Ui.V(12, names, email, phone);
             return Ui.V(14, avatarHost, heading, buttons,
-                Ui.Subtitle(T("Vos détails")),
+                Ui.Subtitle(T("Tes informations")),
                 fields,
                 Ui.Text(T("Stocké dans ton coffre chiffré. Ton nom est visible par les membres de tes coffres partagés."), 12, muted: true));
         }));

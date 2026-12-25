@@ -38,7 +38,7 @@ internal static class ExtensionsDialog
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var tile = new Border { Width = 34, Height = 34, CornerRadius = Theme.Tile(34), Background = Theme.QuietTile, Child = Ui.Icon(b.Firefox ? "" : "", 16, Theme.Ink2) };
+            var tile = new Border { Width = 34, Height = 34, CornerRadius = Theme.Tile(34), Background = Theme.QuietTile, Child = Ui.Icon("", 16, Theme.Ink2) };
             row.Children.Add(tile);
             var text = Ui.V(0, Ui.Text(b.Name, 14.5, bold: true), Ui.Text(status, 12.5, muted: true)); text.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(text, 1); row.Children.Add(text);
@@ -59,7 +59,7 @@ internal static class ExtensionsDialog
                     if (!host.Settings.BrowserBridge) { host.Settings.BrowserBridge = true; host.SaveSettings(); }
                     if (!host.Bridge.Listening) host.Bridge.Start();
                     _ = Windows.System.Launcher.LaunchUriAsync(store);
-                }, accent: installed)
+                })
                 : Ui.Button(prepared != null ? T("Réinstaller") : T("Installer"), () => d.Content = Steps(host, d, target), accent: installed && prepared == null);
             go.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(go, 2); row.Children.Add(go);
