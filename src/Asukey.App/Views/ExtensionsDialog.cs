@@ -19,6 +19,25 @@ internal static class ExtensionsDialog
         await Dialogs.ShowAsync(d);
     }
 
+    /// <summary>
+    /// Installe l'extension dans ce navigateur, sans passer par la liste (premier démarrage, 1.0.0) : sa boutique s'ouvre
+    /// dans ce navigateur-là, ou, sans boutique, la marche à suivre s'affiche.
+    /// </summary>
+    public static async Task InstallAsync(AppHost host, BrowserTarget b)
+    {
+        if (Asukey.Core.Tools.ExtensionStores.For(b.Id) is not { } store)
+        {
+            var d = new ContentDialog { Title = T("Extension de navigateur"), CloseButtonText = T("Fermer") };
+            d.Content = Steps(host, d, b);
+            await Dialogs.ShowAsync(d);
+            return;
+        }
+        // Le pont local doit écouter pour que l'extension, une fois installée, puisse s'associer.
+        if (!host.Settings.BrowserBridge) { host.Settings.BrowserBridge = true; host.SaveSettings(); }
+        if (!host.Bridge.Listening) host.Bridge.Start();
+        if (!BrowserExtensions.OpenPage(b, store.AbsoluteUri)) await Windows.System.Launcher.LaunchUriAsync(store);
+    }
+
     private static UIElement Chooser(AppHost host, ContentDialog d)
     {
         var list = Ui.V(0,

@@ -5,6 +5,7 @@ using Asukey.Core.Model;
 using Asukey.Core.Tools;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -123,9 +124,17 @@ public sealed partial class ShellView
         await Task.Delay(600);
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
         Find<PasswordBox>(window.Root)!.Password = "saisie"; await ShotAsync(window, "verrouillage-saisie");
-        window.ShowOnboarding(); await ShotAsync(window, "demarrage-accueil");
+        window.ShowOnboarding(); await ScreenAsync(window, "demarrage-reveil");
+        await Task.Delay(1500); await ShotAsync(window, "demarrage-accueil");
         var view = Find<OnboardingView>(window.Root)!;
         foreach (var (name, show) in view.CaptureSteps(session)) { show(); await ShotAsync(window, "demarrage-" + name); }
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 700));
+        await ShotAsync(window, "demarrage-etroit");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
+        await Task.Delay(500);
+        var again = DemoVault.Create(path + "2"); // le coffre d'exemple a été fermé par le verrouillage
+        view.CaptureOpen(again); await ScreenAsync(window, "demarrage-ouverture");
+        await ShotAsync(window, "demarrage-coffre");
     }
 
     private static int _shots;
@@ -238,10 +247,46 @@ internal sealed partial class Suki
 
 public sealed partial class OnboardingView
 {
-    internal IEnumerable<(string Name, Action Show)> CaptureSteps(VaultSession s) =>
-    [
-        ("ouvrir", StepJoin), ("profil", StepProfile), ("mot-de-passe", StepPassword), ("protection", () => StepSecurity(s)), ("bien-demarrer", () => StepStart(s)),
-    ];
+    /// <summary>Chaque question, sur un PC qui les permet toutes. Rien n'est enregistré ni ouvert.</summary>
+    internal IEnumerable<(string Name, Action Show)> CaptureSteps(VaultSession s)
+    {
+        _hello = _passkeys = true; _session = s;
+        T1 Find<T1>() where T1 : DependencyObject => Search<T1>(this)!;
+        void Press(string label) => Click(Buttons(this).First(b => AutomationProperties.GetName(b) == label || b.Content as string == label || (b.Content as TextBlock)?.Text == label));
+        return
+        [
+            ("ailleurs", Join), ("prenom", () => { _profile.FirstName = "Camille"; AskName(); }), ("prenom-vide", () => { Find<TextBox>().Text = ""; Press(T("C'est moi")); }),
+            ("mot-de-passe", AskPassword), ("mot-de-passe-saisi", () => Find<PasswordBox>().Password = "violon marée cactus"), ("mot-de-passe-idee", () => Press(T("Une idée ?"))),
+            ("mot-de-passe-faible", () => { Find<PasswordBox>().Password = "soleil"; Press(T("Continuer")); }), ("mot-de-passe-encore", () => AskAgain("a")),
+            ("mot-de-passe-different", () => { Find<PasswordBox>().Password = "b"; Press(T("Créer mon coffre")); }),
+            ("kit", () => AskKit(s)), ("hello", () => AskHello(s)), ("import", () => AskImport(s)),
+            ("import-fini", () => Did(Topic.Import, T("{0} éléments", 42), Mood.Happy, T("Import depuis {0} terminé : {1}.", "Chrome", T("{0} éléments", 42)), T("Supprime le fichier exporté : il contient tes mots de passe en clair."))),
+            ("navigateur", () => AskBrowser(all: true)), ("logos", AskLogos), ("cles-acces", AskPasskeys),
+            ("bilan", () => { _done[Topic.Kit] = T("Enregistré"); _done[Topic.Hello] = T("Activé"); Finish(); }),
+        ];
+    }
+
+    internal void CaptureOpen(VaultSession s) { _session = s; Open(); }
+
+    private static void Click(Button b) => ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke();
+
+    private static IEnumerable<Button> Buttons(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button b) yield return b;
+            foreach (var inner in Buttons(child)) yield return inner;
+        }
+    }
+
+    private static T1? Search<T1>(DependencyObject root) where T1 : DependencyObject
+    {
+        if (root is T1 hit) return hit;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (Search<T1>(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
+    }
 }
 
 public sealed partial class WatchtowerView
