@@ -129,6 +129,7 @@ struct LockView: View {
                 }
                 if let message {
                     Text(message).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
+                        .opacity(model.waking == nil ? 1 : 0) // ouvert ensuite par Touch ID : l'erreur n'a plus lieu d'être
                 }
                 if NSEvent.modifierFlags.contains(.capsLock) && focused {
                     Text("Verr. Maj est activée").font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
