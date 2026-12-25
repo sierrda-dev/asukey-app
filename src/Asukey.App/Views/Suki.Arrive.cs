@@ -10,6 +10,7 @@ internal sealed partial class Suki
 {
     private const int ArriveMs = 560;
     private (Rect From, long At)? _arrival;
+    private bool _arriving; // en route : elle garde son sourire
 
     /// <summary>D'où elle part (position dans la fenêtre), juste avant que le coffre s'affiche.</summary>
     public void ArriveFrom(Rect? from) => _arrival = from is { } r ? (r, Environment.TickCount64) : null;
@@ -49,9 +50,10 @@ internal sealed partial class Suki
     /// <summary>Elle sourit pendant le trajet, puis reprend son expression au repos.</summary>
     private async Task SettleFaceAsync()
     {
-        if (_coin.Content is not SukiFace face) return;
-        face.Set(Mood.Happy);
+        var face = new SukiFace(84, Mood.Happy); // neuf : pas de clignement au départ
+        _coin.Content = face; _arriving = true;
         await Task.Delay(ArriveMs + 60);
+        _arriving = false;
         if (ReferenceEquals(_coin.Content, face)) face.Set(_rest);
     }
 }

@@ -234,7 +234,7 @@ internal sealed partial class Suki : Grid
     {
         object? now = _message is { } m ? (m.Text, m.Undo) : _busy ? null : _open;
         var coin = now == null && Shown && _hasHome && !_busy;
-        if (coin) (_coin.Content as SukiFace)?.Set(_rest);
+        if (coin && !_arriving) (_coin.Content as SukiFace)?.Set(_rest);
         var coinBack = coin && _coin.Visibility == Visibility.Collapsed;
         _coin.Visibility = coin ? Visibility.Visible : Visibility.Collapsed;
         if (coinBack && !Arrive()) Motion.Pop(_coin, open: true, 38, fromBottom: true);
