@@ -5,6 +5,8 @@ import SwiftUI
 /// Expressions de Suki.
 enum Mood: Sendable {
     case calm, curious, worried, focused, away, wink, happy, asleep
+    /// Réveil : un œil ouvert (mauvais mot de passe), les yeux à moitié, puis grands ouverts.
+    case peeking, drowsy, surprised
 
     typealias Stroke = (path: Path, width: CGFloat)
 
@@ -34,6 +36,9 @@ enum Mood: Sendable {
         case .wink: return [eye(36, 25, 4.5, 8), laugh(60), smile]
         case .happy: return [laugh(36), laugh(60), smile]
         case .asleep: return [curve(36, 28, 5, -1, 4, 3.6), curve(60, 28, 5, -1, 4, 3.6)]
+        case .peeking: return [curve(36, 26, 5, -1, 4, 3.6), eye(60, 26, 4.5, 8)]
+        case .drowsy: return eyes(0, 1, 1.5, 8)
+        case .surprised: return eyes(0, 0, 6, 9) + [eye(48, 38, 0.05, 5.5)]
         }
     }
 }
@@ -87,7 +92,8 @@ struct SukiDock: View {
     @AppStorage(Suki.key) private var mode = Suki.always
 
     var body: some View {
-        let open = model.phase == .unlocked
+        let gliding = model.waking == .gliding
+        let open = model.ready || gliding
         let shown = mode != Suki.never
         // Un seul visage à la fois : la Sentinelle et le changement pas à pas ont déjà le grand.
         let hero = model.filter == .sentinel || model.passwordChange != nil
@@ -118,6 +124,8 @@ struct SukiDock: View {
                 .buttonStyle(.plain)
                 .help("Demander un conseil à Suki")
                 .accessibilityLabel("Suki, demander un conseil")
+                // Elle arrive de l'écran verrouillé : celle-ci paraît d'un coup, exactement à sa place.
+                .opacity(gliding ? 0 : 1)
                 .transition(Motion.popping(from: corner))
             }
         }
@@ -146,7 +154,7 @@ struct SukiDock: View {
         }
     }
 
-    private static func announce(_ text: String) {
+    static func announce(_ text: String) {
         guard let window = NSApp.mainWindow else { return }
         NSAccessibility.post(element: window, notification: .announcementRequested,
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.medium.rawValue])

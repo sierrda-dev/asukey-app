@@ -29,31 +29,31 @@ struct CoffreMacApp: App {
                 Menu("Nouvel élément") {
                     ForEach(Category.allCases) { c in Button(c.label, systemImage: Theme.symbol(c)) { model.newItem(c) } }
                 }
-                .disabled(model.phase != .unlocked)
+                .disabled(!model.ready)
                 Button("Nouvel identifiant") { model.newItem(.login) }
                     .keyboardShortcut("n")
-                    .disabled(model.phase != .unlocked)
+                    .disabled(!model.ready)
                 Button("Nouveau coffre…") { ProfileFooter.openSettings(tab: "coffres") }
-                    .disabled(model.phase != .unlocked)
+                    .disabled(!model.ready)
             }
             CommandGroup(replacing: .sidebar) {
                 Button(sidebarShown ? "Masquer la barre latérale" : "Afficher la barre latérale", systemImage: "sidebar.left") { sidebarShown.toggle() }
                     .keyboardShortcut("s", modifiers: [.command, .control])
-                    .disabled(model.phase != .unlocked)
+                    .disabled(!model.ready)
                 Button("Page précédente", systemImage: "arrow.left") { model.goBack() }
-                    .keyboardShortcut("[").disabled(model.phase != .unlocked || !model.canGoBack)
+                    .keyboardShortcut("[").disabled(!model.ready || !model.canGoBack)
                 Button("Page suivante", systemImage: "arrow.right") { model.goForward() }
-                    .keyboardShortcut("]").disabled(model.phase != .unlocked || !model.canGoForward)
+                    .keyboardShortcut("]").disabled(!model.ready || !model.canGoForward)
                 Divider()
             }
             CommandMenu("asukey") {
                 // ⇧⌘, : Réglages › Compte (dédié ; ⌘, reste le raccourci système des Réglages).
                 Button("Compte…", systemImage: "person.crop.circle") { ProfileFooter.openSettings(tab: "compte") }
                     .keyboardShortcut(",", modifiers: [.command, .shift])
-                    .disabled(model.phase != .unlocked)
+                    .disabled(!model.ready)
                 Button("Verrouiller", systemImage: "lock") { model.lock() }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
-                    .disabled(model.phase != .unlocked)
+                    .disabled(!model.ready)
                 Divider()
                 Button("Ouvrir un autre coffre…") { model.forgetVault() }
             }
@@ -61,17 +61,17 @@ struct CoffreMacApp: App {
             CommandGroup(after: .pasteboard) {
                 Button("Rechercher", systemImage: "magnifyingglass") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
                     .keyboardShortcut("f")
-                    .disabled(model.phase != .unlocked)
+                    .disabled(!model.ready)
                 Button("Tout sélectionner") { model.selectAllVisible() }
                     .keyboardShortcut("a")
-                    .disabled(model.phase != .unlocked || model.filter == .sentinel)
+                    .disabled(!model.ready || model.filter == .sentinel)
                 Button("Tout désélectionner") { model.clearSelection() }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
-                    .disabled(model.phase != .unlocked || model.selections.isEmpty)
+                    .disabled(!model.ready || model.selections.isEmpty)
             }
             // Menu Élément (0.4.1) : les actions de la fiche au clavier, sur l'élément sélectionné.
             CommandMenu("Élément") {
-                let it = model.phase == .unlocked ? model.selectedItem : nil
+                let it = model.ready ? model.selectedItem : nil
                 let live = it.map { $0.deletedAt == nil } ?? false
                 let editable = live && (it.map { model.vault?.canEdit($0.vaultId) ?? false } ?? false)
                 Button("Copier le nom d'utilisateur", systemImage: "person") { model.copySelected("username") }
@@ -150,11 +150,10 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            switch model.phase {
-            case .welcome: WelcomeView()
-            case .locked: LockView()
-            case .unlocked: MainView()
-            }
+            // Pendant le réveil de Suki, l'écran verrouillé (ou l'accueil) reste posé au-dessus du coffre et s'efface.
+            if model.phase == .unlocked && (model.waking == .gliding || model.waking == nil && !model.guiding) { MainView() }
+            if model.phase == .locked || model.waking != nil && !model.guiding { LockView() }
+            if model.phase == .welcome || model.guiding { WelcomeView() }
             SukiDock()
         }
         .alert("asukey", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {

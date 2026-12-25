@@ -1,0 +1,513 @@
+import AppKit
+import CoffreKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Accueil du premier démarrage : ce que Suki demande, ce qui a été répondu. Mêmes questions que Windows, sans l'extension
+/// du navigateur ni les clés d'accès, que l'app Mac ne propose pas encore.
+@MainActor
+final class Guide: ObservableObject {
+    enum Step { case hello, name, password, again, kit, touchID, importing, logos, done, place, open }
+    /// Ce que Suki relève dans la réponse, à la place de sa question.
+    enum Remark: Equatable { case empty, weak, idea, different, answered, wrong(String) }
+
+    @Published private(set) var step = Step.hello
+    @Published var remark: Remark?
+    /// Endormie à l'ouverture, elle se réveille, puis sa pilule s'élargit pour parler.
+    @Published var awake = false
+    @Published var wide = false
+    @Published var firstName = ""
+    @Published var photo: String?
+    @Published var password = ""
+    @Published var again = ""
+    @Published var secretKey = ""
+    @Published var phrase = ""
+    @Published var file: URL?
+    @Published var busy = false
+    /// Réponses gardées pour le bilan.
+    @Published private(set) var results: [Step: String] = [:]
+    var hasTouchID = Keychain.biometryAvailable
+
+    #if CAPTURES
+    static weak var current: Guide?
+    #endif
+
+    private var order: [Step] { [.hello, .name, .password, .again, .kit] + (hasTouchID ? [.touchID] : []) + [.importing, .logos, .done] }
+    /// Questions numérotées : saisir le mot de passe une deuxième fois n'en est pas une autre.
+    private var questions: [Step] { order.filter { $0 != .hello && $0 != .again && $0 != .done } }
+    var total: Int { questions.count }
+    var number: Int? { questions.firstIndex(of: step == .again ? .password : step).map { $0 + 1 } }
+    var canSkip: Bool { (step == .importing || step == .logos) && remark != .answered }
+    var canGoBack: Bool { ![.hello, .kit, .done].contains(step) && !busy }
+    var name: String { firstName.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    func go(_ to: Step) { remark = nil; phrase = ""; step = to }
+
+    func next() {
+        guard let i = order.firstIndex(of: step), i + 1 < order.count else { return }
+        go(order[i + 1])
+    }
+
+    func back() {
+        if remark == .answered { remark = nil; return }
+        switch step {
+        case .place: go(.hello)
+        case .open: password = ""; go(.place)
+        default:
+            guard let i = order.firstIndex(of: step), i > 0 else { return }
+            if step == .again { again = "" }
+            go(order[i - 1])
+        }
+    }
+
+    func note(_ result: String) { results[step] = result; remark = .answered }
+
+    // MARK: Réponses
+
+    func checkName() { if name.isEmpty { remark = .empty } else { next() } }
+
+    func checkPassword() {
+        if password.count < 10 || Strength.evaluate(password).score <= 1 { remark = .weak } else { again = ""; next() }
+    }
+
+    func suggest() {
+        var o = GeneratorOptions()
+        o.mode = "memorable"; o.words = 5; o.separator = " "; o.capitalize = false; o.addNumber = false
+        phrase = Generator.generate(o)
+        password = ""
+        remark = .idea
+    }
+
+    func create(_ model: AppModel, at url: URL) async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await model.create(at: url, password: password, firstName: name, photo: photo)
+            password = ""; again = ""
+            next()
+        } catch { model.report(error) }
+    }
+
+    func open(_ model: AppModel) async {
+        guard let file, !password.isEmpty, !busy else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await model.adopt(file, password: password, secretKey: secretKey.isEmpty ? nil : secretKey)
+            password = ""; secretKey = ""
+            model.finishGuide()
+        } catch {
+            password = ""
+            remark = .wrong((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+
+    // MARK: Ce que dit Suki
+
+    private func say(_ mood: Mood, _ title: String, _ detail: String) -> (mood: Mood, title: String, detail: String) { (mood, title, detail) }
+
+    var says: (mood: Mood, title: String, detail: String) {
+        switch step {
+        case .hello:
+            return say(awake ? .calm : .asleep, "Bonjour, moi c'est Suki.", "Je veille sur tes mots de passe. Tu as déjà un coffre asukey ?")
+        case .name:
+            return remark == .empty ? say(.curious, "Je n'ai pas entendu ton prénom.", "Un surnom me va aussi. Il reste dans ton coffre.")
+                : say(.curious, "Comment tu t'appelles ?", "Ton prénom et ta photo restent dans ton coffre, sur ce Mac.")
+        case .password:
+            switch remark {
+            case .weak: return say(.worried, "Trop facile à deviner.", "Allonge-le : quelques mots sans rapport entre eux suffisent.")
+            case .idea: return say(.wink, "Cinq mots au hasard.", "Facile à retenir pour toi, très long à deviner pour les autres.")
+            default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Enchantée !" : "Enchantée, \(name).") + " Quel sera ton mot de passe maître ?",
+                             "Le seul à retenir. Tape-le, je regarde ailleurs.")
+            }
+        case .again:
+            if busy { return say(.focused, "Je crée ton coffre.", "Je le chiffre avec ton mot de passe maître.") }
+            return remark == .different ? say(.worried, "Ce n'est pas le même.", "Retape-le doucement, ou reviens en arrière pour en changer.")
+                : say(.away, "Tu peux me le redire ?", "Je ne le garde nulle part : autant être sûrs. Tu choisiras ensuite où ranger ton coffre.")
+        case .kit:
+            return remark == .answered ? say(.happy, "Ton kit d'urgence est enregistré.", "Imprime-le et range-le chez toi, puis supprime le fichier.")
+                : say(.calm, "Ton coffre est créé. Et si tu oublies ton mot de passe maître ?", "Personne ne peut le réinitialiser, même pas moi. Le kit d'urgence te rouvre la porte.")
+        case .touchID:
+            return remark == .answered ? say(.happy, "Touch ID est activé.", "Pose ton doigt, et j'ouvre.")
+                : say(.curious, "Tu veux ouvrir asukey sans tout retaper ?", "Avec ton empreinte, grâce à Touch ID.")
+        case .importing:
+            return remark == .answered ? say(.happy, "\(results[.importing] ?? "").", "Supprime le fichier exporté : tes mots de passe y sont en clair.")
+                : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "Je les récupère à partir d'un fichier exporté.")
+        case .logos: return say(.curious, "J'affiche les logos des sites ?", "Pour les télécharger, j'envoie seulement le nom du site.")
+        case .done:
+            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), "Je serai en bas à droite. Clique sur moi pour un conseil.")
+        case .place: return say(.curious, "Où est ton coffre ?", "Choisis le dossier synchronisé où il est rangé, puis son fichier .vault.")
+        case .open:
+            if case .wrong(let why) = remark { return say(.worried, "Je n'arrive pas à l'ouvrir.", why) }
+            return busy ? say(.focused, "Je l'ouvre.", "Un instant.")
+                : say(.away, "Il est là. Ouvre-le.", "Avec le même mot de passe maître que sur ton autre appareil.")
+        }
+    }
+
+    /// Bilan : ce qui est fait, et ce qui attend dans les Réglages.
+    var summary: [(label: String, result: String?)] {
+        var out: [(label: String, result: String?)] = [("Kit d'urgence", results[.kit])]
+        if hasTouchID { out.append(("Touch ID", results[.touchID])) }
+        out.append(("Mots de passe importés", results[.importing]))
+        out.append(("Logos des sites", results[.logos]))
+        return out
+    }
+}
+
+/// Premier démarrage : Suki pose ses questions une à une, les réponses sont dessous. À la fin, elle rejoint sa place en bas à
+/// droite du coffre. La réponse conseillée est en bleu ; le noir et le blanc restent à Suki.
+struct WelcomeView: View {
+    @EnvironmentObject var model: AppModel
+    @AppStorage(SiteLogos.settingKey) private var siteLogos = true
+    @StateObject private var guide = Guide()
+    @FocusState private var focus: Field?
+
+    private enum Field { case name, password, again, open }
+
+    private var gliding: Bool { model.waking == .gliding }
+
+    var body: some View {
+        GeometryReader { g in
+            let top = max(20, min(g.size.height * 0.22, g.size.height - 520))
+            ZStack(alignment: .top) {
+                Group {
+                    if guide.wide {
+                        answers
+                            .id(guide.remark == .answered ? "\(guide.step)-ok" : "\(guide.step)")
+                            .transition(Motion.reduced ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 10)))
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, top + 124 + 28)
+                        if guide.number != nil || guide.canGoBack { footer.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24) }
+                    }
+                }
+                .opacity(gliding ? 0 : 1)
+                bubble(g.size, top: top)
+            }
+            .frame(width: g.size.width, height: g.size.height, alignment: .top)
+            .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.step)
+            .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.remark)
+        }
+        .disabled(guide.busy)
+        .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .navigationTitle("")
+        .allowsHitTesting(!gliding)
+        .task {
+            #if CAPTURES
+            Guide.current = guide
+            #endif
+            guard !guide.wide else { return }
+            if Motion.reduced { guide.awake = true; guide.wide = true; return }
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            guide.awake = true
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { guide.wide = true }
+        }
+        .onChange(of: guide.step) { step in
+            let to: Field? = step == .name ? .name : step == .password ? .password : step == .again ? .again : step == .open ? .open : nil
+            DispatchQueue.main.async { focus = to } // le champ vient d'apparaître
+        }
+        .onChange(of: guide.says.title) { _ in SukiDock.announce("\(guide.says.title) \(guide.says.detail)") }
+        // Une saisie efface la remarque de Suki ; la phrase proposée reste affichée.
+        .onChange(of: guide.firstName) { _ in guide.remark = nil }
+        .onChange(of: guide.password) { if !$0.isEmpty { guide.remark = nil } }
+        .onChange(of: guide.again) { if !$0.isEmpty { guide.remark = nil } }
+    }
+
+    // MARK: Suki
+
+    /// Ronde au réveil, large pour parler, puis à la taille et à la place de SukiDock.
+    private func bubble(_ window: CGSize, top: CGFloat) -> some View {
+        let size = gliding ? CGSize(width: 88, height: Theme.dockHeight)
+            : guide.wide ? CGSize(width: min(640, window.width - 40), height: 124) : CGSize(width: 196, height: 119)
+        let center = gliding ? CGPoint(x: window.width - 24 - 44, y: window.height - Theme.dockBottom - Theme.dockHeight / 2)
+            : CGPoint(x: window.width / 2, y: top + 62)
+        let face: CGFloat = gliding ? 80 : guide.wide ? 124 : 179
+        let says = guide.says
+        return ZStack(alignment: .leading) {
+            if guide.wide && !gliding {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(says.title).font(.system(size: 21, weight: .semibold))
+                    Text(says.detail).font(.system(size: 14.5))
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, 148).padding(.trailing, 32)
+                .id(says.title)
+                .transition(.opacity)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            SukiFace(mood: gliding ? .calm : says.mood, width: face)
+                .padding(.leading, guide.wide && !gliding ? 16 : (size.width - face) / 2)
+        }
+        .foregroundStyle(Theme.pillInk)
+        .frame(width: size.width, height: size.height, alignment: .leading)
+        .background(Capsule().fill(Theme.pillFill))
+        .clipShape(Capsule())
+        .position(center)
+    }
+
+    // MARK: Réponses
+
+    @ViewBuilder
+    private var answers: some View {
+        if guide.remark == .answered { choices { main("Continuer") { guide.next() } } }
+        else {
+            switch guide.step {
+            case .hello:
+                choices {
+                    main("Non, je commence") { guide.go(.name) }
+                    Button("Oui, sur un autre appareil") { guide.go(.place) }
+                }
+            case .name: nameAnswer
+            case .password: passwordAnswer
+            case .again:
+                VStack(spacing: 22) {
+                    field("Le même mot de passe") { SecureField("", text: $guide.again).focused($focus, equals: .again) }
+                    choices { main("Créer mon coffre…", create) }
+                }
+            case .kit:
+                choices {
+                    main("Enregistrer mon kit d'urgence…") {
+                        model.makeEmergencyKit(explained: true)
+                        if model.vault?.hasRecovery == true { guide.note("Enregistré") }
+                    }
+                    Button("Plus tard") { guide.next() }
+                }
+            case .touchID:
+                choices {
+                    main("Oui, avec Touch ID") {
+                        guard let url = model.vaultURL, let v = model.vault else { return }
+                        model.touchIDEnabled = true
+                        Keychain.storeDataKey(v.dataKeyForKeychain, for: url)
+                        guide.note("Activé")
+                    }
+                    Button("Non merci") { guide.next() }
+                }
+            case .importing: importAnswer
+            case .logos:
+                choices {
+                    main("Oui, affiche-les") { siteLogos = true; guide.note("Affichés"); guide.next() }
+                    Button("Non, sans logos") { siteLogos = false; guide.next() }
+                }
+            case .done: summary
+            case .place: placeAnswer
+            case .open: openAnswer
+            }
+        }
+    }
+
+    private var nameAnswer: some View {
+        VStack(spacing: 20) {
+            HStack(spacing: 14) {
+                Avatar(name: guide.name, photo: guide.photo, size: 68).clipShape(Circle()).accessibilityHidden(true)
+                Button(guide.photo == nil ? "Ajouter une photo…" : "Retirer la photo") {
+                    guide.photo = guide.photo == nil ? model.pickPhoto() : nil
+                }
+                .buttonStyle(LinkButton())
+            }
+            field("Ton prénom") { TextField("", text: $guide.firstName).focused($focus, equals: .name) }
+            choices { main("C'est moi") { guide.checkName() } }
+        }
+    }
+
+    private var passwordAnswer: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 10) {
+                field("Mot de passe maître") { SecureField("", text: $guide.password).focused($focus, equals: .password) }
+                StrengthBadge(password: guide.password).opacity(guide.password.isEmpty ? 0 : 1).accessibilityHidden(guide.password.isEmpty)
+            }
+            if !guide.phrase.isEmpty {
+                VStack(spacing: 4) {
+                    Text(guide.phrase).font(.system(size: 17, weight: .semibold)).textSelection(.enabled)
+                    Text("Note-la sur papier, puis tape-la ici.").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24).padding(.vertical, 14)
+                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.primary.opacity(0.06)))
+            }
+            choices {
+                Button("Une idée ?") { guide.suggest(); focus = .password }
+                main("Continuer") { guide.checkPassword() }
+            }
+        }
+    }
+
+    private var importAnswer: some View {
+        let rows: [[(String, Importers.Format)]] = [
+            [("Safari", .csv), ("Chrome", .csv), ("Firefox", .csv), ("Edge", .csv)],
+            [("1Password", .onePux), ("Bitwarden", .bitwarden), ("Proton Pass", .proton)],
+            [("KeePass", .csv), ("LastPass", .csv), ("Autre fichier CSV", .csv)],
+        ]
+        return VStack(spacing: 10) {
+            ForEach(rows.indices, id: \.self) { i in
+                choices { ForEach(rows[i], id: \.0) { row in Button(row.0) { bring(row.1) } } }
+            }
+            Button("Nulle part, je pars de zéro") { guide.next() }.buttonStyle(LinkButton()).padding(.top, 4)
+        }
+    }
+
+    private var placeAnswer: some View {
+        let places = Self.places
+        return VStack(spacing: 10) {
+            if !places.isEmpty { choices { ForEach(places, id: \.name) { p in Button(p.name + "…") { find(in: p.folder) } } } }
+            choices { Button("Choisir un fichier…") { find(in: nil) } }
+        }
+    }
+
+    private var openAnswer: some View {
+        VStack(spacing: 18) {
+            field(guide.file?.lastPathComponent ?? "Mot de passe maître") {
+                SecureField("Mot de passe maître", text: $guide.password).focused($focus, equals: .open)
+            }
+            if let id = guide.file.flatMap({ Vault.secretKeyId(of: $0) }), Keychain.secretKey(id: id) == nil {
+                field("Clé secrète, depuis ton kit d'urgence") { TextField("C7-…", text: $guide.secretKey).font(.system(.body, design: .monospaced)) }
+            }
+            choices { main("Ouvrir mon coffre") { Task { await guide.open(model); if guide.remark != nil { focus = .open } } } }
+        }
+    }
+
+    private var summary: some View {
+        let rows = guide.summary
+        return VStack(spacing: 24) {
+            VStack(spacing: 0) {
+                ForEach(rows.indices, id: \.self) { i in
+                    if i > 0 { Rectangle().fill(Theme.hairline).frame(height: 1) }
+                    HStack {
+                        Text(rows[i].label)
+                        Spacer()
+                        Text(rows[i].result ?? "Dans les Réglages").font(.system(size: 13, weight: rows[i].result == nil ? .regular : .semibold))
+                            .foregroundStyle(rows[i].result == nil ? Color.secondary : Theme.good)
+                    }
+                    .font(.system(size: 14)).frame(height: 42)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(.horizontal, 26).padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.primary.opacity(0.05)))
+            .frame(width: 460)
+            choices { main("Ouvrir asukey") { model.finishGuide() } }
+        }
+    }
+
+    // MARK: Bas de la fenêtre
+
+    private var footer: some View {
+        HStack {
+            Group { if guide.canGoBack { Button("Retour") { guide.back() }.buttonStyle(LinkButton()) } }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let n = guide.number {
+                VStack(spacing: 7) {
+                    HStack(spacing: 4) {
+                        ForEach(1...guide.total, id: \.self) { i in
+                            Capsule().fill(Color.primary.opacity(i <= n ? 0.85 : 0.18)).frame(width: i == n ? 24 : 8, height: 5)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                    Text("Question \(n) sur \(guide.total)").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                }
+            }
+            Group { if guide.canSkip { Button("Passer la suite") { guide.go(.done) }.buttonStyle(LinkButton()) } }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .frame(height: 44)
+        .frame(maxWidth: 640).padding(.horizontal, 20)
+    }
+
+    // MARK: Pièces
+
+    private func choices<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 10) { content() }.buttonStyle(AnswerButton())
+    }
+
+    /// Réponse conseillée : bleue, et choisie par Entrée.
+    private func main(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(title, action: action).buttonStyle(AnswerButton(main: true)).keyboardShortcut(.defaultAction)
+    }
+
+    private func field<Content: View>(_ label: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(label).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).padding(.leading, 18)
+                .accessibilityHidden(true)
+            content().font(.system(size: 15)).modifier(PillField(height: 48)).accessibilityLabel(label)
+        }
+        .frame(width: 420)
+    }
+
+    // MARK: Actions
+
+    private func create() {
+        guard guide.again == guide.password else { guide.again = ""; guide.remark = .different; focus = .again; return }
+        guard let url = Panels.save("asukey.vault", ext: "vault", title: "Ranger ton coffre",
+                                    message: "Dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…), tu le retrouves sur tes autres appareils.") else { return }
+        Task { await guide.create(model, at: url) }
+    }
+
+    private func bring(_ format: Importers.Format) {
+        guard let v = model.vault, let done = model.readImport(format, into: v.defaultVaultId) else { return }
+        let s = done.count > 1 ? "s" : ""
+        guide.note("\(done.count) élément\(s) importé\(s)")
+        if !done.warnings.isEmpty {
+            let a = NSAlert()
+            a.messageText = "À vérifier après l'import"
+            a.informativeText = done.warnings.prefix(10).joined(separator: "\n")
+            a.runModal()
+        }
+    }
+
+    private func find(in folder: URL?) {
+        let panel = NSOpenPanel()
+        panel.title = "Ouvrir un coffre"
+        panel.message = "Choisis ton fichier .vault. Tes coffres partagés s'ouvrent ensuite avec lui."
+        panel.allowedContentTypes = [UTType(filenameExtension: "vault") ?? .data]
+        panel.allowsMultipleSelection = false
+        if let folder { panel.directoryURL = folder }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guide.file = url
+        guide.password = ""; guide.secretKey = ""
+        guide.go(.open)
+    }
+
+    /// Dossiers synchronisés présents sur ce Mac. Leur contenu n'est pas lu : macOS demanderait une autorisation pour chacun.
+    private static var places: [(name: String, folder: URL)] {
+        let files = FileManager.default, home = files.homeDirectoryForCurrentUser
+        let cloud = home.appendingPathComponent("Library/CloudStorage")
+        let mounted = (try? files.contentsOfDirectory(atPath: cloud.path)) ?? []
+        var out: [(name: String, folder: URL)] = []
+        let icloud = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs")
+        if files.fileExists(atPath: icloud.path) { out.append(("iCloud Drive", icloud)) }
+        for (name, prefix) in [("OneDrive", "OneDrive"), ("Google Drive", "GoogleDrive"), ("Dropbox", "Dropbox")] {
+            if let found = mounted.first(where: { $0.hasPrefix(prefix) }) { out.append((name, cloud.appendingPathComponent(found))) }
+            else if files.fileExists(atPath: home.appendingPathComponent(name).path) { out.append((name, home.appendingPathComponent(name))) }
+        }
+        return out
+    }
+}
+
+/// Réponse à Suki : capsule grise, ou bleue pour la réponse conseillée.
+private struct AnswerButton: ButtonStyle {
+    var main = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 14.5, weight: main ? .semibold : .medium))
+            .foregroundStyle(main ? Color.white : Color.primary)
+            .lineLimit(1).fixedSize()
+            .padding(.horizontal, main ? 26 : 22).frame(height: 46)
+            .background(Capsule().fill(main ? Theme.accent : Color.primary.opacity(configuration.isPressed ? 0.13 : 0.07)))
+            .opacity(!enabled ? 0.45 : main && configuration.isPressed ? 0.8 : 1)
+            .contentShape(Capsule())
+    }
+}
+
+/// Action discrète : texte bleu, sans fond.
+private struct LinkButton: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 14)).foregroundStyle(Theme.link).lineLimit(1).fixedSize()
+            .padding(.horizontal, 12).frame(height: 40)
+            .opacity(configuration.isPressed ? 0.6 : 1)
+            .contentShape(Capsule())
+    }
+}

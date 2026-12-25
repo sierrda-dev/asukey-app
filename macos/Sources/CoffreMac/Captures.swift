@@ -24,11 +24,24 @@ enum Captures {
         main?.setFrame(NSRect(x: 60, y: 60, width: 1280, height: 800), display: true)
         for theme in ["light", "dark"] {
             Theme.applyAppearance(theme)
+            await guide(model, main, out, theme, vault.deletingLastPathComponent())
             model.lock()
             model.lockShowPhoto = theme == "light"
             model.choose(existing: vault)
+            model.lockPhoto = theme == "light" ? portrait() : ""
             await shot(main, out, "\(theme)-1-verrouillage")
+            // Vraie saisie dans le champ : la vague, puis un mauvais mot de passe, puis le réveil et le glissement.
+            for letter in ["e", "x", "e"] { (main?.firstResponder as? NSTextView)?.insertText(letter, replacementRange: NSRange(location: NSNotFound, length: 0)) }
+            await moment(main, out, "\(theme)-1-saisie", 80)
+            (main?.firstResponder as? NSTextView)?.insertNewline(nil)
+            await moment(main, out, "\(theme)-1-erreur", 1_300)
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
             do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); exit(1) }
+            await moment(main, out, "\(theme)-1-reveil", 750)
+            while model.waking == .rising { try? await Task.sleep(nanoseconds: 10_000_000) }
+            await moment(main, out, "\(theme)-1-glisse", 250)
+            while model.waking != nil { try? await Task.sleep(nanoseconds: 10_000_000) }
+            await moment(main, out, "\(theme)-1-arrivee", 30)
             model.filter = .all; model.selections = []
             await shot(main, out, "\(theme)-2-vide")
             if let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
@@ -118,6 +131,61 @@ enum Captures {
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
         }
         await logos(model, main, out)
+    }
+
+    /// Accueil : chaque question, avec un vrai coffre créé dans le dossier de travail.
+    private static func guide(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ folder: URL) async {
+        model.forgetVault()
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        await moment(main, out, "\(theme)-0-dort", 0)
+        guard let g = Guide.current else { print("Accueil absent : raté"); return }
+        g.hasTouchID = true
+        func page(_ name: String) async { await shot(main, out, "\(theme)-0-\(name)") }
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        await page("bonjour")
+        g.go(.place); await page("autre-appareil")
+        g.go(.name); g.firstName = "Camille"; await page("prenom")
+        g.next(); await page("mot-de-passe")
+        g.suggest(); await page("idee")
+        g.password = "soleil"; g.checkPassword(); await page("faible")
+        g.password = "violon marée cactus lanterne"; await page("fort")
+        g.checkPassword(); await page("encore")
+        await g.create(model, at: folder.appendingPathComponent("accueil-\(theme).vault"))
+        print("Coffre de l'accueil : \(model.vault == nil ? "raté" : "ok")")
+        await page("kit")
+        g.note("Enregistré"); await page("kit-fait")
+        g.next(); await page("touch-id")
+        g.next(); await page("import")
+        g.note("42 éléments importés"); await page("import-fait")
+        g.next(); await page("logos")
+        g.note("Affichés"); g.next(); await page("fin")
+        if theme == "dark", let main {
+            let frame = main.frame
+            main.setFrame(NSRect(x: frame.minX, y: frame.minY, width: 640, height: 552), display: true)
+            await page("fin-petite")
+            main.setFrame(frame, display: true)
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        model.finishGuide()
+        await moment(main, out, "\(theme)-0-glisse", 250)
+        while model.guiding { try? await Task.sleep(nanoseconds: 10_000_000) }
+        await page("coffre")
+    }
+
+    /// Photo de profil inventée : un dégradé.
+    private static func portrait() -> String {
+        let image = NSImage(size: NSSize(width: 192, height: 192), flipped: false) { r in
+            NSGradient(colors: [.systemOrange, .systemPink])?.draw(in: r, angle: 60)
+            return true
+        }
+        let png = image.tiffRepresentation.flatMap { NSBitmapImageRep(data: $0) }?.representation(using: .png, properties: [:])
+        return png.map { "data:image/png;base64,\($0.base64EncodedString())" } ?? ""
+    }
+
+    /// Image prise pendant une animation, `ms` millisecondes plus tard.
+    private static func moment(_ window: NSWindow?, _ out: URL, _ name: String, _ ms: UInt64) async {
+        try? await Task.sleep(nanoseconds: ms * 1_000_000)
+        await take(window, out, name)
     }
 
     /// Logos des sites : le coffre d'exemple n'a que des adresses inventées, donc de vrais sites y sont ajoutés

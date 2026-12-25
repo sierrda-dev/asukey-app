@@ -48,6 +48,29 @@ enum Panels {
 }
 
 extension AppModel {
+    // MARK: Profil
+
+    /// Image choisie pour la photo de profil, au format des photos du coffre.
+    func pickPhoto() -> String? {
+        let panel = NSOpenPanel()
+        panel.title = "Photo de profil"
+        panel.message = "Choisis une image (PNG ou JPEG, moins de 400 Ko)."
+        panel.allowedContentTypes = [.png, .jpeg, .webP]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return nil }
+        guard data.count <= 400_000 else {
+            error = "Cette image est trop lourde (maximum 400 Ko). Choisis une photo plus petite."
+            return nil
+        }
+        let mime: String
+        switch url.pathExtension.lowercased() {
+        case "png": mime = "image/png"
+        case "webp": mime = "image/webp"
+        default: mime = "image/jpeg"
+        }
+        return "data:\(mime);base64,\(data.base64EncodedString())"
+    }
+
     // MARK: Partage
 
     func shareVault(_ vaultId: String, name: String) {
@@ -94,18 +117,25 @@ extension AppModel {
     // MARK: Import, export, journal
 
     func importFile(_ format: Importers.Format, into vaultId: String) {
+        guard let done = readImport(format, into: vaultId) else { return }
+        let n = done.count
+        var msg = "\(n) élément\(n > 1 ? "s" : "") importé\(n > 1 ? "s" : "") (tag « importé »)."
+        if !done.warnings.isEmpty { msg += "\n\n" + done.warnings.prefix(10).joined(separator: "\n") }
+        msg += "\n\nPense à supprimer le fichier exporté : il contient tes mots de passe en clair."
+        let a = NSAlert(); a.messageText = "Import terminé"; a.informativeText = msg; a.runModal()
+    }
+
+    /// Choix du fichier et import ; nil si rien n'a été importé.
+    func readImport(_ format: Importers.Format, into vaultId: String) -> (count: Int, warnings: [String])? {
         let exts = format == .proton ? ["zip", "json"] : [format.fileExtension]
-        guard let v = vault, let url = Panels.open(exts, title: "Importer : \(format.label)") else { return }
+        guard let v = vault, let url = Panels.open(exts, title: "Importer : \(format.label)") else { return nil }
         do {
             let r = try Importers.read(format, file: url)
-            guard !r.items.isEmpty else { error = "Aucun élément trouvé dans ce fichier."; return }
+            guard !r.items.isEmpty else { error = "Aucun élément trouvé dans ce fichier."; return nil }
             let n = try v.importItems(r, into: vaultId)
             refresh()
-            var msg = "\(n) élément\(n > 1 ? "s" : "") importé\(n > 1 ? "s" : "") (tag « importé »)."
-            if !r.warnings.isEmpty { msg += "\n\n" + r.warnings.prefix(10).joined(separator: "\n") }
-            msg += "\n\nPense à supprimer le fichier exporté : il contient tes mots de passe en clair."
-            let a = NSAlert(); a.messageText = "Import terminé"; a.informativeText = msg; a.runModal()
-        } catch { report(error); refresh() }
+            return (n, r.warnings)
+        } catch { report(error); refresh(); return nil }
     }
 
     func exportCSV() {
@@ -141,10 +171,11 @@ extension AppModel {
 
     // MARK: Kit d'urgence
 
-    func makeEmergencyKit() {
+    /// `explained` : Suki vient d'expliquer le kit (accueil), pas besoin de confirmer.
+    func makeEmergencyKit(explained: Bool = false) {
         guard let v = vault, let path = vaultURL?.path else { return }
         let replace = v.hasRecovery ? "\n\nUne clé de récupération existe déjà : elle sera remplacée et l'ancien kit ne fonctionnera plus." : ""
-        guard Panels.confirm("Créer un kit d'urgence ?", "asukey crée une clé de récupération et l'enregistre dans un PDF à imprimer. Avec ce kit et une copie du coffre, on peut ouvrir ton coffre sans le mot de passe maître : range-le en lieu sûr." + replace, "Créer le kit…"),
+        guard explained || Panels.confirm("Créer un kit d'urgence ?", "asukey crée une clé de récupération et l'enregistre dans un PDF à imprimer. Avec ce kit et une copie du coffre, on peut ouvrir ton coffre sans le mot de passe maître : range-le en lieu sûr." + replace, "Créer le kit…"),
               let url = Panels.save("Kit d'urgence asukey.pdf", ext: "pdf", title: "Kit d'urgence") else { return }
         do {
             let code = try v.setupRecovery()

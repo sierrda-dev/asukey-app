@@ -331,7 +331,8 @@ struct AttachmentRow: View {
 
 /// Sécurité de connexion (« Parcours », Windows 0.4.1) : le niveau, puis trois étapes reliées (mot de passe, 2FA, clé
 /// d'accès). Une étape configurée prend sa couleur avec une coche ; une étape absente reste un cercle en pointillé gris.
-/// L'étape à ajouter, s'il y en a une, est un cercle en pointillé bleu avec un « + ». Un clic sur le titre donne le détail.
+/// L'étape à ajouter, s'il y en a une, porte un « + ». Les étapes sont dans une pilule de la couleur du compte. Un clic sur
+/// le titre donne le détail.
 struct SignInPath: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -349,7 +350,7 @@ struct SignInPath: View {
             Step(label: "Clé d'accès", on: security.hasPasskey, color: Theme.stepPasskey, state: security.hasPasskey ? "Clé d'accès : enregistrée" : "Clé d'accès : aucune"),
         ]
         let text = [security.line, "", tfaState(offer), steps[2].state].joined(separator: "\n")
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 10) {
             Button { detail.toggle() } label: {
                 Text(security.title).font(.system(size: 14, weight: .semibold)).contentShape(Rectangle())
             }
@@ -358,11 +359,17 @@ struct SignInPath: View {
             .popover(isPresented: $detail, arrowEdge: .bottom) {
                 Text(text).fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(14)
             }
-            HStack(alignment: .top, spacing: 0) {
-                stepView(steps[0], action: false, last: false)
-                stepView(steps[1], action: offer == .twoFactor, last: false)
-                stepView(steps[2], action: false, last: true)
+            HStack(spacing: 6) {
+                stepView(steps[0], action: false)
+                link
+                stepView(steps[1], action: offer == .twoFactor)
+                link
+                stepView(steps[2], action: false)
             }
+            .padding(.leading, 15).padding(.trailing, 20)
+            .frame(height: Theme.dockHeight)
+            .foregroundStyle(Theme.idInk)
+            .background(Capsule().fill(Theme.idFill))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
@@ -370,30 +377,30 @@ struct SignInPath: View {
         .accessibilityHint("Appuie pour le détail des étapes")
     }
 
+    /// Trait entre deux étapes ; il s'efface quand la fiche est étroite.
+    private var link: some View { Capsule().fill(Color.white.opacity(0.4)).frame(minWidth: 0, maxWidth: .infinity).frame(height: 2) }
+
     private func tfaState(_ offer: SignInSecurity.Offer) -> String {
         security.hasTwoFactor ? "2FA : activée" : offer == .twoFactor ? "2FA : possible sur ce site" : "2FA : non configurée"
     }
 
-    /// Un cercle, le trait vers l'étape suivante, et le libellé aligné à gauche dessous.
+    /// Un cercle et son libellé.
     @ViewBuilder
-    private func stepView(_ s: Step, action: Bool, last: Bool) -> some View {
-        let column = VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                ZStack {
-                    if s.on {
-                        Circle().fill(s.color)
-                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.stepInk)
-                    } else {
-                        Circle().strokeBorder(action ? Theme.link : Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2.5]))
-                        if action { Image(systemName: "plus").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.link) }
-                    }
+    private func stepView(_ s: Step, action: Bool) -> some View {
+        let column = HStack(spacing: 6) {
+            ZStack {
+                if s.on {
+                    Circle().fill(s.color)
+                    Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.stepInk)
+                } else {
+                    Circle().strokeBorder(action ? Theme.idInk : Theme.idMuted, style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2.5]))
+                    if action { Image(systemName: "plus").font(.system(size: 10, weight: .bold)) }
                 }
-                .frame(width: 22, height: 22)
-                if !last { Capsule().fill(Theme.hairline).frame(height: 2).frame(maxWidth: .infinity).padding(.trailing, 6) }
             }
-            Text(s.label).font(.system(size: 13)).foregroundStyle(s.on ? Color.primary : action ? Theme.link : Color.secondary).lineLimit(1)
+            .frame(width: 22, height: 22)
+            Text(s.label).font(.system(size: 13, weight: s.on || action ? .semibold : .regular))
+                .foregroundStyle(s.on || action ? Theme.idInk : Theme.idMuted).lineLimit(1).fixedSize()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
 
         if action {
             Button { model.edit(item) } label: { column.contentShape(Rectangle()) }
