@@ -155,16 +155,16 @@ internal static class Theme
     public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFB3261A));
     public static SolidColorBrush PillLink => Hc(HcLink, B(0xFF8CC0FF, 0xFF0560CC));
     /// <summary>
-    /// Pilule violette (1.0.0), d'après le violet du logo : ce qui t'identifie, soit le compte et la sécurité de connexion
+    /// Pilule violette (1.0.0), au violet exact du logo (#6A45F5), en clair comme en sombre : ce qui t'identifie, soit le compte et la sécurité de connexion
     /// d'un élément. Le noir et le blanc restent à Suki et aux menus. Mêmes couleurs aux deux endroits, même quand la
     /// couleur de la barre latérale est choisie.
     /// </summary>
-    public static SolidColorBrush IdFill => Hc(HcWindow, B(0xFFE4DDFF, 0xFF3A3169));
-    public static SolidColorBrush IdHover => Hc(HcGray, B(0xFFD8CEFF, 0xFF473D7E));
-    public static SolidColorBrush IdInk => Hc(HcText, B(0xFF221A4D, 0xFFF3F0FF));
-    public static SolidColorBrush IdMuted => Hc(HcText, B(0xFF574F80, 0xFFC5BDE8));
-    public static SolidColorBrush IdAction => Hc(HcLink, B(0xFF4A2FD0, 0xFFD3C8FF));
-    public static SolidColorBrush IdRule => Hc(HcText, B(0x40221A4D, 0x40F3F0FF));
+    public static SolidColorBrush IdFill => Hc(HcWindow, new(C(0xFF6A45F5)));
+    public static SolidColorBrush IdHover => Hc(HcGray, new(C(0xFF5B3BEF)));
+    public static SolidColorBrush IdInk => Hc(HcText, new(C(0xFFFFFFFF)));
+    public static SolidColorBrush IdMuted => Hc(HcText, new(C(0xFFE9E3FF)));
+    public static SolidColorBrush IdAction => Hc(HcLink, new(C(0xFFFFFFFF)));
+    public static SolidColorBrush IdRule => Hc(HcText, new(C(0x66FFFFFF)));
     public static SolidColorBrush IdLine => HighContrast ? Sys(HcText) : Transparent;
     public static SolidColorBrush RowSelected => HighContrast ? Transparent : B(0x0F000000, 0x14FFFFFF);
     /// <summary>Texte principal (TextFillColorPrimary de WinUI).</summary>
