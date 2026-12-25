@@ -7,71 +7,74 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+                <!-- Champs, cases, options et curseurs (1.0.0) : contour fin et régulier, couleur des pilules (noir en clair,
+                     blanc en sombre). Le contraste élevé garde les couleurs de Windows.
+                     Fusionné après ceux de Windows : posé sur l'application elle-même, un dictionnaire de thème passe après eux. -->
+                <ResourceDictionary>
+                    <ResourceDictionary.ThemeDictionaries>
+                        <ResourceDictionary x:Key="Light">
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FFA3A7B0" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF82868F" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF000000" />
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#FF000000" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#FF000000" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#FF000000" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#FF000000" />
+                            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FF000000" />
+                            <SolidColorBrush x:Key="SliderThumbBackground" Color="#FF000000" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#FF000000" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#FF000000" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#FF000000" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#FF000000" />
+                            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FF000000" />
+                            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FF000000" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#FF000000" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#FF000000" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#FF000000" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#FF000000" />
+                            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FF000000" />
+                            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FF000000" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFFFF" />
+                        </ResourceDictionary>
+                        <ResourceDictionary x:Key="Dark">
+                            <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF5C6069" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF7C808A" />
+                            <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FFFFFFFF" />
+                            <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FF1A1B1F" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FF1A1B1F" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FF1A1B1F" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FF1A1B1F" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFFFFFFF" />
+                            <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FF1A1B1F" />
+                            <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FF1A1B1F" />
+                        </ResourceDictionary>
+                    </ResourceDictionary.ThemeDictionaries>
+                </ResourceDictionary>
             </ResourceDictionary.MergedDictionaries>
-            <!-- Champs, cases, options et curseurs (1.0.0) : contour fin et régulier, couleur des pilules (noir en clair,
-                 blanc en sombre). Le contraste élevé garde les couleurs de Windows. -->
-            <ResourceDictionary.ThemeDictionaries>
-                <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FFA3A7B0" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF82868F" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF000000" />
-                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#FF000000" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#FF000000" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#FF000000" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#FF000000" />
-                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FF000000" />
-                    <SolidColorBrush x:Key="SliderThumbBackground" Color="#FF000000" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#FF000000" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#FF000000" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#FF000000" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#FF000000" />
-                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FF000000" />
-                    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FF000000" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#FF000000" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#FF000000" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#FF000000" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#FF000000" />
-                    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FF000000" />
-                    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FF000000" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FFFFFFFF" />
-                </ResourceDictionary>
-                <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#FF5C6069" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#FF7C808A" />
-                    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FFFFFFFF" />
-                    <Thickness x:Key="TextControlBorderThemeThicknessFocused">1</Thickness>
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFill" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStroke" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="SliderTrackValueFill" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="SliderThumbBackground" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFill" Color="#FF1A1B1F" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="#FF1A1B1F" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPointerOver" Color="#FF1A1B1F" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPointerOver" Color="#FF1A1B1F" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedFillPressed" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonOuterEllipseCheckedStrokePressed" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="#FFFFFFFF" />
-                    <SolidColorBrush x:Key="RadioButtonCheckGlyphFillPressed" Color="#FF1A1B1F" />
-                    <SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundCheckedPressed" Color="#FF1A1B1F" />
-                </ResourceDictionary>
-            </ResourceDictionary.ThemeDictionaries>
             <!-- Police de l'interface (0.3.0) : Segoe UI Variable, optique « Text », pour tous les contrôles et les textes
                  qu'ils contiennent ; Segoe UI si elle manque. Les titres (20 px et plus) passent par Theme.Display. -->
             <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>
