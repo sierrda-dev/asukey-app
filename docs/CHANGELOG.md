@@ -9,6 +9,10 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Plusieurs éléments** : clique sur l’icône d’un élément pour le cocher. Une pilule en bas propose de déplacer, ajouter un tag, mettre en favoris, archiver ou mettre à la corbeille. La fiche ouverte reste affichée. Ctrl+clic, Maj+clic et Ctrl+A marchent toujours.
   - **Changer un mot de passe** : une pilule montre les trois étapes, et la page n’affiche que celle en cours.
   - Réglages › Apparence : tous les choix de thème et de densité sont visibles d’un coup d’œil.
+- **Voici Suki**, la mascotte d’asukey : une petite pilule avec un visage, en bas à droite. Clique sur elle et elle te donne le conseil du moment, pour l’élément ouvert ou pour tout ton coffre.
+  - Elle ne parle d’elle-même que pour un mot de passe trouvé dans une fuite. « Plus tard » la fait patienter jusqu’au prochain verrouillage.
+  - Elle ouvre la Sentinelle, te guide pendant les trois étapes d’un changement, et porte les messages courts comme « Mot de passe copié ». Quand tu copies ou tapes un mot de passe, elle regarde ailleurs.
+  - Ses conseils sont calculés sur ton ordinateur, rien n’est envoyé. Réglages › Apparence › Suki : toujours, seulement si tu cliques, ou jamais.
 - **Sentinelle, changer un mot de passe pas à pas** : asukey t’accompagne en trois étapes. Copie le nouveau mot de passe, change-le sur le site, puis confirme ici. Ta fiche garde l’ancien jusqu’à ta confirmation : tu ne peux plus te retrouver avec un mot de passe que le site ne connaît pas.
 - **Reprendre plus tard** : dès que tu copies le nouveau mot de passe, il est gardé à côté de l’ancien. Tu peux fermer asukey et cliquer sur « Reprendre », dans la fiche ou dans la Sentinelle, même sur un autre appareil. « Je ne l’ai pas changé » annule.
 - **Depuis une alerte ou une fiche** : « Changer » ouvre directement ce mot de passe, avec la raison de l’alerte et le nom des autres comptes qui utilisent le même.
@@ -22,7 +26,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Recherche** : la barre du haut a toujours un contour et elle est plus longue. Dans les résultats, deux boutons copient directement l’identifiant ou le mot de passe, sans ouvrir la fiche. Au clavier : ↓ pour choisir, puis Maj+Entrée pour l’identifiant ou Ctrl+Maj+C pour le mot de passe.
 - **Mode présentation retiré**. Pour montrer asukey dans un partage d’écran, désactive « Masquer asukey des captures d’écran » dans Réglages › Sécurité : tes mots de passe restent masqués tant que tu ne cliques pas sur l’œil.
 - **Gestionnaire de passkeys de Windows** : l’option n’est plus proposée quand asukey est lancé sans installation. Windows la refusait avec l’erreur 0x80073D54.
-- **Sentinelle, comptes en ordre** : le score sur 100 disparaît. Un anneau montre combien de comptes sont en ordre, une liste dit quoi changer d’abord, et le reste attend dans « Quand tu auras le temps ». Les éléments qui expirent bientôt y sont aussi.
+- **Sentinelle, comptes en ordre** : le score sur 100 disparaît. Un bloc par compte montre combien sont en ordre, une liste dit quoi changer d’abord, et le reste attend dans « Quand tu auras le temps ». Les éléments qui expirent bientôt y sont aussi.
 
 ## 0.4.3
 

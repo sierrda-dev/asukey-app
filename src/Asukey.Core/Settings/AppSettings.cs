@@ -34,6 +34,7 @@ public sealed class AppSettings
     /// <summary>Astuces de navigation (recherche unique, épinglés, filtres) déjà montrées (0.4.2).</summary>
     public bool NavTipsShown { get; set; }
     public bool SidebarCounts { get; set; }                     // nombre d'éléments à côté de chaque rubrique
+    public string Suki { get; set; } = "always";                // mascotte (1.0.0) : always | click | never
     public string SidebarColor { get; set; } = "";              // "" (selon le thème) ou couleur #RRGGBB
     public string AccentColor { get; set; } = "";               // "" (bleu de Coffre) ou couleur #RRGGBB
     /// <summary>Comptes (coffres) déjà ouverts sur cet ordinateur (0.1.6, « Gérer les comptes »), le plus récent d'abord.</summary>

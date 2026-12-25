@@ -96,7 +96,7 @@ public sealed partial class ShellView
         if (_bulkHost.Visibility == Visibility.Collapsed) return;
         _bulkHost.Visibility = Visibility.Collapsed; _bulkHost.Children.Clear();
         _repeater.Margin = new Thickness(10, 0, 10, 8);
-        _window.LiftToast(false);
+        _window.Suki.Lift(false);
         HighlightSelection();
     }
 
@@ -183,7 +183,7 @@ public sealed partial class ShellView
         if (!entering) return;
         _bulkHost.Visibility = Visibility.Visible;
         _repeater.Margin = new Thickness(10, 0, 10, 92); // la dernière ligne reste accessible au-dessus de la pilule
-        _window.LiftToast(true);
+        _window.Suki.Lift(true);
         Motion.Pop(m, open: true, (float)((double.IsNaN(m.Width) ? m.Wanted : m.Width) / 2), fromLeft: true, fromBottom: true);
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, RevealPicked);
     }

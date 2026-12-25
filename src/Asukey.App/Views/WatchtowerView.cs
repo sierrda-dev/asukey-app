@@ -70,7 +70,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
         var alerts = report.Alerts;
         var queue = Watchtower.RepairQueue(report, s.Get, s.CanEdit); // un élément compte une fois, même avec deux alertes
-        root.Children.Add(Header(report, alerts, queue.Count));
+        root.Children.Add(Header(report, alerts, queue, s));
 
         /* ---------- À changer ---------- */
         if (alerts > 0)
@@ -119,43 +119,19 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         Content = Scrolled(root);
     }
 
-    /// <summary>En-tête : ce qu'il y a à faire, avec le bouton pour commencer, et l'anneau des comptes en ordre.</summary>
-    private Grid Header(WatchtowerReport report, int alerts, int toChange)
+    private bool SukiShown => _host.Settings.Suki != Suki.Never;
+
+    /// <summary>En-tête (1.0.0) : Suki dit où en sont les comptes et par lequel commencer, avec un bloc par compte dessous.</summary>
+    private StackPanel Header(WatchtowerReport report, int alerts, List<RepairStep> toChange, VaultSession s)
     {
-        var headline = Ui.Heading(alerts switch { 0 => T("Tout est en ordre"), 1 => T("1 mot de passe à changer"), _ => T("{0} mots de passe à changer", alerts) }, 28);
-        headline.LineHeight = 38;
-        AutomationProperties.SetHeadingLevel(headline, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var line = Ui.Text(alerts == 0 ? T("Aucun mot de passe à changer. asukey te préviendra si ça change.")
-            : toChange == 0 ? T("Ils sont dans des coffres en lecture seule : leur propriétaire peut les changer.")
-            : T("Commence par le premier, une minute suffit."), 14, muted: true);
-        var left = Ui.V(8, headline, line);
-        left.VerticalAlignment = VerticalAlignment.Center;
-        if (toChange > 0)
-        {
-            var start = Ui.Button(toChange == 1 ? T("Changer ce mot de passe") : T("Changer un par un"), () => _ = StartRepairAsync(), accent: true);
-            start.Margin = new Thickness(0, 12, 0, 0);
-            left.Children.Add(start);
-        }
-        var head = new Grid { ColumnSpacing = 40 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var ring = Ring(report.Total - alerts, report.Total);
-        Grid.SetColumn(ring, 1); head.Children.Add(left); head.Children.Add(ring);
-        // Fenêtre étroite : l'anneau passe au-dessus du texte.
-        var stacked = false;
-        head.SizeChanged += (_, e) =>
-        {
-            var narrow = e.NewSize.Width < 480;
-            if (narrow == stacked) return;
-            stacked = narrow;
-            Grid.SetRow(left, narrow ? 1 : 0); Grid.SetColumnSpan(left, narrow ? 2 : 1);
-            Grid.SetColumn(ring, narrow ? 0 : 1); Grid.SetColumnSpan(ring, narrow ? 2 : 1);
-            ring.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            ring.Margin = new Thickness(0, 0, 0, narrow ? 24 : 0);
-        };
-        return head;
+        var (ok, total) = (report.Total - alerts, report.Total);
+        var title = alerts == 0 ? T("Tout est en ordre") : ok < 2 ? T("{0} compte sur {1} en ordre", ok, total) : T("{0} comptes sur {1} en ordre", ok, total);
+        var detail = alerts == 0 ? T("Aucun mot de passe à changer. Je te préviens si ça change.")
+            : toChange.Count == 0 ? T("Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.")
+            : T("On commence par {0} ?", s.Get(toChange[0].Id)!.Title);
+        var mood = alerts == 0 ? Mood.Happy : report.Breached.Count > 0 ? Mood.Worried : Mood.Curious;
+        var start = toChange.Count == 0 ? null : Suki.PillButton(T("Commencer"), () => _ = StartRepairAsync(), height: 44);
+        return Ui.V(18, Suki.Hero(SukiShown, mood, title, detail, start), Blocks(ok, total));
     }
 
     /// <summary>Page défilante. La grille autour garde la colonne centrée : posée seule dans le ScrollViewer, elle débordait à droite.</summary>
@@ -233,50 +209,34 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         catch (TaskCanceledException) { status.Text = ""; check.IsEnabled = true; await Dialogs.ErrorAsync(T("Délai dépassé.")); }
     }
 
-    /* ---------------- Anneau ---------------- */
+    /* ---------------- Comptes en ordre ---------------- */
 
     /// <summary>
-    /// Anneau des comptes en ordre : un trait par compte, plein s'il est en ordre, gris sinon. Au-delà de 60 comptes les
-    /// traits se toucheraient : un seul arc, à la même proportion.
+    /// Un bloc par compte, plein s'il est en ordre, gris sinon. Au-delà de 60 comptes les blocs se toucheraient : une seule
+    /// barre, à la même proportion.
     /// </summary>
-    private static Grid Ring(int ok, int total)
+    private static Grid Blocks(int ok, int total)
     {
-        const double size = 172, c = size / 2, r = 76, thick = 12;
-        static Windows.Foundation.Point P(double a) => new(c + r * Math.Sin(a), c - r * Math.Cos(a));
-        static Microsoft.UI.Xaml.Shapes.Path Arc(double from, double to, Brush brush) => new()
-        {
-            Stroke = brush, StrokeThickness = thick,
-            Data = new PathGeometry
-            {
-                Figures =
-                {
-                    new PathFigure
-                    {
-                        StartPoint = P(from), IsClosed = false,
-                        Segments = { new ArcSegment { Point = P(to), Size = new Windows.Foundation.Size(r, r), SweepDirection = SweepDirection.Clockwise, IsLargeArc = to - from > Math.PI } },
-                    },
-                },
-            },
-        };
-        var on = Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
+        var on = Theme.HighContrast ? Theme.Ink : Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
         Brush off = Theme.HighContrast ? Theme.Muted : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x38 : (byte)0x24);
-        var canvas = new Canvas { Width = size, Height = size };
-        const double full = 2 * Math.PI;
+        var g = new Grid { Height = 20, Margin = new Thickness(6, 0, 6, 0) };
+        void Block(int column, double weight, Brush brush)
+        {
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(weight, GridUnitType.Star) });
+            var block = new Border { CornerRadius = new CornerRadius(5), Background = brush };
+            Grid.SetColumn(block, column); g.Children.Add(block);
+        }
         if (total <= 60)
         {
-            var step = full / total;
-            var gap = total == 1 ? 0.001 : Math.Min(0.11, step * 0.42); // un cercle fermé ne se dessine pas d'un seul arc
-            for (var i = 0; i < total; i++) canvas.Children.Add(Arc(i * step + gap / 2, (i + 1) * step - gap / 2, i < ok ? on : off));
+            g.ColumnSpacing = total <= 30 ? 6 : 3;
+            for (var i = 0; i < total; i++) Block(i, 1, i < ok ? on : off);
         }
         else
         {
-            canvas.Children.Add(Arc(0, full - 0.001, off));
-            if (ok > 0) canvas.Children.Add(Arc(0, Math.Min(full * ok / total, full - 0.001), on));
+            g.ColumnSpacing = 3;
+            if (ok > 0) Block(0, ok, on);
+            if (ok < total) Block(ok > 0 ? 1 : 0, total - ok, off);
         }
-        var number = new TextBlock { Text = ok.ToString(Culture), FontSize = Theme.TitleLarge + 4, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, FontFamily = Theme.Display, Foreground = Theme.Ink, HorizontalAlignment = HorizontalAlignment.Center, TextLineBounds = TextLineBounds.Tight };
-        var text = Ui.V(9, number, new TextBlock { Text = T("sur {0} en ordre", total), FontSize = Theme.Caption, Foreground = Theme.Muted, HorizontalAlignment = HorizontalAlignment.Center });
-        text.VerticalAlignment = VerticalAlignment.Center;
-        var g = new Grid { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Children = { canvas, text } };
         AutomationProperties.SetName(g, T("Comptes en ordre : {0} sur {1}.", ok, total));
         return g;
     }
