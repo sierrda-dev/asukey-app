@@ -245,13 +245,13 @@ internal sealed partial class Suki : Grid
         if (message is { } say) Fill(say.Mood, say.Text, null, say.Undo == null ? null : T("Annuler"), () => { _timer.Stop(); _message = null; Refresh(); say.Undo?.Invoke(); }, null);
         else if (_open is { } advice)
             Fill(advice.Mood, advice.Title, advice.Detail, advice.Action, () => { _open = null; Refresh(); advice.Go?.Invoke(); },
-                Later);
+                Later, postpones: advice.Key != null && advice.Action != null);
         _bubble.IsHitTestVisible = message is not { Undo: null }; // un simple message ne gêne pas les clics
         _bubble.Visibility = Visibility.Visible;
         if (Shown) Motion.Pop(_bubble, open: true, 38, fromBottom: true); else Motion.Enter(_bubble, 250, 8);
     }
 
-    private void Fill(Mood mood, string title, string? detail, string? action, Action go, Action? later)
+    private void Fill(Mood mood, string title, string? detail, string? action, Action go, Action? later, bool postpones = false)
     {
         var row = new Grid();
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
@@ -268,7 +268,7 @@ internal sealed partial class Suki : Grid
         SetColumn(text, 1); row.Children.Add(text);
         var buttons = Ui.H(2);
         buttons.VerticalAlignment = VerticalAlignment.Center;
-        if (later != null) buttons.Children.Add(PillButton(action == null ? T("Fermer") : T("Plus tard"), later, main: false));
+        if (later != null) buttons.Children.Add(PillButton(postpones ? T("Plus tard") : T("Fermer"), later, main: false));
         if (action != null) buttons.Children.Add(PillButton(action, go));
         SetColumn(buttons, 2); row.Children.Add(buttons);
         _bubble.Child = row;
@@ -305,7 +305,7 @@ internal sealed partial class Suki : Grid
     /// </summary>
     internal static Border Hero(bool face, Mood mood, string title, string detail, Button? action, int step = 0, AutomationHeadingLevel level = AutomationHeadingLevel.Level1)
     {
-        var g = new Grid { ColumnSpacing = 14, RowSpacing = 14 };
+        var g = new Grid { ColumnSpacing = 14 };
         foreach (var width in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         SukiFace? look = null;
@@ -335,6 +335,7 @@ internal sealed partial class Suki : Grid
             pill.CornerRadius = Theme.Pill(narrow ? 72 : 116);
             if (action == null) return;
             SetColumn(action, narrow ? 1 : 2); SetRow(action, narrow ? 1 : 0);
+            action.Margin = new Thickness(0, narrow ? 14 : 0, 0, 0);
             action.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
         };
         return pill;
