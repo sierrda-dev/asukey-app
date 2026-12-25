@@ -51,6 +51,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var alertIds: Set<String> = []
     @Published private(set) var expiringIds: Set<String> = []
     @Published var breachStatus: String?
+    /// Changement de mot de passe pas à pas affiché (Sentinelle, fiche).
+    @Published var passwordChange: PasswordChangeRequest?
     /// Historique des versions affiché (fiche).
     @Published var versionsFor: Item?
     /// Coffre dont la fenêtre de gestion est ouverte (nom, couleur, partage).
@@ -222,6 +224,7 @@ final class AppModel: ObservableObject {
         editing = nil
         Strength.clearCache()
         Pwned.clearCache()
+        passwordChange = nil
         breached = nil; breachStatus = nil // vide aussi l'analyse
         phase = .locked
     }
@@ -723,3 +726,9 @@ struct ToastAction {
 
 /// Coffre affiché dans la fenêtre de gestion.
 struct ManagedVault: Identifiable { let id: String }
+
+/// Changer un mot de passe pas à pas : un élément précis, ou tous ceux de la Sentinelle.
+struct PasswordChangeRequest: Identifiable {
+    let id = UUID()
+    var itemId: String?
+}

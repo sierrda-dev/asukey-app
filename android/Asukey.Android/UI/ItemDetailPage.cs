@@ -135,6 +135,9 @@ sealed class ItemDetailPage
         else if (it.Archived == true) body.AddView(Banner(T("Élément archivé : il n'apparaît plus dans la liste ni dans le remplissage."), T("Désarchiver"), () => S.Archive(it.Id, false)));
 
         if (SignInSecurity(it, canEdit) is { } sec) body.AddView(sec);
+        // Changement commencé : la fiche garde l'ancien mot de passe, on propose de finir.
+        if (it.Pending != null && it.DeletedAt == null && canEdit)
+            body.AddView(Banner(T("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation."), T("Reprendre"), () => ItemActions.ChangePassword(a, it.Id)));
         Issues(it, canEdit);
 
         // Champs principaux.
@@ -481,6 +484,9 @@ sealed class ItemDetailPage
             g.Add(Ui.Row(a, title, sub, Resource.Drawable.ms_warning, canEdit ? Ui.Button(a, T("Ignorer"), ButtonKind.Text, 0, () => { S.SetAlertIgnored(it.Id, kind, true); App.InvalidateReport(); }) : null,
                 iconColor: Ui.Attr(a, Resource.Attribute.colorOnErrorContainer)));
         }
+        if (canEdit && it.Pending == null && issues.Any(k => k is "breached" or "weak" or "reused" or "old"))
+            g.Add(Ui.Row(a, T("Changer ce mot de passe pas à pas"), null, Resource.Drawable.ms_lock_reset, Ui.Icon(a, Resource.Drawable.ms_chevron_right, 22), () => ItemActions.ChangePassword(a, it.Id),
+                iconColor: Ui.Attr(a, Resource.Attribute.colorOnErrorContainer)));
         body.AddView(Ui.Space(a, 8));
         body.AddView(g);
     }
@@ -558,7 +564,7 @@ sealed class ItemDetailPage
         body.AddView(Ui.SectionTitle(a, T("Détails")));
         var g = new Ui.Group(a);
         if (it.Category is Categories.Login or Categories.Password && ChangePasswordPage.CanOpen(it.Field("url")) && it.DeletedAt == null)
-            g.Add(Ui.Row(a, T("Changer le mot de passe sur le site"), T("Ouvre la page du site prévue pour ça"), Resource.Drawable.ms_lock_reset, null, () => _ = OpenChangePageAsync(it)));
+            g.Add(Ui.Row(a, T("Changer le mot de passe sur le site"), T("Ouvre la page du site prévue pour ça"), Resource.Drawable.ms_lock_reset, null, () => _ = OpenChangePageAsync(a, it)));
         if (it.History.Count > 0)
             g.Add(Ui.Row(a, T("Anciens mots de passe"), T("{0} mots de passe précédents", it.History.Count), Resource.Drawable.ms_history, null, () => _ = HistoryAsync(it)));
         if (it.Versions is { Count: > 0 } && canEdit)
@@ -576,7 +582,7 @@ sealed class ItemDetailPage
         return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(8) };
     });
 
-    async Task OpenChangePageAsync(VaultItem it)
+    public static async Task OpenChangePageAsync(BaseActivity a, VaultItem it)
     {
         string? url;
         using (Flows.Wait(a, T("Recherche de la page…"))) url = await ChangePasswordPage.ResolveAsync(it.Field("url"), ChangeHttp.Value);
@@ -636,7 +642,7 @@ sealed class ItemDetailPage
             case 2: ItemActions.Edit(a, it.Id); break;
             case 3:
                 var c = it.Clone();
-                c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", it.Title); c.History.Clear(); c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
+                c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
                 S.Upsert(c);
                 ItemActions.OpenItem(a, c.Id);
                 break;

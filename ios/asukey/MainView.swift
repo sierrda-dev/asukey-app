@@ -36,6 +36,9 @@ struct MainView: View {
         .sheet(item: $model.versionsFor) { item in
             VersionsView(itemId: item.id).environmentObject(model)
         }
+        .sheet(item: $model.passwordChange) { r in
+            PasswordChangeView(request: r).environmentObject(model)
+        }
         .sheet(item: $model.moving) { item in
             MoveItemSheet(item: item).environmentObject(model)
         }

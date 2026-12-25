@@ -304,6 +304,7 @@ public sealed partial class VaultSession : IDisposable
             if (it.Attachments != null) Clean(it.Attachments);
             if (it.Versions != null) { Clean(it.Versions); it.Versions.RemoveAll(v => v.Item is null); }
             if (it.Ignore != null) Clean(it.Ignore);
+            if (string.IsNullOrEmpty(it.Pending?.V)) it.Pending = null;
         }
         d.Vaults = Clean(d.Vaults);
         d.Vaults.RemoveAll(v => string.IsNullOrEmpty(v.Id));

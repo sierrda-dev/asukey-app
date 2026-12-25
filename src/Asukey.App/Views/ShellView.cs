@@ -355,10 +355,17 @@ public sealed partial class ShellView : Grid
     /// <summary>Ouvre une rubrique (« sharing », « vault:… », « all »…) depuis une autre page (0.1.5.2).</summary>
     public void Go(string tag) => Navigate(tag);
 
+    /// <summary>Ouvre le changement de mot de passe pas à pas pour un élément (0.4.4), depuis sa fiche ou une alerte.</summary>
+    public void ChangePasswordGuided(string id)
+    {
+        Navigate("watchtower");
+        if (_main.Child is WatchtowerView w) w.StartRepairFor(id);
+    }
+
     /// <summary>Rapport Watchtower à jour, calculé tout de suite s'il le faut (page Watchtower).</summary>
     public WatchtowerReport Report()
     {
-        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive)); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
+        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive), _host.Breaches); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
         return _report;
     }
 
@@ -379,11 +386,12 @@ public sealed partial class ShellView : Grid
         var generation = ++_reportGeneration;
         _reportInFlight = true;
         var snapshot = session.Items.Where(i => i.IsActive).ToList();
+        var breaches = _host.Breaches;
         var ui = DispatcherQueue;
         _ = Task.Run(() =>
         {
             WatchtowerReport? r = null;
-            try { r = Watchtower.Analyse(snapshot); }
+            try { r = Watchtower.Analyse(snapshot, breaches); }
             catch (InvalidOperationException) { } // élément modifié pendant l'analyse : une nouvelle analyse suivra
             ui.TryEnqueue(() =>
             {

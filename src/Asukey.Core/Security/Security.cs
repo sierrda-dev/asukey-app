@@ -306,10 +306,14 @@ public static class Watchtower
             }
         }
         Add(report.Breached, "breached");
-        Add(report.Reused, "reused");
+        Add(report.Reused.GroupBy(id => get(id)?.Field("password") ?? "").SelectMany(g => g), "reused"); // les comptes qui partagent un mot de passe se suivent
         Add(report.Weak, "weak");
-        return queue;
+        return [.. queue.OrderBy(q => get(q.Id)?.Pending == null)]; // un changement commencé se termine d'abord
     }
+
+    /// <summary>Autres éléments actifs qui ont le même mot de passe (« Même mot de passe que… »).</summary>
+    public static List<VaultItem> SamePassword(IEnumerable<VaultItem> items, VaultItem it) =>
+        it.Field("password") is { Length: > 0 } pw ? items.Where(x => x.IsActive && x.Id != it.Id && x.Field("password") == pw).ToList() : [];
 
     /// <summary>L'élément figure-t-il encore parmi les alertes urgentes (compromis / réutilisé / faible) ?</summary>
     public static bool StillNeedsRepair(WatchtowerReport report, string id) =>

@@ -141,6 +141,11 @@ public sealed class VaultItem
     public string? By { get; set; }
     /// <summary>Alertes Watchtower ignorées pour cet élément (weak, reused, twofa, passkey, old, insecure, expiring, duplicate…), 0.1.0.</summary>
     public List<string>? Ignore { get; set; }
+    /// <summary>
+    /// Nouveau mot de passe proposé, pas encore confirmé (0.4.4) : le site a peut-être toujours l'ancien, qui reste dans
+    /// <see cref="Fields"/> jusqu'à la confirmation. Voir <c>VaultSession.SetPendingPassword</c>.
+    /// </summary>
+    public HistoryEntry? Pending { get; set; }
     /// <summary>Remplissage automatique sur le site principal (0.1.4) : null = tout le site, « host » = cet hôte seulement, « never » = jamais.</summary>
     public string? UrlMatch { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }

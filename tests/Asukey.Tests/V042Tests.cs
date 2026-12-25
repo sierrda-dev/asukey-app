@@ -77,4 +77,59 @@ public static class V042Tests
         Assert.False(after.Reused.Contains(b.Id), "plus de réutilisation");
         Assert.True(after.Weak.Contains(b.Id), "B reste faible");
     }
+
+    [Test("Sentinelle : le nouveau mot de passe attend la confirmation, l'ancien reste dans la fiche (0.4.4)")]
+    public static async Task PendingPassword()
+    {
+        var path = Path.Combine(Tmp.Dir(), "Coffre.vault");
+        const string next = "Q7#vLm2!pR9$wXz4@kT8", other = "Nouveau-1!aBcDeFgHiJk";
+        string id, twin;
+        using (var s = VaultSession.Create(path, Tmp.Pw, null))
+        {
+            VaultItem Login(string title, string pw)
+            {
+                var it = s.NewItem(Categories.Login);
+                it.Title = title; it.Fields["url"] = $"https://{title}.example"; it.Fields["username"] = "u"; it.Fields["password"] = pw;
+                s.Upsert(it);
+                return it;
+            }
+            Login("compromis", "azerty-fuite");
+            id = Login("mail", "Meme-mot-de-passe-77!").Id;
+            twin = Login("banque", "Meme-mot-de-passe-77!").Id;
+            var updated = s.Get(id)!.Updated;
+            s.SetPendingPassword(id, next);
+            Assert.Equal("Meme-mot-de-passe-77!", s.Get(id)!.Field("password"), "l'ancien sert toujours");
+            Assert.True(s.Get(id)!.Updated >= updated, "daté : la synchronisation garde le changement en cours");
+            var report = Watchtower.Analyse(s.Items, new Dictionary<string, int>(StringComparer.Ordinal) { ["azerty-fuite"] = 3 });
+            Assert.True(Watchtower.StillNeedsRepair(report, id), "alerte maintenue tant que ce n'est pas confirmé");
+            Assert.Equal(id, Watchtower.RepairQueue(report, s.Get, s.CanEdit)[0].Id, "un changement commencé passe en premier");
+            Assert.Equal(twin, Watchtower.SamePassword(s.Items, s.Get(id)!).Single().Id, "jumeau trouvé");
+        }
+
+        // Après fermeture : le changement en cours est retrouvé, puis confirmé.
+        using (var s = await VaultSession.OpenAsync(path, Tmp.Pw))
+        {
+            Assert.Equal(next, s.Get(id)!.Pending?.V, "gardé après réouverture");
+            s.ConfirmPendingPassword(id);
+            var it = s.Get(id)!;
+            Assert.Equal(next, it.Field("password"), "confirmé");
+            Assert.True(it.Pending == null, "plus rien en attente");
+            Assert.Equal("Meme-mot-de-passe-77!", it.History[^1].V, "l'ancien rejoint l'historique");
+            Assert.False(it.Versions!.Any(v => v.Item.ContainsKey("pending")), "les versions ne gardent pas l'attente");
+
+            // Abandon, puis mot de passe changé autrement (éditeur, extension) : rien ne reste en attente.
+            s.SetPendingPassword(twin, other);
+            s.SetPendingPassword(twin, null);
+            Assert.True(s.Get(twin)!.Pending == null, "abandonné");
+            s.ConfirmPendingPassword(twin);
+            Assert.Equal("Meme-mot-de-passe-77!", s.Get(twin)!.Field("password"), "confirmer sans attente ne change rien");
+            s.SetPendingPassword(twin, other);
+            var edited = s.Get(twin)!.Clone();
+            edited.Notes = "note"; s.Upsert(edited);
+            Assert.Equal(other, s.Get(twin)!.Pending?.V, "une autre modification garde l'attente");
+            edited = s.Get(twin)!.Clone();
+            edited.Fields["password"] = "Change-ailleurs-42!xyz"; s.Upsert(edited);
+            Assert.True(s.Get(twin)!.Pending == null, "changé ailleurs");
+        }
+    }
 }

@@ -28,7 +28,7 @@ public static class VaultExport
         var list = items.Where(i => i.DeletedAt == null).Select(i =>
         {
             var c = i.Clone();
-            c.VaultId = ""; c.Attachments = null; c.Versions = null; c.Ignore = null; c.By = null;
+            c.VaultId = ""; c.Attachments = null; c.Versions = null; c.Ignore = null; c.Pending = null; c.By = null;
             return c;
         }).ToList();
         var payload = new JsonObject

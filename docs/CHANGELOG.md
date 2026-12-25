@@ -2,6 +2,13 @@
 
 Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
 
+## 0.4.4
+
+- **Sentinelle, changer un mot de passe pas à pas** : asukey t’accompagne en trois étapes. Copie le nouveau mot de passe, change-le sur le site, puis confirme ici. Ta fiche garde l’ancien jusqu’à ta confirmation : tu ne peux plus te retrouver avec un mot de passe que le site ne connaît pas.
+- **Reprendre plus tard** : dès que tu copies le nouveau mot de passe, il est gardé à côté de l’ancien. Tu peux fermer asukey et cliquer sur « Reprendre », dans la fiche ou dans la Sentinelle, même sur un autre appareil. « Je ne l’ai pas changé » annule.
+- **Depuis une alerte ou une fiche** : « Changer » ouvre directement ce mot de passe, avec la raison de l’alerte et le nom des autres comptes qui utilisent le même.
+- **Correction** : les mots de passe trouvés dans des fuites restent signalés quand tu quittes la Sentinelle, et comptent dans la pastille de la barre latérale. Le résultat est effacé au verrouillage.
+
 ## 0.4.3
 
 - **Sentinelle, « Réparer ma sécurité »** : cliquer sur « Arrêter » pendant le parcours guidé ne fait plus planter asukey. Après « Ignorer », la liste ouverte se réaffiche aussitôt sans l’élément ignoré.

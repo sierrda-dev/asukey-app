@@ -113,7 +113,16 @@ public sealed class ItemDetail : Grid
             body.Children.Add(Ui.Banner(string.Join(" · ", issues.Select(x => x == "expiring" && Watchtower.ExpiryOf(it) is { } when
                     ? (when < DateTime.Today ? T("expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("expire le {0}", when.ToString("d MMMM yyyy", Culture)))
                     : IssueLabel(x))), issues.Any(x => x is "breached" or "weak" or "reused") ? "bad" : "warn",
-                canEdit && it.Field("password").Length > 0 ? Ui.Button(T("Changer"), () => _ = _shell.EditAsync(it)) : null));
+                canEdit && it.Pending == null && it.Field("password").Length > 0 ? Ui.Button(T("Changer"), () =>
+                {
+                    if (issues.Any(x => x is "breached" or "weak" or "reused" or "old")) _shell.ChangePasswordGuided(it.Id);
+                    else _ = _shell.EditAsync(it);
+                }) : null));
+
+        // Changement de mot de passe commencé (0.4.4) : la fiche a encore l'ancien, on le dit tant que ce n'est pas confirmé.
+        if (it.Pending != null && it.DeletedAt == null)
+            body.Children.Add(Ui.Banner(T("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation."), "info",
+                canEdit ? Ui.Button(T("Reprendre"), () => _shell.ChangePasswordGuided(it.Id)) : null));
 
         // Sécurité de connexion (0.3.1) : un seul bloc compact pour le mot de passe, la 2FA et la clé d'accès ; il remplace
         // les encadrés « Clé d'accès disponible » et la mention « 2FA disponible » du bandeau d'alertes.
@@ -692,7 +701,7 @@ public sealed class ItemDetail : Grid
         {
             Item(T("Dupliquer"), "", () =>
             {
-                var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
+                var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
                 _ = DuplicateAsync(c);
             });
             if (_it.Versions is { Count: > 0 }) Item(T("Versions précédentes…"), "", () => _ = VersionsAsync());

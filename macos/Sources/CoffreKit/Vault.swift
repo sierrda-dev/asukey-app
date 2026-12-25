@@ -282,9 +282,11 @@ public final class Vault: @unchecked Sendable {
                 history.append(.object(["v": .string(oldPw), "t": .number(Double(now))]))
                 item.json["history"] = .array(Array(history.suffix(20)))
                 item.json["pwChanged"] = .number(Double(now))
+                item.json["pending"] = nil // mot de passe changé, par le parcours ou autrement : plus rien en attente
             }
             var snap = old.json
             snap["versions"] = nil
+            snap["pending"] = nil // revenir à une version ne ressuscite pas un changement en cours
             var versions = item.json["versions"]?.array ?? []
             var version: [String: JSON] = ["t": .number(Double(old.updated)), "item": snap]
             if let by = old.json["by"] { version["by"] = by }
@@ -377,6 +379,27 @@ public final class Vault: @unchecked Sendable {
         }
         log(ignored ? "alert_ignore" : "alert_restore", it)
         try save()
+    }
+
+    /// Changement de mot de passe commencé (SetPendingPassword sous Windows) : garde le nouveau à côté de l'ancien, qui
+    /// continue de servir au remplissage. nil abandonne le changement. Sans nouvelle version de l'élément.
+    public func setPendingPassword(_ id: String, _ password: String?) throws {
+        guard let it = item(id), it.pendingPassword != password else { return }
+        try mutate(id) { x in
+            if let password, !password.isEmpty {
+                x.json["pending"] = .object(["v": .string(password), "t": .number(Double(Bytes.nowMs()))])
+            } else { x.json["pending"] = nil }
+        }
+        log(password == nil ? "pw_change_cancel" : "pw_change_start", it)
+        try save()
+    }
+
+    /// Le mot de passe est changé sur le site : le nouveau remplace l'ancien, qui rejoint l'historique.
+    public func confirmPendingPassword(_ id: String) throws {
+        guard var it = item(id), let next = it.pendingPassword else { return }
+        it.setField("password", next)
+        it.json["pending"] = nil
+        try upsert(it)
     }
 
     /// Archive (masqué des listes, gardé dans le coffre) ou ressort des archives.

@@ -68,6 +68,13 @@ static class ItemActions
         c.StartActivity(new Intent(c, typeof(ItemActivity)).PutExtra("id", id));
     }
 
+    /// <summary>Changement de mot de passe pas à pas (Sentinelle), depuis n'importe quel écran.</summary>
+    public static void ChangePassword(Context c, string id)
+    {
+        if (c is MainActivity main) { main.ChangePassword(id); return; }
+        c.StartActivity(new Intent(c, typeof(MainActivity)).PutExtra("change", id).AddFlags(ActivityFlags.ClearTop | ActivityFlags.SingleTop));
+    }
+
     public static void Edit(Context c, string id) => c.StartActivity(new Intent(c, typeof(EditActivity)).PutExtra("id", id));
 
     public static void QuickSheet(BaseActivity a, VaultItem it)

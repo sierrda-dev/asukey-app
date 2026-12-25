@@ -254,6 +254,12 @@ public sealed partial class AppHost : IBridgeHost
     /// <summary>Terminé quand l'enregistrement de verrouillage a fini et que la clé est effacée.</summary>
     public Task WhenLockFinished => _lockDone?.Task ?? Task.CompletedTask;
 
+    /// <summary>
+    /// Résultat de la dernière vérification des fuites (mot de passe → nombre d'apparitions), gardé jusqu'au verrouillage :
+    /// la Sentinelle, la barre latérale et les fiches en tiennent toutes compte (0.4.4).
+    /// </summary>
+    public IReadOnlyDictionary<string, int>? Breaches { get; set; }
+
     public void Lock()
     {
         if (Session == null || _locking) return;
@@ -265,6 +271,7 @@ public sealed partial class AppHost : IBridgeHost
         _sshCts?.Cancel(); _sshCts = null;
         var s = Session;
         Session = null;
+        Breaches = null;
         Asukey.Core.Security.Strength.ClearCache(); // les mots de passe évalués ne restent pas en mémoire
         ClearClipboardNow();
         Locked?.Invoke();

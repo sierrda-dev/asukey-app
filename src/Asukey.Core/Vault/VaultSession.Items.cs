@@ -52,9 +52,11 @@ public sealed partial class VaultSession
                 item.History.Add(new HistoryEntry { V = oldPw, T = now });
                 if (item.History.Count > 20) item.History.RemoveRange(0, item.History.Count - 20);
                 item.PwChanged = now;
+                item.Pending = null; // mot de passe changé, par le parcours ou autrement : plus rien en attente
             }
             var snap = JsonSerializer.SerializeToNode(old, Canon.Options)!.AsObject();
             snap.Remove("versions");
+            snap.Remove("pending"); // revenir à une version ne ressuscite pas un changement en cours
             item.Versions ??= [];
             item.Versions.Add(new ItemVersion { T = old.Updated, By = old.By, Item = snap });
             if (item.Versions.Count > 20) item.Versions.RemoveRange(0, item.Versions.Count - 20);

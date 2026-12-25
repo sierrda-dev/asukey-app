@@ -615,12 +615,24 @@ struct LargeTypeView: View {
 // MARK: 0.3.0 : alertes, pièces jointes, anciens mots de passe, Wi-Fi
 
 extension ItemDetailView {
-    /// Alertes de la Sentinelle pour cet élément, avec « Changer le mot de passe » (page standard du site).
+    /// Alertes de la Sentinelle pour cet élément, avec « Changer le mot de passe » (pas à pas).
     @ViewBuilder
     func alertsSection(_ item: Item) -> some View {
         let r = model.sentinel
         // La 2FA et la clé d'accès disponibles sont dans le Parcours de connexion : pas de deuxième encadré ici.
         let kinds = SentinelView.Kind.allCases.filter { k in k != .twofa && k != .passkey && k.items(r).contains { $0.id == item.id } }
+        // Changement commencé : la fiche garde l'ancien mot de passe, on propose de finir.
+        if item.pendingPassword != nil && item.deletedAt == nil && model.canEdit(item) {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation.").font(.subheadline)
+                    Button("Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
+                        .font(.subheadline.weight(.semibold)).buttonStyle(.borderless)
+                }
+                .padding(.vertical, 2)
+            }
+            .listRowBackground(Theme.accent.opacity(0.10))
+        }
         if !kinds.isEmpty && item.deletedAt == nil {
             Section {
                 ForEach(kinds, id: \.self) { k in
@@ -633,8 +645,8 @@ extension ItemDetailView {
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             HStack(spacing: 16) {
-                                if k.needsNewPassword && model.canChangePassword(item) {
-                                    Button("Changer le mot de passe") { model.openChangePassword(item) }
+                                if k.needsNewPassword && item.pendingPassword == nil && model.canEdit(item) {
+                                    Button("Changer le mot de passe") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
                                 }
                                 if model.canEdit(item) {
                                     Button("Ignorer") { model.setIgnored(item, kind: k.ignoreKey, true) }.foregroundStyle(.secondary)

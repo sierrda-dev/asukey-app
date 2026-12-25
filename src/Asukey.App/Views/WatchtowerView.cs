@@ -26,17 +26,18 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private StackPanel _detail = new() { Spacing = 8 };
     private (string Title, string Kind)? _detailShown;
     private WatchtowerReport _report;
-    private IReadOnlyDictionary<string, int>? _breaches;
 
     // Parcours guidé (0.4.2) : file d'attente visible dans la Sentinelle, pas seulement l'éditeur en boucle.
     private List<RepairStep>? _repairQueue;
     private int _repairIndex;
     private int _repairFixed;
     private string _proposed = "";
+    private bool _siteOpened;          // page du site ouverte pour l'élément en cours
+    private string? _forcedRepair;     // élément choisi par l'utilisateur : proposé même sans alerte urgente
 
-    public WatchtowerView(AppHost host, ShellView shell, WatchtowerReport report, IReadOnlyDictionary<string, int>? breaches = null)
+    public WatchtowerView(AppHost host, ShellView shell, WatchtowerReport report)
     {
-        _host = host; _shell = shell; _report = report; _breaches = breaches;
+        _host = host; _shell = shell; _report = report;
         Background = Theme.Bg;
         Build();
     }
@@ -44,7 +45,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private void Rebuild()
     {
         var s = _host.Session!;
-        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _breaches);
+        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _host.Breaches);
         _shell.InvalidateReport();
         Build();
     }
@@ -69,9 +70,9 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         // Réparer d'abord (parcours guidé) ; partager le score reste un lien secondaire.
         if (!empty)
         {
-            var urgent = report.Breached.Count + report.Reused.Count + report.Weak.Count;
-            if (urgent > 0)
-                actions.Children.Add(Ui.Button(T("Réparer {0} alerte(s)", urgent), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
+            var urgentIds = Watchtower.RepairQueue(report, s.Get, s.CanEdit).Count; // un élément compte une fois, même avec deux alertes
+            if (urgentIds > 0)
+                actions.Children.Add(Ui.Button(urgentIds == 1 ? T("Changer 1 mot de passe") : T("Changer {0} mots de passe", urgentIds), () => _ = StartRepairAsync(), accent: true, glyph: "\uE90F"));
             var shareScore = new HyperlinkButton { Content = T("Partager mon score"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center };
             shareScore.Click += (_, _) => _host.CopyPublic(
                 T("Mon score de sécurité asukey : {0}/100 ({1}). {2} mots de passe analysés, {3} alerte(s).", report.Score, T(report.Verdict), report.Total, report.Alerts),
@@ -90,7 +91,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
                     var pws = s.Items.Where(i => i.IsActive && i.Field("password").Length > 0).Select(i => i.Field("password")).Distinct().ToList();
                     var found = await new Hibp(http).CheckAsync(pws);
                     if (_host.Session is not { } now) return;
-                    _breaches = found;
+                    _host.Breaches = found;
                     Rebuild();
                     // Résultat annoncé (0.1.8) : la page se reconstruit sans rien dire sinon.
                     var leaked = found.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
@@ -374,13 +375,13 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
                 b.Click += (_, _) => _ = IgnoreAsync(s, itemId, kind, true);
                 ignore = b;
             }
-            // Changer sur le site (0.4.0) : de l'alerte à la page du site où l'on change son mot de passe.
-            if (kind is "breached" or "reused" or "weak" or "old" && ChangePassword.Available(it))
+            // De l'alerte au changement pas à pas (0.4.4) : copier le nouveau, le changer sur le site, confirmer.
+            if (kind is "breached" or "reused" or "weak" or "old" && s.CanEdit(it.VaultId))
             {
-                var change = new Button { Content = T("Changer sur le site"), Padding = new Thickness(10, 4, 10, 4), FontSize = Theme.Caption };
-                ToolTipService.SetToolTip(change, T("Ouvre la page du site où l'on change son mot de passe"));
-                var target = it;
-                change.Click += (_, _) => _ = ChangePassword.OpenAsync(_host, target);
+                var change = new Button { Content = it.Pending != null ? T("Reprendre") : T("Changer"), Padding = new Thickness(10, 4, 10, 4), FontSize = Theme.Caption };
+                ToolTipService.SetToolTip(change, T("Changer ce mot de passe pas à pas"));
+                var target = id;
+                change.Click += (_, _) => StartRepairFor(target);
                 ignore = ignore == null ? change : (FrameworkElement)Ui.H(8, change, ignore);
             }
             box.Children.Add(ItemRow(id, ignore));
