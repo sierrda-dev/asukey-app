@@ -188,7 +188,7 @@ public sealed partial class WatchtowerView
             else if (!char.IsLetter(ch)) run.Foreground = Theme.Bad;
             preview.Inlines.Add(run);
         }
-        var previewBox = new Border { CornerRadius = Theme.RadiusControl, Background = Theme.Surface2, Padding = new Thickness(14, 11, 14, 11), Child = preview };
+        var previewBox = new Border { CornerRadius = Theme.RadiusControl, Background = Theme.Tonal, Padding = new Thickness(14, 11, 14, 11), Child = preview };
         var copy = Ui.Button(copied ? T("Copier à nouveau") : T("Copier"), () => _ = CopyProposedAsync(it), accent: stage == 1, glyph: "\uE8C8");
         var copyRow = Ui.H(8, copy);
         if (stage < 3) copyRow.Children.Add(Ui.Subtle(T("En proposer un autre"), () => { ProposePassword(it); Build(); }));
@@ -224,7 +224,7 @@ public sealed partial class WatchtowerView
         if (step.Kind.Length > 0 && root.Children[^1] is StackPanel links)
             links.Children.Add(Link(T("Ignorer cette alerte"), () => _ = IgnoreCurrent(it, step.Kind)));
 
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        Content = Scrolled(root);
         var focus = stage == 1 ? copy : stage == 2 && open != null ? open : confirm;
         _ = DispatcherQueue.TryEnqueue(() => focus.Focus(FocusState.Programmatic));
     }
@@ -236,7 +236,7 @@ public sealed partial class WatchtowerView
         var mark = new Border
         {
             Width = 28, Height = 28, CornerRadius = new CornerRadius(14), VerticalAlignment = VerticalAlignment.Top,
-            Background = now ? Theme.Accent : done ? Theme.Soft(Theme.Good, 0x26) : Theme.Surface2,
+            Background = now ? Theme.Accent : done ? Theme.Soft(Theme.Good, 0x26) : Theme.Tonal,
             Child = done ? Ui.Icon("\uE73E", 14, Theme.Good)
                 : new TextBlock { Text = n.ToString(Culture), FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = now ? Theme.OnAccentFill : Theme.Ink2, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
         };
@@ -250,7 +250,7 @@ public sealed partial class WatchtowerView
         g.Children.Add(mark);
         var col = Ui.V(10, heading, body, actions);
         Grid.SetColumn(col, 1); g.Children.Add(col);
-        return new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
+        return new Border { BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
     }
 
     private void BuildRepairDone()
@@ -268,7 +268,7 @@ public sealed partial class WatchtowerView
         root.Children.Add(summary);
         var back = Ui.Button(T("Retour à la Sentinelle"), () => StopRepair(notify: false), accent: true);
         root.Children.Add(back);
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        Content = Scrolled(root);
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
     }
 

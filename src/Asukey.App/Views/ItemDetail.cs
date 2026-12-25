@@ -302,7 +302,7 @@ public sealed class ItemDetail : Grid
     }
 
     /* ---------- Mise en page sans cadre (0.4.4) ---------- */
-    private static Border Rule() => new() { Height = 1, Background = Theme.Line };
+    private static Border Rule() => new() { Height = 1, Background = Theme.Hairline };
 
     private static string Sentence(string s) => s.Length > 0 ? char.ToUpper(s[0], Culture) + s[1..] : s;
 
@@ -526,7 +526,7 @@ public sealed class ItemDetail : Grid
             track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             if (i < steps.Length - 1)
             {
-                var link = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = hc ? Theme.Ink : Theme.Line2, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(32, 11, 8, 0) };
+                var link = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = hc ? Theme.Ink : Theme.Hairline, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(32, 11, 8, 0) };
                 Grid.SetColumn(link, i); track.Children.Add(link);
             }
             var part = Step(i);

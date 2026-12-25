@@ -64,7 +64,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             AutomationProperties.SetHeadingLevel(none, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
             root.Children.Add(none);
             root.Children.Add(Ui.Text(T("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer."), 14, muted: true));
-            Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+            Content = Scrolled(root);
             return;
         }
 
@@ -150,8 +150,11 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
         /* ---------- Fuites et alertes ignorées ---------- */
         root.Children.Add(Footer(report, s));
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        Content = Scrolled(root);
     }
+
+    /// <summary>Page défilante. La grille autour garde la colonne centrée : posée seule dans le ScrollViewer, elle débordait à droite.</summary>
+    private static Grid Scrolled(StackPanel page) => SlimScroll.Wrap(new ScrollViewer { Content = new Grid { Children = { page } } });
 
     private static StackPanel Page() => new() { Padding = new Thickness(32, 40, 32, 48), MaxWidth = 744, HorizontalAlignment = HorizontalAlignment.Stretch };
 
@@ -270,7 +273,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     }
 
     /* ---------------- Lignes ---------------- */
-    private static Border Rule() => new() { Height = 1, Background = Theme.Line };
+    private static Border Rule() => new() { Height = 1, Background = Theme.Hairline };
 
     /// <summary>Titre de groupe et sa liste, séparée par des traits fins.</summary>
     private static StackPanel Group(StackPanel root, string title)
@@ -409,7 +412,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             AddRow(rows, ItemRow(it, line, acts.Children.Count > 0 ? acts : null));
         }
         root.Children.Add(rows);
-        Content = SlimScroll.Wrap(new ScrollViewer { Content = root });
+        Content = Scrolled(root);
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
         return true;
     }

@@ -151,6 +151,8 @@ internal static class Theme
     /// <summary>Texte ou icône d'un bouton désactivé (0.1.8).</summary>
     public static SolidColorBrush Disabled => Hc(HcGray, B(0x5C000000, 0x5DFFFFFF));
     public static SolidColorBrush Line => Hc(HcText, B(0xFFECECEF, 0xFF26262B));
+    /// <summary>Trait fin entre les lignes de la fiche et de la Sentinelle (0.4.4) : visible aussi en sombre.</summary>
+    public static SolidColorBrush Hairline => Hc(HcText, B(0xFFE4E6EB, 0xFF3D3F45));
     /// <summary>Séparation nette entre la liste et la fiche (0.3.1) : trait presque noir en sombre, gris en clair.</summary>
     public static SolidColorBrush Divider => Hc(HcText, B(0xFFD6D6DC, 0xFF0C0C0E));
     public static SolidColorBrush Line2 => Hc(HcText, B(0xFFDEDEE3, 0xFF34343B));

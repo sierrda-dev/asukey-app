@@ -59,7 +59,7 @@ public sealed partial class ShellView
         }
 
         await Shot("liste");
-        SetListActive(true);
+        Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
         Select(Id("Nébula Mail")); await Shot("fiche");
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
