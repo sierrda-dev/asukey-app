@@ -162,7 +162,7 @@ public sealed partial class ShellView
     public void RefreshSidebar() => BuildSidebar();
 
     /// <summary>
-    /// Compte en bas de la barre latérale (0.1.6) : photo et nom du compte ouvert ; clic : menu de l'application
+    /// Compte en bas de la barre latérale (0.1.6) : photo et nom du compte ouvert ; clic : pilule du compte
     /// (<see cref="AppMenu"/>). Surligné quand la page ouverte vient de ce menu (partage, réglages…).
     /// </summary>
     private Button ProfileButton()
@@ -183,9 +183,7 @@ public sealed partial class ShellView
         var on = _filter is "sharing" or "profile" or "settings";
         Ui.Paint(profile, on ? Theme.SideSelected : Theme.Transparent, on ? Theme.SideSelected : Theme.SideHover, Theme.SideText, pressed: Theme.SideSelected);
 
-        var menu = AppMenu();
-        menu.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top;
-        profile.Flyout = menu;
+        profile.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedLeft);
         AutomationProperties.SetName(profile, T("Compte : {0}", name));
         ToolTipService.SetToolTip(profile, T("Compte, partage et réglages"));
         return profile;

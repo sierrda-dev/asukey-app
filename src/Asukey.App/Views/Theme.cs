@@ -142,13 +142,14 @@ internal static class Theme
     public static SolidColorBrush Hover => B(0x0A000000, 0x0FFFFFFF);
     public static SolidColorBrush Selected => AccentSoft;
     /// <summary>Ligne de liste sélectionnée (0.1.6, Fluent) : fond discret, l'accent est porté par la petite barre à gauche.</summary>
-    /// <summary>Pilule noire (0.4.4) : options de la fiche et messages du bas, noire en clair comme en sombre.</summary>
-    public static SolidColorBrush PillFill => Hc(HcWindow, B(0xFF000000, 0xFF000000));
-    public static SolidColorBrush PillInk => Hc(HcText, B(0xFFFFFFFF, 0xFFFFFFFF));
-    public static SolidColorBrush PillLine => Hc(HcText, B(0x00FFFFFF, 0x33FFFFFF));
-    public static SolidColorBrush PillHover => Hc(HcGray, B(0x26FFFFFF, 0x26FFFFFF));
-    public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFFF9A90));
-    public static SolidColorBrush PillLink => Hc(HcLink, B(0xFF8CC0FF, 0xFF8CC0FF));
+    /// <summary>Pilule (0.4.4) : options de la fiche, menu du compte et messages du bas. Noire en clair, blanche en sombre.</summary>
+    public static SolidColorBrush PillFill => Hc(HcWindow, B(0xFF000000, 0xFFFFFFFF));
+    public static SolidColorBrush PillInk => Hc(HcText, B(0xFFFFFFFF, 0xFF1A1B1F));
+    public static SolidColorBrush PillLine => Hc(HcText, B(0x00FFFFFF, 0x00FFFFFF));
+    public static SolidColorBrush PillRule => Hc(HcText, B(0x33FFFFFF, 0x29141E3C));
+    public static SolidColorBrush PillHover => Hc(HcGray, B(0x26FFFFFF, 0x17141E3C));
+    public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFB3261A));
+    public static SolidColorBrush PillLink => Hc(HcLink, B(0xFF8CC0FF, 0xFF0560CC));
     public static SolidColorBrush RowSelected => HighContrast ? Transparent : B(0x0F000000, 0x14FFFFFF);
     /// <summary>Texte principal (TextFillColorPrimary de WinUI).</summary>
     public static SolidColorBrush Ink => Hc(HcText, B(0xE4000000, 0xFFFFFFFF));

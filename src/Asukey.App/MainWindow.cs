@@ -381,7 +381,7 @@ public sealed class MainWindow : Window
         catch (Exception e) { Diagnostics.Log("Animation du toast : " + e.Message); }
     }
 
-    /// <summary>Même pilule noire que les options de la fiche (0.4.4), en clair comme en sombre.</summary>
+    /// <summary>Même pilule que les options de la fiche (0.4.4) : noire en clair, blanche en sombre.</summary>
     private void PaintToast()
     {
         _toast.Background = Theme.PillFill; _toast.BorderBrush = Theme.PillLine; _toast.BorderThickness = new Thickness(1);

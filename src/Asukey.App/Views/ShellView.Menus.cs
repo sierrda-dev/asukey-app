@@ -20,39 +20,23 @@ public sealed partial class ShellView
     /// Menu de l'application (0.4.4) : un seul menu, ouvert par le profil en bas de la barre latérale, ou par ⋮ quand
     /// elle est masquée. Rempli à chaque ouverture.
     /// </summary>
-    private MenuFlyout AppMenu()
-    {
-        var m = new MenuFlyout();
-        FillAppMenu(m); // un menu vide ne s'ouvrirait pas
-        m.Opening += (_, _) => FillAppMenu(m);
-        return m;
-    }
+    private Flyout AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode placement) => ActionPill.Floating(FillAppMenu, placement);
 
-    private void FillAppMenu(MenuFlyout m)
+    private void FillAppMenu(ActionPill m)
     {
-        m.Items.Clear();
         if (_host.Session == null) return;
-        static MenuFlyoutItem Item(string text, string glyph, Action a, string? keys = null)
-        {
-            var mi = new MenuFlyoutItem { Text = text, Icon = Ui.Icon(glyph) };
-            if (keys != null) mi.KeyboardAcceleratorTextOverride = keys; // raccourci affiché à droite
-            mi.Click += (_, _) => a();
-            return mi;
-        }
-        void Sep() => m.Items.Add(new MenuFlyoutSeparator());
-
         // Rien ici qui soit déjà dans la barre latérale ou dans les Réglages (thème, extension, mises à jour) : une seule
         // place par action.
-        m.Items.Add(Item(T("Gérer le compte…"), "\uE77B", () => _ = AccountDialogs.ManageAsync(_host, this)));
-        m.Items.Add(Item(T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile")));
-        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Items.Add(Item(T("Coffres partagés"), "\uE72D", () => Navigate("sharing")));
-        m.Items.Add(Item(T("Changer de compte…"), "\uE716", () => _ = AccountDialogs.AccountsAsync(_host, this)));
-        Sep();
-        m.Items.Add(Item(T("Réglages"), "\uE713", ShowSettings, "Ctrl+,"));
-        m.Items.Add(Item(T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos"))));
-        Sep();
-        m.Items.Add(Item(T("Verrouiller"), "\uE72E", () => _host.Lock(), "Ctrl+L"));
-        m.Items.Add(Item(T("Quitter asukey"), "\uE7E8", Quit, "Ctrl+Q"));
+        m.Add(T("Compte"), T("Gérer le compte…"), "\uE77B", () => _ = AccountDialogs.ManageAsync(_host, this));
+        m.Add(T("Remplissage"), T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile"));
+        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Add(T("Partage"), T("Coffres partagés"), "\uE72D", () => Navigate("sharing"));
+        m.Add(T("Changer"), T("Changer de compte…"), "\uE716", () => _ = AccountDialogs.AccountsAsync(_host, this));
+        m.Separator();
+        m.Add(T("Réglages"), T("Réglages") + " (Ctrl+,)", "\uE713", ShowSettings);
+        m.Add(T("Aide"), T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos")));
+        m.Separator();
+        m.Add(T("Verrouiller"), T("Verrouiller") + " (Ctrl+L)", "\uE72E", () => _host.Lock());
+        m.Add(Language == "en" ? "Quit" : "Quitter", T("Quitter asukey") + " (Ctrl+Q)", "\uE7E8", Quit); // « Quitter » est déjà traduit par « Leave » (coffre partagé)
     }
 
     private Grid? _topBar;

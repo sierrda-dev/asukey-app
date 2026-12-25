@@ -144,7 +144,7 @@ public sealed partial class ShellView : Grid
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _back = Ui.IconButton("", T("Précédent (Alt+←)"), () => GoHistory(-1), Theme.Ink2);
         var paneMenu = SideIconButton("", T("Menu"));
-        paneMenu.Flyout = AppMenu();
+        paneMenu.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
         var showPane = SideIconButton("\uE8A0", T("Afficher la barre latérale"));
         showPane.Click += (_, _) => SetSidebarCollapsed(false);
         _paneTools.Children.Add(paneMenu); _paneTools.Children.Add(showPane);

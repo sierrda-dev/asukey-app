@@ -85,6 +85,7 @@ public sealed partial class ShellView
         SetSidebarCollapsed(true); await Shot("sans-barre"); SetSidebarCollapsed(false); await Task.Delay(400);
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 760)); await Shot("fenetre-moyenne");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(600, 760)); await Shot("fenetre-etroite");
+        await Menu(_paneTools.Children.OfType<Button>().First(), "fenetre-etroite-compte");
         ShowNarrowDetail(); await Shot("fenetre-etroite-fiche");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-etroite-options");
         Navigate("watchtower"); await Shot("fenetre-etroite-sentinelle");

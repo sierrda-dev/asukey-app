@@ -1564,6 +1564,8 @@ public static partial class Strings
         ["Options"] = "Options",
         ["Partager…"] = "Share…",
         ["Envoyer"] = "Send",
+        ["Compte"] = "Account",
+        ["Remplissage"] = "Autofill",
         ["Copie créée."] = "Copy created.",
         ["« {0} » est archivé."] = "\u201c{0}\u201d is archived.",
         ["Nouveau coffre partagé…"] = "New shared vault…",
