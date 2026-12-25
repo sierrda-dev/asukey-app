@@ -268,7 +268,11 @@ public sealed partial class OnboardingView : Grid
         foreach (var id in Asukey.Core.Sync.CloudApps.Direct.Where(Asukey.Core.Sync.CloudApps.Configured))
         {
             var pid = id;
-            direct.Children.Add(Secondary(T("Me connecter à {0}", Asukey.Core.Sync.CloudApps.Name(id)), () => _ = CloudDialogs.ConnectAsync(_host, pid, newDevice: true), stretch: true, glyph: ""));
+            var name = Asukey.Core.Sync.CloudApps.Name(id);
+            var connect = Secondary(T("Me connecter à {0}", name), () => _ = CloudDialogs.ConnectAsync(_host, pid, newDevice: true), stretch: true);
+            connect.Content = Ui.H(10, ServiceLogo.Tile(name, 20, id == "webdav" ? "\uE774" : "\uE753"), new TextBlock { Text = T("Me connecter à {0}", name), VerticalAlignment = VerticalAlignment.Center });
+            AutomationProperties.SetName(connect, T("Me connecter à {0}", name));
+            direct.Children.Add(connect);
         }
         if (direct.Children.Count > 0) direct.Children.Insert(0, Ui.Styled(T("Coffre synchronisé avec un compte :"), TextKind.BodyStrong));
         if (found.Count > 0) list.Children.Insert(0, Ui.Styled(direct.Children.Count > 0 ? T("Ou trouvé sur ce PC :") : T("Trouvé sur ce PC :"), TextKind.BodyStrong));

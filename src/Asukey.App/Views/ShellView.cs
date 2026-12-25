@@ -26,7 +26,7 @@ public sealed partial class ShellView : Grid
 
     // Barre latérale
     private readonly StackPanel _side = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 7, 10, 12) }; // 1re rubrique centrée sur l'en-tête de la liste (0.1.6)
-    private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, 12) };
+    private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, Theme.DockBottom) };
 
     // Barre d'outils
     public TextBox Search { get; } = new() { Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(38, 6, 14, 0), CornerRadius = Theme.Pill(34), FontSize = Theme.Body };
@@ -234,7 +234,8 @@ public sealed partial class ShellView : Grid
         KeyboardAccelerators.Add(Accel(VirtualKey.Left, VirtualKeyModifiers.Menu, () => GoHistory(-1)));
         KeyboardAccelerators.Add(Accel(VirtualKey.Right, VirtualKeyModifiers.Menu, () => GoHistory(1)));
         _host.DataChanged += OnDataChanged;
-        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
+        _host.Cloud.StatusChanged += OnCloudStatus;
+        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; _host.Cloud.StatusChanged -= OnCloudStatus; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
         Loaded += async (_, _) =>
         {
             _window.RefreshRegions();

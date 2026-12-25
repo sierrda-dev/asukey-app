@@ -161,9 +161,11 @@ public sealed partial class ShellView
     /// <summary>Reconstruit la barre latérale (après une modification du compte).</summary>
     public void RefreshSidebar() => BuildSidebar();
 
+    private (string Path, bool Synced)? _desktopSync;
+
     /// <summary>
-    /// Compte en bas de la barre latérale (0.1.6) : photo et nom du compte ouvert ; clic : pilule du compte
-    /// (<see cref="AppMenu"/>). Surligné quand la page ouverte vient de ce menu (partage, réglages…).
+    /// Compte en bas de la barre latérale (0.1.6), mis en avant par une pilule pleine (1.0.0) : photo ronde, nom et état de
+    /// la synchronisation. Clic : pilule du compte (<see cref="AppMenu"/>).
     /// </summary>
     private Button ProfileButton()
     {
@@ -173,21 +175,48 @@ public sealed partial class ShellView
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var avatar = Ui.Avatar(name, p?.Photo, 32); avatar.VerticalAlignment = VerticalAlignment.Center;
+        var avatar = Ui.Avatar(name, p?.Photo, 40); avatar.VerticalAlignment = VerticalAlignment.Center;
+        if (avatar is Border round) round.CornerRadius = Theme.Pill(40);
         inner.Children.Add(avatar);
-        var label = new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.SideText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetColumn(label, 1); inner.Children.Add(label);
-        var chev = Ui.Icon("\uE70E", 11, Theme.SideIcon); chev.VerticalAlignment = VerticalAlignment.Center;
+        var label = new TextBlock { Text = name, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.SidePillInk, TextTrimming = TextTrimming.CharacterEllipsis };
+        var state = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.SidePillMuted, TextTrimming = TextTrimming.CharacterEllipsis };
+        var texts = Ui.V(0, label, state); texts.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(texts, 1); inner.Children.Add(texts);
+        var chev = Ui.Icon("\uE70E", 12, Theme.SidePillMuted); chev.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chev, 2); inner.Children.Add(chev);
-        var profile = new Button { Content = inner, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 8, 14, 8), CornerRadius = Theme.Pill(48), BorderThickness = new Thickness(0) };
-        var on = _filter is "sharing" or "profile" or "settings";
-        Ui.Paint(profile, on ? Theme.SideSelected : Theme.Transparent, on ? Theme.SideSelected : Theme.SideHover, Theme.SideText, pressed: Theme.SideSelected);
-
+        var profile = new Button
+        {
+            Content = inner, Height = Theme.DockHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(7, 0, 18, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Theme.Pill(Theme.DockHeight), BorderThickness = new Thickness(1),
+        };
+        Ui.Paint(profile, Theme.SidePill, Theme.SidePillHover, Theme.SidePillInk, Theme.SidePillLine);
         profile.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedLeft);
-        AutomationProperties.SetName(profile, T("Compte : {0}", name));
         ToolTipService.SetToolTip(profile, T("Compte, partage et réglages"));
+        _account = profile; _accountName = name; _accountState = state;
+        UpdateAccountState();
         return profile;
     }
+
+    private Button? _account;
+    private TextBlock? _accountState; // état de la synchronisation, sous le nom
+    private string _accountName = "";
+
+    /// <summary>
+    /// « Synchronisé », « Synchro à vérifier » ou « Sur ce PC ». Le service n'est pas nommé : quelqu'un qui regarde l'écran
+    /// n'apprend pas où se trouve le coffre.
+    /// </summary>
+    private void UpdateAccountState()
+    {
+        if (_account is not { } account || _accountState is not { } state || _host.Session is not { } s) return;
+        var link = _host.Cloud.Link;
+        if (link == null && _desktopSync?.Path != s.FilePath) _desktopSync = (s.FilePath, SyncFolders.ProviderOf(s.FilePath) != null);
+        state.Text = link?.LastError != null ? T("Synchro à vérifier")
+            : link is { LastSync: null } ? T("Pas encore synchronisé")
+            : link != null || _desktopSync?.Synced == true ? T("Synchronisé") : T("Sur ce PC");
+        AutomationProperties.SetName(account, T("Compte : {0}", _accountName) + ", " + state.Text);
+    }
+
+    private void OnCloudStatus() => DispatcherQueue.TryEnqueue(UpdateAccountState);
 
     /// <summary>Titre de section : petit texte gris, avec un bouton facultatif à droite.</summary>
     private void SectionHeader(string text, Button? action = null)

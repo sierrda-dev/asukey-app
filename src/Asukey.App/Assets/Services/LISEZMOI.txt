@@ -1,8 +1,14 @@
-﻿Logos des services de synchronisation (Réglages › Synchronisation), facultatifs.
+﻿Logos des services de synchronisation, affichés à côté du nom de chaque service.
 
-Dépose ici le logo officiel de chaque service, en PNG carré sur fond transparent (128 × 128 px ou plus) :
-  onedrive.png      kit de marque Microsoft OneDrive
-  googledrive.png   kit de marque Google Drive
+Ces fichiers ne sont PAS sous la licence GPLv3 d'asukey : ce sont des marques de leurs propriétaires. Ils servent
+seulement à désigner la connexion au service. Ne pas les recolorer, les déformer, ni les utiliser pour autre chose.
+Aucun partenariat ni soutien de ces entreprises.
 
-Sans fichier, asukey affiche un nuage sur la couleur du service. Respecte les règles d'utilisation de chaque marque
-(taille minimale, pas de déformation ni de changement de couleur).
+  googledrive.png   fichier officiel de Google, sans retouche. Google Drive est une marque de Google LLC.
+                    https://developers.google.com/workspace/drive/api/guides/branding
+  dropbox.png       symbole officiel de brand.dropbox.com, converti en PNG. Dropbox est une marque de Dropbox, Inc.
+                    https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/branding-guide
+
+OneDrive : Microsoft n'autorise pas l'usage de ses icônes sans licence, ne pas en déposer ici. asukey affiche l'icône
+de l'application OneDrive installée sur le PC, lue par Windows ; sans elle, un nuage.
+WebDAV n'a pas de logo : un globe.

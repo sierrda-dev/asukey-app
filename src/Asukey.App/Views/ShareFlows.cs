@@ -97,7 +97,7 @@ internal static class ShareFlows
         var roots = SyncFolders.Roots().ToList();
         var places = new RadioButtons { Header = T("Où le ranger ?"), MaxColumns = 1 };
         foreach (var (provider, path) in roots)
-            places.Items.Add(new RadioButton { Content = Ui.V(0, Ui.Text(provider, 13.5, bold: true), Ui.Text(Path.Combine(path, SharedVaults.SharedFolder), 11.5, muted: true)), Tag = path });
+            places.Items.Add(new RadioButton { Content = Ui.H(10, ServiceLogo.Tile(provider, 24), Ui.V(0, Ui.Text(provider, 13.5, bold: true), Ui.Text(Path.Combine(path, SharedVaults.SharedFolder), 11.5, muted: true))), Tag = path });
         places.Items.Add(new RadioButton { Content = Ui.V(0, Ui.Text(T("Autre dossier…"), 13.5, bold: true), Ui.Text(T("NAS, dossier réseau, Nextcloud…"), 11.5, muted: true)), Tag = "" });
         places.SelectedIndex = 0;
         var error = new TextBlock { Foreground = Theme.Bad, TextWrapping = TextWrapping.Wrap, FontSize = Theme.Caption };
@@ -177,7 +177,7 @@ internal static class ShareFlows
         var roots = SyncFolders.Roots().ToList();
         var places = new RadioButtons { Header = T("Où le ranger ?"), MaxColumns = 1 };
         foreach (var (provider, path) in roots)
-            places.Items.Add(new RadioButton { Content = Ui.V(0, Ui.Text(provider, 13.5, bold: true), Ui.Text(Path.Combine(path, SharedVaults.SharedFolder), 11.5, muted: true)), Tag = path });
+            places.Items.Add(new RadioButton { Content = Ui.H(10, ServiceLogo.Tile(provider, 24), Ui.V(0, Ui.Text(provider, 13.5, bold: true), Ui.Text(Path.Combine(path, SharedVaults.SharedFolder), 11.5, muted: true))), Tag = path });
         places.Items.Add(new RadioButton { Content = Ui.V(0, Ui.Text(T("Autre dossier…"), 13.5, bold: true), Ui.Text(T("NAS, dossier réseau, Nextcloud…"), 11.5, muted: true)), Tag = "" });
         places.SelectedIndex = 0;
         var error = new TextBlock { Foreground = Theme.Bad, TextWrapping = TextWrapping.Wrap, FontSize = Theme.Caption };

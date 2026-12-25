@@ -19,6 +19,7 @@ internal sealed partial class ActionPill : Grid
     private readonly Grid _row = new() { Height = Inner, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled }; // flèches ← → entre les actions
     private readonly List<TextBlock> _labels = [];
     private double _wanted = 18; // marges et contour
+    private double? _first; // largeur à l'ouverture
 
     /// <summary>Une action a été choisie : la pilule doit se refermer avant de l'exécuter.</summary>
     public Action? Picked { get; set; }
@@ -33,23 +34,44 @@ internal sealed partial class ActionPill : Grid
         Background = Theme.PillFill; BorderBrush = Theme.PillLine; BorderThickness = new Thickness(1); CornerRadius = Theme.Pill(Outer); Padding = new Thickness(8, 4, 8, 4);
         RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark; // contour de focus lisible sur la pilule
         Children.Add(_row);
-        SizeChanged += (_, e) =>
-        {
-            // Place réduite : texte plus petit, puis les icônes seules (le libellé reste dans l'infobulle).
-            var ratio = e.NewSize.Width / _wanted;
-            foreach (var l in _labels)
-            {
-                l.FontSize = ratio < 0.85 ? 12 : Theme.Caption;
-                l.Visibility = ratio < 0.68 ? Visibility.Collapsed : Visibility.Visible;
-            }
-        };
+        SizeChanged += (_, e) => FitLabels(e.NewSize.Width);
     }
 
-    /// <summary><paramref name="on"/> : choix en vigueur (catégorie, tri), dessiné en couleurs inversées.</summary>
-    public void Add(string label, string tip, string glyph, Action run, bool danger = false, MenuFlyout? menu = null, bool on = false)
+    /// <summary>
+    /// Remplace les actions par d'autres, dans la même pilule (« Autres » catégories, puis « Retour »). Elle ne s'élargit
+    /// jamais au-delà de sa première largeur : elle resterait sinon coupée au bord de la fenêtre.
+    /// </summary>
+    public void Refill(Action<ActionPill> fill)
     {
-        var ink = on ? Theme.PillFill : danger ? Theme.PillDanger : Theme.PillInk;
-        var text = new TextBlock { Text = label, FontSize = Theme.Caption, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center };
+        var max = _first ??= Width;
+        _row.Children.Clear(); _row.ColumnDefinitions.Clear(); _labels.Clear(); _wanted = 18;
+        fill(this);
+        if (!double.IsNaN(max)) Width = Math.Min(_wanted, max);
+        FitLabels(double.IsNaN(Width) ? ActualWidth : Width);
+        Motion.Enter(_row, Motion.SwapMs, 4);
+        // Le bouton cliqué n'existe plus : le clavier repart de la première action.
+        DispatcherQueue.TryEnqueue(() => _row.Children.OfType<Button>().FirstOrDefault()?.Focus(FocusState.Programmatic));
+    }
+
+    /// <summary>Place réduite : texte plus petit, puis les icônes seules (le libellé reste dans l'infobulle).</summary>
+    private void FitLabels(double width)
+    {
+        var ratio = width / _wanted;
+        foreach (var l in _labels)
+        {
+            l.FontSize = ratio < 0.85 ? 12 : Theme.Caption;
+            l.Visibility = ratio < 0.68 ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="on"/> : choix en vigueur (catégorie, tri), en gras sur un fond à peine teinté.
+    /// <paramref name="stay"/> : la pilule reste ouverte.
+    /// </summary>
+    public void Add(string label, string tip, string glyph, Action run, bool danger = false, MenuFlyout? menu = null, bool on = false, bool stay = false)
+    {
+        var ink = danger ? Theme.PillDanger : Theme.PillInk;
+        var text = new TextBlock { Text = label, FontSize = Theme.Caption, FontWeight = on ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center };
         _labels.Add(text);
         var icon = Ui.Icon(glyph, 18, ink); icon.HorizontalAlignment = HorizontalAlignment.Center;
         var b = new Button
@@ -58,10 +80,10 @@ internal sealed partial class ActionPill : Grid
             Height = Inner, MinWidth = 0, Padding = new Thickness(0), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(0), // 16 : un arrondi plus grand coupait la première lettre
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
         };
-        Ui.Paint(b, on ? Theme.PillInk : Theme.Transparent, on ? Theme.PillInk : Theme.PillHover, ink);
+        Ui.Paint(b, on ? Theme.PillOn : Theme.Transparent, on ? Theme.PillOn : Theme.PillHover, ink);
         AutomationProperties.SetName(b, on ? T("{0} (choisi)", tip) : tip); ToolTipService.SetToolTip(b, tip);
         if (menu != null) b.Flyout = menu;
-        else b.Click += (_, _) => { Picked?.Invoke(); run(); };
+        else b.Click += (_, _) => { if (!stay) Picked?.Invoke(); run(); };
         // Largeur selon le libellé : « Remplissage » a besoin de plus de place que « Aide ».
         var weight = label.Length + 5;
         _wanted += weight * 6;
@@ -80,6 +102,16 @@ internal sealed partial class ActionPill : Grid
         _row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         SetColumn(s, _row.ColumnDefinitions.Count - 1); _row.Children.Add(s);
     }
+
+#if CAPTURES
+    /// <summary>Clic simulé pour les captures d'écran.</summary>
+    internal bool TryPress(string tip)
+    {
+        if (_row.Children.OfType<Button>().FirstOrDefault(b => AutomationProperties.GetName(b) == tip) is not { } b) return false;
+        ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke();
+        return true;
+    }
+#endif
 
     /// <summary>Trait fin entre deux groupes d'actions.</summary>
     public void Separator()
