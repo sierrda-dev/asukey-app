@@ -35,7 +35,7 @@ jobs:
           foreach ($theme in 'light', 'dark') {
             $dir = "$PWD\out\captures\$theme"; New-Item -ItemType Directory -Force $dir | Out-Null
             $settings = "$PWD\out\reglages-$theme.json"
-            '{"theme":"' + $theme + '","language":"fr","browserBridge":false,"navTipsShown":true,"backupFrequency":"off","siteLogos":false}' | Set-Content $settings -Encoding utf8
+            '{"theme":"' + $theme + '","language":"fr","browserBridge":false,"navTipsShown":true,"backupFrequency":"off","siteLogos":false,"hideFromCapture":false}' | Set-Content $settings -Encoding utf8
             $env:ASUKEY_SETTINGS = $settings; $env:ASUKEY_CAPTURES = $dir
             $p = Start-Process out\captures-app\asukey.exe -PassThru; $null = $p.Handle
             $ended = $p.WaitForExit(420000)

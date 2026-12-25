@@ -49,13 +49,15 @@ public sealed partial class ShellView
         string Id(string title) => S.Items.First(i => i.Title == title).Id;
         async Task Menu(Button b, string name)
         {
-            b.Flyout.ShowAt(b); await Shot(name); b.Flyout.Hide(); await Task.Delay(300);
+            b.Flyout.ShowAt(b);
+            if (b.Flyout is Flyout) await ScreenAsync(window, name); // pilule flottante, avec son mouvement
+            await Shot(name); b.Flyout.Hide(); await Task.Delay(300);
         }
 
         await Shot("liste");
         Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
         Select(Id("Nébula Mail")); await Shot("fiche");
-        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fiche-options");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
         await Menu(_filterButton, "filtrer");
@@ -137,10 +139,61 @@ public sealed partial class ShellView
         return null;
     }
 
+    /// <summary>L'écran lui-même, avec Mica, les fenêtres flottantes et le mouvement : pendant l'animation, puis une fois finie.</summary>
+    private static async Task ScreenAsync(MainWindow window, string name)
+    {
+        var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
+        var shots = new List<(string Name, byte[] Pixels)>();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        foreach (var at in new[] { 60, 120, 200, 1000 })
+        {
+            await Task.Delay((int)Math.Max(1, at - clock.ElapsedMilliseconds));
+            var ms = clock.ElapsedMilliseconds;
+            shots.Add(($"ecran-{name}-{(at == 1000 ? "fin" : ms.ToString("000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
+        }
+        foreach (var (file, pixels) in shots)
+        {
+            using var f = File.Create(Path.Combine(_out, file + ".png"));
+            var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, f.AsRandomAccessStream());
+            enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)s.Width, (uint)s.Height, 96, 96, pixels);
+            await enc.FlushAsync();
+        }
+    }
+
+    private static class Gdi
+    {
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetDC(nint w);
+        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(nint w, nint dc);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleBitmap(nint dc, int w, int h);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint o);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool BitBlt(nint to, int x, int y, int w, int h, nint from, int fx, int fy, uint op);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern int GetDIBits(nint dc, nint bmp, uint start, uint lines, byte[] bits, int[] info, uint usage);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteObject(nint o);
+        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
+
+        public static byte[] Screen(int x, int y, int w, int h)
+        {
+            var screen = GetDC(0); var dc = CreateCompatibleDC(screen); var bmp = CreateCompatibleBitmap(screen, w, h);
+            var old = SelectObject(dc, bmp);
+            BitBlt(dc, 0, 0, w, h, screen, x, y, 0x40CC0020); // SRCCOPY | CAPTUREBLT
+            SelectObject(dc, old);
+            var bits = new byte[w * h * 4];
+            _ = GetDIBits(dc, bmp, 0, (uint)h, bits, [40, w, -h, 1 | (32 << 16), 0, 0, 0, 0, 0, 0], 0); // BITMAPINFOHEADER, 32 bits, de haut en bas
+            DeleteObject(bmp); DeleteDC(dc); _ = ReleaseDC(0, screen);
+            return bits;
+        }
+    }
+
     private static async Task SaveAsync(FrameworkElement e, string name)
     {
         var bmp = new RenderTargetBitmap();
         await bmp.RenderAsync(e);
+        if (bmp.PixelWidth == 0 || bmp.PixelHeight == 0)
+        {
+            await File.AppendAllTextAsync(Path.Combine(_out, "journal.txt"), $"{name} : image vide, {e.GetType().Name} {e.ActualWidth}x{e.ActualHeight}\n");
+            return;
+        }
         var pixels = (await bmp.GetPixelsAsync()).ToArray();
         // Mica n'est pas dans l'image : on met la teinte moyenne que Windows donnerait derrière les zones transparentes.
         var (r, g, b) = Theme.Dark ? (0x1D, 0x20, 0x28) : (0xEB, 0xF1, 0xFA);
