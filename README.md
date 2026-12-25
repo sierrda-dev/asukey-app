@@ -56,7 +56,7 @@ Le guide pas à pas (créer le coffre, importer, navigateur, partage) est dans [
 1. **Crée ton coffre.** Choisis un **mot de passe maître** : le seul mot de passe que tu dois retenir. Un exemple de forme : quatre mots au hasard, comme `tortue-orage-cuillère-Lisbonne`.
 2. **Enregistre le kit d’urgence** (un PDF) et imprime-le. Il contient ta **clé de récupération**. Sans mot de passe maître ni kit d’urgence, personne ne peut rouvrir le coffre, pas même l’éditeur d’asukey. L’écran de création permet de continuer sans enregistrer le PDF. La Sentinelle signale alors la clé manquante. Tu peux le créer plus tard dans **Réglages › Sécurité**.
 3. **Importe tes mots de passe** si tu en as déjà ailleurs : **Réglages › Importer et exporter › Importer depuis…**. Tu peux partir de Chrome, Edge ou Firefox, ou d’un fichier exporté depuis un autre gestionnaire. Après l’import, supprime le fichier exporté : il contient souvent tes mots de passe en clair.
-4. **Ajoute l’extension du navigateur** si tu veux qu’asukey remplisse les pages web. Dans asukey : menu **⋯** › **Installer l’extension de navigateur…**, choisis ton navigateur, installe l’extension depuis sa boutique, puis clique **Connecter à asukey** dans l’extension et autorise dans asukey.
+4. **Ajoute l’extension du navigateur** si tu veux qu’asukey remplisse les pages web. Dans asukey : **Réglages › Navigateur › Installer…**, choisis ton navigateur, installe l’extension depuis sa boutique, puis clique **Connecter à asukey** dans l’extension et autorise dans asukey.
 
 L’extension fonctionne seulement si asukey est ouvert.
 

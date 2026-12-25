@@ -101,4 +101,79 @@ internal static class Motion
         try { p.BackgroundTransition = new BrushTransition { Duration = TimeSpan.FromMilliseconds(ms) }; }
         catch (Exception ex) { Diagnostics.Log("Fondu du fond : " + ex.Message); }
     }
+
+    /// <summary>Déroulement d'un volet (options de la fiche, historique) : assez lent pour suivre le mouvement.</summary>
+    public const int UnrollMs = 240;
+
+    /// <summary>Chevron de <paramref name="size"/> px qui pivote d'un demi-tour quand son volet s'ouvre.</summary>
+    public static void Turn(FrameworkElement chevron, bool open, float size)
+    {
+        try
+        {
+            chevron.Width = chevron.Height = size;
+            chevron.CenterPoint = new Vector3(size / 2, size / 2, 0);
+            chevron.RotationTransition = Enabled ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(UnrollMs) } : null;
+            chevron.Rotation = open ? 180 : 0;
+        }
+        catch (Exception ex) { Diagnostics.Log("Chevron : " + ex.Message); }
+    }
+}
+
+/// <summary>
+/// Volet qui se déroule (0.4.4) : sa hauteur passe de 0 à celle de son contenu, et ce qui suit descend avec lui.
+/// Fermé, le contenu est retiré de la tabulation. Immédiat quand Windows coupe les animations.
+/// </summary>
+internal sealed class Unroll : Grid
+{
+    private readonly FrameworkElement _content;
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _running;
+
+    public bool IsOpen { get; private set; }
+
+    public Unroll(FrameworkElement content)
+    {
+        _content = content;
+        content.VerticalAlignment = VerticalAlignment.Top;
+        content.Visibility = Visibility.Collapsed;
+        Height = 0;
+        Children.Add(content);
+        var clip = new Microsoft.UI.Xaml.Media.RectangleGeometry();
+        Clip = clip;
+        // 12 px de marge de chaque côté : la teinte de survol des lignes déborde du texte.
+        SizeChanged += (_, e) => clip.Rect = new Windows.Foundation.Rect(-12, 0, e.NewSize.Width + 24, e.NewSize.Height);
+    }
+
+    public void Toggle()
+    {
+        IsOpen = !IsOpen;
+        var from = ActualHeight;
+        _running?.Stop(); _running = null;
+        if (IsOpen) _content.Visibility = Visibility.Visible;
+        if (!Motion.Enabled || !IsLoaded) { Finish(); return; }
+        double to = 0;
+        if (IsOpen)
+        {
+            _content.Measure(new Windows.Foundation.Size(ActualWidth, double.PositiveInfinity));
+            to = _content.DesiredSize.Height;
+        }
+        Height = from;
+        var a = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = from, To = to, Duration = TimeSpan.FromMilliseconds(Motion.UnrollMs), EnableDependentAnimation = true, // la hauteur déplace la suite de la page
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(a, this);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(a, "Height");
+        var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard { Children = { a } };
+        sb.Completed += (_, _) => { if (!ReferenceEquals(_running, sb)) return; _running = null; Finish(); sb.Stop(); };
+        _running = sb;
+        sb.Begin();
+        if (IsOpen) Motion.Enter(_content, Motion.UnrollMs, 0);
+    }
+
+    private void Finish()
+    {
+        Height = IsOpen ? double.NaN : 0;
+        if (!IsOpen) _content.Visibility = Visibility.Collapsed;
+    }
 }

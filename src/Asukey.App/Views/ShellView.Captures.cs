@@ -55,6 +55,7 @@ public sealed partial class ShellView
         await Shot("liste");
         Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
         Select(Id("Nébula Mail")); await Shot("fiche");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fiche-options");
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
         await Menu(_filterButton, "filtrer");

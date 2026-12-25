@@ -397,35 +397,34 @@ internal static class ShareFlows
 
     /* ================= Partager un élément ================= */
 
-    /// <summary>Sous-menu « Partager avec… » d'un élément : coffres partagés modifiables, ou nouveau coffre partagé.</summary>
-    public static MenuFlyoutSubItem? ItemMenu(AppHost host, ShellView shell, VaultItem it)
+    /// <summary>Options de partage d'un élément : chaque coffre partagé modifiable, ou un nouveau coffre partagé.</summary>
+    public static List<(string Label, Action Run)> ItemActions(AppHost host, ShellView shell, VaultItem it)
     {
         var s = host.Session!;
-        if (!s.Policy.AllowSharing || it.DeletedAt != null || !s.CanEdit(it.VaultId)) return null;
-        var sub = new MenuFlyoutSubItem { Text = T("Partager avec…"), Icon = Ui.Icon("") };
+        var list = new List<(string, Action)>();
+        if (!s.Policy.AllowSharing || it.DeletedAt != null || !s.CanEdit(it.VaultId)) return list;
         foreach (var v in s.Vaults.Where(v => v.Shared && v.Id != it.VaultId && s.CanEdit(v.Id)))
         {
-            var mi = new MenuFlyoutItem { Text = v.Name, Icon = Ui.Icon("", 14, new SolidColorBrush(Theme.Parse(v.Color))) };
             var target = v;
-            mi.Click += async (_, _) =>
-            {
-                var members = s.Shared.MemberList(target.Id).Where(m => !m.IsMe).Select(m => m.Name).ToList();
-                var who = members.Count == 0 ? T("Les futurs membres") : string.Join(", ", members);
-                if (!await Dialogs.ConfirmAsync(null, T("Partager « {0} » ?", it.Title), T("« {0} » passe dans le coffre partagé « {1} ». {2} pourront le voir.", it.Title, target.Name, who), T("Partager"))) return;
-                try
-                {
-                    var c = it.Clone(); c.VaultId = target.Id; await host.VaultAsync(() => s.Upsert(c));
-                    host.Notify(T("« {0} » est partagé dans « {1} ».", it.Title, target.Name));
-                    shell.OpenItem(it.Id);
-                }
-                catch (Exception ex) when (ex is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(Error(ex)); }
-            };
-            sub.Items.Add(mi);
+            list.Add((T("Partager dans « {0} »…", v.Name), () => _ = ShareInAsync(host, shell, it, target)));
         }
-        if (sub.Items.Count > 0) sub.Items.Add(new MenuFlyoutSeparator());
-        var create = new MenuFlyoutItem { Text = T("Nouveau coffre partagé…"), Icon = Ui.Icon("") };
-        create.Click += (_, _) => _ = CreateAsync(host, shell, it.Id);
-        sub.Items.Add(create);
-        return sub;
+        list.Add((T("Partager dans un nouveau coffre…"), () => _ = CreateAsync(host, shell, it.Id)));
+        return list;
+    }
+
+    private static async Task ShareInAsync(AppHost host, ShellView shell, VaultItem it, VaultView target)
+    {
+        if (host.Session is not { } s) return;
+        var members = s.Shared.MemberList(target.Id).Where(m => !m.IsMe).Select(m => m.Name).ToList();
+        var who = members.Count == 0 ? T("Les futurs membres") : string.Join(", ", members);
+        if (!await Dialogs.ConfirmAsync(null, T("Partager « {0} » ?", it.Title), T("« {0} » passe dans le coffre partagé « {1} ». {2} pourront le voir.", it.Title, target.Name, who), T("Partager"))) return;
+        if (host.Session != s) return; // verrouillé pendant la question
+        try
+        {
+            var c = it.Clone(); c.VaultId = target.Id; await host.VaultAsync(() => s.Upsert(c));
+            host.Notify(T("« {0} » est partagé dans « {1} ».", it.Title, target.Name));
+            shell.OpenItem(it.Id);
+        }
+        catch (Exception ex) when (ex is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(Error(ex)); }
     }
 }

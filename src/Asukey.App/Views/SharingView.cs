@@ -56,6 +56,7 @@ public sealed class SharingView : UserControl
             var actions = Ui.H(8,
                 Ui.Button(shared.Count == 0 ? T("Créer mon premier coffre partagé") : T("Nouveau coffre partagé"), () => _ = ShareFlows.CreateAsync(_host, _shell), accent: true),
                 Ui.LinkButton(T("J'ai reçu une invitation"), () => _ = ShareFlows.JoinAsync(_host, _shell)));
+            if (s.Data.Identity != null) actions.Children.Add(Ui.LinkButton(T("Mon code de partage"), () => _ = VaultDialogs.ShowMyCodeAsync(_host)));
             actions.Margin = new Thickness(0, 12, 0, 0);
             head.Children.Add(actions);
         }

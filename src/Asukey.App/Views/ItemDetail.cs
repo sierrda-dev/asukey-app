@@ -28,9 +28,10 @@ public sealed class ItemDetail : Grid
         var canEdit = S.CanEdit(it.VaultId);
         var vault = S.Vaults.FirstOrDefault(v => v.Id == it.VaultId);
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // options déroulées
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        /* ---------- Barre de la fiche : ........ ☆ Modifier ⋯ ---------- */
+        /* ---------- Barre de la fiche : ........ ☆ Modifier Options ⌄ ---------- */
         var bar = new Grid { Padding = new Thickness(32, 0, 16, 0), Height = Theme.HeaderHeight, ColumnSpacing = 6 }; // même hauteur que l'en-tête de la liste : contenus alignés
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -69,13 +70,13 @@ public sealed class ItemDetail : Grid
         var actions = Ui.H(4);
         if (it.DeletedAt == null)
         {
-            // « Envoi sécurisé » est dans « ⋯ » (0.4.4).
+            // Le reste (envoi sécurisé, dupliquer, corbeille…) se déroule sous la barre (0.4.4).
             if (canEdit)
             {
                 actions.Children.Add(FavoriteButton());
                 actions.Children.Add(Ui.LinkButton(T("Modifier"), () => _ = _shell.EditAsync(it)));
             }
-            actions.Children.Add(MoreButton(canEdit));
+            if (Options(canEdit) is { } options) actions.Children.Add(options);
         }
         else if (canEdit)
         {
@@ -94,7 +95,7 @@ public sealed class ItemDetail : Grid
         /* ---------- Corps ---------- */
         var body = new StackPanel { MaxWidth = 664, Padding = new Thickness(32, 14, 32, 48), HorizontalAlignment = HorizontalAlignment.Stretch };
         var scroll = new ScrollViewer { Content = new Grid { Children = { body } } };
-        Grid.SetRow(scroll, 1); Children.Add(SlimScroll.Wrap(scroll));
+        var page = SlimScroll.Wrap(scroll); Grid.SetRow(page, 2); Children.Add(page);
 
         // Grande icône, titre, coffre et tags
         var hero = new Grid { ColumnSpacing = 20, Margin = new Thickness(0, 0, 0, 26) };
@@ -153,20 +154,19 @@ public sealed class ItemDetail : Grid
                 var site = Watchtower.HostOf(it.Field("url"));
                 var sub = site.Length > 0 && !site.EndsWith(p.RpId, StringComparison.OrdinalIgnoreCase) ? $"{created} · {p.RpId}" : created;
                 var row = RowShell(Ui.V(0, FieldLabel(T("Clé d'accès")), Ui.Text(sub, 15)));
-                var pkIcon = Ui.Icon("\uE8D7", 16, Theme.AccentText); // toujours visible ; la flèche le remplace au survol
+                var pkIcon = Ui.Icon("\uE8D7", 16, Theme.AccentText); // toujours visible
                 pkIcon.Margin = new Thickness(0, 0, 6, 0);
                 ToolTipService.SetToolTip(pkIcon, p.UserName.Length > 0 ? T("Clé d'accès pour {0} sur {1}", p.UserName, p.RpId) : p.RpId);
                 var pk = p;
-                HoverCopy(row, T("Clé d'accès"), null, pkIcon, menu =>
-                {
-                    if (!canEdit) return;
-                    menu.Items.Add(MenuItem(T("Supprimer la clé d'accès"), async () =>
+                HoverCopy(row, T("Clé d'accès"), null, pkIcon, !canEdit ? [] :
+                [
+                    (T("Supprimer la clé d'accès"), "\uE74D", async () =>
                     {
                         if (!await Dialogs.ConfirmAsync(null, T("Supprimer la clé d'accès ?"), T("Tu ne pourras plus te connecter à {0} avec cette clé. Retire-la aussi dans les réglages du site.", pk.RpId), T("Supprimer"), true)) return;
                         if (_host.Session is not { } s) return;
                         var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); await _host.VaultAsync(() => s.Upsert(c));
-                    }));
-                });
+                    }),
+                ]);
                 fields.Children.Insert(at++, row);
             }
         }
@@ -322,8 +322,9 @@ public sealed class ItemDetail : Grid
     /// <summary>Ligne qui se déplie : trait fin, texte gris, chevron à droite. Remplace les Expander encadrés.</summary>
     internal static StackPanel Disclosure(string title, FrameworkElement content)
     {
-        content.Visibility = Visibility.Collapsed;
+        var panel = new Unroll(content);
         var chevron = Ui.Icon("\uE70D", 12, Theme.Ink2); chevron.VerticalAlignment = VerticalAlignment.Center;
+        Motion.Turn(chevron, false, 12);
         var g = new Grid { ColumnSpacing = 12 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -339,12 +340,11 @@ public sealed class ItemDetail : Grid
         AutomationProperties.SetItemStatus(b, T("Replié"));
         b.Click += (_, _) =>
         {
-            var open = content.Visibility == Visibility.Collapsed;
-            content.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            chevron.Glyph = open ? "\uE70E" : "\uE70D";
-            AutomationProperties.SetItemStatus(b, open ? T("Déplié") : T("Replié"));
+            panel.Toggle();
+            Motion.Turn(chevron, panel.IsOpen, 12);
+            AutomationProperties.SetItemStatus(b, panel.IsOpen ? T("Déplié") : T("Replié"));
         };
-        return new StackPanel { Children = { Ui.Rule(), b, content } };
+        return new StackPanel { Children = { Ui.Rule(), b, panel } };
     }
 
     /// <summary>Alerte de la fiche : le texte dans sa couleur, l'action à droite, sans bandeau.</summary>
@@ -699,38 +699,79 @@ public sealed class ItemDetail : Grid
         _shell.OpenItem(id);
     }
 
-    private Button MoreButton(bool canEdit)
+    /// <summary>Déroule ou referme les options (bouton « Options », et captures d'écran).</summary>
+    internal Action? ToggleOptions { get; private set; }
+
+    /// <summary>
+    /// « Options » (0.4.4) : remplace le menu « ⋯ ». Un clic déroule les actions sous la barre, sur deux colonnes, et la
+    /// fiche descend avec elles ; un deuxième clic les referme.
+    /// </summary>
+    private Button? Options(bool canEdit)
     {
-        var menu = new MenuFlyout();
-        void Item(string label, string glyph, Action a) { var m = new MenuFlyoutItem { Text = label, Icon = Ui.Icon(glyph) }; m.Click += (_, _) => a(); menu.Items.Add(m); }
-        if (ItemMenus.LargeType(_host, _it) is { } large) menu.Items.Add(large);
-        menu.Items.Add(new MenuFlyoutSeparator());
-        if (S.Policy.AllowSecureSend) Item(T("Envoi sécurisé…"), "", () => _ = SendAsync());
-        if (ShareFlows.ItemMenu(_host, _shell, _it) is { } shareWith) menu.Items.Add(shareWith); // 0.1.5.2
-        if (canEdit && _it.DeletedAt == null)
-            Item(T("Ajouter une pièce jointe…"), "", () => _ = AddFileAsync()); // sur tout élément, pas seulement les documents (0.1.5)
+        var list = new List<Button>();
+        void Item(string label, string glyph, Action a)
+        {
+            var text = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var line = new Grid { ColumnSpacing = 12 };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.Children.Add(Ui.Icon(glyph, 16, Theme.Ink2)); Grid.SetColumn(text, 1); line.Children.Add(text);
+            var o = new Button
+            {
+                Content = line, Height = 40, Padding = new Thickness(12, 0, 12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            };
+            Ui.Paint(o, Theme.Transparent, Theme.Hover, Theme.Ink);
+            AutomationProperties.SetName(o, label);
+            o.Click += (_, _) => a();
+            list.Add(o);
+        }
+        if (canEdit && _it.Pending == null && _it.Field("password").Length > 0) Item(T("Changer le mot de passe"), "\uE8D7", () => _shell.ChangePasswordGuided(_it.Id));
+        if (S.Policy.AllowSecureSend) Item(T("Envoi sécurisé…"), "\uE724", () => _ = SendAsync());
+        foreach (var (label, run) in ShareFlows.ItemActions(_host, _shell, _it)) Item(label, "\uE716", run);
         if (canEdit)
         {
-            Item(T("Dupliquer"), "", () =>
+            Item(T("Ajouter une pièce jointe…"), "\uE723", () => _ = AddFileAsync()); // sur tout élément, pas seulement les documents (0.1.5)
+            Item(T("Dupliquer"), "\uE8C8", () =>
             {
                 var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
                 _ = DuplicateAsync(c);
             });
-            if (_it.Versions is { Count: > 0 }) Item(T("Versions précédentes…"), "", () => _ = VersionsAsync());
-            menu.Items.Add(new MenuFlyoutSeparator());
-            if (_it.Archived == true) Item(T("Désarchiver"), "", () => _ = ArchiveAsync(false));
-            else Item(T("Archiver"), "", () => _ = ArchiveAsync(true));
-            Item(T("Mettre à la corbeille"), "", () => _ = TrashAsync());
+            if (_it.Archived == true) Item(T("Désarchiver"), "\uE7B8", () => _ = ArchiveAsync(false));
+            else Item(T("Archiver"), "\uE7B8", () => _ = ArchiveAsync(true));
+            Item(T("Mettre à la corbeille"), "\uE74D", () => _ = TrashAsync());
         }
-        // Discret (0.3.1) : sans fond ni contour, survol seulement.
+        if (list.Count == 0) return null;
+
+        var grid = new Grid { ColumnSpacing = 8, Margin = new Thickness(-12, 0, -12, 8) }; // icônes alignées avec le titre
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(list[i], i / 2); Grid.SetColumn(list[i], i % 2);
+            grid.Children.Add(list[i]);
+        }
+        var panel = new Unroll(new StackPanel { Children = { grid, Ui.Rule() } }) { MaxWidth = 600, Margin = new Thickness(32, 0, 32, 0) }; // même largeur que la fiche
+        Grid.SetRow(panel, 1); Children.Add(panel);
+
+        var chevron = Ui.Icon("\uE70D", 12, Theme.Ink2); chevron.VerticalAlignment = VerticalAlignment.Center;
+        Motion.Turn(chevron, false, 12);
         var b = new Button
         {
-            Content = Ui.Icon("", 15), Flyout = menu, MinHeight = 32, MinWidth = 36, Padding = new Thickness(10, 0, 10, 0),
+            Content = Ui.H(6, new TextBlock { Text = T("Options"), FontSize = Theme.Body, Foreground = Theme.Ink2, VerticalAlignment = VerticalAlignment.Center }, chevron),
+            MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
             VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
         };
-        Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
-        AutomationProperties.SetName(b, T("Plus d'actions"));
-        ToolTipService.SetToolTip(b, T("Plus d'actions"));
+        void Look()
+        {
+            Ui.Paint(b, panel.IsOpen ? Theme.Hover : Theme.Transparent, Theme.Hover, Theme.Ink2);
+            AutomationProperties.SetItemStatus(b, panel.IsOpen ? T("Déplié") : T("Replié"));
+        }
+        ToggleOptions = () => { panel.Toggle(); Motion.Turn(chevron, panel.IsOpen, 12); Look(); };
+        AutomationProperties.SetName(b, T("Options"));
+        Look();
+        b.Click += (_, _) => ToggleOptions();
         return b;
     }
 
@@ -833,21 +874,6 @@ public sealed class ItemDetail : Grid
         });
     }
 
-    private async Task VersionsAsync()
-    {
-        var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
-        var versions = _it.Versions!;
-        for (var i = versions.Count - 1; i >= 0; i--)
-        {
-            var v = versions[i];
-            list.Items.Add(new ListViewItem { Tag = i, Content = Ui.V(0, Ui.Text(Ui.Date(v.T), bold: true), Ui.Text(v.By ?? "", 12, muted: true)) });
-        }
-        var d = new ContentDialog { Title = T("Versions précédentes"), Content = Ui.V(8, Ui.Text(T("La version actuelle reste dans l'historique."), muted: true), list), PrimaryButtonText = T("Restaurer"), CloseButtonText = T("Annuler") };
-        if (await Dialogs.ShowAsync(d) != ContentDialogResult.Primary || list.SelectedItem is not ListViewItem { Tag: int idx }) return;
-        await _host.VaultAsync(() => S.RestoreVersion(_it.Id, idx));
-        _host.Notify(T("Version restaurée."));
-    }
-
     /* ---------------- Lignes de champs ---------------- */
     private static Grid RowShell(UIElement content)
     {
@@ -867,34 +893,25 @@ public sealed class ItemDetail : Grid
     private static TextBlock FieldLabel(string text) => new() { Text = text, FontSize = Theme.Caption, Foreground = Theme.Muted };
 
     /// <summary>
-    /// Survol d'un champ (0.2.0) : la ligne se teinte, « Copier » apparaît à droite et un chevron
-    /// ouvre les autres actions (révéler, gros caractères, ouvrir le site…). Un clic n'importe où sur la ligne copie.
+    /// Survol d'un champ (0.2.0) : la ligne se teinte, « Copier » apparaît à droite avec les autres
+    /// actions en icônes (gros caractères, ouvrir le site…). Un clic n'importe où sur la ligne copie.
     /// Au clavier : Tab arrive sur la ligne (même teinte, contour de focus), Entrée ou Espace copie, Tab suivant va
-    /// à la flèche. Sans <paramref name="copy"/> (passkey), la ligne ne garde que la flèche.
-    /// Le menu est construit à l'ouverture, pour refléter l'état du moment (affiché ou masqué).
+    /// aux icônes. Sans <paramref name="copy"/> (passkey), la ligne ne garde que les icônes.
     /// <paramref name="always"/> (robustesse, œil, secondes du code) reste affiché à droite (0.4.4).
     /// </summary>
-    private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, Action<MenuFlyout> fill)
+    private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, (string Label, string Glyph, Action Run)[] extras)
     {
         var copyText = new TextBlock { Text = T("Copier"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         if (copy == null) copyText.Visibility = Visibility.Collapsed;
         Action copyAndConfirm = () => copy?.Invoke(); // remplacé plus bas par la version qui confirme sur place
-        var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
-        Button more = null!;
-        menu.Opening += (_, _) => { menu.Items.Clear(); fill(menu); };
-        more = new Button
+        var more = Ui.H(2);
+        foreach (var (label, glyph, run) in extras)
         {
-            Content = Ui.Icon("\uE70D", 12), Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl,
-            BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,
-            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Flyout = menu,
-        };
-        void Chevron(bool lit) => Ui.Paint(more, lit ? Theme.Hover : Theme.Transparent, Theme.Hover, lit ? Theme.Ink : Theme.Ink2);
-        Chevron(false);
-        var probe = new MenuFlyout(); fill(probe);
-        if (probe.Items.Count == 0) more.Visibility = Visibility.Collapsed; // rien d'autre que copier : pas de chevron
-        more.Tapped += (_, e) => e.Handled = true; // jamais de copie depuis la flèche
-        AutomationProperties.SetName(more, T("Plus d'actions pour {0}", name));
-        ToolTipService.SetToolTip(more, T("Plus d'actions"));
+            var icon = Ui.IconButton(glyph, label, run, Theme.Ink2);
+            icon.Tapped += (_, e) => e.Handled = true; // jamais de copie depuis une icône
+            AutomationProperties.SetName(icon, $"{label} · {name}");
+            more.Children.Add(icon);
+        }
 
         // Accès clavier : un bouton sans apparence sous toute la ligne. Il ne reçoit pas la souris (le clic sur la
         // ligne copie déjà), seulement le focus : Entrée ou Espace copie.
@@ -910,7 +927,7 @@ public sealed class ItemDetail : Grid
             Grid.SetColumnSpan(key, 3);
             key.Click += (_, _) => copyAndConfirm();
             AutomationProperties.SetName(key, T("Copier {0}", name));
-            row.Children.Insert(0, key); // sous le contenu, et avant la flèche dans l'ordre de tabulation
+            row.Children.Insert(0, key); // sous le contenu, et avant les icônes dans l'ordre de tabulation
         }
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
@@ -918,7 +935,7 @@ public sealed class ItemDetail : Grid
         // Indicateur (robustesse, œil, secondes, icône de clé d'accès), calé à droite et toujours visible.
         if (always != null) { Grid.SetColumn(always, 2); always.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(always); }
 
-        // Souris sur le champ : le champ se teinte et « Copier » apparaît ; sur la flèche (ou menu ouvert) : seule la flèche.
+        // Souris sur le champ : le champ se teinte et « Copier » apparaît ; sur une icône : seulement l'icône.
         bool over = false, focused = false;
         // Teinte et « Copier » passent en fondu court (0.4.2) au lieu d'apparaître d'un coup.
         Motion.SoftBackground(row); Motion.SoftOpacity(right);
@@ -928,14 +945,12 @@ public sealed class ItemDetail : Grid
             right.Opacity = on ? 1 : 0;
             if (!on) Tint(false);
         }
-        void Settle() { if (!over && !focused && !menu.IsOpen) Show(false); }
-        bool OnChevron(RoutedEventArgs e) => IsInside(e.OriginalSource as DependencyObject, more);
-        void Track(RoutedEventArgs e) => Tint(!menu.IsOpen && !OnChevron(e));
+        void Settle() { if (!over && !focused) Show(false); }
+        bool OnIcon(RoutedEventArgs e) => IsInside(e.OriginalSource as DependencyObject, more);
+        void Track(RoutedEventArgs e) => Tint(!OnIcon(e));
         row.PointerEntered += (_, e) => { over = true; Show(true); Track(e); };
         row.PointerMoved += (_, e) => Track(e);
         row.PointerExited += (_, _) => { over = false; Settle(); };
-        menu.Opening += (_, _) => { Chevron(true); Tint(false); };
-        menu.Closed += (_, _) => { Chevron(false); Settle(); };
         more.GotFocus += (_, _) => { focused = true; Show(true); };
         more.LostFocus += (_, _) => { focused = false; Settle(); };
         if (key != null)
@@ -945,7 +960,7 @@ public sealed class ItemDetail : Grid
         }
         row.Tapped += (_, e) =>
         {
-            if (copy == null || e.Handled || OnChevron(e)) return; // la flèche ouvre son menu, ne copie pas
+            if (copy == null || e.Handled || OnIcon(e)) return;
             e.Handled = true;
             copyAndConfirm(); // la notification en bas de la fenêtre dit aussi ce qui a été copié
         };
@@ -973,16 +988,6 @@ public sealed class ItemDetail : Grid
     {
         for (; d != null; d = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(d)) if (ReferenceEquals(d, ancestor)) return true;
         return false;
-    }
-
-    private static MenuFlyoutItem MenuItem(string text, Action click)
-    {
-        var mi = new MenuFlyoutItem { Text = text };
-        // Élément survolé en couleur d'accent pleine, texte blanc (comme 1Password).
-        foreach (var k in new[] { "MenuFlyoutItemBackgroundPointerOver", "MenuFlyoutItemBackgroundPressed" }) mi.Resources[k] = Theme.Accent;
-        foreach (var k in new[] { "MenuFlyoutItemForegroundPointerOver", "MenuFlyoutItemForegroundPressed" }) mi.Resources[k] = new SolidColorBrush(Microsoft.UI.Colors.White);
-        mi.Click += (_, _) => click();
-        return mi;
     }
 
     /// <summary>Actions à droite d'une ligne : invisibles jusqu'au survol (ou au focus clavier).</summary>
@@ -1070,12 +1075,9 @@ public sealed class ItemDetail : Grid
             eye.Tapped += (_, e) => e.Handled = true; // jamais de copie depuis l'œil
             end.Children.Add(eye);
         }
-        HoverCopy(row, label, Copy, end.Children.Count > 0 ? end : null, menu =>
-        {
-            if (secret) menu.Items.Add(MenuItem(shown ? T("Masquer") : T("Révéler"), Toggle));
-            if (value.Length <= 64 && what is not ("privateKey" or "history"))
-                menu.Items.Add(MenuItem(T("Afficher en gros caractères"), () => { S.LogAccess("large_type", _it, what); LargeTypeWindow.Show(_host, $"{_it.Title} · {label}", value); }));
-        });
+        // Révéler est déjà l'œil : pas de deuxième entrée.
+        HoverCopy(row, label, Copy, end.Children.Count > 0 ? end : null, value.Length > 64 || what is "privateKey" or "history" ? [] :
+            [(T("Afficher en gros caractères"), "\uE8A3", () => { S.LogAccess("large_type", _it, what); LargeTypeWindow.Show(_host, $"{_it.Title} · {label}", value); })]);
         return row;
     }
 
@@ -1099,12 +1101,7 @@ public sealed class ItemDetail : Grid
         var fieldLabel = FieldLabel(label);
         var row = RowShell(Ui.V(0, fieldLabel, tb));
         void Copy() => _host.Copy(value, _it, "url", label);
-        HoverCopy(row, label, Copy, null, menu =>
-        {
-            if (u != null && u.Scheme is "https" or "http") menu.Items.Add(MenuItem(T("Ouvrir le site"), () => _ = Windows.System.Launcher.LaunchUriAsync(u)));
-            if (u != null && u.Scheme is "https" or "http" && ChangePassword.Available(_it) && Watchtower.HostOf(value) == Watchtower.HostOf(_it.Field("url")))
-                menu.Items.Add(MenuItem(T("Changer le mot de passe sur le site"), () => _ = ChangePassword.OpenAsync(_host, _it)));
-        });
+        HoverCopy(row, label, Copy, null, u?.Scheme is "https" or "http" ? [(T("Ouvrir le site"), "\uE8A7", () => _ = Windows.System.Launcher.LaunchUriAsync(u))] : []);
         return row;
     }
 
@@ -1131,7 +1128,7 @@ public sealed class ItemDetail : Grid
         }
         Update();
         register(new DispatcherTimerSlim(DispatcherQueue, TimeSpan.FromSeconds(1), Update));
-        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, seconds, _ => { });
+        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, seconds, []);
         return row;
     }
 

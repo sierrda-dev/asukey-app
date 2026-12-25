@@ -7,7 +7,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Menus communs à la fiche (⋮) et au clic droit dans la liste (0.0.9) : copier, afficher en grand,
+/// Menu du clic droit dans la liste (0.0.9) : copier, afficher en grand,
 /// ouvrir le site, favori, modifier, corbeille.
 /// </summary>
 internal static class ItemMenus
@@ -103,7 +103,7 @@ internal static class ItemMenus
             if (canEdit) f.SecondaryCommands.Add(Button(T("Modifier"), "\uE70F", () => _ = shell.EditAsync(cur)));
             if (cur.Field("url") is { Length: > 0 } url && Uri.TryCreate(url.Contains("://", StringComparison.Ordinal) ? url : "https://" + url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http")
                 f.SecondaryCommands.Add(Button(T("Ouvrir le site"), "\uE774", () => _ = Windows.System.Launcher.LaunchUriAsync(u)));
-            if (ChangePassword.Available(cur)) f.SecondaryCommands.Add(Button(T("Changer le mot de passe sur le site"), "\uE8D7", () => _ = ChangePassword.OpenAsync(host, cur)));
+            if (canEdit && cur.Field("password").Length > 0) f.SecondaryCommands.Add(Button(T("Changer le mot de passe"), "\uE8D7", () => shell.ChangePasswordGuided(cur.Id))); // même parcours que la fiche
             if (LargeType(host, cur, Run) is { } lt)
             {
                 f.SecondaryCommands.Add(new AppBarSeparator());

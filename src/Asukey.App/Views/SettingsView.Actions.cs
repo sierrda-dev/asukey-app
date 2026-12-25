@@ -344,7 +344,7 @@ public sealed partial class SettingsView : UserControl
     /* ---------- Accès d'urgence (0.1.1) ---------- */
     private async Task EmergencyGrantAsync()
     {
-        var code = await Dialogs.PromptAsync(T("Contact de confiance"), T("Colle le code de partage de ton contact. Il le trouve dans Réglages › Partage › Mon code de partage."), action: "Continuer");
+        var code = await Dialogs.PromptAsync(T("Contact de confiance"), T("Colle le code de partage de ton contact. Il le trouve dans Coffres partagés (menu du profil) › Mon code de partage."), action: "Continuer");
         if (string.IsNullOrWhiteSpace(code)) return;
         SharePerson who;
         try { who = ShareCrypto.ParseShareCode(code); }

@@ -18,7 +18,7 @@ public sealed partial class ShellView
     /* ======================= Menus ======================= */
     /// <summary>
     /// Menu de l'application (0.4.4) : un seul menu, ouvert par le profil en bas de la barre latérale, ou par ⋮ quand
-    /// elle est masquée. Rempli à chaque ouverture (thème et page ouverte à jour).
+    /// elle est masquée. Rempli à chaque ouverture.
     /// </summary>
     private MenuFlyout AppMenu()
     {
@@ -41,53 +41,15 @@ public sealed partial class ShellView
         }
         void Sep() => m.Items.Add(new MenuFlyoutSeparator());
 
-        m.Items.Add(Item(T("Archives"), "\uE7B8", () => Navigate("archived")));
-        m.Items.Add(Item(T("Corbeille"), "\uE74D", () => Navigate("trash")));
+        // Rien ici qui soit déjà dans la barre latérale ou dans les Réglages (thème, extension, mises à jour) : une seule
+        // place par action.
+        m.Items.Add(Item(T("Gérer le compte…"), "\uE77B", () => _ = AccountDialogs.ManageAsync(_host, this)));
+        m.Items.Add(Item(T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile")));
+        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Items.Add(Item(T("Coffres partagés"), "\uE72D", () => Navigate("sharing")));
+        m.Items.Add(Item(T("Changer de compte…"), "\uE716", () => _ = AccountDialogs.AccountsAsync(_host, this)));
         Sep();
-        var account = new MenuFlyoutSubItem { Text = T("Compte"), Icon = Ui.Icon("\uE77B") };
-        account.Items.Add(Item(T("Gérer le compte…"), "\uE77B", () => _ = AccountDialogs.ManageAsync(_host, this)));
-        account.Items.Add(Item(T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile")));
-        account.Items.Add(new MenuFlyoutSeparator());
-        account.Items.Add(Item(T("Configurer un autre appareil…"), "\uE8EA", () => _ = AccountDialogs.OtherDeviceAsync(_host)));
-        account.Items.Add(Item(T("Changer de compte…"), "\uE716", () => _ = AccountDialogs.AccountsAsync(_host, this)));
-        m.Items.Add(account);
-        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared))
-        {
-            var share = new MenuFlyoutSubItem { Text = T("Coffres partagés"), Icon = Ui.Icon("\uE716") };
-            share.Items.Add(Item(T("Gérer le partage"), "\uE716", () => Navigate("sharing")));
-            if (S.Policy.AllowSharing)
-            {
-                share.Items.Add(new MenuFlyoutSeparator());
-                share.Items.Add(Item(T("Nouveau coffre partagé…"), "\uE710", () => _ = ShareFlows.CreateAsync(_host, this)));
-                share.Items.Add(Item(T("J'ai reçu une invitation…"), "\uE715", () => _ = ShareFlows.JoinAsync(_host, this)));
-                if (S.Data.Identity != null) share.Items.Add(Item(T("Mon code de partage…"), "\uE8C8", () => _ = VaultDialogs.ShowMyCodeAsync(_host)));
-            }
-            m.Items.Add(share);
-        }
-        m.Items.Add(Item(T("Installer l'extension de navigateur…"), "\uEA86", () => _ = ExtensionsDialog.ShowAsync(_host)));
-        Sep();
-        // Thème clair ou sombre directement depuis le menu (0.1.8).
-        var theme = new MenuFlyoutSubItem { Text = T("Thème"), Icon = Ui.Icon("\uE790") };
-        foreach (var (value, label) in new[] { ("system", T("Comme Windows")), ("light", T("Clair")), ("dark", T("Sombre")) })
-        {
-            var v = value;
-            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "asukey-theme", IsChecked = _host.Settings.Theme == v };
-            item.Click += (_, _) =>
-            {
-                if (_host.Settings.Theme == v) return;
-                _host.Settings.Theme = v; _host.SaveSettings();
-                // Après la fermeture du menu : la fenêtre est reconstruite avec le nouveau thème.
-                DispatcherQueue.TryEnqueue(() => _window.ReloadAppearance(null));
-            };
-            theme.Items.Add(item);
-        }
-        m.Items.Add(theme);
         m.Items.Add(Item(T("Réglages"), "\uE713", ShowSettings, "Ctrl+,"));
-        var help = new MenuFlyoutSubItem { Text = T("Aide"), Icon = Ui.Icon("\uE897") };
-        help.Items.Add(Item(T("Guide de démarrage"), "\uE897", () => _ = GuideDialog.ShowAsync(), "F1"));
-        help.Items.Add(Item(T("Rechercher une mise à jour"), "\uE895", () => _ = Updates.CheckAsync(_host)));
-        help.Items.Add(Item(T("À propos"), "\uE946", () => ShowSettings(T("À propos"))));
-        m.Items.Add(help);
+        m.Items.Add(Item(T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos"))));
         Sep();
         m.Items.Add(Item(T("Verrouiller"), "\uE72E", () => _host.Lock(), "Ctrl+L"));
         m.Items.Add(Item(T("Quitter asukey"), "\uE7E8", Quit, "Ctrl+Q"));

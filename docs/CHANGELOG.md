@@ -9,12 +9,14 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Depuis une alerte ou une fiche** : « Changer » ouvre directement ce mot de passe, avec la raison de l’alerte et le nom des autres comptes qui utilisent le même.
 - **Correction** : les mots de passe trouvés dans des fuites restent signalés quand tu quittes la Sentinelle, et comptent dans la pastille de la barre latérale. Le résultat est effacé au verrouillage.
 - **Interface épurée** : moins de cadres, moins de couleurs, les mêmes fonctions.
-  - Barre latérale : Tous les éléments, Favoris, Sentinelle, tes coffres (partagés compris, avec une petite icône) et tes tags. Archives, Corbeille, Réglages, partage et Aide sont dans le menu de ton profil, en bas.
+  - Barre latérale : Tous les éléments, Favoris, Sentinelle, tes coffres (partagés compris, avec une petite icône) et tes tags. Archives et Corbeille sont en bas, au-dessus de ton profil.
+  - Menu du profil : compte, partage, réglages, verrouiller. Chaque action n’est plus qu’à un seul endroit : le thème est dans Réglages › Apparence, l’extension dans Réglages › Navigateur, les mises à jour et le guide dans À propos, ton code de partage dans Coffres partagés.
   - Liste : le titre de la vue est toujours affiché. Le bouton « Filtrer » réunit catégories et tri. Les catégories ne s’épinglent plus dans la barre latérale.
-  - Fiche : plus de cartes. Clique sur un champ pour le copier, sur l’œil pour afficher un mot de passe, sur l’étoile pour les favoris. « Envoi sécurisé » est dans le menu « ⋯ ».
+  - Fiche : plus de cartes. Clique sur un champ pour le copier, sur l’œil pour afficher un mot de passe, sur l’étoile pour les favoris. Le menu « ⋯ » est remplacé par « Options » : un clic déroule les actions sous la barre (changer le mot de passe, envoi sécurisé, partager, dupliquer, archiver, corbeille).
   - Partout ailleurs aussi : premier démarrage, écran de verrouillage, Réglages, À propos, Profil, Partage, éditeur, « Nouvel élément » et fenêtres. Des lignes séparées par des traits fins remplacent les cartes, les icônes de rubriques sont grises, et le bleu est réservé à l’action principale.
 - **Recherche** : la barre du haut a toujours un contour et elle est plus longue. Dans les résultats, deux boutons copient directement l’identifiant ou le mot de passe, sans ouvrir la fiche. Au clavier : ↓ pour choisir, puis Maj+Entrée pour l’identifiant ou Ctrl+Maj+C pour le mot de passe.
 - **Mode présentation retiré**. Pour montrer asukey dans un partage d’écran, désactive « Masquer asukey des captures d’écran » dans Réglages › Sécurité : tes mots de passe restent masqués tant que tu ne cliques pas sur l’œil.
+- **Gestionnaire de passkeys de Windows** : l’option n’est plus proposée quand asukey est lancé sans installation. Windows la refusait avec l’erreur 0x80073D54.
 - **Sentinelle, comptes en ordre** : le score sur 100 disparaît. Un anneau montre combien de comptes sont en ordre, une liste dit quoi changer d’abord, et le reste attend dans « Quand tu auras le temps ». Les éléments qui expirent bientôt y sont aussi.
 
 ## 0.4.3

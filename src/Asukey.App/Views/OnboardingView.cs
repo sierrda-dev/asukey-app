@@ -446,7 +446,8 @@ public sealed partial class OnboardingView : Grid
             Row("", T("Extension du navigateur"), T("Remplit et enregistre tes identifiants dans Chrome, Edge, Brave et Firefox."), extension),
             Row("", T("Logos des sites"), T("Seul le nom du site est envoyé, pour télécharger son logo."), logos),
         };
-        if (Services.PasskeyProvider.Supported)
+        // Version lancée sans installation : Windows refuse les gestionnaires de passkeys sans paquet (0x80073D54).
+        if (Services.PasskeyProvider.Supported && Updates.IsPackaged)
         {
             ToggleSwitch passkeys = null!;
             var revertingPasskeys = false;

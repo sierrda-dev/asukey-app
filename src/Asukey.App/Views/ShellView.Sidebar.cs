@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Barre latérale du coffre ouvert : trois rubriques, les coffres, les tags, puis le profil. Épurée en 0.4.4 : le reste est dans le menu du profil.</summary>
+/// <summary>Barre latérale du coffre ouvert : trois rubriques, les coffres, les tags, puis Archives, Corbeille et le profil en bas. Épurée en 0.4.4 : le reste est dans le menu du profil.</summary>
 public sealed partial class ShellView
 {
     /* ======================= Barre latérale ======================= */
@@ -73,7 +73,9 @@ public sealed partial class ShellView
             }
         }
 
-        // Bas de la barre
+        // Bas de la barre : Archives et Corbeille, toujours visibles, puis le profil.
+        Side(_sideBottom, T("Archives"), "\uE7B8", "archived", count: S.Items.Count(i => i.DeletedAt == null && i.Archived == true));
+        Side(_sideBottom, T("Corbeille"), "\uE74D", "trash", count: S.Items.Count(i => i.DeletedAt != null));
         if (S.Data.Travel != null)
         {
             var travel = new Button
@@ -161,7 +163,7 @@ public sealed partial class ShellView
 
     /// <summary>
     /// Compte en bas de la barre latérale (0.1.6) : photo et nom du compte ouvert ; clic : menu de l'application
-    /// (<see cref="AppMenu"/>). Surligné quand la page ouverte vient de ce menu (Archives, Réglages…).
+    /// (<see cref="AppMenu"/>). Surligné quand la page ouverte vient de ce menu (partage, réglages…).
     /// </summary>
     private Button ProfileButton()
     {
@@ -178,14 +180,14 @@ public sealed partial class ShellView
         var chev = Ui.Icon("\uE70E", 11, Theme.SideIcon); chev.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chev, 2); inner.Children.Add(chev);
         var profile = new Button { Content = inner, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 8), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
-        var on = _filter is "archived" or "trash" or "sharing" or "profile" or "settings";
+        var on = _filter is "sharing" or "profile" or "settings";
         Ui.Paint(profile, on ? Theme.SideSelected : Theme.Transparent, on ? Theme.SideSelected : Theme.SideHover, Theme.SideText, pressed: Theme.SideSelected);
 
         var menu = AppMenu();
         menu.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Top;
         profile.Flyout = menu;
         AutomationProperties.SetName(profile, T("Compte : {0}", name));
-        ToolTipService.SetToolTip(profile, T("Archives, compte, réglages et aide"));
+        ToolTipService.SetToolTip(profile, T("Compte, partage et réglages"));
         return profile;
     }
 

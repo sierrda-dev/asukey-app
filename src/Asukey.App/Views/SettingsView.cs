@@ -180,7 +180,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private static readonly string[][] NavGroups =
     [
         ["Sécurité", "Confidentialité", "Accès d'urgence"],
-        ["Synchronisation", "Sauvegardes", "Importer et exporter", "Mode voyage", "Partage"],
+        ["Synchronisation", "Sauvegardes", "Importer et exporter", "Mode voyage"],
         ["Navigateur", "Clés d'accès", "Générateur", "Apparence"],
         ["Clés SSH", "Journal d'activité"],
     ];
@@ -215,7 +215,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         {
             (T("Sécurité"), "\uE72E"), (T("Clés d'accès"), "\uE8D7"), (T("Confidentialité"), "\uE72E"), (T("Navigateur"), "\uE774"),
             (T("Mode voyage"), "\uE709"), (T("Synchronisation"), "\uE895"), (T("Sauvegardes"), "\uE74E"),
-            (T("Importer et exporter"), "\uE896"), (T("Partage"), "\uE72D"), (T("Accès d'urgence"), "\uEA18"),
+            (T("Importer et exporter"), "\uE896"), (T("Accès d'urgence"), "\uEA18"),
             (T("Clés SSH"), "\uE8D7"), (T("Journal d'activité"), "\uE81C"),
             (T("Générateur"), "\uE72C"), (T("Apparence"), "\uE790"), (T("À propos"), "\uE946"),
         };
@@ -304,6 +304,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Section(T("Clés d'accès"));
         if (!PasskeyProvider.Supported)
             Row(T("Gestionnaire de passkeys de Windows"), T("Nécessite Windows 11 avec la mise à jour de novembre 2025 ou plus récente."), Ui.Text(T("Non disponible"), 13, muted: true));
+        else if (!Updates.IsPackaged)
+            Row(T("Gestionnaire de passkeys de Windows"), T("Windows le réserve à asukey installé, depuis le Microsoft Store ou avec l'installateur."), Ui.Text(T("Non disponible"), 13, muted: true));
         else
         {
             Row(T("Gestionnaire de passkeys de Windows"),
@@ -382,15 +384,6 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         var importMenu = ImportFlow.Menu(() => _host.Session);
         Row(T("Importer"), T("Depuis un autre gestionnaire de mots de passe ou un navigateur."), new DropDownButton { Content = T("Importer depuis…"), Flyout = importMenu });
         if (S.Policy.AllowPlainExport) Row(T("Exporter en CSV"), T("Fichier NON chiffré, à supprimer après usage."), Ui.Button(T("Exporter…"), () => _ = ExportAsync()));
-
-        /* ---------- Partage ---------- */
-        if (S.Policy.AllowSharing)
-        {
-            Section(T("Partage"));
-            var me = S.Data.Identity!;
-            Row(T("Mon code de partage"), T("Pour être invité dans un coffre partagé. Empreinte : {0}", ShareCrypto.FingerprintDisplay(me.Spub, me.Xpub)), Ui.Button(T("Afficher…"), () => _ = VaultDialogs.ShowMyCodeAsync(_host)));
-            Row(T("Rejoindre un coffre partagé"), T("Ouvre le fichier .coffre-partage reçu."), Ui.Button(T("Ouvrir…"), () => _ = VaultDialogs.JoinAsync(_host)));
-        }
 
         /* ---------- Accès d'urgence (0.1.1) ---------- */
         if (S.Policy.AllowSharing)
