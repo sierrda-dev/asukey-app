@@ -17,7 +17,7 @@ namespace Asukey.App.Views;
 /// Suggestions de la recherche du haut (0.1.9, comme la recherche de Paramètres de Windows 11) : sous le champ, les
 /// éléments récents (champ vide) ou ceux qui correspondent, les rubriques des réglages, et « Créer un identifiant ».
 /// La liste de gauche continue de se filtrer pendant la saisie ; les suggestions servent à ouvrir directement.
-/// À droite d'un élément, deux boutons copient l'identifiant ou le mot de passe sans ouvrir la fiche (0.4.4).
+/// À droite d'un élément, deux boutons copient l'identifiant ou le mot de passe sans ouvrir la fiche (1.0.0).
 /// Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Maj+Entrée pour copier l'identifiant (comme la recherche rapide),
 /// Ctrl+Maj+C pour copier le mot de passe, Échap pour fermer. Les lignes ne prennent pas le focus : la saisie
 /// continue dans le champ.
@@ -38,7 +38,7 @@ public sealed partial class ShellView
         var panel = new Border
         {
             Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Child = _suggestRows,
+            CornerRadius = new CornerRadius(20), Padding = new Thickness(5), Child = _suggestRows,
             Translation = new System.Numerics.Vector3(0, 0, 32), Shadow = new ThemeShadow(),
         };
         _suggest.Child = panel;

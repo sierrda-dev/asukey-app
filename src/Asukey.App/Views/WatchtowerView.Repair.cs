@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Changer un mot de passe pas à pas (0.4.4, avant : « Réparer les alertes » 0.4.2) : copier le nouveau, le changer sur le
+/// Changer un mot de passe pas à pas (1.0.0, avant : « Réparer les alertes » 0.4.2) : copier le nouveau, le changer sur le
 /// site, confirmer. L'ancien reste dans la fiche jusqu'à la confirmation, et le nouveau est enregistré à côté dès qu'il est
 /// copié (<see cref="VaultItem.Pending"/>) : on peut s'arrêter à tout moment et reprendre, même sur un autre appareil.
 /// </summary>
@@ -178,7 +178,10 @@ public sealed partial class WatchtowerView
         root.Children.Add(account);
         root.Children.Add(Ui.Text(Why(it, step.Kind, s), 14));
 
-        /* ---------- 1. Copier ---------- */
+        /* ---------- Étapes : une pilule dit où on en est, et la page ne montre que l'étape en cours (1.0.0) ---------- */
+        root.Children.Add(StepPill(stage));
+
+        /* ---------- Nouveau mot de passe, visible du début à la fin ---------- */
         var preview = new TextBlock { FontFamily = Theme.Mono, FontSize = 16, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetName(preview, T("Nouveau mot de passe"));
         foreach (var ch in _proposed)
@@ -188,69 +191,89 @@ public sealed partial class WatchtowerView
             else if (!char.IsLetter(ch)) run.Foreground = Theme.Bad;
             preview.Inlines.Add(run);
         }
-        var previewBox = new Border { CornerRadius = Theme.RadiusControl, Background = Theme.Tonal, Padding = new Thickness(14, 11, 14, 11), Child = preview };
-        var copy = Ui.Button(copied ? T("Copier à nouveau") : T("Copier"), () => _ = CopyProposedAsync(it), accent: stage == 1, glyph: "\uE8C8");
-        var copyRow = Ui.H(8, copy);
-        if (stage < 3) copyRow.Children.Add(Ui.Subtle(T("En proposer un autre"), () => { ProposePassword(it); Build(); }));
+        var again = Ui.IconButton("\uE8C8", copied ? T("Copier à nouveau") : T("Copier"), () => _ = CopyProposedAsync(it), Theme.Ink2);
+        again.VerticalAlignment = VerticalAlignment.Top; again.Margin = new Thickness(8, -4, -6, -4);
+        preview.VerticalAlignment = VerticalAlignment.Center;
+        var previewRow = new Grid();
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        previewRow.Children.Add(preview); Grid.SetColumn(again, 1); previewRow.Children.Add(again);
+        var previewBox = new Border { CornerRadius = new CornerRadius(24), Background = Theme.Tonal, Padding = new Thickness(20, 13, 14, 13), Child = previewRow };
 
-        /* ---------- 2. Changer sur le site ---------- */
-        Button? open = null;
-        var siteRow = Ui.H(8);
-        if (hasSite)
+        /* ---------- L'étape en cours ---------- */
+        var old = Ui.Subtle(T("Copier l'ancien"), () => _host.Copy(it.Field("password"), it, "password", T("Ancien mot de passe")));
+        Button main; string heading, help;
+        var others = new List<Button>();
+        if (stage == 1)
         {
-            open = Ui.Button(T("Ouvrir le site"), () => _ = OpenSiteAsync(it), accent: stage == 2, glyph: "\uE8A7");
-            siteRow.Children.Add(open);
+            heading = T("Copie le nouveau mot de passe");
+            help = hasSite ? T("asukey le garde de côté dans la fiche. Tu le colleras ensuite sur le site.") : T("asukey le garde de côté dans la fiche. Tu le colleras ensuite là où il sert.");
+            main = Ui.Button(T("Copier"), () => _ = CopyProposedAsync(it), accent: true, glyph: "\uE8C8");
+            others.Add(Ui.Subtle(T("En proposer un autre"), () => { ProposePassword(it); Build(); }));
         }
-        siteRow.Children.Add(Ui.Subtle(T("Copier l'ancien"), () => _host.Copy(it.Field("password"), it, "password", T("Ancien mot de passe"))));
+        else if (stage == 2)
+        {
+            heading = T("Change-le sur le site");
+            help = T("asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.");
+            main = Ui.Button(T("Ouvrir le site"), () => _ = OpenSiteAsync(it), accent: true, glyph: "\uE8A7");
+            others.Add(old);
+            others.Add(Ui.Subtle(T("C'est déjà fait"), () => { _siteOpened = true; Build(); }));
+        }
+        else
+        {
+            heading = hasSite ? T("C'est changé sur le site ?") : T("Change-le là où il sert, puis confirme");
+            help = hasSite ? T("Confirme seulement quand le site a accepté le nouveau mot de passe.")
+                : T("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.");
+            main = Ui.Button(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _ = ConfirmAsync(it), accent: true, glyph: "\uE73E");
+            others.Add(old);
+            if (hasSite) others.Add(Ui.Subtle(T("Rouvrir le site"), () => _ = OpenSiteAsync(it)));
+        }
+        if (it.Pending != null) others.Add(Ui.Subtle(T("Je ne l'ai pas changé"), () => _ = AbandonAsync(it)));
+        main.Height = 40; main.CornerRadius = Theme.Pill(40); main.Padding = new Thickness(22, 0, 22, 1); main.HorizontalAlignment = HorizontalAlignment.Left;
+        var now = Ui.Heading(heading, Theme.Subtitle);
+        AutomationProperties.SetHeadingLevel(now, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        AutomationProperties.SetName(now, T("Étape {0} sur 3, en cours : {1}", stage, heading));
+        root.Children.Add(Ui.V(4, now, Ui.Text(help, 14, muted: true)));
+        root.Children.Add(previewBox);
+        var more = Ui.H(4, others.ToArray());
+        more.Margin = new Thickness(-10, 0, 0, 0);
+        root.Children.Add(Ui.V(8, main, more));
+        var safe = Ui.Text(T("Tant que tu n'as pas confirmé, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors."), 13, muted: true);
+        safe.Margin = new Thickness(0, 6, 0, 0);
+        root.Children.Add(safe);
+        root.Children.Add(Ui.Rule());
 
-        /* ---------- 3. Confirmer ---------- */
-        var confirm = Ui.Button(hasSite ? T("C'est changé sur le site") : T("C'est changé"), () => _ = ConfirmAsync(it), accent: stage == 3, glyph: "\uE73E");
-        confirm.IsEnabled = copied; // on n'enregistre que ce qui a été copié
-        var confirmRow = Ui.H(8, confirm);
-        if (it.Pending != null) confirmRow.Children.Add(Ui.Subtle(T("Je ne l'ai pas changé"), () => _ = AbandonAsync(it)));
-
-        var steps = new StackPanel();
-        steps.Children.Add(StepRow(1, stage, T("Copie le nouveau mot de passe"), previewBox, copyRow));
-        steps.Children.Add(StepRow(2, stage, hasSite ? T("Change-le sur le site") : T("Change-le là où il sert"),
-            Ui.Text(hasSite ? T("asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.")
-                : T("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site."), 13, muted: true), siteRow));
-        steps.Children.Add(StepRow(3, stage, T("Confirme ici"),
-            Ui.Text(T("Jusque-là, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors."), 13, muted: true), confirmRow));
-        root.Children.Add(steps); // sans carte depuis la version épurée (0.4.4)
-
-        root.Children.Add(Ui.H(18,
-            Link(T("Plus tard"), () => { NextStep(); Build(); }),
-            Link(T("Modifier la fiche…"), () => _ = EditThenResumeAsync(it))));
-        if (step.Kind.Length > 0 && root.Children[^1] is StackPanel links)
-            links.Children.Add(Link(T("Ignorer cette alerte"), () => _ = IgnoreCurrent(it, step.Kind)));
+        var links = Ui.H(4,
+            Ui.Subtle(T("Plus tard"), () => { NextStep(); Build(); }),
+            Ui.Subtle(T("Modifier la fiche…"), () => _ = EditThenResumeAsync(it)));
+        if (step.Kind.Length > 0) links.Children.Add(Ui.Subtle(T("Ignorer cette alerte"), () => _ = IgnoreCurrent(it, step.Kind)));
+        links.Margin = new Thickness(-10, -8, 0, 0);
+        root.Children.Add(links);
 
         Content = Scrolled(root);
-        var focus = stage == 1 ? copy : stage == 2 && open != null ? open : confirm;
-        _ = DispatcherQueue.TryEnqueue(() => focus.Focus(FocusState.Programmatic));
+        _ = DispatcherQueue.TryEnqueue(() => main.Focus(FocusState.Programmatic));
     }
 
-    /// <summary>Une étape : pastille numérotée (bleue en cours, coche verte une fois faite), titre, contenu.</summary>
-    private static Border StepRow(int n, int stage, string title, FrameworkElement body, FrameworkElement actions)
+    /// <summary>Les trois étapes dans une pilule : faites (coche), en cours (inversée), à venir (atténuées).</summary>
+    private static Border StepPill(int stage)
     {
-        var done = n < stage; var now = n == stage;
-        var mark = new Border
+        var g = new Grid { ColumnSpacing = 4 };
+        var names = new[] { T("Copier"), T("Changer"), T("Confirmer") };
+        for (var i = 0; i < names.Length; i++)
         {
-            Width = 28, Height = 28, CornerRadius = new CornerRadius(14), VerticalAlignment = VerticalAlignment.Top,
-            Background = now ? Theme.Accent : done ? Theme.Soft(Theme.Good, 0x26) : Theme.Tonal,
-            Child = done ? Ui.Icon("\uE73E", 14, Theme.Good)
-                : new TextBlock { Text = n.ToString(Culture), FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = now ? Theme.OnAccentFill : Theme.Ink2, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-        };
-        var heading = Ui.Text(title, 15, bold: true);
-        heading.Margin = new Thickness(0, 3, 0, 0);
-        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        AutomationProperties.SetName(heading, done ? T("Étape {0} sur 3, faite : {1}", n, title) : now ? T("Étape {0} sur 3, en cours : {1}", n, title) : T("Étape {0} sur 3 : {1}", n, title));
-        var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 20, 0, 20) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.Children.Add(mark);
-        var col = Ui.V(10, heading, body, actions);
-        Grid.SetColumn(col, 1); g.Children.Add(col);
-        return new Border { BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
+            var (n, now, done) = (i + 1, i + 1 == stage, i + 1 < stage);
+            var ink = now ? Theme.PillFill : Theme.PillInk;
+            FrameworkElement mark = done ? Ui.Icon("\uE73E", 14, ink) : new TextBlock { Text = n.ToString(Culture), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink };
+            var step = Ui.H(8, mark, new TextBlock { Text = names[i], FontSize = Theme.Body, FontWeight = now ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, Foreground = ink });
+            step.HorizontalAlignment = HorizontalAlignment.Center; step.VerticalAlignment = VerticalAlignment.Center;
+            step.Opacity = now || done || Theme.HighContrast ? 1 : 0.65;
+            var part = new Border { Height = 40, CornerRadius = Theme.Pill(40), Background = now ? Theme.PillInk : Theme.Transparent, Child = step };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(part, i); g.Children.Add(part);
+        }
+        var pill = new Border { Height = 52, CornerRadius = Theme.Pill(52), Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), Padding = new Thickness(5), MaxWidth = 460, HorizontalAlignment = HorizontalAlignment.Stretch, Child = g };
+        AutomationProperties.SetName(pill, T("Étape {0} sur 3 : {1}", stage, names[stage - 1]));
+        return pill;
     }
 
     private void BuildRepairDone()

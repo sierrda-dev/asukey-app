@@ -66,7 +66,7 @@ public sealed partial class SettingsView : UserControl
         if (!_active) return;
         if (_group == null) NewGroup();
         var row = Ui.SettingRow(name, desc, action);
-        // Logo dans sa propre colonne : le nom et la description restent alignés (0.4.4).
+        // Logo dans sa propre colonne : le nom et la description restent alignés (1.0.0).
         if (row.Children.OfType<StackPanel>().FirstOrDefault() is { } texts)
         {
             row.Children.Remove(texts);

@@ -52,7 +52,7 @@ public sealed class MainWindow : Window
         // Passage verrouillage ↔ coffre ouvert : fondu et légère montée (0.4.2, Views/Motion.cs), au lieu d'un remplacement sec.
         // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
         _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
-        Ui.AccentResources(Root); // boutons d'accent de la fenêtre dans le bleu d'asukey (0.3.1)
+        Ui.AccentResources(Root); // boutons principaux dans la couleur des pilules
         Root.Children.Add(_content);
         Root.Children.Add(_toast);
         SetupToastAnimations();
@@ -196,7 +196,7 @@ public sealed class MainWindow : Window
     public void ReloadAppearance(string? settingsSection)
     {
         Theme.Configure(_host.Settings);
-        // Couleur d'accent changée : boutons d'accent reconstruits dans le nouveau bleu.
+        // Thème changé : boutons principaux noirs en clair, blancs en sombre.
         try { Ui.AccentResources(Root); }
         catch (System.Runtime.InteropServices.COMException e) { Diagnostics.Log("Couleur des boutons d'accent : " + e.Message); }
         ApplyBackdrop();
@@ -344,6 +344,7 @@ public sealed class MainWindow : Window
         if (_themePending)
         {
             _themePending = false;
+            Ui.AccentResources(Root);
             ApplyBackdrop();
             PaintToast();
         }
@@ -381,7 +382,7 @@ public sealed class MainWindow : Window
         catch (Exception e) { Diagnostics.Log("Animation du toast : " + e.Message); }
     }
 
-    /// <summary>Même pilule que les options de la fiche (0.4.4) : noire en clair, blanche en sombre.</summary>
+    /// <summary>Même pilule que les options de la fiche (1.0.0) : noire en clair, blanche en sombre.</summary>
     private void PaintToast()
     {
         _toast.Background = Theme.PillFill; _toast.BorderBrush = Theme.PillLine; _toast.BorderThickness = new Thickness(1);
@@ -389,6 +390,9 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>Message éphémère en bas de la fenêtre ; avec <paramref name="undo"/>, un bouton « Annuler » reste 6 secondes.</summary>
+    /// <summary>Message du bas remonté au-dessus de la pilule de sélection, tant qu'elle est là.</summary>
+    public void LiftToast(bool up) => _toast.Margin = new Thickness(0, 0, 0, up ? 96 : 22);
+
     public void ShowToast(string message, Action? undo = null)
     {
         _toastText.Text = message;

@@ -43,7 +43,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Copiés aussi à côté de l'app : sans paquet MSIX, la police d'icônes et les logos manquaient (0.4.4). -->
+    <!-- Copiés aussi à côté de l'app : sans paquet MSIX, la police d'icônes et les logos manquaient (1.0.0). -->
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\*.md" Link="docs\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- Extension de navigateur intégrée à l'application (0.1.5.1) : installée depuis asukey (menu ⋯ › Installer l'extension). -->

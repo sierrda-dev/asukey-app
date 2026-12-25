@@ -14,7 +14,7 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Réglages : rubriques à gauche, lignes séparées par des traits fins à droite (sans cartes depuis 0.4.4).</summary>
+/// <summary>Réglages : rubriques à gauche, lignes séparées par des traits fins à droite (sans cartes depuis 1.0.0).</summary>
 public sealed partial class SettingsView : UserControl // ScrollViewer est scellé dans WinUI 3
 {
     private readonly AppHost _host;
@@ -22,7 +22,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private readonly ShellView _shell;
     // Mise en page de l'application Paramètres de Windows 11 (0.1.9) : marges 40 / 28.
     private readonly StackPanel _root = new() { Spacing = 4, Padding = new Thickness(40, 28, 40, 48), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
-    // Rubriques comme dans la barre latérale : icône, espacement et barre d'accent identiques.
+    // Rubriques comme dans la barre latérale : icône, espacement et capsule identiques.
     private readonly StackPanel _nav = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 20, 10, 16) };
     private readonly List<string> _sections = [];
     // Rubriques déjà affichées (0.1.5) : revenir sur une rubrique la réaffiche sans tout reconstruire.
@@ -151,8 +151,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 lastGroup = group;
             }
             var on = name == _current;
-            // Comme la barre latérale (0.4.4) : icône grise, nom, rubrique ouverte en fond discret avec une petite barre
-            // de la couleur d'accent à gauche.
+            // Comme la barre latérale : icône grise, nom, rubrique ouverte dans une capsule grise.
             var icon = Ui.Icon(NavIcon(name), 16, Theme.Ink2);
             icon.HorizontalAlignment = HorizontalAlignment.Left; icon.VerticalAlignment = VerticalAlignment.Center;
             var label = new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -161,12 +160,11 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             inner.Children.Add(icon);
-            if (on) inner.Children.Add(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Theme.Accent, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-12, 0, 0, 0) });
             Grid.SetColumn(label, 1); inner.Children.Add(label);
             var b = new Button
             {
                 Content = inner, Height = Theme.Compact ? 32 : 38, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(12, 0, 12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+                Padding = new Thickness(14, 0, 12, 0), CornerRadius = Theme.Pill(38), BorderThickness = new Thickness(0),
             };
             if (on) Ui.Paint(b, Theme.RowSelected, Theme.RowSelected, Theme.Ink); else Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             AutomationProperties.SetName(b, name);

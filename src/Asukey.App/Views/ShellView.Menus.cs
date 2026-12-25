@@ -17,7 +17,7 @@ public sealed partial class ShellView
 {
     /* ======================= Menus ======================= */
     /// <summary>
-    /// Menu de l'application (0.4.4) : un seul menu, ouvert par le profil en bas de la barre latérale, ou par ⋮ quand
+    /// Menu de l'application (1.0.0) : un seul menu, ouvert par le profil en bas de la barre latérale, ou par ⋮ quand
     /// elle est masquée. Rempli à chaque ouverture.
     /// </summary>
     private Flyout AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode placement) => ActionPill.Floating(FillAppMenu, placement);
@@ -67,7 +67,32 @@ public sealed partial class ShellView
         Application.Current.Exit();
     }
 
-    /// <summary>« Nouvel élément » : choix de la catégorie, puis éditeur (la flèche ← de l'éditeur revient au choix).</summary>
+    /// <summary>Pilule de « Nouvel élément » (1.0.0) : les catégories courantes ; « Autre » ouvre la recherche complète.</summary>
+    private void FillNewItemPill(ActionPill m)
+    {
+        if (_host.Session == null) return;
+        foreach (var c in new[] { Categories.Login, Categories.Card, Categories.Identity, Categories.Note, Categories.Wifi })
+        {
+            var category = c;
+            m.Add(ShortLabel(c), Ui.CategoryLabel(c), Ui.CategoryGlyph(c), () => _ = NewFromPillAsync(category));
+        }
+        m.Add(T("Autre"), T("Autres catégories, sites connus et import"), "\uE8A9", () => _ = NewItemPickerAsync());
+    }
+
+    private void OpenNewItemPill() => _newItem.Flyout.ShowAt(_newItem);
+
+    private async Task NewFromPillAsync(string category)
+    {
+        if (await NewItemAsync(category, canGoBack: true) == EditorResult.Back) await NewItemPickerAsync();
+    }
+
+    /// <summary>Nom d'une catégorie en un mot, pour les pilules.</summary>
+    private static string ShortLabel(string c) => c switch
+    {
+        Categories.Card => T("Carte"), Categories.Note => T("Note"), Categories.Bank => T("Banque"), _ => Ui.CategoryLabel(c),
+    };
+
+    /// <summary>Toutes les catégories, la recherche d'un site et l'import, puis l'éditeur (la flèche ← de l'éditeur revient au choix).</summary>
     public async Task NewItemPickerAsync()
     {
         while (true)
@@ -81,7 +106,7 @@ public sealed partial class ShellView
     }
 
     /// <summary>
-    /// « Filtrer » (0.4.4) : un seul bouton pour les catégories et le tri. Il porte le nom de la catégorie
+    /// « Filtrer » (1.0.0) : un seul bouton pour les catégories et le tri. Il porte le nom de la catégorie
     /// choisie, dans la couleur d'accent, pour qu'un filtre actif se voie.
     /// </summary>
     private void UpdateFilterButton()
@@ -89,44 +114,55 @@ public sealed partial class ShellView
         var active = _category != null;
         var label = _category != null ? Ui.CategoryLabel(_category) : T("Filtrer");
         var ink = active ? Theme.AccentText : Theme.Ink2;
-        _filterButton.Content = Ui.H(6, new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis }, Ui.Icon("\uE70D", 12, ink));
+        _filterButton.Content = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis };
         AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer et trier"));
     }
 
     /// <summary>
-    /// Contenu du menu « Filtrer », recalculé à chaque ouverture : seulement les catégories présentes dans la vue, avec
-    /// leur nombre à droite (0.2.0), puis l'ordre de la liste.
+    /// Pilule « Filtrer » (1.0.0), remplie à chaque ouverture : les catégories présentes dans la vue, les plus fournies
+    /// d'abord dans la limite de cinq (le reste dans « Autres »), puis l'ordre de la liste. Le choix en vigueur est inversé.
     /// </summary>
-    private void FillFilterMenu(MenuFlyout m)
+    private void FillFilterPill(ActionPill m)
     {
-        m.Items.Clear();
         if (_host.Session == null) return;
-        var scope = Scope().ToList();
-        RadioMenuFlyoutItem Choice(string text, string? cat, IconElement icon, int n)
+        var counts = Scope().GroupBy(i => i.Category).ToDictionary(g => g.Key, g => g.Count());
+        void Choose(string? cat) { _category = cat; UpdateFilterButton(); RefreshList(); if (BulkActive) ShowBulk(); }
+        m.Add(T("Tout"), T("Toutes les catégories") + $" ({counts.Values.Sum()})", "\uE8A9", () => Choose(null), on: _category == null);
+        var present = Categories.All.Where(counts.ContainsKey).ToList();
+        var shown = present.Count <= 6 ? present
+            : present.OrderByDescending(c => c == _category).ThenByDescending(c => counts[c]).Take(5).ToList();
+        foreach (var c in present.Where(shown.Contains))
         {
-            var mi = new RadioMenuFlyoutItem { Text = text, Icon = icon, GroupName = "categorie", IsChecked = _category == cat, KeyboardAcceleratorTextOverride = n.ToString(Culture) };
-            mi.Click += (_, _) => { _category = cat; UpdateFilterButton(); RefreshList(); };
-            return mi;
+            var category = c;
+            m.Add(ShortLabel(c), $"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(category), on: _category == c);
         }
-        m.Items.Add(Choice(T("Toutes les catégories"), null, Ui.Icon("\uE8A9", 16), scope.Count));
-        foreach (var c in Categories.All)
+        if (shown.Count < present.Count)
         {
-            var n = scope.Count(i => i.Category == c);
-            if (n > 0) m.Items.Add(Choice(Ui.CategoryLabel(c), c, Ui.Icon(Ui.CategoryGlyph(c), 16), n));
+            var rest = new MenuFlyout();
+            foreach (var c in present.Except(shown))
+            {
+                var category = c;
+                var mi = new MenuFlyoutItem { Text = Ui.CategoryLabel(c), Icon = Ui.Icon(Ui.CategoryGlyph(c), 16), KeyboardAcceleratorTextOverride = counts[c].ToString(Culture) };
+                mi.Click += (_, _) => { m.Picked?.Invoke(); Choose(category); };
+                rest.Items.Add(mi);
+            }
+            m.Add(T("Autres"), T("Autres catégories"), "\uE712", () => { }, menu: rest);
         }
-        m.Items.Add(new MenuFlyoutSeparator());
-        foreach (var (key, label) in new[] { ("updated", T("Trier par date de modification")), ("created", T("Trier par date de création")), ("title", T("Trier par titre")) })
+        m.Separator();
+        foreach (var (key, label, tip, glyph) in new[]
+        {
+            ("updated", T("Modifié"), T("Trier par date de modification"), "\uE81C"), ("created", T("Créé"), T("Trier par date de création"), "\uE823"),
+            ("title", T("Titre"), T("Trier par titre"), "\uE8D2"),
+        })
         {
             var k = key;
-            var mi = new RadioMenuFlyoutItem { Text = label, GroupName = "tri", IsChecked = _sort == k };
-            mi.Click += (_, _) => { _sort = k; RefreshList(); };
-            m.Items.Add(mi);
+            m.Add(label, tip, glyph, () => { _sort = k; RefreshList(); }, on: _sort == k);
         }
     }
 
     private void Navigate(string tag, bool record = true)
     {
-        ResetNarrowOnNavigate();
+        ResetNarrowOnNavigate(); EndBulk();
         _filter = tag;
         // La catégorie choisie reste d'une rubrique à l'autre (0.4.2) ; on la retire d'un clic dans la liste.
         BuildSidebar();
@@ -175,7 +211,7 @@ public sealed partial class ShellView
 
     public void ShowSettings(string? section)
     {
-        ResetNarrowOnNavigate();
+        ResetNarrowOnNavigate(); EndBulk();
         _filter = "settings";
         BuildSidebar();
         StopOtpTimers();

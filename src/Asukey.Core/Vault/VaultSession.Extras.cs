@@ -133,7 +133,7 @@ public sealed partial class VaultSession
     }
 
     /// <summary>
-    /// Changement de mot de passe commencé (0.4.4) : garde le nouveau à côté de l'ancien, qui continue de servir au
+    /// Changement de mot de passe commencé (1.0.0) : garde le nouveau à côté de l'ancien, qui continue de servir au
     /// remplissage. Enregistré et synchronisé tout de suite : fermer asukey après avoir changé le mot de passe sur le site
     /// ne fait rien perdre. null abandonne le changement.
     /// </summary>

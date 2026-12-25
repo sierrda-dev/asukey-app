@@ -12,7 +12,7 @@ namespace Asukey.App.Views;
 
 /// <summary>
 /// Sentinelle : combien de comptes sont en ordre, ce qu'il faut changer (du plus urgent au moins urgent), puis ce qui peut
-/// attendre. Refaite en 0.4.4 : plus de score sur 100 ni de tuiles, un anneau avec un trait par compte. « Changer » ouvre
+/// attendre. Refaite en 1.0.0 : plus de score sur 100 ni de tuiles, un anneau avec un trait par compte. « Changer » ouvre
 /// le parcours pas à pas (WatchtowerView.Repair.cs) ; chaque sujet « Quand tu auras le temps » ouvre sa liste.
 /// </summary>
 public sealed partial class WatchtowerView : UserControl // ScrollViewer est scellé dans WinUI 3
@@ -129,23 +129,23 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         }
 
         /* ---------- Quand tu auras le temps ---------- */
-        var later = new List<(string Title, string Line, Action Open)>();
-        void Topic(string kind, int n, string one, string many, string text)
+        var later = new List<(string Glyph, string Title, string Line, Action Open)>();
+        void Topic(string kind, string glyph, int n, string one, string many, string text)
         {
-            if (n > 0) later.Add((n == 1 ? one : T(many, n), text, () => ShowList(kind)));
+            if (n > 0) later.Add((glyph, n == 1 ? one : T(many, n), text, () => ShowList(kind)));
         }
         if (!s.HasRecovery)
-            later.Add((T("Créer ton kit d'urgence"), T("Pour retrouver ton coffre si tu oublies le mot de passe maître"), () => _shell.ShowSettings(T("Sécurité"))));
-        Topic("expiring", report.Expiring.Count, T("1 élément expire bientôt"), "{0} éléments expirent bientôt", T("Cartes, papiers, documents ou clés"));
-        Topic("twofa", report.TwoFactor.Count, T("Activer la 2FA sur 1 site"), "Activer la 2FA sur {0} sites", T("Un code en plus du mot de passe"));
-        Topic("passkey", report.PasskeyAvailable.Count, T("Créer une clé d'accès sur 1 site"), "Créer une clé d'accès sur {0} sites", T("Plus sûre qu'un mot de passe, et rien à retenir"));
-        Topic("insecure", report.Insecure.Count, T("1 adresse de site non sécurisée"), "{0} adresses de site non sécurisées", T("En http://, ce que tu saisis circule en clair"));
-        Topic("old", report.Old.Count, T("1 mot de passe a plus d'un an"), "{0} mots de passe ont plus d'un an", T("À renouveler pour tes comptes importants"));
-        Topic("duplicate", report.Duplicates.Count, T("1 doublon à ranger"), "{0} doublons à ranger", T("Éléments identiques, tu peux n'en garder qu'un"));
+            later.Add(("\uEB51", T("Créer ton kit d'urgence"), T("Pour retrouver ton coffre si tu oublies le mot de passe maître"), () => _shell.ShowSettings(T("Sécurité"))));
+        Topic("expiring", "\uE823", report.Expiring.Count, T("1 élément expire bientôt"), "{0} éléments expirent bientôt", T("Cartes, papiers, documents ou clés"));
+        Topic("twofa", "\uE916", report.TwoFactor.Count, T("Activer la 2FA sur 1 site"), "Activer la 2FA sur {0} sites", T("Un code en plus du mot de passe"));
+        Topic("passkey", "\uE8D7", report.PasskeyAvailable.Count, T("Créer une clé d'accès sur 1 site"), "Créer une clé d'accès sur {0} sites", T("Plus sûre qu'un mot de passe, et rien à retenir"));
+        Topic("insecure", "\uE774", report.Insecure.Count, T("1 adresse de site non sécurisée"), "{0} adresses de site non sécurisées", T("En http://, ce que tu saisis circule en clair"));
+        Topic("old", "\uE81C", report.Old.Count, T("1 mot de passe a plus d'un an"), "{0} mots de passe ont plus d'un an", T("À renouveler pour tes comptes importants"));
+        Topic("duplicate", "\uE8C8", report.Duplicates.Count, T("1 doublon à ranger"), "{0} doublons à ranger", T("Éléments identiques, tu peux n'en garder qu'un"));
         if (later.Count > 0)
         {
             var rows = Group(root, T("Quand tu auras le temps"));
-            foreach (var (title, text, open) in later) AddRow(rows, TopicRow(title, text, open));
+            foreach (var (glyph, title, text, open) in later) AddRow(rows, TopicRow(glyph, title, text, open));
         }
 
         /* ---------- Fuites et alertes ignorées ---------- */
@@ -186,21 +186,25 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     /// <summary>Bas de page : vérification des fuites, et alertes ignorées.</summary>
     private StackPanel Footer(WatchtowerReport report, VaultSession s)
     {
-        var foot = new StackPanel { Spacing = 6, Margin = new Thickness(0, 28, 0, 0) };
+        var foot = new StackPanel { Spacing = 10, Margin = new Thickness(0, 28, 0, 0) };
         if (_host.Settings.BreachCheck)
         {
             var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
-            var check = Link(T("Vérifier les fuites maintenant"), () => { });
+            var check = Ui.Tonal(T("Vérifier les fuites maintenant"), () => { });
             check.Click += (_, _) => _ = CheckBreachesAsync(s, check, status);
             foot.Children.Add(Ui.H(12, check, status));
         }
         else foot.Children.Add(Ui.Text(T("Active « Vérifier les fuites » dans Réglages › Confidentialité."), 12, muted: true));
-        if (report.Ignored.Count > 0) foot.Children.Add(Link(T("Afficher les alertes ignorées ({0})", report.Ignored.Count), () => ShowList("ignored")));
+        if (report.Ignored.Count > 0)
+        {
+            var see = Ui.Tonal(T("Afficher les alertes ignorées ({0})", report.Ignored.Count), () => ShowList("ignored"));
+            see.HorizontalAlignment = HorizontalAlignment.Left; foot.Children.Add(see);
+        }
         foot.Children.Add(Ui.Text(T("L'analyse est faite sur cet ordinateur."), 12, muted: true));
         return foot;
     }
 
-    private async Task CheckBreachesAsync(VaultSession s, HyperlinkButton check, TextBlock status)
+    private async Task CheckBreachesAsync(VaultSession s, Button check, TextBlock status)
     {
         check.IsEnabled = false;
         status.Text = T("Vérification…");
@@ -227,7 +231,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     /* ---------------- Anneau ---------------- */
 
     /// <summary>
-    /// Anneau des comptes en ordre : un trait par compte, bleu s'il est en ordre, gris sinon. Au-delà de 60 comptes les
+    /// Anneau des comptes en ordre : un trait par compte, plein s'il est en ordre, gris sinon. Au-delà de 60 comptes les
     /// traits se toucheraient : un seul arc, à la même proportion.
     /// </summary>
     private static Grid Ring(int ok, int total)
@@ -249,7 +253,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
                 },
             },
         };
-        var on = Theme.Accent;
+        var on = Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
         Brush off = Theme.HighContrast ? Theme.Muted : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x38 : (byte)0x24);
         var canvas = new Canvas { Width = size, Height = size };
         const double full = 2 * Math.PI;
@@ -308,14 +312,18 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         return m;
     }
 
-    private static Button TopicRow(string title, string line, Action open)
+    private static Button TopicRow(string glyph, string title, string line, Action open)
     {
-        var g = new Grid { ColumnSpacing = 12 };
+        var g = new Grid { ColumnSpacing = 14 };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(TwoLines(title, line, strong: false));
+        var icon = Ui.Icon(glyph, 16, Theme.Ink2); icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
+        g.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = Theme.Pill(36), Background = Theme.QuietTile, VerticalAlignment = VerticalAlignment.Center, Child = icon });
+        var text = TwoLines(title, line, strong: false);
+        Grid.SetColumn(text, 1); g.Children.Add(text);
         var chevron = Ui.Icon("\uE76C", 14, Theme.Muted); chevron.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(chevron, 1); g.Children.Add(chevron);
+        Grid.SetColumn(chevron, 2); g.Children.Add(chevron);
         return RowButton(g, $"{title}. {line}", open);
     }
 
@@ -398,7 +406,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             var acts = Ui.H(4);
             if (s.CanEdit(it.VaultId))
             {
-                // De l'alerte au changement pas à pas (0.4.4) : copier le nouveau, le changer sur le site, confirmer.
+                // De l'alerte au changement pas à pas (1.0.0) : copier le nouveau, le changer sur le site, confirmer.
                 if (!ignored && k == "old") acts.Children.Add(Ui.Tonal(it.Pending != null ? T("Reprendre") : T("Changer"), () => StartRepairFor(id)));
                 var toggle = Ui.Subtle(ignored ? T("Ne plus ignorer") : T("Ignorer"), () => _ = IgnoreAsync(s, id, k, !ignored));
                 if (!ignored) ToolTipService.SetToolTip(toggle, T("Ne plus signaler ce problème pour cet élément"));

@@ -13,6 +13,14 @@
             <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI Variable Text, Segoe UI</FontFamily>
             <!-- Texte un peu plus grand partout (0.3.1) : boutons, champs, menus et listes à 15 px au lieu de 14. -->
             <x:Double x:Key="ControlContentThemeFontSize">15</x:Double>
+            <!-- Formes (1.0.0) : boutons, champs et listes en capsules ; menus, bulles et fenêtres très arrondis. -->
+            <CornerRadius x:Key="ControlCornerRadius">16</CornerRadius>
+            <CornerRadius x:Key="OverlayCornerRadius">20</CornerRadius>
+            <CornerRadius x:Key="ComboBoxItemCornerRadius">14</CornerRadius>
+            <!-- Une case à cocher reste une case : ronde, elle passerait pour un bouton d'option. -->
+            <Style TargetType="CheckBox" BasedOn="{StaticResource DefaultCheckBoxStyle}">
+                <Setter Property="CornerRadius" Value="6" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

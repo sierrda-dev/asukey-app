@@ -1,4 +1,4 @@
-# Accessibilité — asukey 0.4.3
+# Accessibilité — asukey 1.0.0
 
 Cette page dit ce qu’asukey permet déjà aux personnes qui utilisent le clavier, un lecteur d’écran ou un contraste élevé, et ce qui reste à vérifier.
 

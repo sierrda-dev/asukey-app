@@ -237,7 +237,7 @@ public sealed partial class AppHost : IBridgeHost
 
     /// <summary>
     /// Résultat de la dernière vérification des fuites (mot de passe → nombre d'apparitions), gardé jusqu'au verrouillage :
-    /// la Sentinelle, la barre latérale et les fiches en tiennent toutes compte (0.4.4).
+    /// la Sentinelle, la barre latérale et les fiches en tiennent toutes compte (1.0.0).
     /// </summary>
     public IReadOnlyDictionary<string, int>? Breaches { get; set; }
 

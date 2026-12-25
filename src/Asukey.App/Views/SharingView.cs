@@ -10,7 +10,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Page Partage (épurée en 0.4.4) : accueil qui explique le partage en trois étapes, coffres partagés (membres, invitations
+/// Page Partage (épurée en 1.0.0) : accueil qui explique le partage en trois étapes, coffres partagés (membres, invitations
 /// en cours, état du fichier), invitations reçues et activité récente des autres membres.
 /// </summary>
 public sealed class SharingView : UserControl

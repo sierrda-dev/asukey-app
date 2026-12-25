@@ -12,7 +12,7 @@ namespace Asukey.App.Views;
 internal sealed record NewItemChoice(string Category, CatalogEntry? Service = null, bool Import = false);
 
 /// <summary>
-/// Fenêtre « Que souhaites-tu ajouter ? » (épurée en 0.4.4) : recherche, les dix catégories sur deux colonnes avec leur
+/// Fenêtre « Que souhaites-tu ajouter ? » (épurée en 1.0.0) : recherche, les dix catégories sur deux colonnes avec leur
 /// icône grise, puis le lien vers l'import depuis un autre gestionnaire.
 /// </summary>
 internal static class NewItemDialog

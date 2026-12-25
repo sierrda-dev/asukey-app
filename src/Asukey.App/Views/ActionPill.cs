@@ -4,12 +4,13 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Pilule d'actions (0.4.4) : des icônes avec un mot dessous, sur une ligne, noire en clair et blanche en sombre. Sert aux
-/// options de la fiche et au menu du compte.
+/// Pilule d'actions (1.0.0) : des icônes avec un mot dessous, sur une ligne, noire en clair et blanche en sombre. Sert aux
+/// options de la fiche, au menu du compte, aux filtres, à « Nouvel élément » et à la sélection de plusieurs éléments.
 /// </summary>
 internal sealed partial class ActionPill : Grid
 {
@@ -44,9 +45,10 @@ internal sealed partial class ActionPill : Grid
         };
     }
 
-    public void Add(string label, string tip, string glyph, Action run, bool danger = false, MenuFlyout? menu = null)
+    /// <summary><paramref name="on"/> : choix en vigueur (catégorie, tri), dessiné en couleurs inversées.</summary>
+    public void Add(string label, string tip, string glyph, Action run, bool danger = false, MenuFlyout? menu = null, bool on = false)
     {
-        var ink = danger ? Theme.PillDanger : Theme.PillInk;
+        var ink = on ? Theme.PillFill : danger ? Theme.PillDanger : Theme.PillInk;
         var text = new TextBlock { Text = label, FontSize = Theme.Caption, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center };
         _labels.Add(text);
         var icon = Ui.Icon(glyph, 18, ink); icon.HorizontalAlignment = HorizontalAlignment.Center;
@@ -56,8 +58,8 @@ internal sealed partial class ActionPill : Grid
             Height = Inner, MinWidth = 0, Padding = new Thickness(0), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(0), // 16 : un arrondi plus grand coupait la première lettre
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
         };
-        Ui.Paint(b, Theme.Transparent, Theme.PillHover, ink);
-        AutomationProperties.SetName(b, tip); ToolTipService.SetToolTip(b, tip);
+        Ui.Paint(b, on ? Theme.PillInk : Theme.Transparent, on ? Theme.PillInk : Theme.PillHover, ink);
+        AutomationProperties.SetName(b, on ? T("{0} (choisi)", tip) : tip); ToolTipService.SetToolTip(b, tip);
         if (menu != null) b.Flyout = menu;
         else b.Click += (_, _) => { Picked?.Invoke(); run(); };
         // Largeur selon le libellé : « Remplissage » a besoin de plus de place que « Aide ».
@@ -65,6 +67,18 @@ internal sealed partial class ActionPill : Grid
         _wanted += weight * 6;
         _row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(weight, GridUnitType.Star) });
         SetColumn(b, _row.ColumnDefinitions.Count - 1); _row.Children.Add(b);
+    }
+
+    /// <summary>Texte à gauche des actions (« 3 éléments »), avec une précision facultative dessous.</summary>
+    public void Caption(string text, string? detail = null)
+    {
+        var s = Ui.V(0, new TextBlock { Text = text, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.PillInk });
+        if (detail != null) s.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = Theme.PillInk, Opacity = 0.75 });
+        s.Margin = new Thickness(12, 0, 10, 0); s.VerticalAlignment = VerticalAlignment.Center;
+        s.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        _wanted += Math.Max(s.DesiredSize.Width, 40);
+        _row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        SetColumn(s, _row.ColumnDefinitions.Count - 1); _row.Children.Add(s);
     }
 
     /// <summary>Trait fin entre deux groupes d'actions.</summary>

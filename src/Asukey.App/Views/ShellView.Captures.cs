@@ -61,6 +61,9 @@ public sealed partial class ShellView
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
         await Menu(_filterButton, "filtrer");
+        await Menu(_newItem, "nouvel-element-pilule");
+        foreach (var t in new[] { "Voyages Alizé", "Marché Vert", "Codes de l'alarme" }) TogglePick(Id(t));
+        await Shot("selection"); EndBulk();
         await Menu(_sideBottom.Children.OfType<Button>().Last(), "menu-profil");
         Navigate("vault:" + S.Vaults[1].Id); await Shot("coffre");
         Navigate("tag:" + AllTags()[0]); await Shot("tag");
@@ -69,6 +72,8 @@ public sealed partial class ShellView
         Navigate("watchtower"); await Shot("sentinelle");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");
         ChangePasswordGuided(Id("Marché Vert")); await Shot("changer");
+        await ((WatchtowerView)_main.Child).CaptureStepAsync(2); await Shot("changer-site");
+        await ((WatchtowerView)_main.Child).CaptureStepAsync(3); await Shot("changer-confirmer");
         foreach (var (section, _) in SettingsView.Sections())
         {
             ShowSettings(section); await Shot("reglages-" + string.Concat(section.Normalize(System.Text.NormalizationForm.FormD).Where(char.IsAsciiLetter)).ToLowerInvariant());
@@ -88,6 +93,7 @@ public sealed partial class ShellView
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 760)); await Shot("fenetre-moyenne");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(600, 760)); await Shot("fenetre-etroite");
         await Menu(_paneTools.Children.OfType<Button>().First(), "fenetre-etroite-compte");
+        TogglePick(Id("Voyages Alizé")); await Shot("fenetre-etroite-selection"); EndBulk();
         ShowNarrowDetail(); await Shot("fenetre-etroite-fiche");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-etroite-options");
         Navigate("watchtower"); await Shot("fenetre-etroite-sentinelle");
@@ -222,6 +228,15 @@ public sealed partial class OnboardingView
 
 public sealed partial class WatchtowerView
 {
+    /// <summary>Étape 2 (copié) ou 3 (site ouvert), sans ouvrir de navigateur ni toucher au presse-papiers.</summary>
+    internal async Task CaptureStepAsync(int stage)
+    {
+        var id = _repairQueue![_repairIndex].Id;
+        await WriteAsync(s => s.SetPendingPassword(id, _proposed));
+        _siteOpened = stage == 3;
+        Build();
+    }
+
     internal void CaptureList() => ShowList(new[] { "twofa", "old", "insecure", "duplicate", "expiring" }.First(k => IdsFor(_report, k)!.Count > 0));
 }
 #endif

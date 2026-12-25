@@ -10,7 +10,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Réglages › À propos (épuré en 0.4.4) : logo et version, mises à jour, liens (conditions, confidentialité, journal des
+/// Réglages › À propos (épuré en 1.0.0) : logo et version, mises à jour, liens (conditions, confidentialité, journal des
 /// versions, guide), licences et détails techniques.
 /// </summary>
 public sealed partial class SettingsView

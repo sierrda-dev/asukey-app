@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Fiche d'un élément : barre d'actions, grande tuile, champs séparés par un trait fin, sans cadre depuis la 0.4.4
+/// Fiche d'un élément : barre d'actions, grande tuile, champs séparés par un trait fin, sans cadre depuis la 1.0.0
 /// (clic : copier), code 2FA en direct, passkeys, pièces jointes, historique.
 /// </summary>
 public sealed class ItemDetail : Grid
@@ -35,7 +35,7 @@ public sealed class ItemDetail : Grid
         var bar = new Grid { Padding = new Thickness(32, 0, 16, 0), Height = Theme.HeaderHeight, ColumnSpacing = 6 }; // même hauteur que l'en-tête de la liste : contenus alignés
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        /* Emplacement : le coffre et les tags sous le titre (0.4.4). Un clic ouvre le panneau « Emplacement » : qui possède
+        /* Emplacement : le coffre et les tags sous le titre (1.0.0). Un clic ouvre le panneau « Emplacement » : qui possède
            l'élément, son coffre, « Déplacer » et qui y a accès. */
         var profile = S.Data.Profile;
         var foreign = vault?.Shared == true && !vault.IsOwner;
@@ -48,7 +48,7 @@ public sealed class ItemDetail : Grid
         placeLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         placeLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         placeLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        placeLine.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Theme.Parse(vault?.Color ?? "#1a6ef5")), VerticalAlignment = VerticalAlignment.Center });
+        placeLine.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Theme.Parse(vault?.Color ?? "#1a6ef5")), VerticalAlignment = VerticalAlignment.Center });
         var placeLabel = Ui.Text(placeText, Theme.Body, muted: true, wrap: false);
         Grid.SetColumn(placeLabel, 1); placeLine.Children.Add(placeLabel);
         var placeChevron = Ui.Icon("\uE70D", 10, Theme.Muted); placeChevron.VerticalAlignment = VerticalAlignment.Center;
@@ -70,7 +70,7 @@ public sealed class ItemDetail : Grid
         var actions = Ui.H(4);
         if (it.DeletedAt == null)
         {
-            // Le reste (envoi sécurisé, dupliquer, corbeille…) est dans une pilule, sous la barre (0.4.4).
+            // Le reste (envoi sécurisé, dupliquer, corbeille…) est dans une pilule, sous la barre (1.0.0).
             if (canEdit)
             {
                 actions.Children.Add(FavoriteButton());
@@ -124,12 +124,12 @@ public sealed class ItemDetail : Grid
                     else _ = _shell.EditAsync(it);
                 }) : null));
 
-        // Changement de mot de passe commencé (0.4.4) : la fiche a encore l'ancien, on le dit tant que ce n'est pas confirmé.
+        // Changement de mot de passe commencé (1.0.0) : la fiche a encore l'ancien, on le dit tant que ce n'est pas confirmé.
         if (it.Pending != null && it.DeletedAt == null)
             body.Children.Add(Notice(T("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation."), Theme.Ink2,
                 canEdit ? Ui.Tonal(T("Reprendre"), () => _shell.ChangePasswordGuided(it.Id)) : null));
 
-        // Champs, puis adresses web : une seule suite de lignes séparées par un trait fin, sans carte (0.4.4).
+        // Champs, puis adresses web : une seule suite de lignes séparées par un trait fin, sans carte (1.0.0).
         var fields = new StackPanel();
         var defs = FieldDefs.For(it.Category).ToList();
         foreach (var (k, _) in it.Fields.Where(kv => defs.All(d => d.Key != kv.Key))) defs.Add(new FieldDef(k, k));
@@ -173,7 +173,7 @@ public sealed class ItemDetail : Grid
         foreach (var (label, value) in websites) fields.Children.Add(WebsiteRow(label.Trim().Length > 0 ? label : T("Site web"), value));
         if (fields.Children.Count > 0) body.Children.Add(Lines(fields, first: true));
 
-        // Sécurité de connexion : un seul bloc pour le mot de passe, la 2FA et la clé d'accès, sous les champs (0.4.4).
+        // Sécurité de connexion : un seul bloc pour le mot de passe, la 2FA et la clé d'accès, sous les champs (1.0.0).
         if (SignInSecurity(it, canEdit) is { } signIn) body.Children.Add(signIn);
 
         var custom = it.Custom.Where(c => c.Value.Length > 0 && c.Type != "url").ToList();
@@ -245,7 +245,7 @@ public sealed class ItemDetail : Grid
             body.Children.Add(Disclosure(T("Anciens mots de passe ({0})", it.History.Count), Lines(hist)));
         }
 
-        // Qui a accès (0.0.7) : seulement si quelqu'un d'autre y a accès, ou l'a reçu par envoi sécurisé (0.4.4).
+        // Qui a accès (0.0.7) : seulement si quelqu'un d'autre y a accès, ou l'a reçu par envoi sécurisé (1.0.0).
         var sends = S.Sends.Where(x => x.ItemId == it.Id).Reverse().Take(10).ToList();
         if (vault != null && it.DeletedAt == null && (vault.Shared || sends.Count > 0))
         {
@@ -301,7 +301,7 @@ public sealed class ItemDetail : Grid
         body.Children.Add(Disclosure(T("Dernière modification {0}", Moment(when)), details));
     }
 
-    /* ---------- Mise en page sans cadre (0.4.4) ---------- */
+    /* ---------- Mise en page sans cadre (1.0.0) ---------- */
     private static string Sentence(string s) => s.Length > 0 ? char.ToUpper(s[0], Culture) + s[1..] : s;
 
     /// <summary>Lignes séparées par un trait fin ; <paramref name="first"/> : un trait aussi au-dessus de la première.</summary>
@@ -394,7 +394,7 @@ public sealed class ItemDetail : Grid
 
     /// <summary>
     /// « Sécurité de connexion » (0.4.1, piste « Parcours ») : un seul bloc par identifiant, sans cadre depuis la
-    /// 0.4.4. En haut, le niveau ; en dessous, trois étapes reliées : mot de passe, 2FA, clé d'accès. Une étape configurée est un disque
+    /// 1.0.0. En haut, le niveau ; en dessous, trois étapes reliées : mot de passe, 2FA, clé d'accès. Une étape configurée est un disque
     /// plein de sa couleur (orange, jaune, vert) avec une coche ; une étape absente reste un cercle en pointillé gris. L'action unique est
     /// l'étape manquante elle-même : cercle en pointillé bleu avec un « + », la clé d'accès d'abord, sinon la 2FA, et
     /// seulement si le site l'accepte. Rien à faire au niveau maximal. Le détail s'ouvre au survol ou au clic du titre.
@@ -717,7 +717,7 @@ public sealed class ItemDetail : Grid
     internal Action? ToggleOptions { get; private set; }
 
     /// <summary>
-    /// « Options » (0.4.4) : remplace le menu « ⋯ ». Un clic fait sortir une pilule sous la barre, comme sur
+    /// « Options » (1.0.0) : remplace le menu « ⋯ ». Un clic fait sortir une pilule sous la barre, comme sur
     /// iPhone, et la fiche descend pour lui faire place : « Modifier » et « Options » restent visibles. Un deuxième clic
     /// sur « Options », ou Échap, la referme.
     /// </summary>
@@ -909,7 +909,7 @@ public sealed class ItemDetail : Grid
     /// actions en icônes (gros caractères, ouvrir le site…). Un clic n'importe où sur la ligne copie.
     /// Au clavier : Tab arrive sur la ligne (même teinte, contour de focus), Entrée ou Espace copie, Tab suivant va
     /// aux icônes. Sans <paramref name="copy"/> (passkey), la ligne ne garde que les icônes.
-    /// <paramref name="always"/> (robustesse, œil, secondes du code) reste affiché à droite (0.4.4).
+    /// <paramref name="always"/> (robustesse, œil, secondes du code) reste affiché à droite (1.0.0).
     /// </summary>
     private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, (string Label, string Glyph, Action Run)[] extras)
     {
@@ -1062,7 +1062,7 @@ public sealed class ItemDetail : Grid
         var fieldLabel = FieldLabel(label);
         var row = RowShell(Ui.V(0, fieldLabel, val));
         var shown = false;
-        // Œil toujours visible (0.4.4).
+        // Œil toujours visible (1.0.0).
         Button? eye = null;
         void Toggle()
         {

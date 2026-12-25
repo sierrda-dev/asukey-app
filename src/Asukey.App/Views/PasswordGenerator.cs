@@ -64,7 +64,7 @@ internal static class PasswordGenerator
         AutomationProperties.SetName(preview, T("Mot de passe proposé"));
         var bar = new Border { Height = 3, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2) };
         var barTrack = new Grid { Height = 3, Background = Theme.Line2, Children = { bar } };
-        var box = new Border { CornerRadius = new CornerRadius(4, 4, 0, 0), Background = Theme.Tonal, Child = preview };
+        var box = new Border { CornerRadius = new CornerRadius(14, 14, 4, 4), Background = Theme.Tonal, Child = preview };
         var strengthText = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(2, 4, 0, 0) };
 
         var options = new StackPanel();

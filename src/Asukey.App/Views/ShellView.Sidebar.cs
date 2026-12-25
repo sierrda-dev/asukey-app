@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Barre latérale du coffre ouvert : trois rubriques, les coffres, les tags, puis Archives, Corbeille et le profil en bas. Épurée en 0.4.4 : le reste est dans le menu du profil.</summary>
+/// <summary>Barre latérale du coffre ouvert : trois rubriques, les coffres, les tags, puis Archives, Corbeille et le profil en bas. Épurée en 1.0.0 : le reste est dans le menu du profil.</summary>
 public sealed partial class ShellView
 {
     /* ======================= Barre latérale ======================= */
@@ -49,14 +49,14 @@ public sealed partial class ShellView
         Side(_side, T("Favoris"), "", "fav", count: S.Items.Count(i => i.IsActive && i.Fav));
         Side(_side, T("Sentinelle"), "", "watchtower", alerts: CurrentReport()?.Alerts ?? 0);
 
-        // Tous les coffres dans un seul groupe (0.4.4), partagés compris (petite icône à droite).
+        // Tous les coffres dans un seul groupe (1.0.0), partagés compris (petite icône à droite).
         var addVault = SideIconButton("\uE710", T("Nouveau coffre…"));
         addVault.Width = 26; addVault.Height = 26;
         addVault.Click += (_, _) => _ = VaultDialogs.CreateAsync(_host);
         SectionHeader(T("Coffres"), addVault);
         foreach (var v in S.Vaults.OrderBy(v => v.Shared)) VaultEntry(v);
 
-        // Tags (0.4.4) : les premiers par ordre alphabétique, le reste à la demande. Le tag ouvert reste toujours visible.
+        // Tags (1.0.0) : les premiers par ordre alphabétique, le reste à la demande. Le tag ouvert reste toujours visible.
         var tags = AllTags();
         if (tags.Count > 0)
         {
@@ -92,7 +92,7 @@ public sealed partial class ShellView
         _sideBottom.Children.Add(ProfileButton());
     }
 
-    /// <summary>Un coffre dans la barre latérale : carré de sa couleur, état du partage, menu contextuel.</summary>
+    /// <summary>Un coffre dans la barre latérale : rond de sa couleur, état du partage, menu contextuel.</summary>
     private void VaultEntry(VaultView v)
     {
         var problem = v.Status is "revoked" or "missing" or "invalid" or "waiting";
@@ -179,7 +179,7 @@ public sealed partial class ShellView
         Grid.SetColumn(label, 1); inner.Children.Add(label);
         var chev = Ui.Icon("\uE70E", 11, Theme.SideIcon); chev.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chev, 2); inner.Children.Add(chev);
-        var profile = new Button { Content = inner, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 8), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        var profile = new Button { Content = inner, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8, 8, 14, 8), CornerRadius = Theme.Pill(48), BorderThickness = new Thickness(0) };
         var on = _filter is "sharing" or "profile" or "settings";
         Ui.Paint(profile, on ? Theme.SideSelected : Theme.Transparent, on ? Theme.SideSelected : Theme.SideHover, Theme.SideText, pressed: Theme.SideSelected);
 
@@ -210,15 +210,12 @@ public sealed partial class ShellView
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        // 0.4.4 : icônes d'une seule couleur ; la couleur est réservée aux coffres (petit carré).
+        // 1.0.0 : icônes d'une seule couleur ; la couleur est réservée aux coffres (petit rond).
         FrameworkElement lead = vaultColor is { } vc
-            ? new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(vc), Margin = new Thickness(2, 0, 0, 0) }
+            ? new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(vc), Margin = new Thickness(2, 0, 0, 0) }
             : Ui.Icon(glyph!, 16, on ? Theme.SideText : Theme.SideIcon);
         lead.VerticalAlignment = VerticalAlignment.Center; lead.HorizontalAlignment = HorizontalAlignment.Left;
         g.Children.Add(lead);
-        // Rubrique active (0.1.6, comme le volet de navigation de Windows 11) : petite barre de la couleur d'accent à gauche.
-        if (on)
-            g.Children.Add(new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Theme.Accent, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-12, 0, 0, 0) });
         var t = new TextBlock { Text = label, FontSize = Theme.NavText, Foreground = Theme.SideText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         if (on) t.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         Grid.SetColumn(t, 1); g.Children.Add(t);
@@ -237,7 +234,7 @@ public sealed partial class ShellView
             if (Theme.SideCounts && count >= 0) end.Children.Add( new TextBlock { Text = count.ToString(Culture), FontSize = Theme.Caption, Foreground = Theme.SideMuted, VerticalAlignment = VerticalAlignment.Center });
             Grid.SetColumn(end, 2); g.Children.Add(end);
         }
-        var b = new Button { Content = g, Height = Theme.NavItemHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 0, 12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        var b = new Button { Content = g, Height = Theme.NavItemHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 0, 12, 0), CornerRadius = Theme.Pill(Theme.NavItemHeight), BorderThickness = new Thickness(0) };
         if (on) Ui.Paint(b, Theme.SideSelected, Theme.SideSelected, Theme.SideText);
         else Ui.Paint(b, Theme.Transparent, Theme.SideHover, Theme.SideText);
         b.Click += (_, _) => Navigate(tag);

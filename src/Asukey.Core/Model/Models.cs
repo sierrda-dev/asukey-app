@@ -142,7 +142,7 @@ public sealed class VaultItem
     /// <summary>Alertes Watchtower ignorées pour cet élément (weak, reused, twofa, passkey, old, insecure, expiring, duplicate…), 0.1.0.</summary>
     public List<string>? Ignore { get; set; }
     /// <summary>
-    /// Nouveau mot de passe proposé, pas encore confirmé (0.4.4) : le site a peut-être toujours l'ancien, qui reste dans
+    /// Nouveau mot de passe proposé, pas encore confirmé (1.0.0) : le site a peut-être toujours l'ancien, qui reste dans
     /// <see cref="Fields"/> jusqu'à la confirmation. Voir <c>VaultSession.SetPendingPassword</c>.
     /// </summary>
     public HistoryEntry? Pending { get; set; }

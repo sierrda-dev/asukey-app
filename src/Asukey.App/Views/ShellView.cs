@@ -29,7 +29,7 @@ public sealed partial class ShellView : Grid
     private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, 12) };
 
     // Barre d'outils
-    public TextBox Search { get; } = new() { Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 6, 10, 0), CornerRadius = new CornerRadius(4), FontSize = Theme.Body };
+    public TextBox Search { get; } = new() { Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(38, 6, 14, 0), CornerRadius = Theme.Pill(34), FontSize = Theme.Body };
     private readonly Button _back;
 
     // Liste et fiche
@@ -47,7 +47,7 @@ public sealed partial class ShellView : Grid
     private bool _reportDirty = true, _reportInFlight;
     private int _reportGeneration;
     private readonly ScrollViewer _rowsScroll = new();
-    private readonly Button _filterButton; // « Filtrer » : catégories, tags et tri (0.4.4)
+    private readonly Button _filterButton; // « Filtrer » : catégories, tags et tri (1.0.0)
     private readonly StackPanel _drafts = new() { Spacing = 6, Padding = new Thickness(14, 0, 14, 6) };
     private readonly ContentControl _detail = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
 
@@ -70,7 +70,7 @@ public sealed partial class ShellView : Grid
     public ShellView(AppHost host, MainWindow window)
     {
         _host = host; _window = window;
-        _factory = new ItemListFactory(IsRowSelected, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick);
+        _factory = new ItemListFactory(IsRowSelected, _multi.Contains, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick, TogglePick);
         _repeater.ItemTemplate = _factory;
         // Transition de Windows 11 (0.1.9) : la fiche apparaît en glissant légèrement vers le haut à chaque élément ouvert
         // (désactivée d'elle-même quand Windows coupe les animations).
@@ -151,9 +151,7 @@ public sealed partial class ShellView : Grid
         top.Children.Add(_paneTools);
         Grid.SetColumn(_back, 1); top.Children.Add(_back);
         Search.PlaceholderText = T("Rechercher");
-        // Contour gris toujours visible (0.4.4), de la couleur d'accent au focus.
-        Search.Padding = new Thickness(34, 6, 10, 0);
-        Search.CornerRadius = Theme.RadiusControl;
+        // Contour gris toujours visible (1.0.0), de la couleur d'accent au focus.
         Search.BorderThickness = new Thickness(1);
         Brush searchBorder = Theme.SearchLine;
         Brush searchBg = Theme.HighContrast ? Theme.Surface : Theme.Dark ? Theme.Soft(Theme.White, 0x14) : Theme.White;
@@ -164,14 +162,16 @@ public sealed partial class ShellView : Grid
         Search.Resources["TextControlBackgroundFocused"] = Theme.Surface;
         Search.BorderBrush = searchBorder; Search.Background = searchBg;
         var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
-        searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(12, 0, 0, 0); searchIcon.IsHitTestVisible = false;
+        searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(15, 0, 0, 0); searchIcon.IsHitTestVisible = false;
         ToolTipService.SetToolTip(Search, T("Rechercher (Ctrl+F)"));
         var searchBox = new Grid { Margin = new Thickness(6, 0, 14, 0), Children = { Search, searchIcon } };
         Search.HorizontalAlignment = HorizontalAlignment.Stretch;
         Search.MinWidth = 220;
         Grid.SetColumn(searchBox, 2); top.Children.Add(searchBox);
         InitSuggestions(searchBox);
-        var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => _ = NewItemPickerAsync(), accent: true, glyph: "");
+        var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => { }, accent: true, glyph: "");
+        Ui.AccentResources(newItem, blue: true); // le seul bouton bleu de la fenêtre
+        newItem.Flyout = ActionPill.Floating(FillNewItemPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
         Grid.SetColumn(newItem, 5); top.Children.Add(newItem);
@@ -184,7 +184,7 @@ public sealed partial class ShellView : Grid
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        // En-tête (0.4.4) : le titre de la vue à gauche, « Filtrer » à droite.
+        // En-tête (1.0.0) : le titre de la vue à gauche, « Filtrer » à droite.
         var listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 8 };
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -192,10 +192,7 @@ public sealed partial class ShellView : Grid
         listHead.Children.Add(_listTitle);
         _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
-        var filterMenu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
-        FillFilterMenu(filterMenu); // un menu vide ne s'ouvrirait pas
-        filterMenu.Opening += (_, _) => FillFilterMenu(filterMenu);
-        _filterButton.Flyout = filterMenu;
+        _filterButton.Flyout = ActionPill.Floating(FillFilterPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
         listPane.Children.Add(listHead);
         Grid.SetRow(_drafts, 1); listPane.Children.Add(_drafts);
@@ -206,6 +203,7 @@ public sealed partial class ShellView : Grid
         WatchListFocus(listPane);
         var detailHost = BuildDetailHost(); // fiche, avec « ← liste » en fenêtre étroite (0.4.1)
         Grid.SetColumn(detailHost, 1); _browse.Children.Add(detailHost);
+        InitBulk(); // pilule de la sélection, par-dessus la liste et la fiche
         _repeater.KeyDown += OnListKey;
         AutomationProperties.SetName(_repeater, T("Éléments"));
         Grid.SetColumn(_main, 1); Grid.SetRow(_main, 1); Children.Add(_main);
@@ -217,12 +215,12 @@ public sealed partial class ShellView : Grid
         // Recherche : la liste se met à jour 150 ms après la dernière frappe, pas à chaque lettre (0.1.4).
         var searchTimer = DispatcherQueue.CreateTimer();
         searchTimer.Interval = TimeSpan.FromMilliseconds(150); searchTimer.IsRepeating = false;
-        searchTimer.Tick += (_, _) => { if (ReferenceEquals(_main.Child, _browse)) RefreshList(); };
+        searchTimer.Tick += (_, _) => { if (!ReferenceEquals(_main.Child, _browse)) return; RefreshList(); if (BulkActive) ShowBulk(); };
         _searchTimer = searchTimer;
         Search.TextChanged += (sender, e) => { if (!ReferenceEquals(_main.Child, _browse)) Navigate("all"); else { searchTimer.Stop(); searchTimer.Start(); } };
         KeyboardAccelerators.Add(Accel(VirtualKey.F, VirtualKeyModifiers.Control, FocusSearch));
         KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, FocusSearch)); // même geste que dans les autres apps
-        KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, () => _ = NewItemPickerAsync()));
+        KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, OpenNewItemPill));
         KeyboardAccelerators.Add(Accel(VirtualKey.L, VirtualKeyModifiers.Control, () => _host.Lock()));
         KeyboardAccelerators.Add(Accel(VirtualKey.F1, VirtualKeyModifiers.None, () => _ = GuideDialog.ShowAsync()));
         KeyboardAccelerators.Add(Accel((VirtualKey)188, VirtualKeyModifiers.Control, ShowSettings)); // Ctrl+, : Réglages (0.1.6)
@@ -245,7 +243,7 @@ public sealed partial class ShellView : Grid
             {
                 if (_host.Session == null) return;
                 InvalidateReport();
-                if (_selected != null && ReferenceEquals(_main.Child, _browse) && !BulkActive) Select(_selected, record: false);
+                if (ReferenceEquals(_main.Child, _browse)) RefreshDetail();
             });
             if (S.MustChangePassword) await Dialogs.InfoAsync(T("Nouveau mot de passe requis"), T("Choisis un nouveau mot de passe maître dans Réglages › Sécurité."));
             if (_host.Policy.RequireWindowsHello && _host.Settings.HelloBlob == null && await WindowsHello.IsAvailableAsync()
@@ -280,7 +278,7 @@ public sealed partial class ShellView : Grid
         {
             RefreshList(); PruneMulti();
             if (BulkActive) { HighlightSelection(); ShowBulk(); } // actions groupées en cours (0.1.9)
-            else { _multi.Clear(); if (_selected != null) Select(_selected, record: false); }
+            RefreshDetail();
         }
         else if (_main.Child is SharingView sharing) sharing.Refresh();
     }
@@ -290,7 +288,7 @@ public sealed partial class ShellView : Grid
     /// <summary>Ouvre une rubrique (« sharing », « vault:… », « all »…) depuis une autre page (0.1.5.2).</summary>
     public void Go(string tag) => Navigate(tag);
 
-    /// <summary>Ouvre le changement de mot de passe pas à pas pour un élément (0.4.4), depuis sa fiche ou une alerte.</summary>
+    /// <summary>Ouvre le changement de mot de passe pas à pas pour un élément (1.0.0), depuis sa fiche ou une alerte.</summary>
     public void ChangePasswordGuided(string id)
     {
         Navigate("watchtower");
@@ -337,7 +335,7 @@ public sealed partial class ShellView : Grid
                 _report = r; _reportDirty = false;
                 foreach (var row in _factory.Realized.Values) row.SetIssues(r);
                 BuildSidebar();
-                if (_selected != null && ReferenceEquals(_main.Child, _browse) && before != string.Join(",", r.IssuesFor(_selected))) Select(_selected, record: false);
+                if (_selected != null && ReferenceEquals(_main.Child, _browse) && before != string.Join(",", r.IssuesFor(_selected))) RefreshDetail();
             });
         });
     }
@@ -355,16 +353,28 @@ public sealed partial class ShellView : Grid
     {
         var it = S.Get(id);
         if (it == null) { ShowEmptyDetail(); return; }
-        _multi.Clear();
+        EndBulk();
         // Fondu seulement quand on change de fiche : une fiche rafraîchie (après une modification, une analyse de la
         // Sentinelle…) se remplace sur place, sans bouger.
         var other = _selected != id || _detail.Content is not ItemDetail;
         _selected = id;
         HighlightSelection();
-        StopOtpTimers();
-        _detail.Content = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
+        ShowDetail(it);
         if (other) Motion.Enter(_detail.Content as UIElement, Motion.SwapMs, 4);
         Record(record);
+    }
+
+    private void ShowDetail(VaultItem it)
+    {
+        StopOtpTimers();
+        _detail.Content = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
+    }
+
+    /// <summary>Fiche ouverte remise à jour sur place, sans toucher à une sélection de plusieurs éléments.</summary>
+    private void RefreshDetail()
+    {
+        if (_selected == null) return;
+        if (S.Get(_selected) is { } it) ShowDetail(it); else ShowEmptyDetail();
     }
 
     private void StopOtpTimers()

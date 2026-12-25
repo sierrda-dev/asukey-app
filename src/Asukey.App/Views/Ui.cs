@@ -65,7 +65,7 @@ internal static class Ui
 
     public static TextBlock Title(string text) => Heading(text, Theme.TitleSize);
 
-    /// <summary>Titre de section (0.4.4 : corps en gras, comme dans la fiche et la Sentinelle).</summary>
+    /// <summary>Titre de section (1.0.0 : corps en gras, comme dans la fiche et la Sentinelle).</summary>
     public static TextBlock Subtitle(string text) => new()
     {
         Text = text, FontSize = Theme.Body, FontFamily = Theme.Text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(0, 14, 0, 2),
@@ -126,20 +126,19 @@ internal static class Ui
     }
 
     /// <summary>
-    /// Couleurs des boutons d'accent pleins (0.3.1) : la couleur d'accent telle quelle (#0570EB par défaut), en clair comme
-    /// en sombre, texte blanc ; un peu plus claire au survol, plus foncée à l'appui. Posées sur le bouton, une fenêtre de
-    /// dialogue ou la racine de la fenêtre : tous les boutons d'accent en dessous les prennent. Sans cela, Windows
-    /// éclaircit l'accent en thème sombre (bleu clair, différent de la sélection de la liste).
+    /// Couleurs des boutons principaux (1.0.0) : celles des pilules, noir en clair et blanc en sombre, un peu adoucies au
+    /// survol et à l'appui. Posées sur le bouton, une fenêtre de dialogue ou la racine de la fenêtre : tous les boutons
+    /// principaux en dessous les prennent. <paramref name="blue"/> : la couleur d'accent, réservée à « Nouvel élément ».
     /// </summary>
-    public static void AccentResources(FrameworkElement fe)
+    public static void AccentResources(FrameworkElement fe, bool blue = false)
     {
         if (Theme.HighContrast) return;
-        var a = Theme.AccentBase;
+        var a = blue ? Theme.AccentBase : Theme.PillFill.Color;
+        var ink = blue ? new SolidColorBrush(Microsoft.UI.Colors.White) : Theme.PillInk;
         var fill = new SolidColorBrush(a);
-        var hover = new SolidColorBrush(Theme.Mix(a, Microsoft.UI.Colors.White, 0.10));
-        var press = new SolidColorBrush(Theme.Mix(a, Microsoft.UI.Colors.Black, 0.12));
-        var ink = new SolidColorBrush(Microsoft.UI.Colors.White);
-        var inkPressed = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD9, 0xFF, 0xFF, 0xFF));
+        var hover = new SolidColorBrush(Theme.Mix(a, blue ? Microsoft.UI.Colors.White : ink.Color, blue ? 0.10 : 0.18));
+        var press = new SolidColorBrush(Theme.Mix(a, blue ? Microsoft.UI.Colors.Black : ink.Color, blue ? 0.12 : 0.28));
+        var inkPressed = new SolidColorBrush(Windows.UI.Color.FromArgb(0xD9, ink.Color.R, ink.Color.G, ink.Color.B));
         var r = fe.Resources;
         // Entrée déjà présente (couleur changée dans Apparence) : retirée puis remise, jamais remplacée sur place.
         void Set(string key, Brush value) { if (r.ContainsKey(key)) r.Remove(key); r[key] = value; }
@@ -153,11 +152,11 @@ internal static class Ui
 
     /// <summary>
     /// Bouton standard de Windows 11 (0.1.6) : bouton Fluent clair à fin relief, ou bouton d'accent plein si
-    /// <paramref name="accent"/> (style AccentButtonStyle de WinUI, avec la couleur d'accent d'asukey).
+    /// <paramref name="accent"/> (style AccentButtonStyle de WinUI, dans la couleur des pilules).
     /// </summary>
     public static Button Button(string label, Action click, bool accent = false, string? glyph = null, bool danger = false)
     {
-        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(12, 5, 12, 6), CornerRadius = Theme.RadiusControl };
+        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(16, 5, 16, 6), CornerRadius = Theme.RadiusControl };
         if (accent) { b.Style = Style("AccentButtonStyle"); AccentResources(b); }
         else if (danger)
             foreach (var k in new[] { "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed" }) b.Resources[k] = Theme.Bad;
@@ -174,7 +173,7 @@ internal static class Ui
         return b;
     }
 
-    /// <summary>Bouton texte dans la couleur des liens, sans fond (0.4.4) : action principale d'une fiche.</summary>
+    /// <summary>Bouton texte dans la couleur des liens, sans fond (1.0.0) : action principale d'une fiche.</summary>
     public static Button LinkButton(string label, Action click)
     {
         var b = new Button { Content = label, MinHeight = 32, Padding = new Thickness(12, 5, 12, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
@@ -183,7 +182,7 @@ internal static class Ui
         return b;
     }
 
-    /// <summary>Bouton gris clair, texte dans la couleur des liens (0.4.4) : « Changer », « Reprendre » au bout d'une ligne.</summary>
+    /// <summary>Bouton gris clair, texte dans la couleur des liens (1.0.0) : « Changer », « Reprendre » au bout d'une ligne.</summary>
     public static Button Tonal(string label, Action click)
     {
         var b = new Button { Content = label, MinHeight = 32, Padding = new Thickness(14, 5, 14, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
@@ -217,7 +216,7 @@ internal static class Ui
         return s;
     }
 
-    /// <summary>Carte Fluent : blanc translucide sur la couche Mica, contour fin, coins de 8 px.</summary>
+    /// <summary>Carte Fluent : blanc translucide sur la couche Mica, contour fin.</summary>
     /// <summary>
     /// Contenu défilant d'une boîte de dialogue (0.4.2) : la barre fine d'asukey (SlimScroll) au lieu de l'indicateur
     /// de Windows, qui traçait une longue ligne grise par-dessus les champs, et une marge à droite pour qu'elle ne
@@ -236,10 +235,10 @@ internal static class Ui
         Background = Theme.CardBg, BorderBrush = Theme.Glass ? Theme.LayerStroke : Theme.Line2, BorderThickness = new Thickness(1),
     };
 
-    /// <summary>Trait fin entre deux lignes ou deux sections (0.4.4).</summary>
+    /// <summary>Trait fin entre deux lignes ou deux sections (1.0.0).</summary>
     public static Border Rule() => new() { Height = 1, Background = Theme.Hairline };
 
-    /// <summary>Numéro d'étape dans un cercle gris clair (0.4.4).</summary>
+    /// <summary>Numéro d'étape dans un cercle gris clair (1.0.0).</summary>
     public static Border StepNumber(int n) => new()
     {
         Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = Theme.Tonal, VerticalAlignment = VerticalAlignment.Top,
@@ -259,7 +258,7 @@ internal static class Ui
     }
 
     /// <summary>
-    /// Ligne de réglage (0.4.4 : sans carte, un trait fin dessous) : icône facultative, titre, description en texte
+    /// Ligne de réglage (1.0.0 : sans carte, un trait fin dessous) : icône facultative, titre, description en texte
     /// secondaire, contrôle à droite.
     /// </summary>
     public static Grid SettingRow(string title, string? description, FrameworkElement control, string? glyph = null)
@@ -282,6 +281,7 @@ internal static class Ui
         if (control is not TextBlock) AutomationProperties.SetName(control, title);
         Grid.SetColumn(control, first + 1); g.Children.Add(control);
         // Ligne étroite (0.4.1) : le contrôle passe sous le texte au lieu de l'écraser (sauf les interrupteurs, petits).
+        // Contrôle large (nuancier) : dès qu'il laisse moins de 200 px au texte.
         if (control is not ToggleSwitch)
         {
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -291,7 +291,7 @@ internal static class Ui
             var stacked = false;
             g.SizeChanged += (_, e) =>
             {
-                var narrow = e.NewSize.Width < 430;
+                var narrow = e.NewSize.Width < Math.Max(430, control.DesiredSize.Width + 200);
                 if (narrow == stacked) return;
                 stacked = narrow;
                 Grid.SetRow(control, narrow ? 1 : 0); Grid.SetColumn(control, narrow ? first : first + 1);
@@ -302,7 +302,7 @@ internal static class Ui
         return g;
     }
 
-    /// <summary>Groupe de lignes de réglages : un trait au-dessus de la première, un sous chacune (0.4.4).</summary>
+    /// <summary>Groupe de lignes de réglages : un trait au-dessus de la première, un sous chacune (1.0.0).</summary>
     public static StackPanel Group(params Grid[] rows)
     {
         var s = new StackPanel { Children = { Rule() } };
@@ -313,9 +313,54 @@ internal static class Ui
     public static ToggleSwitch Toggle(bool value, Action<bool> changed)
     {
         var t = new ToggleSwitch { IsOn = value, OnContent = "", OffContent = "", MinWidth = 0 };
+        if (!Theme.HighContrast)
+            foreach (var state in new[] { "", "PointerOver", "Pressed" }) // couleurs des pilules (1.0.0)
+            {
+                t.Resources["ToggleSwitchFillOn" + state] = Theme.PillFill; t.Resources["ToggleSwitchStrokeOn" + state] = Theme.PillFill;
+                t.Resources["ToggleSwitchKnobFillOn" + state] = Theme.PillInk;
+            }
         t.Toggled += (_, _) => changed(t.IsOn);
         return t;
     }
+
+    /// <summary>
+    /// Choix entre deux à quatre valeurs (1.0.0) : tous les choix visibles dans une capsule grise, l'actuel en noir (blanc
+    /// en sombre). Au-delà, ou quand les libellés sont longs : <see cref="Combo"/>.
+    /// </summary>
+    public static Border Segments<TValue>(IEnumerable<(TValue Value, string Label)> options, TValue current, Action<TValue> changed)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, XYFocusKeyboardNavigation = Microsoft.UI.Xaml.Input.XYFocusKeyboardNavigationMode.Enabled };
+        var buttons = new List<(Button Button, TValue Value, string Label)>();
+        void Paint(TValue on)
+        {
+            foreach (var (b, value, label) in buttons)
+            {
+                var chosen = EqualityComparer<TValue>.Default.Equals(value, on);
+                Ui.Paint(b, chosen ? Theme.PillFill : Theme.Transparent, chosen ? Theme.PillFill : Theme.Hover, chosen ? Theme.PillInk : Theme.Ink);
+                AutomationProperties.SetName(b, chosen ? T("{0} (choisi)", label) : label);
+            }
+        }
+        foreach (var (value, label) in options)
+        {
+            var b = new Button { Content = label, Height = 30, MinHeight = 30, Padding = new Thickness(15, 0, 15, 1), CornerRadius = Theme.Pill(30), BorderThickness = new Thickness(0) };
+            var chosen = value;
+            b.Click += (_, _) =>
+            {
+                if (EqualityComparer<TValue>.Default.Equals(chosen, current)) return;
+                current = chosen; Paint(chosen); changed(chosen);
+            };
+            buttons.Add((b, value, label)); row.Children.Add(b);
+        }
+        Paint(current);
+        return Capsule(row);
+    }
+
+    /// <summary>Capsule grise qui réunit de petits contrôles de 30 px.</summary>
+    public static Border Capsule(UIElement content) => new()
+    {
+        Child = content, Padding = new Thickness(3), CornerRadius = Theme.Pill(36), Background = Theme.Tonal,
+        BorderBrush = Theme.Ink, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
+    };
 
     public static ComboBox Combo<TValue>(IEnumerable<(TValue Value, string Label)> options, TValue current, Action<TValue> changed)
     {
@@ -358,7 +403,7 @@ internal static class Ui
     }
 
     /// <summary>
-    /// Tuile neutre des listes (0.4.4) : fond gris très clair ; initiales dans la couleur propre au nom (blanches en
+    /// Tuile neutre des listes (1.0.0) : fond gris très clair ; initiales dans la couleur propre au nom (blanches en
     /// sombre), ou icône de la catégorie. Les logos des sites restent ainsi la seule couleur forte de la liste.
     /// </summary>
     public static Border QuietTile(string category, string title, double size = 36)

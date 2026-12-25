@@ -18,7 +18,7 @@ public enum EditorResult { Cancelled, Saved, Back }
 /// <summary>
 /// Création et modification d'un élément, dans une fenêtre modale :
 /// ← titre ✕ ; icône et titre ; champs, sites web, « + ajouter plus », remarques et tags les uns sous les autres, séparés
-/// par des traits fins (sans cartes ni fonds gris depuis 0.4.4) ; pied avec le coffre ▾ et « Enregistrer ».
+/// par des traits fins (sans cartes ni fonds gris depuis 1.0.0) ; pied avec le coffre ▾ et « Enregistrer ».
 /// </summary>
 internal static class ItemEditor
 {
@@ -501,7 +501,7 @@ internal static class ItemEditor
         {
             var v = vaults.FirstOrDefault(x => x.Id == it.VaultId) ?? vaults.FirstOrDefault();
             if (v != null) it.VaultId = v.Id;
-            var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")) }; // même repère que dans la fiche
+            var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")) }; // même repère que dans la fiche
             vaultButton.Content = Ui.H(8, dot, new TextBlock { Text = v?.Name ?? "", FontSize = Theme.Body }, Ui.Icon("", 10, Theme.Ink2));
             AutomationProperties.SetName(vaultButton, T("Coffre : {0}", v?.Name ?? ""));
         }

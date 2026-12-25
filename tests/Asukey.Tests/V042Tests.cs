@@ -78,7 +78,7 @@ public static class V042Tests
         Assert.True(after.Weak.Contains(b.Id), "B reste faible");
     }
 
-    [Test("Sentinelle : le nouveau mot de passe attend la confirmation, l'ancien reste dans la fiche (0.4.4)")]
+    [Test("Sentinelle : le nouveau mot de passe attend la confirmation, l'ancien reste dans la fiche (1.0.0)")]
     public static async Task PendingPassword()
     {
         var path = Path.Combine(Tmp.Dir(), "Coffre.vault");

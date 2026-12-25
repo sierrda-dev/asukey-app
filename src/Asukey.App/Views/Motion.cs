@@ -119,7 +119,7 @@ internal static class Motion
     }
 
     /// <summary>
-    /// Pilule qui sort d'un bouton (0.4.4) : elle grandit avec un léger rebond depuis un point de son bord haut (ou
+    /// Pilule qui sort d'un bouton (1.0.0) : elle grandit avec un léger rebond depuis un point de son bord haut (ou
     /// bas), à <paramref name="inset"/> px de la droite (ou de la gauche), et y retourne en se fermant.
     /// </summary>
     public static void Pop(FrameworkElement e, bool open, float inset, bool fromLeft = false, bool fromBottom = false)
@@ -161,7 +161,7 @@ internal static class Motion
 }
 
 /// <summary>
-/// Volet qui se déroule (0.4.4) : sa hauteur passe de 0 à celle de son contenu, et ce qui suit descend avec lui.
+/// Volet qui se déroule (1.0.0) : sa hauteur passe de 0 à celle de son contenu, et ce qui suit descend avec lui.
 /// Fermé, le contenu est retiré de la tabulation. Immédiat quand Windows coupe les animations.
 /// </summary>
 internal sealed class Unroll : Grid

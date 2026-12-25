@@ -11,7 +11,7 @@
   <!-- Publisher doit correspondre EXACTEMENT au sujet du certificat de signature (voir docs/DISTRIBUTION.md).
        0.1.6.1 : éditeur « sierrda-dev » (avant : Erc.Coffre / CN=Erc). Les réglages de l'ancien paquet sont repris
        au premier lancement (PackageMigration). Version alignée sur Directory.Build.props par tools/release.ps1. -->
-  <Identity Name="sierrda-dev.asukey" Publisher="CN=sierrda-dev" Version="0.4.3.0" />
+  <Identity Name="sierrda-dev.asukey" Publisher="CN=sierrda-dev" Version="1.0.0.0" />
 
   <Properties>
     <DisplayName>asukey</DisplayName>

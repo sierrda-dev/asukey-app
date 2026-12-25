@@ -114,7 +114,7 @@ public sealed partial class ShellView
         _window.RefreshRegions();
     }
 
-    /// <summary>Titre de la vue en haut de la liste (« Tous les éléments », nom du coffre…), toujours affiché depuis la 0.4.4.</summary>
+    /// <summary>Titre de la vue en haut de la liste (« Tous les éléments », nom du coffre…), toujours affiché depuis la 1.0.0.</summary>
     private void UpdateListTitle()
     {
         if (_host.Session == null) return;

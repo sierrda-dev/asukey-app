@@ -13,7 +13,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Première configuration (épurée en 0.4.4) : une seule surface (Mica, claire ou sombre comme Windows), une colonne
+/// Première configuration (épurée en 1.0.0) : une seule surface (Mica, claire ou sombre comme Windows), une colonne
 /// centrée, des lignes séparées par des traits fins, un seul bouton bleu par étape. Ni cartes ni tuiles de couleur.
 /// Étapes : accueil, puis 1 profil, 2 mot de passe maître, 3 protection (kit d'urgence, Windows Hello),
 /// 4 bien démarrer (import, extension, logos, passkeys), avec un repère « Étape n sur 4 » en haut.

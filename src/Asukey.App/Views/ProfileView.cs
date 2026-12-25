@@ -10,7 +10,7 @@ namespace Asukey.App.Views;
 
 /// <summary>
 /// Page « Profil » : ta photo et ton nom, puis l'identité (adresse, téléphone, e-mail) et la carte proposées par défaut
-/// dans les formulaires. Épurée en 0.4.4 : des lignes séparées par des traits fins, ni bandeau ni cartes.
+/// dans les formulaires. Épurée en 1.0.0 : des lignes séparées par des traits fins, ni bandeau ni cartes.
 /// </summary>
 public sealed class ProfileView : UserControl // ScrollViewer est scellé dans WinUI 3
 {

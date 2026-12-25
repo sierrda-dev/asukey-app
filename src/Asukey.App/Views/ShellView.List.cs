@@ -160,7 +160,7 @@ public sealed partial class ShellView
 
     private static string Sentence(string s) => s.Length > 0 ? char.ToUpper(s[0], Culture) + s[1..] : s;
 
-    /// <summary>Icône d'un élément : logo du site, ou tuile neutre (0.4.4, sans étoile ni pastille du coffre).</summary>
+    /// <summary>Icône d'un élément : logo du site, ou tuile neutre (1.0.0, sans étoile ni pastille du coffre).</summary>
     internal static Grid ItemIcon(VaultItem it, double size)
     {
         var g = new Grid { Width = size, Height = size };
@@ -202,7 +202,7 @@ public sealed partial class ShellView
     /// <summary>Met à jour la sélection des seules lignes affichées.</summary>
     private void HighlightSelection()
     {
-        foreach (var (id, row) in _factory.Realized) row.SetSelected(IsRowSelected(id), _factory.Active);
+        foreach (var (id, row) in _factory.Realized) row.SetSelected(IsRowSelected(id), _factory.Active, _multi.Contains(id));
     }
 
     /// <summary>
@@ -254,7 +254,7 @@ public sealed partial class ShellView
     {
         // Sélection multiple (0.1.9) : Ctrl+A tout, Échap annule.
         if (e.Key == VirtualKey.A && IsKeyDown(VirtualKey.Control)) { SelectAll(); e.Handled = true; return; }
-        if (e.Key == VirtualKey.Escape && BulkActive) { ClearMulti(); if (_selected != null) Select(_selected); e.Handled = true; return; }
+        if (e.Key == VirtualKey.Escape && BulkActive) { EndBulk(); e.Handled = true; return; }
         if (e.Key is not (VirtualKey.Down or VirtualKey.Up) || _itemIds.Count == 0) return;
         var i = _selected != null ? _itemIds.IndexOf(_selected) : -1;
         i = Math.Clamp(i + (e.Key == VirtualKey.Down ? 1 : -1), 0, _itemIds.Count - 1);
