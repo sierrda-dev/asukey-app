@@ -126,7 +126,7 @@ final class Guide: ObservableObject {
                 : say(.away, "Tu peux me le redire ?", "Je ne le garde nulle part : autant être sûrs. Tu choisiras ensuite où ranger ton coffre.")
         case .kit:
             return remark == .answered ? say(.happy, "Ton kit d'urgence est enregistré.", "Imprime-le et range-le chez toi, puis supprime le fichier.")
-                : say(.calm, "Ton coffre est créé. Et si tu oublies ton mot de passe maître ?", "Personne ne peut le réinitialiser, même pas moi. Le kit d'urgence te rouvre la porte.")
+                : say(.calm, "Ton coffre est créé. Et si tu oublies ton mot de passe maître ?", "Seul un kit d'urgence peut alors rouvrir ton coffre.")
         case .touchID:
             return remark == .answered ? say(.happy, "Touch ID est activé.", "Pose ton doigt, et j'ouvre.")
                 : say(.curious, "Tu veux ouvrir asukey sans tout retaper ?", "Avec ton empreinte, grâce à Touch ID.")
@@ -198,14 +198,20 @@ struct WelcomeView: View {
             #endif
             guard !guide.wide else { return }
             if Motion.reduced { guide.awake = true; guide.wide = true; return }
-            try? await Task.sleep(nanoseconds: 900_000_000)
+            await Motion.wait(0.9)
             guide.awake = true
-            try? await Task.sleep(nanoseconds: 600_000_000)
+            await Motion.wait(0.6)
             withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { guide.wide = true }
         }
         .onChange(of: guide.step) { step in
             let to: Field? = step == .name ? .name : step == .password ? .password : step == .again ? .again : step == .open ? .open : nil
-            DispatchQueue.main.async { focus = to } // le champ vient d'apparaître
+            // Le champ vient d'apparaître, et celui d'avant emporte le focus en disparaissant : on le redonne ensuite.
+            Task {
+                for pause in [0.05, 0.35] {
+                    await Motion.wait(pause)
+                    if guide.step == step, focus == nil { focus = to }
+                }
+            }
         }
         .onChange(of: guide.says.title) { _ in SukiDock.announce("\(guide.says.title) \(guide.says.detail)") }
         // Une saisie efface la remarque de Suki ; la phrase proposée reste affichée.
@@ -395,7 +401,7 @@ struct WelcomeView: View {
 
     private var footer: some View {
         HStack {
-            Group { if guide.canGoBack { Button("Retour") { guide.back() }.buttonStyle(LinkButton()) } }
+            HStack { if guide.canGoBack { Button("Retour") { guide.back() }.buttonStyle(LinkButton()) } }
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let n = guide.number {
                 VStack(spacing: 7) {
@@ -408,7 +414,7 @@ struct WelcomeView: View {
                     Text("Question \(n) sur \(guide.total)").font(.system(size: 12.5)).foregroundStyle(.secondary)
                 }
             }
-            Group { if guide.canSkip { Button("Passer la suite") { guide.go(.done) }.buttonStyle(LinkButton()) } }
+            HStack { if guide.canSkip { Button("Passer la suite") { guide.go(.done) }.buttonStyle(LinkButton()) } }
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(height: 44)

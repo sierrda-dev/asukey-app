@@ -172,17 +172,17 @@ struct LockView: View {
 
     /// Le réveil : les yeux à moitié, puis grands ouverts, un sourire, et son visage de tous les jours en arrivant à sa place.
     private func wake() async {
-        func then(_ ms: UInt64, _ next: Pose, _ animation: Animation) async {
-            try? await Task.sleep(nanoseconds: ms * 1_000_000)
+        func then(_ seconds: Double, _ next: Pose, _ animation: Animation) async {
+            await Motion.wait(seconds)
             guard !Task.isCancelled else { return }
             withAnimation(animation) { pose = next }
         }
         switch model.waking {
         case .rising:
             withAnimation(Self.spring) { pose = .drowsy }
-            await then(170, .surprised, Self.spring)
-            await then(390, .happy, Self.spring)
-        case .gliding: await then(250, .home, .easeOut(duration: 0.3))
+            await then(0.17, .surprised, Self.spring)
+            await then(0.39, .happy, Self.spring)
+        case .gliding: await then(0.25, .home, .easeOut(duration: 0.3))
         case nil: pose = .asleep
         }
     }
@@ -225,7 +225,7 @@ private struct WaveRing: View {
     @State private var moving = false
 
     private func level(_ now: Date) -> Double {
-        let t = max(0, now.timeIntervalSince(start))
+        let t = max(0, now.timeIntervalSince(start)) / Motion.pace
         if t < 0.12 { return from + (1 - from) * t / 0.12 }
         return hold ? 1 : exp(-(t - 0.12) / 0.75)
     }

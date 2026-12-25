@@ -25,7 +25,17 @@ extension Theme {
 /// Animations courtes, absentes quand macOS demande de réduire les animations.
 @MainActor
 enum Motion {
+    #if CAPTURES
+    /// Captures : animations toujours actives, et ralenties `pace` fois pour les photographier en route.
+    static var reduced: Bool { false }
+    static var pace = 1.0
+    #else
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static let pace = 1.0
+    #endif
+
+    /// Attente entre deux temps d'une animation, en secondes.
+    static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * pace * 1_000_000_000)) }
     static var pop: Animation? { reduced ? nil : .spring(response: 0.32, dampingFraction: 0.86) }
 
     static func popping(from anchor: UnitPoint) -> AnyTransition {

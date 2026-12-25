@@ -214,11 +214,11 @@ final class AppModel: ObservableObject {
     private func glide(after delay: Double) {
         wakeTask?.cancel()
         wakeTask = Task {
-            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000)) }
+            if delay > 0 { await Motion.wait(delay) }
             guard !Task.isCancelled else { return }
             if !Motion.reduced {
-                withAnimation(.timingCurve(0.45, 0, 0.15, 1, duration: 0.6)) { waking = .gliding }
-                try? await Task.sleep(nanoseconds: 680_000_000)
+                withAnimation(.timingCurve(0.45, 0, 0.15, 1, duration: 0.6 * Motion.pace)) { waking = .gliding }
+                await Motion.wait(0.68)
                 guard !Task.isCancelled else { return }
             }
             waking = nil; guiding = false

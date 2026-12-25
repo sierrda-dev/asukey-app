@@ -21,6 +21,7 @@ enum Captures {
 
     private static func run(_ model: AppModel, _ out: URL, _ vault: URL, _ password: String) async {
         let main = NSApp.windows.first { $0.canBecomeMain }
+        print("Animations réduites sur cette machine : \(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)")
         main?.setFrame(NSRect(x: 60, y: 60, width: 1280, height: 800), display: true)
         for theme in ["light", "dark"] {
             Theme.applyAppearance(theme)
@@ -31,17 +32,25 @@ enum Captures {
             model.lockPhoto = theme == "light" ? portrait() : ""
             await shot(main, out, "\(theme)-1-verrouillage")
             // Vraie saisie dans le champ : la vague, puis un mauvais mot de passe, puis le réveil et le glissement.
+            Motion.pace = 8
             for letter in ["e", "x", "e"] { (main?.firstResponder as? NSTextView)?.insertText(letter, replacementRange: NSRange(location: NSNotFound, length: 0)) }
-            await moment(main, out, "\(theme)-1-saisie", 80)
+            await moment(main, out, "\(theme)-1-saisie", 1_000)
+            Motion.pace = 1
             (main?.firstResponder as? NSTextView)?.insertNewline(nil)
-            await moment(main, out, "\(theme)-1-erreur", 1_300)
+            for _ in 0..<100 where model.phase == .locked { // le champ se vide quand la réponse arrive
+                try? await Task.sleep(nanoseconds: 50_000_000)
+                if (main?.firstResponder as? NSTextView)?.string.isEmpty == true { break }
+            }
+            await moment(main, out, "\(theme)-1-erreur", 300)
             try? await Task.sleep(nanoseconds: 2_000_000_000)
+            Motion.pace = 8
             do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); exit(1) }
-            await moment(main, out, "\(theme)-1-reveil", 750)
+            await moment(main, out, "\(theme)-1-reveil", 5_500)
             while model.waking == .rising { try? await Task.sleep(nanoseconds: 10_000_000) }
-            await moment(main, out, "\(theme)-1-glisse", 250)
+            await moment(main, out, "\(theme)-1-glisse", 1_800)
             while model.waking != nil { try? await Task.sleep(nanoseconds: 10_000_000) }
-            await moment(main, out, "\(theme)-1-arrivee", 30)
+            await moment(main, out, "\(theme)-1-arrivee", 0)
+            Motion.pace = 1
             model.filter = .all; model.selections = []
             await shot(main, out, "\(theme)-2-vide")
             if let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
@@ -135,19 +144,20 @@ enum Captures {
 
     /// Accueil : chaque question, avec un vrai coffre créé dans le dossier de travail.
     private static func guide(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ folder: URL) async {
+        Motion.pace = 8
         model.forgetVault()
-        try? await Task.sleep(nanoseconds: 400_000_000)
-        await moment(main, out, "\(theme)-0-dort", 0)
+        await moment(main, out, "\(theme)-0-dort", 1_000)
         guard let g = Guide.current else { print("Accueil absent : raté"); return }
         g.hasTouchID = true
         func page(_ name: String) async { await shot(main, out, "\(theme)-0-\(name)") }
-        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        while !g.wide { try? await Task.sleep(nanoseconds: 50_000_000) }
+        Motion.pace = 1
         await page("bonjour")
         g.go(.place); await page("autre-appareil")
         g.go(.name); g.firstName = "Camille"; await page("prenom")
         g.next(); await page("mot-de-passe")
         g.suggest(); await page("idee")
-        g.password = "soleil"; g.checkPassword(); await page("faible")
+        g.password = "soleil"; try? await Task.sleep(nanoseconds: 200_000_000); g.checkPassword(); await page("faible")
         g.password = "violon marée cactus lanterne"; await page("fort")
         g.checkPassword(); await page("encore")
         await g.create(model, at: folder.appendingPathComponent("accueil-\(theme).vault"))
@@ -166,9 +176,11 @@ enum Captures {
             main.setFrame(frame, display: true)
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
+        Motion.pace = 8
         model.finishGuide()
-        await moment(main, out, "\(theme)-0-glisse", 250)
+        await moment(main, out, "\(theme)-0-glisse", 1_800)
         while model.guiding { try? await Task.sleep(nanoseconds: 10_000_000) }
+        Motion.pace = 1
         await page("coffre")
     }
 
