@@ -162,7 +162,7 @@ internal static class Theme
     public static SolidColorBrush IdFill => Hc(HcWindow, new(C(0xFF6A45F5)));
     public static SolidColorBrush IdHover => Hc(HcGray, new(C(0xFF5B3BEF)));
     public static SolidColorBrush IdInk => Hc(HcText, new(C(0xFFFFFFFF)));
-    public static SolidColorBrush IdMuted => Hc(HcText, new(C(0xFFE9E3FF)));
+    public static SolidColorBrush IdMuted => Hc(HcText, new(C(0xFFF0ECFF)));
     public static SolidColorBrush IdAction => Hc(HcLink, new(C(0xFFFFFFFF)));
     public static SolidColorBrush IdRule => Hc(HcText, new(C(0x66FFFFFF)));
     public static SolidColorBrush IdLine => HighContrast ? Sys(HcText) : Transparent;
