@@ -40,6 +40,7 @@ struct VersionsView: View {
             }
             HStack { Spacer(); Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction) }
         }
+        .buttonStyle(SoftPillButton())
         .padding(20)
         .frame(width: 560, height: 480)
     }
@@ -140,6 +141,8 @@ struct VaultSheet: View {
             Divider()
             HStack { Spacer(); Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction) }.padding(12)
         }
+        .buttonStyle(SoftPillButton())
+        .tint(Theme.control)
         .frame(width: 560, height: 620)
         .onAppear { if let ref { name = ref.name; color = ref.color } }
     }
@@ -397,26 +400,31 @@ struct AccountTab: View {
 struct AppearanceTab: View {
     @AppStorage("theme") private var theme = "system"
     @AppStorage("density") private var density = "comfortable"
-    @AppStorage("sidebarTags") private var showTags = false
+    @AppStorage("sidebarTags") private var showTags = true
+    @AppStorage(Suki.key) private var suki = Suki.always
     @AppStorage("sidebarCounts") private var showCounts = false
     @AppStorage("sidebarColor") private var sidebarColor = ""
     @AppStorage("accentColor") private var accent = ""
 
     var body: some View {
         Form {
-            Section("Thème") {
-                Picker("Thème", selection: $theme) {
-                    Text("Comme macOS").tag("system"); Text("Clair").tag("light"); Text("Sombre").tag("dark")
+            Section {
+                LabeledContent("Thème") {
+                    PillSegments(label: "Thème", selection: $theme, options: [("system", "Comme macOS"), ("light", "Clair"), ("dark", "Sombre")])
+                        .onChange(of: theme) { Theme.applyAppearance($0) }
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: theme) { Theme.applyAppearance($0) }
-            }
-            Section("Densité") {
-                Picker("Densité", selection: $density) {
-                    Text("Confortable").tag("comfortable"); Text("Compact").tag("compact")
+                LabeledContent {
+                    PillSegments(label: "Densité", selection: $density, options: [("comfortable", "Confortable"), ("compact", "Compact")])
+                } label: {
+                    Text("Densité")
+                    Text("Compact : lignes plus basses dans la liste.")
                 }
-                .pickerStyle(.segmented)
-                Text("Compact : lignes plus basses dans la liste, pour voir plus d'éléments à la fois.").font(.caption).foregroundStyle(.secondary)
+                LabeledContent {
+                    PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, "Toujours"), (Suki.onClick, "Au clic"), (Suki.never, "Jamais")])
+                } label: {
+                    Text("Suki")
+                    Text("Ses conseils sont calculés sur ce Mac. « Toujours » : elle parle d'elle-même pour une fuite.")
+                }
             }
             Section("Barre latérale") {
                 Toggle("Afficher les tags", isOn: $showTags)
@@ -425,7 +433,7 @@ struct AppearanceTab: View {
             }
             Section("Couleur d'accent") {
                 Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Theme.asukeyBlue)
-                Text("Boutons, sélection et liens.").font(.caption).foregroundStyle(.secondary)
+                Text("« Nouvel élément », élément ouvert et liens.").font(.caption).foregroundStyle(.secondary)
             }
             // Aperçu live des pastilles (wave 3) : mini-liste qui suit accent / barre latérale / densité.
             Section("Aperçu") {
@@ -463,10 +471,10 @@ struct AppearanceListPreview: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-                Label("Tous les éléments", systemImage: "tray").lineLimit(1)
+                Label("Tous les éléments", systemImage: "square.grid.2x2").lineLimit(1)
                     .padding(.horizontal, 6).padding(.vertical, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.1)))
+                    .background(Capsule().fill(Color.primary.opacity(0.1)))
                 Label("Favoris", systemImage: "star").padding(.horizontal, 6)
                 Label("Sentinelle", systemImage: "shield").padding(.horizontal, 6)
             }

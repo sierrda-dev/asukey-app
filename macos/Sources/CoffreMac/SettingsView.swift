@@ -2,7 +2,7 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Réglages (⌘,), présentés comme Réglages Système : rubriques à tuiles colorées dans une barre latérale, formulaire
+/// Réglages (⌘,), présentés comme Réglages Système : rubriques dans une barre latérale, icônes grises, formulaire
 /// groupé à droite. Mêmes groupes que la version Windows.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
@@ -12,35 +12,34 @@ struct SettingsView: View {
         let id: String
         let title: String
         let symbol: String
-        let color: UInt32
     }
 
     static let groups: [(title: String?, panes: [Pane])] = [
         (nil, [
-            Pane(id: "general", title: "Général", symbol: "gearshape.fill", color: 0x7D828C),
-            Pane(id: "compte", title: "Compte", symbol: "person.crop.circle.fill", color: 0x0570EB),
-            Pane(id: "apparence", title: "Apparence", symbol: "paintpalette.fill", color: 0xC239B3),
+            Pane(id: "general", title: "Général", symbol: "gearshape"),
+            Pane(id: "compte", title: "Compte", symbol: "person.crop.circle"),
+            Pane(id: "apparence", title: "Apparence", symbol: "paintpalette"),
         ]),
         ("Protection", [
-            Pane(id: "securite", title: "Sécurité", symbol: "lock.fill", color: 0xE8830C),
-            Pane(id: "confidentialite", title: "Confidentialité", symbol: "hand.raised.fill", color: 0x138A72),
-            Pane(id: "urgence", title: "Accès d'urgence", symbol: "cross.case.fill", color: 0xD93A34),
+            Pane(id: "securite", title: "Sécurité", symbol: "lock"),
+            Pane(id: "confidentialite", title: "Confidentialité", symbol: "hand.raised"),
+            Pane(id: "urgence", title: "Accès d'urgence", symbol: "cross.case"),
         ]),
         ("Données", [
-            Pane(id: "coffres", title: "Coffres et partage", symbol: "person.2.fill", color: 0x7C4DDB),
-            Pane(id: "sauvegardes", title: "Sauvegardes", symbol: "externaldrive.fill", color: 0x5B5FC7),
-            Pane(id: "import", title: "Importer et exporter", symbol: "arrow.up.arrow.down", color: 0x1F9D3A),
-            Pane(id: "voyage", title: "Mode voyage", symbol: "airplane", color: 0x0E94D6),
+            Pane(id: "coffres", title: "Coffres et partage", symbol: "person.2"),
+            Pane(id: "sauvegardes", title: "Sauvegardes", symbol: "externaldrive"),
+            Pane(id: "import", title: "Importer et exporter", symbol: "arrow.up.arrow.down"),
+            Pane(id: "voyage", title: "Mode voyage", symbol: "airplane"),
         ]),
         ("Application", [
-            Pane(id: "navigateur", title: "Navigateur", symbol: "globe", color: 0x2F6FDE),
-            Pane(id: "generateur", title: "Générateur et alias", symbol: "wand.and.stars", color: 0xD6336C),
-            Pane(id: "raccourcis", title: "Raccourcis clavier", symbol: "command", color: 0x5F6470),
+            Pane(id: "navigateur", title: "Navigateur", symbol: "globe"),
+            Pane(id: "generateur", title: "Générateur et alias", symbol: "wand.and.stars"),
+            Pane(id: "raccourcis", title: "Raccourcis clavier", symbol: "command"),
         ]),
         ("Avancé", [
-            Pane(id: "developpeur", title: "Clés SSH et API", symbol: "terminal.fill", color: 0x3A4250),
-            Pane(id: "journal", title: "Journal d'activité", symbol: "clock.arrow.circlepath", color: 0x8A6D3B),
-            Pane(id: "apropos", title: "À propos", symbol: "info", color: 0x0570EB),
+            Pane(id: "developpeur", title: "Clés SSH et API", symbol: "terminal"),
+            Pane(id: "journal", title: "Journal d'activité", symbol: "clock.arrow.circlepath"),
+            Pane(id: "apropos", title: "À propos", symbol: "info"),
         ]),
     ]
 
@@ -58,7 +57,7 @@ struct SettingsView: View {
                 ForEach(Self.groups.indices, id: \.self) { i in
                     Section {
                         ForEach(Self.groups[i].panes) { p in
-                            Label { Text(p.title) } icon: { SettingsTile(symbol: p.symbol, color: p.color) }.tag(p.id)
+                            Label { Text(p.title) } icon: { Image(systemName: p.symbol).foregroundStyle(.primary) }.tag(p.id)
                         }
                     } header: { if let t = Self.groups[i].title { Text(t) } }
                 }
@@ -68,7 +67,7 @@ struct SettingsView: View {
             .frame(minWidth: 225)
             .navigationSplitViewColumnWidth(min: 225, ideal: 230, max: 260)
         } detail: {
-            pane.formStyle(.grouped).navigationTitle(current.title)
+            pane.formStyle(.grouped).buttonStyle(SoftPillButton()).tint(Theme.control).navigationTitle(current.title)
         }
         .frame(width: 900, height: 640)
         .modifier(AccentTint())
@@ -103,20 +102,6 @@ private struct NoSidebarToggle: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if #available(macOS 14, *) { content.toolbar(removing: .sidebarToggle) } else { content }
-    }
-}
-
-/// Tuile colorée d'une rubrique des Réglages : carré arrondi en léger dégradé, symbole blanc.
-struct SettingsTile: View {
-    let symbol: String
-    let color: UInt32
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 5.5, style: .continuous)
-            .fill(Theme.dynamic(light: color, dark: color).gradient)
-            .frame(width: 21, height: 21)
-            .overlay(Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white))
-            .accessibilityHidden(true)
     }
 }
 
@@ -211,6 +196,7 @@ struct AboutSettingsTab: View {
                 Link("Code source (GPLv3)", destination: URL(string: "https://github.com/sierrda-dev/asukey-app")!)
                 Link("Notes de version", destination: UpdateInfo.releasesURL)
             }
+            .tint(Theme.link)
             .padding(.top, 6)
         }
         .padding(32)

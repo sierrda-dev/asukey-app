@@ -390,7 +390,7 @@ struct IconButton: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(tint)
                 .frame(width: 28, height: 26)
-                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(hover && enabled ? 0.08 : 0)))
+                .background(Capsule().fill(Color.primary.opacity(hover && enabled ? 0.08 : 0)))
                 .opacity(enabled ? 1 : 0.4)
                 .contentShape(Rectangle())
         }
@@ -433,7 +433,7 @@ struct QuietButton: View {
         Button(action: action) {
             Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.link)
                 .padding(.horizontal, 10).frame(height: 28)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(hover && enabled ? 0.06 : 0)))
+                .background(Capsule().fill(Color.primary.opacity(hover && enabled ? 0.06 : 0)))
                 .opacity(enabled ? 1 : 0.4)
                 .contentShape(Rectangle())
         }

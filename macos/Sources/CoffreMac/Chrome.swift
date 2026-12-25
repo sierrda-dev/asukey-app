@@ -68,8 +68,8 @@ struct TopBar: View {
             }
                 .padding(.leading, 12).padding(.trailing, 10)
                 .frame(width: searchWidth, height: 32)
-                .background(Capsule().fill(Color.primary.opacity(0.07)))
-                .overlay(Capsule().strokeBorder(Theme.accent, lineWidth: 2).opacity(searching ? 1 : 0))
+                .background(Capsule().fill(Color.primary.opacity(0.05)))
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(searching ? 0.9 : 0.28), lineWidth: searching ? 1.5 : 1))
         }
     }
 }

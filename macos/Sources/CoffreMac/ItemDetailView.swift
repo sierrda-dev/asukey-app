@@ -7,6 +7,7 @@ import SwiftUI
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
     let item: Item
+    @State private var confirmPurge = false
 
     var body: some View {
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
@@ -14,7 +15,7 @@ struct ItemDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 header(canEdit)
-                if !live { trashBanner(canEdit) } else if canEdit { passwordNotice }
+                if !live { trashBanner(canEdit) } else { passwordNotice(canEdit) }
                 VStack(alignment: .leading, spacing: 0) {
                     fields
                     if !item.notes.isEmpty { notes }
@@ -27,7 +28,7 @@ struct ItemDetailView: View {
                 access
                 ModifiedFooter(item: item)
             }
-            .padding(.horizontal, 40).padding(.top, 10).padding(.bottom, 40)
+            .padding(.horizontal, 40).padding(.top, 10).padding(.bottom, 92) // 92 : la fin de la fiche passe au-dessus de Suki
             .frame(maxWidth: 580, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
@@ -45,7 +46,7 @@ struct ItemDetailView: View {
                 HStack(spacing: 12) {
                     vaultMenu(canEdit)
                     ForEach(item.tags, id: \.self) { t in
-                        Button { model.filter = .tag(t) } label: { Text("#\(t)").font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1) }
+                        Button { model.go(.tag(t)) } label: { Text("#\(t)").font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1) }
                             .buttonStyle(.plain).help("Voir les éléments avec le tag « \(t) »")
                     }
                 }
@@ -82,28 +83,51 @@ struct ItemDetailView: View {
         }
     }
 
-    /// Changement commencé ou mot de passe à changer : une phrase et l'action.
+    /// Changement commencé, ou raison de l'alerte et l'action. Quand Suki propose déjà « Le changer », le bouton n'est pas répété.
     @ViewBuilder
-    private var passwordNotice: some View {
+    private func passwordNotice(_ canEdit: Bool) -> some View {
         let started = item.pendingPassword != nil
         if started || model.alertIds.contains(item.id) {
-            HStack(spacing: 8) {
-                Text(started ? "Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation." : "La Sentinelle te conseille de changer ce mot de passe.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                QuietButton(started ? "Reprendre" : "Changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(started ? "Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation." : reasons)
+                    .foregroundStyle(started ? Color.secondary : Theme.alert).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if canEdit && !model.sukiSpeaks(for: item) {
+                    Button(started ? "Reprendre" : "Changer") { model.startPasswordChange(item.id) }.buttonStyle(SoftPillButton(height: 32))
+                }
             }
             .font(.system(size: 14))
         }
+    }
+
+    private var reasons: String {
+        let r = model.report
+        func has(_ list: [Item]) -> Bool { list.contains { $0.id == item.id } }
+        var out: [String] = []
+        if has(r.breached) { out.append("trouvé dans une fuite de données") }
+        if has(r.reused) { out.append("mot de passe utilisé sur plusieurs sites") }
+        if has(r.weak) { out.append("mot de passe facile à deviner") }
+        if has(r.insecure) { out.append("adresse non sécurisée (http)") }
+        let text = out.joined(separator: " · ")
+        return text.prefix(1).uppercased() + text.dropFirst() + "."
     }
 
     private func trashBanner(_ canEdit: Bool) -> some View {
         HStack(spacing: 8) {
             Text("Cet élément est dans la corbeille.").foregroundStyle(.secondary)
             Spacer()
-            QuietButton("Restaurer") { model.restore(item) }.disabled(!canEdit)
+            Button("Supprimer", role: .destructive) { confirmPurge = true }.help("Supprimer définitivement")
+            Button("Restaurer") { model.restore(item) }
         }
         .font(.system(size: 14))
+        .buttonStyle(SoftPillButton(height: 32))
+        .disabled(!canEdit)
+        .confirmationDialog("Supprimer « \(item.title) » définitivement ?", isPresented: $confirmPurge) {
+            Button("Supprimer", role: .destructive) { model.purge(item) }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Il sera supprimé de ce coffre et de tes autres appareils. Action irréversible.")
+        }
     }
 
     // MARK: Champs

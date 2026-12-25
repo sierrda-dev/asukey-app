@@ -2,109 +2,153 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Barre latérale épurée : trois rubriques, les coffres (partagés compris), le profil en bas. Les icônes sont neutres, la
-/// couleur est réservée aux coffres. Archives et corbeille sont dans le menu du profil ; les tags sont dans le filtre de la
-/// liste, et ici seulement si on les demande dans Réglages › Apparence. Le fond est celui de la fenêtre (WindowChrome).
+/// Barre latérale au style pilule : trois rubriques, les coffres (partagés compris), les tags, puis archives et corbeille
+/// au-dessus du compte. La rubrique ouverte est une capsule grise ; la couleur est réservée aux coffres et à la pastille de la
+/// Sentinelle. Le fond est celui de la fenêtre (WindowChrome).
 struct Sidebar: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("sidebarTags") private var showTags = false
+    @AppStorage("sidebarTags") private var showTags = true
     @AppStorage("sidebarCounts") private var showCounts = false
     @AppStorage("sidebarVaultsOpen") private var vaultsOpen = true
     @AppStorage("sidebarTagsOpen") private var tagsOpen = true
+    @FocusState private var focused: Bool
 
     var body: some View {
-        // Profil sous la liste, pas en surimpression : le verre de macOS 26 laisserait voir les lignes au travers.
         VStack(spacing: 0) {
-            list
-            footer
-        }
-    }
-
-    private var list: some View {
-        List(selection: Binding(get: { model.filter }, set: { if let f = $0 { model.filter = f; model.clearSelection() } })) {
-            Section {
-                row("Tous les éléments", "tray", .all)
-                row("Favoris", "star", .favorites)
-                sentinelRow
-            }
-            if let v = model.vault {
-                SidebarSection(title: "Coffres", open: $vaultsOpen, addLabel: "Nouveau coffre…", add: { ProfileFooter.openSettings(tab: "coffres") }) {
-                    ForEach(v.vaults.filter { !$0.shared } + v.vaults.filter(\.shared)) { vaultRow($0) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    row("Tous les éléments", "square.grid.2x2", .all)
+                    row("Favoris", "star", .favorites)
+                    row("Sentinelle", "shield", .sentinel)
+                    if let v = model.vault {
+                        SidebarSection(title: "Coffres", open: $vaultsOpen, addLabel: "Nouveau coffre…", add: { ProfileFooter.openSettings(tab: "coffres") }) {
+                            ForEach(v.vaults.filter { !$0.shared } + v.vaults.filter(\.shared)) { vaultRow($0) }
+                        }
+                    }
+                    if showTags && !model.tags.isEmpty {
+                        SidebarSection(title: "Tags", open: $tagsOpen) {
+                            ForEach(model.tags, id: \.self) { row($0, "tag", .tag($0)) }
+                        }
+                    }
                 }
+                .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 10)
             }
-            if showTags && !model.tags.isEmpty {
-                SidebarSection(title: "Tags", open: $tagsOpen) {
-                    ForEach(model.tags, id: \.self) { row($0, "tag", .tag($0)) }
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                row("Archives", "archivebox", .archive)
+                row("Corbeille", "trash", .trash)
+                account
             }
+            .padding(.horizontal, 10).padding(.top, 6)
         }
-        .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
+        // Flèches ↑ ↓ : rubrique précédente ou suivante, comme dans une liste.
+        .focusable()
+        .withoutFocusRing()
+        .focused($focused)
+        .onMoveCommand { move($0) }
         .contextMenu {
             Button("Nouveau coffre…", systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
         }
     }
 
     @ViewBuilder
-    private var footer: some View {
+    private var account: some View {
         if let v = model.vault {
-            VStack(alignment: .leading, spacing: 2) {
-                if v.isTravelMode {
-                    Button { ProfileFooter.openSettings(tab: "voyage") } label: {
-                        Label("Mode voyage activé", systemImage: "airplane").font(.callout.weight(.medium)).foregroundStyle(Theme.warn)
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                    }
-                    .buttonStyle(.plain)
-                    .help("\(v.travelVaults.count) coffre(s) retiré(s) de ce Mac. Clique pour les réintégrer.")
+            if v.isTravelMode {
+                Button { ProfileFooter.openSettings(tab: "voyage") } label: {
+                    Label("Mode voyage activé", systemImage: "airplane").font(.callout.weight(.medium)).foregroundStyle(Theme.warn)
+                        .padding(.horizontal, 12).padding(.vertical, 4)
                 }
-                ProfileFooter(name: v.profileName, photo: v.profilePhoto)
+                .buttonStyle(.plain)
+                .help("\(v.travelVaults.count) coffre(s) retiré(s) de ce Mac. Clique pour les réintégrer.")
             }
-            .padding(.horizontal, 10).padding(.bottom, 10).padding(.top, 12)
+            ProfileFooter(name: v.profileName, photo: v.profilePhoto)
+                .padding(.top, 6).padding(.bottom, Theme.dockBottom)
         }
     }
 
-    private func label(_ title: String, _ symbol: String) -> some View {
-        Label { Text(title).lineLimit(1) } icon: { Image(systemName: symbol).foregroundStyle(.primary) }
-            .font(.system(size: 14)).padding(.vertical, 5)
+    private func open(_ f: Filter) {
+        focused = true
+        model.go(f)
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        guard direction == .up || direction == .down else { return }
+        var order: [Filter] = [.all, .favorites, .sentinel]
+        if vaultsOpen, let v = model.vault { order += (v.vaults.filter { !$0.shared } + v.vaults.filter(\.shared)).map { .vault($0.id) } }
+        if showTags && tagsOpen { order += model.tags.map { .tag($0) } }
+        order += [.archive, .trash]
+        guard let i = order.firstIndex(of: model.filter) else { return }
+        let next = i + (direction == .down ? 1 : -1)
+        if order.indices.contains(next) { model.go(order[next]) }
     }
 
     private func row(_ title: String, _ symbol: String, _ f: Filter) -> some View {
-        label(title, symbol)
-            .badge(showCounts ? model.count(f) : 0)
-            .tag(f)
-    }
-
-    /// Sentinelle : le nombre de mots de passe à changer, en gris à droite.
-    private var sentinelRow: some View {
-        let alerts = model.alertIds.count
-        return HStack {
-            label("Sentinelle", "shield")
-            Spacer(minLength: 4)
-            if alerts > 0 {
-                Text(alerts > 99 ? "99+" : "\(alerts)").font(.system(size: 13, weight: .medium)).monospacedDigit().foregroundStyle(.secondary)
+        let alerts = f == .sentinel ? model.alertIds.count : 0
+        return Button { open(f) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 14)).frame(width: 20)
+                Text(title).font(.system(size: 14, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
+                Spacer(minLength: 4)
+                if alerts > 0 {
+                    Text(alerts > 99 ? "99+" : "\(alerts)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+                        .padding(.horizontal, 6).frame(minWidth: 19, minHeight: 19).background(Capsule().fill(Theme.alert))
+                } else { count(f) }
             }
         }
-        .tag(Filter.sentinel)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : "Sentinelle")
+        .buttonStyle(SideRowStyle(selected: model.filter == f))
+        .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
+        .accessibilityAddTraits(model.filter == f ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private func count(_ f: Filter) -> some View {
+        if showCounts && f != .sentinel {
+            Text("\(model.count(f))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+        }
     }
 
     private func vaultRow(_ ref: Vault.VaultRef) -> some View {
-        Label {
-            HStack(spacing: 5) {
-                Text(ref.name).lineLimit(1)
-                if ref.shared { SharedBadge(status: ref.status) }
+        let f = Filter.vault(ref.id)
+        return Button { open(f) } label: {
+            HStack(spacing: 10) {
+                VaultDot(ref: ref).frame(width: 20)
+                Text(ref.name).font(.system(size: 14, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
+                if ref.shared { SharedBadge(status: ref.status).font(.system(size: 11)) }
+                Spacer(minLength: 4)
+                count(f)
             }
-        } icon: { VaultDot(ref: ref) }
-            .font(.system(size: 14)).padding(.vertical, 5)
-            .badge(showCounts ? model.count(.vault(ref.id)) : 0)
-            .tag(Filter.vault(ref.id))
-            .contextMenu {
-                Button(ref.shared ? "Gérer le coffre partagé…" : "Gérer le coffre…", systemImage: "slider.horizontal.3") { model.managedVault = ManagedVault(id: ref.id) }
-                if ref.shared { Button("Choisir le fichier partagé…", systemImage: "folder") { model.chooseSharedFile(ref.id) } }
-                Divider()
-                Button("Nouveau coffre…", systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
-            }
+        }
+        .buttonStyle(SideRowStyle(selected: model.filter == f))
+        .accessibilityAddTraits(model.filter == f ? .isSelected : [])
+        .contextMenu {
+            Button(ref.shared ? "Gérer le coffre partagé…" : "Gérer le coffre…", systemImage: "slider.horizontal.3") { model.managedVault = ManagedVault(id: ref.id) }
+            if ref.shared { Button("Choisir le fichier partagé…", systemImage: "folder") { model.chooseSharedFile(ref.id) } }
+            Divider()
+            Button("Nouveau coffre…", systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
+        }
+    }
+}
+
+/// Ligne de la barre latérale : capsule grise quand elle est ouverte, plus légère au survol.
+private struct SideRowStyle: ButtonStyle {
+    let selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View { Row(configuration: configuration, selected: selected) }
+
+    private struct Row: View {
+        let configuration: Configuration
+        let selected: Bool
+        @State private var hover = false
+
+        var body: some View {
+            configuration.label
+                .padding(.leading, 10).padding(.trailing, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 34)
+                .background(Capsule().fill(Color.primary.opacity(selected ? 0.1 : configuration.isPressed ? 0.09 : hover ? 0.05 : 0)))
+                .contentShape(Capsule())
+                .onHover { hover = $0 }
+        }
     }
 }
 
@@ -118,7 +162,7 @@ struct SidebarSection<Content: View>: View {
     @State private var hover = false
 
     var body: some View {
-        Section { if open { content } } header: {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 7) {
                 Button { withAnimation(.easeOut(duration: 0.18)) { open.toggle() } } label: {
                     HStack(spacing: 7) {
@@ -138,48 +182,53 @@ struct SidebarSection<Content: View>: View {
                 }
             }
             .foregroundStyle(.secondary)
-            .padding(.top, 10).padding(.bottom, 2)
+            .padding(.horizontal, 10).padding(.top, 16).padding(.bottom, 4)
             .contentShape(Rectangle())
             .onHover { hover = $0 }
+            if open { content }
         }
     }
 }
 
-/// Profil en bas de la barre latérale : photo, nom, et le menu du compte.
+/// Compte en bas de la barre latérale : une pilule pleine avec la photo, le nom et l'endroit où est le coffre. Un clic ouvre
+/// sa pilule d'actions (PillLayer).
 struct ProfileFooter: View {
     @EnvironmentObject var model: AppModel
     let name: String
     let photo: String?
-    @State private var hover = false
 
     var body: some View {
-        Menu {
-            Button("Archives", systemImage: "archivebox") { model.filter = .archive; model.clearSelection() }
-            Button("Corbeille", systemImage: "trash") { model.filter = .trash; model.clearSelection() }
-            Divider()
-            Button("Compte…", systemImage: "person.crop.circle") { Self.openSettings(tab: "compte") }
-            Button("Réglages…", systemImage: "gearshape") { Self.openSettings(tab: "general") }
-            Button("Rechercher une mise à jour…", systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
-            Divider()
-            Button("Ouvrir un autre coffre…", systemImage: "folder") { model.forgetVault() }
-            Button("Verrouiller", systemImage: "lock") { model.lock() }
-        } label: {
+        let open = model.openPill == .account
+        Button { withAnimation(Motion.pop) { model.openPill = open ? nil : .account } } label: {
             HStack(spacing: 10) {
-                Avatar(name: name, photo: photo, size: 28).clipShape(Circle())
-                Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 14)).lineLimit(1)
+                Avatar(name: name, photo: photo, size: 38).clipShape(Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 14, weight: .semibold))
+                    Text(place).font(.system(size: 11.5)).opacity(0.75)
+                }
+                .lineLimit(1)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).opacity(0.75).rotationEffect(.degrees(open ? 180 : 0))
             }
-            .padding(.horizontal, 8).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(hover ? 0.07 : 0)))
-            .contentShape(Rectangle())
+            .foregroundStyle(Theme.pillInk)
+            .padding(.leading, 7).padding(.trailing, 18)
+            .frame(height: Theme.dockHeight)
+            .background(Capsule().fill(Theme.pillFill))
+            .contentShape(Capsule())
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .onHover { hover = $0 }
-        .help("Archives, corbeille, compte, réglages, verrouillage")
-        .accessibilityLabel("Compte de \(name.isEmpty ? "ce coffre" : name)")
+        .help("Compte, partage, réglages, verrouillage")
+        .accessibilityLabel("Compte de \(name.isEmpty ? "ce coffre" : name), \(place)")
+    }
+
+    /// Dossier où se trouve le coffre, d'après son chemin.
+    private var place: String {
+        let path = model.vaultPath
+        for (part, label) in [("/Mobile Documents/", "Dans iCloud Drive"), ("OneDrive", "Dans OneDrive"), ("Dropbox", "Dans Dropbox"),
+                              ("GoogleDrive", "Dans Google Drive"), ("Google Drive", "Dans Google Drive"), ("pCloud", "Dans pCloud")] where path.contains(part) {
+            return label
+        }
+        return "Sur ce Mac"
     }
 
     @MainActor static var opener: (() -> Void)?
