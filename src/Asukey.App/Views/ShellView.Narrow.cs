@@ -11,12 +11,12 @@ namespace Asukey.App.Views;
 /// Fenêtre étroite (0.4.1), comme les apps de Windows 11 quand on les ancre sur un côté de l'écran :
 ///  • moins de 1 000 px : la barre latérale se masque d'elle-même (le bouton du volet l'affiche le temps de choisir) ;
 ///  • moins de 720 px : une seule colonne, la liste ou la fiche ; la fiche a un bouton « ← » pour revenir à la liste
-///    (Échap aussi), la barre du haut se resserre (« + » seul, Aide et ← → masqués).
+///    (Échap aussi), la barre du haut se resserre (« + » seul, ← masqué).
 /// Rien n'est retenu : en élargissant la fenêtre, tout revient comme avant.
 /// </summary>
 public sealed partial class ShellView
 {
-    private const double SidebarAutoWidth = 1000, NarrowWidth = 720, CompactTopWidth = 640, ListWidth = 300;
+    private const double SidebarAutoWidth = 1000, NarrowWidth = 720, CompactTopWidth = 640, ListWidth = 320;
 
     private readonly ColumnDefinition _listCol = new() { Width = new GridLength(ListWidth) };
     private readonly ColumnDefinition _detailCol = new() { Width = new GridLength(1, GridUnitType.Star) };
@@ -24,7 +24,6 @@ public sealed partial class ShellView
     private readonly Grid _detailHost = new();
     private readonly Border _detailBack = new() { Padding = new Thickness(8, 6, 8, 0), Visibility = Visibility.Collapsed };
     private Button _newItem = null!;
-    private Button _help = null!;
     private object? _newItemContent;
     private Thickness _newItemPadding;
     private bool _autoHidden, _peek, _narrow, _narrowDetail, _compactTop;
@@ -83,9 +82,8 @@ public sealed partial class ShellView
             _newItem.Content = compact ? Ui.Icon("", 14, Theme.White) : _newItemContent;
             _newItem.Padding = compact ? new Thickness(9, 0, 9, 0) : _newItemPadding;
             AutomationProperties.SetName(_newItem, T("Nouvel élément"));
-            _help.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            _back.Visibility = _forward.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            Search.MinWidth = compact ? 120 : 260;
+            _back.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            Search.MinWidth = compact ? 120 : 220;
             _window.RefreshRegions();
         }
     }

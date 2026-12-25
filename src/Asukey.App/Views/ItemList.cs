@@ -21,14 +21,14 @@ internal sealed class FooterEntry(string text) : ListEntry { public string Text 
 /// </summary>
 internal sealed class RowView
 {
-    private readonly Grid _grid = new() { ColumnSpacing = 14 };
+    private readonly Grid _grid = new() { ColumnSpacing = 12 };
     // Textes de Fluent (0.3.0) : titre en Body 14, sous-titre en Caption 12, comme l'Explorateur et Paramètres. La densité
     // « Compact » (0.1.5.1) serre les marges et les icônes, plus les textes.
     private readonly TextBlock _title = new() { FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }; // nom du site en gras (0.3.1)
     private readonly TextBlock _sub = new() { FontSize = Theme.Caption, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border _dot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
     private UIElement? _icon;
-    private (string Category, string Title, bool Fav, string Url, Windows.UI.Color? Vault) _iconKey;
+    private (string Category, string Title, string Url) _iconKey;
     public Button Button { get; }
     public string Id { get; private set; } = "";
     public VaultItem? Item { get; private set; }
@@ -44,7 +44,7 @@ internal sealed class RowView
         // Fond de la ligne dessiné par asukey (0.3.1) et non par les états du bouton de WinUI : ses couleurs de survol et
         // d'appui, fixées une fois pour toutes, laissaient voir un mauvais bleu après un clic. Le bouton reste
         // transparent (clic, clavier, focus, Narrateur) ; ce fond suit survol, appui, sélection et liste active.
-        _bg = new Border { Child = _grid, CornerRadius = Theme.RadiusCard, Padding = Theme.Compact ? new Thickness(10, 5, 10, 5) : new Thickness(12, 11, 12, 11) };
+        _bg = new Border { Child = _grid, CornerRadius = Theme.RadiusCard, Padding = Theme.Compact ? new Thickness(10, 5, 10, 5) : new Thickness(12, 9, 12, 9) };
         Button = new Button { Content = _bg, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(0), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(0), Tag = this };
         Ui.Paint(Button, Theme.Transparent, Theme.Transparent, Theme.Ink);
         Button.Click += (_, _) => select(Id);
@@ -62,7 +62,8 @@ internal sealed class RowView
     }
 
     private readonly Border _bg;
-    private bool _on, _active, _hovered, _pressed;
+    private bool _on, _active, _hovered, _pressed, _onAccent;
+    private Brush _dotColor = Theme.Warn;
 
     public static string SubtitleOf(VaultItem it) =>
         it.Field("username") is { Length: > 0 } u ? u : it.Field("email") is { Length: > 0 } e ? e
@@ -71,14 +72,14 @@ internal sealed class RowView
         : it.Category == Categories.Identity ? $"{it.Field("firstName")} {it.Field("lastName")}".Trim()
         : it.Category is Categories.Login or Categories.Password ? "—" : Ui.CategoryLabel(it.Category);
 
-    public void Bind(VaultItem it, bool selected, bool active, WatchtowerReport? report, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase menu, Windows.UI.Color? vault = null)
+    public void Bind(VaultItem it, bool selected, bool active, WatchtowerReport? report, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase menu)
     {
         Id = it.Id; Item = it;
-        var key = (it.Category, it.Title, it.Fav, it.Field("url"), vault);
+        var key = (it.Category, it.Title, it.Field("url"));
         if (_icon == null || key != _iconKey)
         {
             if (_icon != null) _grid.Children.Remove(_icon);
-            var icon = ShellView.ItemIcon(it, Theme.Compact ? 26 : 32, vault); icon.VerticalAlignment = VerticalAlignment.Center;
+            var icon = ShellView.ItemIcon(it, Theme.Compact ? 28 : 36); icon.VerticalAlignment = VerticalAlignment.Center;
             _grid.Children.Insert(0, icon); _icon = icon; _iconKey = key;
         }
         _title.Text = it.Title;
@@ -96,7 +97,8 @@ internal sealed class RowView
         // Point seulement pour un vrai problème (0.3.1) : « 2FA disponible » est une suggestion, visible dans la fiche.
         var sev = report?.IssuesFor(Id).Where(x => x != "twofa").ToList() ?? [];
         _dot.Visibility = sev.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (sev.Count > 0) _dot.Background = sev.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn;
+        _dotColor = sev.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn;
+        _dot.Background = _onAccent ? Theme.OnAccentFill : _dotColor;
     }
 
     /// <summary>
@@ -131,6 +133,8 @@ internal sealed class RowView
         }
         else if (_hovered) bg = Theme.Soft(Theme.AccentFill, Theme.Dark ? (byte)0x3D : (byte)0x2E);
         else if (_on) bg = Theme.Dark ? Theme.Soft(Theme.White, 0x1A) : Theme.Soft(new SolidColorBrush(Microsoft.UI.Colors.Black), 0x12);
+        _onAccent = _pressed || (_on && _active) || (Theme.HighContrast && _on);
+        _dot.Background = _onAccent ? Theme.OnAccentFill : _dotColor; // visible sur le bleu de la sélection
         _bg.Background = bg;
         _title.Foreground = title;
         _sub.Foreground = sub;
@@ -141,7 +145,7 @@ internal sealed class RowView
 /// Fabrique d'éléments de l'ItemsRepeater : crée ou recycle les lignes, titres de groupe et total.
 /// <see cref="Realized"/> donne les lignes actuellement affichées (pour la sélection et les pastilles).
 /// </summary>
-internal sealed partial class ItemListFactory(Func<string, bool> isSelected, Func<WatchtowerReport?> report, Func<VaultItem, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase> menu, Action<string> select, Func<VaultItem, Windows.UI.Color?> vault) : IElementFactory
+internal sealed partial class ItemListFactory(Func<string, bool> isSelected, Func<WatchtowerReport?> report, Func<VaultItem, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase> menu, Action<string> select) : IElementFactory
 {
     private readonly Stack<RowView> _rows = new();
     /// <summary>La liste a le focus (0.3.1) : la sélection est en accent plein ; sinon en gris.</summary>
@@ -153,7 +157,7 @@ internal sealed partial class ItemListFactory(Func<string, bool> isSelected, Fun
     public void Rebind(Func<string, VaultItem?> find)
     {
         foreach (var row in Realized.Values)
-            if (find(row.Id) is { } it) row.Bind(it, isSelected(it.Id), Active, report(), menu(it), vault(it));
+            if (find(row.Id) is { } it) row.Bind(it, isSelected(it.Id), Active, report(), menu(it));
     }
 
     public UIElement GetElement(ElementFactoryGetArgs args)
@@ -163,15 +167,15 @@ internal sealed partial class ItemListFactory(Func<string, bool> isSelected, Fun
             case ItemEntry e:
                 {
                     var r = _rows.Count > 0 ? _rows.Pop() : new RowView(select);
-                    r.Bind(e.Item, isSelected(e.Item.Id), Active, report(), menu(e.Item), vault(e.Item));
+                    r.Bind(e.Item, isSelected(e.Item.Id), Active, report(), menu(e.Item));
                     Realized[e.Item.Id] = r;
                     return r.Button;
                 }
             case HeaderEntry h:
                 {
                     var t = Label();
-                    t.Text = h.Text; t.FontSize = Theme.Caption; t.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold; t.CharacterSpacing = 40;
-                    t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(10, h.First ? 6 : 16, 0, 6);
+                    t.Text = h.Text; t.FontSize = Theme.Caption; t.FontWeight = Microsoft.UI.Text.FontWeights.Normal; t.CharacterSpacing = 0;
+                    t.HorizontalAlignment = HorizontalAlignment.Left; t.Margin = new Thickness(12, h.First ? 6 : 16, 0, 6);
                     AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
                     return t;
                 }

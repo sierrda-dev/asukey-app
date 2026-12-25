@@ -8,6 +8,11 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Reprendre plus tard** : dès que tu copies le nouveau mot de passe, il est gardé à côté de l’ancien. Tu peux fermer asukey et cliquer sur « Reprendre », dans la fiche ou dans la Sentinelle, même sur un autre appareil. « Je ne l’ai pas changé » annule.
 - **Depuis une alerte ou une fiche** : « Changer » ouvre directement ce mot de passe, avec la raison de l’alerte et le nom des autres comptes qui utilisent le même.
 - **Correction** : les mots de passe trouvés dans des fuites restent signalés quand tu quittes la Sentinelle, et comptent dans la pastille de la barre latérale. Le résultat est effacé au verrouillage.
+- **Interface épurée** : moins de cadres, moins de couleurs, les mêmes fonctions.
+  - Barre latérale : Tous les éléments, Favoris, Sentinelle et tes coffres (partagés compris, avec une petite icône). Archives, Corbeille, Réglages, partage et Aide sont dans le menu de ton profil, en bas.
+  - Liste : le titre de la vue est toujours affiché. Le bouton « Filtrer » réunit catégories, tags et tri. Les tags et catégories ne s’épinglent plus dans la barre latérale.
+  - Fiche : plus de cartes. Clique sur un champ pour le copier, sur l’œil pour afficher un mot de passe, sur l’étoile pour les favoris. « Envoi sécurisé » est dans le menu « ⋯ ».
+- **Sentinelle, comptes en ordre** : le score sur 100 disparaît. Un anneau montre combien de comptes sont en ordre, une liste dit quoi changer d’abord, et le reste attend dans « Quand tu auras le temps ». Les éléments qui expirent bientôt y sont aussi.
 
 ## 0.4.3
 

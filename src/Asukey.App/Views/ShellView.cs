@@ -14,8 +14,8 @@ namespace Asukey.App.Views;
 
 /// <summary>
 /// Coffre ouvert :
-/// barre latérale bleu nuit (compte, éléments, Watchtower, coffres, tags, archives) |
-/// barre d'outils (précédent/suivant, recherche, aide, nouvel élément) au-dessus de la liste et de la fiche.
+/// barre latérale (éléments, favoris, Sentinelle, coffres, profil) |
+/// barre d'outils (précédent, recherche, nouvel élément) au-dessus de la liste et de la fiche.
 /// Raccourcis : Ctrl+F ou Ctrl+K rechercher, Ctrl+Maj+P mode présentation, Ctrl+N nouvel élément, Ctrl+L verrouiller, Alt+← / Alt+→, flèches dans la liste.
 /// </summary>
 public sealed partial class ShellView : Grid
@@ -27,11 +27,10 @@ public sealed partial class ShellView : Grid
     // Barre latérale
     private readonly StackPanel _side = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 7, 10, 12) }; // 1re rubrique centrée sur l'en-tête de la liste (0.1.6)
     private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, 12) };
-    private bool _vaultsOpen = true, _sharedOpen = true, _pinsOpen = true; // groupes de la barre latérale (0.4.2)
 
     // Barre d'outils
-    public TextBox Search { get; } = new() { MaxWidth = 520, Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 6, 10, 0), CornerRadius = new CornerRadius(4), FontSize = Theme.Body };
-    private readonly Button _back, _forward;
+    public TextBox Search { get; } = new() { Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 6, 10, 0), CornerRadius = new CornerRadius(4), FontSize = Theme.Body };
+    private readonly Button _back;
 
     // Liste et fiche
     private readonly Border _main = new();
@@ -40,8 +39,7 @@ public sealed partial class ShellView : Grid
     private readonly ItemsRepeater _repeater = new() { Layout = new StackLayout { Spacing = 2 }, Margin = new Thickness(10, 0, 10, 8) };
     private readonly ContentControl _emptyList = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly ItemListFactory _factory;
-    private FontIcon? _searchIcon;
-    private Button? _presentingPill; // loupe de la recherche : prend la couleur du coffre ouvert (0.2.0)
+    private Button? _presentingPill;
     private List<object> _entries = [];
     private List<string> _itemIds = [];                       // éléments affichés, dans l'ordre
     private readonly Dictionary<string, int> _entryIndex = [];   // identifiant → position dans _entries
@@ -50,8 +48,7 @@ public sealed partial class ShellView : Grid
     private bool _reportDirty = true, _reportInFlight;
     private int _reportGeneration;
     private readonly ScrollViewer _rowsScroll = new();
-    private readonly Button _categoryButton;
-    private readonly Button _vaultChip = new() { Padding = new Thickness(10, 4, 8, 4), CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed }; // coffre en puce (0.4.2)
+    private readonly Button _filterButton; // « Filtrer » : catégories, tags et tri (0.4.4)
     private readonly StackPanel _drafts = new() { Spacing = 6, Padding = new Thickness(14, 0, 14, 6) };
     private readonly ContentControl _detail = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
 
@@ -74,7 +71,7 @@ public sealed partial class ShellView : Grid
     public ShellView(AppHost host, MainWindow window)
     {
         _host = host; _window = window;
-        _factory = new ItemListFactory(IsRowSelected, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick, RowVaultColor);
+        _factory = new ItemListFactory(IsRowSelected, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick);
         _repeater.ItemTemplate = _factory;
         // Transition de Windows 11 (0.1.9) : la fiche apparaît en glissant légèrement vers le haut à chaque élément ouvert
         // (désactivée d'elle-même quand Windows coupe les animations).
@@ -107,7 +104,7 @@ public sealed partial class ShellView : Grid
         var drag = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         Grid.SetColumnSpan(drag, 2); Children.Add(drag);
 
-        /* ---------- En-tête de la barre latérale : « Coffre » ⋮ ---------- */
+        /* ---------- En-tête de la barre latérale : asukey et le bouton du volet ---------- */
         // Largeur fixe calée à droite (0.3.1) : quand la colonne se replie, la barre glisse vers la gauche au lieu de se tasser.
         var sideHead = new Grid { Padding = new Thickness(22, 0, 10, 0), Width = SideWidth, HorizontalAlignment = HorizontalAlignment.Right }; // logo aligné sur les icônes des rubriques
         sideHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -122,14 +119,10 @@ public sealed partial class ShellView : Grid
             sideHead.Children.Add(new Image { Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(logoFile)) { DecodePixelWidth = 32 } });
         }
         sideHead.Children.Add(appName);
-        var appMenu = SideIconButton("", T("Menu"));
-        appMenu.Flyout = AppMenu();
         // Bouton du volet (0.3.1) : masque la barre latérale ; le même bouton revient en haut à gauche quand elle est masquée.
         var hidePane = SideIconButton("\uE89F", T("Masquer la barre latérale"));
         hidePane.Click += (_, _) => SetSidebarCollapsed(true);
-        var headTools = Ui.H(2, appMenu, hidePane);
-        headTools.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(headTools, 1); sideHead.Children.Add(headTools);
+        Grid.SetColumn(hidePane, 1); sideHead.Children.Add(hidePane);
         Children.Add(sideHead);
         _sideParts.Add(sideHead);
 
@@ -141,17 +134,16 @@ public sealed partial class ShellView : Grid
         Grid.SetRow(sideBody, 1); Children.Add(sideBody);
         _sideParts.Add(sideBody);
 
-        /* ---------- Barre d'outils : ← → [ Rechercher… ] ...... Aide  [+ Nouvel élément] ---------- */
+        /* ---------- Barre d'outils : ← [ Rechercher ] ......  [+ Nouvel élément] ---------- */
         var top = new Grid { Padding = new Thickness(14, 0, MainWindow.CaptionWidth / Theme.Zoom, 0), ColumnSpacing = 4 }; // boutons de la fenêtre, quelle que soit la taille de l'interface
         _topBar = top;
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // ⋮ et volet quand la barre latérale est masquée (0.3.1)
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1000, GridUnitType.Star), MaxWidth = 480 }); // recherche calée à gauche, 460 px au plus
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _back = Ui.IconButton("", T("Précédent (Alt+←)"), () => GoHistory(-1), Theme.Ink2);
-        _forward = Ui.IconButton("", T("Suivant (Alt+→)"), () => GoHistory(1), Theme.Ink2);
         var paneMenu = SideIconButton("", T("Menu"));
         paneMenu.Flyout = AppMenu();
         var showPane = SideIconButton("\uE8A0", T("Afficher la barre latérale"));
@@ -159,46 +151,28 @@ public sealed partial class ShellView : Grid
         _paneTools.Children.Add(paneMenu); _paneTools.Children.Add(showPane);
         top.Children.Add(_paneTools);
         Grid.SetColumn(_back, 1); top.Children.Add(_back);
-        Grid.SetColumn(_forward, 2); top.Children.Add(_forward);
-        Search.PlaceholderText = T("Rechercher dans asukey");
-        if (!Theme.Glass) { Search.BorderBrush = Theme.Line2; Search.Background = Theme.Surface; } // sur Mica : champ de recherche de Windows 11
-        // Champ de recherche de Windows 11 (0.1.6) : raccourci « Ctrl+F » et loupe à droite, masqués pendant la saisie.
-        // Encadré foncé bien visible (fond clair, contour gris foncé de 1 px, coins de 6 px), loupe à gauche.
-        Search.Padding = new Thickness(34, 6, 60, 0);
+        Search.PlaceholderText = T("Rechercher");
+        // Champ sans cadre (0.4.4) : fond blanc (voile clair en sombre), contour de la couleur d'accent seulement au focus.
+        // Contraste élevé : le contour reste.
+        Search.Padding = new Thickness(34, 6, 10, 0);
         Search.CornerRadius = Theme.RadiusControl;
         Search.BorderThickness = new Thickness(1);
-        var searchBorder = Theme.Soft(Theme.Ink, 0x8C);
+        Brush searchBorder = Theme.HighContrast ? Theme.Ink : Theme.Transparent;
+        Brush searchBg = Theme.HighContrast ? Theme.Surface : Theme.Dark ? Theme.Soft(Theme.White, 0x14) : Theme.White;
         foreach (var k in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver" }) Search.Resources[k] = searchBorder;
         Search.Resources["TextControlBorderBrushFocused"] = Theme.Accent;
-        foreach (var k in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused" }) Search.Resources[k] = Theme.Surface;
-        Search.BorderBrush = searchBorder; Search.Background = Theme.Surface;
-        var searchIcon = _searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
+        Search.Resources["TextControlBackground"] = searchBg;
+        Search.Resources["TextControlBackgroundPointerOver"] = Theme.HighContrast || !Theme.Dark ? searchBg : Theme.Soft(Theme.White, 0x1C);
+        Search.Resources["TextControlBackgroundFocused"] = Theme.Surface;
+        Search.BorderBrush = searchBorder; Search.Background = searchBg;
+        var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(12, 0, 0, 0); searchIcon.IsHitTestVisible = false;
-        // Raccourci en touche de clavier (0.3.0), comme dans les menus de Windows 11 : fond léger, contour fin, coins de 4 px.
-        var searchHint = new Border
-        {
-            Child = new TextBlock { Text = "Ctrl+F", FontSize = Theme.Caption, Foreground = Theme.Muted }, Padding = new Thickness(6, 1, 6, 2),
-            CornerRadius = Theme.RadiusSmall, Background = Theme.Surface2, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
-        };
-        searchHint.HorizontalAlignment = HorizontalAlignment.Right; searchHint.VerticalAlignment = VerticalAlignment.Center; searchHint.Margin = new Thickness(0, 0, 12, 0); searchHint.IsHitTestVisible = false;
-        Search.TextChanged += (_, _) => searchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ToolTipService.SetToolTip(Search, T("Rechercher (Ctrl+F)"));
-        var searchBox = new Grid { Margin = new Thickness(10, 0, 16, 0), HorizontalAlignment = HorizontalAlignment.Stretch, MaxWidth = 520, Children = { Search, searchIcon, searchHint } };
-        searchBox.HorizontalAlignment = HorizontalAlignment.Stretch; searchBox.Width = double.NaN; // jusqu'à 520 px puis centrée, comme la recherche des apps de Windows 11 (0.1.6)
+        var searchBox = new Grid { Margin = new Thickness(6, 0, 14, 0), Children = { Search, searchIcon } };
         Search.HorizontalAlignment = HorizontalAlignment.Stretch;
-        Search.MinWidth = 260;
-        Grid.SetColumn(searchBox, 3); top.Children.Add(searchBox);
+        Search.MinWidth = 220;
+        Grid.SetColumn(searchBox, 2); top.Children.Add(searchBox);
         InitSuggestions(searchBox);
-        // Aide (0.3.1) : lien texte « Aide » dans la couleur d'accent, sans cadre, à gauche de « Nouvel élément ».
-        var help = new Button
-        {
-            Content = new TextBlock { Text = T("Aide"), FontSize = Theme.Body }, Height = 32, MinHeight = 32, Padding = new Thickness(10, 0, 10, 1),
-            CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-        };
-        Ui.Paint(help, Theme.Transparent, Theme.Hover, Theme.AccentText);
-        help.Click += (_, _) => _ = GuideDialog.ShowAsync();
-        ToolTipService.SetToolTip(help, T("Aide (F1)"));
-        AutomationProperties.SetName(help, T("Aide"));
         // Mode présentation (0.2.0) : rappel bien visible en haut, un clic pour en sortir.
         // Même forme que « Nouvel élément », en orange comme le contour de la fenêtre ; la croix arrête le mode.
         var pillInk = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x1F, 0x14, 0x00));
@@ -217,10 +191,7 @@ public sealed partial class ShellView : Grid
                      ("AccentButtonBorderBrush", PillAmber(0xF5, 0x9E, 0x0B)), ("AccentButtonBorderBrushPointerOver", PillAmber(0xF7, 0xAD, 0x2E)), ("AccentButtonBorderBrushPressed", PillAmber(0xD9, 0x8A, 0x06)) })
             _presentingPill.Resources[pillKey] = pillBrush;
         ToolTipService.SetToolTip(_presentingPill, T("Secrets masqués, asukey visible dans les partages d'écran. Cliquer pour quitter (Ctrl+Maj+P)."));
-        var helpArea = Ui.H(4, _presentingPill, help);
-        helpArea.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(helpArea, 4); top.Children.Add(helpArea);
-        _help = help;
+        Grid.SetColumn(_presentingPill, 4); top.Children.Add(_presentingPill);
         var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => _ = NewItemPickerAsync(), accent: true, glyph: "");
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
@@ -231,32 +202,27 @@ public sealed partial class ShellView : Grid
         _browse.ColumnDefinitions.Add(_listCol);
         _browse.ColumnDefinitions.Add(_detailCol);
         var listPane = _listPane = new Grid { BorderBrush = Theme.Divider, BorderThickness = new Thickness(0, 0, 1, 0) }; // séparation nette liste | fiche (0.3.1)
-        listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // titre de la vue, barre latérale masquée (0.3.1)
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        listPane.Children.Add(_listTitle);
-        var listHead = new Grid { Padding = new Thickness(14, 0, 10, 0), Height = Theme.HeaderHeight, ColumnSpacing = 2 };
+        // En-tête (0.4.4) : le titre de la vue à gauche, « Filtrer » à droite.
+        var listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 8 };
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _categoryButton = new Button { Padding = new Thickness(6, 6, 8, 6), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-        Ui.Paint(_categoryButton, Theme.Transparent, Theme.Hover, Theme.Ink);
-        // Filtres de la liste (0.4.2) : catégorie, puis le coffre ouvert en puce qu'on retire d'un clic.
-        _vaultChip.Click += (_, _) => Navigate("all");
-        listHead.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Children = { _categoryButton, _vaultChip } });
-        var find = Ui.IconButton("", T("Rechercher dans la liste (Ctrl+F)"), FocusSearch, Theme.Ink2);
-        find.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(find, 1); listHead.Children.Add(find);
-        var sort = Ui.IconButton("", T("Trier"), () => { }, Theme.Ink2);
-        sort.Flyout = SortMenu();
-        sort.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(sort, 2); listHead.Children.Add(sort);
-        Grid.SetRow(listHead, 1); listPane.Children.Add(listHead);
-        Grid.SetRow(_drafts, 2); listPane.Children.Add(_drafts);
+        AutomationProperties.SetHeadingLevel(_listTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        listHead.Children.Add(_listTitle);
+        _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+        Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
+        var filterMenu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+        FillFilterMenu(filterMenu); // un menu vide ne s'ouvrirait pas
+        filterMenu.Opening += (_, _) => FillFilterMenu(filterMenu);
+        _filterButton.Flyout = filterMenu;
+        Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
+        listPane.Children.Add(listHead);
+        Grid.SetRow(_drafts, 1); listPane.Children.Add(_drafts);
         _rowsScroll.Content = new StackPanel { Children = { _emptyList, _repeater } };
         var rowsHost = SlimScroll.Wrap(_rowsScroll);
-        Grid.SetRow(rowsHost, 3); listPane.Children.Add(rowsHost); // barre de défilement fine (0.3.1)
+        Grid.SetRow(rowsHost, 2); listPane.Children.Add(rowsHost); // barre de défilement fine (0.3.1)
         _browse.Children.Add(listPane);
         WatchListFocus(listPane);
         var detailHost = BuildDetailHost(); // fiche, avec « ← liste » en fenêtre étroite (0.4.1)
@@ -265,7 +231,7 @@ public sealed partial class ShellView : Grid
         AutomationProperties.SetName(_repeater, T("Éléments"));
         Grid.SetColumn(_main, 1); Grid.SetRow(_main, 1); Children.Add(_main);
 
-        _window.SetDragRegion(drag, appMenu, hidePane, paneMenu, showPane, _back, _forward, Search, helpArea, help, _presentingPill, newItem);
+        _window.SetDragRegion(drag, hidePane, paneMenu, showPane, _back, Search, _presentingPill, newItem);
         InitSidebarPane();
         InitNarrow(); // fenêtre étroite (0.4.1)
 
@@ -339,7 +305,7 @@ public sealed partial class ShellView : Grid
     private void OnDataChanged()
     {
         if (_host.Session == null) return;
-        MarkReportDirty(); _expiring = null;
+        MarkReportDirty();
         BuildSidebar();
         if (ReferenceEquals(_main.Child, _browse))
         {
@@ -372,7 +338,7 @@ public sealed partial class ShellView : Grid
     /// <summary>Dernier rapport connu, éventuellement en cours de recalcul (liste, fiche, barre latérale) : jamais de gel.</summary>
     public WatchtowerReport? CurrentReport() { if (_reportDirty && !_reportInFlight) ScheduleReport(); return _report; }
 
-    public void InvalidateReport() { MarkReportDirty(); _expiring = null; BuildSidebar(); }
+    public void InvalidateReport() { MarkReportDirty(); BuildSidebar(); }
 
     private void MarkReportDirty() { _reportDirty = true; ScheduleReport(); }
 
@@ -406,8 +372,6 @@ public sealed partial class ShellView : Grid
             });
         });
     }
-    private List<(VaultItem Item, DateTime When)>? _expiring;
-    public List<(VaultItem Item, DateTime When)> Expiring() => _expiring ??= Watchtower.Upcoming(S.Items, 30);
 
     /// <summary>Affiche une page dans la zone principale, avec un fondu court si elle change.</summary>
     private void ShowMain(UIElement page)
@@ -447,19 +411,19 @@ public sealed partial class ShellView : Grid
         if (_filter.StartsWith("tag:", StringComparison.Ordinal)) it.Tags.Add(_filter[4..]);
         if (service != null) { it.Title = service.Name; if (service.Url.Length > 0) it.Fields["url"] = service.Url; }
         var r = await ItemEditor.ShowAsync(_host, it, isNew: true, canGoBack);
-        if (r == EditorResult.Saved) { MarkReportDirty(); _expiring = null; OpenItem(it.Id); }
+        if (r == EditorResult.Saved) { MarkReportDirty(); OpenItem(it.Id); }
         return r;
     }
 
     public async Task EditAsync(VaultItem it)
     {
         var copy = it.Clone();
-        if (await ItemEditor.EditAsync(_host, copy, isNew: false)) { MarkReportDirty(); _expiring = null; BuildSidebar(); RefreshList(); Select(copy.Id, record: false); }
+        if (await ItemEditor.EditAsync(_host, copy, isNew: false)) { MarkReportDirty(); BuildSidebar(); RefreshList(); Select(copy.Id, record: false); }
     }
 
     public void AfterRemoval()
     {
-        MarkReportDirty(); _expiring = null; _selected = null; BuildSidebar(); RefreshList();
+        MarkReportDirty(); _selected = null; BuildSidebar(); RefreshList();
         if (_itemIds.Count > 0) Select(_itemIds[0], record: false); else ShowEmptyDetail();
     }
 }

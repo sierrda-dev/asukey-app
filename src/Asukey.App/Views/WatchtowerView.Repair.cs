@@ -45,7 +45,7 @@ public sealed partial class WatchtowerView
     private void Begin(List<RepairStep> queue, string? forced)
     {
         _repairQueue = queue;
-        _detailShown = null; // au retour, la Sentinelle s'ouvre sans ancienne liste
+        _listShown = null; // au retour, la Sentinelle s'ouvre sans ancienne liste
         _repairIndex = 0;
         _repairFixed = 0;
         _forcedRepair = forced;
@@ -147,14 +147,13 @@ public sealed partial class WatchtowerView
         var copied = it.Pending?.V == _proposed;
         var stage = !copied ? 1 : hasSite && !_siteOpened ? 2 : 3;
 
-        var root = new StackPanel { Spacing = 18, Padding = new Thickness(32, 22, 32, 48), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var root = new StackPanel { Spacing = 18, Padding = new Thickness(32, 14, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
 
         /* ---------- Retour · reste ---------- */
         var head = new Grid();
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var stop = Ui.Subtle(T("Sentinelle"), () => StopRepair(notify: true), "\uE72B");
-        stop.HorizontalAlignment = HorizontalAlignment.Left; stop.Margin = new Thickness(-10, 0, 0, 0);
+        var stop = BackButton(() => StopRepair(notify: true));
         AutomationProperties.SetName(stop, T("Arrêter et revenir à la Sentinelle"));
         head.Children.Add(stop);
         var left = _repairQueue.Count - _repairIndex;
@@ -217,7 +216,7 @@ public sealed partial class WatchtowerView
                 : T("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site."), 13, muted: true), siteRow));
         steps.Children.Add(StepRow(3, stage, T("Confirme ici"),
             Ui.Text(T("Jusque-là, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors."), 13, muted: true), confirmRow));
-        root.Children.Add(Ui.Card(steps, 0));
+        root.Children.Add(steps); // sans carte depuis la version épurée (0.4.4)
 
         root.Children.Add(Ui.H(18,
             Link(T("Plus tard"), () => { NextStep(); Build(); }),
@@ -245,20 +244,20 @@ public sealed partial class WatchtowerView
         heading.Margin = new Thickness(0, 3, 0, 0);
         AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         AutomationProperties.SetName(heading, done ? T("Étape {0} sur 3, faite : {1}", n, title) : now ? T("Étape {0} sur 3, en cours : {1}", n, title) : T("Étape {0} sur 3 : {1}", n, title));
-        var g = new Grid { ColumnSpacing = 14, Padding = new Thickness(18, 16, 18, 18) };
+        var g = new Grid { ColumnSpacing = 16, Padding = new Thickness(0, 20, 0, 20) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.Children.Add(mark);
         var col = Ui.V(10, heading, body, actions);
         Grid.SetColumn(col, 1); g.Children.Add(col);
-        return new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, n == 1 ? 0 : 1, 0, 0), Child = g };
+        return new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = g };
     }
 
     private void BuildRepairDone()
     {
         if (_host.Session is not { } s) return;
         _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches);
-        var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 22, 32, 48), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 40, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
         var clear = _report.Alerts == 0;
         var doneTitle = Ui.Heading(clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), 24);
         AutomationProperties.SetHeadingLevel(doneTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);

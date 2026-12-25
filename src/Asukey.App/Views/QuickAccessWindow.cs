@@ -108,7 +108,7 @@ public sealed class QuickAccessWindow : Window
             var vault = several ? s.Vaults.FirstOrDefault(v => v.Id == it.VaultId) : null;
             var sub = it.Field("username") is { Length: > 0 } u ? u : Ui.CategoryLabel(it.Category);
             if (vault != null) sub += " · " + vault.Name;
-            AddRow(ShellView.ItemIcon(it, 32, vault != null ? Theme.Parse(vault.Color) : null), it.Title, sub, it, null);
+            AddRow(ShellView.ItemIcon(it, 32), it.Title, sub, it, null);
         }
         AddActions(q);
         if (_results.Count == 0)

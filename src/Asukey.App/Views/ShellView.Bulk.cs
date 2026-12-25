@@ -195,7 +195,7 @@ public sealed partial class ShellView
     /// <summary>Après une action groupée : liste et barre latérale à jour, sélection gardée si les éléments sont encore affichés.</summary>
     private Task AfterBulk(string? message)
     {
-        MarkReportDirty(); _expiring = null;
+        MarkReportDirty();
         BuildSidebar(); RefreshList(); PruneMulti();
         if (message != null) _host.Notify(message);
         if (BulkActive) { HighlightSelection(); ShowBulk(); }

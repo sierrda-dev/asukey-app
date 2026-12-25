@@ -185,6 +185,24 @@ internal static class Ui
         return b;
     }
 
+    /// <summary>Bouton texte dans la couleur des liens, sans fond (0.4.4) : action principale d'une fiche.</summary>
+    public static Button LinkButton(string label, Action click)
+    {
+        var b = new Button { Content = label, MinHeight = 32, Padding = new Thickness(12, 5, 12, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        Paint(b, Theme.Transparent, Theme.Hover, Theme.AccentText);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    /// <summary>Bouton gris clair, texte dans la couleur des liens (0.4.4) : « Changer », « Reprendre » au bout d'une ligne.</summary>
+    public static Button Tonal(string label, Action click)
+    {
+        var b = new Button { Content = label, MinHeight = 32, Padding = new Thickness(14, 5, 14, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        Paint(b, Theme.Tonal, Theme.TonalHover, Theme.AccentText, Theme.HighContrast ? Theme.Ink : null);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
     /// <summary>Bouton icône seul (30 × 30), avec nom accessible et infobulle.</summary>
     public static Button IconButton(string glyph, string name, Action click, Brush? color = null)
     {
@@ -332,6 +350,34 @@ internal static class Ui
         var icon = Icon(CategoryGlyph(category), size * 0.5, Theme.White);
         icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
         return new Border { Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new SolidColorBrush(Theme.CategoryColor(category)), Child = icon };
+    }
+
+    /// <summary>
+    /// Tuile neutre des listes (0.4.4) : fond gris très clair ; initiales dans la couleur propre au nom (blanches en
+    /// sombre), ou icône de la catégorie. Les logos des sites restent ainsi la seule couleur forte de la liste.
+    /// </summary>
+    public static Border QuietTile(string category, string title, double size = 36)
+    {
+        if (Theme.HighContrast) return Tile(category, title, size);
+        var tile = new Border { Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = Theme.QuietTile };
+        var name = title.Trim();
+        if (name.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) name = name[4..];
+        if (category is "login" or "password" && name.Length > 0)
+        {
+            var letters = new string(name.Where(char.IsLetterOrDigit).Take(2).ToArray());
+            if (letters.Length == 0) letters = name[..1];
+            tile.Child = new TextBlock
+            {
+                Text = char.ToUpper(letters[0], Culture) + letters[1..], FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                FontSize = size * (letters.Length > 1 ? 0.38 : 0.44), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Theme.Dark ? Theme.White : new SolidColorBrush(Theme.Mix(Theme.FromText(name.ToLowerInvariant()), Microsoft.UI.Colors.Black, 0.35)),
+            };
+            return tile;
+        }
+        var icon = Icon(CategoryGlyph(category), size * 0.5, Theme.Ink2);
+        icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
+        tile.Child = icon;
+        return tile;
     }
 
     /// <summary>

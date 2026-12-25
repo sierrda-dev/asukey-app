@@ -28,6 +28,8 @@
     <HoursBetweenUpdateChecks>0</HoursBetweenUpdateChecks>
     <!-- Démarrage plus rapide (0.1.5) : code précompilé dans le paquet de publication (release.ps1 -NoReadyToRun pour s'en passer). -->
     <PublishReadyToRun Condition="'$(Configuration)' == 'Release' and '$(PublishReadyToRun)' == ''">true</PublishReadyToRun>
+    <!-- Captures d'écran avec le coffre d'exemple (ShellView.Captures.cs) : jamais dans l'app distribuée. -->
+    <DefineConstants Condition="'$(Captures)' == 'true'">$(DefineConstants);CAPTURES</DefineConstants>
     <!-- WMC1006 : le compilateur XAML cherche Asukey.Core.dll avant qu'il soit compilé ; sans conséquence. -->
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);WMC1006</MSBuildWarningsAsMessages>
   </PropertyGroup>

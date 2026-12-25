@@ -4,11 +4,9 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Astuces de première ouverture (0.4.2) : trois bulles au plus, une seule fois, qu'on peut passer.</summary>
+/// <summary>Astuces de première ouverture (0.4.2) : deux bulles au plus, une seule fois, qu'on peut passer.</summary>
 public sealed partial class ShellView
 {
-    private Button? _pinButton;
-
     private static bool OnScreen(FrameworkElement e) => e.XamlRoot != null && e.ActualWidth > 0 && e.Visibility == Visibility.Visible;
 
     private void ShowNavTips()
@@ -20,10 +18,8 @@ public sealed partial class ShellView
         var steps = new List<(FrameworkElement Target, string Title, string Text)>();
         if (OnScreen(Search))
             steps.Add((Search, T("Une seule recherche"), T("Elle couvre tous tes coffres. Tape plusieurs mots pour affiner, par exemple « box famille ».")));
-        if (_pinButton is { } pin && OnScreen(pin))
-            steps.Add((pin, T("Épinglés"), T("Épingle un tag ou une catégorie pour l'avoir toujours à un clic.")));
-        if (OnScreen(_categoryButton))
-            steps.Add((_categoryButton, T("Des filtres qui restent"), T("La catégorie choisie reste quand tu changes de rubrique. Dans un coffre, sa puce te ramène à tous les coffres.")));
+        if (OnScreen(_filterButton))
+            steps.Add((_filterButton, T("Filtrer et trier"), T("Catégories, tags et ordre de la liste sont ici. La catégorie choisie reste quand tu changes de rubrique.")));
         if (steps.Count > 0) Show(0);
 
         void Show(int i)

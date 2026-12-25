@@ -12,8 +12,8 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Fiche d'un élément : barre d'actions, grande tuile, champs dans une carte
-/// (actions au survol), code 2FA en direct, passkeys, pièces jointes, historique.
+/// Fiche d'un élément : barre d'actions, grande tuile, champs séparés par un trait fin, sans cadre depuis la 0.4.4
+/// (clic : copier), code 2FA en direct, passkeys, pièces jointes, historique.
 /// </summary>
 public sealed class ItemDetail : Grid
 {
@@ -30,39 +30,51 @@ public sealed class ItemDetail : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        /* ---------- Barre de la fiche : propriétaire | coffre ▾ ........ Modifier ⋮ ---------- */
-        var bar = new Grid { Padding = new Thickness(24, 0, 16, 0), Height = Theme.HeaderHeight, ColumnSpacing = 6 }; // même hauteur que l'en-tête de la liste : contenus alignés
+        /* ---------- Barre de la fiche : ........ ☆ Modifier ⋯ ---------- */
+        var bar = new Grid { Padding = new Thickness(32, 0, 16, 0), Height = Theme.HeaderHeight, ColumnSpacing = 6 }; // même hauteur que l'en-tête de la liste : contenus alignés
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        /* Emplacement (0.3.1) : propriétaire et coffre dans une seule étiquette, aux coins des autres boutons de la barre
-           (4 px). Un clic ouvre le panneau « Emplacement » : qui possède l'élément, son coffre, « Déplacer » et qui y a accès. */
+        /* Emplacement : le coffre et les tags sous le titre (0.4.4). Un clic ouvre le panneau « Emplacement » : qui possède
+           l'élément, son coffre, « Déplacer » et qui y a accès. */
         var profile = S.Data.Profile;
         var foreign = vault?.Shared == true && !vault.IsOwner;
         var ownerName = foreign ? vault!.OwnerName ?? "" : profile?.FullName is { Length: > 0 } n ? n : Environment.UserName;
         var ownerPhoto = foreign ? null : profile?.Photo;
         var targets = S.Vaults.Where(v => v.Id != it.VaultId && S.CanEdit(v.Id)).ToList();
         var canMove = canEdit && it.DeletedAt == null && targets.Count > 0;
-        var sep = new Border { Width = 1, Height = 16, Background = Theme.Line2, Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Center };
+        var placeText = string.Join(" · ", new[] { vault?.Name ?? "" }.Concat(it.Tags).Where(x => x.Length > 0));
+        var placeLine = new Grid { ColumnSpacing = 8 };
+        placeLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        placeLine.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        placeLine.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        placeLine.Children.Add(new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Theme.Parse(vault?.Color ?? "#1a6ef5")), VerticalAlignment = VerticalAlignment.Center });
+        var placeLabel = Ui.Text(placeText, Theme.Body, muted: true, wrap: false);
+        Grid.SetColumn(placeLabel, 1); placeLine.Children.Add(placeLabel);
+        var placeChevron = Ui.Icon("\uE70D", 10, Theme.Muted); placeChevron.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(placeChevron, 2); placeLine.Children.Add(placeChevron);
         var place = new Button
         {
-            Content = Ui.H(8, Ui.Avatar(ownerName, ownerPhoto, 20), Ui.Text(ownerName, Theme.Body, wrap: false), sep, Ui.VaultTile(vault, 20), Ui.Text(vault?.Name ?? "", Theme.Body, wrap: false), Ui.Icon("\uE70D", 10, Theme.Ink2)),
-            MinHeight = 32, Padding = new Thickness(8, 4, 10, 4), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,
+            Content = placeLine, Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(-8, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
         };
-        // Sans fond au repos (0.3.1) : seul le survol marque l'étiquette, comme « Envoi sécurisé » à droite.
-        Ui.Paint(place, Theme.Transparent, Theme.Hover, Theme.Ink);
+        Ui.Paint(place, Theme.Transparent, Theme.Hover, Theme.Muted);
         AutomationProperties.SetName(place, T("Emplacement : {0}, coffre {1}", ownerName, vault?.Name ?? ""));
         ToolTipService.SetToolTip(place, T("Emplacement"));
         place.Flyout = PlaceFlyout(vault, ownerName, ownerPhoto, canMove);
-        var crumb = Ui.H(8, place);
-        if (!canEdit) crumb.Children.Add(Ui.Chip(T("Lecture seule"), glyph: "\uE7B3"));
-        crumb.VerticalAlignment = VerticalAlignment.Center;
-        bar.Children.Add(crumb);
+        if (!canEdit)
+        {
+            var readOnly = Ui.Chip(T("Lecture seule"), glyph: "\uE7B3");
+            readOnly.HorizontalAlignment = HorizontalAlignment.Left;
+            bar.Children.Add(readOnly);
+        }
         var actions = Ui.H(4);
         if (it.DeletedAt == null)
         {
-            // « Envoi sécurisé » (pas « Partager ») : évite la confusion avec le partage de coffre (sidebar Partage).
-            if (S.Policy.AllowSecureSend) actions.Children.Add(Ui.Subtle(T("Envoi sécurisé"), () => _ = SendAsync(), "\uE72D"));
-            if (canEdit) actions.Children.Add(Ui.Subtle(T("Modifier"), () => _ = _shell.EditAsync(it), "\uE70F")); // discret comme « Envoi sécurisé » (0.3.1)
+            // « Envoi sécurisé » est dans « ⋯ » (0.4.4).
+            if (canEdit)
+            {
+                actions.Children.Add(FavoriteButton());
+                actions.Children.Add(Ui.LinkButton(T("Modifier"), () => _ = _shell.EditAsync(it)));
+            }
             actions.Children.Add(MoreButton(canEdit));
         }
         else if (canEdit)
@@ -80,28 +92,20 @@ public sealed class ItemDetail : Grid
         Children.Add(bar);
 
         /* ---------- Corps ---------- */
-        var body = new StackPanel { Spacing = 16, MaxWidth = 760, Padding = new Thickness(16, 10, 16, 48), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var body = new StackPanel { MaxWidth = 664, Padding = new Thickness(32, 14, 32, 48), HorizontalAlignment = HorizontalAlignment.Stretch };
         var scroll = new ScrollViewer { Content = new Grid { Children = { body } } };
         Grid.SetRow(scroll, 1); Children.Add(SlimScroll.Wrap(scroll));
 
-        // Grande icône (avec étoile si favori) et titre
-        var hero = new Grid { ColumnSpacing = 18, Margin = new Thickness(16, 8, 0, 2) };
+        // Grande icône, titre, coffre et tags
+        var hero = new Grid { ColumnSpacing = 20, Margin = new Thickness(0, 0, 0, 26) };
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         hero.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var icon = ShellView.ItemIcon(it, 64); // grande icône (0.3.1), à l'échelle du titre
-        if (canEdit && it.DeletedAt == null)
-        {
-            var favButton = new Button { Content = icon, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = Theme.RadiusCard };
-            Ui.Paint(favButton, Theme.Transparent, Theme.Transparent, Theme.Ink);
-            favButton.Click += (_, _) => _ = _host.VaultAsync(() => S.SetFavorite(it.Id, !it.Fav));
-            var favName = it.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris");
-            AutomationProperties.SetName(favButton, favName); ToolTipService.SetToolTip(favButton, favName);
-            hero.Children.Add(favButton);
-        }
-        else hero.Children.Add(icon);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        hero.Children.Add(icon);
         var title = Ui.Heading(it.Title, 28); title.IsTextSelectionEnabled = true; title.VerticalAlignment = VerticalAlignment.Center;
-        var titles = Ui.V(6, title);
-        if (it.Tags.Count > 0) { var tagRow = Ui.H(6); foreach (var t in it.Tags.Take(6)) tagRow.Children.Add(Ui.Chip(t, Theme.Tag, Theme.Soft(Theme.Tag, 0x1E))); titles.Children.Add(tagRow); }
+        AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        var titles = Ui.V(3, title, place);
         titles.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(titles, 1); hero.Children.Add(titles);
         body.Children.Add(hero);
@@ -110,10 +114,10 @@ public sealed class ItemDetail : Grid
         // « 2FA disponible » n'est plus une alerte ici (0.3.1) : le bloc « Sécurité de connexion » le montre.
         var issues = _shell.CurrentReport()?.IssuesFor(it.Id).Where(x => x != "twofa").ToList() ?? [];
         if (issues.Count > 0)
-            body.Children.Add(Ui.Banner(string.Join(" · ", issues.Select(x => x == "expiring" && Watchtower.ExpiryOf(it) is { } when
+            body.Children.Add(Notice(Sentence(string.Join(" · ", issues.Select(x => x == "expiring" && Watchtower.ExpiryOf(it) is { } when
                     ? (when < DateTime.Today ? T("expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("expire le {0}", when.ToString("d MMMM yyyy", Culture)))
-                    : IssueLabel(x))), issues.Any(x => x is "breached" or "weak" or "reused") ? "bad" : "warn",
-                canEdit && it.Pending == null && it.Field("password").Length > 0 ? Ui.Button(T("Changer"), () =>
+                    : IssueLabel(x)))) + ".", issues.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn,
+                canEdit && it.Pending == null && it.Field("password").Length > 0 ? Ui.Tonal(T("Changer"), () =>
                 {
                     if (issues.Any(x => x is "breached" or "weak" or "reused" or "old")) _shell.ChangePasswordGuided(it.Id);
                     else _ = _shell.EditAsync(it);
@@ -121,14 +125,10 @@ public sealed class ItemDetail : Grid
 
         // Changement de mot de passe commencé (0.4.4) : la fiche a encore l'ancien, on le dit tant que ce n'est pas confirmé.
         if (it.Pending != null && it.DeletedAt == null)
-            body.Children.Add(Ui.Banner(T("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation."), "info",
-                canEdit ? Ui.Button(T("Reprendre"), () => _shell.ChangePasswordGuided(it.Id)) : null));
+            body.Children.Add(Notice(T("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation."), Theme.Ink2,
+                canEdit ? Ui.Tonal(T("Reprendre"), () => _shell.ChangePasswordGuided(it.Id)) : null));
 
-        // Sécurité de connexion (0.3.1) : un seul bloc compact pour le mot de passe, la 2FA et la clé d'accès ; il remplace
-        // les encadrés « Clé d'accès disponible » et la mention « 2FA disponible » du bandeau d'alertes.
-        if (SignInSecurity(it, canEdit) is { } signIn) body.Children.Add(signIn);
-
-        // Champs principaux dans une carte ; adresses web et champs personnalisés en dessous, sans cadre.
+        // Champs, puis adresses web : une seule suite de lignes séparées par un trait fin, sans carte (0.4.4).
         var fields = new StackPanel();
         var defs = FieldDefs.For(it.Category).ToList();
         foreach (var (k, _) in it.Fields.Where(kv => defs.All(d => d.Key != kv.Key))) defs.Add(new FieldDef(k, k));
@@ -138,16 +138,12 @@ public sealed class ItemDetail : Grid
             var v = it.Field(d.Key);
             if (v.Length == 0) continue;
             if (d.Kind == FieldKind.Url) { websites.Add((d.Label, v)); continue; }
-            if (d.Kind == FieldKind.Totp) fields.Children.Add(TotpRow(T("mot de passe à usage unique"), v, registerTimer));
-            else fields.Children.Add(Row(d.Label.ToLower(Culture), v, FieldDefs.IsSecret(d), false, d.Key,
+            if (d.Kind == FieldKind.Totp) fields.Children.Add(TotpRow(T("Code à usage unique"), v, registerTimer));
+            else fields.Children.Add(Row(d.Label, v, FieldDefs.IsSecret(d), false, d.Key,
                 monospace: d.Key is "privateKey" or "publicKey" or "iban" or "number" or "credential" or "secret", strength: d.Key == "password"));
         }
-        // Sites web sous la carte, sans cadre (0.3.1) : la carte garde les secrets (identifiant, mot de passe, code).
         foreach (var c in it.Custom.Where(c => c.Type == "url" && c.Value.Length > 0)) websites.Add((c.Label, c.Value));
-        var sites = new StackPanel();
-        foreach (var (label, value) in websites) sites.Children.Add(WebsiteRow(label.Trim().Length > 0 ? label.ToLower(Culture) : T("site web"), value)); // site sans libellé : « site web »
-        foreach (var r in sites.Children.OfType<Grid>()) r.BorderThickness = new Thickness(0);
-        // Passkeys (0.2.0) : dans la carte principale, sous l'identifiant, avec leur date de création, comme un champ.
+        // Passkeys (0.2.0) : sous l'identifiant, avec leur date de création, comme un champ.
         if (it.Passkeys is { Count: > 0 } pks)
         {
             var at = Math.Min(fields.Children.Count, new[] { "signin", "username", "email" }.Count(k => it.Field(k).Length > 0)); // après l'identifiant
@@ -156,12 +152,12 @@ public sealed class ItemDetail : Grid
                 var created = p.Created > 0 ? T("créée {0}", Moment(DateTimeOffset.FromUnixTimeMilliseconds(p.Created).ToLocalTime())) : T("Clé d'accès");
                 var site = Watchtower.HostOf(it.Field("url"));
                 var sub = site.Length > 0 && !site.EndsWith(p.RpId, StringComparison.OrdinalIgnoreCase) ? $"{created} · {p.RpId}" : created;
-                var row = RowShell(Ui.V(0, FieldLabel(T("passkey")), Ui.Text(sub, 15)));
+                var row = RowShell(Ui.V(0, FieldLabel(T("Clé d'accès")), Ui.Text(sub, 15)));
                 var pkIcon = Ui.Icon("\uE8D7", 16, Theme.AccentText); // toujours visible ; la flèche le remplace au survol
                 pkIcon.Margin = new Thickness(0, 0, 6, 0);
                 ToolTipService.SetToolTip(pkIcon, p.UserName.Length > 0 ? T("Clé d'accès pour {0} sur {1}", p.UserName, p.RpId) : p.RpId);
                 var pk = p;
-                HoverCopy(row, T("passkey"), null, pkIcon, menu =>
+                HoverCopy(row, T("Clé d'accès"), null, pkIcon, menu =>
                 {
                     if (!canEdit) return;
                     menu.Items.Add(MenuItem(T("Supprimer la clé d'accès"), async () =>
@@ -174,9 +170,11 @@ public sealed class ItemDetail : Grid
                 fields.Children.Insert(at++, row);
             }
         }
-        if (fields.Children.Count > 0) { LastRow(fields); body.Children.Add(Ui.Card(fields, 0)); }
-        // Texte des sites aligné sur celui de la carte (bordure de 1 px).
-        if (sites.Children.Count > 0) { sites.Margin = new Thickness(1, 4, 0, 0); body.Children.Add(sites); }
+        foreach (var (label, value) in websites) fields.Children.Add(WebsiteRow(label.Trim().Length > 0 ? label : T("Site web"), value));
+        if (fields.Children.Count > 0) body.Children.Add(Lines(fields, first: true));
+
+        // Sécurité de connexion : un seul bloc pour le mot de passe, la 2FA et la clé d'accès, sous les champs (0.4.4).
+        if (SignInSecurity(it, canEdit) is { } signIn) body.Children.Add(signIn);
 
         var custom = it.Custom.Where(c => c.Value.Length > 0 && c.Type != "url").ToList();
         if (custom.Count > 0)
@@ -184,10 +182,8 @@ public sealed class ItemDetail : Grid
             var box = new StackPanel();
             foreach (var c in custom)
                 box.Children.Add(c.Type == "totp" ? TotpRow(c.Label, c.Value, registerTimer) : Row(c.Label, c.Value, c.Type == "secret", false, "custom:" + c.Label));
-            foreach (var r in box.Children.OfType<Grid>()) r.BorderThickness = new Thickness(0);
-            body.Children.Add(Section(T("Détails"), box));
+            body.Children.Add(Section(T("Détails"), Lines(box)));
         }
-
 
         // Pièces jointes
         if ((it.Attachments?.Count ?? 0) > 0 || (canEdit && it.DeletedAt == null && it.Category == Categories.Document))
@@ -228,17 +224,17 @@ public sealed class ItemDetail : Grid
             if (canEdit && it.DeletedAt == null)
             {
                 var add = Ui.Subtle(T("Ajouter un fichier"), () => _ = AddFileAsync(), "");
-                add.Margin = new Thickness(8);
+                add.Margin = new Thickness(-10, 4, 0, 0); add.HorizontalAlignment = HorizontalAlignment.Left;
                 box.Children.Add(add);
             }
-            body.Children.Add(Section(T("Pièces jointes"), Ui.Card(box, 0)));
+            body.Children.Add(Section(T("Pièces jointes"), Lines(box)));
         }
 
         // Notes
         if (it.Notes.Length > 0)
         {
-            var notes = Ui.Text(it.Notes, Theme.Body, select: true); notes.LineHeight = 20;
-            body.Children.Add(Section(T("Notes"), Ui.Card(notes, 16)));
+            var notes = Ui.Text(it.Notes, Theme.Body, select: true); notes.LineHeight = 22;
+            body.Children.Add(Section(T("Notes"), notes));
         }
 
         // Anciens mots de passe
@@ -246,17 +242,12 @@ public sealed class ItemDetail : Grid
         {
             var hist = new StackPanel();
             foreach (var h in Enumerable.Reverse(it.History)) hist.Children.Add(Row(Ui.Date(h.T), h.V, true, false, "history", monospace: true));
-            LastRow(hist);
-            var exp = new Expander
-            {
-                Header = Ui.Text(T("Anciens mots de passe ({0})", it.History.Count), 13, bold: true, muted: true), Content = hist,
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, CornerRadius = Theme.RadiusCard,
-            };
-            body.Children.Add(exp);
+            body.Children.Add(Disclosure(T("Anciens mots de passe ({0})", it.History.Count), Lines(hist)));
         }
 
-        // Qui a accès (0.0.7)
-        if (vault != null && it.DeletedAt == null)
+        // Qui a accès (0.0.7) : seulement si quelqu'un d'autre y a accès, ou l'a reçu par envoi sécurisé (0.4.4).
+        var sends = S.Sends.Where(x => x.ItemId == it.Id).Reverse().Take(10).ToList();
+        if (vault != null && it.DeletedAt == null && (vault.Shared || sends.Count > 0))
         {
             var who = new StackPanel();
             if (vault.Shared)
@@ -268,7 +259,6 @@ public sealed class ItemDetail : Grid
                 }
             }
             else who.Children.Add(RowShell(Ui.H(12, Ui.Avatar(ownerName, profile?.Photo, 30), Ui.V(0, Ui.Text(ownerName, 14.5, wrap: false), Ui.Text(T("Toi seul : ce coffre n'est pas partagé."), 12, muted: true)))));
-            var sends = S.Sends.Where(x => x.ItemId == it.Id).Reverse().Take(10).ToList();
             foreach (var x in sends)
             {
                 var expired = x.Expires < Clock.Now();
@@ -277,8 +267,7 @@ public sealed class ItemDetail : Grid
                 who.Children.Add(RowShell(Ui.H(12, badge, Ui.V(0, Ui.Text(to, 14.5, wrap: false),
                     Ui.Text((expired ? T("Envoi sécurisé du {0} · expiré", Ui.Date(x.Created)) : T("Envoi sécurisé du {0} · lisible jusqu'au {1}", Ui.Date(x.Created), Ui.Date(x.Expires))), 12, muted: true)))));
             }
-            LastRow(who);
-            body.Children.Add(Section(T("Qui a accès"), Ui.Card(who, 0)));
+            body.Children.Add(Section(T("Qui a accès"), Lines(who)));
         }
 
         // Historique des modifications (0.0.7) : versions enregistrées, avec auteur et appareil.
@@ -300,40 +289,85 @@ public sealed class ItemDetail : Grid
                 }
                 list.Children.Add(row);
             }
-            LastRow(list);
-            body.Children.Add(new Expander
-            {
-                Header = Ui.Text(T("Historique des modifications ({0})", versions.Count + 1), 13, bold: true, muted: true), Content = list,
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, CornerRadius = Theme.RadiusCard,
-            });
+            body.Children.Add(Disclosure(T("Historique des modifications ({0})", versions.Count + 1), Lines(list)));
         }
 
-        // Pied : « › Dernière modification lundi 9 novembre 2026 à 20:11:03 », dépliable (création, auteur, mot de passe).
+        // Pied : « Dernière modification hier à 20:11 », dépliable (création, auteur, mot de passe).
         var when = DateTimeOffset.FromUnixTimeMilliseconds(it.Updated).ToLocalTime();
         var details = Ui.V(2, Ui.Text(T("Créé le {0}", Ui.Date(it.Created)), 13, muted: true));
         if (it.By != null) details.Children.Add(Ui.Text(T("Modifié par {0}", it.By), 13, muted: true));
         if (it.Field("password").Length > 0 && it.PwChanged is { } pc) details.Children.Add(Ui.Text(T("Mot de passe changé le {0}", Ui.Date(pc)), 13, muted: true));
-        details.Margin = new Thickness(34, 2, 0, 0); details.Visibility = Visibility.Collapsed;
-        var chevron = Ui.Icon("", 11, Theme.Ink2);
-        var lastMod = new Button
-        {
-            Content = Ui.H(12, chevron, new TextBlock { Text = T("Dernière modification {0}", Moment(when)), FontSize = Theme.Body, Foreground = Theme.Ink2 }),
-            Padding = new Thickness(10, 6, 10, 6), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        Ui.Paint(lastMod, Theme.Transparent, Theme.Hover, Theme.Ink2);
-        lastMod.Click += (_, _) =>
-        {
-            var open = details.Visibility == Visibility.Collapsed;
-            details.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            chevron.Glyph = open ? "" : "";
-        };
-        body.Children.Add(Ui.V(0, lastMod, details));
+        details.Margin = new Thickness(0, 0, 0, 12);
+        body.Children.Add(Disclosure(T("Dernière modification {0}", Moment(when)), details));
     }
 
-    /// <summary>Titre de section au style Windows 11 (0.2.0) : « Qui a accès », « Pièces jointes »… sans capitales.</summary>
-    // Titre de section en petites capitales (0.3.1), comme les mois de la liste : « DÉTAILS », « QUI A ACCÈS ».
-    private static StackPanel Section(string title, UIElement content) => Ui.V(6,
-        new TextBlock { Text = title.ToUpper(Culture), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, CharacterSpacing = 40, Foreground = Theme.Ink, Margin = new Thickness(17, 20, 0, 4) }, content);
+    /* ---------- Mise en page sans cadre (0.4.4) ---------- */
+    private static Border Rule() => new() { Height = 1, Background = Theme.Line };
+
+    private static string Sentence(string s) => s.Length > 0 ? char.ToUpper(s[0], Culture) + s[1..] : s;
+
+    /// <summary>Lignes séparées par un trait fin ; <paramref name="first"/> : un trait aussi au-dessus de la première.</summary>
+    private static StackPanel Lines(StackPanel rows, bool first = false)
+    {
+        for (var i = rows.Children.Count - 1; i >= (first ? 0 : 1); i--) rows.Children.Insert(i, Rule());
+        return rows;
+    }
+
+    /// <summary>Section : trait fin, titre en gras, contenu.</summary>
+    private static StackPanel Section(string title, UIElement content)
+    {
+        var t = new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(0, 23, 0, 8) };
+        AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        return new StackPanel { Children = { Rule(), t, content, new Border { Height = 18 } } };
+    }
+
+    /// <summary>Ligne qui se déplie : trait fin, texte gris, chevron à droite. Remplace les Expander encadrés.</summary>
+    private static StackPanel Disclosure(string title, FrameworkElement content)
+    {
+        content.Visibility = Visibility.Collapsed;
+        var chevron = Ui.Icon("\uE70D", 12, Theme.Ink2); chevron.VerticalAlignment = VerticalAlignment.Center;
+        var g = new Grid { ColumnSpacing = 12 };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.Children.Add(new TextBlock { Text = title, FontSize = Theme.Body, Foreground = Theme.Muted, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(chevron, 1); g.Children.Add(chevron);
+        var b = new Button
+        {
+            Content = g, MinHeight = 46, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(-12, 0, -12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        };
+        Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
+        AutomationProperties.SetName(b, title);
+        AutomationProperties.SetItemStatus(b, T("Replié"));
+        b.Click += (_, _) =>
+        {
+            var open = content.Visibility == Visibility.Collapsed;
+            content.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            chevron.Glyph = open ? "\uE70E" : "\uE70D";
+            AutomationProperties.SetItemStatus(b, open ? T("Déplié") : T("Replié"));
+        };
+        return new StackPanel { Children = { Rule(), b, content } };
+    }
+
+    /// <summary>Alerte de la fiche : le texte dans sa couleur, l'action à droite, sans bandeau.</summary>
+    private static Grid Notice(string text, Brush color, Button? action)
+    {
+        var g = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 18) };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.Children.Add(new TextBlock { Text = text, FontSize = Theme.Body, Foreground = color, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
+        if (action != null) { action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 1); g.Children.Add(action); }
+        return g;
+    }
+
+    /// <summary>Étoile des favoris : pleine et jaune quand l'élément en fait partie.</summary>
+    private Button FavoriteButton()
+    {
+        var name = _it.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris");
+        var b = Ui.IconButton("\uE734", name, () => _ = _host.VaultAsync(() => S.SetFavorite(_it.Id, !_it.Fav)), Theme.Ink2);
+        if (_it.Fav) b.Content = new FontIcon { Glyph = "\uE735", FontSize = 16, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), Foreground = Theme.Star };
+        return b;
+    }
 
     /// <summary>« aujourd'hui à 15:11 », « hier à 15:11 », « 25 nov. 2026 à 15:11 » (0.2.0, sans les secondes).</summary>
     internal static string Moment(DateTimeOffset when)
@@ -345,9 +379,6 @@ public sealed class ItemDetail : Grid
         if (day == today.AddDays(-1)) return T("hier à {0}", hour);
         return T("le {0} à {1}", when.ToString(day.Year == today.Year ? "d MMM" : "d MMM yyyy", Culture), hour);
     }
-
-    /// <summary>La dernière ligne d'une carte n'a pas de séparateur.</summary>
-    private static void LastRow(StackPanel p) { if (p.Children.Count > 0 && p.Children[^1] is Grid g) g.BorderThickness = new Thickness(0); }
 
     /// <summary>Le site accepte les clés d'accès (catalogue intégré ou liste publique) : page où en créer une, sinon le site.</summary>
     private static (bool Accepts, Uri? Go) PasskeyOffer(VaultItem it)
@@ -364,14 +395,14 @@ public sealed class ItemDetail : Grid
     }
 
     /// <summary>
-    /// « Sécurité de connexion » (0.4.1, piste « Parcours ») : un seul bloc par identifiant. En haut, le niveau et sa
-    /// phrase ; en dessous, trois étapes reliées : mot de passe, 2FA, clé d'accès. Une étape configurée prend sa couleur
-    /// (orange, jaune, vert) avec une coche ; une étape absente reste un cercle en pointillé gris. L'action unique est
+    /// « Sécurité de connexion » (0.4.1, piste « Parcours ») : un seul bloc par identifiant, sans cadre depuis la
+    /// 0.4.4. En haut, le niveau ; en dessous, trois étapes reliées : mot de passe, 2FA, clé d'accès. Une étape configurée est un disque
+    /// plein de sa couleur (orange, jaune, vert) avec une coche ; une étape absente reste un cercle en pointillé gris. L'action unique est
     /// l'étape manquante elle-même : cercle en pointillé bleu avec un « + », la clé d'accès d'abord, sinon la 2FA, et
     /// seulement si le site l'accepte. Rien à faire au niveau maximal. Le détail s'ouvre au survol ou au clic du titre.
     /// Clic droit sur l'étape à ajouter : « Ne plus proposer » (rangé avec les alertes ignorées de la Sentinelle).
     /// </summary>
-    private Border? SignInSecurity(VaultItem it, bool canEdit)
+    private StackPanel? SignInSecurity(VaultItem it, bool canEdit)
     {
         if (it.Category != Categories.Login || it.DeletedAt != null) return null;
         var hasPw = it.Field("password").Length > 0;
@@ -407,12 +438,10 @@ public sealed class ItemDetail : Grid
             (T("Clé d'accès"), hasPk, Theme.StepPasskey, PkState()),
         };
 
-        // Titre : le niveau et sa phrase ; un clic ouvre le détail (le survol montre le même texte).
-        var name = new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        var sub = new TextBlock { Text = line, FontSize = Theme.Caption, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        // Titre : le niveau ; un clic ouvre le détail (le survol montre le même texte).
         var info = new Button
         {
-            Content = Ui.H(8, name, sub), Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(-6, 0, 0, 0),
+            Content = new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, Padding = new Thickness(6, 2, 6, 3), Margin = new Thickness(-6, 0, 0, 0),
             CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
             Flyout = new Flyout { Content = new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 320, FontSize = Theme.Body } },
         };
@@ -420,7 +449,7 @@ public sealed class ItemDetail : Grid
         ToolTipService.SetToolTip(info, detail);
         AutomationProperties.SetName(info, T("Sécurité de connexion") + " : " + title + ". " + detail.Replace("\n", " ", StringComparison.Ordinal));
 
-        // Étape : cercle de 28 px et son nom dessous, dans une colonne de 92 px.
+        // Étape : disque de 24 px, trait vers la suivante, et son nom dessous, calé à gauche.
         FrameworkElement Step(int i)
         {
             var s = steps[i];
@@ -429,41 +458,38 @@ public sealed class ItemDetail : Grid
             if (s.On)
                 dot = new Border
                 {
-                    Width = 28, Height = 28, CornerRadius = new CornerRadius(14), HorizontalAlignment = HorizontalAlignment.Center,
-                    Background = hc ? Theme.Transparent : Theme.Soft(s.Color, Theme.Dark ? (byte)0x38 : (byte)0x1F),
-                    BorderBrush = hc ? Theme.Ink : Theme.Transparent, BorderThickness = new Thickness(hc ? 1 : 0),
-                    Child = Ui.Icon("", 13, hc ? Theme.Ink : s.Color),
+                    Width = 24, Height = 24, CornerRadius = new CornerRadius(12),
+                    Background = hc ? Theme.Transparent : s.Color, BorderBrush = Theme.Ink, BorderThickness = new Thickness(hc ? 1 : 0),
+                    Child = Ui.Icon("\uE73E", 14, hc ? Theme.Ink : new SolidColorBrush(Theme.Parse("#1F1604"))),
                 };
             else
             {
-                var ring = new Microsoft.UI.Xaml.Shapes.Ellipse
+                var g = new Grid { Width = 24, Height = 24 };
+                g.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
                 {
-                    Width = 28, Height = 28, StrokeThickness = 1.5, Stroke = hc ? Theme.Ink : isAction ? Theme.AccentText : empty,
+                    Width = 24, Height = 24, StrokeThickness = 1.5, Stroke = hc ? Theme.Ink : isAction ? Theme.AccentText : empty,
                     StrokeDashArray = new DoubleCollection { 2, 2 },
-                };
-                var g = new Grid { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Center };
-                g.Children.Add(ring);
-                if (isAction) g.Children.Add(Ui.Icon("", 13, hc ? Theme.Ink : Theme.AccentText));
+                });
+                if (isAction) g.Children.Add(Ui.Icon("\uE710", 12, hc ? Theme.Ink : Theme.AccentText));
                 dot = g;
             }
             var label = new TextBlock
             {
-                Text = s.Label, FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-                FontWeight = s.On || isAction ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
-                Foreground = hc ? Theme.Ink : s.On ? Theme.Ink : isAction ? Theme.AccentText : Theme.Muted,
+                Text = s.Label, FontSize = Theme.Caption + 1, TextTrimming = TextTrimming.CharacterEllipsis,
+                Foreground = hc || s.On ? Theme.Ink : isAction ? Theme.AccentText : Theme.Muted,
             };
-            var col = new StackPanel { Spacing = 5, Width = 92 };
-            col.Children.Add(dot); col.Children.Add(label);
+            dot.HorizontalAlignment = HorizontalAlignment.Left;
+            var col = Ui.V(8, dot, label);
             if (!isAction)
             {
-                col.Margin = new Thickness(0, 2, 0, 2); // même hauteur que l'étape cliquable : les traits restent alignés
                 ToolTipService.SetToolTip(col, s.State);
                 AutomationProperties.SetName(col, s.State);
                 return col;
             }
 
             var kind = i == 2 ? "passkey" : "twofa";
-            var b = new Button { Content = col, Padding = new Thickness(0, 2, 0, 2), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Top };
+            // Le survol déborde de 6 px autour de l'étape, qui reste alignée avec les autres.
+            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
             Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.AccentText);
             if (kind == "passkey" && pkGo is { } go)
             {
@@ -493,34 +519,22 @@ public sealed class ItemDetail : Grid
             return b;
         }
 
-        // Trait entre deux étapes : coloré quand l'étape de droite est configurée, en dégradé si celle de gauche l'est aussi.
-        Border Link(int right)
-        {
-            Brush brush = empty;
-            if (steps[right].On)
-            {
-                var to = hc ? Theme.Ink : steps[right].Color;
-                var from = hc ? Theme.Ink : steps[right - 1].On ? steps[right - 1].Color : to;
-                brush = new LinearGradientBrush
-                {
-                    StartPoint = new Windows.Foundation.Point(0, 0.5), EndPoint = new Windows.Foundation.Point(1, 0.5),
-                    GradientStops = { new GradientStop { Color = from.Color, Offset = 0 }, new GradientStop { Color = to.Color, Offset = 1 } },
-                };
-            }
-            return new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = brush, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(4, 15, 4, 0) };
-        }
-
+        // Trois colonnes égales ; le trait part du disque et rejoint le suivant.
         var track = new Grid();
-        foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto })
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-        var parts = new FrameworkElement[] { Step(0), Link(1), Step(1), Link(2), Step(2) };
-        for (var c = 0; c < parts.Length; c++) { Grid.SetColumn(parts[c], c); track.Children.Add(parts[c]); }
-
-        return new Border
+        for (var i = 0; i < steps.Length; i++)
         {
-            Child = Ui.V(10, info, track), Padding = new Thickness(14, 10, 14, 10), CornerRadius = Theme.RadiusCard,
-            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1),
-        };
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            if (i < steps.Length - 1)
+            {
+                var link = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = hc ? Theme.Ink : Theme.Line2, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(32, 11, 8, 0) };
+                Grid.SetColumn(link, i); track.Children.Add(link);
+            }
+            var part = Step(i);
+            Grid.SetColumn(part, i); track.Children.Add(part);
+        }
+        info.Margin = new Thickness(-6, 20, 0, 12);
+        track.Margin = new Thickness(0, 0, 0, 26);
+        return new StackPanel { Children = { Rule(), info, track } };
     }
 
     private static string IssueLabel(string code) => code switch
@@ -710,7 +724,7 @@ public sealed class ItemDetail : Grid
             else Item(T("Archiver"), "", () => _ = ArchiveAsync(true));
             Item(T("Mettre à la corbeille"), "", () => _ = TrashAsync());
         }
-        // Discret comme « Envoi sécurisé » et « Modifier » (0.3.1) : sans fond ni contour, survol seulement.
+        // Discret (0.3.1) : sans fond ni contour, survol seulement.
         var b = new Button
         {
             Content = Ui.Icon("", 15), Flyout = menu, MinHeight = 32, MinWidth = 36, Padding = new Thickness(10, 0, 10, 0),
@@ -839,7 +853,11 @@ public sealed class ItemDetail : Grid
     /* ---------------- Lignes de champs ---------------- */
     private static Grid RowShell(UIElement content)
     {
-        var g = new Grid { Padding = new Thickness(16, 8, 12, 8), ColumnSpacing = 8, MinHeight = 54, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 0, 1), Background = Theme.Transparent };
+        var g = new Grid
+        {
+            // Le survol déborde de 12 px de chaque côté : au repos, le texte reste aligné avec le titre.
+            Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(-12, 0, -12, 0), ColumnSpacing = 10, MinHeight = 62, CornerRadius = Theme.RadiusControl, Background = Theme.Transparent,
+        };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -848,18 +866,19 @@ public sealed class ItemDetail : Grid
         return g;
     }
 
-    private static TextBlock FieldLabel(string text) => new() { Text = text, FontSize = Theme.Caption, Foreground = Theme.FieldLabel };
+    private static TextBlock FieldLabel(string text) => new() { Text = text, FontSize = Theme.Caption, Foreground = Theme.Muted };
 
     /// <summary>
-    /// Survol d'un champ (0.2.0, comme 1Password) : la ligne se teinte, « Copier » apparaît à droite et un chevron
+    /// Survol d'un champ (0.2.0) : la ligne se teinte, « Copier » apparaît à droite et un chevron
     /// ouvre les autres actions (révéler, gros caractères, ouvrir le site…). Un clic n'importe où sur la ligne copie.
     /// Au clavier : Tab arrive sur la ligne (même teinte, contour de focus), Entrée ou Espace copie, Tab suivant va
     /// à la flèche. Sans <paramref name="copy"/> (passkey), la ligne ne garde que la flèche.
     /// Le menu est construit à l'ouverture, pour refléter l'état du moment (affiché ou masqué).
+    /// <paramref name="always"/> (robustesse, œil, secondes du code) reste affiché à droite (0.4.4).
     /// </summary>
     private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, Action<MenuFlyout> fill)
     {
-        var copyText = new TextBlock { Text = T("Copier"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+        var copyText = new TextBlock { Text = T("Copier"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         if (copy == null) copyText.Visibility = Visibility.Collapsed;
         Action copyAndConfirm = () => copy?.Invoke(); // remplacé plus bas par la version qui confirme sur place
         var menu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
@@ -867,12 +886,11 @@ public sealed class ItemDetail : Grid
         menu.Opening += (_, _) => { menu.Items.Clear(); fill(menu); };
         more = new Button
         {
-            Content = Ui.Icon("\uE70D", 12), Width = 44, Padding = new Thickness(0), CornerRadius = new CornerRadius(0),
-            BorderThickness = new Thickness(1, 0, 0, 0), BorderBrush = Theme.Line, VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, -row.Padding.Top, -row.Padding.Right, -row.Padding.Bottom), Flyout = menu,
+            Content = Ui.Icon("\uE70D", 12), Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl,
+            BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Flyout = menu,
         };
-        void Chevron(bool lit) => Ui.Paint(more, lit ? Theme.AccentSoft : Theme.CardBg, Theme.AccentSoft, lit ? Theme.Ink : Theme.Ink2);
+        void Chevron(bool lit) => Ui.Paint(more, lit ? Theme.Hover : Theme.Transparent, Theme.Hover, lit ? Theme.Ink : Theme.Ink2);
         Chevron(false);
         var probe = new MenuFlyout(); fill(probe);
         if (probe.Items.Count == 0) more.Visibility = Visibility.Collapsed; // rien d'autre que copier : pas de chevron
@@ -888,7 +906,7 @@ public sealed class ItemDetail : Grid
             key = new Button
             {
                 Background = Theme.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), IsHitTestVisible = false,
-                HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, CornerRadius = new CornerRadius(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, CornerRadius = Theme.RadiusControl,
                 Margin = new Thickness(-row.Padding.Left, -row.Padding.Top, -row.Padding.Right, -row.Padding.Bottom), UseSystemFocusVisuals = true,
             };
             Grid.SetColumnSpan(key, 3);
@@ -897,24 +915,19 @@ public sealed class ItemDetail : Grid
             row.Children.Insert(0, key); // sous le contenu, et avant la flèche dans l'ordre de tabulation
         }
 
-        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Stretch, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
-        Grid.SetColumn(right, 2); row.Children.Add(right);
-        // Indicateur (robustesse, icône de passkey…) dans la même colonne, calé tout à droite ; il laisse la place à
-        // « Copier » et à la flèche au survol.
-        if (always != null) { Grid.SetColumn(always, 2); always.HorizontalAlignment = HorizontalAlignment.Right; always.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(always); }
+        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
+        Grid.SetColumn(right, 1); row.Children.Add(right);
+        // Indicateur (robustesse, œil, secondes, icône de clé d'accès), calé à droite et toujours visible.
+        if (always != null) { Grid.SetColumn(always, 2); always.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(always); }
 
-        // Comme 1Password : souris sur le champ → le champ se teinte, la flèche reste neutre ; souris sur la flèche (ou
-        // menu ouvert) → seule la flèche se teinte. « Copier » reste affiché tant que la souris est sur la ligne.
+        // Souris sur le champ : le champ se teinte et « Copier » apparaît ; sur la flèche (ou menu ouvert) : seule la flèche.
         bool over = false, focused = false;
-        // Teinte, « Copier » et indicateur passent en fondu court (0.4.2) au lieu d'apparaître d'un coup.
+        // Teinte et « Copier » passent en fondu court (0.4.2) au lieu d'apparaître d'un coup.
         Motion.SoftBackground(row); Motion.SoftOpacity(right);
-        if (always != null) Motion.SoftOpacity(always);
-        void Tint(bool on) => row.Background = on ? Theme.AccentSoft : Theme.Transparent;
+        void Tint(bool on) => row.Background = on ? Theme.Hover : Theme.Transparent;
         void Show(bool on)
         {
             right.Opacity = on ? 1 : 0;
-            // L'indicateur s'efface en fondu pendant que « Copier » apparaît ; caché, il ne prend plus les clics.
-            if (always != null) { always.Opacity = on ? 0 : 1; always.IsHitTestVisible = !on; }
             if (!on) Tint(false);
         }
         void Settle() { if (!over && !focused && !menu.IsOpen) Show(false); }
@@ -953,7 +966,7 @@ public sealed class ItemDetail : Grid
             confirmTimer = row.DispatcherQueue.CreateTimer();
             confirmTimer.Interval = TimeSpan.FromMilliseconds(1500);
             confirmTimer.IsRepeating = false;
-            confirmTimer.Tick += (_, _) => { copyText.Text = T("Copier"); copyText.Foreground = Theme.Ink; Settle(); };
+            confirmTimer.Tick += (_, _) => { copyText.Text = T("Copier"); copyText.Foreground = Theme.AccentText; Settle(); };
             confirmTimer.Start();
         };
     }
@@ -989,23 +1002,24 @@ public sealed class ItemDetail : Grid
     }
 
     /// <summary>
-    /// Indicateur de robustesse à droite du mot de passe (0.3.1) : pastille teintée avec le niveau en gras (« Excellent »)
-    /// et une jauge de quatre traits pleins, comme sur l'écran de démarrage. Plus visible que l'ancien anneau fin.
+    /// Robustesse à droite du mot de passe : pastille teintée avec le niveau (« Excellent ») et une jauge de quatre
+    /// traits pleins, comme sur l'écran de démarrage.
     /// </summary>
     private static Border StrengthBadge(string pw)
     {
         var s = Strength.Evaluate(pw);
+        var ink = s.Score <= 1 ? Theme.Bad : s.Score == 2 ? Theme.Warn : Theme.Good;
         var fill = s.Score <= 1 ? Theme.BadFill : s.Score == 2 ? Theme.WarnFill : Theme.GoodFill;
         var gauge = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         var lit = Math.Clamp(s.Score, 1, 4);
         for (var i = 0; i < 4; i++)
-            gauge.Children.Add(new Border { Width = 14, Height = 6, CornerRadius = new CornerRadius(3), Background = i < lit ? fill : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x40 : (byte)0x2A) });
-        var label = new TextBlock { Text = T(s.Label), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center };
+            gauge.Children.Add(new Border { Width = 11, Height = 4, CornerRadius = new CornerRadius(2), Background = i < lit ? fill : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x40 : (byte)0x2A) });
+        var label = new TextBlock { Text = T(s.Label), FontSize = Theme.Caption + 1, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
         var badge = new Border
         {
-            Child = Ui.H(10, label, gauge), Padding = new Thickness(10, 4, 10, 5), CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Center,
+            Child = Ui.H(8, label, gauge), Padding = new Thickness(11, 3, 11, 5), CornerRadius = new CornerRadius(14), VerticalAlignment = VerticalAlignment.Center,
             Background = Theme.HighContrast ? Theme.Transparent : Theme.Soft(fill, Theme.Dark ? (byte)0x33 : (byte)0x1F),
-            BorderBrush = Theme.Soft(fill, 0x80), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 6, 0),
+            BorderBrush = Theme.Ink, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
         };
         ToolTipService.SetToolTip(badge, $"{s.Bits} bits · {Strength.CrackTime(s.Bits)}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(badge, T(s.Label));
@@ -1028,21 +1042,38 @@ public sealed class ItemDetail : Grid
     private Grid Row(string label, string value, bool secret, bool url, string what, bool monospace = false, bool strength = false)
     {
         const string Mask = "●●●●●●●●●●";
-        var val = new TextBlock { Text = secret ? Mask : value, TextWrapping = TextWrapping.Wrap, FontSize = secret ? 10 : 15, CharacterSpacing = secret ? 160 : 0, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
+        var val = new TextBlock { Text = secret ? Mask : value, TextWrapping = TextWrapping.Wrap, FontSize = secret ? 10 : 16, CharacterSpacing = secret ? 160 : 0, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
         if (monospace && !secret) val.FontFamily = Theme.Mono;
         var fieldLabel = FieldLabel(label);
         var row = RowShell(Ui.V(0, fieldLabel, val));
         var shown = false;
+        // Œil toujours visible (0.4.4), sauf en mode présentation.
+        Button? eye = null;
         void Toggle()
         {
             shown = !shown;
+            if (eye != null)
+            {
+                eye.Content = Ui.Icon(shown ? "\uED1A" : "\uE7B3", 16);
+                var action = shown ? T("Masquer") : T("Révéler");
+                AutomationProperties.SetName(eye, $"{action} · {label}"); ToolTipService.SetToolTip(eye, action);
+            }
             if (shown) { val.FontFamily = Theme.Mono; val.FontSize = 16; val.CharacterSpacing = 0; if (what is "password" or "history") Colorize(val, value); else val.Text = value; }
             else { val.FontFamily = Theme.Text; val.FontSize = 10; val.CharacterSpacing = 160; val.Text = Mask; }
             if (shown) S.LogAccess("reveal", _it, what);
         }
         if (secret && _host.Presenting) ToolTipService.SetToolTip(val, T("Masqué pendant le mode présentation")); // pas d'Afficher (0.2.0)
         void Copy() => _host.Copy(value, _it, what, label);
-        HoverCopy(row, label, Copy, strength ? StrengthBadge(value) : null, menu =>
+        var end = Ui.H(8);
+        if (strength) end.Children.Add(StrengthBadge(value));
+        if (secret && !_host.Presenting)
+        {
+            eye = Ui.IconButton("\uE7B3", T("Révéler"), Toggle, Theme.Ink2);
+            AutomationProperties.SetName(eye, $"{T("Révéler")} · {label}");
+            eye.Tapped += (_, e) => e.Handled = true; // jamais de copie depuis l'œil
+            end.Children.Add(eye);
+        }
+        HoverCopy(row, label, Copy, end.Children.Count > 0 ? end : null, menu =>
         {
             if (secret && !_host.Presenting) menu.Items.Add(MenuItem(shown ? T("Masquer") : T("Révéler"), Toggle));
             if (!_host.Presenting && value.Length <= 64 && what is not ("privateKey" or "history"))
@@ -1051,11 +1082,11 @@ public sealed class ItemDetail : Grid
         return row;
     }
 
-    /// <summary>Adresse web : libellé bleu-violet, adresse avec le nom de domaine mis en valeur, ouverture d'un clic.</summary>
+    /// <summary>Adresse web : adresse avec le nom de domaine mis en valeur, ouverture d'un clic.</summary>
     private Grid WebsiteRow(string label, string value)
     {
         var full = value.Contains("://", StringComparison.Ordinal) ? value : "https://" + value;
-        var tb = new TextBlock { FontSize = Theme.Body, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        var tb = new TextBlock { FontSize = 16, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         if (Uri.TryCreate(full, UriKind.Absolute, out var u) && u.Scheme is "https" or "http")
         {
             var i = value.IndexOf(u.Host, StringComparison.OrdinalIgnoreCase);
@@ -1082,13 +1113,11 @@ public sealed class ItemDetail : Grid
 
     private Grid TotpRow(string label, string raw, Action<DispatcherTimerSlim> register)
     {
-        var code = new TextBlock { FontFamily = Theme.Mono, FontSize = 16, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center };
-        var ring = new ProgressRing { IsIndeterminate = false, Width = 16, Height = 16, Maximum = 30, Background = Theme.Line };
-        var seconds = new TextBlock { FontSize = Theme.Body, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center };
-        var pill = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 3, 10, 3), Background = Theme.Surface2, Child = Ui.H(6, ring, seconds), VerticalAlignment = VerticalAlignment.Center };
-        var line = Ui.H(10, code, pill);
-        line.Margin = new Thickness(0, 3, 0, 0);
-        var row = RowShell(Ui.V(0, FieldLabel(label), line));
+        var code = new TextBlock { FontSize = 16, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
+        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(code, FontNumeralAlignment.Tabular);
+        var seconds = new TextBlock { FontSize = Theme.Caption + 1, Foreground = Theme.Muted, MinWidth = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(seconds, FontNumeralAlignment.Tabular);
+        var row = RowShell(Ui.V(0, FieldLabel(label), code));
         string current = "";
         void Update()
         {
@@ -1096,17 +1125,16 @@ public sealed class ItemDetail : Grid
             {
                 var (c, left) = Totp.Generate(raw);
                 current = c;
-                code.Text = _host.Presenting ? "••• • •••" : c.Length == 6 ? c[..3] + " • " + c[3..] : c; // masqué en mode présentation (0.2.0)
-                ring.Maximum = Math.Max(left, Totp.Parse(raw).Period); ring.Value = left;
-                ring.Foreground = left <= 5 ? Theme.Bad : Theme.Good;
-                seconds.Text = left.ToString(Culture);
-                AutomationProperties.SetName(pill, T("{0} secondes restantes", left));
+                code.Text = _host.Presenting ? "••• •••" : c.Length == 6 ? c[..3] + " " + c[3..] : c; // masqué en mode présentation (0.2.0)
+                seconds.Text = T("{0} s", left);
+                seconds.Foreground = left <= 5 ? Theme.Bad : Theme.Muted; // bientôt remplacé
+                AutomationProperties.SetName(seconds, T("{0} secondes restantes", left));
             }
-            catch (FormatException) { code.Text = T("Clé 2FA invalide"); pill.Visibility = Visibility.Collapsed; }
+            catch (FormatException) { code.Text = T("Clé 2FA invalide"); seconds.Visibility = Visibility.Collapsed; }
         }
         Update();
         register(new DispatcherTimerSlim(DispatcherQueue, TimeSpan.FromSeconds(1), Update));
-        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, null, _ => { });
+        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, seconds, _ => { });
         return row;
     }
 

@@ -195,6 +195,9 @@ public partial class App : Application
             });
             Host.Start(Window);
             Window.Activate();
+#if CAPTURES
+            Views.ShellView.Capture(Host, Window); // compilation de captures seulement (workflow « Captures Windows »)
+#endif
             // Mesure locale (0.1.4) : temps entre le lancement du processus et l'affichage de la fenêtre.
             Window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Diagnostics.PerfSinceStart);
             // Démarrage réussi une fois la fenêtre affichée et rendue (quelques secondes plus tard).

@@ -1,0 +1,63 @@
+# Captures de l'app Windows (clair et sombre) avec le coffre d'exemple, et une version à essayer sans installation :
+# à regarder avant de fusionner un changement d'interface.
+# Artefacts : « captures-windows » (images) et « asukey-essai-windows-x64 » (dossier à dézipper, lancer asukey.exe ; non signé).
+name: Captures Windows
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/Asukey.App/**', '.github/workflows/windows-captures.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  captures:
+    name: Captures de l'app Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: '10.0.x' }
+      - name: Compiler le mode captures
+        shell: pwsh
+        run: >
+          dotnet publish src/Asukey.App/Asukey.App.csproj -c Release -r win-x64 -p:Platform=x64 -p:WindowsPackageType=None
+          -p:EnableMsixTooling=true -p:PublishReadyToRun=false -p:Captures=true -o out/captures-app --nologo -v:minimal
+      - name: Capturer en clair et en sombre
+        shell: pwsh
+        run: |
+          foreach ($theme in 'light', 'dark') {
+            $dir = "$PWD\out\captures\$theme"; New-Item -ItemType Directory -Force $dir | Out-Null
+            $settings = "$PWD\out\reglages-$theme.json"
+            '{"theme":"' + $theme + '","language":"fr","browserBridge":false,"navTipsShown":true,"backupFrequency":"off","siteLogos":false}' | Set-Content $settings -Encoding utf8
+            $env:ASUKEY_SETTINGS = $settings; $env:ASUKEY_CAPTURES = $dir
+            $p = Start-Process out\captures-app\asukey.exe -PassThru; $null = $p.Handle
+            $ended = $p.WaitForExit(180000)
+            if (-not $ended) { Stop-Process -Id $p.Id -Force }
+            Get-ChildItem $dir | Select-Object Name, Length | Format-Table
+            if (Test-Path "$dir\erreur.txt") { Get-Content "$dir\erreur.txt" }
+            $log = "$env:LOCALAPPDATA\asukey\asukey.log"; if (Test-Path $log) { Get-Content $log -Tail 40 -Encoding utf8 }
+            if (-not $ended -or $p.ExitCode -ne 0) { throw "Captures ($theme) : échec" }
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures-windows
+          path: out/captures/
+          if-no-files-found: error
+      - name: Version à essayer (sans installation, non signée)
+        shell: pwsh
+        run: >
+          dotnet publish src/Asukey.App/Asukey.App.csproj -c Release -r win-x64 -p:Platform=x64 -p:WindowsPackageType=None
+          -p:EnableMsixTooling=true -o out/essai --nologo -v:minimal
+      - uses: actions/upload-artifact@v7
+        with:
+          name: asukey-essai-windows-x64
+          path: out/essai/
+          if-no-files-found: error

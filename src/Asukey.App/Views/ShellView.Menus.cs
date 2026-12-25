@@ -17,46 +17,84 @@ public sealed partial class ShellView
 {
     /* ======================= Menus ======================= */
     /// <summary>
-    /// Menu ⋯ (réorganisé en 0.1.8) : coffres, navigateur, réglages, aide, puis verrouiller et quitter. Le partage est
-    /// regroupé dans un sous-menu ; la Sentinelle et la page Partage restent dans la barre latérale.
+    /// Menu de l'application (0.4.4) : un seul menu, ouvert par le profil en bas de la barre latérale, ou par ⋮ quand
+    /// elle est masquée. Rempli à chaque ouverture (thème, mode présentation et page ouverte à jour).
     /// </summary>
     private MenuFlyout AppMenu()
     {
         var m = new MenuFlyout();
-        MenuFlyoutItem Item(string text, string glyph, Action a, VirtualKey key = VirtualKey.None)
+        FillAppMenu(m); // un menu vide ne s'ouvrirait pas
+        m.Opening += (_, _) => FillAppMenu(m);
+        return m;
+    }
+
+    private void FillAppMenu(MenuFlyout m)
+    {
+        m.Items.Clear();
+        if (_host.Session == null) return;
+        static MenuFlyoutItem Item(string text, string glyph, Action a, string? keys = null)
         {
             var mi = new MenuFlyoutItem { Text = text, Icon = Ui.Icon(glyph) };
-            if (key != VirtualKey.None) mi.KeyboardAcceleratorTextOverride = "Ctrl+" + key; // raccourci affiché à droite
+            if (keys != null) mi.KeyboardAcceleratorTextOverride = keys; // raccourci affiché à droite
             mi.Click += (_, _) => a();
             return mi;
         }
         void Sep() => m.Items.Add(new MenuFlyoutSeparator());
 
-        // Coffres
-        m.Items.Add(Item(T("Nouveau coffre…"), "", () => _ = VaultDialogs.CreateAsync(_host)));
-        if (S.Policy.AllowSharing)
+        m.Items.Add(Item(T("Archives"), "\uE7B8", () => Navigate("archived")));
+        m.Items.Add(Item(T("Corbeille"), "\uE74D", () => Navigate("trash")));
+        Sep();
+        var account = new MenuFlyoutSubItem { Text = T("Compte"), Icon = Ui.Icon("\uE77B") };
+        account.Items.Add(Item(T("Gérer le compte…"), "\uE77B", () => _ = AccountDialogs.ManageAsync(_host, this)));
+        account.Items.Add(Item(T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile")));
+        account.Items.Add(new MenuFlyoutSeparator());
+        account.Items.Add(Item(T("Configurer un autre appareil…"), "\uE8EA", () => _ = AccountDialogs.OtherDeviceAsync(_host)));
+        account.Items.Add(Item(T("Changer de compte…"), "\uE716", () => _ = AccountDialogs.AccountsAsync(_host, this)));
+        m.Items.Add(account);
+        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared))
         {
             var share = new MenuFlyoutSubItem { Text = T("Coffres partagés"), Icon = Ui.Icon("\uE716") };
-            share.Items.Add(Item(T("Nouveau coffre partagé…"), "\uE710", () => _ = ShareFlows.CreateAsync(_host, this)));
-            share.Items.Add(Item(T("J'ai reçu une invitation…"), "\uE715", () => _ = ShareFlows.JoinAsync(_host, this)));
-            if (S.Data.Identity != null) share.Items.Add(Item(T("Mon code de partage…"), "\uE8C8", () => _ = VaultDialogs.ShowMyCodeAsync(_host)));
-            share.Items.Add(new MenuFlyoutSeparator());
             share.Items.Add(Item(T("Gérer le partage"), "\uE716", () => Navigate("sharing")));
+            if (S.Policy.AllowSharing)
+            {
+                share.Items.Add(new MenuFlyoutSeparator());
+                share.Items.Add(Item(T("Nouveau coffre partagé…"), "\uE710", () => _ = ShareFlows.CreateAsync(_host, this)));
+                share.Items.Add(Item(T("J'ai reçu une invitation…"), "\uE715", () => _ = ShareFlows.JoinAsync(_host, this)));
+                if (S.Data.Identity != null) share.Items.Add(Item(T("Mon code de partage…"), "\uE8C8", () => _ = VaultDialogs.ShowMyCodeAsync(_host)));
+            }
             m.Items.Add(share);
         }
-        Sep();
         m.Items.Add(Item(T("Installer l'extension de navigateur…"), "\uEA86", () => _ = ExtensionsDialog.ShowAsync(_host)));
-        m.Items.Add(Item(T("Réglages"), "", ShowSettings));
         Sep();
+        // Thème clair ou sombre directement depuis le menu (0.1.8).
+        var theme = new MenuFlyoutSubItem { Text = T("Thème"), Icon = Ui.Icon("\uE790") };
+        foreach (var (value, label) in new[] { ("system", T("Comme Windows")), ("light", T("Clair")), ("dark", T("Sombre")) })
+        {
+            var v = value;
+            var item = new RadioMenuFlyoutItem { Text = label, GroupName = "asukey-theme", IsChecked = _host.Settings.Theme == v };
+            item.Click += (_, _) =>
+            {
+                if (_host.Settings.Theme == v) return;
+                _host.Settings.Theme = v; _host.SaveSettings();
+                // Après la fermeture du menu : la fenêtre est reconstruite avec le nouveau thème.
+                DispatcherQueue.TryEnqueue(() => _window.ReloadAppearance(null));
+            };
+            theme.Items.Add(item);
+        }
+        m.Items.Add(theme);
+        var present = new ToggleMenuFlyoutItem { Text = T("Mode présentation"), Icon = Ui.Icon("\uE7F4"), IsChecked = _host.Presenting, KeyboardAcceleratorTextOverride = "Ctrl+Maj+P" };
+        present.Click += (_, _) => _host.SetPresenting(present.IsChecked);
+        ToolTipService.SetToolTip(present, T("Masque les secrets et rend asukey visible dans les partages d'écran."));
+        m.Items.Add(present);
+        m.Items.Add(Item(T("Réglages"), "\uE713", ShowSettings, "Ctrl+,"));
         var help = new MenuFlyoutSubItem { Text = T("Aide"), Icon = Ui.Icon("\uE897") };
-        help.Items.Add(Item(T("Guide de démarrage"), "\uE897", () => _ = GuideDialog.ShowAsync()));
+        help.Items.Add(Item(T("Guide de démarrage"), "\uE897", () => _ = GuideDialog.ShowAsync(), "F1"));
         help.Items.Add(Item(T("Rechercher une mise à jour"), "\uE895", () => _ = Updates.CheckAsync(_host)));
         help.Items.Add(Item(T("À propos"), "\uE946", () => ShowSettings(T("À propos"))));
         m.Items.Add(help);
         Sep();
-        m.Items.Add(Item(T("Verrouiller"), "", () => _host.Lock(), VirtualKey.L));
-        m.Items.Add(Item(T("Quitter asukey"), "\uE7E8", Quit, VirtualKey.Q));
-        return m;
+        m.Items.Add(Item(T("Verrouiller"), "\uE72E", () => _host.Lock(), "Ctrl+L"));
+        m.Items.Add(Item(T("Quitter asukey"), "\uE7E8", Quit, "Ctrl+Q"));
     }
 
     private Grid? _topBar;
@@ -100,69 +138,64 @@ public sealed partial class ShellView
         }
     }
 
-    private MenuFlyout SortMenu()
+    /// <summary>
+    /// « Filtrer » (0.4.4) : un seul bouton pour les catégories, les tags et le tri. Il porte le nom de la catégorie ou
+    /// du tag choisi, dans la couleur d'accent, pour qu'un filtre actif se voie.
+    /// </summary>
+    private void UpdateFilterButton()
     {
-        var m = new MenuFlyout();
-        foreach (var (key, label) in new[] { ("title", T("Titre")), ("updated", T("Date de modification")), ("created", T("Date de création")) })
-        {
-            var mi = new ToggleMenuFlyoutItem { Text = label, IsChecked = _sort == key };
-            var k = key;
-            mi.Click += (_, _) => { _sort = k; foreach (var o in m.Items.OfType<ToggleMenuFlyoutItem>()) o.IsChecked = o == mi; RefreshList(); };
-            m.Items.Add(mi);
-        }
-        return m;
-    }
-
-    private void UpdateCategoryButton()
-    {
-        var label = _category == null ? T("Toutes les catégories") : Ui.CategoryLabel(_category);
-        UIElement icon = _category == null ? AllCategoriesIcon() : Ui.Icon(Ui.CategoryGlyph(_category), 16, new SolidColorBrush(Theme.CategoryColor(_category)));
-        _categoryButton.Content = Ui.H(10, icon, new TextBlock { Text = label, FontSize = Theme.Body, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center }, Ui.Icon("", 11, Theme.Ink2));
-        // Seulement les catégories présentes dans la vue (0.2.0), avec leur nombre aligné à droite et une coche sur
-        // la catégorie choisie ; recalculé à chaque ouverture pour rester juste après un ajout ou une suppression.
-        var m = new MenuFlyout();
-        void Fill()
-        {
-            m.Items.Clear();
-            var scope = Scope().ToList();
-            RadioMenuFlyoutItem Choice(string text, string? cat, IconElement icon, int n)
-            {
-                var mi = new RadioMenuFlyoutItem { Text = text, Icon = icon, GroupName = "categorie", IsChecked = _category == cat, KeyboardAcceleratorTextOverride = n.ToString(Culture) };
-                mi.Click += (_, _) => { _category = cat; UpdateCategoryButton(); RefreshList(); };
-                return mi;
-            }
-            m.Items.Add(Choice(T("Toutes les catégories"), null, Ui.Icon("\uF0E2", 16), scope.Count));
-            m.Items.Add(new MenuFlyoutSeparator());
-            foreach (var c in Categories.All)
-            {
-                var n = scope.Count(i => i.Category == c);
-                if (n > 0) m.Items.Add(Choice(Ui.CategoryLabel(c), c, Ui.Icon(Ui.CategoryGlyph(c), 16, new SolidColorBrush(Theme.CategoryColor(c))), n));
-            }
-        }
-        Fill(); // un menu vide ne s'ouvrirait pas
-        m.Opening += (_, _) => Fill();
-        _categoryButton.Flyout = m;
-        AutomationProperties.SetName(_categoryButton, T("Catégorie : {0}", label));
+        var tag = _filter.StartsWith("tag:", StringComparison.Ordinal) ? _filter[4..] : null;
+        var active = _category != null || tag != null;
+        var label = _category != null ? Ui.CategoryLabel(_category) : tag ?? T("Filtrer");
+        var ink = active ? Theme.AccentText : Theme.Ink2;
+        _filterButton.Content = Ui.H(6, new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis }, Ui.Icon("\uE70D", 12, ink));
+        AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer et trier"));
     }
 
     /// <summary>
-    /// Coffre ouvert en puce (0.4.2) : pastille de sa couleur, son nom et une croix ; un clic montre tous les
-    /// coffres en gardant la recherche et la catégorie. Masquée hors d'un coffre.
+    /// Contenu du menu « Filtrer », recalculé à chaque ouverture : seulement les catégories présentes dans la vue, avec
+    /// leur nombre à droite (0.2.0), les tags, puis l'ordre de la liste.
     /// </summary>
-    private void UpdateVaultChip()
+    private void FillFilterMenu(MenuFlyout m)
     {
-        if (!_filter.StartsWith("vault:", StringComparison.Ordinal) || S.Vaults.FirstOrDefault(v => v.Id == _filter[6..]) is not { } v)
+        m.Items.Clear();
+        if (_host.Session == null) return;
+        var scope = Scope().ToList();
+        RadioMenuFlyoutItem Choice(string text, string? cat, IconElement icon, int n)
         {
-            _vaultChip.Visibility = Visibility.Collapsed;
-            return;
+            var mi = new RadioMenuFlyoutItem { Text = text, Icon = icon, GroupName = "categorie", IsChecked = _category == cat, KeyboardAcceleratorTextOverride = n.ToString(Culture) };
+            mi.Click += (_, _) => { _category = cat; UpdateFilterButton(); RefreshList(); };
+            return mi;
         }
-        var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Theme.Parse(v.Color)), VerticalAlignment = VerticalAlignment.Center };
-        _vaultChip.Content = Ui.H(6, dot, new TextBlock { Text = v.Name, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 140, TextTrimming = TextTrimming.CharacterEllipsis }, Ui.Icon("\uE711", 10, Theme.Ink2));
-        Ui.Paint(_vaultChip, Theme.Transparent, Theme.Hover, Theme.Ink, border: Theme.Line2);
-        var name = T("Afficher tous les coffres");
-        AutomationProperties.SetName(_vaultChip, T("Coffre : {0}", v.Name) + ". " + name);
-        ToolTipService.SetToolTip(_vaultChip, name);
-        _vaultChip.Visibility = Visibility.Visible;
+        m.Items.Add(Choice(T("Toutes les catégories"), null, Ui.Icon("\uE8A9", 16), scope.Count));
+        foreach (var c in Categories.All)
+        {
+            var n = scope.Count(i => i.Category == c);
+            if (n > 0) m.Items.Add(Choice(Ui.CategoryLabel(c), c, Ui.Icon(Ui.CategoryGlyph(c), 16), n));
+        }
+        var tags = AllTags();
+        if (tags.Count > 0)
+        {
+            m.Items.Add(new MenuFlyoutSeparator());
+            var sub = new MenuFlyoutSubItem { Text = T("Tags"), Icon = Ui.Icon("\uE8EC", 16) };
+            RadioMenuFlyoutItem TagChoice(string text, string target, bool on)
+            {
+                var mi = new RadioMenuFlyoutItem { Text = text, GroupName = "tag", IsChecked = on };
+                mi.Click += (_, _) => Navigate(target);
+                return mi;
+            }
+            sub.Items.Add(TagChoice(T("Tous les tags"), "all", !_filter.StartsWith("tag:", StringComparison.Ordinal)));
+            foreach (var t in tags) sub.Items.Add(TagChoice(t, "tag:" + t, string.Equals(_filter, "tag:" + t, StringComparison.CurrentCultureIgnoreCase)));
+            m.Items.Add(sub);
+        }
+        m.Items.Add(new MenuFlyoutSeparator());
+        foreach (var (key, label) in new[] { ("updated", T("Trier par date de modification")), ("created", T("Trier par date de création")), ("title", T("Trier par titre")) })
+        {
+            var k = key;
+            var mi = new RadioMenuFlyoutItem { Text = label, GroupName = "tri", IsChecked = _sort == k };
+            mi.Click += (_, _) => { _sort = k; RefreshList(); };
+            m.Items.Add(mi);
+        }
     }
 
     private void Navigate(string tag, bool record = true)
@@ -173,16 +206,12 @@ public sealed partial class ShellView
         BuildSidebar();
         StopOtpTimers();
         Search.PlaceholderText = tag.StartsWith("vault:", StringComparison.Ordinal) ? T("Rechercher dans {0}", S.Vaults.FirstOrDefault(v => v.Id == tag[6..])?.Name ?? "")
-            : T("Rechercher dans tous les coffres");
-        if (_searchIcon != null)
-            _searchIcon.Foreground = tag.StartsWith("vault:", StringComparison.Ordinal) && !Theme.HighContrast && S.Vaults.FirstOrDefault(v => v.Id == tag[6..]) is { } sv
-                ? new SolidColorBrush(Theme.Parse(sv.Color)) : Theme.Ink2;
+            : T("Rechercher");
         if (tag == "watchtower") { ShowMain(new WatchtowerView(_host, this, Report())); Record(record); return; }
         if (tag == "profile") { ShowMain(new ProfileView(_host, this)); Record(record); return; }
         if (tag == "sharing") { ShowMain(new SharingView(_host, this)); Record(record); return; } // page Partage (0.1.5.2) // page Profil (0.0.9), plus une rubrique des réglages
         ShowMain(_browse);
-        UpdateCategoryButton();
-        UpdateVaultChip();
+        UpdateFilterButton();
         RefreshList();
         if (_selected == null || !_entryIndex.ContainsKey(_selected)) ShowEmptyDetail(); // rien d'ouvert d'office
         else Select(_selected, record: false);
@@ -197,7 +226,7 @@ public sealed partial class ShellView
         _history.Add((_filter, _selected));
         if (_history.Count > 100) _history.RemoveAt(0);
         _historyIndex = _history.Count - 1;
-        _back.IsEnabled = _historyIndex > 0; _forward.IsEnabled = false;
+        _back.IsEnabled = _historyIndex > 0;
     }
 
     private void GoHistory(int delta)
@@ -213,7 +242,7 @@ public sealed partial class ShellView
             else { _selected = sel; Navigate(filter, record: false); if (sel != null) { Select(sel, record: false); ShowNarrowDetail(); } }
         }
         finally { _navigating = false; }
-        _back.IsEnabled = _historyIndex > 0; _forward.IsEnabled = _historyIndex < _history.Count - 1;
+        _back.IsEnabled = _historyIndex > 0;
     }
 
     private void ShowSettings() => ShowSettings(null);

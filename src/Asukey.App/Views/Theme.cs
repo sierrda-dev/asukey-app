@@ -134,6 +134,11 @@ internal static class Theme
     public static SolidColorBrush CardBg => Hc(HcWindow, Glass ? B(0xFFFFFFFF, 0x0FFFFFFF) : Surface);
     public static SolidColorBrush Surface => Hc(HcWindow, B(0xFFFFFFFF, 0xFF19191C));
     public static SolidColorBrush Surface2 => Hc(HcWindow, B(0xFFF4F4F6, 0xFF212125));
+    /// <summary>Tuile neutre des éléments sans logo (0.4.4).</summary>
+    public static SolidColorBrush QuietTile => B(0xFFEFF1F5, 0xFF35373E);
+    /// <summary>Fond gris clair des boutons secondaires en bout de ligne (0.4.4).</summary>
+    public static SolidColorBrush Tonal => B(0x12141E3C, 0x17FFFFFF);
+    public static SolidColorBrush TonalHover => B(0x1C141E3C, 0x22FFFFFF);
     public static SolidColorBrush Hover => B(0x0A000000, 0x0FFFFFFF);
     public static SolidColorBrush Selected => AccentSoft;
     /// <summary>Ligne de liste sélectionnée (0.1.6, Fluent) : fond discret, l'accent est porté par la petite barre à gauche.</summary>
@@ -174,9 +179,10 @@ internal static class Theme
     public static SolidColorBrush WarnFill => Hc(HcText, B(0xFFC25E00, 0xFFE07B00));
     public static SolidColorBrush BadFill => Hc(HcText, B(0xFFC42B1C, 0xFFD13438));
     // Étapes de la sécurité de connexion (0.4.1), une fois configurées : mot de passe orange, 2FA jaune, clé d'accès verte.
-    public static SolidColorBrush StepPassword => Hc(HcText, B(0xFFC25E00, 0xFFF08A1C));
-    public static SolidColorBrush StepTwoFactor => Hc(HcText, B(0xFFA87C00, 0xFFF2C230));
-    public static SolidColorBrush StepPasskey => Hc(HcText, B(0xFF0F7B0F, 0xFF3CC56E));
+    // 0.4.4 : disques pleins, mêmes couleurs en clair et en sombre, coche foncée dessus.
+    public static SolidColorBrush StepPassword => Hc(HcText, new(C(0xFFF08C1A)));
+    public static SolidColorBrush StepTwoFactor => Hc(HcText, new(C(0xFFF2C230)));
+    public static SolidColorBrush StepPasskey => Hc(HcText, new(C(0xFF3CB867)));
     public static SolidColorBrush Star => new(C(0xFFF59E0B));
 
     // Barre latérale claire (gris très léger), dans l'esprit de Windows 11 ; ou couleur choisie (0.1.5.1), avec un
