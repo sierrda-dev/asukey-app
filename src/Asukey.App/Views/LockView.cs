@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Écran de verrouillage (0.1.4) : épuré, sans encadré. Au centre, la photo du profil (ou le logo), puis Windows Hello
+/// Écran de verrouillage (0.1.4) : épuré, sans encadré. Au centre, la photo du profil (ou Suki endormie, ou le logo si elle est désactivée), puis Windows Hello
 /// en bouton principal quand il est autorisé, puis le mot de passe ;
 /// avertissement Verr. Maj, secousse en cas d'erreur, rappel du verrouillage automatique en bas.
 /// Rien de personnel n'est affiché : ni prénom, ni photo, ni compte Windows, ni nom du fichier du coffre.
@@ -32,6 +32,8 @@ public sealed class LockView : Grid
     private readonly CompositeTransform _ringScale = new() { ScaleX = 1, ScaleY = 1 };
     private bool _roundRing;
     private readonly ScaleTransform _logoScale = new() { ScaleX = 1, ScaleY = 1 };
+    private SukiFace? _suki; // endormie tant que le coffre est verrouillé (1.0.0) ; absente si la photo du profil est affichée
+    private bool _opened;
     private Storyboard? _spinning;
     private TextBlock _title = null!;
     private readonly TextBlock _subtitle;
@@ -73,6 +75,17 @@ public sealed class LockView : Grid
             logo.HorizontalAlignment = HorizontalAlignment.Center; logo.Margin = new Thickness(0, 0, 0, 4);
             AutomationProperties.SetName(logo, T("Photo du profil"));
         }
+        else if (_host.Settings.Suki != Suki.Never)
+        {
+            _suki = new SukiFace(140, Mood.Asleep) { VerticalAlignment = VerticalAlignment.Center };
+            logo = new Border { Width = 148, Height = 86, CornerRadius = Theme.Pill(86), Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), Child = _suki };
+            AutomationProperties.SetAccessibilityView(logo, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            // Elle regarde ailleurs pendant la saisie du mot de passe maître.
+            _pw.PasswordChanged += (_, _) =>
+            {
+                if (!_opened) _suki.Set(_pw.Password.Length > 0 ? Mood.Away : _error.Visibility == Visibility.Visible ? Mood.Worried : Mood.Asleep);
+            };
+        }
         else
         {
             // Logo d'asukey (0.1.6, refait en 0.3.2) : le même dessin que l'icône de l'application (tuile blanche, grande serrure).
@@ -103,8 +116,9 @@ public sealed class LockView : Grid
         _ring.CornerRadius = roundLogo ? new CornerRadius(RingSize / 2)
             : tileLogo ? new CornerRadius(Math.Round(96 * 0.94 * 14 / 64.0 + (RingSize - 96 * 0.94) / 2)) // concentrique à la tuile (marge de 3 % dans l'image)
             : Theme.Tile(RingSize); _ring.BorderBrush = _ringBrush;
+        if (_suki != null) { _ring.Width = 160; _ring.Height = 98; _ring.CornerRadius = Theme.Pill(98); }
         _ring.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5); _ring.RenderTransform = _ringScale;
-        var halo = new Grid { Width = RingSize, Height = RingSize, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2), Children = { _ring, logo } };
+        var halo = new Grid { Width = _ring.Width, Height = _ring.Height, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2), Children = { _ring, logo } };
         logo.HorizontalAlignment = HorizontalAlignment.Center; logo.VerticalAlignment = VerticalAlignment.Center;
         _title = new TextBlock { Text = T("asukey est verrouillé"), FontFamily = Theme.Display, FontSize = Theme.Subtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, HorizontalAlignment = HorizontalAlignment.Center };
         var title = _title;
@@ -310,6 +324,7 @@ public sealed class LockView : Grid
     {
         _spinning?.Stop(); _spinning = null;
         _title.Text = T("asukey déverrouillé");
+        _opened = true; _suki?.Set(Mood.Happy);
         if (!Animations) return;
         _ring.Opacity = 1; _ringScale.Rotation = 0;
         var bounce = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 };
@@ -335,7 +350,7 @@ public sealed class LockView : Grid
 
     private void Fail(string message)
     {
-        _error.Text = message; _error.Visibility = Visibility.Visible; _pw.Password = ""; _pw.Focus(FocusState.Programmatic);
+        _error.Text = message; _error.Visibility = Visibility.Visible; _suki?.Set(Mood.Worried); _pw.Password = ""; _pw.Focus(FocusState.Programmatic);
         Shake();
         _ = FlashAsync();
     }

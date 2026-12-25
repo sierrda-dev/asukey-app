@@ -260,6 +260,7 @@ public sealed partial class ShellView : Grid
         };
 
         Navigate("all");
+        InitSuki();
     }
 
     private static KeyboardAccelerator Accel(VirtualKey key, VirtualKeyModifiers mods, Action a)
@@ -336,6 +337,7 @@ public sealed partial class ShellView : Grid
                 foreach (var row in _factory.Realized.Values) row.SetIssues(r);
                 BuildSidebar();
                 if (_selected != null && ReferenceEquals(_main.Child, _browse) && before != string.Join(",", r.IssuesFor(_selected))) RefreshDetail();
+                else UpdateSuki();
             });
         });
     }
@@ -345,6 +347,7 @@ public sealed partial class ShellView : Grid
     {
         if (ReferenceEquals(_main.Child, page)) return;
         _main.Child = page;
+        UpdateSuki();
         Motion.Enter(page, Motion.PageMs, 8);
     }
 
@@ -368,6 +371,7 @@ public sealed partial class ShellView : Grid
     {
         StopOtpTimers();
         _detail.Content = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
+        UpdateSuki();
     }
 
     /// <summary>Fiche ouverte remise à jour sur place, sans toucher à une sélection de plusieurs éléments.</summary>

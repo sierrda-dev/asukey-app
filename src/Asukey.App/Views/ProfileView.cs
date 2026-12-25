@@ -32,7 +32,7 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
         if (_host.Session == null) return;
         var p = S.Data.Profile;
         var name = p?.FullName is { Length: > 0 } n ? n : Environment.UserName;
-        var root = new StackPanel { MaxWidth = 684, Padding = new Thickness(32, 40, 32, 48), HorizontalAlignment = HorizontalAlignment.Stretch };
+        var root = new StackPanel { MaxWidth = 684, Padding = new Thickness(32, 40, 32, 88), HorizontalAlignment = HorizontalAlignment.Stretch };
 
         /* ---------- En-tête : photo, nom, « Gérer le profil » ---------- */
         var head = new Grid { ColumnSpacing = 16 };
