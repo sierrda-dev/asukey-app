@@ -46,9 +46,8 @@ public sealed class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter p) { p.PreferredMinimumWidth = 520; p.PreferredMinimumHeight = 520; } // fenêtre étroite possible depuis la 0.4.1
 
         ApplyBackdrop();
-        _toast.Background = Theme.Ink; _toastText.Foreground = Theme.Surface;
+        PaintToast();
         _toast.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, Children = { _toastText, _toastAction } }; // pastille sobre en bas au centre (0.2.0)
-        _toastAction.Foreground = Theme.Surface;
         _toastAction.Click += (_, _) => { var a = _toastUndo; _toastUndo = null; _toast.Visibility = Visibility.Collapsed; a?.Invoke(); };
         // Passage verrouillage ↔ coffre ouvert : fondu et légère montée (0.4.2, Views/Motion.cs), au lieu d'un remplacement sec.
         // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
@@ -201,7 +200,7 @@ public sealed class MainWindow : Window
         try { Ui.AccentResources(Root); }
         catch (System.Runtime.InteropServices.COMException e) { Diagnostics.Log("Couleur des boutons d'accent : " + e.Message); }
         ApplyBackdrop();
-        _toast.Background = Theme.Ink; _toastText.Foreground = Theme.Surface; _toastAction.Foreground = Theme.Surface;
+        PaintToast();
         CaptionOnDark(Theme.Dark);
         ApplyZoom();
         if (Shell == null) { ShowLock(); return; }
@@ -346,7 +345,7 @@ public sealed class MainWindow : Window
         {
             _themePending = false;
             ApplyBackdrop();
-            _toast.Background = Theme.Ink; _toastText.Foreground = Theme.Surface; _toastAction.Foreground = Theme.Surface;
+            PaintToast();
         }
         CaptionOnDark(Theme.Dark);
         Shell = new ShellView(_host, this);
@@ -380,6 +379,13 @@ public sealed class MainWindow : Window
             Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetImplicitHideAnimation(_toast, fadeOut);
         }
         catch (Exception e) { Diagnostics.Log("Animation du toast : " + e.Message); }
+    }
+
+    /// <summary>Même pilule noire que les options de la fiche (0.4.4), en clair comme en sombre.</summary>
+    private void PaintToast()
+    {
+        _toast.Background = Theme.PillFill; _toast.BorderBrush = Theme.PillLine; _toast.BorderThickness = new Thickness(1);
+        _toastText.Foreground = Theme.PillInk; _toastAction.Foreground = Theme.PillLink;
     }
 
     /// <summary>Message éphémère en bas de la fenêtre ; avec <paramref name="undo"/>, un bouton « Annuler » reste 6 secondes.</summary>

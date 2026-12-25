@@ -28,10 +28,10 @@ public sealed class ItemDetail : Grid
         var canEdit = S.CanEdit(it.VaultId);
         var vault = S.Vaults.FirstOrDefault(v => v.Id == it.VaultId);
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // options déroulées
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // pilule des options
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        /* ---------- Barre de la fiche : ........ ☆ Modifier Options ⌄ ---------- */
+        /* ---------- Barre de la fiche : ........ ☆ Modifier Options ---------- */
         var bar = new Grid { Padding = new Thickness(32, 0, 16, 0), Height = Theme.HeaderHeight, ColumnSpacing = 6 }; // même hauteur que l'en-tête de la liste : contenus alignés
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -70,7 +70,7 @@ public sealed class ItemDetail : Grid
         var actions = Ui.H(4);
         if (it.DeletedAt == null)
         {
-            // Le reste (envoi sécurisé, dupliquer, corbeille…) se déroule sous la barre (0.4.4).
+            // Le reste (envoi sécurisé, dupliquer, corbeille…) est dans la pilule noire, sous la barre (0.4.4).
             if (canEdit)
             {
                 actions.Children.Add(FavoriteButton());
@@ -667,12 +667,26 @@ public sealed class ItemDetail : Grid
     {
         await _host.VaultAsync(() => S.Upsert(c));
         _shell.OpenItem(c.Id);
+        _host.Notify(T("Copie créée."));
     }
 
     private async Task ArchiveAsync(bool archived)
     {
-        await _host.VaultAsync(() => S.Archive(_it.Id, archived));
+        var id = _it.Id;
+        await _host.VaultAsync(() => S.Archive(id, archived));
         _shell.AfterRemoval();
+        if (archived) _host.NotifyUndo(T("« {0} » est archivé.", _it.Title), () => _ = UndoArchiveAsync(id));
+    }
+
+#if CAPTURES
+    internal Task CaptureArchiveAsync() => ArchiveAsync(true);
+#endif
+
+    private async Task UndoArchiveAsync(string id)
+    {
+        if (_host.Session is not { } s) return;
+        await _host.VaultAsync(() => s.Archive(id, false));
+        _shell.OpenItem(id);
     }
 
     private async Task TrashAsync()
@@ -699,69 +713,94 @@ public sealed class ItemDetail : Grid
         _shell.OpenItem(id);
     }
 
-    /// <summary>Déroule ou referme les options (bouton « Options », et captures d'écran).</summary>
+    /// <summary>Ouvre ou referme la pilule des options (bouton « Options », et captures d'écran).</summary>
     internal Action? ToggleOptions { get; private set; }
 
     /// <summary>
-    /// « Options » (0.4.4) : remplace le menu « ⋯ ». Un clic déroule les actions sous la barre, sur deux colonnes, et la
-    /// fiche descend avec elles ; un deuxième clic les referme.
+    /// « Options » (0.4.4) : remplace le menu « ⋯ ». Un clic fait sortir une pilule noire sous la barre, comme sur
+    /// iPhone, et la fiche descend pour lui faire place : « Modifier » et « Options » restent visibles. Un deuxième clic
+    /// sur « Options », ou Échap, la referme.
     /// </summary>
     private Button? Options(bool canEdit)
     {
-        var list = new List<Button>();
-        void Item(string label, string glyph, Action a)
+        var row = new Grid { Height = 52 };
+        var labels = new List<TextBlock>();
+        void Item(string label, string tip, string glyph, Action a, bool danger = false, MenuFlyout? menu = null)
         {
-            var text = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            var line = new Grid { ColumnSpacing = 12 };
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            line.Children.Add(Ui.Icon(glyph, 16, Theme.Ink2)); Grid.SetColumn(text, 1); line.Children.Add(text);
+            var ink = danger ? Theme.PillDanger : Theme.PillInk;
+            var text = new TextBlock { Text = label, FontSize = Theme.Caption, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center };
+            labels.Add(text);
+            var icon = Ui.Icon(glyph, 18, ink); icon.HorizontalAlignment = HorizontalAlignment.Center;
             var o = new Button
             {
-                Content = line, Height = 40, Padding = new Thickness(12, 0, 12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { icon, text } },
+                Height = 52, MinWidth = 0, Padding = new Thickness(0), CornerRadius = Theme.Pill(52), BorderThickness = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             };
-            Ui.Paint(o, Theme.Transparent, Theme.Hover, Theme.Ink);
-            AutomationProperties.SetName(o, label); ToolTipService.SetToolTip(o, label);
-            o.Click += (_, _) => a();
-            list.Add(o);
+            Ui.Paint(o, Theme.Transparent, Theme.PillHover, ink);
+            AutomationProperties.SetName(o, tip); ToolTipService.SetToolTip(o, tip);
+            if (menu != null) o.Flyout = menu;
+            else o.Click += (_, _) => { ToggleOptions?.Invoke(); a(); };
+            // Largeur selon le libellé : « Dupliquer » a besoin de plus de place que « Fichier ».
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(label.Length + 5, GridUnitType.Star) });
+            Grid.SetColumn(o, row.Children.Count); row.Children.Add(o);
         }
-        if (canEdit && _it.Pending == null && _it.Field("password").Length > 0) Item(T("Changer le mot de passe"), "\uE8D7", () => _shell.ChangePasswordGuided(_it.Id));
-        if (S.Policy.AllowSecureSend) Item(T("Envoi sécurisé…"), "\uE724", () => _ = SendAsync());
-        foreach (var (label, run) in ShareFlows.ItemActions(_host, _shell, _it)) Item(label, "\uE716", run);
+        if (canEdit && _it.Pending == null && _it.Field("password").Length > 0) Item(T("Changer"), T("Changer le mot de passe"), "\uE8D7", () => _shell.ChangePasswordGuided(_it.Id));
+        if (S.Policy.AllowSecureSend) Item(T("Envoyer"), T("Envoi sécurisé…"), "\uE724", () => _ = SendAsync());
+        var shares = ShareFlows.ItemActions(_host, _shell, _it);
+        if (shares.Count == 1) Item(T("Partager"), shares[0].Label, "\uE716", shares[0].Run);
+        else if (shares.Count > 1)
+        {
+            // Plusieurs coffres partagés possibles : le choix se fait dans une petite liste.
+            var menu = new MenuFlyout();
+            foreach (var (label, run) in shares)
+            {
+                var m = new MenuFlyoutItem { Text = label };
+                m.Click += (_, _) => { ToggleOptions?.Invoke(); run(); };
+                menu.Items.Add(m);
+            }
+            Item(T("Partager"), T("Partager"), "\uE716", () => { }, menu: menu);
+        }
         if (canEdit)
         {
-            Item(T("Ajouter un fichier…"), "\uE723", () => _ = AddFileAsync()); // sur tout élément, pas seulement les documents (0.1.5)
-            Item(T("Dupliquer"), "\uE8C8", () =>
+            Item(T("Fichier"), T("Ajouter un fichier…"), "\uE723", () => _ = AddFileAsync()); // sur tout élément, pas seulement les documents (0.1.5)
+            Item(T("Dupliquer"), T("Dupliquer"), "\uE8C8", () =>
             {
                 var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
                 _ = DuplicateAsync(c);
             });
-            if (_it.Archived == true) Item(T("Désarchiver"), "\uE7B8", () => _ = ArchiveAsync(false));
-            else Item(T("Archiver"), "\uE7B8", () => _ = ArchiveAsync(true));
-            Item(T("Mettre à la corbeille"), "\uE74D", () => _ = TrashAsync());
+            if (_it.Archived == true) Item(T("Désarchiver"), T("Désarchiver"), "\uE7B8", () => _ = ArchiveAsync(false));
+            else Item(T("Archiver"), T("Archiver"), "\uE7B8", () => _ = ArchiveAsync(true));
+            Item(T("Corbeille"), T("Mettre à la corbeille"), "\uE74D", () => _ = TrashAsync(), danger: true);
         }
-        if (list.Count == 0) return null;
+        var count = row.Children.Count;
+        if (count == 0) return null;
 
-        var grid = new Grid { ColumnSpacing = 8, Margin = new Thickness(-12, 0, -12, 8) }; // icônes alignées avec le titre
-        // Première colonne à la largeur de ses libellés : rien de coupé quand la fiche est étroite.
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, MaxWidth = 280 });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        for (var i = 0; i < list.Count; i++)
+        var pill = new Border
         {
-            if (i % 2 == 0) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(list[i], i / 2); Grid.SetColumn(list[i], i % 2);
-            grid.Children.Add(list[i]);
-        }
-        var panel = new Unroll(new StackPanel { Children = { grid, Ui.Rule() } }) { MaxWidth = 600, Margin = new Thickness(32, 0, 32, 0) }; // même largeur que la fiche
+            Child = row, Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), CornerRadius = Theme.Pill(62), Padding = new Thickness(8, 4, 8, 4),
+            MaxWidth = 80 * count + 16, HorizontalAlignment = HorizontalAlignment.Stretch,
+            RequestedTheme = ElementTheme.Dark, // contour de focus clair, lisible sur le noir
+        };
+        AutomationProperties.SetName(pill, T("Options"));
+        // Fiche très étroite : les icônes seules, le libellé reste dans l'infobulle.
+        pill.SizeChanged += (_, e) =>
+        {
+            var shown = e.NewSize.Width >= 58 * count ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var l in labels) if (l.Visibility != shown) l.Visibility = shown;
+        };
+        // La pilule s'aligne à droite, sous le bouton « Options ». Une colonne vide prend le reste de la largeur.
+        var holder = new Grid { Margin = new Thickness(16, 2, 16, 10) };
+        holder.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        holder.Children.Add(pill);
+        holder.SizeChanged += (_, e) => pill.Margin = new Thickness(Math.Max(0, e.NewSize.Width - pill.MaxWidth), 0, 0, 0);
+        var panel = new Unroll(holder);
         Grid.SetRow(panel, 1); Children.Add(panel);
 
-        var chevron = Ui.Icon("\uE70D", 12, Theme.Ink2); chevron.VerticalAlignment = VerticalAlignment.Center;
-        Motion.Turn(chevron, false, 12);
         var b = new Button
         {
-            Content = Ui.H(6, new TextBlock { Text = T("Options"), FontSize = Theme.Body, Foreground = Theme.Ink2, VerticalAlignment = VerticalAlignment.Center }, chevron),
-            MinHeight = 32, Padding = new Thickness(10, 0, 10, 0),
+            Content = new TextBlock { Text = T("Options"), FontSize = Theme.Body, Foreground = Theme.Ink2 },
+            MinHeight = 32, Padding = new Thickness(12, 0, 12, 0),
             VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
         };
         void Look()
@@ -769,10 +808,16 @@ public sealed class ItemDetail : Grid
             Ui.Paint(b, panel.IsOpen ? Theme.Hover : Theme.Transparent, Theme.Hover, Theme.Ink2);
             AutomationProperties.SetItemStatus(b, panel.IsOpen ? T("Déplié") : T("Replié"));
         }
-        ToggleOptions = () => { panel.Toggle(); Motion.Turn(chevron, panel.IsOpen, 12); Look(); };
+        ToggleOptions = () => { panel.Toggle(); Motion.Pop(pill, panel.IsOpen, 44); Look(); };
         AutomationProperties.SetName(b, T("Options"));
         Look();
         b.Click += (_, _) => ToggleOptions();
+        void Escape(object s, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+        {
+            if (e.Key != Windows.System.VirtualKey.Escape || !panel.IsOpen) return;
+            e.Handled = true; ToggleOptions(); b.Focus(FocusState.Programmatic);
+        }
+        b.KeyDown += Escape; pill.KeyDown += Escape;
         return b;
     }
 

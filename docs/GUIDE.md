@@ -83,7 +83,7 @@ Un coffre partagé est un fichier chiffré rangé dans un **dossier synchronisé
 
 Dès que la personne a tapé le code, asukey l’ajoute au coffre à ta prochaine ouverture. Tu vois alors un message du type « Marie a rejoint « Famille » ».
 
-Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : bouton **Options** de la fiche › **Envoi sécurisé…**. L’envoi sécurisé crée une page chiffrée pour une personne, avec un code à transmettre à part.
+Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : bouton **Options** de la fiche › **Envoyer**. L’envoi sécurisé crée une page chiffrée pour une personne, avec un code à transmettre à part.
 
 ### La personne invitée
 

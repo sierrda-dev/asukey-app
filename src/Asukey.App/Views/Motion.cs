@@ -117,6 +117,47 @@ internal static class Motion
         }
         catch (Exception ex) { Diagnostics.Log("Chevron : " + ex.Message); }
     }
+
+    /// <summary>
+    /// Pilule qui sort d'un bouton (0.4.4) : elle grandit avec un léger rebond depuis un point de son bord haut, à
+    /// <paramref name="right"/> px de la droite, et y retourne en se fermant.
+    /// </summary>
+    public static void Pop(FrameworkElement e, bool open, float right)
+    {
+        Visual? visual = null;
+        try
+        {
+            visual = ElementCompositionPreview.GetElementVisual(e);
+            visual.StopAnimation("Scale"); visual.StopAnimation("Opacity");
+            if (!Enabled) { visual.Scale = Vector3.One; visual.Opacity = 1; return; }
+            var c = visual.Compositor;
+            // La largeur n'est connue qu'après la mise en page : le point de départ la suit.
+            var center = c.CreateExpressionAnimation("Vector3(this.Target.Size.X - r, 0, 0)");
+            center.SetScalarParameter("r", right);
+            visual.StartAnimation("CenterPoint", center);
+            var small = new Vector3(0.25f, 0.25f, 1);
+            if (open)
+            {
+                visual.Opacity = 1;
+                var spring = c.CreateSpringVector3Animation();
+                spring.InitialValue = small; spring.FinalValue = Vector3.One;
+                spring.DampingRatio = 0.72f; spring.Period = TimeSpan.FromMilliseconds(60);
+                visual.StartAnimation("Scale", spring);
+                return;
+            }
+            var ease = c.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f));
+            var shrink = c.CreateVector3KeyFrameAnimation();
+            shrink.InsertKeyFrame(1f, small, ease); shrink.Duration = TimeSpan.FromMilliseconds(UnrollMs - 60);
+            var fade = c.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(1f, 0f, ease); fade.Duration = TimeSpan.FromMilliseconds(UnrollMs - 60);
+            visual.StartAnimation("Scale", shrink); visual.StartAnimation("Opacity", fade);
+        }
+        catch (Exception ex)
+        {
+            if (visual != null) { visual.Scale = Vector3.One; visual.Opacity = 1; }
+            Diagnostics.Log("Pilule : " + ex.Message);
+        }
+    }
 }
 
 /// <summary>

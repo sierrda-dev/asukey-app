@@ -86,7 +86,11 @@ public sealed partial class ShellView
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 760)); await Shot("fenetre-moyenne");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(600, 760)); await Shot("fenetre-etroite");
         ShowNarrowDetail(); await Shot("fenetre-etroite-fiche");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-etroite-options");
         Navigate("watchtower"); await Shot("fenetre-etroite-sentinelle");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1600, 860)); Navigate("all"); Select(Id("Nébula Mail"));
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-large-options");
+        await ((ItemDetail)_detail.Content).CaptureArchiveAsync(); await Shot("message-annuler");
     }
 
     /// <summary>Hors du coffre ouvert : écran de verrouillage, puis chaque étape du premier démarrage.</summary>
