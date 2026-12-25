@@ -14,13 +14,6 @@ internal static partial class Native
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetWindowDisplayAffinity(nint hwnd, uint affinity);
 
-    /// <summary>Couleur du contour de la fenêtre (Windows 11) : 0xBBGGRR, ou DWMWA_COLOR_DEFAULT.</summary>
-    public const int DWMWA_BORDER_COLOR = 34;
-    public const uint DWMWA_COLOR_DEFAULT = 0xFFFFFFFF;
-
-    [LibraryImport("dwmapi.dll")]
-    public static partial int DwmSetWindowAttribute(nint hwnd, int attribute, ref uint value, int size);
-
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint vk);

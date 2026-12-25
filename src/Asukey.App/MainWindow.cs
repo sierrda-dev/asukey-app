@@ -222,37 +222,7 @@ public sealed class MainWindow : Window
         AppWindow.TitleBar.ButtonHoverForegroundColor = dark ? Colors.White : Colors.Black;
     }
 
-    public void ApplyCaptureProtection()
-    {
-        Native.SetWindowDisplayAffinity(Hwnd, _host.CaptureAffinity);
-        ApplyPresentingFrame();
-    }
-
-    /// <summary>
-    /// Mode présentation (0.2.0) : un simple contour orange autour de la fenêtre, pour voir d'un coup
-    /// d'œil, comme pendant un partage d'écran, qu'asukey est visible par les autres. Rien en contraste élevé : Windows
-    /// impose ses couleurs ; la pastille « Mode présentation » en haut reste là.
-    /// </summary>
-    private void ApplyPresentingFrame()
-    {
-        var on = _host.Presenting && !Theme.HighContrast;
-        var color = on ? 0x0B9EF5u /* #F59E0B en 0xBBGGRR */ : Native.DWMWA_COLOR_DEFAULT;
-        try { Native.DwmSetWindowAttribute(Hwnd, Native.DWMWA_BORDER_COLOR, ref color, sizeof(uint)); } catch (DllNotFoundException) { }
-        if (on && (_presentFrame == null || !Root.Children.Contains(_presentFrame)))
-        {
-            var amber = Windows.UI.Color.FromArgb(0xFF, 0xF5, 0x9E, 0x0B);
-            _presentFrame = new Grid { IsHitTestVisible = false };
-            _presentFrame.Children.Add(new Border { BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(amber), CornerRadius = new CornerRadius(8) });
-            Root.Children.Add(_presentFrame);
-        }
-        else if (!on && _presentFrame != null)
-        {
-            if (Root.Children.Contains(_presentFrame)) Root.Children.Remove(_presentFrame);
-            _presentFrame = null;
-        }
-    }
-
-    private Grid? _presentFrame;
+    public void ApplyCaptureProtection() => Native.SetWindowDisplayAffinity(Hwnd, _host.CaptureAffinity);
 
     public void RegisterHotKey()
     {

@@ -16,7 +16,7 @@ namespace Asukey.App.Views;
 /// Coffre ouvert :
 /// barre latérale (éléments, favoris, Sentinelle, coffres, profil) |
 /// barre d'outils (précédent, recherche, nouvel élément) au-dessus de la liste et de la fiche.
-/// Raccourcis : Ctrl+F ou Ctrl+K rechercher, Ctrl+Maj+P mode présentation, Ctrl+N nouvel élément, Ctrl+L verrouiller, Alt+← / Alt+→, flèches dans la liste.
+/// Raccourcis : Ctrl+F ou Ctrl+K rechercher, Ctrl+N nouvel élément, Ctrl+L verrouiller, Alt+← / Alt+→, flèches dans la liste.
 /// </summary>
 public sealed partial class ShellView : Grid
 {
@@ -39,7 +39,6 @@ public sealed partial class ShellView : Grid
     private readonly ItemsRepeater _repeater = new() { Layout = new StackLayout { Spacing = 2 }, Margin = new Thickness(10, 0, 10, 8) };
     private readonly ContentControl _emptyList = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly ItemListFactory _factory;
-    private Button? _presentingPill;
     private List<object> _entries = [];
     private List<string> _itemIds = [];                       // éléments affichés, dans l'ordre
     private readonly Dictionary<string, int> _entryIndex = [];   // identifiant → position dans _entries
@@ -139,7 +138,7 @@ public sealed partial class ShellView : Grid
         _topBar = top;
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // ⋮ et volet quand la barre latérale est masquée (0.3.1)
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1000, GridUnitType.Star), MaxWidth = 480 }); // recherche calée à gauche, 460 px au plus
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1000, GridUnitType.Star), MaxWidth = 680 }); // recherche calée à gauche, 660 px au plus
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -152,12 +151,11 @@ public sealed partial class ShellView : Grid
         top.Children.Add(_paneTools);
         Grid.SetColumn(_back, 1); top.Children.Add(_back);
         Search.PlaceholderText = T("Rechercher");
-        // Champ sans cadre (0.4.4) : fond blanc (voile clair en sombre), contour de la couleur d'accent seulement au focus.
-        // Contraste élevé : le contour reste.
+        // Contour gris toujours visible (0.4.4), de la couleur d'accent au focus.
         Search.Padding = new Thickness(34, 6, 10, 0);
         Search.CornerRadius = Theme.RadiusControl;
         Search.BorderThickness = new Thickness(1);
-        Brush searchBorder = Theme.HighContrast ? Theme.Ink : Theme.Transparent;
+        Brush searchBorder = Theme.SearchLine;
         Brush searchBg = Theme.HighContrast ? Theme.Surface : Theme.Dark ? Theme.Soft(Theme.White, 0x14) : Theme.White;
         foreach (var k in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver" }) Search.Resources[k] = searchBorder;
         Search.Resources["TextControlBorderBrushFocused"] = Theme.Accent;
@@ -173,25 +171,6 @@ public sealed partial class ShellView : Grid
         Search.MinWidth = 220;
         Grid.SetColumn(searchBox, 2); top.Children.Add(searchBox);
         InitSuggestions(searchBox);
-        // Mode présentation (0.2.0) : rappel bien visible en haut, un clic pour en sortir.
-        // Même forme que « Nouvel élément », en orange comme le contour de la fenêtre ; la croix arrête le mode.
-        var pillInk = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x1F, 0x14, 0x00));
-        SolidColorBrush PillAmber(byte r, byte g, byte b) => new(Windows.UI.Color.FromArgb(0xFF, r, g, b));
-        FontIcon PillGlyph(string g, double size) => new() { Glyph = g, FontSize = size, FontFamily = Theme.Icons, Foreground = pillInk, VerticalAlignment = VerticalAlignment.Center };
-        _presentingPill = Ui.Button(T("Mode présentation"), () => _host.SetPresenting(false), accent: true);
-        _presentingPill.Content = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center,
-            Children = { PillGlyph("\uE7F4", 14), new TextBlock { Text = T("Mode présentation"), Foreground = pillInk, VerticalAlignment = VerticalAlignment.Center }, PillGlyph("\uE711", 10) },
-        };
-        _presentingPill.Height = 32; _presentingPill.MinHeight = 32; _presentingPill.Margin = new Thickness(0, 0, 4, 0); _presentingPill.VerticalAlignment = VerticalAlignment.Center;
-        _presentingPill.Visibility = _host.Presenting ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var (pillKey, pillBrush) in new[] { ("AccentButtonBackground", PillAmber(0xF5, 0x9E, 0x0B)), ("AccentButtonBackgroundPointerOver", PillAmber(0xF7, 0xAD, 0x2E)), ("AccentButtonBackgroundPressed", PillAmber(0xD9, 0x8A, 0x06)),
-                     ("AccentButtonForeground", pillInk), ("AccentButtonForegroundPointerOver", pillInk), ("AccentButtonForegroundPressed", pillInk),
-                     ("AccentButtonBorderBrush", PillAmber(0xF5, 0x9E, 0x0B)), ("AccentButtonBorderBrushPointerOver", PillAmber(0xF7, 0xAD, 0x2E)), ("AccentButtonBorderBrushPressed", PillAmber(0xD9, 0x8A, 0x06)) })
-            _presentingPill.Resources[pillKey] = pillBrush;
-        ToolTipService.SetToolTip(_presentingPill, T("Secrets masqués, asukey visible dans les partages d'écran. Cliquer pour quitter (Ctrl+Maj+P)."));
-        Grid.SetColumn(_presentingPill, 4); top.Children.Add(_presentingPill);
         var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => _ = NewItemPickerAsync(), accent: true, glyph: "");
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
@@ -231,7 +210,7 @@ public sealed partial class ShellView : Grid
         AutomationProperties.SetName(_repeater, T("Éléments"));
         Grid.SetColumn(_main, 1); Grid.SetRow(_main, 1); Children.Add(_main);
 
-        _window.SetDragRegion(drag, hidePane, paneMenu, showPane, _back, Search, _presentingPill, newItem);
+        _window.SetDragRegion(drag, hidePane, paneMenu, showPane, _back, Search, newItem);
         InitSidebarPane();
         InitNarrow(); // fenêtre étroite (0.4.1)
 
@@ -257,9 +236,7 @@ public sealed partial class ShellView : Grid
         KeyboardAccelerators.Add(Accel(VirtualKey.Left, VirtualKeyModifiers.Menu, () => GoHistory(-1)));
         KeyboardAccelerators.Add(Accel(VirtualKey.Right, VirtualKeyModifiers.Menu, () => GoHistory(1)));
         _host.DataChanged += OnDataChanged;
-        _host.PresentingChanged += OnPresentingChanged;
-        KeyboardAccelerators.Add(Accel(VirtualKey.P, VirtualKeyModifiers.Control | VirtualKeyModifiers.Shift, () => _host.SetPresenting(!_host.Presenting)));
-        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; _host.PresentingChanged -= OnPresentingChanged; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
+        Unloaded += (_, _) => { _host.DataChanged -= OnDataChanged; StopOtpTimers(); _searchTimer?.Stop(); _reportGeneration++; };
         Loaded += async (_, _) =>
         {
             _window.RefreshRegions();
@@ -292,14 +269,6 @@ public sealed partial class ShellView : Grid
         var k = new KeyboardAccelerator { Key = key, Modifiers = mods };
         k.Invoked += (sender, e) => { e.Handled = true; a(); };
         return k;
-    }
-
-    /// <summary>Mode présentation activé ou arrêté : rappel en haut, fiche redessinée (secrets masqués ou non).</summary>
-    private void OnPresentingChanged()
-    {
-        if (_presentingPill != null) _presentingPill.Visibility = _host.Presenting ? Visibility.Visible : Visibility.Collapsed;
-        if (_selected != null && ReferenceEquals(_main.Child, _browse)) Select(_selected, record: false);
-        _host.Notify(_host.Presenting ? T("Mode présentation : secrets masqués, asukey visible dans les partages d'écran.") : T("Mode présentation arrêté."));
     }
 
     private void OnDataChanged()

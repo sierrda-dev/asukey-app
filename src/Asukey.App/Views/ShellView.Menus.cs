@@ -18,7 +18,7 @@ public sealed partial class ShellView
     /* ======================= Menus ======================= */
     /// <summary>
     /// Menu de l'application (0.4.4) : un seul menu, ouvert par le profil en bas de la barre latérale, ou par ⋮ quand
-    /// elle est masquée. Rempli à chaque ouverture (thème, mode présentation et page ouverte à jour).
+    /// elle est masquée. Rempli à chaque ouverture (thème et page ouverte à jour).
     /// </summary>
     private MenuFlyout AppMenu()
     {
@@ -82,10 +82,6 @@ public sealed partial class ShellView
             theme.Items.Add(item);
         }
         m.Items.Add(theme);
-        var present = new ToggleMenuFlyoutItem { Text = T("Mode présentation"), Icon = Ui.Icon("\uE7F4"), IsChecked = _host.Presenting, KeyboardAcceleratorTextOverride = "Ctrl+Maj+P" };
-        present.Click += (_, _) => _host.SetPresenting(present.IsChecked);
-        ToolTipService.SetToolTip(present, T("Masque les secrets et rend asukey visible dans les partages d'écran."));
-        m.Items.Add(present);
         m.Items.Add(Item(T("Réglages"), "\uE713", ShowSettings, "Ctrl+,"));
         var help = new MenuFlyoutSubItem { Text = T("Aide"), Icon = Ui.Icon("\uE897") };
         help.Items.Add(Item(T("Guide de démarrage"), "\uE897", () => _ = GuideDialog.ShowAsync(), "F1"));
@@ -139,14 +135,13 @@ public sealed partial class ShellView
     }
 
     /// <summary>
-    /// « Filtrer » (0.4.4) : un seul bouton pour les catégories, les tags et le tri. Il porte le nom de la catégorie ou
-    /// du tag choisi, dans la couleur d'accent, pour qu'un filtre actif se voie.
+    /// « Filtrer » (0.4.4) : un seul bouton pour les catégories et le tri. Il porte le nom de la catégorie
+    /// choisie, dans la couleur d'accent, pour qu'un filtre actif se voie.
     /// </summary>
     private void UpdateFilterButton()
     {
-        var tag = _filter.StartsWith("tag:", StringComparison.Ordinal) ? _filter[4..] : null;
-        var active = _category != null || tag != null;
-        var label = _category != null ? Ui.CategoryLabel(_category) : tag ?? T("Filtrer");
+        var active = _category != null;
+        var label = _category != null ? Ui.CategoryLabel(_category) : T("Filtrer");
         var ink = active ? Theme.AccentText : Theme.Ink2;
         _filterButton.Content = Ui.H(6, new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis }, Ui.Icon("\uE70D", 12, ink));
         AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer et trier"));
@@ -154,7 +149,7 @@ public sealed partial class ShellView
 
     /// <summary>
     /// Contenu du menu « Filtrer », recalculé à chaque ouverture : seulement les catégories présentes dans la vue, avec
-    /// leur nombre à droite (0.2.0), les tags, puis l'ordre de la liste.
+    /// leur nombre à droite (0.2.0), puis l'ordre de la liste.
     /// </summary>
     private void FillFilterMenu(MenuFlyout m)
     {
@@ -172,21 +167,6 @@ public sealed partial class ShellView
         {
             var n = scope.Count(i => i.Category == c);
             if (n > 0) m.Items.Add(Choice(Ui.CategoryLabel(c), c, Ui.Icon(Ui.CategoryGlyph(c), 16), n));
-        }
-        var tags = AllTags();
-        if (tags.Count > 0)
-        {
-            m.Items.Add(new MenuFlyoutSeparator());
-            var sub = new MenuFlyoutSubItem { Text = T("Tags"), Icon = Ui.Icon("\uE8EC", 16) };
-            RadioMenuFlyoutItem TagChoice(string text, string target, bool on)
-            {
-                var mi = new RadioMenuFlyoutItem { Text = text, GroupName = "tag", IsChecked = on };
-                mi.Click += (_, _) => Navigate(target);
-                return mi;
-            }
-            sub.Items.Add(TagChoice(T("Tous les tags"), "all", !_filter.StartsWith("tag:", StringComparison.Ordinal)));
-            foreach (var t in tags) sub.Items.Add(TagChoice(t, "tag:" + t, string.Equals(_filter, "tag:" + t, StringComparison.CurrentCultureIgnoreCase)));
-            m.Items.Add(sub);
         }
         m.Items.Add(new MenuFlyoutSeparator());
         foreach (var (key, label) in new[] { ("updated", T("Trier par date de modification")), ("created", T("Trier par date de création")), ("title", T("Trier par titre")) })

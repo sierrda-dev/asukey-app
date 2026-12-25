@@ -153,6 +153,8 @@ internal static class Theme
     public static SolidColorBrush Line => Hc(HcText, B(0xFFECECEF, 0xFF26262B));
     /// <summary>Trait fin entre les lignes de la fiche et de la Sentinelle (0.4.4) : visible aussi en sombre.</summary>
     public static SolidColorBrush Hairline => Hc(HcText, B(0xFFE4E6EB, 0xFF3D3F45));
+    /// <summary>Contour de la recherche du haut (0.4.4) : au moins 3:1 sur la fenêtre, en clair comme en sombre.</summary>
+    public static SolidColorBrush SearchLine => Hc(HcText, B(0xFF82868F, 0xFF7C808A));
     /// <summary>Séparation nette entre la liste et la fiche (0.3.1) : trait presque noir en sombre, gris en clair.</summary>
     public static SolidColorBrush Divider => Hc(HcText, B(0xFFD6D6DC, 0xFF0C0C0E));
     public static SolidColorBrush Line2 => Hc(HcText, B(0xFFDEDEE3, 0xFF34343B));

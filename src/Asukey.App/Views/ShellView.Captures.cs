@@ -60,6 +60,8 @@ public sealed partial class ShellView
         await Menu(_filterButton, "filtrer");
         await Menu(_sideBottom.Children.OfType<Button>().Last(), "menu-profil");
         Navigate("vault:" + S.Vaults[1].Id); await Shot("coffre");
+        Navigate("tag:" + AllTags()[0]); await Shot("tag");
+        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = "";
         Navigate("archived"); await Shot("archives");
         Navigate("watchtower"); await Shot("sentinelle");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");

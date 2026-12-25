@@ -34,27 +34,8 @@ public sealed partial class AppHost : IBridgeHost
     /// <summary>Juste avant le verrouillage : les éditeurs ouverts enregistrent leur brouillon.</summary>
     public event Action? Locking;
     public event Action? DataChanged;
-    /// <summary>Mode présentation activé ou désactivé (0.2.0).</summary>
-    public event Action? PresentingChanged;
-
-    /// <summary>
-    /// Mode présentation (0.2.0) : pour montrer asukey en réunion, en tutoriel ou en capture. La fenêtre redevient
-    /// visible dans les partages d'écran, mais aucun secret ne peut s'afficher (mots de passe, codes 2FA, numéros,
-    /// affichage en grand) ; copier et remplir fonctionnent toujours. Jamais enregistré : il s'arrête au verrouillage.
-    /// </summary>
-    public bool Presenting { get; private set; }
-
-    public void SetPresenting(bool on)
-    {
-        if (Presenting == on) return;
-        Presenting = on;
-        if (on) Views.LargeTypeWindow.CloseAll(); // un secret affiché en grand ne doit pas apparaître dans le partage d'écran
-        ApplyCaptureProtection();
-        PresentingChanged?.Invoke();
-    }
-
-    /// <summary>Exclusion des captures pour une fenêtre d'asukey : réglage « Masquer des captures », sauf en mode présentation.</summary>
-    public uint CaptureAffinity => Settings.HideFromCapture && !Presenting ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE;
+    /// <summary>Exclusion des captures pour une fenêtre d'asukey : réglage « Masquer des captures ».</summary>
+    public uint CaptureAffinity => Settings.HideFromCapture ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE;
 
     public void ApplyCaptureProtection() => _window?.ApplyCaptureProtection();
     public event Action<string>? Toast;
@@ -265,7 +246,6 @@ public sealed partial class AppHost : IBridgeHost
         if (Session == null || _locking) return;
         _locking = true;
         _lockDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (Presenting) { Presenting = false; ApplyCaptureProtection(); }
         RememberLockPhoto();
         try { Locking?.Invoke(); } catch (Exception e) when (e is IOException or InvalidOperationException) { Diagnostics.Log("Verrouillage : " + e.Message); }
         _sshCts?.Cancel(); _sshCts = null;

@@ -19,7 +19,7 @@ public sealed partial class ShellView
         if (OnScreen(Search))
             steps.Add((Search, T("Une seule recherche"), T("Elle couvre tous tes coffres. Tape plusieurs mots pour affiner, par exemple « box famille ».")));
         if (OnScreen(_filterButton))
-            steps.Add((_filterButton, T("Filtrer et trier"), T("Catégories, tags et ordre de la liste sont ici. La catégorie choisie reste quand tu changes de rubrique.")));
+            steps.Add((_filterButton, T("Filtrer et trier"), T("Catégories et ordre de la liste sont ici. La catégorie choisie reste quand tu changes de rubrique.")));
         if (steps.Count > 0) Show(0);
 
         void Show(int i)

@@ -1045,7 +1045,7 @@ public sealed class ItemDetail : Grid
         var fieldLabel = FieldLabel(label);
         var row = RowShell(Ui.V(0, fieldLabel, val));
         var shown = false;
-        // Œil toujours visible (0.4.4), sauf en mode présentation.
+        // Œil toujours visible (0.4.4).
         Button? eye = null;
         void Toggle()
         {
@@ -1060,11 +1060,10 @@ public sealed class ItemDetail : Grid
             else { val.FontFamily = Theme.Text; val.FontSize = 10; val.CharacterSpacing = 160; val.Text = Mask; }
             if (shown) S.LogAccess("reveal", _it, what);
         }
-        if (secret && _host.Presenting) ToolTipService.SetToolTip(val, T("Masqué pendant le mode présentation")); // pas d'Afficher (0.2.0)
         void Copy() => _host.Copy(value, _it, what, label);
         var end = Ui.H(8);
         if (strength) end.Children.Add(StrengthBadge(value));
-        if (secret && !_host.Presenting)
+        if (secret)
         {
             eye = Ui.IconButton("\uE7B3", T("Révéler"), Toggle, Theme.Ink2);
             AutomationProperties.SetName(eye, $"{T("Révéler")} · {label}");
@@ -1073,8 +1072,8 @@ public sealed class ItemDetail : Grid
         }
         HoverCopy(row, label, Copy, end.Children.Count > 0 ? end : null, menu =>
         {
-            if (secret && !_host.Presenting) menu.Items.Add(MenuItem(shown ? T("Masquer") : T("Révéler"), Toggle));
-            if (!_host.Presenting && value.Length <= 64 && what is not ("privateKey" or "history"))
+            if (secret) menu.Items.Add(MenuItem(shown ? T("Masquer") : T("Révéler"), Toggle));
+            if (value.Length <= 64 && what is not ("privateKey" or "history"))
                 menu.Items.Add(MenuItem(T("Afficher en gros caractères"), () => { S.LogAccess("large_type", _it, what); LargeTypeWindow.Show(_host, $"{_it.Title} · {label}", value); }));
         });
         return row;
@@ -1123,7 +1122,7 @@ public sealed class ItemDetail : Grid
             {
                 var (c, left) = Totp.Generate(raw);
                 current = c;
-                code.Text = _host.Presenting ? "••• •••" : c.Length == 6 ? c[..3] + " " + c[3..] : c; // masqué en mode présentation (0.2.0)
+                code.Text = c.Length == 6 ? c[..3] + " " + c[3..] : c;
                 seconds.Text = T("{0} s", left);
                 seconds.Foreground = left <= 5 ? Theme.Bad : Theme.Muted; // bientôt remplacé
                 AutomationProperties.SetName(seconds, T("{0} secondes restantes", left));

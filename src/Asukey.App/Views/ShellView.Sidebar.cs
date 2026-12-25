@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Barre latérale du coffre ouvert : trois rubriques, les coffres, puis le profil. Épurée en 0.4.4 : le reste est dans le menu du profil.</summary>
+/// <summary>Barre latérale du coffre ouvert : trois rubriques, les coffres, les tags, puis le profil. Épurée en 0.4.4 : le reste est dans le menu du profil.</summary>
 public sealed partial class ShellView
 {
     /* ======================= Barre latérale ======================= */
@@ -36,6 +36,9 @@ public sealed partial class ShellView
         },
     };
 
+    private const int MaxSideTags = 8;
+    private bool _allTags; // tous les tags affichés dans la barre latérale
+
     private void BuildSidebar()
     {
         _side.Children.Clear(); _sideBottom.Children.Clear();
@@ -52,6 +55,23 @@ public sealed partial class ShellView
         addVault.Click += (_, _) => _ = VaultDialogs.CreateAsync(_host);
         SectionHeader(T("Coffres"), addVault);
         foreach (var v in S.Vaults.OrderBy(v => v.Shared)) VaultEntry(v);
+
+        // Tags (0.4.4) : les premiers par ordre alphabétique, le reste à la demande. Le tag ouvert reste toujours visible.
+        var tags = AllTags();
+        if (tags.Count > 0)
+        {
+            SectionHeader(T("Tags"));
+            var few = tags.Count > MaxSideTags + 1 && !_allTags;
+            foreach (var t in few ? tags.Where((t, i) => i < MaxSideTags || _filter == "tag:" + t) : tags)
+                Side(_side, t, "\uE8EC", "tag:" + t, count: S.Items.Count(i => i.IsActive && i.Tags.Contains(t, StringComparer.CurrentCultureIgnoreCase)));
+            if (tags.Count > MaxSideTags + 1)
+            {
+                var more = Ui.Subtle(few ? T("Voir les {0} tags", tags.Count) : T("Voir moins de tags"), () => { _allTags = few; BuildSidebar(); });
+                more.HorizontalAlignment = HorizontalAlignment.Left; more.Margin = new Thickness(30, 0, 0, 0);
+                more.Foreground = Theme.SideMuted;
+                _side.Children.Add(more);
+            }
+        }
 
         // Bas de la barre
         if (S.Data.Travel != null)

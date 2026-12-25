@@ -22,7 +22,7 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Clavier : Tab arrive sur chaque champ, Entrée copie, notification « … copié ».
 - [ ] Code 2FA : copie, compte à rebours ; passkey : suppression par le menu.
 - [ ] Recherche (Ctrl+F, Ctrl+K) et suggestions ; recherche rapide globale (Ctrl+Maj+Espace).
-- [ ] Mode présentation : contour orange, secrets masqués, visible dans un partage d'écran.
+- [ ] Recherche du haut : copier l'identifiant et le mot de passe depuis un résultat, à la souris et au clavier.
 
 ## 4. Extension
 - [ ] Réglages › Navigateur › Générer un code : pastille, copie, expiration.

@@ -147,7 +147,6 @@ public sealed class QuickAccessWindow : Window
                 _host.Copy(pw, null, "generated");
                 Close();
             }),
-            ("\uE7F4", _host.Presenting ? T("Arrêter le mode présentation") : T("Mode présentation"), T("Secrets masqués, asukey visible dans les partages d'écran"), () => { _host.SetPresenting(!_host.Presenting); Close(); }),
             ("\uE8A7", T("Ouvrir asukey"), T("Fenêtre principale"), () => { Close(); _host.ShowWindow(); }),
             ("\uE72E", T("Verrouiller asukey"), "Ctrl+L", () => { Close(); _host.Lock(); }),
         };
