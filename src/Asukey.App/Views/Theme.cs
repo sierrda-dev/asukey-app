@@ -32,9 +32,9 @@ internal static class Theme
     public static readonly CornerRadius RadiusLayer = new(16, 0, 0, 0);
     /// <summary>Tuiles carrées (icônes d'éléments, photos de profil, icônes de coffre) : carré arrondi proportionnel.</summary>
     public static CornerRadius Tile(double size) => new(Math.Round(size * 0.28));
-    /// <summary>Pastilles, puces et cercles (0.3.0) : rayon égal à la moitié de la hauteur.</summary>
     /// <summary>Pilules posées en bas de la fenêtre (compte à gauche, Suki à droite) : même hauteur et même distance au bord.</summary>
     public const double DockHeight = 56, DockBottom = 12;
+    /// <summary>Pastilles, puces et cercles (0.3.0) : rayon égal à la moitié de la hauteur.</summary>
     public static CornerRadius Pill(double height) => new(height / 2);
 
     /* ---------- Personnalisation (0.1.5.1) : Réglages › Apparence ---------- */
@@ -154,6 +154,18 @@ internal static class Theme
     public static SolidColorBrush PillOn => Hc(HcGray, B(0x38FFFFFF, 0x1F141E3C)); // choix en vigueur
     public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFB3261A));
     public static SolidColorBrush PillLink => Hc(HcLink, B(0xFF8CC0FF, 0xFF0560CC));
+    /// <summary>
+    /// Pilule violette (1.0.0), d'après le violet du logo : ce qui t'identifie, soit le compte et la sécurité de connexion
+    /// d'un élément. Le noir et le blanc restent à Suki et aux menus. Mêmes couleurs aux deux endroits, même quand la
+    /// couleur de la barre latérale est choisie.
+    /// </summary>
+    public static SolidColorBrush IdFill => Hc(HcWindow, B(0xFFE4DDFF, 0xFF3A3169));
+    public static SolidColorBrush IdHover => Hc(HcGray, B(0xFFD8CEFF, 0xFF473D7E));
+    public static SolidColorBrush IdInk => Hc(HcText, B(0xFF221A4D, 0xFFF3F0FF));
+    public static SolidColorBrush IdMuted => Hc(HcText, B(0xFF574F80, 0xFFC5BDE8));
+    public static SolidColorBrush IdAction => Hc(HcLink, B(0xFF4A2FD0, 0xFFD3C8FF));
+    public static SolidColorBrush IdRule => Hc(HcText, B(0x40221A4D, 0x40F3F0FF));
+    public static SolidColorBrush IdLine => HighContrast ? Sys(HcText) : Transparent;
     public static SolidColorBrush RowSelected => HighContrast ? Transparent : B(0x0F000000, 0x14FFFFFF);
     /// <summary>Texte principal (TextFillColorPrimary de WinUI).</summary>
     public static SolidColorBrush Ink => Hc(HcText, B(0xE4000000, 0xFFFFFFFF));
@@ -210,12 +222,6 @@ internal static class Theme
     public static SolidColorBrush SideHover => S(0x0A000000, 0x0FFFFFFF);
     public static SolidColorBrush SideSelected => _side is null ? (Glass ? B(0x0F000000, 0x14FFFFFF) : B(0xFFE1E1E3, 0xFF2E2E33)) : S(0x1A000000, 0x29FFFFFF);
     public static SolidColorBrush SideText => Hc(HcText, S(0xFF1F1F23, 0xFFF0F0F3));
-    /// <summary>Pilule du compte : noire sur une barre claire, blanche sur une barre sombre, même quand sa couleur est choisie.</summary>
-    public static SolidColorBrush SidePill => Hc(HcWindow, S(0xFF000000, 0xFFFFFFFF));
-    public static SolidColorBrush SidePillHover => Hc(HcGray, S(0xFF2B2B2F, 0xFFE4E4E8));
-    public static SolidColorBrush SidePillInk => Hc(HcText, S(0xFFFFFFFF, 0xFF1A1B1F));
-    public static SolidColorBrush SidePillMuted => Hc(HcText, S(0xBFFFFFFF, 0xB31A1B1F));
-    public static SolidColorBrush SidePillLine => Hc(HcText, S(0x00FFFFFF, 0x00FFFFFF));
     public static SolidColorBrush SideMuted => Hc(HcGray, S(0xFF66666E, 0xA8FFFFFF));
     public static SolidColorBrush SideIcon => Hc(HcText, S(0xFF55555E, 0xC8FFFFFF));
     public static SolidColorBrush SideLine => _side is null ? (Glass ? Transparent : B(0xFFE3E3E6, 0xFF2C2C31)) : S(0x17000000, 0x22FFFFFF);

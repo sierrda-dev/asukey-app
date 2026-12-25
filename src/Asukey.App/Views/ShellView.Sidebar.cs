@@ -178,18 +178,18 @@ public sealed partial class ShellView
         var avatar = Ui.Avatar(name, p?.Photo, 40); avatar.VerticalAlignment = VerticalAlignment.Center;
         if (avatar is Border round) round.CornerRadius = Theme.Pill(40);
         inner.Children.Add(avatar);
-        var label = new TextBlock { Text = name, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.SidePillInk, TextTrimming = TextTrimming.CharacterEllipsis };
-        var state = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.SidePillMuted, TextTrimming = TextTrimming.CharacterEllipsis };
+        var label = new TextBlock { Text = name, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.IdInk, TextTrimming = TextTrimming.CharacterEllipsis };
+        var state = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.IdMuted, TextTrimming = TextTrimming.CharacterEllipsis };
         var texts = Ui.V(0, label, state); texts.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(texts, 1); inner.Children.Add(texts);
-        var chev = Ui.Icon("\uE70E", 12, Theme.SidePillMuted); chev.VerticalAlignment = VerticalAlignment.Center;
+        var chev = Ui.Icon("\uE70E", 12, Theme.IdMuted); chev.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chev, 2); inner.Children.Add(chev);
         var profile = new Button
         {
             Content = inner, Height = Theme.DockHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
             Padding = new Thickness(7, 0, 18, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Theme.Pill(Theme.DockHeight), BorderThickness = new Thickness(1),
         };
-        Ui.Paint(profile, Theme.SidePill, Theme.SidePillHover, Theme.SidePillInk, Theme.SidePillLine);
+        Ui.Paint(profile, Theme.IdFill, Theme.IdHover, Theme.IdInk, Theme.IdLine);
         profile.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedLeft);
         ToolTipService.SetToolTip(profile, T("Compte, partage et réglages"));
         _account = profile; _accountName = name; _accountState = state;
