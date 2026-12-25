@@ -15,6 +15,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Voici Suki**, la mascotte d’asukey : une petite pilule avec un visage, en bas à droite. Clique sur elle et elle te donne le conseil du moment, pour l’élément ouvert ou pour tout ton coffre.
   - Elle ne parle d’elle-même que pour un mot de passe trouvé dans une fuite. « Plus tard » la fait patienter jusqu’au prochain verrouillage.
   - Elle ouvre la Sentinelle, te guide pendant les trois étapes d’un changement, et porte les messages courts comme « Mot de passe copié ». Quand tu copies ou tapes un mot de passe, elle regarde ailleurs.
+  - Quand asukey est verrouillé, elle dort derrière ta photo de profil (ou derrière le logo). Une vague entoure la photo quand tu tapes ton mot de passe. Au déverrouillage, Suki se réveille et rejoint sa place en bas à droite. La vague est la même quelle que soit la longueur du mot de passe.
   - Ses conseils sont calculés sur ton ordinateur, rien n’est envoyé. Réglages › Apparence › Suki : toujours, seulement si tu cliques, ou jamais.
 - **Extension du navigateur, même style** : la fenêtre, la liste sous les champs et les bulles deviennent des pilules, noires en clair et blanches en sombre.
   - Fenêtre : « Ce site », « Tous » et « Favoris » sont visibles d’un coup d’œil. Clique sur un champ pour le copier. Le menu « ⋯ » est retiré, il répétait ces copies.

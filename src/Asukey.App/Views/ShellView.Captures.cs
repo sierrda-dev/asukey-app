@@ -122,11 +122,25 @@ public sealed partial class ShellView
         host.Lock();
         await Task.Delay(600);
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
-        Find<PasswordBox>(window.Root)!.Password = "saisie"; await ShotAsync(window, "verrouillage-saisie");
+        host.Settings.LockPhoto = "data:image/png;base64," + Portrait;
+        window.ShowLockScreen(); await ShotAsync(window, "verrouillage-photo");
+        Find<PasswordBox>(window.Root)!.Password = "saisie"; await ScreenAsync(window, "verrouillage-saisie", 60, 120, 200, 1000, 3000);
+        await ShotAsync(window, "verrouillage-saisie");
+        _ = Find<LockView>(window.Root)!.CaptureUnlockAsync(); await ScreenAsync(window, "verrouillage-erreur", 700, 900, 1100, 1400, 1800, 4500);
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 540)); await ShotAsync(window, "verrouillage-fenetre-basse");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
         window.ShowOnboarding(); await ShotAsync(window, "demarrage-accueil");
         var view = Find<OnboardingView>(window.Root)!;
         foreach (var (name, show) in view.CaptureSteps(session)) { show(); await ShotAsync(window, "demarrage-" + name); }
+        // Le vrai déverrouillage, du réveil de Suki jusqu'à sa place en bas à droite.
+        window.ShowLockScreen(); await Task.Delay(900);
+        Find<PasswordBox>(window.Root)!.Password = DemoVault.DefaultPassword;
+        _ = Find<LockView>(window.Root)!.CaptureUnlockAsync();
+        await ScreenAsync(window, "reveil", [.. Enumerable.Range(1, 45).Select(i => i * 70), 4500]);
     }
+
+    /// <summary>Portrait inventé, pour la photo du profil.</summary>
+    private const string Portrait = "iVBORw0KGgoAAAANSUhEUgAAAMAAAADABAMAAACg8nE0AAAAMFBMVEX/47j6z6b2tI/xsIztpoPtpoLjrIvaj22dhnUvb3NzSkhMKjNLKjNLKjJKKjJKKTLUVIOyAAAHLUlEQVR4nO2bTXAURRTH/7O74WbZ+SB4sWpIANEqdABLrwtCuCaUWNyMhZYe0bI8edADnjjoWUHOfp5V1JyFyBbcDJg5WyEZrpid8TAzPf31uns+UmrVvkP29Xv93m/6a7d7ZhIsYG+lt8f5J4AJYAKYACaACWACmAA6kkFHebJkB9MB2ytAtpMA2MHOtIboBJBtlso2VEIXY8DzA9hO9gCwKRa2uwekcjGWi7XGYP/KQjDNss301veVMVMypgkTi4H39j24cKKq++eDz0tV6/XgYCPA1JVQKqc/fFmwtKpSSl/Aa2eYYsk2PgSANNbq9sRL8Rzki6+q+REcuQJoYwooo+4HeOe8yXr4EyAzOZK6gIunzfZDV7oBHDVePwAc/jgxmUWqB2DqPdr3zHIHgLcY7etdNJqTOoCnhjbv3A1HuBMwsHQQADzHDMZEiHcBzoZcPYFHbB0ns0dPjCp/77PXrfEuQH+Fa9E6AGAd6C8KiGcNUcIou7poiRXKyWPr3Dh+cO94leGGNYEDMCgb0B+PRPv4bsT1o20Ac6zMOJIdQnnwkRbm30XFGu5FuqvPtZdsGeyAqWH+mY5035hr+1ljwJn8o2909qNCCT5tDDiVfzxtdFbDcER1BZ6AqTD/jAl/VNZjdA4rYE7OAwBbIuxe8RlcbgjIF0F/JOS/KmxYMC7Rx0GKDTDI46PKkt7ElqnmAaXsOQYDBgB4WOX/aoTxmlDjrlyTi1C0AabzGnFZzn4cAbgp1EijQrlMJrEB8iF4npf/WAOA3TWhSrlClEFgfoBILm4UWzmxCXeKT3kQhCGwAfLZzefQxrVCEZtQ7rHkNJ6AvPnlV87WNe4QmxAVaVbFSOYHOC1mSIWsYhPKQQiFQOksaAGIMfkEKuWnhKulORIBYhZPwP010TP+Ras8TwTaAAwox3j3muy6FXOWnkdqgAUgfEVmNxVf9h1XIy3PtCdAuJCtNdX5V1xqSZGHX06lOQC55xiA7Gfde71UynSXS0NoSmOSGa7tjnTv47hQ7imOGaVMA4Zc+9bkvq6UwyI/8wbwmqYGVE0ot0AMAAItvwWQX9IIuG/2F00o58I8MD1zUMvv2vz2x9ViVeRxHIrFHnEedndRRgCKJowJrxOQ/wpmwAtUDT6RrIlIQFD+pS8xb0JE+n0AGTkEAMaJVr8GoAzrPSSd0gbDdEPQAwCkCe27LRbCmoDckVm7eDdGdaKsC8gloHe+QL6pYPYMDkAmbkx1WRd0AuRuQWJx78b2cDfAJXecNVwAxzfBut3tAYjsbncfuQCJdRbZ1rkngDn8v3MtbATI7LMI+NtxAS5A6mxDVCpxI4D5CC7KyOF3jcGI6tsy3r7UnQDXD2KLn8yuhASklKMrABdm9Va/lElNgPGmdAP598aAtyD0jE9qAtwTVJG4JiBLCoVZ01LbITeAy7SnN64LSLwuISwVata5W2DvBOYKdwP2vAUtxaOLWFOnLyC0hXcAsI6jcxn4AMJW4R7n5EVL+IkWAC62bmAWnwNQzQ/bNYTNAdWGJYjIaPcsdZ0yHVn6nQAs/UDeSPMACEJPI/ckcp0yAdj2j1Gl1j4ni48AIqJOPxQKw5qAU4JOAqhgH0Ao6NQgSEPAWgCoK42oYB+AVGloNA/Ei6h7hJKDTxrryFZWDyDbZ03RgfxcZa4NwDhRpUlKLmUKoFQ/Y6ii2GoCVuQif/JKm4hMFIDJxeAVrcaLapV6gFAp82fvPN8p1bBcB1A+6K3CDyoG/S61ZrAB9Pb25Ek5q14BtdL8h0baY5l2Y+Z9PgEwvVG0WBEC0y+NeaURd9+ZybiYbiYAEMyEJrd5GhEAYwb0FtMY8ktoorcGgMpBPiUAgB5LWmJdMjRizRfTCMD8U7l35SYJ/QErRqtLmD/AWNUp+/0BYSOAsWP/A6fMlrm67CJ/apdiBDRbBuYw73d+L6iGr/3i/lezaAJoJn6zaDDsPanadm4nHQHmzgfM8Ab6ArJk49fWgOBs8SKA+g59vtXLtr9R7DUBS3w/ZwYAePhFc8CS8BoDCUC2bUNYAINLTCipb+mLO5vstzU6C+lZkne76jeZCA9ePkQ2glwHSn4rAJh9sy7gbe39SDmjypv9oB7gHNNMdgCC9+sAliJXzVDz9829ZATsM74/KuY0hc2u+gIG75qvhXHVfLv5wNATcMmYXzwjEU9FTC9gGwD7GAHgi1c/YRYVVnWbvtCCN4j8QLCwkyUBo5/qzOtnEP2r4lxExrtlfFW1aF1kuc/rIfqdWg0w1SY/sOwE0CPgJfOqQQWQU8hTtImkAtR7KLVFPe+rgLAtQE2olNVXwOtLMLQCfG4WOySyAlbbA/bZAB6PTJyi5JABLVdZLssWQMOzkyzMAhh2AZC/oF2/tA2kZymxLgCWF7s7+nfrIQno6LgT7kFOWiRAJ7NUGUkJMOwGIA2lBAi7AUg5/wHgxDnE8/x/DQAAAABJRU5ErkJggg==";
 
     private static int _shots;
 
@@ -158,16 +172,17 @@ public sealed partial class ShellView
     }
 
     /// <summary>L'écran lui-même, avec Mica, les fenêtres flottantes et le mouvement : pendant l'animation, puis une fois finie.</summary>
-    private static async Task ScreenAsync(MainWindow window, string name)
+    private static async Task ScreenAsync(MainWindow window, string name, params int[] times)
     {
         var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
         var shots = new List<(string Name, byte[] Pixels)>();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        foreach (var at in new[] { 60, 120, 200, 1000 })
+        if (times.Length == 0) times = [60, 120, 200, 1000];
+        foreach (var at in times)
         {
             await Task.Delay((int)Math.Max(1, at - clock.ElapsedMilliseconds));
             var ms = clock.ElapsedMilliseconds;
-            shots.Add(($"ecran-{name}-{(at == 1000 ? "fin" : ms.ToString("000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
+            shots.Add(($"ecran-{name}-{(at == times[^1] ? "fin" : ms.ToString("0000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
         }
         foreach (var (file, pixels) in shots)
         {
@@ -234,6 +249,11 @@ internal sealed partial class Suki
 {
     /// <summary>Comme un clic sur Suki au repos.</summary>
     internal void CaptureAsk() { _open = Ask?.Invoke(); Refresh(); }
+}
+
+public sealed partial class LockView
+{
+    internal Task CaptureUnlockAsync() => UnlockAsync();
 }
 
 public sealed partial class OnboardingView

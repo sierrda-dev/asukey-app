@@ -14,7 +14,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>Expressions de Suki.</summary>
-internal enum Mood { Calm, Curious, Worried, Focused, Away, Wink, Happy, Asleep }
+internal enum Mood { Calm, Curious, Worried, Focused, Away, Wink, Happy, Asleep, Peek, Waking, Surprised }
 
 /// <summary>
 /// Visage de Suki (1.0.0) : deux yeux et une bouche, en traits ronds, dans un dessin de 96 × 56 mis à l'échelle. Elle
@@ -50,6 +50,9 @@ internal sealed partial class SukiFace : Grid
             case Mood.Wink: Eye(36, 25, 4.5, 8); Curve(60, 25, 5.5, 2.5, -6, 4); Curve(48, 38, 5.5, -1, 5.5, 3); break;
             case Mood.Happy: Curve(36, 25, 5.5, 2.5, -6, 4); Curve(60, 25, 5.5, 2.5, -6, 4); Curve(48, 38, 5.5, -1, 5.5, 3); break;
             case Mood.Asleep: Curve(36, 28, 5, -1, 4, 3.6); Curve(60, 28, 5, -1, 4, 3.6); break;
+            case Mood.Peek: Curve(36, 26, 5, -1, 4, 3.6); Eye(60, 26, 4.5, 8); break;
+            case Mood.Waking: Eyes(0, 1, 1.5, 8); break;
+            case Mood.Surprised: Eyes(0, 0, 6, 9); Dot(48, 38, 5.5); break;
             default: Eyes(0, 0, 4.5, 8); Curve(48, 38, 4, 0, 3.5, 2.8); break;
         }
         if (!first) Blink();
@@ -204,7 +207,7 @@ internal sealed partial class Suki : Grid
     /// <summary>Coffre verrouillé : elle se tait tout de suite et oublie tout, ses phrases peuvent nommer un élément.</summary>
     public void Forget()
     {
-        _timer.Stop(); _message = null; _open = null; _later.Clear();
+        _timer.Stop(); _message = null; _open = null; _arrival = null; _later.Clear();
         _hasHome = false; _busy = false; _hero = false; _rest = Mood.Calm;
         Ask = null; Dismissed = null;
         Margin = new Thickness(16, 0, 22, Theme.DockBottom);
@@ -234,7 +237,7 @@ internal sealed partial class Suki : Grid
         if (coin) (_coin.Content as SukiFace)?.Set(_rest);
         var coinBack = coin && _coin.Visibility == Visibility.Collapsed;
         _coin.Visibility = coin ? Visibility.Visible : Visibility.Collapsed;
-        if (coinBack) Motion.Pop(_coin, open: true, 38, fromBottom: true);
+        if (coinBack && !Arrive()) Motion.Pop(_coin, open: true, 38, fromBottom: true);
 
         if (Equals(now, _shown)) return;
         _shown = now;
