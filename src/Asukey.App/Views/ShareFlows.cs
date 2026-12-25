@@ -70,7 +70,7 @@ internal static class ShareFlows
         void Paint()
         {
             for (var i = 0; i < tileButtons.Count; i++)
-                Ui.Paint(tileButtons[i], templates[i] == chosen ? Theme.AccentSoft : Theme.Transparent, Theme.Hover, Theme.Ink, templates[i] == chosen ? Theme.Accent : Theme.Hairline);
+                Ui.Paint(tileButtons[i], templates[i] == chosen ? Theme.Tonal : Theme.Transparent, Theme.Hover, Theme.Ink, templates[i] == chosen ? Theme.Ink : Theme.Hairline);
         }
         for (var i = 0; i < templates.Length; i++)
         {

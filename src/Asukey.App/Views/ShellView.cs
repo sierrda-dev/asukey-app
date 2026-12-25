@@ -151,12 +151,12 @@ public sealed partial class ShellView : Grid
         top.Children.Add(_paneTools);
         Grid.SetColumn(_back, 1); top.Children.Add(_back);
         Search.PlaceholderText = T("Rechercher");
-        // Contour gris toujours visible (1.0.0), de la couleur d'accent au focus.
+        // Contour gris toujours visible (1.0.0), noir (blanc en sombre) au focus.
         Search.BorderThickness = new Thickness(1);
         Brush searchBorder = Theme.SearchLine;
         Brush searchBg = Theme.HighContrast ? Theme.Surface : Theme.Dark ? Theme.Soft(Theme.White, 0x14) : Theme.White;
         foreach (var k in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver" }) Search.Resources[k] = searchBorder;
-        Search.Resources["TextControlBorderBrushFocused"] = Theme.Accent;
+        Search.Resources["TextControlBorderBrushFocused"] = Theme.Ink;
         Search.Resources["TextControlBackground"] = searchBg;
         Search.Resources["TextControlBackgroundPointerOver"] = Theme.HighContrast || !Theme.Dark ? searchBg : Theme.Soft(Theme.White, 0x1C);
         Search.Resources["TextControlBackgroundFocused"] = Theme.Surface;

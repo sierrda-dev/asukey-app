@@ -114,6 +114,9 @@ internal sealed partial class ActionPill : Grid
             fill(pill);
             var room = (f.Target?.XamlRoot ?? f.XamlRoot)?.Size.Width / Theme.Zoom ?? pill.Wanted + 24;
             pill.Width = Math.Min(pill.Wanted, room - 24);
+            // Trop près du bord droit, la fenêtre pousse la pilule contre lui : on garde le même vide qu'ailleurs.
+            if (f.Target is { } target && target.TransformToVisual(null).TransformPoint(default).X / Theme.Zoom + pill.Width > room - 12)
+                pill.Margin = new Thickness(0, 0, 12, 0);
             f.Content = pill;
             Motion.Pop(pill, open: true, 32, fromLeft: true, fromBottom: up);
         };

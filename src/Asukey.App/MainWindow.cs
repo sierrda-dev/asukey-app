@@ -322,12 +322,12 @@ public sealed class MainWindow : Window
 
     private void ShowLock()
     {
-        Shell = null;
+        Shell = null; HideToast();
         CaptionOnDark(Theme.Dark);
         _content.Content = _host.VaultExists ? new LockView(_host, this) : WithDragStrip(new OnboardingView(_host, this)); // l'écran de verrouillage gère sa propre bande de titre
     }
 
-    public void ShowOnboarding() { Shell = null; CaptionOnDark(Theme.Dark); _content.Content = WithDragStrip(new OnboardingView(_host, this)); }
+    public void ShowOnboarding() { Shell = null; HideToast(); CaptionOnDark(Theme.Dark); _content.Content = WithDragStrip(new OnboardingView(_host, this)); }
     public void ShowLockScreen() => ShowLock();
 
     /// <summary>Déverrouillage demandé depuis le navigateur (0.4.0) : premier plan, puis Windows Hello sur l'écran de verrouillage.</summary>
@@ -389,10 +389,18 @@ public sealed class MainWindow : Window
         _toastText.Foreground = Theme.PillInk; _toastAction.Foreground = Theme.PillLink;
     }
 
-    /// <summary>Message éphémère en bas de la fenêtre ; avec <paramref name="undo"/>, un bouton « Annuler » reste 6 secondes.</summary>
     /// <summary>Message du bas remonté au-dessus de la pilule de sélection, tant qu'elle est là.</summary>
     public void LiftToast(bool up) => _toast.Margin = new Thickness(0, 0, 0, up ? 96 : 22);
 
+    /// <summary>Coffre verrouillé : le message disparaît tout de suite, il peut contenir le nom d'un élément.</summary>
+    private void HideToast()
+    {
+        _toastTimer?.Stop(); _toastUndo = null;
+        _toast.Visibility = Visibility.Collapsed; _toastText.Text = "";
+        LiftToast(false);
+    }
+
+    /// <summary>Message éphémère en bas de la fenêtre ; avec <paramref name="undo"/>, un bouton « Annuler » reste 6 secondes.</summary>
     public void ShowToast(string message, Action? undo = null)
     {
         _toastText.Text = message;

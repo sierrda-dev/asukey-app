@@ -68,43 +68,9 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             return;
         }
 
-        /* ---------- En-tête : ce qu'il y a à faire | anneau des comptes en ordre ---------- */
         var alerts = report.Alerts;
         var queue = Watchtower.RepairQueue(report, s.Get, s.CanEdit); // un élément compte une fois, même avec deux alertes
-        var headline = Ui.Heading(alerts switch { 0 => T("Tout est en ordre"), 1 => T("1 mot de passe à changer"), _ => T("{0} mots de passe à changer", alerts) }, 28);
-        headline.LineHeight = 38;
-        AutomationProperties.SetHeadingLevel(headline, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var line = Ui.Text(alerts == 0 ? T("Aucun mot de passe à changer. asukey te préviendra si ça change.")
-            : queue.Count == 0 ? T("Ils sont dans des coffres en lecture seule : leur propriétaire peut les changer.")
-            : T("Commence par le premier, une minute suffit."), 14, muted: true);
-        var left = Ui.V(8, headline, line);
-        left.VerticalAlignment = VerticalAlignment.Center;
-        if (queue.Count > 0)
-        {
-            var start = Ui.Button(queue.Count == 1 ? T("Changer ce mot de passe") : T("Changer un par un"), () => _ = StartRepairAsync(), accent: true);
-            start.Margin = new Thickness(0, 12, 0, 0);
-            left.Children.Add(start);
-        }
-        var head = new Grid { ColumnSpacing = 40 };
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var ring = Ring(report.Total - alerts, report.Total);
-        Grid.SetColumn(ring, 1); head.Children.Add(left); head.Children.Add(ring);
-        // Fenêtre étroite : l'anneau passe au-dessus du texte.
-        var stacked = false;
-        head.SizeChanged += (_, e) =>
-        {
-            var narrow = e.NewSize.Width < 480;
-            if (narrow == stacked) return;
-            stacked = narrow;
-            Grid.SetRow(left, narrow ? 1 : 0); Grid.SetColumnSpan(left, narrow ? 2 : 1);
-            Grid.SetColumn(ring, narrow ? 0 : 1); Grid.SetColumnSpan(ring, narrow ? 2 : 1);
-            ring.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            ring.Margin = new Thickness(0, 0, 0, narrow ? 24 : 0);
-        };
-        root.Children.Add(head);
+        root.Children.Add(Header(report, alerts, queue.Count));
 
         /* ---------- À changer ---------- */
         if (alerts > 0)
@@ -151,6 +117,45 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         /* ---------- Fuites et alertes ignorées ---------- */
         root.Children.Add(Footer(report, s));
         Content = Scrolled(root);
+    }
+
+    /// <summary>En-tête : ce qu'il y a à faire, avec le bouton pour commencer, et l'anneau des comptes en ordre.</summary>
+    private Grid Header(WatchtowerReport report, int alerts, int toChange)
+    {
+        var headline = Ui.Heading(alerts switch { 0 => T("Tout est en ordre"), 1 => T("1 mot de passe à changer"), _ => T("{0} mots de passe à changer", alerts) }, 28);
+        headline.LineHeight = 38;
+        AutomationProperties.SetHeadingLevel(headline, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        var line = Ui.Text(alerts == 0 ? T("Aucun mot de passe à changer. asukey te préviendra si ça change.")
+            : toChange == 0 ? T("Ils sont dans des coffres en lecture seule : leur propriétaire peut les changer.")
+            : T("Commence par le premier, une minute suffit."), 14, muted: true);
+        var left = Ui.V(8, headline, line);
+        left.VerticalAlignment = VerticalAlignment.Center;
+        if (toChange > 0)
+        {
+            var start = Ui.Button(toChange == 1 ? T("Changer ce mot de passe") : T("Changer un par un"), () => _ = StartRepairAsync(), accent: true);
+            start.Margin = new Thickness(0, 12, 0, 0);
+            left.Children.Add(start);
+        }
+        var head = new Grid { ColumnSpacing = 40 };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var ring = Ring(report.Total - alerts, report.Total);
+        Grid.SetColumn(ring, 1); head.Children.Add(left); head.Children.Add(ring);
+        // Fenêtre étroite : l'anneau passe au-dessus du texte.
+        var stacked = false;
+        head.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < 480;
+            if (narrow == stacked) return;
+            stacked = narrow;
+            Grid.SetRow(left, narrow ? 1 : 0); Grid.SetColumnSpan(left, narrow ? 2 : 1);
+            Grid.SetColumn(ring, narrow ? 0 : 1); Grid.SetColumnSpan(ring, narrow ? 2 : 1);
+            ring.HorizontalAlignment = narrow ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            ring.Margin = new Thickness(0, 0, 0, narrow ? 24 : 0);
+        };
+        return head;
     }
 
     /// <summary>Page défilante. La grille autour garde la colonne centrée : posée seule dans le ScrollViewer, elle débordait à droite.</summary>

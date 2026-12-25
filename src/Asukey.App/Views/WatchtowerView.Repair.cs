@@ -179,7 +179,7 @@ public sealed partial class WatchtowerView
         root.Children.Add(Ui.Text(Why(it, step.Kind, s), 14));
 
         /* ---------- Étapes : une pilule dit où on en est, et la page ne montre que l'étape en cours (1.0.0) ---------- */
-        root.Children.Add(StepPill(stage));
+        root.Children.Add(new Grid { ColumnDefinitions = { new ColumnDefinition { MaxWidth = 460 } }, Children = { StepPill(stage) } }); // alignée à gauche, comme le reste
 
         /* ---------- Nouveau mot de passe, visible du début à la fin ---------- */
         var preview = new TextBlock { FontFamily = Theme.Mono, FontSize = 16, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };

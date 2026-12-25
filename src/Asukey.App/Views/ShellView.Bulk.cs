@@ -185,6 +185,17 @@ public sealed partial class ShellView
         _repeater.Margin = new Thickness(10, 0, 10, 92); // la dernière ligne reste accessible au-dessus de la pilule
         _window.LiftToast(true);
         Motion.Pop(m, open: true, (float)((double.IsNaN(m.Width) ? m.Wanted : m.Width) / 2), fromLeft: true, fromBottom: true);
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, RevealPicked);
+    }
+
+    /// <summary>Ligne cochée tout en bas : la liste remonte juste assez pour qu'elle reste visible au-dessus de la pilule.</summary>
+    private void RevealPicked()
+    {
+        if (!BulkActive || _anchor is not { } id) return;
+        if (!_factory.Realized.TryGetValue(id, out var line)) return;
+        var row = line.Button;
+        var hidden = row.TransformToVisual(_rowsScroll).TransformPoint(default).Y + row.ActualHeight - (_rowsScroll.ActualHeight - 92);
+        if (hidden > 0) _rowsScroll.ChangeView(null, _rowsScroll.VerticalOffset + hidden, null);
     }
 
     private async Task UndoBulkArchiveAsync(List<string> ids)

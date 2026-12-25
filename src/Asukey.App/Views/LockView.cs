@@ -164,7 +164,7 @@ public sealed class LockView : Grid
         Grid.SetColumn(divider, 1); field.Children.Add(divider);
         Grid.SetColumn(_unlock, 2); field.Children.Add(_unlock);
         _box = new Border { Height = 44, CornerRadius = Theme.Pill(44), Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1), Child = field, RenderTransform = _shake };
-        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.Accent; UpdateCapsLock(); };
+        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.Ink; UpdateCapsLock(); };
         _pw.LostFocus += (_, _) => { _box.BorderBrush = Theme.Line2; _caps.Visibility = Visibility.Collapsed; };
         _pw.KeyUp += (_, _) => UpdateCapsLock();
 

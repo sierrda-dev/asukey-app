@@ -56,7 +56,7 @@ public sealed partial class OnboardingView : Grid
         var label = Ui.Styled(T("Étape {0} sur {1} · {2}", current, Steps, StepNames[current - 1]), TextKind.Caption, Theme.Muted);
         var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         for (var i = 1; i <= Steps; i++)
-            bars.Children.Add(new Border { Width = 20, Height = 3, CornerRadius = new CornerRadius(1.5), Background = i <= current ? Theme.Accent : Theme.Hairline });
+            bars.Children.Add(new Border { Width = 20, Height = 3, CornerRadius = new CornerRadius(1.5), Background = i <= current ? Theme.Ink : Theme.Hairline });
         AutomationProperties.SetAccessibilityView(bars, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw); // le texte dit déjà l'étape
         _stepper.Children.Add(label);
         _stepper.Children.Add(bars);
