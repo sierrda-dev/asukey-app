@@ -255,6 +255,7 @@ public static class V040Tests
 
         var st = await Call("status", "{}");
         Assert.True(st.GetProperty("inlineMenu").GetBoolean(), "liste sous le champ activée par défaut");
+        Assert.Equal("always", st.GetProperty("suki").GetString(), "réglage de Suki transmis à l'extension (1.0.0)");
         Assert.False(st.GetProperty("unlocked").GetBoolean(), "verrouillé");
         var u = await Call("unlock", "{\"origin\":\"https://compte.exemple.fr\"}");
         Assert.True(u.GetProperty("ok").GetBoolean() && !u.GetProperty("unlocked").GetBoolean(), "demande de déverrouillage transmise");

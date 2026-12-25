@@ -22,6 +22,8 @@ async function call(path, body) {
       body: JSON.stringify(body || {})
     });
     const j = await r.json();
+    // Réglage de Suki (1.0.0), gardé pour les moments où asukey ne répond pas.
+    if (path === 'status' && j && j.suki && j.suki !== (await chrome.storage.local.get('suki')).suki) await chrome.storage.local.set({ suki: j.suki });
     if (j && j.error === 'UNPAIRED' && token) await chrome.storage.local.remove('token');
     return j;
   } catch { return { ok: false, error: 'OFFLINE' }; }
@@ -169,7 +171,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const origin = tab && tab.url && /^https:|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(tab.url) ? new URL(tab.url).origin : '';
         return call(msg.path, { ...(msg.body || {}), origin });
       }
-      if (msg.path === 'popup/copy') return call('popup/copy', msg.body || {});
+      if (msg.path === 'popup/copy' || msg.path === 'popup/change') return call(msg.path, msg.body || {});
       if (msg.path === 'tab/fill') {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         if (!tab) return { ok: false, error: 'TAB' };

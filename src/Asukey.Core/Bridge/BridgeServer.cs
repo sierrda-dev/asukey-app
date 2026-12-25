@@ -35,6 +35,10 @@ public interface IBridgeHost
     /// Lève <see cref="Tools.AliasException"/> si aucun service n'est réglé ou si le service refuse.
     /// </summary>
     Task<string> CreateEmailAliasAsync(string site) => Task.FromException<string>(new BridgeException("ALIAS"));
+    /// <summary>Mots de passe trouvés dans une fuite lors de la dernière vérification (1.0.0) ; null si aucune n'a été faite.</summary>
+    IReadOnlyDictionary<string, int>? Breaches => null;
+    /// <summary>« Le changer » dans la fenêtre de l'extension (1.0.0) : asukey passe devant et ouvre le changement pas à pas.</summary>
+    void ChangePassword(string id) => ShowWindow();
     /// <summary>Exécute une opération sur le coffre dans le bon thread (thread UI pour l'application).</summary>
     Task<T> RunAsync<T>(Func<T> work);
     void Notify(string message) { }
@@ -212,7 +216,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         {
             ["unlocked"] = host.Session != null, ["user"] = host.Session?.Data.Profile?.FirstName ?? "",
             ["autofill"] = host.Settings.AutofillOffer, ["savePrompt"] = host.Settings.AutofillSavePrompt, ["version"] = Asukey.Core.Tools.UpdateInfo.Current,
-            ["inlineMenu"] = host.Settings.AutofillInlineMenu,
+            ["inlineMenu"] = host.Settings.AutofillInlineMenu, ["suki"] = host.Settings.Suki is "click" or "never" ? host.Settings.Suki : "always",
             ["alias"] = host.Settings.AliasService.Length > 0, ["aliasService"] = Tools.EmailAliases.Label(host.Settings.AliasService),
         }),
         "show" => host.RunAsync(() => { host.ShowWindow(); return new JsonObject(); }),
@@ -237,6 +241,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         "popup/items" => host.RunAsync(() => PopupItems(b)),
         "popup/item" => host.RunAsync(() => PopupItem(b)),
         "popup/copy" => host.RunAsync(() => PopupCopy(b)),
+        "popup/change" => host.RunAsync(() => PopupChange(b)),
         _ => throw new BridgeException("ROUTE"),
     };
 
@@ -365,7 +370,34 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         {
             try { var (code, left) = Totp.Generate(otp); r["totp"] = new JsonObject { ["code"] = code, ["left"] = left }; } catch (FormatException) { }
         }
+        r["advice"] = PopupAdvice(it);
         return r;
+    }
+
+    /// <summary>
+    /// Ce que Suki dit de cet identifiant (1.0.0), dans l'ordre de l'application : changement commencé, fuite, mot de
+    /// passe réutilisé, faible. Les alertes ignorées dans la Sentinelle le restent ici. Jamais le mot de passe lui-même.
+    /// </summary>
+    private JsonObject PopupAdvice(VaultItem it)
+    {
+        bool Said(string kind) => it.Ignore?.Contains(kind) != true;
+        var a = new JsonObject { ["kind"] = "ok", ["canChange"] = S.CanEdit(it.VaultId) };
+        var pw = it.Field("password");
+        if (it.Pending != null) a["kind"] = "pending";
+        else if (pw.Length == 0) return a;
+        else if (Said("breached") && host.Breaches is { } found && found.TryGetValue(pw, out var n) && n > 0) a["kind"] = "breached";
+        else if (Said("reused") && Watchtower.SamePassword(S.Items, it) is { Count: > 0 } same) { a["kind"] = "reused"; a["count"] = same.Count; a["with"] = same[0].Title; }
+        else if (Said("weak") && Strength.Evaluate(pw).Score < 2) a["kind"] = "weak";
+        return a;
+    }
+
+    /// <summary>« Le changer » depuis la fenêtre de l'extension (1.0.0) : le changement se fait dans asukey, étape par étape.</summary>
+    private JsonObject PopupChange(JsonObject b)
+    {
+        var it = S.Get(Str(b, "id") ?? "") ?? throw new BridgeException("NOT_FOUND");
+        if (!Usable(it) || !S.CanEdit(it.VaultId)) throw new BridgeException("NOT_FOUND");
+        host.ChangePassword(it.Id);
+        return new JsonObject();
     }
 
     /// <summary>Copie d'un champ depuis la fenêtre de l'extension (noté dans le journal pour le mot de passe).</summary>

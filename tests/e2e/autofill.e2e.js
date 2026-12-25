@@ -50,7 +50,7 @@ const FORM = `<!doctype html><html><head><meta charset=utf-8><title>Connexion</t
   await pop.click('.gate .link'); await pop.waitForSelector('.gate .codebox input'); // 0.4.0 : le code est caché sous « J'ai un code d'association »
   await pop.fill('.gate .codebox input', code); await pop.click('.gate .codebox .btn');
   for (let i = 0; i < 30 && !(await pop.textContent('#acctName')).includes('Erc'); i++) await sleep(200);
-  ok((await pop.textContent('#acctName')) === 'asukey · Erc', 'appairage : ' + await pop.textContent('#acctName'));
+  ok((await pop.textContent('#acctName')) === 'Erc', 'appairage : ' + await pop.textContent('#acctName'));
   await pop.close();
 
   // 1. Première connexion : proposition d'enregistrement
@@ -110,14 +110,20 @@ const FORM = `<!doctype html><html><head><meta charset=utf-8><title>Connexion</t
   // 4 quater. Fenêtre de l'extension (nouveau design) : tous les identifiants, fiche, remplissage.
   const pop2 = await ctx.newPage(); await pop2.setViewportSize({ width: 640, height: 470 });
   await pop2.goto(`chrome-extension://${extId}/popup.html`);
-  await pop2.waitForSelector('#mode'); await pop2.click('#mode'); await sleep(200);
-  await pop2.click('#menu button:nth-child(2)'); await sleep(800);
+  await pop2.waitForSelector('#modes'); await pop2.click('#modes [data-mode=all]'); // 1.0.0 : trois listes visibles, plus de menu
+  await sleep(800);
   const rows = await pop2.$$eval('#list .row b', a => a.map(x => x.textContent));
   ok(rows.length >= 3, 'fenêtre : liste de tous les identifiants (' + rows.length + ')');
   await pop2.click('#list .row:nth-child(1)'); await sleep(600);
   ok(await pop2.$eval('#detail h1', h => h.textContent.length > 0), 'fenêtre : fiche affichée');
   ok(await pop2.$eval('#detail .dots', d => d.textContent.startsWith('•')), 'fenêtre : mot de passe masqué');
   await pop2.screenshot({ path: TMP + '/9-popup.png' });
+  // 1.0.0 : Suki est au repos en bas à droite ; un clic donne un conseil, une copie le confirme.
+  await pop2.click('#suki .say button'); // « Plus tard » sur la proposition « Utiliser asukey seul »
+  await pop2.click('#suki .coin'); ok(await pop2.$eval('#suki .say b', b => b.textContent.length > 0), 'fenêtre : conseil de Suki au clic');
+  await pop2.click('#detail .f .dots');
+  const said = await pop2.waitForSelector('#suki .say.short', { timeout: 5000 }).then(b => b.textContent()).catch(() => '');
+  ok(/Mot de passe copié|Password copied/.test(said), 'fenêtre : mot de passe copié, dit par Suki (' + said + ')');
   await pop2.fill('#q', 'spa'); await sleep(600);
   ok((await pop2.$$eval('#list .row', a => a.length)) === 1, 'fenêtre : recherche');
   await pop2.screenshot({ path: TMP + '/10-popup-search.png' });

@@ -55,7 +55,7 @@ const PAGES = {
   ok(await val('#u') === 'erc2', 'page 1 : nom d\'utilisateur rempli');
   await page.click('#go'); await page.waitForURL('**/step2*'); await page.click('#p'); await sleep(1500);
   await page.screenshot({ path: path.join(TMP, 'step2.png') });
-  await page.mouse.click(page.viewportSize().width - 16 - 60, 16 + 16 + 26 + 8 + 50); await sleep(1000);
+  await clickPanel(page, 'go'); await sleep(1000);
   ok(await val('#p') === 'Deux-Pages-9', 'page 2 : mot de passe proposé et rempli');
 
   // « Continuer avec Google » (0.2.0) : au retour sur le site, la bulle propose d'enregistrer le compte.

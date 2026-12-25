@@ -107,6 +107,13 @@ public sealed partial class AppHost : IBridgeHost
     public void SaveSettings() { try { Settings.Save(); } catch (IOException e) { Diagnostics.Log("Réglages : " + e.Message); } }
     public void ShowWindow() => _window.BringToFront();
 
+    /// <summary>« Le changer » dans la fenêtre de l'extension (1.0.0) : asukey passe devant, sur le changement pas à pas.</summary>
+    public void ChangePassword(string id)
+    {
+        _window.BringToFront();
+        _window.Shell?.ChangePasswordGuided(id);
+    }
+
     /// <summary>
     /// Déverrouillage demandé depuis un champ du navigateur (0.4.0) : la fenêtre active (le navigateur) est retenue,
     /// asukey passe devant et lance Windows Hello ; une fois le coffre ouvert, le navigateur revient au premier plan,

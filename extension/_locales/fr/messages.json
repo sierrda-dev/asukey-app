@@ -118,9 +118,6 @@
  "popupGenerate": {
   "message": "Générer"
  },
- "popupCopied": {
-  "message": "Copié"
- },
  "popupOpen": {
   "message": "Ouvrir asukey"
  },
@@ -247,17 +244,11 @@
  "popupLockedHelp": {
   "message": "Déverrouille asukey, puis rouvre cette fenêtre."
  },
- "popupSuggestions": {
-  "message": "Suggestions"
- },
  "popupAll": {
-  "message": "Tous les identifiants"
+  "message": "Tous"
  },
  "popupFavorites": {
   "message": "Favoris"
- },
- "popupResults": {
-  "message": "Résultats"
  },
  "popupNoResult": {
   "message": "Aucun résultat."
@@ -268,26 +259,17 @@
  "popupPick": {
   "message": "Sélectionne un identifiant"
  },
- "popupAutofill": {
-  "message": "Remplir automatiquement"
- },
- "popupCopyPassword": {
-  "message": "Copier le mot de passe"
- },
- "popupCopyTotp": {
-  "message": "Copier le code 2FA"
- },
  "popupClickCopy": {
   "message": "Cliquer pour copier"
  },
  "popupPassword": {
-  "message": "mot de passe"
+  "message": "Mot de passe"
  },
  "popupTotp": {
-  "message": "code 2FA"
+  "message": "Code 2FA"
  },
  "popupWebsite": {
-  "message": "site web"
+  "message": "Site web"
  },
  "popupCopyFailed": {
   "message": "Copie impossible"
@@ -311,13 +293,7 @@
   "message": "Copier"
  },
  "popupUsername": {
-  "message": "nom d'utilisateur"
- },
- "popupMore": {
-  "message": "Plus d'actions"
- },
- "popupCopyUser": {
-  "message": "Copier l'identifiant"
+  "message": "Nom d'utilisateur"
  },
  "popupOtherSite": {
   "message": "Cet identifiant n'est pas enregistré pour le site ouvert"
@@ -508,5 +484,67 @@
     "content": "$2"
    }
   }
+ },
+ "popupThisSite": {
+  "message": "Ce site"
+ },
+ "popupClose": {
+  "message": "Fermer"
+ },
+ "popupCopiedUser": {
+  "message": "Identifiant copié"
+ },
+ "popupCopiedPassword": {
+  "message": "Mot de passe copié"
+ },
+ "popupCopiedTotp": {
+  "message": "Code 2FA copié"
+ },
+ "sukiAsk": {
+  "message": "Demander un conseil à Suki"
+ },
+ "sukiPending": {
+  "message": "Changement commencé, à confirmer"
+ },
+ "sukiPendingText": {
+  "message": "Ta fiche garde l'ancien mot de passe en attendant."
+ },
+ "sukiResume": {
+  "message": "Reprendre"
+ },
+ "sukiLeak": {
+  "message": "Ce mot de passe a fuité"
+ },
+ "sukiLeakText": {
+  "message": "On le change ensemble ? Une minute suffit."
+ },
+ "sukiChange": {
+  "message": "Le changer"
+ },
+ "sukiReused": {
+  "message": "Même mot de passe que $TITLE$",
+  "placeholders": {
+   "title": {
+    "content": "$1"
+   }
+  }
+ },
+ "sukiReusedMany": {
+  "message": "Mot de passe utilisé sur plusieurs sites"
+ },
+ "sukiReusedText": {
+  "message": "Si l'un des sites fuit, les autres tombent avec."
+ },
+ "sukiWeak": {
+  "message": "Ce mot de passe est facile à deviner"
+ },
+ "sukiWeakText": {
+  "message": "asukey peut t'en proposer un solide."
+ },
+ "sukiOk": {
+  "message": "Rien à signaler ici"
+ },
+ "sukiOkText": {
+  "message": "Aucun problème repéré sur cet identifiant."
  }
 }
