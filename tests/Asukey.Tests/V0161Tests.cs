@@ -214,6 +214,7 @@ public static class V0161Tests
         Assert.False(Directory.Exists(Path.Combine(root, "tools/kit")), "dossier tools/kit retiré");
         Assert.True(File.Exists(Path.Combine(root, "tools/setup/Make-SetupExe.ps1")), "enveloppe EXE");
         Assert.True(File.Exists(Path.Combine(root, "tools/setup/SetupStub.cs")), "programme extrait par l'installateur EXE");
+        Assert.False(Regex.IsMatch(script, @"\$pages[^\n]*Remove-Item"), "la publication n'efface pas les fichiers du site déjà en ligne");
         var site = File.ReadAllText(Path.Combine(root, "packaging/index.html"));
         Assert.False(site.Contains("kit.zip", StringComparison.OrdinalIgnoreCase), "la page du site ne propose plus le zip");
         Assert.True(site.Contains("setup.exe", StringComparison.OrdinalIgnoreCase), "la page du site propose l'installateur");

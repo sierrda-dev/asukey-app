@@ -410,9 +410,18 @@ Annonce de version signée (``version.sig``, ECDSA P-256) : asukey 0.1.5 et plus
     gh auth setup-git | Out-Null   # git utilise la connexion de gh pour envoyer le site
     git clone --depth 1 "https://github.com/$repo.git" $pages
     if ($LASTEXITCODE -ne 0) { throw "Impossible de cloner $repo." }
-    # Le dépôt contient exactement le site : les fichiers d'anciennes versions sont retirés (0.1.5.2).
-    Get-ChildItem $pages -Force | Where-Object { $_.Name -ne '.git' } | Remove-Item -Recurse -Force
-    Copy-Item "$site\*" $pages -Force
+    # Le dépôt contient aussi la refonte du site (styles, images, polices, 404…) : rien n'y est supprimé (1.0.1).
+    # Les pages déjà en ligne sont gardées, seuls leurs liens vers l'installateur passent à cette version.
+    # Les pages de packaging\ ne servent que si le dépôt n'en a pas.
+    $ownPages = 'index.html', 'confidentialite.html'
+    Get-ChildItem $site -Force | Where-Object { $ownPages -notcontains $_.Name -or -not (Test-Path (Join-Path $pages $_.Name)) } |
+        Copy-Item -Destination $pages -Recurse -Force
+    $homePage = Join-Path $pages 'index.html'
+    $html = [IO.File]::ReadAllText($homePage)
+    $html = [regex]::Replace($html, "(github\.com/$([regex]::Escape($repo))/releases/download/)v[0-9.]+/asukey-[0-9.]+-setup\.exe", "`${1}v$version/asukey-$version-setup.exe")
+    $html = [regex]::Replace($html, 'asukey-[0-9]+(?:\.[0-9]+)+-setup\.exe', "asukey-$version-setup.exe")
+    [IO.File]::WriteAllText($homePage, $html, $utf8)
+    if (-not $html.Contains("$releaseUrl/asukey-$version-setup.exe")) { Write-Warning "La page d'accueil du site ne propose pas asukey-$version-setup.exe : vérifie ses liens de téléchargement." }
     Copy-Item "$site\.nojekyll" $pages -Force
     Copy-Item "$site\.gitattributes" $pages -Force
     git -C $pages config core.autocrlf false   # aucune conversion des fins de ligne (signature de version.json)
