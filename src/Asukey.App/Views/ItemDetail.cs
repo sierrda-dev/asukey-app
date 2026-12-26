@@ -419,7 +419,6 @@ public sealed class ItemDetail : Grid
             _ => (T("Connexion simple"), T("Seul le mot de passe protège ce compte.")),
         };
         var hc = Theme.HighContrast;
-        var empty = Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x40 : (byte)0x2A);
 
         // Une seule action, la plus utile : la clé d'accès d'abord (niveau maximal), sinon la 2FA. -1 : aucune.
         var actionAt = level < 3 && pkOpen && pkGo != null ? 2 : level < 2 && tfaOpen && canEdit ? 1 : -1;
@@ -447,7 +446,7 @@ public sealed class ItemDetail : Grid
         ToolTipService.SetToolTip(info, detail);
         AutomationProperties.SetName(info, T("Sécurité de connexion") + " : " + title + ". " + detail.Replace("\n", " ", StringComparison.Ordinal));
 
-        // Étape : disque de 24 px, trait vers la suivante, et son nom dessous, calé à gauche.
+        // Étape : disque de 24 px et son nom à côté.
         FrameworkElement Step(int i)
         {
             var s = steps[i];
@@ -457,27 +456,29 @@ public sealed class ItemDetail : Grid
                 dot = new Border
                 {
                     Width = 24, Height = 24, CornerRadius = new CornerRadius(12),
-                    Background = hc ? Theme.Transparent : s.Color, BorderBrush = Theme.Ink, BorderThickness = new Thickness(hc ? 1 : 0),
-                    Child = Ui.Icon("\uE73E", 14, hc ? Theme.Ink : new SolidColorBrush(Theme.Parse("#1F1604"))),
+                    Background = hc ? Theme.Transparent : s.Color, BorderBrush = Theme.IdInk, BorderThickness = new Thickness(hc ? 1 : 0),
+                    Child = Ui.Icon("\uE73E", 14, hc ? Theme.IdInk : new SolidColorBrush(Theme.Parse("#1F1604"))),
                 };
             else
             {
                 var g = new Grid { Width = 24, Height = 24 };
                 g.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
                 {
-                    Width = 24, Height = 24, StrokeThickness = 1.5, Stroke = hc ? Theme.Ink : isAction ? Theme.AccentText : empty,
+                    Width = 24, Height = 24, StrokeThickness = 1.5, Stroke = isAction ? Theme.IdAction : Theme.IdMuted,
                     StrokeDashArray = new DoubleCollection { 2, 2 },
                 });
-                if (isAction) g.Children.Add(Ui.Icon("\uE710", 12, hc ? Theme.Ink : Theme.AccentText));
+                if (isAction) g.Children.Add(Ui.Icon("\uE710", 12, Theme.IdAction));
                 dot = g;
             }
             var label = new TextBlock
             {
-                Text = s.Label, FontSize = Theme.Caption + 1, TextTrimming = TextTrimming.CharacterEllipsis,
-                Foreground = hc || s.On ? Theme.Ink : isAction ? Theme.AccentText : Theme.Muted,
+                Text = s.Label, FontSize = Theme.Caption + 1, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
+                FontWeight = s.On || isAction ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+                Foreground = s.On ? Theme.IdInk : isAction ? Theme.IdAction : Theme.IdMuted,
             };
-            dot.HorizontalAlignment = HorizontalAlignment.Left;
-            var col = Ui.V(8, dot, label);
+            dot.VerticalAlignment = VerticalAlignment.Center;
+            var col = Ui.H(8, dot, label);
+            col.VerticalAlignment = VerticalAlignment.Center;
             if (!isAction)
             {
                 ToolTipService.SetToolTip(col, s.State);
@@ -487,8 +488,8 @@ public sealed class ItemDetail : Grid
 
             var kind = i == 2 ? "passkey" : "twofa";
             // Le survol déborde de 6 px autour de l'étape, qui reste alignée avec les autres.
-            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
-            Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.AccentText);
+            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+            Ui.Paint(b, Theme.Transparent, Theme.IdHover, Theme.IdAction);
             if (kind == "passkey" && pkGo is { } go)
             {
                 b.Click += (_, _) => _ = Windows.System.Launcher.LaunchUriAsync(go);
@@ -517,22 +518,29 @@ public sealed class ItemDetail : Grid
             return b;
         }
 
-        // Trois colonnes égales ; le trait part du disque et rejoint le suivant.
-        var track = new Grid();
+        // Pilule de la couleur du compte : les étapes sur une ligne, un trait entre deux. Faute de place, les traits s'effacent.
+        var track = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
+        var links = new List<Border>();
         for (var i = 0; i < steps.Length; i++)
         {
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            if (i < steps.Length - 1)
+            if (i > 0)
             {
-                var link = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = hc ? Theme.Ink : Theme.Hairline, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(32, 11, 8, 0) };
-                Grid.SetColumn(link, i); track.Children.Add(link);
+                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var link = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = Theme.IdRule, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(link, track.ColumnDefinitions.Count - 1); track.Children.Add(link); links.Add(link);
             }
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var part = Step(i);
-            Grid.SetColumn(part, i); track.Children.Add(part);
+            Grid.SetColumn(part, track.ColumnDefinitions.Count - 1); track.Children.Add(part);
         }
-        info.Margin = new Thickness(-6, 20, 0, 12);
-        track.Margin = new Thickness(0, 0, 0, 26);
-        return new StackPanel { Children = { Ui.Rule(), info, track } };
+        var pill = new Border
+        {
+            MinHeight = Theme.DockHeight, CornerRadius = Theme.Pill(Theme.DockHeight), Background = Theme.IdFill, BorderBrush = Theme.IdLine, BorderThickness = new Thickness(1),
+            Padding = new Thickness(15, 6, 21, 6), Margin = new Thickness(0, 0, 0, 26), Child = track,
+        };
+        pill.SizeChanged += (_, e) => { foreach (var link in links) link.Opacity = e.NewSize.Width < 350 ? 0 : 1; };
+        info.Margin = new Thickness(-6, 20, 0, 10);
+        return new StackPanel { Children = { Ui.Rule(), info, pill } };
     }
 
     private static string IssueLabel(string code) => code switch
