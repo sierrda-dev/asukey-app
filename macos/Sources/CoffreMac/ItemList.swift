@@ -9,6 +9,8 @@ struct ItemList: View {
     @AppStorage("density") private var density = "comfortable"
     @AppStorage("listSort") private var sort = "updated"
 
+    @State private var scrolled = false
+
     private struct ItemGroup: Identifiable { let id: String; var items: [Item] }
 
     var body: some View {
@@ -43,6 +45,14 @@ struct ItemList: View {
             }
             // La dernière ligne reste accessible au-dessus de la pilule de sélection.
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: model.bulkActive ? Theme.dockHeight + 24 : 0) }
+            .background(FreeHeaders(scrolled: $scrolled))
+            // Les lignes s'effacent en fondu sous l'en-tête, au lieu d'être coupées par un trait. Rien en haut de la liste.
+            .overlay(alignment: .top) {
+                LinearGradient(colors: [Theme.list, Theme.list.opacity(0)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 28).opacity(scrolled ? 1 : 0)
+                    .animation(Motion.reduced ? nil : .easeOut(duration: 0.15), value: scrolled)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
             .overlay { if list.isEmpty { EmptyList() } }
         }
         .background(Theme.list)
@@ -68,6 +78,52 @@ struct ItemList: View {
             if out.last?.id == key { out[out.count - 1].items.append(item) } else { out.append(ItemGroup(id: key, items: [item])) }
         }
         return out
+    }
+}
+
+/// Les mois défilent avec leurs éléments. macOS les colle sinon en haut de la liste, soulignés d'un trait que SwiftUI ne laisse pas
+/// retirer : on règle donc le tableau que la liste utilise. S'il est introuvable, la liste garde l'aspect du système.
+private struct FreeHeaders: NSViewRepresentable {
+    @Binding var scrolled: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.changed = { value in if scrolled != value { scrolled = value } }
+        // La liste n'est pas encore posée dans la fenêtre au premier passage.
+        DispatchQueue.main.async { coordinator.attach(from: view) }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var changed: (Bool) -> Void = { _ in }
+        private weak var table: NSTableView?
+
+        func attach(from view: NSView) {
+            if table?.window == nil || table?.window !== view.window { find(from: view) }
+            refresh()
+        }
+
+        private func find(from view: NSView) {
+            func tables(_ v: NSView) -> [NSTableView] { ((v as? NSTableView).map { [$0] } ?? []) + v.subviews.flatMap(tables) }
+            guard let root = view.window?.contentView else { return }
+            let here = view.convert(view.bounds, to: nil)
+            let center = NSPoint(x: here.midX, y: here.midY)
+            guard let found = tables(root).first(where: { t in t.enclosingScrollView.map { $0.convert($0.bounds, to: nil).contains(center) } ?? false }),
+                  let clip = found.enclosingScrollView?.contentView else { return }
+            NotificationCenter.default.removeObserver(self)
+            table = found
+            clip.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: NSView.boundsDidChangeNotification, object: clip)
+        }
+
+        @objc private func refresh() {
+            guard let table, let scroll = table.enclosingScrollView else { return }
+            if table.floatsGroupRows { table.floatsGroupRows = false }
+            changed(scroll.contentView.bounds.minY > 1 - scroll.contentInsets.top)
+        }
     }
 }
 

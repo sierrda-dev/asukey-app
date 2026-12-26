@@ -61,6 +61,9 @@ enum Captures {
                 model.selections = [item.id]
                 focusList(main)
                 await shot(main, out, "\(theme)-3-fiche")
+                scrollList(main, 150)
+                await shot(main, out, "\(theme)-3-defilement")
+                scrollList(main, 0)
                 model.edit(item)
                 await shot(main?.attachedSheet ?? main, out, "\(theme)-4-editeur", sheetOf: main)
                 model.editing = nil
@@ -271,10 +274,21 @@ enum Captures {
 
     /// La liste (la plus haute après la barre latérale) prend le focus : sélection à la couleur d'accent, comme à l'usage.
     private static func focusList(_ window: NSWindow?) {
+        if let list = itemTable(window) { window?.makeFirstResponder(list) }
+    }
+
+    private static func itemTable(_ window: NSWindow?) -> NSTableView? {
         func tables(_ v: NSView) -> [NSTableView] { ((v as? NSTableView).map { [$0] } ?? []) + v.subviews.flatMap(tables) }
-        guard let window, let root = window.contentView else { return }
-        let list = tables(root).max { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
-        if let list { window.makeFirstResponder(list) }
+        guard let root = window?.contentView else { return nil }
+        return tables(root).max { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+    }
+
+    /// Fait défiler la liste de `y` points depuis le haut.
+    private static func scrollList(_ window: NSWindow?, _ y: CGFloat) {
+        guard let scroll = itemTable(window)?.enclosingScrollView else { print("Liste introuvable : raté"); return }
+        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y - scroll.contentInsets.top))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        print("Mois collés en haut : \(itemTable(window)?.floatsGroupRows == false ? "ok" : "raté")")
     }
 
     private static func shot(_ window: NSWindow?, _ out: URL, _ name: String, sheetOf: NSWindow? = nil) async {
