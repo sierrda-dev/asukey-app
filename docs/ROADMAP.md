@@ -6,7 +6,7 @@ Le détail de chaque version publiée est dans le [journal des versions](CHANGEL
 
 ## Aujourd’hui
 
-- **Windows 11** : version publiée **0.4.3**. Installation par le Microsoft Store, ou par l’installateur `asukey-…-setup.exe` sur [la page de téléchargement](https://sierrda-dev.github.io/asukey).
+- **Windows 11** : version publiée **1.0.0**. Installation par le Microsoft Store, ou par l’installateur `asukey-…-setup.exe` sur [la page de téléchargement](https://sierrda-dev.github.io/asukey).
 - **Extension Chrome, Edge, Firefox** : publiée dans les boutiques des navigateurs. Elle se relie à asukey installé sur le même PC.
 - **Android** : le code est dans ce dépôt (interface Material 3). L’application n’est **pas** encore sur le Play Store. Voir [android/LISEZMOI.md](../android/LISEZMOI.md).
 - **Mac** : en préparation, **non publiée**. Sans compte développeur Apple payant, pas de notarisation ni d’extension de remplissage installable. Voir [macos/README.md](../macos/README.md).
