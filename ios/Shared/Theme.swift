@@ -35,6 +35,8 @@ enum Theme {
     // Surfaces : la page et les listes partagent un même fond, les tuiles sont neutres, un filet à peine visible.
     static let page = dynamic(light: 0xFFFFFF, dark: 0x1B1C21)
     static let tile = dynamic(light: 0xF1F2F5, dark: 0x2B2D34)
+    /// Textes secondaires : plus foncés que le gris d'iOS, qui passe sous le contraste conseillé (4,5:1) sur fond blanc.
+    static let quiet = dynamic(light: 0x5F626B, dark: 0xA6A9B2)
     static let hairline = Color.primary.opacity(0.09)
     static let alert = dynamic(light: 0xD1281C, dark: 0xFF6B5E)
     static let warn = dynamic(light: 0xA86400, dark: 0xF0A72E)

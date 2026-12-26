@@ -11,6 +11,8 @@ enum Captures {
     static let typing = Notification.Name("captures.saisie")
     /// Fait comme si Face ID était configuré, ce que le simulateur ne propose pas.
     static var faceID = false
+    /// Montre un coffre partagé dont le fichier ne s'ouvre pas.
+    static var brokenVault = false
     private static var started = false
     private static var out = URL(fileURLWithPath: "/")
 
@@ -103,13 +105,14 @@ enum Captures {
         model.openPill = .newItem
         await shot("\(theme)-22-nouvel-element")
         model.openPill = nil
-        model.sukiOpen = model.sukiAdvice
-        await shot("\(theme)-23-suki")
-        model.sukiOpen = nil
         model.copy("exemple", secret: true, what: "Mot de passe copié")
         await shot("\(theme)-24-message", after: 0.8)
         model.tab = .items
         await shot("\(theme)-25-elements", after: 3)
+        brokenVault = true
+        model.objectWillChange.send()
+        await shot("\(theme)-29-coffre-illisible")
+        brokenVault = false
         model.itemsPath = [.filter(.all)]
         await shot("\(theme)-26-liste")
         model.openPill = .filter
@@ -123,6 +126,9 @@ enum Captures {
         if let first {
             model.itemsPath = [.filter(.all), .item(first.id)]
             await shot("\(theme)-30-fiche", after: 2.5)
+            model.sukiOpen = model.sukiAdvice
+            await shot("\(theme)-23-suki")
+            model.sukiOpen = nil
             model.openPill = .options
             await shot("\(theme)-31-options")
             model.openPill = nil

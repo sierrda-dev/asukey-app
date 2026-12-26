@@ -94,7 +94,7 @@ private struct SecuritySettings: View {
                 if Keychain.biometryAvailable {
                     Toggle("Déverrouiller avec \(Keychain.biometryName)", isOn: Binding(get: { model.biometryEnabled }, set: { model.setBiometry($0) }))
                 } else {
-                    Text("Face ID n'est pas configuré sur cet appareil").foregroundStyle(.secondary)
+                    Text("Face ID n'est pas configuré sur cet appareil").foregroundStyle(Theme.quiet)
                 }
             } footer: {
                 Text("Le mot de passe maître n'est jamais enregistré. \(Keychain.biometryName) libère une clé gardée dans le trousseau de cet appareil ; elle est effacée si un nouveau visage est ajouté.")
@@ -154,15 +154,15 @@ private struct AutoFillSettings: View {
             Section {
                 #if AUTOFILL
                 LabeledContent("asukey dans les mots de passe") {
-                    Text(on ? "Activé" : "Désactivé").foregroundStyle(on ? Theme.good : Color.secondary)
+                    Text(on ? "Activé" : "Désactivé").foregroundStyle(on ? Theme.good : Theme.quiet)
                 }
                 if !on {
                     Text("Réglages › Général › Remplissage automatique et mots de passe › active « asukey ».")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(Theme.quiet)
                 }
                 #else
                 Text("Disponible dans la version « asukey + remplissage », qui demande un compte Apple Developer (99 € par an). Voir ios/LISEZMOI.md.")
-                    .font(.callout).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Theme.quiet)
                 #endif
             } footer: {
                 Text("Seuls les sites et noms d'utilisateur sont proposés au-dessus du clavier ; les mots de passe restent dans le coffre chiffré jusqu'à Face ID.")
@@ -300,7 +300,7 @@ private struct AboutSettings: View {
                 VStack(spacing: 10) {
                     LogoMark(size: 72)
                     Text("asukey").font(.title2.weight(.bold))
-                    Text("Version \(version)").foregroundStyle(.secondary)
+                    Text("Version \(version)").foregroundStyle(Theme.quiet)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)

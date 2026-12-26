@@ -157,13 +157,11 @@ final class Guide: ObservableObject {
     }
 }
 
-/// Premier démarrage : Suki pose ses questions une à une, les réponses sont dessous. À la fin, elle rejoint sa place en bas à
-/// droite du coffre. La réponse conseillée est en bleu ; le noir et le blanc restent à Suki.
+/// Premier démarrage : Suki pose ses questions une à une, les réponses sont dessous. À la fin, elle se pose dans la
+/// carte de l'accueil. La réponse conseillée est en bleu ; le noir et le blanc restent à Suki.
 struct WelcomeView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(SiteLogos.settingKey) private var siteLogos = true
-    @Environment(\.horizontalSizeClass) private var hSize
-    @Environment(\.verticalSizeClass) private var vSize
     @StateObject private var guide = Guide()
     @FocusState private var focus: Field?
     /// Hauteur du texte de Suki : sa pilule s'y ajuste.
@@ -200,7 +198,7 @@ struct WelcomeView: View {
                     }
                     .opacity(gliding ? 0 : 1)
                 }
-                bubble(g.size, top: top, tall: tall)
+                bubble(g.frame(in: .global), top: top, tall: tall)
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.step)
@@ -255,15 +253,15 @@ struct WelcomeView: View {
 
     // MARK: Suki
 
-    /// Ronde au réveil, large pour parler, puis à la taille et à la place de SukiDock.
-    private func bubble(_ screen: CGSize, top: CGFloat, tall: CGFloat) -> some View {
-        let dock = Suki.dock, open = guide.wide && !gliding
+    /// Ronde au réveil, large pour parler, puis à la place du visage de la carte de l'accueil.
+    private func bubble(_ screen: CGRect, top: CGFloat, tall: CGFloat) -> some View {
+        let landing = gliding ? model.sukiLanding : nil, open = guide.wide && !gliding
+        let small = CGSize(width: Suki.cardFace + 6, height: 44)
         let full = min(520, screen.width - 32)
-        let size = gliding ? dock : guide.wide ? CGSize(width: full, height: tall) : Suki.large
-        let center = gliding
-            ? CGPoint(x: screen.width - Suki.dockTrailing - dock.width / 2, y: screen.height - Suki.dockBottom(hSize, vSize) - dock.height / 2)
-            : CGPoint(x: screen.width / 2, y: top + tall / 2)
-        let face: CGFloat = gliding ? Suki.dockFace : guide.wide ? 84 : Suki.largeFace
+        let size = gliding ? small : guide.wide ? CGSize(width: full, height: tall) : Suki.large
+        let center = landing.map { CGPoint(x: $0.midX - screen.minX, y: $0.midY - screen.minY) }
+            ?? CGPoint(x: screen.width / 2, y: top + tall / 2)
+        let face: CGFloat = gliding ? Suki.cardFace : guide.wide ? 84 : Suki.largeFace
         let says = guide.says
         return ZStack(alignment: .leading) {
             if open {
@@ -287,6 +285,7 @@ struct WelcomeView: View {
         .frame(width: size.width, height: size.height, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: min(56, size.height / 2), style: .continuous).fill(Theme.pillFill))
         .clipShape(RoundedRectangle(cornerRadius: min(56, size.height / 2), style: .continuous))
+        .opacity(gliding && landing == nil ? 0 : 1)   // coffre vide : pas de carte où se poser
         .position(center)
     }
 
@@ -361,7 +360,7 @@ struct WelcomeView: View {
             if !guide.phrase.isEmpty {
                 VStack(spacing: 4) {
                     Text(guide.phrase).font(.headline).textSelection(.enabled)
-                    Text("Note-la sur papier, puis tape-la ici.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Note-la sur papier, puis tape-la ici.").font(.footnote).foregroundStyle(Theme.quiet)
                 }
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -388,7 +387,7 @@ struct WelcomeView: View {
 
     private var openAnswer: some View {
         choices {
-            if let file = guide.file { Text(file).font(.footnote).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle) }
+            if let file = guide.file { Text(file).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle) }
             field("Mot de passe maître", .open) {
                 SecureField("Mot de passe maître", text: $guide.password).textContentType(.password).submitLabel(.go).onSubmit(open)
             }
@@ -411,7 +410,7 @@ struct WelcomeView: View {
                         Text(rows[i].label)
                         Spacer()
                         Text(rows[i].result ?? "Dans les Réglages").font(.subheadline.weight(rows[i].result == nil ? .regular : .semibold))
-                            .foregroundStyle(rows[i].result == nil ? Color.secondary : Theme.good)
+                            .foregroundStyle(rows[i].result == nil ? Theme.quiet : Theme.good)
                     }
                     .frame(minHeight: 46)
                     .accessibilityElement(children: .combine)

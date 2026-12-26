@@ -57,7 +57,7 @@ struct ItemEditorView: View {
                                     ItemIcon(item: preview(e), size: 30)
                                     VStack(alignment: .leading, spacing: 1) {
                                         Text(e.name).foregroundStyle(.primary)
-                                        Text(Sentinel.host(of: e.url)).font(.caption).foregroundStyle(.secondary)
+                                        Text(Sentinel.host(of: e.url)).font(.caption).foregroundStyle(Theme.quiet)
                                     }
                                     Spacer()
                                     Image(systemName: "arrow.up.left").font(.caption).foregroundStyle(.tertiary)
@@ -78,7 +78,7 @@ struct ItemEditorView: View {
                 Section("Champs personnalisés") {
                     ForEach($custom) { $c in
                         VStack(alignment: .leading, spacing: 6) {
-                            TextField("libellé", text: $c.label).font(.footnote).foregroundStyle(.secondary)
+                            TextField("libellé", text: $c.label).font(.footnote).foregroundStyle(Theme.quiet)
                             if c.isSecret { SecureOrPlainField(label: "valeur", text: $c.value) }
                             else { TextField("valeur", text: $c.value).textInputAutocapitalization(.never).autocorrectionDisabled() }
                         }
@@ -204,7 +204,7 @@ struct ItemEditorView: View {
                         Divider()
                         Button("Effacer", role: .destructive) { fieldValues["signin"] = "" }
                     }
-                } label: { Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary) }
+                } label: { Image(systemName: "chevron.up.chevron.down").foregroundStyle(Theme.quiet) }
                 .accessibilityLabel("Choisir un service de connexion")
             }
         } else if f.key == "expires" || f.key == "idExpires" || f.key == "birthDate" {
@@ -322,7 +322,7 @@ struct SecureOrPlainField: View {
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
             if !model.hidesSecrets {
-                Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(.secondary) }
+                Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(Theme.quiet) }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(visible ? "Masquer" : "Afficher")
             }
@@ -385,7 +385,7 @@ struct GeneratorPanel: View {
                         Stepper("Chiffres : \(options.pinLength)", value: $options.pinLength, in: 4...12)
                     default:
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack { Text("Caractères"); Spacer(); Text("\(options.length)").monospacedDigit().foregroundStyle(.secondary) }
+                            HStack { Text("Caractères"); Spacer(); Text("\(options.length)").monospacedDigit().foregroundStyle(Theme.quiet) }
                             Slider(value: Binding(get: { Double(options.length) }, set: { options.length = Int($0) }), in: 8...64, step: 1).tint(Theme.control)
                         }
                         Toggle("Chiffres", isOn: $options.digits)

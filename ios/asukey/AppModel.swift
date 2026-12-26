@@ -44,6 +44,8 @@ final class AppModel: ObservableObject {
     var wakeTask: Task<Void, Never>?
     @Published var sukiOpen: SukiAdvice?
     @Published var sukiLater: Set<String> = []
+    /// Le visage de la carte de l'accueil, à l'écran : c'est là que Suki arrive. Pas publié : seul le départ du trajet le lit.
+    var sukiLanding: CGRect?
     @Published var sukiItemId: String?
     /// Onglet de cette fiche : Suki n'en parle pas depuis un autre.
     var sukiItemTab = TabID.home

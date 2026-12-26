@@ -62,7 +62,7 @@ struct PasswordChangeView: View {
                 ItemIcon(item: item, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title).font(.title2.weight(.semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
-                    Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(item.subtitle).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(1)
                 }
             }
             Text(PasswordChangeFlow.why(item, kind: step.kind, items: model.items)).fixedSize(horizontal: false, vertical: true)
@@ -75,7 +75,7 @@ struct PasswordChangeView: View {
                 .accessibilityLabel("Nouveau mot de passe").accessibilityValue(flow.proposed)
             if stage != .copy {
                 Button("Copier à nouveau", systemImage: "doc.on.doc") { if keep(flow, item) { update(flow) } }
-                    .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
+                    .labelStyle(.iconOnly).foregroundStyle(Theme.quiet).buttonStyle(.plain)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
         }
@@ -97,7 +97,7 @@ struct PasswordChangeView: View {
         }
         .buttonStyle(SoftPillButton())
         Text("Tant que tu n'as pas confirmé, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors.")
-            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .font(.footnote).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         Rectangle().fill(Theme.hairline).frame(height: 1)
         HStack(spacing: 8) {
             Button("Plus tard") { var f = flow; f.next(); update(f) }

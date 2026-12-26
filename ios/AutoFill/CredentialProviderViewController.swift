@@ -175,7 +175,7 @@ struct AutoFillView: View {
                     Spacer(minLength: 16)
                     LogoMark(size: 96)
                     Text("asukey est verrouillé").font(.title3.weight(.semibold))
-                    if let h = model.hosts.first { Text("Remplir pour \(h)").foregroundStyle(.secondary) }
+                    if let h = model.hosts.first { Text("Remplir pour \(h)").foregroundStyle(Theme.quiet) }
                     VStack(spacing: 14) {
                         if model.canUseBiometry {
                             Button { Task { await model.unlockWithBiometry() } } label: {
@@ -192,7 +192,7 @@ struct AutoFillView: View {
                                 if model.busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.semibold)) }
                             }
                             .frame(width: 44, height: 44)
-                            .foregroundStyle(password.isEmpty ? Color.secondary : Theme.accent)
+                            .foregroundStyle(password.isEmpty ? Theme.quiet : Theme.accent)
                             .disabled(model.busy || password.isEmpty)
                             .padding(.trailing, -12)
                             .accessibilityLabel("Déverrouiller")
@@ -230,7 +230,7 @@ struct AutoFillView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Site peut-être trompeur").font(.headline)
                             Text("\(page) n'est pas \(hit.site). \(hit.message) Ne remplis rien si tu n'es pas sûr de l'adresse.")
-                                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .font(.subheadline).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .padding(.vertical, 4)
@@ -260,7 +260,7 @@ struct AutoFillView: View {
                 ItemIcon(item: item, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
-                    Text(model.user(item).isEmpty ? item.host : model.user(item)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(model.user(item).isEmpty ? item.host : model.user(item)).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(1)
                 }
             }
             .padding(.vertical, 4)
