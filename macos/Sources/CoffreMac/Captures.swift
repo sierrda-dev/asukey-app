@@ -61,6 +61,16 @@ enum Captures {
                 model.selections = [item.id]
                 focusList(main)
                 await shot(main, out, "\(theme)-3-fiche")
+                scrollList(main, 150)
+                await shot(main, out, "\(theme)-3-defilement")
+                scrollList(main, 0)
+                if theme == "light" { vaultLook(model) }
+                if let ref = model.vault?.vaults.first {
+                    model.managedVault = ManagedVault(id: ref.id)
+                    await shot(main, out, "\(theme)-15-coffre", sheetOf: main)
+                    model.managedVault = nil
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                }
                 model.edit(item)
                 await shot(main?.attachedSheet ?? main, out, "\(theme)-4-editeur", sheetOf: main)
                 model.editing = nil
@@ -145,6 +155,25 @@ enum Captures {
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
         }
         await logos(model, main, out)
+        await reopen(model, main, vault, password)
+    }
+
+    /// Mauvais mot de passe, ouverture, défilement, verrouillage, de nombreuses fois de suite : un plantage rare se voit ici.
+    private static func reopen(_ model: AppModel, _ main: NSWindow?, _ vault: URL, _ password: String) async {
+        for _ in 0..<25 {
+            model.lock()
+            model.choose(existing: vault)
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            (main?.firstResponder as? NSTextView)?.insertText("exe", replacementRange: NSRange(location: NSNotFound, length: 0))
+            (main?.firstResponder as? NSTextView)?.insertNewline(nil)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            do { try await model.unlock(password: password, secretKey: nil) } catch { print("Réouverture : raté \(error)"); return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            model.go(.all)
+            itemTable(main)?.scrollRowToVisible(12)
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        print("Ouvert et verrouillé 25 fois : ok")
     }
 
     /// Dossier du coffre en lecture seule : la modification reste, Suki le dit, puis tout s'enregistre quand il redevient accessible.
@@ -269,12 +298,39 @@ enum Captures {
         w.close()
     }
 
+    /// Couleur et icône d'un coffre, par les mêmes appels que le menu du clic droit ; le dernier coffre garde sa première lettre.
+    private static func vaultLook(_ model: AppModel) {
+        guard let refs = model.vault?.vaults, refs.count > 1, let first = refs.first else { print("Coffres : raté"); return }
+        // Deux coffres du même bleu, jamais vus sur ce Mac : le second doit changer de couleur.
+        for ref in refs.prefix(2) { try? model.vault?.renameVault(ref.id, name: ref.name, color: "#1a6ef5") }
+        UserDefaults.standard.removeObject(forKey: AppModel.settledColorsKey)
+        model.refresh()
+        let colors = model.vault?.vaults.map(\.color) ?? []
+        print("Couleurs différentes : \(Set(colors).count == refs.count ? "ok" : "raté") \(colors)")
+        let color = Theme.vaultPresets[2].hex
+        model.run { try $0.renameVault(first.id, name: first.name, color: color) }
+        model.run { try $0.setVaultIcon(first.id, icon: "home") }
+        let now = model.vault?.vaults.first
+        print("Couleur et icône du coffre : \(now?.color == color && now?.icon == "home" && now?.name == first.name ? "ok" : "raté")")
+    }
+
     /// La liste (la plus haute après la barre latérale) prend le focus : sélection à la couleur d'accent, comme à l'usage.
     private static func focusList(_ window: NSWindow?) {
+        if let list = itemTable(window) { window?.makeFirstResponder(list) }
+    }
+
+    private static func itemTable(_ window: NSWindow?) -> NSTableView? {
         func tables(_ v: NSView) -> [NSTableView] { ((v as? NSTableView).map { [$0] } ?? []) + v.subviews.flatMap(tables) }
-        guard let window, let root = window.contentView else { return }
-        let list = tables(root).max { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
-        if let list { window.makeFirstResponder(list) }
+        guard let root = window?.contentView else { return nil }
+        return tables(root).max { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+    }
+
+    /// Fait défiler la liste de `y` points depuis le haut.
+    private static func scrollList(_ window: NSWindow?, _ y: CGFloat) {
+        guard let scroll = itemTable(window)?.enclosingScrollView else { print("Liste introuvable : raté"); return }
+        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y - scroll.contentInsets.top))
+        scroll.reflectScrolledClipView(scroll.contentView)
+        print("Mois collés en haut : \(itemTable(window)?.floatsGroupRows == false ? "ok" : "raté")")
     }
 
     private static func shot(_ window: NSWindow?, _ out: URL, _ name: String, sheetOf: NSWindow? = nil) async {

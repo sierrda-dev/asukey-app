@@ -120,6 +120,7 @@ struct VaultSheet: View {
                     Section("Coffre") {
                         TextField("Nom", text: $name)
                         LabeledContent("Couleur") { Swatches(selection: $color, presets: Theme.vaultPresets, custom: false) }
+                        LabeledContent("Icône") { icons(ref) }
                         if !ref.shared || v.canEdit(ref.id) {
                             HStack {
                                 Spacer()
@@ -145,6 +146,25 @@ struct VaultSheet: View {
         .tint(Theme.control)
         .frame(width: 560, height: 620)
         .onAppear { if let ref { name = ref.name; color = ref.color } }
+    }
+
+    /// Icône du coffre, avec la couleur choisie au-dessus : appliquée au clic, et propre à chaque membre d'un coffre partagé.
+    private func icons(_ ref: Vault.VaultRef) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 6), count: 7), alignment: .trailing, spacing: 6) {
+            ForEach(Theme.vaultIcons, id: \.key) { icon in
+                Button { model.run { try $0.setVaultIcon(vaultId, icon: icon.key) } } label: {
+                    VaultPill(name: name, color: color, icon: icon.key, height: 22)
+                        .padding(3)
+                        .overlay(Capsule().strokeBorder(Color.primary, lineWidth: 1.5).opacity(ref.icon == icon.key ? 1 : 0))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help(icon.name)
+                .accessibilityLabel(icon.name)
+                .accessibilityAddTraits(ref.icon == icon.key ? .isSelected : [])
+            }
+        }
+        .fixedSize()
     }
 
     @ViewBuilder
@@ -523,7 +543,7 @@ struct VaultsTab: View {
                 Section("Coffres") {
                     ForEach(v.vaults) { ref in
                         HStack {
-                            VaultTile(ref: ref, size: 20)
+                            VaultPill(ref: ref, height: 20)
                             Text(ref.name)
                             if ref.shared {
                                 Image(systemName: "person.2").foregroundStyle(.secondary)
@@ -537,7 +557,7 @@ struct VaultsTab: View {
                     HStack {
                         TextField("Nouveau coffre", text: $newName)
                         Button("Créer") {
-                            if model.run("Coffre créé", { try $0.addVault(name: newName, color: Theme.vaultPresets.randomElement()?.hex ?? "#1a6ef5") }) { newName = "" }
+                            if model.run("Coffre créé", { try $0.addVault(name: newName, color: Vault.distinctColor(from: Theme.vaultPresets.map(\.hex), used: v.vaults.map(\.color))) }) { newName = "" }
                         }
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
