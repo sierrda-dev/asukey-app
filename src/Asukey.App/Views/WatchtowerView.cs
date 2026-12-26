@@ -130,7 +130,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             : toChange.Count == 0 ? T("Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.")
             : T("On commence par {0} ?", s.Get(toChange[0].Id)!.Title);
         var mood = alerts == 0 ? Mood.Happy : report.Breached.Count > 0 ? Mood.Worried : Mood.Curious;
-        var start = toChange.Count == 0 ? null : Suki.PillButton(T("Commencer"), () => _ = StartRepairAsync(), height: 44);
+        var start = toChange.Count == 0 ? null : Suki.PillButton(T("Commencer"), () => _host.Run(StartRepairAsync()), height: 44);
         return Ui.V(18, Suki.Hero(SukiShown, mood, title, detail, start), Blocks(ok, total));
     }
 
@@ -172,7 +172,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         {
             var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
             var check = Ui.Tonal(T("Vérifier les fuites maintenant"), () => { });
-            check.Click += (_, _) => _ = CheckBreachesAsync(s, check, status);
+            check.Click += (_, _) => _host.Run(CheckBreachesAsync(s, check, status));
             foot.Children.Add(Ui.H(12, check, status));
         }
         else foot.Children.Add(Ui.Text(T("Active « Vérifier les fuites » dans Réglages › Confidentialité."), 12, muted: true));
@@ -373,7 +373,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             {
                 // De l'alerte au changement pas à pas (1.0.0) : copier le nouveau, le changer sur le site, confirmer.
                 if (!ignored && k == "old") acts.Children.Add(Ui.Tonal(it.Pending != null ? T("Reprendre") : T("Changer"), () => StartRepairFor(id)));
-                var toggle = Ui.Subtle(ignored ? T("Ne plus ignorer") : T("Ignorer"), () => _ = IgnoreAsync(s, id, k, !ignored));
+                var toggle = Ui.Subtle(ignored ? T("Ne plus ignorer") : T("Ignorer"), () => _host.Run(IgnoreAsync(s, id, k, !ignored)));
                 if (!ignored) ToolTipService.SetToolTip(toggle, T("Ne plus signaler ce problème pour cet élément"));
                 acts.Children.Add(toggle);
             }

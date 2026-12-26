@@ -97,14 +97,17 @@ public sealed partial class VaultSession : IDisposable
         var salt = Enc.Random(16);
         var kdf = Kdf.Target;
         var pk = await Task.Run(() => kdf.Derive(password, salt));
-        _secretKey = SecretKey.Normalize(sk);
-        var kek = Combine(pk, _secretKey);
-        _wrap = WrapWith(kek, Enc.B64(salt));
-        CryptographicOperations.ZeroMemory(kek);
-        _salt = salt; _kdf = kdf;
-        SecretKeys.Put(SecretKey.IdOf(sk), _secretKey);
-        Log("secret_key_enable");
-        await SaveAsync().ConfigureAwait(false);
+        await Task.Run(() => WithWriteLock(() =>
+        {
+            _secretKey = SecretKey.Normalize(sk);
+            var kek = Combine(pk, _secretKey);
+            _wrap = WrapWith(kek, Enc.B64(salt));
+            CryptographicOperations.ZeroMemory(kek);
+            _salt = salt; _kdf = kdf;
+            SecretKeys.Put(SecretKey.IdOf(sk), _secretKey);
+            Log("secret_key_enable");
+            SaveCore();
+        })).ConfigureAwait(false);
         return SecretKey.Format(sk);
     }
 
@@ -115,13 +118,16 @@ public sealed partial class VaultSession : IDisposable
         var salt = Enc.Random(16);
         var kdf = Kdf.Target;
         var pk = await Task.Run(() => kdf.Derive(password, salt));
-        _secretKey = null;
-        _wrap = WrapWith(pk, Enc.B64(salt));
-        CryptographicOperations.ZeroMemory(pk);
-        _salt = salt; _kdf = kdf;
-        if (id != null) SecretKeys.Remove(id);
-        Log("secret_key_disable");
-        await SaveAsync().ConfigureAwait(false);
+        await Task.Run(() => WithWriteLock(() =>
+        {
+            _secretKey = null;
+            _wrap = WrapWith(pk, Enc.B64(salt));
+            CryptographicOperations.ZeroMemory(pk);
+            _salt = salt; _kdf = kdf;
+            if (id != null) SecretKeys.Remove(id);
+            Log("secret_key_disable");
+            SaveCore();
+        })).ConfigureAwait(false);
     }
     /// <summary>Copie de la clé des données, pour l'envelopper avec Windows Hello. À effacer après usage.</summary>
     public byte[] ExportKeyForWrapping()
@@ -153,8 +159,7 @@ public sealed partial class VaultSession : IDisposable
             Migrations = new JsonObject { ["v21"] = now, ["v004"] = now },
         };
         var s = new VaultSession(path, data, dek, salt, kdf, wrap, null, policy) { _seenChecked = true };
-        s.Log("create");
-        s.Save();
+        s.WithWriteLock(() => { s.Log("create"); s.SaveCore(); });
         return s;
     }
 
@@ -324,49 +329,101 @@ public sealed partial class VaultSession : IDisposable
 
     private void AfterOpen(string action)
     {
-        var d = Data;
-        d.Vaults ??= []; d.Items ??= []; d.SharedFavs ??= []; d.Audit ??= [];
-        if (d.Vaults.Count == 0) d.Vaults.Add(new VaultRef { Id = Enc.Id(), Name = "Personnel" });
-        d.Identity ??= ShareCrypto.NewIdentity(d.Profile?.FullName is { Length: > 0 } n ? n : Environment.UserName);
-        d.Migrations ??= [];
-        if (d.Migrations["v21"] == null)
+        WithWriteLock(() =>
         {
-            // 2.1 / 0.0.4 : plus d'e-mail dans le profil, et les éléments d'exemple vont à la corbeille.
-            if (d.Profile?.Extra != null) d.Profile.Extra.Remove("email");
-            var now = Clock.Now();
-            foreach (var it in d.Items.Where(i => i.Tags.Contains("exemple") && i.Notes.Contains("Exemple : tu peux le modifier ou le supprimer", StringComparison.Ordinal) && i.DeletedAt == null))
-            { it.DeletedAt = now; it.Updated = now; MigratedExamples++; }
-            d.Migrations["v21"] = now;
-        }
-        d.Migrations["v004"] ??= Clock.Now();
-        // Corbeille : effacement définitif après 30 jours.
-        var lim = Clock.Now() - 30L * 86_400_000;
-        foreach (var gone in d.Items.Where(i => i.DeletedAt is { } t && t < lim).ToList()) Tomb(gone.Id);
-        d.Items.RemoveAll(i => i.DeletedAt is { } t && t < lim);
-        Shared.LoadAll();
-        Log(action);
-        Save();
+            var d = Data;
+            d.Vaults ??= []; d.Items ??= []; d.SharedFavs ??= []; d.Audit ??= [];
+            if (d.Vaults.Count == 0) d.Vaults.Add(new VaultRef { Id = Enc.Id(), Name = "Personnel" });
+            d.Identity ??= ShareCrypto.NewIdentity(d.Profile?.FullName is { Length: > 0 } n ? n : Environment.UserName);
+            d.Migrations ??= [];
+            if (d.Migrations["v21"] == null)
+            {
+                // 2.1 / 0.0.4 : plus d'e-mail dans le profil, et les éléments d'exemple vont à la corbeille.
+                if (d.Profile?.Extra != null) d.Profile.Extra.Remove("email");
+                var now = Clock.Now();
+                foreach (var it in d.Items.Where(i => i.Tags.Contains("exemple") && i.Notes.Contains("Exemple : tu peux le modifier ou le supprimer", StringComparison.Ordinal) && i.DeletedAt == null))
+                { it.DeletedAt = now; it.Updated = now; MigratedExamples++; }
+                d.Migrations["v21"] = now;
+            }
+            d.Migrations["v004"] ??= Clock.Now();
+            // Corbeille : effacement définitif après 30 jours.
+            var lim = Clock.Now() - 30L * 86_400_000;
+            foreach (var gone in d.Items.Where(i => i.DeletedAt is { } t && t < lim).ToList()) Tomb(gone.Id);
+            d.Items.RemoveAll(i => i.DeletedAt is { } t && t < lim);
+            Shared.LoadAll();
+            Log(action);
+            SaveCore();
+        });
     }
 
     /* ================= Enregistrement ================= */
     private readonly object _saveLock = new();
 
-    public void Save()
+    /// <summary>
+    /// Modifications en mémoire, écriture et fusion : une seule file. Un clic, le pont navigateur, une passkey
+    /// et la surveillance du fichier ne peuvent plus se croiser sur <see cref="Data"/>. Réentrant, pour qu'un
+    /// abonné de <see cref="Changed"/> puisse rappeler le coffre sur le même fil. Les abonnés Windows de
+    /// <see cref="Changed"/> ne font que renvoyer le travail vers l'interface : ils n'attendent pas la fenêtre
+    /// pendant que ce verrou est tenu. L'ordre avec les coffres partagés est ce verrou, puis leur verrou interne.
+    /// </summary>
+    internal void WithWriteLock(Action work)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        lock (_saveLock) SaveCore();
+        lock (_saveLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            work();
+        }
     }
+
+    internal T WithWriteLock<T>(Func<T> work)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        lock (_saveLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return work();
+        }
+    }
+
+    public void Save() => WithWriteLock(SaveCore);
 
     /// <summary>Même enregistrement que <see cref="Save"/>, hors du fil appelant. L'écriture atomique est conservée.</summary>
     public Task SaveAsync() => Task.Run(Save);
 
+    /// <summary>
+    /// Une modification est en mémoire mais pas encore dans le fichier (1.0.1) : la dernière écriture a échoué (fichier pris,
+    /// disque plein, accès refusé). L'application réessaie jusqu'à ce que ce soit écrit.
+    /// </summary>
+    public bool Unsaved { get; private set; }
+
+    private int _batch;       // sous _saveLock
+    private bool _batchDirty; // sous _saveLock
+
+    /// <summary>
+    /// Plusieurs modifications, une seule écriture (1.0.1) : actions groupées, déplacement ou tag sur une sélection. Si l'une
+    /// échoue, celles déjà faites sont tout de même enregistrées.
+    /// </summary>
+    public void Batch(Action work) => WithWriteLock(() =>
+    {
+        _batch++;
+        try { work(); }
+        finally
+        {
+            if (--_batch == 0 && _batchDirty) { _batchDirty = false; SaveCore(); }
+        }
+    });
+
     private void SaveCore()
     {
+        if (_batch > 0) { _batchDirty = true; return; }
+        Unsaved = true;
         MergeIfChangedOnDisk(); // un autre appareil a écrit depuis notre dernière lecture (0.1.1)
         Data.Updated = Math.Max(Clock.Now(), Data.Updated + 1);
         var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
         try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
         finally { CryptographicOperations.ZeroMemory(json); }
+        Unsaved = false;
         Synced();
         Changed?.Invoke();
     }
@@ -382,12 +439,15 @@ public sealed partial class VaultSession : IDisposable
         var salt = Enc.Random(16);
         var kdf = Kdf.Target;
         var nk = Combine(await Task.Run(() => kdf.Derive(next, salt)), _secretKey);
-        _wrap = WrapWith(nk, Enc.B64(salt));
-        CryptographicOperations.ZeroMemory(nk);
-        _salt = salt; _kdf = kdf;
-        MustChangePassword = false;
-        Log("password_change");
-        await SaveAsync().ConfigureAwait(false);
+        await Task.Run(() => WithWriteLock(() =>
+        {
+            _wrap = WrapWith(nk, Enc.B64(salt));
+            CryptographicOperations.ZeroMemory(nk);
+            _salt = salt; _kdf = kdf;
+            MustChangePassword = false;
+            Log("password_change");
+            SaveCore();
+        })).ConfigureAwait(false);
     }
 
     /// <summary>Vérifie le mot de passe maître sans changer l'état (pour les actions sensibles).</summary>
@@ -405,9 +465,12 @@ public sealed partial class VaultSession : IDisposable
     public string SetupRecovery()
     {
         var code = Recovery.NewCode();
-        _recovery = Recovery.Wrap(_dek, code);
-        Log("recovery_setup");
-        Save();
+        WithWriteLock(() =>
+        {
+            _recovery = Recovery.Wrap(_dek, code);
+            Log("recovery_setup");
+            SaveCore();
+        });
         return code;
     }
 
@@ -421,47 +484,47 @@ public sealed partial class VaultSession : IDisposable
             sv?.Role ?? v.Share.Role, sv?.Status ?? "missing", sv?.State?.Owner["name"]?.GetValue<string>(), v.Share.OwnerId == Data.Identity!.Id, v.Share.Path, v.Icon ?? "");
     }).ToList();
 
-    public VaultRef AddVault(string name, string color)
+    public VaultRef AddVault(string name, string color) => WithWriteLock(() =>
     {
         var v = new VaultRef { Id = Enc.Id(), Name = Trim(name, 80), Color = ValidColor(color) };
-        Data.Vaults.Add(v); Log("vault_create", detail: v.Name); Save();
+        Data.Vaults.Add(v); Log("vault_create", detail: v.Name); SaveCore();
         return v;
-    }
+    });
 
-    public void RenameVault(string id, string name, string color)
+    public void RenameVault(string id, string name, string color) => WithWriteLock(() =>
     {
         var v = Data.Vaults.First(x => x.Id == id);
         if (v.Share != null) { Shared.SetMeta(id, Trim(name, 80), ValidColor(color)); return; }
-        v.Name = Trim(name, 80); v.Color = ValidColor(color); Save();
-    }
+        v.Name = Trim(name, 80); v.Color = ValidColor(color); SaveCore();
+    });
 
     /// <summary>
     /// Couleur et icône d'un coffre (0.2.0). La couleur d'un coffre partagé est commune (seul le propriétaire la
     /// change) ; l'icône est propre à chaque utilisateur.
     /// </summary>
-    public void SetVaultLook(string id, string color, string icon)
+    public void SetVaultLook(string id, string color, string icon) => WithWriteLock(() =>
     {
         if (!VaultLook.IsIcon(icon)) throw new VaultException("BAD_ICON", "Icône inconnue");
         var v = Data.Vaults.First(x => x.Id == id);
         v.Icon = icon;
         if (v.Share == null) v.Color = ValidColor(color);
         else if (v.Share.OwnerId == Data.Identity!.Id) Shared.SetMeta(id, Vaults.First(x => x.Id == id).Name, ValidColor(color));
-        Save();
-    }
+        SaveCore();
+    });
 
     /// <summary>Mode voyage : le coffre reste-t-il sur l'appareil pendant un voyage ?</summary>
     public bool IsSafeForTravel(string id) => Data.Vaults.FirstOrDefault(x => x.Id == id)?.SafeForTravel == true;
 
-    public void SetSafeForTravel(string id, bool safe)
+    public void SetSafeForTravel(string id, bool safe) => WithWriteLock(() =>
     {
         if (Data.Travel != null) throw new VaultException("TRAVEL_ON", "Désactive le Mode voyage avant de changer ce réglage");
         var v = Data.Vaults.First(x => x.Id == id);
         v.SafeForTravel = safe ? true : null;
         Log("travel_safe", null, v.Name + (safe ? " +" : " -"));
-        Save();
-    }
+        SaveCore();
+    });
 
-    public void DeleteVault(string id)
+    public void DeleteVault(string id) => WithWriteLock(() =>
     {
         var v = Data.Vaults.First(x => x.Id == id);
         if (v.Share != null) throw new VaultException("SHARED", "Quitte ou arrête le partage de ce coffre d'abord");
@@ -469,8 +532,8 @@ public sealed partial class VaultSession : IDisposable
         var target = Data.Vaults.First(x => x.Id != id && x.Share == null);
         var now = Clock.Now();
         foreach (var it in Data.Items.Where(i => i.VaultId == id)) { it.VaultId = target.Id; it.DeletedAt ??= now; it.Updated = now; }
-        Data.Vaults.Remove(v); Tomb(v.Id); Log("vault_delete", detail: v.Name); Save();
-    }
+        Data.Vaults.Remove(v); Tomb(v.Id); Log("vault_delete", detail: v.Name); SaveCore();
+    });
 
     public bool CanEdit(string vaultId)
     {
@@ -489,9 +552,12 @@ public sealed partial class VaultSession : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        CryptographicOperations.ZeroMemory(_dek);
+        lock (_saveLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            CryptographicOperations.ZeroMemory(_dek);
+        }
         Shared.Dispose();
     }
 }

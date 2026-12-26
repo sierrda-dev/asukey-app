@@ -136,6 +136,9 @@ public sealed partial class SharedVaults
     /// et le code de six mots est renvoyé, à lui transmettre (message, téléphone). Valable <paramref name="days"/> jours.
     /// </summary>
     public (string Code, string File, PendingInvite Invite) CreateInvitation(string vaultId, string forName, string role, int days = 7)
+        => session.WithWriteLock(() => CreateInvitationLocked(vaultId, forName, role, days));
+
+    private (string Code, string File, PendingInvite Invite) CreateInvitationLocked(string vaultId, string forName, string role, int days)
     {
         if (string.IsNullOrWhiteSpace(forName)) throw new ShareException("NAME");
         SharedVault sv;
@@ -155,7 +158,7 @@ public sealed partial class SharedVaults
     }
 
     /// <summary>Annule une invitation : son fichier est supprimé et la clé du coffre change (celle qu'elle contenait ne sert plus).</summary>
-    public void CancelInvitation(string inviteId)
+    public void CancelInvitation(string inviteId) => session.WithWriteLock(() =>
     {
         var inv = (session.Data.Invites ?? []).FirstOrDefault(i => i.Id == inviteId) ?? throw new VaultException("NOT_FOUND");
         if (inv.AcceptedAt != null) throw new ShareException("ACCEPTED");
@@ -163,7 +166,7 @@ public sealed partial class SharedVaults
         DeleteQuietly(inv.File);
         try { EditMembers(inv.VaultId, m => m, "share_invite_cancel", inv.For, rekey: true); }
         catch (ShareException e) when (e.Code == "NOT_OWNER") { session.Save(); }
-    }
+    });
 
     private static void DeleteQuietly(string? file)
     {
@@ -277,10 +280,13 @@ public sealed partial class SharedVaults
                 Directory.CreateDirectory(dir);
                 VaultFile.WriteAtomic(Path.Combine(dir, Me.Id + ".json"), ShareInvitation.Request(inv.Id, Me, mac), backup: false);
             }
-            session.Data.Vaults.Add(r);
-            lock (_gate) LoadOne(r);
-            session.Log("share_join", detail: r.Name);
-            session.Save();
+            session.WithWriteLock(() =>
+            {
+                session.Data.Vaults.Add(r);
+                lock (_gate) LoadOne(r);
+                session.Log("share_join", detail: r.Name);
+                session.Save();
+            });
             return r.Id;
         }
         finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(key); System.Security.Cryptography.CryptographicOperations.ZeroMemory(mac); }

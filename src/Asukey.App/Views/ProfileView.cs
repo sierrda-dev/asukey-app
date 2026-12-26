@@ -44,7 +44,7 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
         head.Children.Add(avatar);
         var title = Ui.Heading(name, 28); title.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(title, 1); head.Children.Add(title);
-        var manage = Ui.Button(T("Gérer le compte"), () => _ = AccountDialogs.ManageAsync(_host, _shell), glyph: "\uE77B");
+        var manage = Ui.Button(T("Gérer le compte"), () => _host.Run(AccountDialogs.ManageAsync(_host, _shell)), glyph: "\uE77B");
         manage.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(manage, 2); head.Children.Add(manage);
         root.Children.Add(head);
@@ -113,7 +113,7 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
             var sub = category == Categories.Card && it.Field("number").Length >= 4 ? " · •••• " + it.Field("number")[^4..] : "";
             var mi = new ToggleMenuFlyoutItem { Text = it.Title + sub, IsChecked = it.Id == current };
             var id = it.Id;
-            mi.Click += (_, _) => _ = SetDefaultAsync(category, id);
+            mi.Click += (_, _) => _host.Run(SetDefaultAsync(category, id));
             m.Items.Add(mi);
         }
         if (m.Items.Count > 0) m.Items.Add(new MenuFlyoutSeparator());
@@ -142,15 +142,15 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
         var it = S.DefaultFill(Categories.Identity);
         if (it == null)
         {
-            Section(root, T("Identité"), Ui.LinkButton(T("Créer une identité"), () => _ = AddIdentityAsync(name, p)));
+            Section(root, T("Identité"), Ui.LinkButton(T("Créer une identité"), () => _host.Run(AddIdentityAsync(name, p))));
             Empty(root, T("Nom, adresse, téléphone et e-mail, pour les formulaires d'inscription et de livraison."));
             return;
         }
         // Plusieurs identités (perso, travail…) : « Changer » choisit celle par défaut ; « Ajouter » en crée une autre.
         var count = S.Items.Count(i => i.IsActive && i.Category == Categories.Identity);
         var change = Ui.LinkButton(count > 1 ? T("Changer") : T("Ajouter"), () => { });
-        change.Flyout = ChooseMenu(Categories.Identity, T("Nouvelle identité…"), () => _ = AddIdentityAsync(name, p));
-        Section(root, T("Identité"), change, Ui.LinkButton(T("Modifier"), () => _ = _shell.EditAsync(it)));
+        change.Flyout = ChooseMenu(Categories.Identity, T("Nouvelle identité…"), () => _host.Run(AddIdentityAsync(name, p)));
+        Section(root, T("Identité"), change, Ui.LinkButton(T("Modifier"), () => _host.Run(_shell.EditAsync(it))));
         var fullName = $"{it.Field("firstName")} {it.Field("lastName")}".Trim();
         ItemRow(root, it, fullName.Length > 0 ? fullName : it.Title);
         Field(root, T("Adresse"), it.Field("address").Replace("\r\n", ", ", StringComparison.Ordinal).Replace("\n", ", ", StringComparison.Ordinal), T("Aucune adresse indiquée"));
@@ -162,7 +162,7 @@ public sealed class ProfileView : UserControl // ScrollViewer est scellé dans W
     {
         var it = S.DefaultFill(Categories.Card);
         var choose = Ui.LinkButton(it == null ? T("Sélectionner") : T("Changer"), () => { });
-        choose.Flyout = ChooseMenu(Categories.Card, T("Ajouter une carte…"), () => _ = AddCardAsync());
+        choose.Flyout = ChooseMenu(Categories.Card, T("Ajouter une carte…"), () => _host.Run(AddCardAsync()));
         Section(root, T("Carte de paiement par défaut"), choose);
         if (it == null) { Empty(root, T("Proposée en premier sur les pages de paiement.")); return; }
         ItemRow(root, it, it.Title);

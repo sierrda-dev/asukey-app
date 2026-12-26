@@ -71,43 +71,35 @@ public sealed partial class VaultSession
     /// À appeler régulièrement (l'application le fait toutes les 5 secondes) : fusionne les changements faits
     /// sur un autre appareil et les copies en conflit. Renvoie vrai si des données ont changé.
     /// </summary>
-    public bool SyncFromDisk()
+    public bool SyncFromDisk() => WithWriteLock(() =>
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        lock (_saveLock)
+        var changed = MergeIfChangedOnDisk();
+        if (MergeConflictCopies()) changed = true;
+        if (changed)
         {
-            var changed = MergeIfChangedOnDisk();
-            if (MergeConflictCopies()) changed = true;
-            if (changed)
-            {
-                var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
-                try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
-                finally { CryptographicOperations.ZeroMemory(json); }
-                Synced();
-                Changed?.Invoke();
-            }
-            return changed;
-        }
-    }
-
-    /// <summary>
-    /// Fusionne un autre exemplaire du même coffre (par exemple téléchargé d'un service cloud, 0.1.5.1) puis enregistre
-    /// si des données ont changé. Lève SYNC_OTHER si le fichier appartient à un autre coffre.
-    /// </summary>
-    public bool MergeFrom(string path)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        lock (_saveLock)
-        {
-            if (!MergeFile(path, adoptKeys: true)) return false;
             var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
             try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
             finally { CryptographicOperations.ZeroMemory(json); }
             Synced();
             Changed?.Invoke();
-            return true;
         }
-    }
+        return changed;
+    });
+
+    /// <summary>
+    /// Fusionne un autre exemplaire du même coffre (par exemple téléchargé d'un service cloud, 0.1.5.1) puis enregistre
+    /// si des données ont changé. Lève SYNC_OTHER si le fichier appartient à un autre coffre.
+    /// </summary>
+    public bool MergeFrom(string path) => WithWriteLock(() =>
+    {
+        if (!MergeFile(path, adoptKeys: true)) return false;
+        var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
+        try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
+        finally { CryptographicOperations.ZeroMemory(json); }
+        Synced();
+        Changed?.Invoke();
+        return true;
+    });
 
     /// <summary>Même fusion que <see cref="MergeFrom"/>, hors du fil appelant.</summary>
     public Task<bool> MergeFromAsync(string path) => Task.Run(() => MergeFrom(path));

@@ -21,6 +21,25 @@ public sealed class ItemDetail : Grid
     private readonly VaultItem _it;
     private readonly ShellView _shell;
     private VaultSession S => _host.Session!;
+    private readonly ScrollViewer _scroll;
+
+    /// <summary>
+    /// Même fiche reconstruite (favori, synchronisation, analyse) : elle reste où l'utilisateur l'avait fait défiler, au
+    /// lieu de remonter en haut (1.0.1).
+    /// </summary>
+    internal void KeepScrollOf(ItemDetail previous)
+    {
+        var y = previous._scroll.VerticalOffset;
+        if (previous._it.Id != _it.Id || y <= 0) return;
+        var content = (FrameworkElement)_scroll.Content;
+        void Restore(object sender, SizeChangedEventArgs e)
+        {
+            content.SizeChanged -= Restore;
+            // Au tour suivant : la zone de défilement connaît alors la hauteur de la fiche.
+            DispatcherQueue.TryEnqueue(() => _scroll.ChangeView(null, y, null, disableAnimation: true));
+        }
+        content.SizeChanged += Restore;
+    }
 
     public ItemDetail(AppHost host, VaultItem it, ShellView shell, Action<DispatcherTimerSlim> registerTimer)
     {
@@ -74,18 +93,19 @@ public sealed class ItemDetail : Grid
             if (canEdit)
             {
                 actions.Children.Add(FavoriteButton());
-                actions.Children.Add(Ui.LinkButton(T("Modifier"), () => _ = _shell.EditAsync(it)));
+                actions.Children.Add(Ui.LinkButton(T("Modifier"), () => _host.Run(_shell.EditAsync(it))));
             }
             if (Options(canEdit) is { } options) actions.Children.Add(options);
         }
         else if (canEdit)
         {
-            actions.Children.Add(Ui.Button(T("Restaurer"), () => _ = RestoreAsync(it.Id), accent: true, glyph: ""));
+            actions.Children.Add(Ui.Button(T("Restaurer"), () => _host.Run(RestoreAsync(it.Id)), accent: true, glyph: ""));
             actions.Children.Add(Ui.Button(T("Supprimer définitivement"), async () =>
             {
                 if (!await Dialogs.ConfirmAsync(null, T("Supprimer définitivement ?"), T("« {0} » et ses pièces jointes seront supprimés définitivement.", it.Title), T("Supprimer"), destructive: true)) return;
                 if (_host.Session is not { } s) return;
-                await _host.VaultAsync(() => s.Purge(it.Id)); _shell.AfterRemoval();
+                var at = _shell.PlaceOf(it.Id);
+                await _host.VaultAsync(() => s.Purge(it.Id)); _shell.AfterRemoval(at);
             }, glyph: "", danger: true));
         }
         actions.VerticalAlignment = VerticalAlignment.Center;
@@ -94,7 +114,7 @@ public sealed class ItemDetail : Grid
 
         /* ---------- Corps ---------- */
         var body = new StackPanel { MaxWidth = 664, Padding = new Thickness(32, 14, 32, 88), HorizontalAlignment = HorizontalAlignment.Stretch }; // 88 : la fin de la fiche passe au-dessus de Suki
-        var scroll = new ScrollViewer { Content = new Grid { Children = { body } } };
+        var scroll = _scroll = new ScrollViewer { Content = new Grid { Children = { body } } };
         var page = SlimScroll.Wrap(scroll); Grid.SetRow(page, 2); Children.Add(page);
 
         // Grande icône, titre, coffre et tags
@@ -121,7 +141,7 @@ public sealed class ItemDetail : Grid
                 canEdit && it.Pending == null && it.Field("password").Length > 0 && !_shell.SukiSpeaksFor(it) ? Ui.Tonal(T("Changer"), () =>
                 {
                     if (issues.Any(x => x is "breached" or "weak" or "reused" or "old")) _shell.ChangePasswordGuided(it.Id);
-                    else _ = _shell.EditAsync(it);
+                    else _host.Run(_shell.EditAsync(it));
                 }) : null));
 
         // Changement de mot de passe commencé (1.0.0) : la fiche a encore l'ancien, on le dit tant que ce n'est pas confirmé.
@@ -194,7 +214,7 @@ public sealed class ItemDetail : Grid
                 var fileIcon = new Border { Width = 30, Height = 30, CornerRadius = Theme.Tile(30), Background = Theme.Surface2, Child = Ui.Icon("", 15, Theme.Ink2) };
                 var row = RowShell(Ui.H(12, fileIcon, Ui.V(0, Ui.Text(a.Name, 14.5, wrap: false), Ui.Text($"{FormatSize(a.Size)} · {Ui.Date(a.Created)}", 12, muted: true))));
                 var acts = Ui.H(2);
-                if (CanPreview(a.Name, a.Size)) acts.Children.Add(Ui.IconButton("\uE7B3", T("Aperçu"), () => _ = PreviewAsync(a)));
+                if (CanPreview(a.Name, a.Size)) acts.Children.Add(Ui.IconButton("\uE7B3", T("Aperçu"), () => _host.Run(PreviewAsync(a))));
                 acts.Children.Add(Ui.IconButton("", T("Enregistrer sous…"), async () =>
                 {
                     var ext = Path.GetExtension(a.Name);
@@ -223,7 +243,7 @@ public sealed class ItemDetail : Grid
             }
             if (canEdit && it.DeletedAt == null)
             {
-                var add = Ui.Subtle(T("Ajouter un fichier"), () => _ = AddFileAsync(), "");
+                var add = Ui.Subtle(T("Ajouter un fichier"), () => _host.Run(AddFileAsync()), "");
                 add.Margin = new Thickness(-10, 4, 0, 0); add.HorizontalAlignment = HorizontalAlignment.Left;
                 box.Children.Add(add);
             }
@@ -362,9 +382,20 @@ public sealed class ItemDetail : Grid
     private Button FavoriteButton()
     {
         var name = _it.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris");
-        var b = Ui.IconButton("\uE734", name, () => _ = _host.VaultAsync(() => S.SetFavorite(_it.Id, !_it.Fav)), Theme.Ink2);
+        var b = Ui.IconButton("\uE734", name, () => _host.Run(ToggleFavoriteAsync()), Theme.Ink2);
         if (_it.Fav) b.Content = new FontIcon { Glyph = "\uE735", FontSize = 16, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), Foreground = Theme.Star };
         return b;
+    }
+
+    private async Task ToggleFavoriteAsync()
+    {
+        if (_host.Session == null) return;
+        try { await _host.VaultAsync(() => S.SetFavorite(_it.Id, !_it.Fav)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            Diagnostics.Log("Favori : " + e.Message);
+            _host.Notify(SaveErrors.Explain(e));
+        }
     }
 
     /// <summary>« aujourd'hui à 15:11 », « hier à 15:11 », « 25 nov. 2026 à 15:11 » (0.2.0, sans les secondes).</summary>
@@ -498,7 +529,7 @@ public sealed class ItemDetail : Grid
             }
             else
             {
-                b.Click += (_, _) => _ = _shell.EditAsync(it);
+                b.Click += (_, _) => _host.Run(_shell.EditAsync(it));
                 ToolTipService.SetToolTip(b, T("Active la 2FA dans les réglages du site, puis ajoute son code dans cet élément."));
                 AutomationProperties.SetName(b, T("Activer le 2FA"));
             }
@@ -509,8 +540,8 @@ public sealed class ItemDetail : Grid
                 var stop = new MenuFlyoutItem { Text = T("Ne plus proposer"), Icon = Ui.Icon("") };
                 stop.Click += (_, _) =>
                 {
-                    _ = IgnoreAlertAsync(id, kind, true);
-                    _host.NotifyUndo(T("Suggestion ignorée."), () => _ = IgnoreAlertAsync(id, kind, false));
+                    _host.Run(IgnoreAlertAsync(id, kind, true));
+                    _host.NotifyUndo(T("Suggestion ignorée."), () => _host.Run(IgnoreAlertAsync(id, kind, false)));
                 };
                 menu.Items.Add(stop);
                 b.ContextFlyout = menu;
@@ -562,7 +593,7 @@ public sealed class ItemDetail : Grid
             var bytes = await File.ReadAllBytesAsync(f);
             await _host.VaultAsync(() => S.AddAttachment(_it.Id, info.Name, bytes, MimeOf(info.Extension)));
         }
-        catch (Exception e) when (e is IOException or VaultException) { await Dialogs.ErrorAsync(e.Message); }
+        catch (Exception e) when (e is VaultException || SaveErrors.IsFileProblem(e)) { await Dialogs.ErrorAsync(SaveErrors.Explain(e)); }
     }
 
     /// <summary>
@@ -654,9 +685,9 @@ public sealed class ItemDetail : Grid
         {
             var from = it.VaultId; var id = it.Id;
             var c = it.Clone(); c.VaultId = target.Id; await _host.VaultAsync(() => S.Upsert(c));
-            _host.NotifyUndo(T("« {0} » déplacé vers {1}.", it.Title, target.Name), () => _ = UndoMoveAsync(id, from));
+            _host.NotifyUndo(T("« {0} » déplacé vers {1}.", it.Title, target.Name), () => _host.Run(UndoMoveAsync(id, from)));
         }
-        catch (VaultException e) { Diagnostics.Log("Déplacer : " + e.Message); _host.Notify(e.Message); }
+        catch (Exception e) when (e is VaultException or ObjectDisposedException || SaveErrors.IsFileProblem(e)) { Diagnostics.Log("Déplacer : " + e.Message); _host.Notify(SaveErrors.Explain(e)); }
     }
 
     private async Task UndoMoveAsync(string id, string from)
@@ -667,8 +698,9 @@ public sealed class ItemDetail : Grid
 
     private async Task RestoreAsync(string id)
     {
+        var at = _shell.PlaceOf(id);
         await _host.VaultAsync(() => S.Restore(id));
-        _shell.AfterRemoval();
+        _shell.AfterRemoval(at);
     }
 
     private async Task DuplicateAsync(VaultItem c)
@@ -681,9 +713,10 @@ public sealed class ItemDetail : Grid
     private async Task ArchiveAsync(bool archived)
     {
         var id = _it.Id;
+        var at = _shell.PlaceOf(id);
         await _host.VaultAsync(() => S.Archive(id, archived));
-        _shell.AfterRemoval();
-        if (archived) _host.NotifyUndo(T("« {0} » est archivé.", _it.Title), () => _ = UndoArchiveAsync(id));
+        _shell.AfterRemoval(at);
+        if (archived) _host.NotifyUndo(T("« {0} » est archivé.", _it.Title), () => _host.Run(UndoArchiveAsync(id)));
     }
 
 #if CAPTURES
@@ -701,9 +734,10 @@ public sealed class ItemDetail : Grid
     {
         var id = _it.Id;
         var title = _it.Title;
+        var at = _shell.PlaceOf(id);
         await _host.VaultAsync(() => S.Trash(id));
-        _shell.AfterRemoval();
-        _host.NotifyUndo(T("« {0} » est dans la corbeille.", title), () => _ = UndoTrashAsync(id));
+        _shell.AfterRemoval(at);
+        _host.NotifyUndo(T("« {0} » est dans la corbeille.", title), () => _host.Run(UndoTrashAsync(id)));
     }
 
     private async Task UndoTrashAsync(string id)
@@ -733,7 +767,7 @@ public sealed class ItemDetail : Grid
     {
         var pill = new ActionPill { Picked = () => ToggleOptions?.Invoke() };
         if (canEdit && _it.Pending == null && _it.Field("password").Length > 0) pill.Add(T("Changer"), T("Changer le mot de passe"), "\uE8D7", () => _shell.ChangePasswordGuided(_it.Id));
-        if (S.Policy.AllowSecureSend) pill.Add(T("Envoyer"), T("Envoi sécurisé…"), "\uE724", () => _ = SendAsync());
+        if (S.Policy.AllowSecureSend) pill.Add(T("Envoyer"), T("Envoi sécurisé…"), "\uE724", () => _host.Run(SendAsync()));
         var shares = ShareFlows.ItemActions(_host, _shell, _it);
         if (shares.Count == 1) pill.Add(T("Partager"), shares[0].Label, "\uE716", shares[0].Run);
         else if (shares.Count > 1)
@@ -750,15 +784,15 @@ public sealed class ItemDetail : Grid
         }
         if (canEdit)
         {
-            pill.Add(T("Fichier"), T("Ajouter un fichier…"), "\uE723", () => _ = AddFileAsync()); // sur tout élément, pas seulement les documents (0.1.5)
+            pill.Add(T("Fichier"), T("Ajouter un fichier…"), "\uE723", () => _host.Run(AddFileAsync())); // sur tout élément, pas seulement les documents (0.1.5)
             pill.Add(T("Dupliquer"), T("Dupliquer"), "\uE8C8", () =>
             {
                 var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
-                _ = DuplicateAsync(c);
+                _host.Run(DuplicateAsync(c));
             });
-            if (_it.Archived == true) pill.Add(T("Désarchiver"), T("Désarchiver"), "\uE7B8", () => _ = ArchiveAsync(false));
-            else pill.Add(T("Archiver"), T("Archiver"), "\uE7B8", () => _ = ArchiveAsync(true));
-            pill.Add(T("Corbeille"), T("Mettre à la corbeille"), "\uE74D", () => _ = TrashAsync(), danger: true);
+            if (_it.Archived == true) pill.Add(T("Désarchiver"), T("Désarchiver"), "\uE7B8", () => _host.Run(ArchiveAsync(false)));
+            else pill.Add(T("Archiver"), T("Archiver"), "\uE7B8", () => _host.Run(ArchiveAsync(true)));
+            pill.Add(T("Corbeille"), T("Mettre à la corbeille"), "\uE74D", () => _host.Run(TrashAsync()), danger: true);
         }
         if (pill.Count == 0) return null;
         AutomationProperties.SetName(pill, T("Options"));
@@ -809,7 +843,7 @@ public sealed class ItemDetail : Grid
     {
         byte[] data;
         try { data = S.ReadAttachment(_it.Id, a.Id); }
-        catch (Exception e) when (e is IOException or VaultException) { await Dialogs.ErrorAsync(e.Message); return; }
+        catch (Exception e) when (e is VaultException || SaveErrors.IsFileProblem(e)) { await Dialogs.ErrorAsync(SaveErrors.Explain(e)); return; }
         S.LogAccess("attachment_view", _it, a.Name);
         FrameworkElement view;
         if (ImageExt.Contains(Path.GetExtension(a.Name).ToLowerInvariant()))

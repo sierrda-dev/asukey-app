@@ -52,7 +52,7 @@ public sealed partial class ShellView
         // Association navigateur : visible tant qu'aucun navigateur n'est lié (remplissage = parcours critique).
         if (!_browserHintDismissed && _host.Settings.BrowserBridge && _host.Settings.Browsers.Count == 0)
         {
-            var connect = Ui.Button(T("Connecter…"), () => _ = ConnectBrowserAsync(), accent: true);
+            var connect = Ui.Button(T("Connecter…"), () => _host.Run(ConnectBrowserAsync()), accent: true);
             var later = Ui.Subtle(T("Plus tard"), () => { _browserHintDismissed = true; BuildDrafts(); });
             _drafts.Children.Add(Ui.Banner(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), "info", Ui.H(8, connect, later)));
         }
@@ -66,7 +66,7 @@ public sealed partial class ShellView
                     var isNew = S.Get(draft.Id) == null;
                     if (await ItemEditor.EditAsync(_host, draft.Clone(), isNew)) { MarkReportDirty(); OpenItem(draft.Id); }
                 }, accent: true),
-                Ui.Subtle(T("Supprimer"), () => _ = DiscardDraftAsync(draft.Id)));
+                Ui.Subtle(T("Supprimer"), () => _host.Run(DiscardDraftAsync(draft.Id))));
 
             _drafts.Children.Add(Ui.Banner(T("Brouillon non enregistré : {0}", name), "info", actions));
         }
@@ -74,7 +74,8 @@ public sealed partial class ShellView
 
     private async Task DiscardDraftAsync(string id)
     {
-        await _host.VaultAsync(() => S.DiscardDraft(id));
+        if (_host.Session is not { } s) return;
+        await _host.VaultAsync(() => s.DiscardDraft(id));
         BuildDrafts();
     }
 
@@ -100,7 +101,7 @@ public sealed partial class ShellView
             // Liste vide (0.3.1) : les deux actions sous la main, plutôt qu'un renvoi vers les réglages.
             if (Query.Length == 0 && _filter is not ("trash" or "archived"))
             {
-                var create = Ui.Button(T("Nouvel élément"), () => _ = NewItemPickerAsync(), accent: true, glyph: "\uE710");
+                var create = Ui.Button(T("Nouvel élément"), () => _host.Run(NewItemPickerAsync()), accent: true, glyph: "\uE710");
                 var import = Ui.Button(T("Importer"), () => ShowSettings(T("Importer et exporter")), glyph: "\uE896");
                 var buttons = Ui.H(8, create, import);
                 buttons.Margin = new Thickness(0, 10, 0, 0);
@@ -249,15 +250,24 @@ public sealed partial class ShellView
         HighlightSelection();
     }
 
-    /// <summary>Flèches haut et bas dans la liste : sélection, focus et défilement jusqu'à la ligne.</summary>
+    /// <summary>Flèches, Début et Fin dans la liste : sélection, focus et défilement jusqu'à la ligne. Suppr : corbeille.</summary>
     private void OnListKey(object sender, KeyRoutedEventArgs e)
     {
         // Sélection multiple (0.1.9) : Ctrl+A tout, Échap annule.
         if (e.Key == VirtualKey.A && IsKeyDown(VirtualKey.Control)) { SelectAll(); e.Handled = true; return; }
         if (e.Key == VirtualKey.Escape && BulkActive) { EndBulk(); e.Handled = true; return; }
-        if (e.Key is not (VirtualKey.Down or VirtualKey.Up) || _itemIds.Count == 0) return;
+        // Suppr (1.0.1) : à la corbeille, avec « Annuler », comme dans l'Explorateur. Pas dans la corbeille elle-même : là, c'est définitif.
+        if (e.Key == VirtualKey.Delete && !BulkActive && _selected != null && S.Get(_selected) is { DeletedAt: null } doomed && S.CanEdit(doomed.VaultId)
+            && _factory.Realized.TryGetValue(_selected, out var open) && ReferenceEquals(FocusManager.GetFocusedElement(XamlRoot), open.Button)) // la ligne ouverte, pas une autre
+        {
+            e.Handled = true;
+            _host.Run(ItemMenus.TrashFromMenuAsync(_host, this, doomed));
+            return;
+        }
+        if (e.Key is not (VirtualKey.Down or VirtualKey.Up or VirtualKey.Home or VirtualKey.End) || _itemIds.Count == 0) return;
         var i = _selected != null ? _itemIds.IndexOf(_selected) : -1;
-        i = Math.Clamp(i + (e.Key == VirtualKey.Down ? 1 : -1), 0, _itemIds.Count - 1);
+        i = e.Key switch { VirtualKey.Home => 0, VirtualKey.End => _itemIds.Count - 1, VirtualKey.Down => i + 1, _ => i - 1 };
+        i = Math.Clamp(i, 0, _itemIds.Count - 1);
         var id = _itemIds[i];
         Select(id);
         if (_repeater.GetOrCreateElement(_entryIndex[id]) is Control row)

@@ -2,6 +2,21 @@
 
 Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
 
+## 1.0.1
+
+- **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, fichier pris par OneDrive ou un antivirus, accès refusé), asukey te le dit, garde ta modification et réessaie tout seul jusqu’à ce que ce soit enregistré.
+  - Fermer asukey pendant une saisie : le brouillon est bien écrit avant la fermeture.
+  - Une action qui échoue (corbeille, archives, déplacement, partage…) affiche maintenant pourquoi. En cas de problème imprévu, le message est clair, sans texte technique.
+- **Verrouillage plus sûr** : asukey se verrouille et efface la clé même si le dernier enregistrement échoue.
+- **Verrouiller reste verrouillé** : Windows Hello ne se relance plus aussitôt après, la caméra pouvait rouvrir le coffre dans la seconde. Appuie sur Entrée, ou reviens plus tard sur la fenêtre.
+- **Mot de passe maître refusé** : le curseur revient dans le champ, tu peux retaper sans cliquer.
+- **Restaurer une sauvegarde ou déplacer le coffre** : asukey attend la fin du dernier enregistrement, qui pouvait remettre l’ancien contenu.
+- **Modifications simultanées** : une modification dans l’app, le navigateur ou une clé d’accès, et la synchronisation passent maintenant l’une après l’autre.
+- **Liste** : après une mise à la corbeille ou aux archives, l’élément voisin s’ouvre, plus le premier de la liste. Suppr met à la corbeille avec « Annuler », Début et Fin vont aux deux bouts.
+- **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
+- **Messages de Suki** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
+- **Plusieurs éléments** : déplacer, taguer ou archiver une sélection s’enregistre en une seule fois.
+
 ## 1.0.0
 
 - **Nouveau style, partout** : boutons, champs et rubriques deviennent des capsules, et les menus deviennent des pilules, noires en clair et blanches en sombre. Le bleu est réservé à « Nouvel élément », à l’élément ouvert et aux liens.

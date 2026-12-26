@@ -1759,5 +1759,17 @@ public static partial class Strings
         ["C'est prêt, {0}."] = "You're all set, {0}.",
         ["C'est prêt."] = "You're all set.",
         ["Je serai en bas à droite. Clique sur moi pour un conseil."] = "I'll be at the bottom right. Click me for advice.",
+        // 1.0.1
+        ["Windows refuse l'accès au fichier. Vérifie qu'il n'est pas en lecture seule et que ton antivirus autorise asukey."] = "Windows is denying access to the file. Check that it isn't read-only and that your antivirus allows asukey.",
+        ["Le dossier du coffre est introuvable. Rebranche le disque ou vérifie ton dossier synchronisé."] = "The vault's folder can't be found. Reconnect the drive or check your synced folder.",
+        ["Il n'y a plus de place sur le disque."] = "The disk is full.",
+        ["Le fichier est utilisé par une autre application."] = "The file is in use by another app.",
+        ["Pas encore enregistré. {0} asukey réessaie tout seul, ne le ferme pas."] = "Not saved yet. {0} asukey keeps retrying on its own, don't close it.",
+        ["C'est enregistré."] = "It's saved.",
+        ["L'action n'a pas abouti. Réessaie."] = "That didn't work. Try again.",
+        ["Les dernières modifications n'ont pas pu être enregistrées. {0}"] = "Your latest changes couldn't be saved. {0}",
+        ["La sauvegarde n'a pas pu être restaurée. {0}"] = "The backup couldn't be restored. {0}",
+        ["asukey a rencontré un problème et ta dernière action n'a peut-être pas abouti. Tu peux continuer. Si ça se reproduit, verrouille puis déverrouille asukey."] = "asukey ran into a problem and your last action may not have gone through. You can carry on. If it happens again, lock then unlock asukey.",
+        ["Le détail est dans ce fichier : {0}"] = "The details are in this file: {0}",
     };
 }

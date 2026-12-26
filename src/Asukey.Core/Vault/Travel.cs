@@ -84,18 +84,22 @@ public static class Travel
         File.Move(tmp, archivePath, true);
 
         // Retrait de l'appareil
-        foreach (var a in items.SelectMany(i => i.Attachments ?? []))
+        var state = s.WithWriteLock(() =>
         {
-            var f = Path.Combine(s.FilePath + ".pj", a.Id + ".bin");
-            try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
-        }
-        s.Data.Items.RemoveAll(i => ids.Contains(i.VaultId));
-        s.Data.Drafts?.RemoveAll(d => ids.Contains(d.VaultId));
-        foreach (var v in plan.Leaving) { s.Data.Vaults.Remove(v); if (v.Share != null) s.Shared.Forget(v.Id); }
-        var state = new TravelState { ArchiveId = archiveId, Since = Clock.Now(), Items = plan.Items, Vaults = plan.Leaving.Select(v => v.Name).ToList() };
-        s.Data.Travel = state;
-        s.Log("travel_on", detail: $"{plan.Leaving.Count} coffres, {plan.Items} éléments");
-        s.Save();
+            foreach (var a in items.SelectMany(i => i.Attachments ?? []))
+            {
+                var f = Path.Combine(s.FilePath + ".pj", a.Id + ".bin");
+                try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
+            }
+            s.Data.Items.RemoveAll(i => ids.Contains(i.VaultId));
+            s.Data.Drafts?.RemoveAll(d => ids.Contains(d.VaultId));
+            foreach (var v in plan.Leaving) { s.Data.Vaults.Remove(v); if (v.Share != null) s.Shared.Forget(v.Id); }
+            var st = new TravelState { ArchiveId = archiveId, Since = Clock.Now(), Items = plan.Items, Vaults = plan.Leaving.Select(v => v.Name).ToList() };
+            s.Data.Travel = st;
+            s.Log("travel_on", detail: $"{plan.Leaving.Count} coffres, {plan.Items} éléments");
+            s.Save();
+            return st;
+        });
         // La copie de sécurité (.bak) contient encore les données retirées : elle est supprimée.
         try { File.Delete(s.FilePath + ".bak"); } catch (IOException) { }
         return state;
@@ -140,13 +144,16 @@ public static class Travel
         using (var zip = ZipFile.OpenRead(archivePath))
             foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith("pj/", StringComparison.Ordinal) && e.FullName.EndsWith(".bin", StringComparison.Ordinal) && !e.FullName.Contains("..", StringComparison.Ordinal)))
                 e.ExtractToFile(Path.Combine(pj, Path.GetFileName(e.FullName)), true);
-        foreach (var v in c.Vaults.Where(v => s.Data.Vaults.All(x => x.Id != v.Id))) s.Data.Vaults.Add(v);
-        var existing = s.Data.Items.Select(i => i.Id).ToHashSet();
-        s.Data.Items.AddRange(c.Items.Where(i => !existing.Contains(i.Id)));
-        s.Data.Travel = null;
-        s.Shared.LoadAll();
-        s.Log("travel_off", detail: $"{c.Items.Count} éléments réintégrés");
-        s.Save();
-        return c.Items.Count;
+        return s.WithWriteLock(() =>
+        {
+            foreach (var v in c.Vaults.Where(v => s.Data.Vaults.All(x => x.Id != v.Id))) s.Data.Vaults.Add(v);
+            var existing = s.Data.Items.Select(i => i.Id).ToHashSet();
+            s.Data.Items.AddRange(c.Items.Where(i => !existing.Contains(i.Id)));
+            s.Data.Travel = null;
+            s.Shared.LoadAll();
+            s.Log("travel_off", detail: $"{c.Items.Count} éléments réintégrés");
+            s.Save();
+            return c.Items.Count;
+        });
     }
 }

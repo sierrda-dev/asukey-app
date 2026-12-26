@@ -52,7 +52,7 @@ public sealed partial class ShellView
         // Tous les coffres dans un seul groupe (1.0.0), partagés compris (petite icône à droite).
         var addVault = SideIconButton("\uE710", T("Nouveau coffre…"));
         addVault.Width = 26; addVault.Height = 26;
-        addVault.Click += (_, _) => _ = VaultDialogs.CreateAsync(_host);
+        addVault.Click += (_, _) => _host.Run(VaultDialogs.CreateAsync(_host));
         SectionHeader(T("Coffres"), addVault);
         foreach (var v in S.Vaults.OrderBy(v => v.Shared)) VaultEntry(v);
 
@@ -113,42 +113,42 @@ public sealed partial class ShellView
         }));
         var ctx = new MenuFlyout();
         var manage = new MenuFlyoutItem { Text = T("Gérer le coffre…"), Icon = Ui.Icon("") };
-        var vid = v.Id; manage.Click += (_, _) => _ = VaultDialogs.ManageAsync(_host, vid);
+        var vid = v.Id; manage.Click += (_, _) => _host.Run(VaultDialogs.ManageAsync(_host, vid));
         ctx.Items.Add(manage);
         if (!v.Shared || v.Status == "ok")
         {
             var look = new MenuFlyoutItem { Text = T("Couleur et icône…"), Icon = Ui.Icon("\uE790") };
-            look.Click += (_, _) => _ = VaultDialogs.LookAsync(_host, vid);
+            look.Click += (_, _) => _host.Run(VaultDialogs.LookAsync(_host, vid));
             ctx.Items.Add(look);
         }
         if (S.Policy.AllowSharing && v.Shared && v.IsOwner && v.Status == "ok")
         {
             var invite = new MenuFlyoutItem { Text = T("Inviter…"), Icon = Ui.Icon("\uE8FA") };
-            invite.Click += (_, _) => _ = ShareFlows.InviteAsync(_host, vid);
+            invite.Click += (_, _) => _host.Run(ShareFlows.InviteAsync(_host, vid));
             ctx.Items.Add(invite);
         }
         else if (S.Policy.AllowSharing && !v.Shared)
         {
             var share = new MenuFlyoutItem { Text = T("Partager ce coffre…"), Icon = Ui.Icon("\uE72D") };
-            share.Click += (_, _) => _ = ShareFlows.ShareExistingAsync(_host, this, vid);
+            share.Click += (_, _) => _host.Run(ShareFlows.ShareExistingAsync(_host, this, vid));
             ctx.Items.Add(share);
         }
         // Exporter (un seul sous-menu) : copie chiffrée, KeePass, puis formats en clair si la stratégie l'autorise.
         ctx.Items.Add(new MenuFlyoutSeparator());
         var export = new MenuFlyoutSubItem { Text = T("Exporter…"), Icon = Ui.Icon("\uEDE1") };
         var enc = new MenuFlyoutItem { Text = T("Exporter une copie chiffrée…"), Icon = Ui.Icon("\uEDE1") };
-        enc.Click += (_, _) => _ = VaultExportFlow.EncryptedAsync(_host, vid);
+        enc.Click += (_, _) => _host.Run(VaultExportFlow.EncryptedAsync(_host, vid));
         export.Items.Add(enc);
         var kdbx = new MenuFlyoutItem { Text = T("Exporter pour KeePass (.kdbx)…"), Icon = Ui.Icon("\uEDE1") };
-        kdbx.Click += (_, _) => _ = VaultExportFlow.KeePassAsync(_host, vid);
+        kdbx.Click += (_, _) => _host.Run(VaultExportFlow.KeePassAsync(_host, vid));
         export.Items.Add(kdbx);
         if (S.Policy.AllowPlainExport)
         {
             var cxf = new MenuFlyoutItem { Text = T("Exporter au format CXF (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
-            cxf.Click += (_, _) => _ = VaultExportFlow.CxfAsync(_host, vid);
+            cxf.Click += (_, _) => _host.Run(VaultExportFlow.CxfAsync(_host, vid));
             export.Items.Add(cxf);
             var csv = new MenuFlyoutItem { Text = T("Exporter en CSV (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };
-            csv.Click += (_, _) => _ = VaultExportFlow.CsvAsync(_host, vid);
+            csv.Click += (_, _) => _host.Run(VaultExportFlow.CsvAsync(_host, vid));
             export.Items.Add(csv);
         }
         ctx.Items.Add(export);

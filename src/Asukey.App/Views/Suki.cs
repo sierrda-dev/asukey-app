@@ -142,7 +142,7 @@ internal sealed partial class Suki : Grid
         KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape && _message == null && _open != null) { e.Handled = true; Later(); } };
         _timer = DispatcherQueue.CreateTimer();
         _timer.IsRepeating = false;
-        _timer.Tick += (_, _) => { _message = null; Refresh(); };
+        _timer.Tick += (_, _) => Next();
     }
 
     private bool Shown => _mode != Never;
@@ -178,14 +178,33 @@ internal sealed partial class Suki : Grid
         Refresh();
     }
 
-    /// <summary>Message éphémère ; avec <paramref name="undo"/>, « Annuler » reste 6 secondes.</summary>
+    /// <summary>
+    /// Message éphémère : le temps de le lire, selon sa longueur (1.0.1). Avec <paramref name="undo"/>, « Annuler » reste 10
+    /// secondes ; un autre message entre-temps (« Copié ») passe devant, puis « Annuler » revient.
+    /// </summary>
     public void Say(string text, Action? undo = null)
+    {
+        if (undo != null) _undo = (text, undo, DateTime.UtcNow.AddSeconds(10));
+        Show(text, undo, undo != null ? 10 : Math.Clamp(1.4 + text.Length * 0.055, 2.6, 9));
+    }
+
+    private (string Text, Action Run, DateTime Until)? _undo;
+
+    private void Show(string text, Action? undo, double seconds)
     {
         _message = (text, undo, Mood.Calm);
         _timer.Stop();
-        _timer.Interval = TimeSpan.FromSeconds(undo != null ? 6 : 2.6);
+        _timer.Interval = TimeSpan.FromSeconds(seconds);
         _timer.Start();
         Refresh();
+    }
+
+    /// <summary>Fin d'un message : l'« Annuler » qu'il avait recouvert revient s'il lui reste du temps.</summary>
+    private void Next()
+    {
+        var covered = _message is { Undo: null };
+        if (covered && _undo is { } u && (u.Until - DateTime.UtcNow).TotalSeconds is > 1 and var left) { Show(u.Text, u.Run, left); return; }
+        _message = null; _undo = null; Refresh();
     }
 
     /// <summary>Un secret vient d'être copié : elle regarde ailleurs, le temps du message.</summary>
@@ -207,7 +226,7 @@ internal sealed partial class Suki : Grid
     /// <summary>Coffre verrouillé : elle se tait tout de suite et oublie tout, ses phrases peuvent nommer un élément.</summary>
     public void Forget()
     {
-        _timer.Stop(); _message = null; _open = null; _arrival = null; _later.Clear();
+        _timer.Stop(); _message = null; _undo = null; _open = null; _arrival = null; _later.Clear();
         _hasHome = false; _busy = false; _hero = false; _rest = Mood.Calm;
         Ask = null; Dismissed = null;
         Margin = new Thickness(16, 0, 22, Theme.DockBottom);
@@ -245,7 +264,7 @@ internal sealed partial class Suki : Grid
 
         HorizontalAlignment = Shown ? HorizontalAlignment.Right : HorizontalAlignment.Center;
         var message = _message;
-        if (message is { } say) Fill(say.Mood, say.Text, null, say.Undo == null ? null : T("Annuler"), () => { _timer.Stop(); _message = null; Refresh(); say.Undo?.Invoke(); }, null);
+        if (message is { } say) Fill(say.Mood, say.Text, null, say.Undo == null ? null : T("Annuler"), () => { _timer.Stop(); _message = null; _undo = null; Refresh(); say.Undo?.Invoke(); }, null);
         else if (_open is { } advice)
             Fill(advice.Mood, advice.Title, advice.Detail, advice.Action, () => { _open = null; Refresh(); advice.Go?.Invoke(); },
                 Later, postpones: advice.Key != null && advice.Action != null);

@@ -107,7 +107,7 @@ public partial class App : Application
                 // Deux démarrages de suite interrompus : apparence par défaut, pour sortir d'une boucle de plantages.
                 SafeMode = true;
                 settings.ResetAppearance();
-                try { settings.Save(); } catch (IOException) { }
+                try { settings.Save(); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 Diagnostics.Log($"Démarrage : {failed} lancements interrompus, mode sans échec (apparence remise par défaut)");
             }
             var theme = settings.Theme;
@@ -124,8 +124,11 @@ public partial class App : Application
             try { where = Window?.Content?.GetType().Name ?? "?"; } catch (Exception) { where = "?"; }
             Diagnostics.Log($"Exception non gérée (0x{e.Exception.HResult:X8}, écran {where}) : {e.Message}\n{e.Exception}");
             if (SmokeTest) Environment.Exit(3);
-            Crash.Show(e.Exception, e.Message, where); e.Handled = true;
+            e.Handled = true;
+            Crash.Soft(e.Exception);
         };
+        // Travail lancé sans attendre son résultat : l'erreur ne se voit pas, mais elle laisse au moins une trace (1.0.1).
+        TaskScheduler.UnobservedTaskException += (_, e) => { Diagnostics.Log("Tâche en arrière-plan : " + e.Exception); e.SetObserved(); };
     }
 
     /// <summary>
@@ -239,6 +242,21 @@ internal static partial class Crash
 {
     [System.Runtime.InteropServices.LibraryImport("user32.dll", EntryPoint = "MessageBoxW", StringMarshalling = System.Runtime.InteropServices.StringMarshalling.Utf16)]
     private static partial int MessageBox(nint hwnd, string text, string caption, uint type);
+
+    private static DateTime _lastSoft;
+
+    /// <summary>
+    /// Erreur pendant l'utilisation (1.0.1) : une phrase claire et l'endroit du détail, plus la pile technique. Une seule boîte
+    /// par demi-minute : une erreur qui se répète ne bloque pas l'écran.
+    /// </summary>
+    public static void Soft(Exception e)
+    {
+        if (DateTime.UtcNow - _lastSoft < TimeSpan.FromSeconds(30)) return;
+        _lastSoft = DateTime.MaxValue; // boîte ouverte : aucune autre par-dessus
+        MessageBox(0, Strings.T("asukey a rencontré un problème et ta dernière action n'a peut-être pas abouti. Tu peux continuer. Si ça se reproduit, verrouille puis déverrouille asukey.")
+            + "\n\n" + Strings.T("Le détail est dans ce fichier : {0}", Path.Combine(Asukey.Core.Settings.AppSettings.Folder, "asukey.log")) + $"\n({e.GetType().Name} 0x{e.HResult:X8})", "asukey", 0x30);
+        _lastSoft = DateTime.UtcNow;
+    }
 
     public static void Show(Exception e, string? detail = null, string? where = null)
     {

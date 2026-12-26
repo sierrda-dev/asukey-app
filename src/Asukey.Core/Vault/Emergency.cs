@@ -20,12 +20,12 @@ public sealed partial class VaultSession
     public IReadOnlyList<EmergencyContact> EmergencyContacts => Data.Emergency ?? [];
 
     /// <summary>Contenu du fichier .coffre-secours pour ce contact. La copie du coffre est celle d'aujourd'hui.</summary>
-    public string CreateEmergencyAccess(string contactShareCode, string note = "")
+    public string CreateEmergencyAccess(string contactShareCode, string note = "") => WithWriteLock(() =>
     {
         var contact = ShareCrypto.ParseShareCode(contactShareCode);
         var me = Data.Identity ?? throw new VaultException("IDENTITY");
         if (contact.Id == me.Id) throw new VaultException("SELF", "C'est ton propre code de partage : demande celui de ton contact");
-        Save(); // la copie jointe contient l'état actuel
+        SaveCore(); // la copie jointe contient l'état actuel
         var keyId = Enc.Id();
         var pkg = new JsonObject
         {
@@ -41,15 +41,15 @@ public sealed partial class VaultSession
         (Data.Emergency ??= []).RemoveAll(c => c.Id == contact.Id);
         Data.Emergency.Add(new EmergencyContact { Id = contact.Id, Name = contact.Name, Fingerprint = contact.Fingerprint, Created = Clock.Now(), Key = keyId });
         Log("emergency_grant", detail: contact.Name);
-        Save();
+        SaveCore();
         return pkg.ToJsonString();
-    }
+    });
 
     /// <summary>Retire un contact de la liste (le fichier déjà remis reste valable : voir la remarque de la classe).</summary>
-    public void ForgetEmergencyContact(string id)
+    public void ForgetEmergencyContact(string id) => WithWriteLock(() =>
     {
-        if (Data.Emergency?.RemoveAll(c => c.Id == id) > 0) { if (Data.Emergency.Count == 0) Data.Emergency = null; Save(); }
-    }
+        if (Data.Emergency?.RemoveAll(c => c.Id == id) > 0) { if (Data.Emergency.Count == 0) Data.Emergency = null; SaveCore(); }
+    });
 
     /// <summary>Lit l'en-tête d'un fichier .coffre-secours (propriétaire, destinataire, date) sans l'ouvrir.</summary>
     public static (string Owner, string OwnerFingerprint, string ContactId, string ContactName, long Created, string Note) PeekEmergency(string text)
@@ -105,7 +105,7 @@ public sealed partial class VaultSession
             var s = new VaultSession(destination, vd, (byte[])dek.Clone(), f.Salt, f.Kdf, f.Wrap!, f.Recovery, policy ?? Policy.Default) { MustChangePassword = true };
             s._recovery = null; // le kit d'urgence du propriétaire n'a pas à ouvrir ta copie
             s.AfterOpen("unlock_emergency");
-            s.Log("emergency_open", detail: info.Owner);
+            s.WithWriteLock(() => { s.Log("emergency_open", detail: info.Owner); s.SaveCore(); });
             return s;
         }
         finally { CryptographicOperations.ZeroMemory(dek); }

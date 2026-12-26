@@ -254,7 +254,7 @@ internal static class AccountDialogs
                 Ui.Heading(T("Appareils et synchronisation"), 20),
                 Ui.Group(
                     Ui.SettingRow(T("Synchronisation"), state, Ui.Button(T("Réglages…"), () => { d.Hide(); shell.ShowSettings(T("Synchronisation")); })),
-                    Ui.SettingRow(T("Autre appareil"), T("Installe asukey ailleurs et ouvre ce même coffre."), Ui.Button(T("Configurer…"), () => { d.Hide(); _ = OtherDeviceAsync(host); }))),
+                    Ui.SettingRow(T("Autre appareil"), T("Installe asukey ailleurs et ouvre ce même coffre."), Ui.Button(T("Configurer…"), () => { d.Hide(); host.Run(OtherDeviceAsync(host)); }))),
                 Ui.Subtitle(T("Fichier du coffre")), file);
         }));
 

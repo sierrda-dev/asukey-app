@@ -119,22 +119,25 @@ public sealed partial class ShellView
         var items = MultiItems();
         var editable = items.Where(i => S.CanEdit(i.VaultId)).ToList();
         var locked = items.Count - editable.Count; // coffre partagé en lecture seule
+        // Le coffre peut se verrouiller pendant une question (tag, coffre de destination) : on garde celui de départ, et une
+        // action groupée s'écrit en une seule fois (1.0.1).
+        var s = S;
         var m = new ActionPill();
         m.Caption(items.Count == 1 ? T("1 élément") : T("{0} éléments", items.Count), locked > 0 ? T("dont {0} en lecture seule", locked) : null);
-        void Do(string label, string tip, string glyph, Func<Task> run, bool danger = false) => m.Add(label, tip, glyph, () => _ = run(), danger: danger);
+        void Do(string label, string tip, string glyph, Func<Task> run, bool danger = false) => m.Add(label, tip, glyph, () => _host.Run(run()), danger: danger);
 
         if (editable.Count == 0) { } // rien à modifier : seulement « Fermer »
         else if (items.All(i => i.DeletedAt != null))
         {
             Do(T("Restaurer"), T("Les éléments reviennent dans leur coffre."), "\uE777", async () =>
             {
-                await _host.VaultAsync(() => { foreach (var i in editable) S.Restore(i.Id); });
+                await _host.VaultAsync(() => s.Batch(() => { foreach (var i in editable) s.Restore(i.Id); }));
                 AfterBulk(Many(editable.Count, T("1 élément restauré."), "{0} éléments restaurés."));
             });
             Do(T("Supprimer"), T("Supprimer définitivement"), "\uE74D", async () =>
             {
                 if (!await Dialogs.ConfirmAsync(null, Many(editable.Count, T("Supprimer 1 élément définitivement ?"), "Supprimer {0} éléments définitivement ?"), T("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible."), T("Supprimer"), destructive: true)) return;
-                await _host.VaultAsync(() => { foreach (var i in editable) S.Purge(i.Id); });
+                await _host.VaultAsync(() => s.Batch(() => { foreach (var i in editable) s.Purge(i.Id); }));
                 AfterBulk(Many(editable.Count, T("1 élément supprimé."), "{0} éléments supprimés."));
             }, danger: true);
         }
@@ -147,30 +150,32 @@ public sealed partial class ShellView
             Do(T("Tag"), T("Ajouter un tag"), "\uE8EC", async () =>
             {
                 var tag = (await Dialogs.PromptAsync(T("Ajouter un tag"), T("Tag"), action: T("Ajouter")))?.Trim();
-                if (string.IsNullOrEmpty(tag)) return;
-                foreach (var i in editable.Where(i => !i.Tags.Contains(tag, StringComparer.CurrentCultureIgnoreCase)))
+                if (string.IsNullOrEmpty(tag) || !ReferenceEquals(_host.Session, s)) return;
+                var ids = editable.Select(i => i.Id).ToList();
+                await _host.VaultAsync(() => s.Batch(() =>
                 {
-                    var c = i.Clone(); c.Tags.Add(tag); await _host.VaultAsync(() => S.Upsert(c));
-                }
+                    foreach (var id in ids)
+                        if (s.Get(id) is { } now && !now.Tags.Contains(tag, StringComparer.CurrentCultureIgnoreCase)) { var c = now.Clone(); c.Tags.Add(tag); s.Upsert(c); }
+                }));
                 AfterBulk(editable.Count == 1 ? T("Tag « {0} » ajouté.", tag) : T("Tag « {0} » ajouté à {1} éléments.", tag, editable.Count));
             });
             Do(T("Favoris"), allFav ? T("Retirer des favoris") : T("Ajouter aux favoris"), "\uE734", async () =>
             {
-                await _host.VaultAsync(() => { foreach (var i in editable) S.SetFavorite(i.Id, !allFav); });
+                await _host.VaultAsync(() => s.Batch(() => { foreach (var i in editable) s.SetFavorite(i.Id, !allFav); }));
                 AfterBulk(allFav ? T("Retirés des favoris.") : T("Ajoutés aux favoris."));
             });
             Do(allArchived ? T("Désarchiver") : T("Archiver"), T("Les éléments archivés restent dans le coffre, mais n'apparaissent plus dans la liste ni dans le remplissage."), "\uE7B8", async () =>
             {
                 var ids = editable.Select(i => i.Id).ToList();
-                await _host.VaultAsync(() => { foreach (var id in ids) S.Archive(id, !allArchived); });
-                if (!allArchived) _host.NotifyUndo(Many(ids.Count, T("1 élément archivé."), "{0} éléments archivés."), () => _ = UndoBulkArchiveAsync(ids));
+                await _host.VaultAsync(() => s.Batch(() => { foreach (var id in ids) s.Archive(id, !allArchived); }));
+                if (!allArchived) _host.NotifyUndo(Many(ids.Count, T("1 élément archivé."), "{0} éléments archivés."), () => _host.Run(UndoBulkArchiveAsync(ids)));
                 AfterBulk(null);
             });
             Do(T("Corbeille"), T("Mettre à la corbeille"), "\uE74D", async () =>
             {
                 var ids = editable.Select(i => i.Id).ToList();
-                await _host.VaultAsync(() => { foreach (var id in ids) S.Trash(id); });
-                _host.NotifyUndo(Many(ids.Count, T("1 élément dans la corbeille."), "{0} éléments dans la corbeille."), () => _ = UndoBulkTrashAsync(ids));
+                await _host.VaultAsync(() => s.Batch(() => { foreach (var id in ids) s.Trash(id); }));
+                _host.NotifyUndo(Many(ids.Count, T("1 élément dans la corbeille."), "{0} éléments dans la corbeille."), () => _host.Run(UndoBulkTrashAsync(ids)));
                 AfterBulk(null);
             }, danger: true);
         }
@@ -201,42 +206,45 @@ public sealed partial class ShellView
     private async Task UndoBulkArchiveAsync(List<string> ids)
     {
         if (_host.Session is not { } s) return;
-        await _host.VaultAsync(() => { foreach (var id in ids) s.Archive(id, false); });
+        await _host.VaultAsync(() => s.Batch(() => { foreach (var id in ids) s.Archive(id, false); }));
         AfterRemoval();
     }
 
     private async Task MoveBulkAsync(List<VaultItem> items, List<Asukey.Core.Vault.VaultView> targets)
     {
+        if (_host.Session is not { } s) return;
         // Même fenêtre que pour un seul élément (0.3.1) : recherche, coffre actuel grisé quand tous viennent du même.
         var sources = items.Select(i => i.VaultId).Distinct().ToList();
         if (await VaultPicker.ShowAsync(_host, Many(items.Count, T("Déplacer 1 élément dans :"), "Déplacer {0} éléments dans :"), sources.Count == 1 ? sources[0] : null) is not { } target
             || !targets.Any(v => v.Id == target.Id)) return;
         if (target.Shared && !await Dialogs.ConfirmAsync(null, T("Déplacer vers « {0} » ?", target.Name), Many(items.Count, T("Les membres de ce coffre partagé pourront voir cet élément."), "Les membres de ce coffre partagé pourront voir ces {0} éléments."), T("Déplacer"))) return;
-        var moved = new List<(string Id, string From)>();
-        foreach (var i in items.Where(i => i.VaultId != target.Id))
+        if (!ReferenceEquals(_host.Session, s)) return;
+        var moved = items.Where(i => i.VaultId != target.Id).Select(i => (i.Id, From: i.VaultId)).ToList();
+        if (moved.Count == 0) return;
+        await _host.VaultAsync(() => s.Batch(() =>
         {
-            moved.Add((i.Id, i.VaultId));
-            var c = i.Clone(); c.VaultId = target.Id; await _host.VaultAsync(() => S.Upsert(c));
-        }
-        _host.NotifyUndo(moved.Count == 1 ? T("1 élément déplacé vers {0}.", target.Name) : T("{0} éléments déplacés vers {1}.", moved.Count, target.Name), () => _ = UndoBulkMoveAsync(moved));
+            foreach (var (id, _) in moved)
+                if (s.Get(id) is { } now) { var c = now.Clone(); c.VaultId = target.Id; s.Upsert(c); }
+        }));
+        _host.NotifyUndo(moved.Count == 1 ? T("1 élément déplacé vers {0}.", target.Name) : T("{0} éléments déplacés vers {1}.", moved.Count, target.Name), () => _host.Run(UndoBulkMoveAsync(moved)));
         AfterBulk(null);
     }
 
     private async Task UndoBulkTrashAsync(List<string> ids)
     {
         if (_host.Session is not { } s) return;
-        await _host.VaultAsync(() => { foreach (var id in ids) s.Restore(id); });
+        await _host.VaultAsync(() => s.Batch(() => { foreach (var id in ids) s.Restore(id); }));
         AfterRemoval();
     }
 
     private async Task UndoBulkMoveAsync(List<(string Id, string From)> moved)
     {
         if (_host.Session is not { } s) return;
-        await _host.VaultAsync(() =>
+        await _host.VaultAsync(() => s.Batch(() =>
         {
             foreach (var (id, from) in moved)
                 if (s.Get(id) is { } now && s.CanEdit(from)) { var back = now.Clone(); back.VaultId = from; s.Upsert(back); }
-        });
+        }));
         AfterRemoval();
     }
 

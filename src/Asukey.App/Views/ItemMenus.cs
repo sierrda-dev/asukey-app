@@ -1,6 +1,7 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
+using Asukey.Core.Vault;
 using Microsoft.UI.Xaml.Controls;
 using static Asukey.Core.L10n.Strings;
 
@@ -94,13 +95,13 @@ internal static class ItemMenus
                 f.PrimaryCommands.Add(Quick(T("Copier le code 2FA"), "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.Notify(T("Clé 2FA non reconnue.")); } }));
             if (canEdit)
             {
-                f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => _ = host.VaultAsync(() => s.SetFavorite(cur.Id, !cur.Fav))));
-                f.PrimaryCommands.Add(Quick(T("Mettre à la corbeille"), "\uE74D", () => _ = TrashFromMenuAsync(host, shell, cur)));
+                f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => host.Run(ToggleFavoriteAsync(host, s, cur))));
+                f.PrimaryCommands.Add(Quick(T("Mettre à la corbeille"), "\uE74D", () => host.Run(TrashFromMenuAsync(host, shell, cur))));
             }
 
             // Liste
             f.SecondaryCommands.Add(Button(T("Ouvrir"), "\uE8A7", () => shell.OpenItem(cur.Id)));
-            if (canEdit) f.SecondaryCommands.Add(Button(T("Modifier"), "\uE70F", () => _ = shell.EditAsync(cur)));
+            if (canEdit) f.SecondaryCommands.Add(Button(T("Modifier"), "\uE70F", () => host.Run(shell.EditAsync(cur))));
             if (cur.Field("url") is { Length: > 0 } url && Uri.TryCreate(url.Contains("://", StringComparison.Ordinal) ? url : "https://" + url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http")
                 f.SecondaryCommands.Add(Button(T("Ouvrir le site"), "\uE774", () => _ = Windows.System.Launcher.LaunchUriAsync(u)));
             if (canEdit && cur.Field("password").Length > 0) f.SecondaryCommands.Add(Button(T("Changer le mot de passe"), "\uE8D7", () => shell.ChangePasswordGuided(cur.Id))); // même parcours que la fiche
@@ -114,13 +115,24 @@ internal static class ItemMenus
         return f;
     }
 
-    private static async Task TrashFromMenuAsync(AppHost host, ShellView shell, VaultItem cur)
+    private static async Task ToggleFavoriteAsync(AppHost host, VaultSession s, VaultItem cur)
+    {
+        try { await host.VaultAsync(() => s.SetFavorite(cur.Id, !cur.Fav)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            Diagnostics.Log("Favori : " + e.Message);
+            host.Notify(SaveErrors.Explain(e));
+        }
+    }
+
+    internal static async Task TrashFromMenuAsync(AppHost host, ShellView shell, VaultItem cur)
     {
         if (host.Session is not { } s) return;
         var id = cur.Id;
+        var at = shell.PlaceOf(id);
         await host.VaultAsync(() => s.Trash(id));
-        shell.AfterRemoval();
-        host.NotifyUndo(T("« {0} » est dans la corbeille.", cur.Title), () => _ = RestoreFromMenuAsync(host, shell, id));
+        shell.AfterRemoval(at);
+        host.NotifyUndo(T("« {0} » est dans la corbeille.", cur.Title), () => host.Run(RestoreFromMenuAsync(host, shell, id)));
     }
 
     private static async Task RestoreFromMenuAsync(AppHost host, ShellView shell, string id)
