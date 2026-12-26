@@ -72,6 +72,8 @@ final class AutoFillModel: ObservableObject {
     var cancel: () -> Void = {}
     private var url: URL?
     private var started = false
+    /// Face ID en cours : le bouton et le mot de passe attendent, iOS montre déjà sa demande.
+    @Published private(set) var scanning = false
 
     var canUseBiometry: Bool { Keychain.biometryAvailable && Keychain.hasDataKey }
     var hasVault: Bool { VaultLocation.isSet }
@@ -87,6 +89,9 @@ final class AutoFillModel: ObservableObject {
     private func candidates() -> [URL] { [url, LocalCache.exists ? LocalCache.url : nil].compactMap { $0 } }
 
     func unlockWithBiometry() async {
+        guard !scanning else { return }
+        scanning = true
+        defer { scanning = false }
         guard let key = await Keychain.dataKey(reason: "Remplir avec asukey") else { return }
         for u in candidates() {
             // Hors du fil principal : la lecture du fichier d'origine peut attendre OneDrive ou pCloud.
@@ -195,6 +200,7 @@ struct AutoFillView: View {
                         .modifier(PillField(on: focused))
                     }
                     .padding(.top, 10)
+                    .opacity(model.scanning ? 0 : 1).disabled(model.scanning).accessibilityHidden(model.scanning)
                     if let e = model.error { Text(e).font(.callout).foregroundStyle(Theme.alert).multilineTextAlignment(.center) }
                     Spacer(minLength: 16)
                 }

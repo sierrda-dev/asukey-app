@@ -53,7 +53,8 @@ struct RootView: View {
         .toggleStyle(SwitchToggleStyle(tint: Theme.control))
         // Cache le contenu dans le sélecteur d'apps (aperçu de l'app en arrière-plan).
         .overlay {
-            if scenePhase != .active && model.phase == .unlocked {
+            // Face ID rend la scène inactive un instant : pendant le réveil, l'écran verrouillé couvre déjà le coffre.
+            if scenePhase != .active && model.phase == .unlocked && model.waking != .rising {
                 ZStack { Theme.page.ignoresSafeArea(); LogoMark(size: 110) }.transition(.opacity)
             }
         }

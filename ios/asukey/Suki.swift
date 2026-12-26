@@ -6,7 +6,7 @@ import UIKit
 /// Expressions de Suki. Mêmes traits que Windows et le Mac (dessin 96 × 56).
 enum Mood: Equatable, Sendable {
     case calm, curious, worried, focused, away, wink, happy, asleep
-    case peeking, drowsy, surprised
+    case peeking, drowsy, surprised, lookingUp
 
     typealias Stroke = (path: Path, width: CGFloat)
 
@@ -35,6 +35,7 @@ enum Mood: Equatable, Sendable {
         case .happy: return [laugh(36), laugh(60), smile]
         case .asleep: return [curve(36, 28, 5, -1, 4, 3.6), curve(60, 28, 5, -1, 4, 3.6)]
         case .peeking: return [curve(36, 26, 5, -1, 4, 3.6), eye(60, 26, 4.5, 8)]
+        case .lookingUp: return eyes(0, -5, 4.5, 8)
         case .drowsy: return eyes(0, 1, 1.5, 8)
         case .surprised: return eyes(0, 0, 6, 9) + [eye(48, 38, 0.05, 5.5)]
         }
