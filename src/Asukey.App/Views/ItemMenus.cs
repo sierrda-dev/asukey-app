@@ -1,6 +1,7 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
+using Asukey.Core.Vault;
 using Microsoft.UI.Xaml.Controls;
 using static Asukey.Core.L10n.Strings;
 
@@ -94,7 +95,7 @@ internal static class ItemMenus
                 f.PrimaryCommands.Add(Quick(T("Copier le code 2FA"), "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.Notify(T("Clé 2FA non reconnue.")); } }));
             if (canEdit)
             {
-                f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => _ = host.VaultAsync(() => s.SetFavorite(cur.Id, !cur.Fav))));
+                f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => _ = ToggleFavoriteAsync(host, s, cur)));
                 f.PrimaryCommands.Add(Quick(T("Mettre à la corbeille"), "\uE74D", () => _ = TrashFromMenuAsync(host, shell, cur)));
             }
 
@@ -112,6 +113,16 @@ internal static class ItemMenus
         };
         f.PrimaryCommands.Add(new AppBarButton { Label = T("Ouvrir") }); // contenu réel construit à l'ouverture
         return f;
+    }
+
+    private static async Task ToggleFavoriteAsync(AppHost host, VaultSession s, VaultItem cur)
+    {
+        try { await host.VaultAsync(() => s.SetFavorite(cur.Id, !cur.Fav)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            Diagnostics.Log("Favori : " + e.Message);
+            host.Notify(e.Message);
+        }
     }
 
     private static async Task TrashFromMenuAsync(AppHost host, ShellView shell, VaultItem cur)

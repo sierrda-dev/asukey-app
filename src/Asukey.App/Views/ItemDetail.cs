@@ -362,9 +362,19 @@ public sealed class ItemDetail : Grid
     private Button FavoriteButton()
     {
         var name = _it.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris");
-        var b = Ui.IconButton("\uE734", name, () => _ = _host.VaultAsync(() => S.SetFavorite(_it.Id, !_it.Fav)), Theme.Ink2);
+        var b = Ui.IconButton("\uE734", name, () => _ = ToggleFavoriteAsync(), Theme.Ink2);
         if (_it.Fav) b.Content = new FontIcon { Glyph = "\uE735", FontSize = 16, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), Foreground = Theme.Star };
         return b;
+    }
+
+    private async Task ToggleFavoriteAsync()
+    {
+        try { await _host.VaultAsync(() => S.SetFavorite(_it.Id, !_it.Fav)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            Diagnostics.Log("Favori : " + e.Message);
+            _host.Notify(e.Message);
+        }
     }
 
     /// <summary>« aujourd'hui à 15:11 », « hier à 15:11 », « 25 nov. 2026 à 15:11 » (0.2.0, sans les secondes).</summary>
