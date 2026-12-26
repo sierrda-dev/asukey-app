@@ -3,7 +3,7 @@ import XCTest
 
 /// « Demande à Suki » : les phrases courtes que l'on écrit vraiment.
 final class SukiAskTests: XCTestCase {
-    private func item(_ title: String, _ category: Category = .login, _ fields: [String: String] = [:]) -> Item {
+    private func item(_ title: String, _ category: CoffreKit.Category = .login, _ fields: [String: String] = [:]) -> Item {
         var it = Item.new(category: category, vaultId: "v", by: "")
         it.title = title
         it.json["id"] = .string(title)
