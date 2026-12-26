@@ -139,7 +139,7 @@ struct SukiDock: View {
                 .transition(Motion.popping(from: corner))
             }
         }
-        .padding(.leading, 24).padding(.trailing, 24)
+        .padding(.leading, 24).padding(.trailing, Theme.dockTrailing)
         .padding(.bottom, Theme.dockBottom + (model.bulkActive ? Theme.dockHeight + 14 : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: open && shown ? .bottomTrailing : .bottom)
         .animation(Motion.pop, value: model.toast)

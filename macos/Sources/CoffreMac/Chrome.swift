@@ -50,7 +50,7 @@ struct TopBar: View {
 
     /// Place prise par les pastilles de fenêtre et le bouton de la barre latérale, puis par « Nouvel élément ».
     private var lead: CGFloat { sidebarShown ? max(sidebarWidth - 124, 4) : 4 }
-    private var searchWidth: CGFloat { min(max(windowWidth - lead - 124 - 210, 150), 460) }
+    private var searchWidth: CGFloat { min(max(windowWidth - lead - 124 - 226, 150), 460) }
 
     var body: some View {
         HStack(spacing: 2) {
