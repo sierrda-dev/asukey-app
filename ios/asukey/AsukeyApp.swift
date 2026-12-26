@@ -2,8 +2,8 @@ import CoffreKit
 import SwiftUI
 import UIKit
 
-/// asukey pour iPhone (0.3.0) : le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou
-/// iCloud Drive (copie chiffrée hors ligne), avec Face ID, en Liquid Glass.
+/// asukey pour iPhone, iPad et iPhone Duo (1.0.0) : le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou
+/// iCloud Drive (copie chiffrée hors ligne), avec Face ID, Suki et le design Liquid Glass.
 @main
 struct AsukeyApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -40,7 +40,9 @@ struct RootView: View {
             switch model.phase {
             case .welcome: WelcomeView().transition(.opacity)
             case .locked: LockView().transition(.opacity)
-            case .unlocked: MainView().transition(.opacity)
+            case .unlocked:
+                if model.waking != nil { LockView().transition(.opacity) }
+                else { MainView().transition(.opacity) }
             }
         }
         .animation(.smooth(duration: 0.35), value: model.phase)
@@ -73,7 +75,8 @@ struct RootView: View {
         }
         .animation(.smooth, value: model.hidesSecrets)
         .overlay(alignment: .top) {
-            if let t = model.toast {
+            // Coffre ouvert : Suki porte le message, en bas à droite.
+            if let t = model.toast, model.phase != .unlocked || model.waking != nil {
                 Text(t)
                     .font(.subheadline.weight(.medium))
                     .padding(.horizontal, 18).padding(.vertical, 11)

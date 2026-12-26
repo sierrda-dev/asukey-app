@@ -101,9 +101,19 @@ private struct GeneralSettings: View {
 
 private struct AppearanceSettings: View {
     @AppStorage(SiteLogos.settingKey) private var logos = true
+    @AppStorage(Suki.key) private var suki = Suki.always
     @State private var cleared = false
     var body: some View {
         Form {
+            Section {
+                Picker("Suki", selection: $suki) {
+                    Text("Toujours").tag(Suki.always)
+                    Text("Seulement si je la touche").tag(Suki.onClick)
+                    Text("Jamais").tag(Suki.never)
+                }
+            } footer: {
+                Text("Suki donne le conseil du moment. Elle ne parle d'elle-même que pour un mot de passe trouvé dans une fuite. Ses conseils restent sur cet appareil.")
+            }
             Section {
                 Toggle("Logos des sites", isOn: $logos)
                 Button(cleared ? "Logos effacés" : "Effacer les logos gardés") {
