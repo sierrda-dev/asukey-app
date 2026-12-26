@@ -45,6 +45,8 @@ final class AppModel: ObservableObject {
     @Published var sukiOpen: SukiAdvice?
     @Published var sukiLater: Set<String> = []
     @Published var sukiItemId: String?
+    /// Onglet de cette fiche : Suki n'en parle pas depuis un autre.
+    var sukiItemTab = TabID.home
     enum TabID: Hashable { case home, items, sentinel, search }
     @Published var tab = TabID.home
     /// Écrans ouverts dans l'onglet Éléments ; vidé au verrouillage.
@@ -595,6 +597,7 @@ final class AppModel: ObservableObject {
 
     func viewed(_ item: Item) {
         sukiItemId = item.id
+        sukiItemTab = tab
         var r = recent.filter { $0 != item.id }
         r.insert(item.id, at: 0)
         recent = Array(r.prefix(12))

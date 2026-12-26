@@ -34,10 +34,10 @@ xcrun simctl install "$ID" "$APP"
 cp -R ../macos/Tests/Captures/. "$WORK/coffre"
 SIMCTL_CHILD_ASUKEY_CAPTURES="$WORK/demandes" SIMCTL_CHILD_ASUKEY_VAULT="$WORK/coffre/asukey-demo.vault" \
   SIMCTL_CHILD_ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
-  xcrun simctl launch --console-pty "$ID" dev.sierrda.asukey > "$OUT/journal.txt" 2>&1 &
+  xcrun simctl launch --console-pty "$ID" dev.sierrda.asukey -AppleLanguages '(fr)' -AppleLocale fr_FR > "$OUT/journal.txt" 2>&1 &
 LAUNCH=$!
 
-END=$((SECONDS + 1200))
+END=$((SECONDS + 1500))
 while [ ! -f "$WORK/demandes/fini" ]; do
   for want in "$WORK/demandes"/*.want; do
     [ -e "$want" ] || continue

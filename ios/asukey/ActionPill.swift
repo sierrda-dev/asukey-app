@@ -53,7 +53,7 @@ struct ActionPill: View {
             .padding(.horizontal, 3)
             .frame(maxWidth: .infinity).frame(minHeight: 56)
             .background(RoundedRectangle(cornerRadius: 27, style: .continuous).fill(Theme.pillInk.opacity(a.on ? 0.2 : 0)))
-            .opacity(a.disabled ? 0.4 : 1)
+            .opacity(a.disabled ? 0.8 : 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

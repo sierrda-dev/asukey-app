@@ -103,7 +103,7 @@ struct SukiDock: View {
 
     var body: some View {
         let shown = mode != Suki.never
-        let covered = model.sukiItemId == nil && (model.tab == .sentinel || model.tab == .search)
+        let covered = model.sukiItem == nil && (model.tab == .sentinel || model.tab == .search)
         let home = shown && !covered && !model.selecting && model.openPill == nil
         let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
         let corner: UnitPoint = .bottomTrailing
@@ -161,8 +161,8 @@ extension Suki {
 // MARK: - Conseils (mêmes phrases que Windows)
 
 extension AppModel {
-    private var sukiItem: Item? {
-        guard let id = sukiItemId else { return nil }
+    var sukiItem: Item? {
+        guard let id = sukiItemId, sukiItemTab == tab else { return nil }
         return item(id).flatMap { $0.deletedAt == nil ? $0 : nil }
     }
 

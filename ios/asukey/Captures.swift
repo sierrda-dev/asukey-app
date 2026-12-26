@@ -27,6 +27,7 @@ enum Captures {
         model.autoBackup = false
         let copy = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("asukey-demo.vault")
         try? FileManager.default.copyItem(at: vault, to: copy)
+        await wait(40)   // le simulateur finit de démarrer : avant, les images ont du retard
         for theme in ["light", "dark"] {
             style(theme == "dark" ? .dark : .light)
             model.forgetVault()
@@ -61,7 +62,7 @@ enum Captures {
         g.go(.open)
         await shot("\(theme)-10-accueil-ouvrir")
         // Vrai parcours : ouverture, puis Suki rejoint sa place.
-        Motion.pace = 10
+        Motion.pace = 25
         g.password = password
         await g.open(model)
         await shot("\(theme)-11-accueil-arrivee", after: 3)
@@ -72,11 +73,11 @@ enum Captures {
 
     private static func lock(_ model: AppModel, _ theme: String, _ password: String) async {
         await shot("\(theme)-12-verrouillage")
-        Motion.pace = 6
+        Motion.pace = 12
         for _ in 0..<5 { NotificationCenter.default.post(name: typing, object: nil); await wait(0.15) }
         await take("\(theme)-13-verrouillage-saisie")
         do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
-        await shot("\(theme)-14-reveil", after: 4.5)
+        await shot("\(theme)-14-reveil", after: 7)
         while model.waking == .rising { await wait(0.05) }
         await shot("\(theme)-15-trajet", after: 1.6)
         while model.waking != nil { await wait(0.1) }
@@ -172,7 +173,7 @@ enum Captures {
     private static func take(_ name: String) async {
         let want = out.appendingPathComponent(name + ".want")
         guard (try? Data().write(to: want)) != nil else { print("Demande impossible : \(name)"); return }
-        for _ in 0..<400 where FileManager.default.fileExists(atPath: want.path) { await wait(0.05) }
+        for _ in 0..<1200 where FileManager.default.fileExists(atPath: want.path) { await wait(0.05) }
         print(name)
     }
 }

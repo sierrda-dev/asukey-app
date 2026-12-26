@@ -142,7 +142,7 @@ struct ItemDetailView: View {
                     Text(ref.name + (item.archived ? " · Archivé" : model.offline ? " · Hors ligne, lecture seule" : model.canEdit(item) ? "" : " · Lecture seule")).lineLimit(1)
                     if !dest.isEmpty { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
                 }
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
                 .frame(minHeight: 30).contentShape(Rectangle())
             }
             .disabled(dest.isEmpty)
@@ -153,7 +153,7 @@ struct ItemDetailView: View {
 
     // MARK: Ce qui ne va pas
 
-    /// Une ligne par problème, avec sa raison. La 2FA et la clé d'accès possibles sont dans la pilule violette.
+    /// Le problème le plus grave d'abord, les autres en dessous, et une seule fois les boutons. La 2FA et la clé d'accès possibles sont dans la pilule violette.
     @ViewBuilder
     private func notices(_ item: Item) -> some View {
         let r = model.sentinel, editable = model.canEdit(item)
@@ -164,17 +164,31 @@ struct ItemDetailView: View {
                     Button("Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
                 }
             }
-            ForEach(kinds) { k in
-                notice(k.reason(item, r), k.urgent ? Theme.alert : k == .expiring || k == .insecure ? Theme.warn : Color.secondary) {
+            if let first = kinds.first {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(first.reason(item, r)).font(.subheadline.weight(.semibold)).foregroundStyle(tint(first))
+                    ForEach(kinds.dropFirst()) { Text($0.reason(item, r)).font(.subheadline).foregroundStyle(.secondary) }
                     if editable {
-                        if k.changesPassword && item.pendingPassword == nil && !model.sukiSpeaks(for: item) {
-                            Button("Changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
+                        HStack(spacing: 8) {
+                            if kinds.contains(where: \.changesPassword) && item.pendingPassword == nil && !model.sukiSpeaks(for: item) {
+                                Button("Changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
+                            }
+                            if kinds.count == 1 {
+                                Button("Ignorer") { model.setIgnored(item, kind: first.rawValue, true) }
+                            } else {
+                                Menu("Ignorer") { ForEach(kinds) { k in Button(k.reason(item, r)) { model.setIgnored(item, kind: k.rawValue, true) } } }
+                            }
                         }
-                        Button("Ignorer") { model.setIgnored(item, kind: k.rawValue, true) }.foregroundStyle(.secondary)
+                        .buttonStyle(SoftPillButton())
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    private func tint(_ k: SentinelKind) -> Color {
+        k.urgent ? Theme.alert : k == .expiring || k == .insecure ? Theme.warn : Color.secondary
     }
 
     private func notice<Actions: View>(_ text: String, _ tint: Color, @ViewBuilder _ actions: () -> Actions) -> some View {
@@ -339,11 +353,11 @@ struct SignInPath: View {
             }
             .buttonStyle(.plain)
             HStack(spacing: 6) {
-                step(steps[0], action: false)
+                step(steps[0], action: false).layoutPriority(1)
                 link
-                step(steps[1], action: offer == .twoFactor)
+                step(steps[1], action: offer == .twoFactor).layoutPriority(1)
                 link
-                step(steps[2], action: false)
+                step(steps[2], action: false).layoutPriority(1)
             }
             .padding(.leading, 13).padding(.trailing, 18)
             .frame(minHeight: 52)

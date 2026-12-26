@@ -211,7 +211,7 @@ struct CustomizeHomeView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("OK", role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() }
+                    Button("OK", role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() }.tint(Theme.accentFill)
                 }
             }
             .onAppear { order = layout.order; hidden = layout.hidden }

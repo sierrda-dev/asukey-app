@@ -151,7 +151,7 @@ final class Guide: ObservableObject {
     var summary: [(label: String, result: String?)] {
         var out: [(label: String, result: String?)] = [("Kit d'urgence", results[.kit])]
         if hasFaceID { out.append((Keychain.biometryName, results[.faceID])) }
-        out.append(("Mots de passe importés", results[.importing]))
+        out.append(("Import", results[.importing]))
         out.append(("Logos des sites", results[.logos]))
         return out
     }
