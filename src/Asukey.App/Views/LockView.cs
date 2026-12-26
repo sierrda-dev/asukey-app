@@ -12,29 +12,19 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Écran de verrouillage (0.1.4) : épuré, sans encadré. Au centre, la photo du profil (ou Suki endormie, ou le logo si elle est désactivée), puis Windows Hello
+/// Écran de verrouillage (0.1.4) : épuré, sans encadré. Au centre, la photo du profil ou le logo, avec Suki endormie derrière (LockScene.cs), puis Windows Hello
 /// en bouton principal quand il est autorisé, puis le mot de passe ;
 /// avertissement Verr. Maj, secousse en cas d'erreur, rappel du verrouillage automatique en bas.
 /// Rien de personnel n'est affiché : ni prénom, ni photo, ni compte Windows, ni nom du fichier du coffre.
 /// </summary>
-public sealed class LockView : Grid
+public sealed partial class LockView : Grid
 {
     private readonly AppHost _host;
     private readonly MainWindow _window;
     private readonly PasswordBox _pw = new();
     private readonly TextBlock _caps = new() { Text = T("Verr. Maj est activée"), FontSize = Theme.Caption, Foreground = Theme.Warn, Visibility = Visibility.Collapsed };
     private readonly TranslateTransform _shake = new();
-    private const double RingSize = 106;
-    private readonly Border _ring = new() { Width = RingSize, Height = RingSize, BorderThickness = new Thickness(3), Opacity = 0, IsHitTestVisible = false };
-    private readonly LinearGradientBrush _ringBrush = new() { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1) };
-    // Anneau : rotation et échelle sur l'élément lui-même (0.2.1). Animer le dégradé du pinceau était une animation
-    // « dépendante », calculée sur le fil de l'interface à chaque image : sans fin, elle l'occupait en continu.
-    private readonly CompositeTransform _ringScale = new() { ScaleX = 1, ScaleY = 1 };
-    private bool _roundRing;
-    private readonly ScaleTransform _logoScale = new() { ScaleX = 1, ScaleY = 1 };
-    private SukiFace? _suki; // endormie tant que le coffre est verrouillé (1.0.0) ; absente si la photo du profil est affichée
-    private bool _opened;
-    private Storyboard? _spinning;
+    private readonly LockScene _scene; // photo, Suki endormie et vague (1.0.0)
     private TextBlock _title = null!;
     private readonly TextBlock _subtitle;
     private readonly Border _box;
@@ -66,60 +56,40 @@ public sealed class LockView : Grid
         /* ---------- Contenu centré, sans encadré ---------- */
         // Photo du profil (copie gardée hors du coffre), sinon le logo de Coffre. Jamais le nom.
         FrameworkElement logo;
-        var roundLogo = false;
-        var tileLogo = false; // logo d'asukey en image (0.3.2) : coins de la tuile = 14/64 de sa taille
+        double corner;
+        var framed = true;
         if (_host.Settings.LockShowPhoto && _host.Settings.LockPhoto is { } photo)
         {
             // Même carré arrondi que partout ailleurs (barre latérale, page Profil).
-            logo = Ui.Avatar("", photo, 88);
-            logo.HorizontalAlignment = HorizontalAlignment.Center; logo.Margin = new Thickness(0, 0, 0, 4);
+            logo = Ui.Avatar("", photo, 96); corner = Theme.Tile(96).TopLeft;
             AutomationProperties.SetName(logo, T("Photo du profil"));
-        }
-        else if (_host.Settings.Suki != Suki.Never)
-        {
-            _suki = new SukiFace(140, Mood.Asleep) { VerticalAlignment = VerticalAlignment.Center };
-            logo = new Border { Width = 148, Height = 86, CornerRadius = Theme.Pill(86), Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), Child = _suki };
-            AutomationProperties.SetAccessibilityView(logo, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            // Elle regarde ailleurs pendant la saisie du mot de passe maître.
-            _pw.PasswordChanged += (_, _) =>
-            {
-                if (!_opened) _suki.Set(_pw.Password.Length > 0 ? Mood.Away : _error.Visibility == Visibility.Visible ? Mood.Worried : Mood.Asleep);
-            };
         }
         else
         {
             // Logo d'asukey (0.1.6, refait en 0.3.2) : le même dessin que l'icône de l'application (tuile blanche, grande serrure).
-            // La tuile est carrée : l'anneau suit ses coins et « respire » au lieu de tourner.
             var file = Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.targetsize-256.png");
             if (File.Exists(file))
             {
-                logo = new Image { Width = 96, Height = 96, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(file)) { DecodePixelWidth = 192 }, HorizontalAlignment = HorizontalAlignment.Center };
-                tileLogo = true;
+                // L'image a une marge de 2 % : à 100 px, la tuile en fait 96, et ses coins 14/64 de sa taille.
+                logo = new Image { Width = 100, Height = 100, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(file)) { DecodePixelWidth = 200 } };
+                corner = 21; framed = Theme.Dark; // en sombre, la tuile est blanche comme Suki
             }
             else
-                logo = new Border
             {
-                Width = 88, Height = 88, CornerRadius = Theme.Tile(88), Background = Theme.Accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4),
-                Child = new FontIcon { Glyph = "", FontFamily = Theme.Icons, FontSize = 36, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
-            };
+                corner = Theme.Tile(96).TopLeft;
+                logo = new Border
+                {
+                    Width = 96, Height = 96, CornerRadius = Theme.Tile(96), Background = Theme.Accent,
+                    Child = new FontIcon { Glyph = "\uE72E", FontFamily = Theme.Icons, FontSize = 36, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                };
+            }
             AutomationProperties.SetName(logo, "asukey");
         }
-        // Anneau d'animation autour de la photo (0.1.4) : il tourne pendant la vérification, s'élargit et
-        // s'efface au déverrouillage, rougit brièvement en cas d'erreur.
-        logo.Margin = new Thickness(0);
-        logo.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        logo.RenderTransform = _logoScale;
-        _roundRing = roundLogo;
-        _ringBrush.GradientStops.Add(new GradientStop { Color = Theme.Accent.Color, Offset = 0 });
-        _ringBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0xFF, 0x8B, 0x5C, 0xF6), Offset = 0.45 });
-        _ringBrush.GradientStops.Add(new GradientStop { Color = Windows.UI.Color.FromArgb(0x00, Theme.Accent.Color.R, Theme.Accent.Color.G, Theme.Accent.Color.B), Offset = 0.9 });
-        _ring.CornerRadius = roundLogo ? new CornerRadius(RingSize / 2)
-            : tileLogo ? new CornerRadius(Math.Round(96 * 0.94 * 14 / 64.0 + (RingSize - 96 * 0.94) / 2)) // concentrique à la tuile (marge de 3 % dans l'image)
-            : Theme.Tile(RingSize); _ring.BorderBrush = _ringBrush;
-        if (_suki != null) { _ring.Width = 160; _ring.Height = 98; _ring.CornerRadius = Theme.Pill(98); }
-        _ring.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5); _ring.RenderTransform = _ringScale;
-        var halo = new Grid { Width = _ring.Width, Height = _ring.Height, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 2), Children = { _ring, logo } };
-        logo.HorizontalAlignment = HorizontalAlignment.Center; logo.VerticalAlignment = VerticalAlignment.Center;
+        _scene = new LockScene(logo, corner, suki: _host.Settings.Suki != Suki.Never, framed: framed && _host.Settings.Suki != Suki.Never);
+        _pw.PasswordChanged += (_, _) => _scene.Typing(_pw.Password.Length > 0);
+        // Fenêtre basse : la scène rétrécit pour laisser la place aux boutons.
+        var halo = new Viewbox { Child = _scene, Height = _scene.Height, HorizontalAlignment = HorizontalAlignment.Center };
+        SizeChanged += (_, e) => halo.Height = _scene.Height * Math.Clamp((e.NewSize.Height - 480) / 220, 0.55, 1);
         _title = new TextBlock { Text = T("asukey est verrouillé"), FontFamily = Theme.Display, FontSize = Theme.Subtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, HorizontalAlignment = HorizontalAlignment.Center };
         var title = _title;
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
@@ -264,95 +234,22 @@ public sealed class LockView : Grid
     {
         _busy.IsActive = on; ((Grid)_unlock.Content).Children[0].Opacity = on ? 0 : 1;
         _unlock.IsEnabled = !on; _hello.IsEnabled = !on; _securityKey.IsEnabled = !on; _pw.IsEnabled = !on;
-        if (on) StartSpin(); else StopSpin();
+        _scene.Checking(on);
     }
 
-    private static bool Animations => new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
-
-    private static DoubleAnimation Anim(DependencyObject target, string property, double to, double ms, bool dependent = false, EasingFunctionBase? ease = null)
-    {
-        var a = new DoubleAnimation { To = to, Duration = new Duration(TimeSpan.FromMilliseconds(ms)), EnableDependentAnimation = dependent, EasingFunction = ease ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
-        Storyboard.SetTarget(a, target); Storyboard.SetTargetProperty(a, property);
-        return a;
-    }
-
-    private static Storyboard Play(params Timeline[] animations)
-    {
-        var sb = new Storyboard();
-        foreach (var a in animations) sb.Children.Add(a);
-        sb.Begin();
-        return sb;
-    }
-
-    /// <summary>Vérification en cours : l'anneau apparaît et son dégradé tourne autour de la photo.</summary>
-    private void StartSpin()
-    {
-        _ringScale.ScaleX = _ringScale.ScaleY = 1; _flashing = false;
-        _ringBrush.GradientStops[0].Color = Theme.Accent.Color;
-        if (!Animations) { _ring.Opacity = 1; return; }
-        Play(Anim(_ring, "Opacity", 1, 180));
-        // Animations indépendantes (fil de composition) : photo ronde, l'anneau tourne ; photo carrée, il respire.
-        _spinning = new Storyboard();
-        if (_roundRing)
-        {
-            var spin = new DoubleAnimation { From = 0, To = 360, Duration = new Duration(TimeSpan.FromMilliseconds(1100)), RepeatBehavior = RepeatBehavior.Forever };
-            Storyboard.SetTarget(spin, _ringScale); Storyboard.SetTargetProperty(spin, "Rotation");
-            _spinning.Children.Add(spin);
-        }
-        else
-            foreach (var axis in new[] { "ScaleX", "ScaleY" })
-            {
-                var pulse = new DoubleAnimation { From = 1, To = 1.06, Duration = new Duration(TimeSpan.FromMilliseconds(650)), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut } };
-                Storyboard.SetTarget(pulse, _ringScale); Storyboard.SetTargetProperty(pulse, axis);
-                _spinning.Children.Add(pulse);
-            }
-        _spinning.Begin();
-    }
-
-    private void StopSpin()
-    {
-        _spinning?.Stop(); _spinning = null;
-        if (_flashing) return; // l'anneau rouge de l'erreur s'efface de lui-même
-        if (Animations) Play(Anim(_ring, "Opacity", 0, 220)); else _ring.Opacity = 0;
-    }
-
-    /// <summary>
-    /// Déverrouillé : la photo grossit un peu puis revient, l'anneau s'élargit en s'effaçant, le titre devient
-    /// « Coffre déverrouillé » ; le coffre s'ouvre ensuite (environ 0,5 s ; immédiat si les animations sont coupées).
-    /// </summary>
+    /// <summary>Déverrouillé : Suki se réveille, puis part de là vers sa place quand le coffre s'affiche (Suki.Arrive.cs).</summary>
     private async Task CelebrateAsync()
     {
-        _spinning?.Stop(); _spinning = null;
         _title.Text = T("asukey déverrouillé");
-        _opened = true; _suki?.Set(Mood.Happy);
-        if (!Animations) return;
-        _ring.Opacity = 1; _ringScale.Rotation = 0;
-        var bounce = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 };
-        Play(Anim(_logoScale, "ScaleX", 1.08, 220, ease: bounce), Anim(_logoScale, "ScaleY", 1.08, 220, ease: bounce),
-             Anim(_ringScale, "ScaleX", 1.35, 480), Anim(_ringScale, "ScaleY", 1.35, 480), Anim(_ring, "Opacity", 0, 480));
-        await Task.Delay(220);
-        Play(Anim(_logoScale, "ScaleX", 1, 200), Anim(_logoScale, "ScaleY", 1, 200));
-        await Task.Delay(280);
-    }
-
-    /// <summary>Erreur : l'anneau rougit brièvement autour de la photo.</summary>
-    private bool _flashing;
-
-    private async Task FlashAsync()
-    {
-        _spinning?.Stop(); _spinning = null;
-        _flashing = true;
-        _ringBrush.GradientStops[0].Color = ((SolidColorBrush)Theme.Bad).Color;
-        _ringScale.Rotation = 0; _ring.Opacity = 1;
-        if (Animations) { Play(Anim(_ring, "Opacity", 0, 700)); await Task.Delay(700); } else _ring.Opacity = 0;
-        _flashing = false;
+        await _scene.WakeAsync();
+        _window.Suki.ArriveFrom(_scene.SukiBounds);
     }
 
     private void Fail(string message)
     {
-        _error.Text = message; _error.Visibility = Visibility.Visible; _suki?.Set(Mood.Worried); _pw.Password = ""; _pw.Focus(FocusState.Programmatic);
+        _error.Text = message; _error.Visibility = Visibility.Visible; _pw.Password = ""; _pw.Focus(FocusState.Programmatic);
         Shake();
-        _ = FlashAsync();
+        _scene.Fail();
     }
 
     /// <summary>Avertissement « Verr. Maj est activée » pendant la saisie du mot de passe.</summary>

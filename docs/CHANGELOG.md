@@ -16,6 +16,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Voici Suki**, la mascotte d’asukey : une petite pilule avec un visage, en bas à droite. Clique sur elle et elle te donne le conseil du moment, pour l’élément ouvert ou pour tout ton coffre.
   - Elle ne parle d’elle-même que pour un mot de passe trouvé dans une fuite. « Plus tard » la fait patienter jusqu’au prochain verrouillage.
   - Elle ouvre la Sentinelle, te guide pendant les trois étapes d’un changement, et porte les messages courts comme « Mot de passe copié ». Quand tu copies ou tapes un mot de passe, elle regarde ailleurs.
+  - Quand asukey est verrouillé, elle dort derrière ta photo de profil (ou derrière le logo). Une vague entoure la photo quand tu tapes ton mot de passe. Au déverrouillage, Suki se réveille et rejoint sa place en bas à droite. La vague est la même quelle que soit la longueur du mot de passe.
   - Ses conseils sont calculés sur ton ordinateur, rien n’est envoyé. Réglages › Apparence › Suki : toujours, seulement si tu cliques, ou jamais.
 - **Premier démarrage avec Suki** : elle se réveille et te pose ses questions, une par écran. Ton prénom, ton mot de passe maître (elle regarde ailleurs quand tu le tapes), le kit d’urgence, Windows Hello, l’import, l’extension, les logos des sites et les clés d’accès.
   - Un bilan montre ce qui est prêt, puis Suki part se ranger en bas à droite du coffre. Ce que tu as passé reste dans les Réglages.
