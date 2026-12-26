@@ -64,6 +64,13 @@ enum Captures {
                 scrollList(main, 150)
                 await shot(main, out, "\(theme)-3-defilement")
                 scrollList(main, 0)
+                if theme == "light" { vaultLook(model) }
+                if let ref = model.vault?.vaults.first {
+                    model.managedVault = ManagedVault(id: ref.id)
+                    await shot(main, out, "\(theme)-15-coffre", sheetOf: main)
+                    model.managedVault = nil
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                }
                 model.edit(item)
                 await shot(main?.attachedSheet ?? main, out, "\(theme)-4-editeur", sheetOf: main)
                 model.editing = nil
@@ -273,6 +280,16 @@ enum Captures {
     }
 
     /// La liste (la plus haute après la barre latérale) prend le focus : sélection à la couleur d'accent, comme à l'usage.
+    /// Couleur et icône d'un coffre, par les mêmes appels que le menu du clic droit ; le dernier coffre garde sa première lettre.
+    private static func vaultLook(_ model: AppModel) {
+        guard let refs = model.vault?.vaults, refs.count > 1, let first = refs.first else { print("Coffres : raté"); return }
+        let color = Theme.vaultPresets[1].hex
+        model.run { try $0.renameVault(first.id, name: first.name, color: color) }
+        model.run { try $0.setVaultIcon(first.id, icon: "home") }
+        let now = model.vault?.vaults.first
+        print("Couleur et icône du coffre : \(now?.color == color && now?.icon == "home" && now?.name == first.name ? "ok" : "raté")")
+    }
+
     private static func focusList(_ window: NSWindow?) {
         if let list = itemTable(window) { window?.makeFirstResponder(list) }
     }

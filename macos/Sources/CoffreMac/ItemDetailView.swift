@@ -68,7 +68,7 @@ struct ItemDetailView: View {
                 }
             } label: {
                 HStack(spacing: 7) {
-                    VaultDot(ref: ref, size: 9)
+                    VaultPill(ref: ref, height: 16)
                     Text(ref.name).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1)
                     if movable { Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary) }
                     if !canEdit { Image(systemName: "lock").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary) }

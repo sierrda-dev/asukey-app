@@ -111,7 +111,7 @@ struct Sidebar: View {
         let f = Filter.vault(ref.id)
         return Button { open(f) } label: {
             HStack(spacing: 10) {
-                VaultDot(ref: ref).frame(width: 20)
+                VaultPill(ref: ref).frame(width: 20)
                 Text(ref.name).font(.system(size: 14, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
                 if ref.shared { SharedBadge(status: ref.status).font(.system(size: 11)) }
                 Spacer(minLength: 4)
@@ -119,13 +119,49 @@ struct Sidebar: View {
             }
         }
         .buttonStyle(SideRowStyle(selected: model.filter == f))
+        .help("Clic droit : couleur et icône du coffre")
         .accessibilityAddTraits(model.filter == f ? .isSelected : [])
         .contextMenu {
             Button(ref.shared ? "Gérer le coffre partagé…" : "Gérer le coffre…", systemImage: "slider.horizontal.3") { model.managedVault = ManagedVault(id: ref.id) }
+            if model.vault?.canEdit(ref.id) == true {
+                Menu {
+                    ForEach(Theme.vaultPresets, id: \.self) { p in
+                        Toggle(isOn: Binding(get: { ref.color.lowercased() == p.hex.lowercased() }, set: { _ in recolor(ref, p.hex) })) {
+                            Label { Text(p.name) } icon: { Image(nsImage: Self.swatch(p.hex)) }
+                        }
+                    }
+                } label: { Label("Couleur", systemImage: "paintpalette") }
+            }
+            Menu {
+                ForEach(Theme.vaultIcons, id: \.key) { icon in
+                    Toggle(isOn: Binding(get: { ref.icon == icon.key }, set: { _ in model.run { try $0.setVaultIcon(ref.id, icon: icon.key) } })) {
+                        Label(icon.name, systemImage: icon.key.isEmpty ? "textformat" : Theme.vaultSymbol(icon.key))
+                    }
+                }
+            } label: { Label("Icône", systemImage: "square.grid.2x2") }
+            Divider()
             if ref.shared { Button("Choisir le fichier partagé…", systemImage: "folder") { model.chooseSharedFile(ref.id) } }
             Divider()
             Button("Nouveau coffre…", systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
         }
+    }
+}
+
+extension Sidebar {
+    private func recolor(_ ref: Vault.VaultRef, _ color: String) {
+        guard ref.color.lowercased() != color.lowercased() else { return }
+        model.run { try $0.renameVault(ref.id, name: ref.name, color: color) }
+    }
+
+    /// Pastille de couleur pour un menu : une image en couleurs, sinon macOS la dessinerait en noir ou blanc.
+    private static func swatch(_ hex: String) -> NSImage {
+        let image = NSImage(size: NSSize(width: 20, height: 14), flipped: false) { rect in
+            NSColor(Theme.hex(hex)).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 }
 
