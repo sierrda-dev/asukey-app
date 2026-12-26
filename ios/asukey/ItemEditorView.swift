@@ -360,7 +360,7 @@ struct GeneratorPanel: View {
                 .card()
 
                 HStack(spacing: 10) {
-                    Button("Autre", systemImage: "arrow.clockwise") { regenerate() }.buttonStyle(AnswerButton())
+                    Button("Autre", systemImage: "arrow.clockwise") { withAnimation(.snappy) { regenerate() } }.buttonStyle(AnswerButton())
                     if let onUse {
                         Button("Utiliser", systemImage: "checkmark") { model.generator = options; onUse(value) }.buttonStyle(AnswerButton(main: true))
                     } else {
@@ -408,7 +408,8 @@ struct GeneratorPanel: View {
         .onChange(of: options) { _, _ in regenerate() }
     }
 
-    private func regenerate() { withAnimation(.snappy) { value = Generator.generate(options) } }
+    /// Sans animation à l'ouverture : la feuille entière s'animerait avec, et ses textes mettraient du temps à paraître en sombre.
+    private func regenerate() { value = Generator.generate(options) }
 }
 
 /// Date au format AAAA-MM-JJ (comme sous Windows), choisie dans le calendrier d'iOS ; vide tant qu'on n'en ajoute pas.
