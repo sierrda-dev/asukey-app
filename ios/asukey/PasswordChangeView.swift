@@ -9,7 +9,7 @@ struct PasswordChangeRequest: Identifiable {
     var itemId: String?
 }
 
-/// Trois étapes, comme sur les autres plateformes : copier le nouveau mot de passe, le changer sur le site, confirmer.
+/// Une étape à la fois, comme sous Windows : copier le nouveau mot de passe, le changer sur le site, confirmer.
 /// L'ancien reste dans la fiche jusqu'à la confirmation : passer dans Safari, verrouiller ou fermer ne perd rien.
 struct PasswordChangeView: View {
     @EnvironmentObject var model: AppModel
@@ -29,7 +29,7 @@ struct PasswordChangeView: View {
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Theme.page)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer", role: .close) { dismiss() } } }
@@ -58,100 +58,81 @@ struct PasswordChangeView: View {
         let hasSite = ChangePasswordPage.canOpen(item.field("url"))
         let stage = flow.stage(item, hasSite: hasSite)
         VStack(alignment: .leading, spacing: 10) {
-            ItemRow(item: item).accessibilityAddTraits(.isHeader)
+            HStack(spacing: 14) {
+                ItemIcon(item: item, size: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title).font(.title2.weight(.semibold)).lineLimit(1).accessibilityAddTraits(.isHeader)
+                    Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
             Text(PasswordChangeFlow.why(item, kind: step.kind, items: model.items)).fixedSize(horizontal: false, vertical: true)
         }
-        stepCard(1, stage, "Copie le nouveau mot de passe") {
-            Text(Self.colored(flow.proposed)).font(.system(.title3, design: .monospaced)).textSelection(.enabled)
+        hero(flow, item, stage, hasSite)
+        HStack(spacing: 10) {
+            Text(Self.colored(flow.proposed)).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 14))
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityLabel("Nouveau mot de passe").accessibilityValue(flow.proposed)
-            main(stage == .copy ? "Copier" : "Copier à nouveau", "doc.on.doc", stage == .copy) { if keep(flow, item) { update(flow) } }
-            if stage != .confirm {
-                quiet("En proposer un autre") {
+            if stage != .copy {
+                Button("Copier à nouveau", systemImage: "doc.on.doc") { if keep(flow, item) { update(flow) } }
+                    .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+        }
+        .padding(.leading, 20).padding(.trailing, stage == .copy ? 20 : 8).padding(.vertical, 6).frame(minHeight: 56)
+        .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.tile))
+        VStack(alignment: .leading, spacing: 0) {
+            if stage == .copy {
+                Button("En proposer un autre") {
                     var f = flow
                     f.propose(Generator.generate(model.generator))
                     update(f)
                 }
+            } else {
+                Button("Copier l'ancien") { model.copy(item.field("password"), secret: true, what: "Ancien mot de passe copié") }
+                if stage == .site { Button("C'est déjà fait") { var f = flow; f.siteOpened = true; update(f) } }
+                if stage == .confirm && hasSite { Button("Rouvrir le site") { openSite(flow, item) } }
             }
+            if item.pendingPassword != nil { Button("Je ne l'ai pas changé") { abandon(flow, item) } }
         }
-        stepCard(2, stage, hasSite ? "Change-le sur le site" : "Change-le là où il sert") {
-            explain(hasSite ? "asukey ouvre la page de changement. Le site te demandera sans doute l'ancien."
-                    : "Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.")
-            if hasSite { main("Ouvrir le site", "safari", stage == .site) { openSite(flow, item) } }
-            quiet("Copier l'ancien") { model.copy(item.field("password"), secret: true, what: "Ancien mot de passe copié") }
-        }
-        stepCard(3, stage, "Confirme ici") {
-            explain("Jusque-là, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors.")
-            main(hasSite ? "C'est changé sur le site" : "C'est changé", "checkmark", stage == .confirm) { confirm(flow, item) }
-                .disabled(stage == .copy)
-            if item.pendingPassword != nil { quiet("Je ne l'ai pas changé") { abandon(flow, item) } }
-        }
-        HStack {
+        .buttonStyle(SoftPillButton())
+        Text("Tant que tu n'as pas confirmé, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors.")
+            .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Rectangle().fill(Theme.hairline).frame(height: 1)
+        HStack(spacing: 8) {
             Button("Plus tard") { var f = flow; f.next(); update(f) }
-            Spacer()
-            if !step.kind.isEmpty { Button("Ignorer cette alerte") { ignore(flow, item, step.kind) }.foregroundStyle(.secondary) }
+            if !step.kind.isEmpty { Button("Ignorer cette alerte") { ignore(flow, item, step.kind) } }
         }
-        .padding(.horizontal, 6).padding(.bottom, 20)
+        .buttonStyle(SoftPillButton())
+        .padding(.bottom, 20)
     }
 
+    /// L'étape en cours : ce qu'il faut faire, et le bouton.
     @ViewBuilder
+    private func hero(_ flow: PasswordChangeFlow, _ item: Item, _ stage: PasswordChangeFlow.Stage, _ hasSite: Bool) -> some View {
+        switch stage {
+        case .copy:
+            PillHero(mood: .focused, title: "Copie le nouveau mot de passe",
+                     detail: "asukey le garde de côté dans la fiche. Tu le colleras ensuite \(hasSite ? "sur le site" : "là où il sert").",
+                     step: 1, action: "Copier") { if keep(flow, item) { update(flow) } }
+        case .site:
+            PillHero(mood: .focused, title: "Change-le sur le site",
+                     detail: "asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.",
+                     step: 2, action: "Ouvrir le site") { openSite(flow, item) }
+        case .confirm:
+            PillHero(mood: .curious, title: hasSite ? "C'est changé sur le site ?" : "Change-le là où il sert, puis confirme",
+                     detail: hasSite ? "Confirme seulement quand le site a accepté le nouveau mot de passe."
+                        : "Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.",
+                     step: 3, action: hasSite ? "Oui, c'est changé" : "C'est changé") { confirm(flow, item) }
+        }
+    }
+
     private func done(_ flow: PasswordChangeFlow) -> some View {
-        let r = model.sentinel
-        VStack(spacing: 14) {
-            PastelIcon(symbol: "checkmark", color: .green, size: 64, circle: true)
-            Text(r.breached.isEmpty && r.reused.isEmpty && r.weak.isEmpty ? "Tout est en ordre" : "C'est tout pour cette fois")
-                .font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
-            Text(PasswordChangeFlow.changedText(flow.changed) + " " + PasswordChangeFlow.inOrder(r))
-                .foregroundStyle(.secondary).multilineTextAlignment(.center)
-            main("Terminé", "checkmark", true) { dismiss() }.padding(.top, 10)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 48)
-    }
-
-    // MARK: Éléments d'interface
-
-    /// Une étape : pastille numérotée (bleue en cours, coche verte une fois faite), titre, contenu.
-    private func stepCard<Content: View>(_ n: Int, _ stage: PasswordChangeFlow.Stage, _ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        let done = n < stage.rawValue, now = n == stage.rawValue
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(now ? Theme.accent : done ? Color.green.opacity(0.18) : Color(.tertiarySystemFill))
-                    if done { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(.green) } else {
-                        Text("\(n)").font(.subheadline.weight(.semibold)).foregroundStyle(now ? Color.white : Color.secondary)
-                    }
-                }
-                .frame(width: 30, height: 30)
-                Text(title).font(.headline)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Étape \(n) sur 3\(done ? ", faite" : now ? ", en cours" : "") : \(title)")
-            .accessibilityAddTraits(.isHeader)
-            content()
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-    }
-
-    private func explain(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// Bouton pleine largeur : plein pour l'étape en cours, en verre sinon.
-    @ViewBuilder
-    private func main(_ title: String, _ symbol: String, _ on: Bool, _ action: @escaping () -> Void) -> some View {
-        let label = Label(title, systemImage: symbol).frame(maxWidth: .infinity)
-        if on { Button(action: action) { label }.buttonStyle(.glassProminent).controlSize(.large) } else {
-            Button(action: action) { label }.buttonStyle(.glass).controlSize(.large)
-        }
-    }
-
-    private func quiet(_ title: String, _ action: @escaping () -> Void) -> some View {
-        Button(title, action: action).font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 32)
+        let clear = model.alertIds.isEmpty
+        return PillHero(mood: clear || flow.changed > 0 ? .happy : .calm, title: clear ? "Tout est en ordre" : "C'est tout pour cette fois",
+                        detail: PasswordChangeFlow.changedText(flow.changed) + " " + PasswordChangeFlow.inOrder(model.sentinel),
+                        action: "Terminé") { dismiss() }
+            .padding(.top, 30)
     }
 
     /// Chiffres en bleu, symboles en rouge : plus facile à relire.
@@ -159,7 +140,7 @@ struct PasswordChangeView: View {
         var out = AttributedString()
         for ch in password {
             var part = AttributedString(String(ch))
-            if ch.isNumber { part.foregroundColor = Theme.accent } else if !ch.isLetter { part.foregroundColor = .red }
+            if ch.isNumber { part.foregroundColor = Theme.accent } else if !ch.isLetter { part.foregroundColor = Theme.alert }
             out += part
         }
         return out

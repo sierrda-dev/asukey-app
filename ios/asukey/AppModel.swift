@@ -39,11 +39,24 @@ final class AppModel: ObservableObject {
     @Published private(set) var phase: Phase = .welcome
     /// Réveil de Suki après le déverrouillage : elle ouvre les yeux, puis rejoint sa place.
     @Published var waking: Waking?
+    /// Premier démarrage : le coffre est créé, Suki pose encore ses questions.
+    @Published var guiding = false
     var wakeTask: Task<Void, Never>?
     @Published var sukiOpen: SukiAdvice?
     @Published var sukiLater: Set<String> = []
     @Published var sukiItemId: String?
-    @Published var openSentinel = false
+    /// Onglet de cette fiche : Suki n'en parle pas depuis un autre.
+    var sukiItemTab = TabID.home
+    enum TabID: Hashable { case home, items, sentinel, search }
+    @Published var tab = TabID.home
+    /// Écrans ouverts dans l'onglet Éléments ; vidé au verrouillage.
+    @Published var itemsPath: [Route] = []
+    /// Pilule ouverte sous la barre du haut : une seule à la fois.
+    @Published var openPill: OpenPill?
+    /// Sélection de plusieurs éléments : sa pilule prend la place de Suki.
+    @Published var selecting = false
+    /// Verrouillé à la main : Face ID attend qu'on le demande, sinon le coffre se rouvrirait aussitôt.
+    private(set) var lockedByHand = false
     @Published var toastSecret = false
     @Published private(set) var items: [Item] = []
     @Published var error: String?
@@ -57,7 +70,6 @@ final class AppModel: ObservableObject {
     /// Feuilles ouvertes depuis n'importe quel onglet (comme 1Password : réglages et générateur depuis le compte).
     @Published var showSettings = false
     @Published var showGenerator = false
-    @Published var showNewItem = false
     @Published var moving: Item?
     /// Valeur affichée en grand (caractères numérotés).
     @Published var largeType: LargeTypeValue?
@@ -75,7 +87,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastSync: Date?
     @Published private(set) var syncing = false
     /// Sentinelle : éléments dont le mot de passe apparaît dans une fuite connue (nil : pas encore vérifié).
-    @Published var breached: Set<String>?
+    @Published var breached: Set<String>? { didSet { analyse() } }
+    /// Rapport de la Sentinelle, recalculé quand le coffre change et non à chaque affichage.
+    @Published private(set) var sentinel = SentinelReport()
+    /// Éléments à changer (fuite, réutilisé, faible), et ceux qui expirent bientôt.
+    private(set) var alertIds = Set<String>()
+    private(set) var expiringIds = Set<String>()
     @Published private(set) var breachStatus: String?
 
     private(set) var vault: Vault?
@@ -108,12 +125,9 @@ final class AppModel: ObservableObject {
     @AppStorage("generator") private var generatorJSON = ""
 
     // 0.3.0 : équité avec Windows 0.3.0.
-    /// Mode présentation (Windows 0.2.0) : aucun secret ne peut s'afficher ; copier fonctionne toujours. Jamais
-    /// enregistré, arrêté au verrouillage.
-    @Published var presentationMode = false
-    /// L'écran est enregistré, diffusé ou recopié (AirPlay, câble) : même protection, automatiquement.
+    /// L'écran est enregistré, diffusé ou recopié (AirPlay, câble) : aucun secret ne peut s'afficher, copier fonctionne toujours.
     @Published private(set) var screenCaptured = false
-    var hidesSecrets: Bool { presentationMode || screenCaptured }
+    var hidesSecrets: Bool { screenCaptured }
     /// Sauvegarde automatique quotidienne sur cet iPhone (dossier « Sauvegardes » de l'app, visible dans Fichiers).
     @Published var autoBackup: Bool { didSet { UserDefaults.standard.set(autoBackup, forKey: "autoBackup") } }
     /// Rappels d'échéance (cartes, pièces d'identité, documents) : notifications locales, sans détail sur l'écran verrouillé.
@@ -163,6 +177,11 @@ final class AppModel: ObservableObject {
     /// Coffre existant choisi dans l'app Fichiers. Le fichier est d'abord lu (ce qui demande au service de le
     /// télécharger s'il ne l'est pas encore) et vérifié, puis asukey garde un signet pour le rouvrir.
     func choose(existing url: URL) async {
+        if await prepare(url) { phase = .locked }
+    }
+
+    /// Lit, vérifie et retient le fichier choisi, sans changer d'écran : l'accueil demande ensuite le mot de passe.
+    func prepare(_ url: URL) async -> Bool {
         _ = url.startAccessingSecurityScopedResource()
         importing = true
         defer { importing = false }
@@ -174,37 +193,46 @@ final class AppModel: ObservableObject {
         case .success(let d): data = d
         case .failure(let e):
             error = "asukey ne peut pas lire ce fichier : \(e.readable)\n\nOuvre l'app pCloud (ou OneDrive…), vérifie que tu es connecté, rends le fichier disponible hors ligne si l'option existe, puis réessaie."
-            return
+            return false
         }
         guard (try? VaultFile.parse(data)) != nil else {
             error = "« \(url.lastPathComponent) » n'est pas un coffre asukey (fichier .vault créé par asukey sur Windows, Mac, iPhone ou iPad)."
-            return
+            return false
         }
         do {
             try VaultLocation.remember(url)
         } catch {
             self.error = "asukey ne peut pas garder l'accès à ce fichier : \(error.readable)\n\nDans l'app pCloud, rends le fichier (ou son dossier) disponible hors ligne, puis choisis-le de nouveau."
-            return
+            return false
         }
         vaultURL = url
         lockPhoto = ""
         Keychain.removeDataKey()
         LocalCache.store(data)   // copie hors ligne dès maintenant
-        phase = .locked
+        return true
     }
 
     /// Nouveau coffre, rangé dans « Sur mon iPhone › asukey » (déplaçable ensuite vers OneDrive avec Fichiers).
-    func create(password: String, firstName: String) async throws {
+    /// Il s'affiche à la fin des questions de l'accueil (`finishGuide`), qui propose aussi Face ID.
+    func create(password: String, firstName: String, photo: String?) async throws {
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         var url = docs.appendingPathComponent("asukey.vault")
         var n = 2
         while FileManager.default.fileExists(atPath: url.path) { url = docs.appendingPathComponent("asukey \(n).vault"); n += 1 }
         let v = try await Vault.create(url: url, password: password, firstName: firstName)
+        if let photo { try v.setProfile(firstName: firstName, lastName: "", photo: photo) }
         try VaultLocation.remember(url)
         vaultURL = url
         LocalCache.remove()
-        if biometryEnabled && Keychain.biometryAvailable { Keychain.storeDataKey(v.dataKeyForKeychain) }
+        Keychain.removeDataKey()
+        guiding = true
         opened(v, offline: false)
+    }
+
+    /// Coffre d'un autre appareil, choisi puis ouvert pendant l'accueil.
+    func adopt(password: String, secretKey: String?) async throws {
+        guiding = true
+        do { try await unlock(password: password, secretKey: secretKey) } catch { guiding = false; throw error }
     }
 
     func forgetVault() {
@@ -305,13 +333,15 @@ final class AppModel: ObservableObject {
     }
 
     private func opened(_ v: Vault, offline: Bool) {
+        let reopened = phase == .unlocked   // retour de la connexion : l'écran en cours reste affiché
         vault = v
         self.offline = offline
         pendingSave = false
         lockPhoto = v.profilePhoto ?? ""
         refresh()
+        lockedByHand = false
+        if !guiding && !reopened { beginWake() }
         phase = .unlocked
-        beginWake()
         startTimer()
         if offline {
             show("Hors ligne : coffre ouvert en lecture seule")
@@ -326,13 +356,15 @@ final class AppModel: ObservableObject {
         runPendingQuickAction()
     }
 
-    func lock() {
+    func lock(byHand: Bool = false) {
         guard phase == .unlocked else { return }
+        lockedByHand = byHand
         // Dernière tentative pour une modification restée en mémoire.
         if pendingSave, let v = vault, !offline, (try? v.save()) != nil { pendingSave = false }
         timer?.invalidate(); timer = nil
         vault = nil
         items = []
+        analyse()
         editing = nil
         versionsFor = nil
         passwordChange = nil
@@ -340,17 +372,18 @@ final class AppModel: ObservableObject {
         largeType = nil
         showSettings = false
         showGenerator = false
-        showNewItem = false
+        openPill = nil
+        selecting = false
+        tab = .home
+        itemsPath = []
         breached = nil
         offline = false
         pendingSave = false
-        presentationMode = false
         showProfile = false
         cancelWake()
         sukiOpen = nil
         sukiLater = []
         sukiItemId = nil
-        openSentinel = false
         toastSecret = false
         Strength.clearCache()
         phase = .locked
@@ -447,7 +480,7 @@ final class AppModel: ObservableObject {
         Task { await LocalCache.update(from: url) }
     }
 
-    func refresh() { items = vault?.items ?? []; revision += 1 }
+    func refresh() { items = vault?.items ?? []; revision += 1; analyse() }
 
     // MARK: Liste
 
@@ -564,6 +597,7 @@ final class AppModel: ObservableObject {
 
     func viewed(_ item: Item) {
         sukiItemId = item.id
+        sukiItemTab = tab
         var r = recent.filter { $0 != item.id }
         r.insert(item.id, at: 0)
         recent = Array(r.prefix(12))
@@ -576,15 +610,6 @@ final class AppModel: ObservableObject {
     /// Éléments ouverts au moins deux fois, les plus utilisés d'abord.
     var frequentItems: [Item] {
         usage.filter { $0.value >= 2 }.sorted { $0.value > $1.value }.compactMap { item($0.key) }.filter { $0.isActive }
-    }
-
-    /// Répartition de la robustesse (Fantastique … Très faible), comme la Sentinelle de Windows.
-    var strengthBuckets: [Int] {
-        var b = [0, 0, 0, 0, 0]
-        for it in items where it.isActive && !it.field("password").isEmpty {
-            b[Theme.bucket(Strength.evaluate(it.field("password")).bits)] += 1
-        }
-        return b
     }
 
     var recentItems: [Item] { recent.compactMap { item($0) }.filter { $0.isActive } }
@@ -631,10 +656,12 @@ final class AppModel: ObservableObject {
 
     // MARK: Sentinelle
 
-    var sentinel: SentinelReport {
+    private func analyse() {
         var r = Sentinel.analyse(items)
         if let b = breached { r.breached = items.filter { $0.isActive && b.contains($0.id) } }
-        return r
+        sentinel = r
+        alertIds = Set((r.breached + r.reused + r.weak).map(\.id))
+        expiringIds = Set(r.expiring.map(\.id))
     }
 
     func checkBreaches() async {

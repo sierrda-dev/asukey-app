@@ -12,9 +12,17 @@ struct SharedFile: Identifiable {
 }
 
 struct ActivitySheet: UIViewControllerRepresentable {
-    let file: SharedFile
+    var items: [Any]
+    /// Vrai quand le partage a abouti (envoyé, enregistré, imprimé), faux s'il a été annulé.
+    var done: (Bool) -> Void = { _ in }
+
+    init(file: SharedFile, done: @escaping (Bool) -> Void = { _ in }) { items = [file.url]; self.done = done }
+    init(text: String) { items = [text] }
+
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [file.url], applicationActivities: nil)
+        let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        vc.completionWithItemsHandler = { _, completed, _, _ in done(completed) }
+        return vc
     }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
@@ -47,7 +55,7 @@ struct DataSettings: View {
     @State private var confirmTravel = false
 
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 if model.editableVaults.count > 1 {
                     Picker("Importer dans", selection: $importTarget) {
@@ -80,7 +88,7 @@ struct DataSettings: View {
 
             Section {
                 if let v = model.vault, v.isTravelMode {
-                    Label("Mode voyage activé", systemImage: "airplane").foregroundStyle(.orange)
+                    Label("Mode voyage activé", systemImage: "airplane").foregroundStyle(Theme.warn)
                     Button("Réintégrer l'archive de voyage…") { pick(.travelArchive) }
                 } else {
                     Button("Activer le Mode voyage…", systemImage: "airplane") { confirmTravel = true }
@@ -184,7 +192,8 @@ struct BackupsView: View {
                                 Button("Restaurer…", systemImage: "clock.arrow.circlepath") { restoring = b }
                                 Button("Partager…", systemImage: "square.and.arrow.up") { share = SharedFile(url: b.url, temporary: false) }
                                 Button("Supprimer", systemImage: "trash", role: .destructive) { model.deleteBackup(b) }
-                            } label: { FieldMenuLabel() }
+                            } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                            .accessibilityLabel("Actions")
                         }
                     }
                 }

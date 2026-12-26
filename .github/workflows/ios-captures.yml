@@ -1,0 +1,32 @@
+# Captures de l'app iPhone (clair et sombre) dans le simulateur, avec le coffre d'exemple : à regarder avant de fusionner un
+# changement d'interface. Artefact « captures-iphone ».
+name: Captures iPhone
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-captures.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  captures:
+    name: Captures de l'app iPhone
+    # Intel, comme le reste de la CI Apple : ces machines-là démarrent tout de suite.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compiler et capturer
+        run: ios/scripts/captures.sh captures
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures-iphone
+          path: ios/captures/
+          if-no-files-found: error

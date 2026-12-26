@@ -1,9 +1,9 @@
 import CoffreKit
 import SwiftUI
 
-/// Rubriques de l'accueil, à afficher, masquer et réordonner.
+/// Rubriques de l'accueil, à afficher, masquer et réordonner. Les alertes sont dans la Sentinelle.
 enum HomeSection: String, CaseIterable, Identifiable {
-    case sentinel, pinned, favorites, created, frequent, recent
+    case pinned, favorites, recent, created, frequent
     var id: String { rawValue }
 
     var title: String {
@@ -11,40 +11,26 @@ enum HomeSection: String, CaseIterable, Identifiable {
         case .pinned: return "Champs épinglés"
         case .favorites: return "Favoris"
         case .recent: return "Consultés récemment"
-        case .created: return "Récemment créé"
-        case .frequent: return "Fréquemment utilisé"
-        case .sentinel: return "Alertes de la Sentinelle"
+        case .created: return "Créés récemment"
+        case .frequent: return "Souvent utilisés"
         }
     }
 
     var symbol: String {
         switch self {
-        case .pinned: return "pin.fill"
-        case .favorites: return "star.fill"
-        case .recent: return "clock.fill"
-        case .created: return "plus.circle.fill"
-        case .frequent: return "chevron.forward.2"
-        case .sentinel: return "exclamationmark.shield.fill"
-        }
-    }
-
-    var color: Color {
-        switch self {
-        case .pinned: return .purple
-        case .favorites: return .orange
-        case .recent: return .teal
-        case .created: return Theme.accent
-        case .frequent: return .green
-        case .sentinel: return .red
+        case .pinned: return "pin"
+        case .favorites: return "star"
+        case .recent: return "clock"
+        case .created: return "plus.circle"
+        case .frequent: return "repeat"
         }
     }
 }
 
-/// Ordre, rubriques masquées et rubriques repliées de l'accueil, gardés sur cet iPhone.
+/// Ordre et rubriques masquées de l'accueil, gardés sur cet iPhone.
 struct HomeLayout: DynamicProperty {
-    @AppStorage("homeOrder2") private var orderRaw = "sentinel,pinned,favorites,created,frequent,recent"
-    @AppStorage("homeHidden2") private var hiddenRaw = "recent"
-    @AppStorage("homeCollapsed") private var collapsedRaw = ""
+    @AppStorage("homeOrder3") private var orderRaw = "pinned,favorites,recent,created,frequent"
+    @AppStorage("homeHidden3") private var hiddenRaw = "created,frequent"
 
     var order: [HomeSection] {
         get {
@@ -61,139 +47,67 @@ struct HomeLayout: DynamicProperty {
     }
 
     var visible: [HomeSection] { order.filter { !hidden.contains($0) } }
-
-    func expanded(_ s: HomeSection) -> Binding<Bool> {
-        Binding(
-            get: { !collapsedRaw.split(separator: ",").contains(Substring(s.rawValue)) },
-            set: { open in
-                var set = Set(collapsedRaw.split(separator: ",").map(String.init))
-                if open { set.remove(s.rawValue) } else { set.insert(s.rawValue) }
-                collapsedRaw = set.sorted().joined(separator: ",")
-            })
-    }
 }
 
 // MARK: Accueil
 
-/// Accueil personnalisable : alertes, champs épinglés, favoris, récents. Six éléments par rubrique.
+/// Accueil : ce que tu ouvres le plus, sans cartes ni compteurs. Six éléments par rubrique.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     private var layout = HomeLayout()
     @State private var customize = false
 
     var body: some View {
+        let empty = model.count(.all) == 0 && model.count(.archive) == 0
         List {
-            if model.offline || model.pendingSave {
-                Section {
-                    SyncBanner().listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-                }
+            if model.offline || model.pendingSave { SyncBanner() }
+            if !empty {
+                ForEach(layout.visible) { block($0) }
+                Button("Personnaliser l'accueil") { customize = true }
+                    .buttonStyle(SoftPillButton())
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 10)
+                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
-            if model.count(.all) == 0 && model.count(.archive) == 0 {
-                Section {
-                    ContentUnavailableView {
-                        Label("Ton coffre est vide", systemImage: "lock.rectangle.stack")
-                    } description: {
-                        Text("Ajoute un identifiant, une carte bancaire, une note sécurisée…")
-                    } actions: {
-                        Button("Nouvel élément") { model.showNewItem = true }
-                            .buttonStyle(.glassProminent)
-                            .disabled(!model.canCreate)
-                    }
-                    .listRowBackground(Color.clear)
-                }
-            } else {
-                ForEach(layout.visible) { section in
-                    homeBlock(section)
+        }
+        .quietList()
+        .overlay {
+            if empty {
+                ContentUnavailableView {
+                    Label("Ton coffre est vide", systemImage: "tray")
+                } description: {
+                    Text("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +.")
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(14)
         .navigationTitle("Accueil")
         .refreshable { await model.sync(quiet: false, fetch: true) }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Personnaliser l'accueil", systemImage: "slider.horizontal.3") { customize = true }
-            }
-        }
         .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }
     }
 
     @ViewBuilder
-    private func homeBlock(_ section: HomeSection) -> some View {
-        let open = layout.expanded(section)
+    private func block(_ section: HomeSection) -> some View {
         switch section {
-        case .sentinel:
-            let kinds = SentinelView.Kind.allCases.filter { !$0.items(model.sentinel).isEmpty }
-            if !kinds.isEmpty {
-                Section {
-                    if open.wrappedValue {
-                        ForEach(kinds, id: \.self) { kind in
-                            NavigationLink(value: Route.sentinelList(kind.rawValue)) {
-                                HStack(spacing: 14) {
-                                    PastelIcon(symbol: kind.symbol, color: kind.color, size: 36)
-                                    Text(kind.title)
-                                    Spacer()
-                                    Text("\(kind.items(model.sentinel).count)").foregroundStyle(.secondary).monospacedDigit()
-                                }
-                            }
-                        }
-                    }
-                } header: {
-                    CollapsibleHeader(title: section.title, symbol: section.symbol, color: section.color, expanded: open)
-                        .textCase(nil)
-                }
-            }
         case .pinned:
             let fields = model.pinnedFields
             if !fields.isEmpty {
                 Section {
-                    if open.wrappedValue {
-                        ForEach(fields) { field in
-                            PinnedFieldRow(item: field.item, field: field.field, label: field.label, secret: field.secret)
-                        }
-                    }
-                } header: {
-                    CollapsibleHeader(title: section.title, symbol: section.symbol, color: section.color, expanded: open)
-                        .textCase(nil)
-                }
+                    ForEach(fields) { PinnedFieldRow(item: $0.item, field: $0.field, label: $0.label, secret: $0.secret) }
+                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                } header: { GroupTitle(section.title) }
             }
-        case .favorites:
-            homeSection(section, items: Array(model.list(for: .favorites).prefix(6)), open: open)
-        case .created:
-            homeSection(section, items: Array(model.list(for: .all).sorted { $0.created > $1.created }.prefix(6)), open: open)
-        case .frequent:
-            homeSection(section, items: Array(model.frequentItems.prefix(6)), open: open)
-        case .recent:
-            homeSection(section, items: Array(model.recentItems.prefix(6)), open: open)
+        case .favorites: list(section, model.list(for: .favorites))
+        case .recent: list(section, model.recentItems)
+        case .created: list(section, model.list(for: .all).sorted { $0.created > $1.created })
+        case .frequent: list(section, model.frequentItems)
         }
     }
 
     @ViewBuilder
-    private func homeSection(_ section: HomeSection, items: [Item], open: Binding<Bool>) -> some View {
+    private func list(_ section: HomeSection, _ items: [Item]) -> some View {
         if !items.isEmpty {
-            Section {
-                if open.wrappedValue {
-                    ForEach(items) { itemLink($0) }
-                }
-            } header: {
-                CollapsibleHeader(title: section.title, symbol: section.symbol, color: section.color, expanded: open)
-                    .textCase(nil)
-            }
+            Section { ForEach(items.prefix(6)) { ItemLink(item: $0) } } header: { GroupTitle(section.title) }
         }
-    }
-
-    private func itemLink(_ item: Item) -> some View {
-        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
-            .contextMenu { ItemMenu(item: item) }
-            .swipeActions(edge: .leading) {
-                if !item.field("password").isEmpty {
-                    Button { model.copy(item.field("password"), secret: true, what: "Mot de passe copié") } label: {
-                        Label("Copier le mot de passe", systemImage: "key.fill")
-                    }
-                    .tint(Theme.accent)
-                }
-            }
     }
 }
 
@@ -211,10 +125,10 @@ struct PinnedFieldRow: View {
         TimelineView(.periodic(from: .now, by: isTotp ? 1 : 3600)) { ctx in
             let code = isTotp ? (try? Totp.code(raw, at: ctx.date))?.code : nil
             Button { copy(code ?? raw) } label: {
-                HStack(spacing: 12) {
-                    ItemIcon(item: item, size: 32)
+                HStack(spacing: 14) {
+                    ItemIcon(item: item, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Theme.capitalized(label)) · \(item.title)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text("\(Theme.capitalized(label)) · \(item.title)").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                         Group {
                             if let code { Text(model.hidesSecrets ? "••• •••" : Theme.spaced(code)).contentTransition(.numericText()) }
                             else if secret { Text("••••••••••") }
@@ -225,7 +139,7 @@ struct PinnedFieldRow: View {
                         .lineLimit(1)
                     }
                     Spacer()
-                    Image(systemName: "doc.on.doc").foregroundStyle(Theme.accent).accessibilityHidden(true)
+                    Image(systemName: "doc.on.doc").foregroundStyle(.secondary).accessibilityHidden(true)
                 }
             }
             .accessibilityLabel("Copier \(label) de \(item.title)")
@@ -264,8 +178,8 @@ struct CustomizeHomeView: View {
                             HStack(spacing: 12) {
                                 Image(systemName: hidden.contains(s) ? "circle" : "checkmark.circle.fill")
                                     .font(.title3)
-                                    .foregroundStyle(hidden.contains(s) ? Color.secondary : Theme.accent)
-                                PastelIcon(symbol: s.symbol, color: s.color, size: 30, circle: true)
+                                    .foregroundStyle(hidden.contains(s) ? Color.secondary : Color.primary)
+                                SoftIcon(symbol: s.symbol, size: 32)
                                 Text(s.title).foregroundStyle(.primary)
                             }
                         }
@@ -297,7 +211,7 @@ struct CustomizeHomeView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("OK", role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() }
+                    Button("OK", role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() }.buttonStyle(.glassProminent).tint(Theme.accentFill).foregroundStyle(.white)
                 }
             }
             .onAppear { order = layout.order; hidden = layout.hidden }

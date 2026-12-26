@@ -3,108 +3,59 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Réglages de cet iPhone, organisés en pages comme 1Password : profil, Général, Apparence, Sécurité,
-/// Confidentialité, Remplissage automatique, Synchronisation, À propos.
+/// Réglages de cet iPhone, en pages. Le profil, le générateur et le verrouillage sont dans la pilule du compte.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    @State private var editProfile = false
 
     var body: some View {
         List {
             Section {
-                Button { editProfile = true } label: {
-                    HStack(spacing: 14) {
-                        Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 52)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(model.vault?.profileName.isEmpty == false ? model.vault!.profileName : "Mon coffre").font(.headline)
-                            Text(model.vaultName).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                            SyncStatus()
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                    }
-                    .padding(.vertical, 4)
-                    .foregroundStyle(.primary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Modifier le profil")
+                page("Apparence", "circle.lefthalf.filled") { AppearanceSettings() }
+                page("Sécurité", "lock") { SecuritySettings() }
+                page("Confidentialité", "hand.raised") { PrivacySettings() }
+                page("Remplissage automatique", "rectangle.and.pencil.and.ellipsis") { AutoFillSettings() }
+                page("Alias e-mail", "envelope") { AliasSettings() }
             }
-
             Section {
-                page("Général", "gearshape.fill", .blue) { GeneralSettings() }
-                page("Apparence", "paintpalette.fill", .pink) { AppearanceSettings() }
-                page("Sécurité", "lock.fill", .orange) { SecuritySettings() }
-                page("Confidentialité", "checkmark.shield.fill", .green) { PrivacySettings() }
-                page("Remplissage automatique", "rectangle.and.pencil.and.ellipsis", .gray) { AutoFillSettings() }
-                page("Générateur", "envelope.badge.shield.half.filled", .mint) { AliasSettings() }
-                page("Synchronisation", "arrow.triangle.2.circlepath", .teal) { SyncSettings() }
+                page("Synchronisation", "arrow.triangle.2.circlepath") { SyncSettings() }
+                page("Coffres et partage", "person.2") { VaultsSettings() }
+                page("Données", "externaldrive") { DataSettings() }
             }
-
-            Section {
-                page("Coffres et partage", "person.2.fill", .indigo) { VaultsSettings() }
-                page("Données", "externaldrive.fill", .brown) { DataSettings() }
-            }
-
-            Section {
-                page("À propos", "info.circle.fill", .purple) { AboutSettings() }
-            }
+            Section { page("À propos", "info.circle") { AboutSettings() } }
         }
+        .listStyle(.plain)
+        .listSectionSpacing(14)
+        .scrollContentBackground(.hidden)
+        .background(Theme.page)
         .navigationTitle("Réglages")
-        .sheet(isPresented: $editProfile) { ProfileSheet().environmentObject(model) }
+        .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func page<D: View>(_ title: String, _ symbol: String, _ color: Color, @ViewBuilder _ dest: @escaping () -> D) -> some View {
+    private func page<D: View>(_ title: String, _ symbol: String, @ViewBuilder _ dest: @escaping () -> D) -> some View {
         NavigationLink {
             dest()
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Terminé") { model.showSettings = false }
-                    }
-                }
         } label: {
             HStack(spacing: 14) {
-                PastelIcon(symbol: symbol, color: color, size: 36)
+                SoftIcon(symbol: symbol)
                 Text(title)
             }
-            .padding(.vertical, 2)
+            .frame(minHeight: 44)
         }
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 }
 
 // MARK: Pages
-
-private struct GeneralSettings: View {
-    @EnvironmentObject var model: AppModel
-    var body: some View {
-        Form {
-            Section {
-                Picker("Effacer après", selection: $model.clipboardSeconds) {
-                    Text("30 secondes").tag(30)
-                    Text("1 minute").tag(60)
-                    Text("2 minutes").tag(120)
-                    Text("Jamais").tag(0)
-                }
-            } header: { Text("Presse-papiers") } footer: {
-                Text("Les mots de passe et codes copiés s'effacent après ce délai et ne passent jamais sur tes autres appareils Apple.")
-            }
-            Section {
-                Button("Générateur de mots de passe…") {
-                    model.showSettings = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { model.showGenerator = true }
-                }
-            }
-        }
-    }
-}
 
 private struct AppearanceSettings: View {
     @AppStorage(SiteLogos.settingKey) private var logos = true
     @AppStorage(Suki.key) private var suki = Suki.always
     @State private var cleared = false
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 Picker("Suki", selection: $suki) {
                     Text("Toujours").tag(Suki.always)
@@ -130,7 +81,7 @@ private struct AppearanceSettings: View {
 private struct SecuritySettings: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 if Keychain.biometryAvailable {
                     Toggle("Déverrouiller avec \(Keychain.biometryName)", isOn: Binding(get: { model.biometryEnabled }, set: { model.setBiometry($0) }))
@@ -151,12 +102,14 @@ private struct SecuritySettings: View {
                 }
             } footer: { Text("Le contenu est toujours masqué dans le sélecteur d'apps.") }
             Section {
-                Toggle("Mode présentation", isOn: $model.presentationMode)
+                Picker("Effacer ce qui est copié", selection: $model.clipboardSeconds) {
+                    Text("Après 30 secondes").tag(30)
+                    Text("Après 1 minute").tag(60)
+                    Text("Après 2 minutes").tag(120)
+                    Text("Jamais").tag(0)
+                }
             } footer: {
-                Text("Pour une démonstration ou un partage d'écran : aucun secret ne peut s'afficher, copier fonctionne toujours. Activé tout seul pendant un enregistrement, une recopie AirPlay ou un partage d'écran. Arrêté au verrouillage.")
-            }
-            Section {
-                Button("Verrouiller maintenant", role: .destructive) { model.lock() }
+                Text("Les mots de passe et codes copiés s'effacent du presse-papiers et ne passent jamais sur tes autres appareils Apple. Pendant un enregistrement ou un partage d'écran, asukey masque tous les secrets.")
             }
         }
     }
@@ -165,7 +118,7 @@ private struct SecuritySettings: View {
 private struct PrivacySettings: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 Toggle("Vérifier les fuites de mots de passe", isOn: $model.breachCheck)
             } header: { Text("Sentinelle") } footer: {
@@ -189,11 +142,11 @@ private struct AutoFillSettings: View {
     @EnvironmentObject var model: AppModel
     @State private var on = false
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 #if AUTOFILL
                 LabeledContent("asukey dans les mots de passe") {
-                    Text(on ? "Activé" : "Désactivé").foregroundStyle(on ? .green : .secondary)
+                    Text(on ? "Activé" : "Désactivé").foregroundStyle(on ? Theme.good : Color.secondary)
                 }
                 if !on {
                     Text("Réglages › Général › Remplissage automatique et mots de passe › active « asukey ».")
@@ -215,7 +168,7 @@ private struct AutoFillSettings: View {
     }
 }
 
-/// Alias e-mail (Windows 0.4.1, Réglages › Générateur) : service, jeton d'API (trousseau de cet iPhone), domaine
+/// Alias e-mail (Windows 0.4.1, Réglages › Alias e-mail) : service, jeton d'API (trousseau de cet iPhone), domaine
 /// addy.io, serveur auto-hébergé, alias d'essai.
 private struct AliasSettings: View {
     @EnvironmentObject var model: AppModel
@@ -228,7 +181,7 @@ private struct AliasSettings: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 Picker("Service d'alias e-mail", selection: $service) {
                     Text("Aucun").tag("")
@@ -291,7 +244,7 @@ private struct SyncSettings: View {
     @State private var confirmForget = false
     @State private var pickFolder = false
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 LabeledContent("Fichier", value: model.vaultName)
                 LabeledContent("État") { SyncStatus() }
@@ -306,7 +259,7 @@ private struct SyncSettings: View {
                 if let name = model.folderName {
                     LabeledContent("Dossier autorisé", value: name)
                     if !FolderAccess.covers(model.vaultURL) {
-                        Label("Ce dossier ne contient pas le fichier du coffre", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        Label("Ce dossier ne contient pas le fichier du coffre", systemImage: "exclamationmark.triangle.fill").foregroundStyle(Theme.warn)
                     }
                     Button("Changer de dossier…") { pickFolder = true }
                     Button("Retirer l'accès", role: .destructive) { model.forgetFolder() }
@@ -334,7 +287,7 @@ private struct SyncSettings: View {
 private struct AboutSettings: View {
     private let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.3.0"
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 VStack(spacing: 10) {
                     LogoMark(size: 72)
