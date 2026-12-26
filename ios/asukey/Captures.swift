@@ -9,6 +9,8 @@ import UIKit
 enum Captures {
     /// Une touche tapée sur l'écran verrouillé, pour photographier la vague.
     static let typing = Notification.Name("captures.saisie")
+    /// Fait comme si Face ID était configuré, ce que le simulateur ne propose pas.
+    static var faceID = false
     private static var started = false
     private static var out = URL(fileURLWithPath: "/")
 
@@ -73,6 +75,13 @@ enum Captures {
 
     private static func lock(_ model: AppModel, _ theme: String, _ password: String) async {
         await shot("\(theme)-12-verrouillage")
+        model.scanning = true
+        await shot("\(theme)-16-face-id", after: 2)
+        faceID = true
+        model.scanning = false
+        await shot("\(theme)-17-face-id-refuse", after: 2)
+        faceID = false
+        model.objectWillChange.send()
         Motion.pace = 12
         for _ in 0..<5 { NotificationCenter.default.post(name: typing, object: nil); await wait(0.15) }
         await take("\(theme)-13-verrouillage-saisie")

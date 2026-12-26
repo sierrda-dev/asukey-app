@@ -2,8 +2,9 @@ import CoffreKit
 import SwiftUI
 import UIKit
 
-/// Écran de verrouillage épuré, comme sous Windows et sur Mac : Suki dort derrière la photo du profil (ou le logo) ; Face ID en
-/// bouton principal, champ du mot de passe ; jamais le nom. Chaque touche lance une vague autour de la photo, qui retombe
+/// Écran de verrouillage épuré, comme sous Windows et sur Mac : Suki dort derrière la photo du profil (ou le logo). Pendant
+/// Face ID, elle ouvre un œil puis regarde vers le haut, et rien ne double la demande d'iOS ; le bouton et le mot de passe ne
+/// viennent qu'en cas d'échec. Jamais le nom. Chaque touche lance une vague autour de la photo, qui retombe
 /// d'elle-même. Coffre ouvert : Suki se réveille, puis glisse à sa place en bas à droite (`AppModel.waking`).
 struct LockView: View {
     @EnvironmentObject var model: AppModel
@@ -20,16 +21,19 @@ struct LockView: View {
     @State private var pulse = 0
     @State private var confirmForget = false
     @State private var needsSecretKey = false
+    /// Face ID a été proposé, ou n'a pas à l'être : le mot de passe peut s'afficher.
+    @State private var ready = false
     @FocusState private var focused: Bool
 
     /// Où en est Suki ; `lift` : hauteur de son centre par rapport à celui de la photo.
     private enum Pose {
-        case asleep, peeking, drowsy, surprised, happy, home
+        case asleep, peeking, watching, drowsy, surprised, happy, home
 
         var mood: Mood {
             switch self {
             case .asleep: return .asleep
             case .peeking: return .peeking
+            case .watching: return .lookingUp
             case .drowsy: return .drowsy
             case .surprised: return .surprised
             case .happy: return .happy
@@ -37,8 +41,8 @@ struct LockView: View {
             }
         }
         var up: Bool { self == .surprised || self == .happy || self == .home }
-        var lift: CGFloat { up ? -79 : self == .asleep ? -57 : -62 }
-        var tilt: Double { up ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
+        var lift: CGFloat { up ? -79 : self == .asleep ? -57 : self == .watching ? -66 : -62 }
+        var tilt: Double { up || self == .watching ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
         /// Endormie, ses yeux restent au-dessus de la photo.
         var face: CGFloat { self == .home ? 0 : up ? -3 : -25 }
     }
@@ -48,6 +52,8 @@ struct LockView: View {
 
     private var photo: UIImage? { Avatar.image(model.lockPhoto) }
     private var gliding: Bool { model.waking == .gliding }
+    /// Pendant Face ID et le réveil, seulement Suki et la photo.
+    private var bare: Bool { !ready || model.scanning || model.waking != nil }
 
     var body: some View {
         GeometryReader { geo in
@@ -58,11 +64,11 @@ struct LockView: View {
                     Group {
                         VStack(spacing: 5) {
                             Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold))
-                            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary).opacity(pose.up ? 0 : 1)
+                            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary).opacity(bare ? 0 : 1).accessibilityHidden(bare)
                         }
                         .multilineTextAlignment(.center)
                         .padding(.top, 10)
-                        panel.padding(.top, 34)
+                        panel.padding(.top, 34).opacity(bare ? 0 : 1).accessibilityHidden(bare)
                     }
                     .opacity(gliding ? 0 : 1)
                     Spacer(minLength: 16)
@@ -76,7 +82,7 @@ struct LockView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
             .coordinateSpace(.named("lock"))
-            .overlay(alignment: .topTrailing) { menu.opacity(gliding ? 0 : 1) }
+            .overlay(alignment: .topTrailing) { menu.opacity(bare ? 0 : 1).disabled(bare) }
         }
         .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
         .allowsHitTesting(!gliding)
@@ -88,8 +94,12 @@ struct LockView: View {
         .task {
             needsSecretKey = model.needsSecretKey()
             guard model.phase == .locked else { return }
-            if !model.canUseBiometry { focused = true } else if !model.lockedByHand { await model.unlockWithBiometry() }
+            let scan = model.canUseBiometry
+            if scan && !model.lockedByHand { await model.unlockWithBiometry() }
+            withAnimation(Motion.pop) { ready = true }
+            if !scan { focused = true }
         }
+        .task(id: model.scanning) { await watch() }
         .task(id: model.waking) { await wake() }
         #if CAPTURES
         .onReceive(NotificationCenter.default.publisher(for: Captures.typing)) { _ in password += "•" }
@@ -141,6 +151,19 @@ struct LockView: View {
         }
         .frame(width: size.width, height: size.height)
         .accessibilityHidden(true)
+    }
+
+    /// Pendant Face ID : un œil, puis les deux vers le haut de l'écran, où iOS montre le scan. Refusé, elle se rendort.
+    private func watch() async {
+        guard model.phase == .locked, model.waking == nil else { return }
+        if model.scanning {
+            withAnimation(Self.spring) { pose = .peeking }
+            await Motion.wait(0.25)
+            guard !Task.isCancelled, model.scanning else { return }
+            withAnimation(Self.spring) { pose = .watching }
+        } else if pose == .peeking || pose == .watching {
+            withAnimation(Self.spring) { pose = .asleep }
+        }
     }
 
     /// Le réveil : les yeux à moitié, puis grands ouverts, un sourire, et son visage de tous les jours en arrivant à sa place.
@@ -211,7 +234,7 @@ struct LockView: View {
                     .opacity(model.waking == nil ? 1 : 0)   // ouvert ensuite par Face ID : l'erreur n'a plus lieu d'être
             }
         }
-        .disabled(busy || model.waking != nil)
+        .disabled(busy || bare)
     }
 
     private var line: some View { Rectangle().fill(Theme.hairline).frame(height: 1) }

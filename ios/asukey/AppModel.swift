@@ -263,7 +263,15 @@ final class AppModel: ObservableObject {
         return Keychain.secretKey(id: id) == nil
     }
 
-    var canUseBiometry: Bool { biometryEnabled && Keychain.biometryAvailable && Keychain.hasDataKey }
+    /// Face ID (ou Touch ID) en cours, jusqu'à l'ouverture du coffre : Suki regarde, et l'écran verrouillé ne montre rien d'autre.
+    @Published var scanning = false
+
+    var canUseBiometry: Bool {
+        #if CAPTURES
+        if Captures.faceID { return true }
+        #endif
+        return biometryEnabled && Keychain.biometryAvailable && Keychain.hasDataKey
+    }
 
     func unlock(password: String, secretKey: String?) async throws {
         guard let url = vaultURL else { throw VaultError("MISSING", "Fichier du coffre introuvable : choisis-le de nouveau") }
@@ -290,7 +298,10 @@ final class AppModel: ObservableObject {
     }
 
     func unlockWithBiometry() async {
-        guard let url = vaultURL, let key = await Keychain.dataKey(reason: "Déverrouiller asukey") else { return }
+        guard !scanning, let url = vaultURL else { return }
+        scanning = true
+        defer { scanning = false }
+        guard let key = await Keychain.dataKey(reason: "Déverrouiller asukey") else { return }
         do {
             opened(try await Self.open(url, key), offline: false)
         } catch let e as VaultRollbackError {
