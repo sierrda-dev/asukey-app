@@ -14,7 +14,7 @@
 </head>
 <body>
 <h1>Politique de confidentialité</h1>
-<p class="sub">asukey, gestionnaire de mots de passe pour Windows · Dernière mise à jour : 19 décembre 2026</p>
+<p class="sub">asukey, gestionnaire de mots de passe pour Windows · Dernière mise à jour : 26 décembre 2026</p>
 
 <p><b>Responsable</b> : sierrda-dev, éditeur d'asukey. Contact : <a href="https://github.com/sierrda-dev/asukey/issues">github.com/sierrda-dev/asukey/issues</a>.</p>
 
@@ -32,7 +32,7 @@
   <tr><th>Fonction</th><th>Destination</th><th>Données envoyées</th><th>Activation</th></tr>
   <tr><td>Vérification des fuites</td><td>api.pwnedpasswords.com</td><td>seulement les 5 premiers caractères d'une empreinte du mot de passe (un résumé calculé). Le mot de passe ne quitte jamais l'ordinateur. Cette méthode s'appelle le k-anonymat : beaucoup de mots de passe partagent le même début d'empreinte, donc le service ne peut pas savoir lequel tu as vérifié</td><td>désactivée par défaut</td></tr>
   <tr><td>Mises à jour (version GitHub)</td><td>lecture de https://sierrda-dev.github.io/asukey/version.json, puis de l'installateur si tu acceptes la mise à jour</td><td>aucune donnée personnelle (l'adresse IP est vue par GitHub, comme pour n'importe quelle page web)</td><td>une fois par jour, désactivable (Réglages › À propos). Aucune vérification dans la version du Microsoft Store : le Store s'en charge</td></tr>
-  <tr><td>Logos des sites</td><td>chaque site enregistré dans un identifiant (sa page d'accueil et son icône), directement</td><td>aucune donnée du coffre : seulement la demande de la page et de l'icône (l'adresse IP est vue par le site)</td><td>activé par défaut, désactivable (Réglages › Confidentialité) ; jamais pour les adresses locales</td></tr>
+  <tr><td>Logos des sites</td><td>chaque site enregistré dans un identifiant (sa page d'accueil et son icône), directement</td><td>aucune donnée du coffre : seulement la demande de la page et de l'icône (l'adresse IP est vue par le site)</td><td>nouveau coffre : asukey te le demande au premier démarrage, et rien n'est téléchargé sans ton accord. Coffre déjà existant : activé par défaut. Modifiable à tout moment (Réglages › Confidentialité) ; jamais pour les adresses locales</td></tr>
   <tr><td>Sites qui acceptent les clés d'accès</td><td>passkeys-api.2fa.directory (liste publique de 2factorauth, CC BY 4.0)</td><td>rien : la liste entière, la même pour tout le monde, est téléchargée au plus une fois par semaine ; la comparaison avec tes sites se fait sur l'ordinateur</td><td>activé par défaut, désactivable (Réglages › Confidentialité)</td></tr>
   <tr><td>Alias e-mail</td><td>SimpleLogin, addy.io, Fastmail, ou ton serveur auto-hébergé</td><td>le nom du site (dans la note de l'alias) et ton jeton d'API ; rien d'autre du coffre. Le jeton reste sur l'ordinateur, protégé par Windows (DPAPI)</td><td>seulement si tu choisis un service (Réglages › Générateur), et seulement quand tu demandes un alias</td></tr>
   <tr><td>Changer sur le site</td><td>le site de l'identifiant (page d'accueil ou <code>/.well-known/change-password</code>)</td><td>aucune donnée du coffre : seulement la demande de l'adresse de la page de changement, sans cookie ni identifiant</td><td>seulement quand tu cliques « Changer sur le site »</td></tr>
