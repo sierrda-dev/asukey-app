@@ -51,11 +51,18 @@ struct SettingsView: View {
 // MARK: Pages
 
 private struct AppearanceSettings: View {
+    @EnvironmentObject var model: AppModel
     @AppStorage(SiteLogos.settingKey) private var logos = true
     @AppStorage(Suki.key) private var suki = Suki.always
     @State private var cleared = false
+    @State private var customize = false
     var body: some View {
         SoftForm {
+            Section {
+                Button("Personnaliser l'accueil") { customize = true }
+            } footer: {
+                Text("Choisis les rubriques de l'accueil et leur ordre.")
+            }
             Section {
                 Picker("Suki", selection: $suki) {
                     Text("Toujours").tag(Suki.always)
@@ -75,6 +82,7 @@ private struct AppearanceSettings: View {
                 Text("Comme sur Windows, le logo d'un site est téléchargé directement depuis ce site (jamais par un service tiers) et gardé sur cet appareil. Seul le nom du site est demandé ; les adresses locales sont ignorées.")
             }
         }
+        .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }
     }
 }
 

@@ -178,7 +178,7 @@ struct PillHero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                if suki != Suki.never { SukiFace(mood: mood, width: 78) }
+                if suki != Suki.never { SukiFace(mood: mood, width: 66) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.title3.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
@@ -251,7 +251,7 @@ struct PillBubble: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             HStack(spacing: 6) {
-                if face { SukiFace(mood: mood, width: 60) }
+                if face { SukiFace(mood: mood, width: 52) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.subheadline.weight(detail == nil ? .medium : .semibold))
                     if let detail { Text(detail).font(.footnote) }

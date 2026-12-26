@@ -138,7 +138,7 @@ struct ItemEditorView: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { showGenerator = false } } }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents(GeneratorPanel.detents)
                 .environmentObject(model)
             }
             .confirmationDialog("Mettre cet élément à la corbeille ?", isPresented: $confirmTrash, titleVisibility: .visible) {
@@ -335,6 +335,9 @@ struct SecureOrPlainField: View {
 /// Générateur : aperçu coloré (chiffres en bleu, symboles en rouge), robustesse, type, longueur, chiffres,
 /// symboles ; les choix sont mémorisés (comme le générateur de la version Windows).
 struct GeneratorPanel: View {
+    /// Assez haut pour montrer tous les réglages sans faire défiler.
+    static let detents: Set<PresentationDetent> = [.fraction(0.78), .large]
+
     @EnvironmentObject var model: AppModel
     /// Fourni quand le générateur sert à remplir un champ (« Utiliser »).
     var onUse: ((String) -> Void)?
@@ -393,9 +396,9 @@ struct GeneratorPanel: View {
                 .card()
             }
             .padding(18)
+            .padding(.bottom, 8)
         }
         .background(Theme.page)
-        .padding(.bottom, 8)
         .onAppear {
             guard !loaded else { return }
             loaded = true

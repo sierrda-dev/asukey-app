@@ -63,11 +63,6 @@ struct HomeView: View {
             if model.offline || model.pendingSave { SyncBanner() }
             if !empty {
                 ForEach(layout.visible) { block($0) }
-                Button("Personnaliser l'accueil") { customize = true }
-                    .buttonStyle(SoftPillButton())
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 10)
-                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
         }
         .quietList()
@@ -78,11 +73,29 @@ struct HomeView: View {
                 } description: {
                     Text("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +.")
                 }
+            } else if !layout.visible.contains(where: filled) {
+                ContentUnavailableView {
+                    Label("Rien à afficher ici", systemImage: "house")
+                } description: {
+                    Text("Tes favoris et les éléments que tu ouvres apparaîtront ici.")
+                } actions: {
+                    Button("Personnaliser l'accueil") { customize = true }.buttonStyle(SoftPillButton())
+                }
             }
         }
         .navigationTitle("Accueil")
         .refreshable { await model.sync(quiet: false, fetch: true) }
         .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }
+    }
+
+    private func filled(_ section: HomeSection) -> Bool {
+        switch section {
+        case .pinned: return !model.pinnedFields.isEmpty
+        case .favorites: return !model.list(for: .favorites).isEmpty
+        case .recent: return !model.recentItems.isEmpty
+        case .created: return model.count(.all) > 0
+        case .frequent: return !model.frequentItems.isEmpty
+        }
     }
 
     @ViewBuilder
