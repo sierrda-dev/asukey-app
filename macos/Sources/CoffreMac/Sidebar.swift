@@ -206,16 +206,16 @@ struct ProfileFooter: View {
                 Avatar(name: name, photo: photo, size: 38).clipShape(Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 13.5, weight: .semibold))
-                    Text(place).font(.system(size: 11.5)).opacity(0.75)
+                    Text(place).font(.system(size: 11.5)).foregroundStyle(Theme.idMuted)
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).opacity(0.75).rotationEffect(.degrees(open ? 180 : 0))
             }
-            .foregroundStyle(Theme.pillInk)
+            .foregroundStyle(Theme.idInk)
             .padding(.leading, 7).padding(.trailing, 14)
             .frame(height: Theme.dockHeight)
-            .background(Capsule().fill(Theme.pillFill))
+            .background(Capsule().fill(Theme.idFill))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -242,7 +242,7 @@ struct AccountTab: View {
                         Avatar(name: displayName, photo: photo, size: 56)
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Button("Choisir une photo…") { pickPhoto() }
+                                Button("Choisir une photo…") { if let p = model.pickPhoto() { photo = p } }
                                 if let photo, !photo.isEmpty {
                                     Button("Retirer", role: .destructive) { self.photo = "" }
                                 }
@@ -372,26 +372,6 @@ struct AccountTab: View {
         else { nextPhoto = nil }
         guard model.run("Profil enregistré", { try $0.updateProfile(firstName: firstName, lastName: lastName, photo: nextPhoto) }) else { return }
         if lockShowPhoto { model.lockPhoto = photo ?? "" }
-    }
-
-    private func pickPhoto() {
-        let panel = NSOpenPanel()
-        panel.title = "Photo de profil"
-        panel.message = "Choisis une image (PNG ou JPEG, moins de 400 Ko)."
-        panel.allowedContentTypes = [.png, .jpeg, .webP]
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
-        guard data.count <= 400_000 else {
-            model.error = "Cette image est trop lourde (maximum 400 Ko). Choisis une photo plus petite."
-            return
-        }
-        let mime: String
-        switch url.pathExtension.lowercased() {
-        case "png": mime = "image/png"
-        case "webp": mime = "image/webp"
-        default: mime = "image/jpeg"
-        }
-        photo = "data:\(mime);base64,\(data.base64EncodedString())"
     }
 }
 

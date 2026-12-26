@@ -9,6 +9,11 @@ extension Theme {
     static let pillFill = dynamic(light: 0x000000, dark: 0xFFFFFF)
     static let pillInk = dynamic(light: 0xFFFFFF, dark: 0x1A1B1F)
     static let pillDanger = dynamic(light: 0xFF9A90, dark: 0xB3261A)
+    /// Pilule violette, au violet exact du logo, en clair comme en sombre : ce qui t'identifie (le compte, la sécurité de
+    /// connexion d'un élément). Le noir et le blanc restent à Suki et aux pilules d'actions.
+    static let idFill = hex("#6A45F5")
+    static let idInk = Color.white
+    static let idMuted = hex("#F0ECFF")
     /// Interrupteurs et curseurs : neutres. Pas blancs en sombre, le bouton blanc de l'interrupteur s'y perdrait.
     static let control = dynamic(light: 0x1A1B1F, dark: 0x8A8D96)
 
@@ -20,7 +25,17 @@ extension Theme {
 /// Animations courtes, absentes quand macOS demande de réduire les animations.
 @MainActor
 enum Motion {
+    #if CAPTURES
+    /// Captures : animations toujours actives, et ralenties `pace` fois pour les photographier en route.
+    static var reduced: Bool { false }
+    static var pace = 1.0
+    #else
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    static let pace = 1.0
+    #endif
+
+    /// Attente entre deux temps d'une animation, en secondes.
+    static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * pace * 1_000_000_000)) }
     static var pop: Animation? { reduced ? nil : .spring(response: 0.32, dampingFraction: 0.86) }
 
     static func popping(from anchor: UnitPoint) -> AnyTransition {

@@ -1,11 +1,10 @@
 import AppKit
 import CoffreKit
 import SwiftUI
-import UniformTypeIdentifiers
 
-/// Écran de verrouillage épuré, comme la version Windows : photo du profil, sinon Suki endormie (ou le logo si elle est
-/// désactivée), Touch ID en bouton principal, champ du mot de passe ; anneau animé pendant la vérification ; jamais le nom.
-/// Suki regarde ailleurs pendant la saisie du mot de passe maître.
+/// Écran de verrouillage épuré, comme la version Windows : Suki dort derrière la photo du profil (ou le logo) ; Touch ID en
+/// bouton principal, champ du mot de passe ; jamais le nom. Chaque touche lance une vague autour de la photo, qui retombe
+/// d'elle-même. Coffre ouvert : Suki se réveille, puis glisse à sa place en bas à droite (`AppModel.waking`).
 struct LockView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var suki = Suki.always
@@ -14,38 +13,86 @@ struct LockView: View {
     @State private var busy = false
     @State private var failed = false
     @State private var message: String?
-    @State private var spin = false
     @State private var shake: CGFloat = 0
+    @State private var pose = Pose.asleep
+    @State private var pulse = 0
+    @State private var window = CGSize.zero
     @FocusState private var focused: Bool
 
-    private var showsSuki: Bool { photo == nil && suki != Suki.never }
-    private var mood: Mood { busy || !password.isEmpty ? .away : failed || message != nil ? .worried : .asleep }
+    /// Où en est Suki ; `lift` : hauteur de son centre par rapport à celui de la photo.
+    private enum Pose {
+        case asleep, peeking, drowsy, surprised, happy, home
+
+        var mood: Mood {
+            switch self {
+            case .asleep: return .asleep
+            case .peeking: return .peeking
+            case .drowsy: return .drowsy
+            case .surprised: return .surprised
+            case .happy: return .happy
+            case .home: return .calm
+            }
+        }
+        var up: Bool { self == .surprised || self == .happy || self == .home }
+        var lift: CGFloat { up ? -92 : self == .asleep ? -62 : -68 }
+        var tilt: Double { up ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
+        /// Endormie, ses yeux restent au-dessus de la photo.
+        var face: CGFloat { self == .home ? 0 : up ? -4 : -33 }
+    }
+
+    private static let sukiSize = CGSize(width: 232, height: 141)
+    private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.62)
 
     private var photo: NSImage? { model.lockShowPhoto ? Avatar.image(model.lockPhoto) : nil }
+    private var gliding: Bool { model.waking == .gliding }
+
+    /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'à la taille et la place de SukiDock.
+    private var sleeper: some View {
+        let size = Self.sukiSize
+        return GeometryReader { g in
+            let here = g.frame(in: .named("lock"))
+            let dock = CGSize(width: window.width - 24 - 44 - here.midX, height: window.height - Theme.dockBottom - Theme.dockHeight / 2 - here.midY)
+            SukiFace(mood: pose.mood, width: 212)
+                .offset(y: pose.face)
+                .frame(width: size.width, height: size.height)
+                .background(Capsule().fill(Theme.pillFill))
+                .rotationEffect(.degrees(pose.tilt))
+                .scaleEffect(x: gliding ? 88 / size.width : 1, y: gliding ? Theme.dockHeight / size.height : 1)
+                .offset(gliding ? dock : CGSize(width: 0, height: pose.lift))
+        }
+        .frame(width: size.width, height: size.height)
+        .accessibilityHidden(true)
+    }
+
+    private var portrait: some View {
+        ZStack {
+            if suki != Suki.never { sleeper }
+            Group {
+                RoundedRectangle(cornerRadius: Theme.tileRadius(96) + 5, style: .continuous).fill(Theme.page).frame(width: 106, height: 106)
+                WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.hex("#2A8BFF"), Theme.idFill])
+                    .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
+                    .scaleEffect(pose.up ? 1.3 : 1)
+                    .animation(.easeOut(duration: 0.3), value: password.isEmpty)
+                if let photo {
+                    Image(nsImage: photo).resizable().scaledToFill().frame(width: 96, height: 96)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(96), style: .continuous))
+                        .accessibilityLabel("Photo du profil")
+                } else {
+                    LogoTile(size: 96).accessibilityLabel("asukey")
+                }
+            }
+            .opacity(gliding ? 0 : 1)
+        }
+        .offset(y: suki == Suki.never ? 0 : 56)
+        .frame(width: 260, height: suki == Suki.never ? 120 : 226)
+    }
 
     var body: some View {
         VStack(spacing: 16) {
-            ZStack {
-                RoundedRectangle(cornerRadius: showsSuki ? 49 : Theme.tileRadius(106), style: showsSuki ? .circular : .continuous)
-                    .strokeBorder(AngularGradient(colors: [failed ? .red : Theme.accent, Theme.hex("#2A8BFF"), .clear], center: .center), lineWidth: 3)
-                    .frame(width: showsSuki ? 160 : 106, height: showsSuki ? 98 : 106)
-                    // La pilule n'est pas ronde : son anneau respire au lieu de tourner.
-                    .rotationEffect(.degrees(spin && !showsSuki ? 360 : 0))
-                    .scaleEffect(spin && showsSuki ? 1.05 : 1)
-                    .opacity(busy || failed ? 1 : 0)
-                    .animation(busy ? .linear(duration: 1.1).repeatForever(autoreverses: false) : .easeOut(duration: 0.3), value: spin)
-                if let photo {
-                    Image(nsImage: photo).resizable().scaledToFill().frame(width: 88, height: 88)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(88), style: .continuous))
-                        .accessibilityLabel("Photo du profil")
-                } else if showsSuki {
-                    SukiFace(mood: mood, width: 140).frame(width: 148, height: 86).background(Capsule().fill(Theme.pillFill))
-                } else {
-                    LogoTile(size: 88).accessibilityLabel("asukey")
-                }
-            }
+            portrait
+            Group {
             VStack(spacing: 4) {
-                Text("asukey est verrouillé").font(.title2.weight(.semibold))
+                Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold))
                 Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary)
             }
             .padding(.bottom, 6)
@@ -82,22 +129,27 @@ struct LockView: View {
                 }
                 if let message {
                     Text(message).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
+                        .opacity(model.waking == nil ? 1 : 0) // ouvert ensuite par Touch ID : l'erreur n'a plus lieu d'être
                 }
                 if NSEvent.modifierFlags.contains(.capsLock) && focused {
                     Text("Verr. Maj est activée").font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .frame(width: 320)
-            .disabled(busy)
+            .disabled(busy || model.waking != nil)
+            }
+            .opacity(gliding ? 0 : 1)
         }
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.page.ignoresSafeArea())
+        .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
+        .background(GeometryReader { g in Color.clear.onAppear { window = g.size }.onChange(of: g.size) { window = $0 } })
+        .coordinateSpace(name: "lock")
         .toolbarBackground(.hidden, for: .windowToolbar)
         .navigationTitle("")
         .overlay(alignment: .bottom) {
             Text(model.autoLockMinutes > 0 ? "Verrouillé automatiquement après \(model.autoLockMinutes) min d'inactivité · ⌘Q pour quitter" : "⌘Q pour quitter")
-                .font(.caption).foregroundStyle(.secondary).padding(.bottom, 14)
+                .font(.caption).foregroundStyle(.secondary).padding(.bottom, 14).opacity(gliding ? 0 : 1)
         }
         .overlay(alignment: .topTrailing) {
             Menu {
@@ -106,7 +158,11 @@ struct LockView: View {
             } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)) }
             .menuStyle(.borderlessButton).tint(.secondary).menuIndicator(.hidden).fixedSize().padding(14)
             .accessibilityLabel("Menu")
+            .opacity(gliding ? 0 : 1)
         }
+        .allowsHitTesting(!gliding)
+        .onChange(of: password) { if !$0.isEmpty { pulse += 1; if pose == .peeking { pose = .asleep } } }
+        .task(id: model.waking) { await wake() }
         .onAppear {
             focused = true
             if model.canUseTouchID { Task { await model.unlockWithTouchID() } }
@@ -115,107 +171,141 @@ struct LockView: View {
 
     private var line: some View { Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1) }
 
+    /// Le réveil : les yeux à moitié, puis grands ouverts, un sourire, et son visage de tous les jours en arrivant à sa place.
+    private func wake() async {
+        func then(_ seconds: Double, _ next: Pose, _ animation: Animation) async {
+            await Motion.wait(seconds)
+            guard !Task.isCancelled else { return }
+            withAnimation(animation) { pose = next }
+        }
+        switch model.waking {
+        case .rising:
+            withAnimation(Self.spring) { pose = .drowsy }
+            await then(0.17, .surprised, Self.spring)
+            await then(0.39, .happy, Self.spring)
+        case .gliding: await then(0.25, .home, .easeOut(duration: 0.3))
+        case nil: pose = .asleep
+        }
+    }
+
     private func unlock() async {
         guard !password.isEmpty, !busy else { return }
-        busy = true; failed = false; message = nil; spin = true
-        defer { busy = false; spin = false }
+        busy = true; failed = false; message = nil
+        defer { busy = false }
         do {
             try await model.unlock(password: password, secretKey: secretKey.isEmpty ? nil : secretKey)
             password = ""
         } catch {
             failed = true
+            busy = false
             message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             password = ""
+            focused = true
+            withAnimation(Self.spring) { pose = .peeking }
             withAnimation(.default) { shake = 8 }
             for x in [-8.0, 6, -4, 0] {
                 try? await Task.sleep(nanoseconds: 60_000_000)
                 withAnimation(.default) { shake = x }
             }
-            try? await Task.sleep(nanoseconds: 600_000_000)
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
             failed = false
+            if pose == .peeking { withAnimation(Self.spring) { pose = .asleep } } // elle se rendort
+        }
+    }
+}
+
+/// Cerclage en vague autour de la photo : chaque touche le relance, il s'aplatit en deux secondes. La hauteur est toujours la
+/// même : elle ne dit rien du mot de passe. Rien ne tourne une fois la vague retombée.
+private struct WaveRing: View {
+    let pulse: Int
+    /// Vérification en cours : la vague tient jusqu'au résultat.
+    let hold: Bool
+    let tint: [Color]
+    @State private var from = 0.0
+    @State private var start = Date.distantPast
+    @State private var moving = false
+
+    private func level(_ now: Date) -> Double {
+        let t = max(0, now.timeIntervalSince(start)) / Motion.pace
+        if t < 0.12 { return from + (1 - from) * t / 0.12 }
+        return hold ? 1 : exp(-(t - 0.12) / 0.75)
+    }
+
+    var body: some View {
+        TimelineView(.animation(paused: !moving)) { timeline in
+            let height = moving ? 4.2 * level(timeline.date) : 0
+            let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2 * .pi) * 5
+            Canvas { context, size in
+                let gradient = GraphicsContext.Shading.linearGradient(Gradient(colors: tint), startPoint: CGPoint(x: size.width * 0.27, y: size.height * 0.27),
+                                                                      endPoint: CGPoint(x: size.width * 0.73, y: size.height * 0.73))
+                context.translateBy(x: size.width / 2, y: size.height / 2)
+                var behind = context
+                behind.opacity = 0.4
+                behind.stroke(Self.wave(height, .pi - phase), with: gradient, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                context.stroke(Self.wave(height, phase), with: gradient, style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
+            }
+        }
+        .frame(width: 132, height: 132)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: pulse) { _ in push() }
+        .onChange(of: hold) { _ in push() }
+        .task(id: start) {
+            guard moving else { return }
+            while true {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if Task.isCancelled { return }
+                if !hold { moving = false; return }
+            }
+        }
+    }
+
+    private func push() {
+        guard !Motion.reduced else { return }
+        let now = Date()
+        from = moving ? level(now) : 0
+        start = now
+        moving = true
+    }
+
+    /// Contour d'un carré arrondi (demi-côté 57, rayon 30) : 240 points avec leur normale.
+    nonisolated private static let outline: [(point: CGPoint, normal: CGVector)] = {
+        let half = 57.0, radius = 30.0, flat = half - radius, arc = radius * .pi / 2, side = 2 * flat + arc
+        return (0..<240).map { i in
+            var d = Double(i) / 240 * 4 * side
+            let quarter = (d / side).rounded(.down)
+            d -= quarter * side
+            var x = -flat + d, y = -half, angle = -Double.pi / 2
+            if d >= 2 * flat {
+                angle += (d - 2 * flat) / radius
+                x = flat + radius * cos(angle); y = -flat + radius * sin(angle)
+            }
+            let turn = quarter * .pi / 2
+            return (CGPoint(x: x * cos(turn) - y * sin(turn), y: x * sin(turn) + y * cos(turn)), CGVector(dx: cos(angle + turn), dy: sin(angle + turn)))
+        }
+    }()
+
+    nonisolated private static func wave(_ height: Double, _ phase: Double) -> Path {
+        Path { p in
+            for (i, o) in outline.enumerated() {
+                let h = height * sin(12 * Double(i) / 240 * 2 * .pi + phase)
+                let at = CGPoint(x: o.point.x + o.normal.dx * h, y: o.point.y + o.normal.dy * h)
+                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
+            }
+            p.closeSubpath()
         }
     }
 }
 
 /// Champ de saisie en capsule, pour les écrans sans formulaire.
-private struct PillField: ViewModifier {
+struct PillField: ViewModifier {
+    var height: CGFloat = 38
     @FocusState private var focused: Bool
 
     func body(content: Content) -> some View {
         content.textFieldStyle(.plain).withoutFocusRing().focused($focused)
-            .padding(.horizontal, 18).frame(height: 38)
+            .padding(.horizontal, 18).frame(height: height)
             .background(Capsule().fill(Color(nsColor: .textBackgroundColor)))
             .overlay(Capsule().strokeBorder(Color.primary.opacity(focused ? 0.9 : 0.25), lineWidth: focused ? 1.5 : 1))
-    }
-}
-
-/// Premier lancement : ouvrir un coffre existant (par exemple dans iCloud Drive ou OneDrive, partagé avec Windows)
-/// ou en créer un nouveau.
-struct WelcomeView: View {
-    @EnvironmentObject var model: AppModel
-    @State private var creating = false
-    @State private var firstName = ""
-    @State private var password = ""
-    @State private var confirm = ""
-    @State private var busy = false
-
-    var body: some View {
-        VStack(spacing: 18) {
-            LogoTile(size: 96)
-            Text("Bienvenue dans asukey").font(.largeTitle.weight(.semibold))
-            Text("Tes mots de passe, chiffrés sur ton Mac. Aucun compte en ligne.")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            if creating {
-                VStack(spacing: 10) {
-                    TextField("Prénom (facultatif)", text: $firstName).modifier(PillField())
-                    SecureField("Mot de passe maître (10 caractères au moins)", text: $password).modifier(PillField())
-                    SecureField("Confirme le mot de passe maître", text: $confirm).modifier(PillField())
-                    Text("Ce mot de passe ne peut pas être récupéré : note-le en lieu sûr.").font(.callout).foregroundStyle(.secondary)
-                    HStack {
-                        Button("Retour") { creating = false }
-                        Spacer()
-                        Button("Créer le coffre…") { Task { await create() } }
-                            .buttonStyle(PillButton(height: 36))
-                            .disabled(busy || password.count < 10 || password != confirm)
-                    }
-                }.frame(width: 360)
-            } else {
-                HStack(spacing: 12) {
-                    Button("Ouvrir un coffre existant…") { openExisting() }
-                    Button("Créer un coffre") { creating = true }.buttonStyle(PillButton(height: 36))
-                }
-                Text("Pour retrouver le coffre de ton PC, place son fichier .vault dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox) et ouvre-le ici avec le même mot de passe maître.")
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(width: 460)
-            }
-        }
-        .buttonStyle(SoftPillButton(height: 36))
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.page.ignoresSafeArea())
-        .toolbarBackground(.hidden, for: .windowToolbar)
-        .navigationTitle("")
-    }
-
-    private func openExisting() {
-        let panel = NSOpenPanel()
-        panel.title = "Ouvrir un coffre"
-        panel.message = "Choisis ton fichier .vault. Tes coffres partagés (.coffre-partage) s'ouvrent ensuite avec lui, dans la barre latérale."
-        panel.allowedContentTypes = [UTType(filenameExtension: "vault") ?? .data]
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url { model.choose(existing: url) }
-    }
-
-    private func create() async {
-        let panel = NSSavePanel()
-        panel.title = "Enregistrer le coffre"
-        panel.nameFieldStringValue = "asukey.vault"
-        panel.allowedContentTypes = [UTType(filenameExtension: "vault") ?? .data]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        busy = true
-        defer { busy = false }
-        do { try await model.create(at: url, password: password, firstName: firstName) }
-        catch { model.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
     }
 }

@@ -17,8 +17,16 @@ enum Filter: Hashable {
 @MainActor
 final class AppModel: ObservableObject {
     enum Phase { case welcome, locked, unlocked }
+    /// Coffre tout juste ouvert : Suki se réveille sur l'écran verrouillé, puis glisse à sa place en bas à droite.
+    enum Waking { case rising, gliding }
 
     @Published private(set) var phase: Phase = .welcome
+    @Published private(set) var waking: Waking?
+    /// Premier démarrage : le coffre est créé, Suki pose encore ses questions.
+    @Published private(set) var guiding = false
+    private var wakeTask: Task<Void, Never>?
+    /// Coffre ouvert et affiché : les menus peuvent agir dessus.
+    var ready: Bool { phase == .unlocked && waking == nil && !guiding }
     @Published private(set) var items: [Item] = []
     @Published var filter: Filter = .all
     @Published var search = ""
@@ -179,10 +187,42 @@ final class AppModel: ObservableObject {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
-    func create(at url: URL, password: String, firstName: String) async throws {
+    /// Nouveau coffre, créé pendant l'accueil : il s'affiche à la fin des questions (`finishGuide`).
+    func create(at url: URL, password: String, firstName: String, photo: String?) async throws {
         let v = try await Vault.create(url: url, password: password, firstName: firstName)
+        if let photo { try v.updateProfile(firstName: firstName, lastName: "", photo: photo) }
         vaultPath = url.path
+        guiding = true
         opened(v)
+    }
+
+    /// Coffre d'un autre appareil, ouvert pendant l'accueil. En cas d'échec, on reste dans l'accueil.
+    func adopt(_ url: URL, password: String, secretKey: String?) async throws {
+        vaultPath = url.path
+        lockPhoto = ""
+        guiding = true
+        do { try await unlock(password: password, secretKey: secretKey) }
+        catch { vaultPath = ""; guiding = false; throw error }
+    }
+
+    /// Fin de l'accueil : Suki rejoint sa place pendant que le coffre s'affiche.
+    func finishGuide() {
+        guard guiding, waking == nil else { return }
+        glide(after: 0)
+    }
+
+    private func glide(after delay: Double) {
+        wakeTask?.cancel()
+        wakeTask = Task {
+            if delay > 0 { await Motion.wait(delay) }
+            guard !Task.isCancelled else { return }
+            if !Motion.reduced {
+                withAnimation(.timingCurve(0.45, 0, 0.15, 1, duration: 0.6 * Motion.pace)) { waking = .gliding }
+                await Motion.wait(0.68)
+                guard !Task.isCancelled else { return }
+            }
+            waking = nil; guiding = false
+        }
     }
 
     func choose(existing url: URL) {
@@ -197,6 +237,10 @@ final class AppModel: ObservableObject {
         lockPhoto = lockShowPhoto ? (v.profilePhoto ?? "") : ""
         if let url = vaultURL { AutoFillVaultPath.remember(url) }
         refresh()
+        if !guiding, !Motion.reduced, UserDefaults.standard.string(forKey: Suki.key) != Suki.never {
+            waking = .rising
+            glide(after: 1.15)
+        }
         phase = .unlocked
         backupIfDue()
     }
@@ -235,6 +279,7 @@ final class AppModel: ObservableObject {
 
     func lock() {
         guard phase == .unlocked else { return }
+        wakeTask?.cancel(); waking = nil; guiding = false
         vault = nil
         items = []
         selections = []

@@ -20,6 +20,9 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 - **Sentinelle** : « comptes en ordre » avec un bloc par compte, ce qu'il faut changer d'abord, puis « Quand tu auras le temps ».
 - **Changer un mot de passe** : dans la fenêtre, une étape à la fois, portée par Suki.
 - Archiver et mettre à la corbeille s'annulent depuis le message.
+- **Compte et sécurité de connexion** : dans une pilule au violet du logo. Le noir et le blanc restent à Suki et aux menus.
+- **Écran verrouillé** : Suki dort derrière ta photo (ou le logo). Une vague entoure la photo pendant la saisie. À l'ouverture, Suki se réveille et glisse à sa place.
+- **Premier démarrage** : Suki pose les questions une à une (prénom, mot de passe maître, kit d'urgence, Touch ID, import, logos), ou retrouve le coffre d'un autre appareil.
 
 ## Prévu (travail du 25 décembre 2026) : changer un mot de passe pas à pas
 
