@@ -78,8 +78,9 @@ enum Captures {
         await take("\(theme)-13-verrouillage-saisie")
         do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
         await shot("\(theme)-14-reveil", after: 7)
+        Motion.pace = 40
         while model.waking == .rising { await wait(0.05) }
-        await shot("\(theme)-15-trajet", after: 1.6)
+        await shot("\(theme)-15-trajet", after: 8)
         while model.waking != nil { await wait(0.1) }
         Motion.pace = 1
     }
@@ -138,6 +139,7 @@ enum Captures {
             await wait(1)
         }
         model.itemsPath = []
+        await wait(1.5)
         model.tab = .sentinel
         await shot("\(theme)-40-sentinelle", after: 2)
         model.tab = .search

@@ -58,7 +58,7 @@ struct LockView: View {
                     Group {
                         VStack(spacing: 5) {
                             Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold))
-                            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary)
+                            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary).opacity(pose.up ? 0 : 1)
                         }
                         .multilineTextAlignment(.center)
                         .padding(.top, 10)
