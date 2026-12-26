@@ -32,8 +32,9 @@ internal static class ImportFlow
         return menu;
     }
 
-    /// <summary>Choix du fichier, lecture, ajout au coffre personnel. Renvoie le nombre d'éléments importés (0 si annulé).</summary>
-    public static async Task<int> RunAsync(VaultSession s, string format)
+    /// <summary>Choix du fichier, lecture, ajout au coffre personnel. Renvoie le nombre d'éléments importés (0 si annulé).
+    /// <paramref name="quiet"/> : l'appelant annonce le résultat, seuls les avertissements s'affichent.</summary>
+    public static async Task<int> RunAsync(VaultSession s, string format, bool quiet = false)
     {
         var ext = format switch { "asukey" => Asukey.Core.Vault.VaultExport.Extension, "1pux" => ".1pux", "bitwarden" or "cxf" => ".json", "keepass" => ".kdbx", "protonpass" => ".zip", _ => ".csv" };
         var f = format == "protonpass" ? await Ui.PickOpenAsync(".zip", ".json") : await Ui.PickOpenAsync(ext);
@@ -65,7 +66,8 @@ internal static class ImportFlow
                 foreach (var it in r.Items) { it.VaultId = vault; s.Upsert(it); }
                 s.Log("import", null, $"{r.Source} : {r.Items.Count}");
             });
-            await Dialogs.InfoAsync(T("Import terminé"), T("{0} éléments importés depuis {1}.", r.Items.Count, r.Source)
+            if (!quiet || r.Warnings.Count > 0)
+                await Dialogs.InfoAsync(T("Import terminé"), T("{0} éléments importés depuis {1}.", r.Items.Count, r.Source)
                 + (r.Warnings.Count > 0 ? "\n\n" + string.Join("\n", r.Warnings) : "")
                 + "\n\n" + T("Supprime le fichier exporté : il contient tes mots de passe en clair."));
             return r.Items.Count;
