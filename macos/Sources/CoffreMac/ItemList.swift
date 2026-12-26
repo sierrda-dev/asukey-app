@@ -96,12 +96,22 @@ private struct FreeHeaders: NSViewRepresentable {
         DispatchQueue.main.async { coordinator.attach(from: view) }
     }
 
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) { coordinator.detach() }
+
     @MainActor
     final class Coordinator: NSObject {
         var changed: (Bool) -> Void = { _ in }
         private weak var table: NSTableView?
+        private var waiting = false
+        private var detached = false
+
+        func detach() {
+            detached = true
+            NotificationCenter.default.removeObserver(self)
+        }
 
         func attach(from view: NSView) {
+            guard !detached else { return }
             if table?.window == nil || table?.window !== view.window { find(from: view) }
             refresh()
         }
@@ -116,11 +126,18 @@ private struct FreeHeaders: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self)
             table = found
             clip.postsBoundsChangedNotifications = true
-            NotificationCenter.default.addObserver(self, selector: #selector(refresh), name: NSView.boundsDidChangeNotification, object: clip)
+            NotificationCenter.default.addObserver(self, selector: #selector(moved), name: NSView.boundsDidChangeNotification, object: clip)
         }
 
-        @objc private func refresh() {
-            guard let table, let scroll = table.enclosingScrollView else { return }
+        /// Le défilement peut être annoncé pendant que SwiftUI met la liste en place : on répond au tour suivant, jamais au milieu.
+        @objc private func moved() {
+            guard !waiting else { return }
+            waiting = true
+            DispatchQueue.main.async { [weak self] in self?.waiting = false; self?.refresh() }
+        }
+
+        private func refresh() {
+            guard !detached, let table, let scroll = table.enclosingScrollView else { return }
             if table.floatsGroupRows { table.floatsGroupRows = false }
             changed(scroll.contentView.bounds.minY > 1 - scroll.contentInsets.top)
         }

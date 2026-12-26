@@ -155,6 +155,25 @@ enum Captures {
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
         }
         await logos(model, main, out)
+        await reopen(model, main, vault, password)
+    }
+
+    /// Mauvais mot de passe, ouverture, défilement, verrouillage, de nombreuses fois de suite : un plantage rare se voit ici.
+    private static func reopen(_ model: AppModel, _ main: NSWindow?, _ vault: URL, _ password: String) async {
+        for _ in 0..<25 {
+            model.lock()
+            model.choose(existing: vault)
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            (main?.firstResponder as? NSTextView)?.insertText("exe", replacementRange: NSRange(location: NSNotFound, length: 0))
+            (main?.firstResponder as? NSTextView)?.insertNewline(nil)
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            do { try await model.unlock(password: password, secretKey: nil) } catch { print("Réouverture : raté \(error)"); return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            model.go(.all)
+            itemTable(main)?.scrollRowToVisible(12)
+            try? await Task.sleep(nanoseconds: 200_000_000)
+        }
+        print("Ouvert et verrouillé 25 fois : ok")
     }
 
     /// Dossier du coffre en lecture seule : la modification reste, Suki le dit, puis tout s'enregistre quand il redevient accessible.
