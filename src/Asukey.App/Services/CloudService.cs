@@ -77,7 +77,7 @@ public sealed class CloudService(AppHost host)
                 Diagnostics.Log($"Synchronisation {CloudApps.Name(link.Provider)} : version plus récente récupérée avant le déverrouillage");
             host.SaveSettings();
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or CloudException or VaultException or IOException or FormatException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or CloudException or VaultException or IOException or UnauthorizedAccessException or FormatException)
         {
             Diagnostics.Log("Synchronisation avant déverrouillage : " + e.Message);
         }
@@ -114,7 +114,7 @@ public sealed class CloudService(AppHost host)
             host.SaveSettings();
             return null;
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or CloudException or VaultException or IOException or FormatException or InvalidOperationException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or CloudException or VaultException or IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ObjectDisposedException)
         {
             var msg = e is CloudException { Reconnect: true } ? T("Reconnecte ton compte {0} (Réglages › Synchronisation).", CloudApps.Name(link.Provider))
                 : e is VaultException { Code: "SYNC_OTHER" } ? T("Ce fichier sur {0} appartient à un autre coffre. Choisis un autre dossier.", CloudApps.Name(link.Provider))

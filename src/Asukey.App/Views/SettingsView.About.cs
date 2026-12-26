@@ -40,7 +40,7 @@ public sealed partial class SettingsView
         var when = Updates.IsStore ? T("Les mises à jour sont installées par le Microsoft Store.")
             : st.LastUpdateCheck is { } last ? T("Dernière vérification des mises à jour le {0}", last.ToLocalTime().ToString(T("d MMMM yyyy 'à' HH:mm"), Culture))
             : T("Aucune vérification des mises à jour pour l'instant.");
-        var rows = Ui.Group(Ui.SettingRow(T("Mises à jour"), when, Ui.Button(Updates.IsStore ? T("Ouvrir le Microsoft Store") : T("Rechercher une mise à jour"), () => _ = CheckThenRefreshAsync())));
+        var rows = Ui.Group(Ui.SettingRow(T("Mises à jour"), when, Ui.Button(Updates.IsStore ? T("Ouvrir le Microsoft Store") : T("Rechercher une mise à jour"), () => _host.Run(CheckThenRefreshAsync()))));
         if (!Updates.IsStore)
             rows.Children.Add(Ui.SettingRow(T("Vérifier chaque jour"), T("Seul le numéro de la dernière version est demandé au site d'asukey."), Ui.Toggle(st.UpdatesCheck, v => { st.UpdatesCheck = v; Save(); })));
         page.Children.Add(rows);

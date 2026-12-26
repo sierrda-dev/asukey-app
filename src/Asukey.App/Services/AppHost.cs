@@ -104,7 +104,14 @@ public sealed partial class AppHost : IBridgeHost
         _tick.Start();
     }
 
-    public void SaveSettings() { try { Settings.Save(); } catch (IOException e) { Diagnostics.Log("Réglages : " + e.Message); } }
+    private readonly Lock _settingsLock = new();
+
+    /// <summary>Appelé aussi hors du fil de l'interface (dernière version vue du coffre, synchronisation) : un seul enregistrement à la fois.</summary>
+    public void SaveSettings()
+    {
+        try { lock (_settingsLock) Settings.Save(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { Diagnostics.Log("Réglages : " + e.Message); }
+    }
     public void ShowWindow() => _window.BringToFront();
 
     /// <summary>« Le changer » dans la fenêtre de l'extension (1.0.0) : asukey passe devant, sur le changement pas à pas.</summary>
@@ -173,10 +180,58 @@ public sealed partial class AppHost : IBridgeHost
         return tcs.Task;
     }
 
-    /// <summary>Travail du coffre (enregistrement, fusion) hors du fil de l'interface. La fenêtre reste utilisable.</summary>
-    public Task VaultAsync(Action work) => Task.Run(work);
+    /// <summary>
+    /// Travail du coffre (enregistrement, fusion) hors du fil de l'interface. La fenêtre reste utilisable.
+    /// Si seule l'écriture du fichier échoue (1.0.1), la modification reste dans le coffre ouvert : on le dit, et l'écriture
+    /// est refaite toutes les 5 secondes. <paramref name="strict"/> : l'erreur remonte, quand la suite n'a de sens qu'une fois
+    /// le fichier écrit (mot de passe à coller sur un site, partage).
+    /// </summary>
+    public async Task VaultAsync(Action work, bool strict = false)
+    {
+        var s = Session;
+        try { await Task.Run(work); }
+        catch (Exception e) when (!strict && SaveErrors.IsFileProblem(e) && s is { Unsaved: true } && ReferenceEquals(s, Session))
+        {
+            Diagnostics.Log("Enregistrement : " + e.Message);
+            _unsavedShown = true;
+            _ui.TryEnqueue(() => DataChanged?.Invoke());
+            Notify(T("Pas encore enregistré. {0} asukey réessaie tout seul, ne le ferme pas.", SaveErrors.Explain(e)));
+        }
+    }
 
-    /// <summary>Même chose, avec un résultat (élément enregistré, etc.).</summary>
+    private bool _unsavedShown;
+    private int _retrying;
+
+    /// <summary>Écriture qui avait échoué : nouvel essai, et un mot quand c'est enfin enregistré.</summary>
+    private async Task RetrySaveAsync(VaultSession s)
+    {
+        if (Interlocked.Exchange(ref _retrying, 1) == 1) return;
+        try
+        {
+            if (s.Unsaved) await s.SaveAsync();
+            if (_unsavedShown && ReferenceEquals(s, Session)) { _unsavedShown = false; Notify(T("C'est enregistré.")); }
+        }
+        catch (Exception e) when (SaveErrors.IsFileProblem(e) || e is VaultException or ObjectDisposedException) { Diagnostics.Log("Nouvel essai d'enregistrement : " + e.Message); }
+        finally { Interlocked.Exchange(ref _retrying, 0); }
+    }
+
+    /// <summary>
+    /// Action lancée par un bouton ou un menu (1.0.1) : si elle échoue, on le dit. Avant, une erreur y passait inaperçue et
+    /// l'action semblait faite.
+    /// </summary>
+    public async void Run(Task work)
+    {
+        try { await work; }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Diagnostics.Log("Action : " + e);
+            if (Session == null || e is ObjectDisposedException) return; // verrouillé entre-temps : l'écran de verrouillage le montre déjà
+            Notify(SaveErrors.IsFileProblem(e) || e is VaultException ? SaveErrors.Explain(e) : T("L'action n'a pas abouti. Réessaie."));
+        }
+    }
+
+    /// <summary>Même chose, avec un résultat (élément enregistré, etc.). Une erreur d'écriture remonte toujours.</summary>
     public Task<T> VaultAsync<T>(Func<T> work) => Task.Run(work);
 
     /* ---------------- Ouverture / verrouillage ---------------- */
@@ -185,7 +240,7 @@ public sealed partial class AppHost : IBridgeHost
     public void Opened(VaultSession s, bool viaPassword)
     {
         var shown = System.Diagnostics.Stopwatch.StartNew();
-        Session = s;
+        Session = s; _unsavedShown = false;
         s.Changed += () => _ui.TryEnqueue(() => DataChanged?.Invoke());
         s.Changed += () => _ui.TryEnqueue(Cloud.MarkDirty); // envoi vers le cloud quelques secondes après une modification
         _ui.TryEnqueue(() => _ = Cloud.SyncNowAsync(quiet: true));
@@ -239,7 +294,7 @@ public sealed partial class AppHost : IBridgeHost
         SaveSettings();
     }
 
-    private bool _locking;
+    private volatile bool _locking;
     private TaskCompletionSource? _lockDone;
     /// <summary>Terminé quand l'enregistrement de verrouillage a fini et que la clé est effacée.</summary>
     public Task WhenLockFinished => _lockDone?.Task ?? Task.CompletedTask;
@@ -256,7 +311,7 @@ public sealed partial class AppHost : IBridgeHost
         _locking = true;
         _lockDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RememberLockPhoto();
-        try { Locking?.Invoke(); } catch (Exception e) when (e is IOException or InvalidOperationException) { Diagnostics.Log("Verrouillage : " + e.Message); }
+        try { Locking?.Invoke(); } catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); } // rien ne doit empêcher de verrouiller
         _sshCts?.Cancel(); _sshCts = null;
         var s = Session;
         Session = null;
@@ -267,16 +322,41 @@ public sealed partial class AppHost : IBridgeHost
         _ = FinishLockAsync(s);
     }
 
-    /// <summary>Enregistre puis efface la clé, hors du fil de l'interface. Le cloud part ensuite.</summary>
+    /// <summary>
+    /// Enregistre puis efface la clé, hors du fil de l'interface. Le cloud part ensuite. Quelle que soit l'erreur, la clé est
+    /// effacée et le prochain verrouillage reste possible (1.0.1). Rien n'attend le fil de l'interface : à la fermeture, la
+    /// fenêtre attend la fin (<see cref="LockAndWait"/>).
+    /// </summary>
     private async Task FinishLockAsync(VaultSession s)
     {
-        try { await s.SaveAsync(); }
-        catch (Exception e) when (e is IOException or ObjectDisposedException) { Diagnostics.Log("Enregistrement au verrouillage : " + e.Message); }
+        Exception? failed = null;
+        for (var i = 0; i < 3; i++)
+        {
+            try { await s.SaveAsync().ConfigureAwait(false); failed = null; break; }
+            catch (ObjectDisposedException) { break; }
+            catch (Exception e)
+            {
+                failed = e;
+                Diagnostics.Log("Enregistrement au verrouillage : " + e.Message);
+                if (!SaveErrors.IsFileProblem(e)) break;
+                await Task.Delay(300).ConfigureAwait(false);
+            }
+        }
         try { s.Dispose(); } catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); }
         _locking = false;
         _lockDone?.TrySetResult();
-        _lockDone = null;
-        _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées au cloud (0.1.5.1)
+        if (failed != null) Notify(T("Les dernières modifications n'ont pas pu être enregistrées. {0}", SaveErrors.Explain(failed)));
+        _ui.TryEnqueue(() => _ = Cloud.SyncNowAsync(quiet: true)); // dernières modifications envoyées au cloud (0.1.5.1)
+    }
+
+    /// <summary>
+    /// Fermeture de l'application : verrouille et attend la fin de l'écriture (5 s au plus). Sinon Windows arrête asukey avant,
+    /// et une saisie en cours (le brouillon) est perdue (1.0.1).
+    /// </summary>
+    public void LockAndWait()
+    {
+        Lock();
+        WhenLockFinished.Wait(TimeSpan.FromSeconds(5));
     }
 
     private bool _bridgeWarned;
@@ -304,6 +384,7 @@ public sealed partial class AppHost : IBridgeHost
         BridgeTick();
         if (Session == null) return;
         if (Settings.AutoLockMinutes > 0 && Native.IdleTime() > TimeSpan.FromMinutes(Settings.AutoLockMinutes)) { Lock(); return; }
+        if (Session is { } open && (open.Unsaved || _unsavedShown)) _ = RetrySaveAsync(open);
         _ = SyncTickAsync();
         _ = Updates.AutoCheckAsync(this); // au plus une fois par 24 heures (0.1.2)
         if (DateTime.Now - _lastShareSync > TimeSpan.FromMinutes(10)) { _lastShareSync = DateTime.Now; _ = BackupIfDueAsync(); }

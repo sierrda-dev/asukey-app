@@ -27,12 +27,12 @@ public sealed partial class SettingsView
             keys.Count == 0
                 ? T("Déverrouille avec une YubiKey ou une autre clé FIDO2 : insère-la, saisis son code PIN et touche-la. Le mot de passe maître reste demandé tous les {0} jours.", _host.Policy.HelloPasswordMaxAgeDays ?? 14)
                 : T("{0} clé(s) enregistrée(s) sur cet ordinateur pour ce coffre. Enregistre une deuxième clé en secours.", keys.Count),
-            Ui.Button(T("Ajouter une clé…"), () => _ = AddSecurityKeyAsync(), accent: keys.Count == 0));
+            Ui.Button(T("Ajouter une clé…"), () => _host.Run(AddSecurityKeyAsync()), accent: keys.Count == 0));
         foreach (var k in keys)
         {
             var entry = k;
             var used = k.LastUsed > 0 ? T("Ajoutée le {0} · dernière utilisation le {1}", Ui.Date(k.Created), Ui.Date(k.LastUsed)) : T("Ajoutée le {0} · pas encore utilisée", Ui.Date(k.Created));
-            Row(k.Name, used, Ui.Subtle(T("Retirer"), () => _ = RemoveSecurityKeyAsync(entry), ""));
+            Row(k.Name, used, Ui.Subtle(T("Retirer"), () => _host.Run(RemoveSecurityKeyAsync(entry)), ""));
         }
     }
 

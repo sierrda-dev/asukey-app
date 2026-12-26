@@ -172,7 +172,7 @@ public sealed partial class ShellView
             var service = ServiceCatalog.FromAddress(q) ?? ServiceCatalog.Search(q, 1).FirstOrDefault() ?? new CatalogEntry(q, "", false, false);
             SuggestHeader(T("Actions"));
             SuggestRow(SuggestGlyph("", Theme.Accent), T("Créer un identifiant « {0} »", service.Name), service.Url.Length > 0 ? service.Url : T("Nouvel élément"),
-                () => _ = NewItemAsync(Categories.Login, service: service));
+                () => _host.Run(NewItemAsync(Categories.Login, service: service)));
         }
 
         if (_suggestItems.Count == 0) { HideSuggestions(); return; }

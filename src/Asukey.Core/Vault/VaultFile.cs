@@ -231,7 +231,7 @@ public sealed class VaultFile
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path))!;
         Directory.CreateDirectory(dir);
-        if (backup && File.Exists(path)) { try { File.Copy(path, path + ".bak", true); } catch (IOException) { } }
+        if (backup && File.Exists(path)) { try { File.Copy(path, path + ".bak", true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
         var tmp = path + "." + Environment.ProcessId + "." + Enc.Hex(Enc.Random(4)) + ".tmp";
         try
         {
@@ -241,8 +241,21 @@ public sealed class VaultFile
                 fs.Write(bytes);
                 fs.Flush(true);
             }
-            File.Move(tmp, path, true);
+            Replace(tmp, path);
         }
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
+    }
+
+    /// <summary>
+    /// Remplace le fichier. OneDrive, Dropbox ou un antivirus le tiennent parfois un instant : quelques essais rapprochés
+    /// suffisent (1.0.1, un tiers de seconde au plus).
+    /// </summary>
+    private static void Replace(string tmp, string path)
+    {
+        for (var i = 1; ; i++)
+        {
+            try { File.Move(tmp, path, true); return; }
+            catch (Exception e) when (i < 6 && (e is IOException or UnauthorizedAccessException)) { Thread.Sleep(20 * i); }
+        }
     }
 }

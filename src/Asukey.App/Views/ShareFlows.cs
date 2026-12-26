@@ -144,7 +144,7 @@ internal static class ShareFlows
                 {
                     var c = it.Clone(); c.VaultId = added.Id; await host.VaultAsync(() => s.Upsert(c));
                 }
-                await host.VaultAsync(() => s.Shared.MakeShared(added.Id, file));
+                await host.VaultAsync(() => s.Shared.MakeShared(added.Id, file), strict: true);
                 created = added.Id;
             }
             catch (Exception ex) when (ex is ShareException or VaultException or IOException or UnauthorizedAccessException)
@@ -210,7 +210,7 @@ internal static class ShareFlows
                 }
                 else file = SharedVaults.SuggestedFile(root, v.Name);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-                await host.VaultAsync(() => s.Shared.MakeShared(vaultId, file));
+                await host.VaultAsync(() => s.Shared.MakeShared(vaultId, file), strict: true);
                 done = true;
             }
             catch (Exception ex) when (ex is ShareException or VaultException or IOException or UnauthorizedAccessException)
@@ -352,7 +352,7 @@ internal static class ShareFlows
                 error, legacy)),
             PrimaryButtonText = T("Rejoindre"), CloseButtonText = T("Annuler"),
         };
-        legacy.Click += (_, _) => { d.Hide(); _ = VaultDialogs.JoinAsync(host); };
+        legacy.Click += (_, _) => { d.Hide(); host.Run(VaultDialogs.JoinAsync(host)); };
         d.Opened += (_, _) => code.Focus(FocusState.Programmatic);
         d.PrimaryButtonClick += async (_, e) =>
         {
@@ -406,9 +406,9 @@ internal static class ShareFlows
         foreach (var v in s.Vaults.Where(v => v.Shared && v.Id != it.VaultId && s.CanEdit(v.Id)))
         {
             var target = v;
-            list.Add((T("Partager dans « {0} »…", v.Name), () => _ = ShareInAsync(host, shell, it, target)));
+            list.Add((T("Partager dans « {0} »…", v.Name), () => host.Run(ShareInAsync(host, shell, it, target))));
         }
-        list.Add((list.Count == 0 ? T("Partager…") : T("Nouveau coffre partagé…"), () => _ = CreateAsync(host, shell, it.Id)));
+        list.Add((list.Count == 0 ? T("Partager…") : T("Nouveau coffre partagé…"), () => host.Run(CreateAsync(host, shell, it.Id))));
         return list;
     }
 

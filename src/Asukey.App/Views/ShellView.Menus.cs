@@ -27,10 +27,10 @@ public sealed partial class ShellView
         if (_host.Session == null) return;
         // Rien ici qui soit déjà dans la barre latérale ou dans les Réglages (thème, extension, mises à jour) : une seule
         // place par action.
-        m.Add(T("Compte"), T("Gérer le compte…"), "\uE77B", () => _ = AccountDialogs.ManageAsync(_host, this));
+        m.Add(T("Compte"), T("Gérer le compte…"), "\uE77B", () => _host.Run(AccountDialogs.ManageAsync(_host, this)));
         m.Add(T("Remplissage"), T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile"));
         if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Add(T("Partage"), T("Coffres partagés"), "\uE72D", () => Navigate("sharing"));
-        m.Add(T("Changer"), T("Changer de compte…"), "\uE716", () => _ = AccountDialogs.AccountsAsync(_host, this));
+        m.Add(T("Changer"), T("Changer de compte…"), "\uE716", () => _host.Run(AccountDialogs.AccountsAsync(_host, this)));
         m.Separator();
         m.Add(T("Réglages"), T("Réglages") + " (Ctrl+,)", "\uE713", ShowSettings);
         m.Add(T("Aide"), T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos")));
@@ -74,9 +74,9 @@ public sealed partial class ShellView
         foreach (var c in new[] { Categories.Login, Categories.Card, Categories.Identity, Categories.Note, Categories.Wifi })
         {
             var category = c;
-            m.Add(ShortLabel(c), Ui.CategoryLabel(c), Ui.CategoryGlyph(c), () => _ = NewFromPillAsync(category));
+            m.Add(ShortLabel(c), Ui.CategoryLabel(c), Ui.CategoryGlyph(c), () => _host.Run(NewFromPillAsync(category)));
         }
-        m.Add(T("Autre"), T("Autres catégories, sites connus et import"), "\uE8A9", () => _ = NewItemPickerAsync());
+        m.Add(T("Autre"), T("Autres catégories, sites connus et import"), "\uE8A9", () => _host.Run(NewItemPickerAsync()));
     }
 
     private void OpenNewItemPill() => _newItem.Flyout.ShowAt(_newItem);

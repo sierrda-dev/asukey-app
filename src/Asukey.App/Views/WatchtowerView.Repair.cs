@@ -188,7 +188,7 @@ public sealed partial class WatchtowerView
             else if (!char.IsLetter(ch)) run.Foreground = Theme.Bad;
             preview.Inlines.Add(run);
         }
-        var again = Ui.IconButton("\uE8C8", copied ? T("Copier à nouveau") : T("Copier"), () => _ = CopyProposedAsync(it), Theme.Ink2);
+        var again = Ui.IconButton("\uE8C8", copied ? T("Copier à nouveau") : T("Copier"), () => _host.Run(CopyProposedAsync(it)), Theme.Ink2);
         again.VerticalAlignment = VerticalAlignment.Top; again.Margin = new Thickness(8, -4, -6, -4);
         preview.VerticalAlignment = VerticalAlignment.Center;
         var previewRow = new Grid();
@@ -205,14 +205,14 @@ public sealed partial class WatchtowerView
         {
             heading = T("Copie le nouveau mot de passe");
             help = hasSite ? T("asukey le garde de côté dans la fiche. Tu le colleras ensuite sur le site.") : T("asukey le garde de côté dans la fiche. Tu le colleras ensuite là où il sert.");
-            main = Suki.PillButton(T("Copier"), () => _ = CopyProposedAsync(it), height: 44);
+            main = Suki.PillButton(T("Copier"), () => _host.Run(CopyProposedAsync(it)), height: 44);
             others.Add(Ui.Subtle(T("En proposer un autre"), () => { ProposePassword(it); Build(); }));
         }
         else if (stage == 2)
         {
             heading = T("Change-le sur le site");
             help = T("asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.");
-            main = Suki.PillButton(T("Ouvrir le site"), () => _ = OpenSiteAsync(it), height: 44);
+            main = Suki.PillButton(T("Ouvrir le site"), () => _host.Run(OpenSiteAsync(it)), height: 44);
             others.Add(old);
             others.Add(Ui.Subtle(T("C'est déjà fait"), () => { _siteOpened = true; Build(); }));
         }
@@ -221,11 +221,11 @@ public sealed partial class WatchtowerView
             heading = hasSite ? T("C'est changé sur le site ?") : T("Change-le là où il sert, puis confirme");
             help = hasSite ? T("Confirme seulement quand le site a accepté le nouveau mot de passe.")
                 : T("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.");
-            main = Suki.PillButton(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _ = ConfirmAsync(it), height: 44);
+            main = Suki.PillButton(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _host.Run(ConfirmAsync(it)), height: 44);
             others.Add(old);
-            if (hasSite) others.Add(Ui.Subtle(T("Rouvrir le site"), () => _ = OpenSiteAsync(it)));
+            if (hasSite) others.Add(Ui.Subtle(T("Rouvrir le site"), () => _host.Run(OpenSiteAsync(it))));
         }
-        if (it.Pending != null) others.Add(Ui.Subtle(T("Je ne l'ai pas changé"), () => _ = AbandonAsync(it)));
+        if (it.Pending != null) others.Add(Ui.Subtle(T("Je ne l'ai pas changé"), () => _host.Run(AbandonAsync(it))));
         // Suki porte l'étape en cours : ce qu'il faut faire, où on en est, et le bouton. La page ne montre qu'une étape à la fois.
         root.Children.Add(Suki.Hero(SukiShown, stage == 3 ? Mood.Curious : Mood.Focused, heading, help, main, stage, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2));
         root.Children.Add(previewBox);
@@ -239,8 +239,8 @@ public sealed partial class WatchtowerView
 
         var links = Ui.H(4,
             Ui.Subtle(T("Plus tard"), () => { NextStep(); Build(); }),
-            Ui.Subtle(T("Modifier la fiche…"), () => _ = EditThenResumeAsync(it)));
-        if (step.Kind.Length > 0) links.Children.Add(Ui.Subtle(T("Ignorer cette alerte"), () => _ = IgnoreCurrent(it, step.Kind)));
+            Ui.Subtle(T("Modifier la fiche…"), () => _host.Run(EditThenResumeAsync(it))));
+        if (step.Kind.Length > 0) links.Children.Add(Ui.Subtle(T("Ignorer cette alerte"), () => _host.Run(IgnoreCurrent(it, step.Kind))));
         links.Margin = new Thickness(-10, -8, 0, 0);
         root.Children.Add(links);
 
@@ -266,8 +266,8 @@ public sealed partial class WatchtowerView
     private async Task<bool> WriteAsync(Action<VaultSession> change)
     {
         if (_host.Session is not { } s) return false;
-        try { await _host.VaultAsync(() => change(s)); }
-        catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); return false; }
+        try { await _host.VaultAsync(() => change(s), strict: true); }
+        catch (Exception e) when (e is VaultException || SaveErrors.IsFileProblem(e)) { await Dialogs.ErrorAsync(SaveErrors.Explain(e)); return false; }
         return _host.Session != null && _repairQueue != null;
     }
 

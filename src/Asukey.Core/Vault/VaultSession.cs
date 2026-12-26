@@ -391,13 +391,39 @@ public sealed partial class VaultSession : IDisposable
     /// <summary>Même enregistrement que <see cref="Save"/>, hors du fil appelant. L'écriture atomique est conservée.</summary>
     public Task SaveAsync() => Task.Run(Save);
 
+    /// <summary>
+    /// Une modification est en mémoire mais pas encore dans le fichier (1.0.1) : la dernière écriture a échoué (fichier pris,
+    /// disque plein, accès refusé). L'application réessaie jusqu'à ce que ce soit écrit.
+    /// </summary>
+    public bool Unsaved { get; private set; }
+
+    private int _batch;       // sous _saveLock
+    private bool _batchDirty; // sous _saveLock
+
+    /// <summary>
+    /// Plusieurs modifications, une seule écriture (1.0.1) : actions groupées, déplacement ou tag sur une sélection. Si l'une
+    /// échoue, celles déjà faites sont tout de même enregistrées.
+    /// </summary>
+    public void Batch(Action work) => WithWriteLock(() =>
+    {
+        _batch++;
+        try { work(); }
+        finally
+        {
+            if (--_batch == 0 && _batchDirty) { _batchDirty = false; SaveCore(); }
+        }
+    });
+
     private void SaveCore()
     {
+        if (_batch > 0) { _batchDirty = true; return; }
+        Unsaved = true;
         MergeIfChangedOnDisk(); // un autre appareil a écrit depuis notre dernière lecture (0.1.1)
         Data.Updated = Math.Max(Clock.Now(), Data.Updated + 1);
         var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
         try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
         finally { CryptographicOperations.ZeroMemory(json); }
+        Unsaved = false;
         Synced();
         Changed?.Invoke();
     }

@@ -325,7 +325,7 @@ internal static class ItemEditor
                                 // Alias e-mail du service (0.4.1) : créé tout de suite chez le service, pour ce site.
                                 menu.Items.Add(new MenuFlyoutSeparator());
                                 var aliasItem = new MenuFlyoutItem { Text = T("Nouvel alias {0}", EmailAliases.Label(host.Settings.AliasService)), Icon = Ui.Icon("\uE715") };
-                                aliasItem.Click += (_, _) => _ = FillAliasAsync(host, tb, AliasSite());
+                                aliasItem.Click += (_, _) => host.Run(FillAliasAsync(host, tb, AliasSite()));
                                 menu.Items.Add(aliasItem);
                             }
                             gen.Flyout = menu;
@@ -336,7 +336,7 @@ internal static class ItemEditor
                             { tb.Text = mail; tb.SelectAll(); }
                         }
                         if (d.Kind == FieldKind.Email && host.Settings.AliasService.Length > 0)
-                            right.Add(Ui.IconButton("\uE715", T("Créer un alias {0} pour ce site", EmailAliases.Label(host.Settings.AliasService)), () => _ = FillAliasAsync(host, tb, AliasSite())));
+                            right.Add(Ui.IconButton("\uE715", T("Créer un alias {0} pour ce site", EmailAliases.Label(host.Settings.AliasService)), () => host.Run(FillAliasAsync(host, tb, AliasSite()))));
                         fields.Children.Add(FieldRow(Label(d.Label), tb, right.ToArray()));
                         if (d.Key == "privateKey" && it.Category == Categories.SshKey)
                         {
@@ -623,9 +623,11 @@ internal static class ItemEditor
         }
 
         var warnedNoUser = false;
+        var saving = false; // un double clic ou Ctrl+S répété n'enregistre qu'une fois (1.0.1)
         async void Save()
         {
-            if (Apply(validate: true) is { } problem) { error.Severity = InfoBarSeverity.Error; error.Message = problem; error.IsOpen = true; return; }
+            if (saving || result == EditorResult.Saved) return;
+            if (Apply(validate: true) is { } problem) { error.Severity = InfoBarSeverity.Error; error.Message = problem; error.IsOpen = true; error.StartBringIntoView(); return; }
             // Mot de passe sans identifiant (0.1.9) : souvent un oubli ; on le signale une fois, « Enregistrer » à nouveau confirme.
             if (!warnedNoUser && it.Category == Categories.Login && it.Field("password").Length > 0 && it.Field("username").Length == 0 && it.Field("email").Length == 0 && it.Field("signin").Length == 0)
             {
@@ -633,11 +635,21 @@ internal static class ItemEditor
                 error.Severity = InfoBarSeverity.Warning;
                 error.Message = T("Aucun identifiant ni e-mail : le remplissage automatique ne fonctionnera pas. Clique à nouveau sur Enregistrer pour continuer.");
                 error.IsOpen = true;
+                error.StartBringIntoView();
                 return;
             }
             error.Severity = InfoBarSeverity.Error;
+            saving = true; save.IsEnabled = false;
             try { await host.VaultAsync(() => s.Upsert(it)); result = EditorResult.Saved; dialog.Hide(); }
-            catch (VaultException ex) { error.Message = ex.Message; error.IsOpen = true; }
+            catch (Exception ex)
+            {
+                // La fenêtre reste ouverte : la saisie n'est pas perdue.
+                Diagnostics.Log("Éditeur : " + ex.Message);
+                error.Message = ex is VaultException || SaveErrors.IsFileProblem(ex) ? SaveErrors.Explain(ex) : T("L'action n'a pas abouti. Réessaie.");
+                error.IsOpen = true;
+                error.StartBringIntoView();
+            }
+            finally { saving = false; save.IsEnabled = true; }
         }
         save.Click += (_, _) => Save();
         saveInstead.Click += (_, _) => { ShowDiscard(false); Save(); };

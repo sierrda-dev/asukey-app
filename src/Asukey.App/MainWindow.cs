@@ -58,7 +58,7 @@ public sealed class MainWindow : Window
         ApplyCaptureProtection();
 
         _host.Unlocked += ShowShell;
-        _host.Locked += ShowLock;
+        _host.Locked += () => ShowLock(afterLock: true);
         _host.Toast += m => Suki.Say(m);
         _host.UndoToast += (m, undo) => Suki.Say(m, undo);
         _host.SecretCopied += Suki.LookAway;
@@ -81,7 +81,7 @@ public sealed class MainWindow : Window
             Native.WTSUnRegisterSessionNotification(Hwnd);
             Native.RemoveWindowSubclass(Hwnd, _proc, 1);
             _host.Passkeys.Stop(unregister: false);
-            _host.Lock();
+            _host.LockAndWait();
             _host.Bridge.Dispose();
         };
 
@@ -315,11 +315,11 @@ public sealed class MainWindow : Window
         return g;
     }
 
-    private void ShowLock()
+    private void ShowLock(bool afterLock = false)
     {
         Shell = null; Suki.Forget();
         CaptionOnDark(Theme.Dark);
-        _content.Content = _host.VaultExists ? new LockView(_host, this) : WithDragStrip(new OnboardingView(_host, this)); // l'écran de verrouillage gère sa propre bande de titre
+        _content.Content = _host.VaultExists ? new LockView(_host, this, afterLock) : WithDragStrip(new OnboardingView(_host, this)); // l'écran de verrouillage gère sa propre bande de titre
     }
 
     public void ShowOnboarding() { Shell = null; Suki.Forget(); CaptionOnDark(Theme.Dark); _content.Content = WithDragStrip(new OnboardingView(_host, this)); }

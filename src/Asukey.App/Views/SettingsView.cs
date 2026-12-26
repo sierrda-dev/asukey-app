@@ -283,9 +283,9 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Row(T("Windows Hello"), T("Visage, empreinte ou code PIN. Mot de passe maître demandé tous les {0} jours.", _host.Policy.HelloPasswordMaxAgeDays ?? 14), hello);
         BuildSecurityKeys();
         Row(T("Mot de passe maître"), S.MustChangePassword ? T("Un nouveau mot de passe est requis.") : T("La clé de récupération et Windows Hello restent valables."),
-            Ui.Button(T("Changer…"), () => _ = ChangePasswordAsync()));
+            Ui.Button(T("Changer…"), () => _host.Run(ChangePasswordAsync())));
         Row(T("Kit d'urgence"), S.HasRecovery ? T("Créer une nouvelle clé de récupération désactive l'ancienne.") : T("Aucune clé de récupération. Crée ton kit d'urgence."),
-            Ui.Button(S.HasRecovery ? T("Nouveau kit…") : T("Créer le kit…"), () => _ = KitAsync(), accent: !S.HasRecovery));
+            Ui.Button(S.HasRecovery ? T("Nouveau kit…") : T("Créer le kit…"), () => _host.Run(KitAsync()), accent: !S.HasRecovery));
         var sk = Ui.Toggle(S.SecretKeyId != null, _ => { });
         sk.Toggled += async (_, _) => { if (sk.IsOn != (S.SecretKeyId != null)) { await SecretKeyAsync(sk.IsOn); sk.IsOn = S.SecretKeyId != null; } };
         Row(T("Clé secrète"), S.SecretKeyId != null
@@ -334,7 +334,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         /* ---------- Navigateur ---------- */
         Section(T("Navigateur"));
         Row(T("Installer l'extension"), T("Remplissage automatique dans Chrome, Edge, Brave et Firefox."),
-            Ui.Button(T("Installer…"), () => _ = ExtensionsDialog.ShowAsync(_host), accent: true));
+            Ui.Button(T("Installer…"), () => _host.Run(ExtensionsDialog.ShowAsync(_host)), accent: true));
         Row(T("Extension du navigateur"), _host.Bridge.Listening ? T("Connexion locale active (127.0.0.1:{0}).", _host.Bridge.Port) : (_host.Bridge.Error == "PORT_IN_USE" ? T("Inactive : une autre copie d'asukey (par exemple la version installée) utilise déjà la connexion. Quitte-la : asukey reprend la main tout seul.") : T("Inactive : {0}", _host.Bridge.Error ?? T("désactivée"))),
             Ui.Toggle(st.BrowserBridge, v => { st.BrowserBridge = v; Save(); if (v) _host.Bridge.Start(); else _host.Bridge.Stop(); Build(); }));
         Row(T("Proposer le remplissage"), T("Icône asukey dans les champs de connexion."), Ui.Toggle(st.AutofillOffer, v => { st.AutofillOffer = v; Save(); }));
@@ -352,13 +352,13 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         if (S.Data.Travel is { } trip)
         {
             Row(T("Mode voyage activé"), T("Depuis le {0}, {1} coffre(s) et {2} élément(s) sont hors de cet ordinateur. Sauvegardes automatiques suspendues.", Ui.Date(trip.Since), trip.Vaults.Count, trip.Items),
-                Ui.Button(T("Désactiver…"), () => _ = TravelOffAsync(), accent: true));
+                Ui.Button(T("Désactiver…"), () => _host.Run(TravelOffAsync()), accent: true));
         }
         else
         {
             var plan = Travel.Preview(S);
             Row(T("Mode voyage"), T("Retire de cet ordinateur les coffres qui ne sont pas « sûrs pour le voyage ». Ils sont placés dans une archive chiffrée que tu gardes ailleurs, puis réintégrés au retour."),
-                Ui.Button(T("Activer…"), () => _ = TravelOnAsync()));
+                Ui.Button(T("Activer…"), () => _host.Run(TravelOnAsync())));
             Row(T("Coffres conservés"), plan.Keeping.Count > 0 ? string.Join(", ", plan.Keeping) : T("Aucun. Active « Sûr pour le voyage » dans un coffre (clic droit › Gérer le coffre…)."), new Border());
             Row(T("Coffres retirés"), plan.Leaving.Count > 0 ? T("{0} · {1} élément(s), {2} pièce(s) jointe(s)", string.Join(", ", plan.Leaving.Select(v => v.Name)), plan.Items, plan.Attachments) : T("Aucun"), new Border());
         }
@@ -375,20 +375,20 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Row(T("Nombre de sauvegardes conservées"), null, keep);
         Row(T("Sauvegarder maintenant"), null, Ui.H(8,
             Ui.Button(T("Sauvegarder"), async () => { var r = await _host.BackupIfDueAsync(force: true); if (r != null) { _host.Notify(T("Sauvegarde vérifiée : {0}", Path.GetFileName(r.Path))); Build(); } }),
-            Ui.Button(T("Restaurer…"), () => _ = RestoreAsync())));
+            Ui.Button(T("Restaurer…"), () => _host.Run(RestoreAsync()))));
 
         /* ---------- Importer et exporter ---------- */
         Section(T("Importer et exporter"));
         var importMenu = ImportFlow.Menu(() => _host.Session);
         Row(T("Importer"), T("Depuis un autre gestionnaire de mots de passe ou un navigateur."), new DropDownButton { Content = T("Importer depuis…"), Flyout = importMenu });
-        if (S.Policy.AllowPlainExport) Row(T("Exporter en CSV"), T("Fichier NON chiffré, à supprimer après usage."), Ui.Button(T("Exporter…"), () => _ = ExportAsync()));
+        if (S.Policy.AllowPlainExport) Row(T("Exporter en CSV"), T("Fichier NON chiffré, à supprimer après usage."), Ui.Button(T("Exporter…"), () => _host.Run(ExportAsync())));
 
         /* ---------- Accès d'urgence (0.1.1) ---------- */
         if (S.Policy.AllowSharing)
         {
             Section(T("Accès d'urgence"));
             Row(T("Contact de confiance"), T("Crée un fichier d'accès d'urgence pour un proche. Lui seul pourra ouvrir une copie de ton coffre, avec son propre asukey. Il reste valable tant que tu ne recrées pas ton coffre."),
-                Ui.Button(T("Ajouter…"), () => _ = EmergencyGrantAsync()));
+                Ui.Button(T("Ajouter…"), () => _host.Run(EmergencyGrantAsync())));
             foreach (var c in S.EmergencyContacts)
             {
                 var id = c.Id;
@@ -399,7 +399,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 }));
             }
             Row(T("Ouvrir un accès d'urgence reçu"), T("Ouvre le fichier .coffre-secours d'un proche. asukey crée une copie de son coffre, protégée par un mot de passe que tu choisis."),
-                Ui.Button(T("Ouvrir…"), () => _ = EmergencyOpenAsync()));
+                Ui.Button(T("Ouvrir…"), () => _host.Run(EmergencyOpenAsync())));
         }
 
         /* ---------- SSH ---------- */
@@ -408,7 +408,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             Ui.Toggle(st.SshAgent, v => { st.SshAgent = v; Save(); _host.StartSsh(); }));
         Row(T("Demander l'autorisation à chaque utilisation"), null, Ui.Toggle(st.SshConfirmEachUse, v => { st.SshConfirmEachUse = v; Save(); }));
         Row(T("Clés"), T("{0} clé(s) dans le coffre.", _host.SshKeys().Count), Ui.H(8,
-            Ui.Button(T("Nouvelle clé"), () => _ = _shell.NewItemAsync(Categories.SshKey)),
+            Ui.Button(T("Nouvelle clé"), () => _host.Run(_shell.NewItemAsync(Categories.SshKey))),
             Ui.Button(T("Importer une clé…"), async () =>
             {
                 var f = await Ui.PickOpenAsync();
@@ -437,7 +437,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         if (_active)
         {
             _root.Children.Add(Ui.V(12, Ui.Text(T("{0} événements enregistrés (5 000 au maximum)", S.Data.Audit.Count), 14, muted: true),
-                Ui.Button(T("Exporter le journal (CSV)…"), () => _ = ExportAuditAsync())));
+                Ui.Button(T("Exporter le journal (CSV)…"), () => _host.Run(ExportAuditAsync()))));
             audit.Margin = new Thickness(0, 16, 0, 0);
             _root.Children.Add(audit);
         }
@@ -492,10 +492,14 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         try { Backups.Verify(zip); }
         catch (Exception e) when (e is VaultException or IOException or InvalidDataException) { await Dialogs.ErrorAsync(T("Sauvegarde illisible : {0}", e.Message)); return; }
         if (!await Dialogs.ConfirmAsync(null, T("Restaurer cette sauvegarde ?"), T("Le coffre actuel est conservé (.avant-restauration) et asukey se verrouille. Déverrouille avec le mot de passe en vigueur lors de la sauvegarde."), T("Restaurer"), true)) return;
-        var path = S.FilePath;
-        _host.ForgetSeen(S); // sauvegarde plus ancienne, restaurée volontairement : pas d'alerte au déverrouillage (0.1.5)
+        var session = S;
+        var path = session.FilePath;
         _host.Lock();
-        Backups.Restore(zip, path);
+        // Le dernier enregistrement d'abord (1.0.1) : écrit après la restauration, il y remettait le coffre d'avant.
+        await _host.WhenLockFinished;
+        _host.ForgetSeen(session); // sauvegarde plus ancienne, restaurée volontairement : pas d'alerte au déverrouillage (0.1.5)
+        try { Backups.Restore(zip, path); }
+        catch (Exception e) when (e is VaultException or IOException or UnauthorizedAccessException or InvalidDataException) { await Dialogs.ErrorAsync(T("La sauvegarde n'a pas pu être restaurée. {0}", SaveErrors.Explain(e))); }
     }
 
     private async Task ExportAsync()

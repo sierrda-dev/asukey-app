@@ -265,6 +265,7 @@ internal static class CloudDialogs
             host.Lock();
             try
             {
+                await host.WhenLockFinished;
                 await sync.DownloadToAsync(existing, local);
                 host.Settings.VaultPath = local;
                 host.Cloud.SetLink(sync.Link);

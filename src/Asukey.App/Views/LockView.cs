@@ -35,7 +35,7 @@ public sealed partial class LockView : Grid
     private readonly Button _securityKey; // clé de sécurité FIDO2 (0.4.1)
     private int _failures;
 
-    public LockView(AppHost host, MainWindow window)
+    public LockView(AppHost host, MainWindow window, bool afterLock = false)
     {
         _host = host; _window = window;
         Background = Theme.Bg;
@@ -129,7 +129,7 @@ public sealed partial class LockView : Grid
         _pw.PlaceholderText = T("Mot de passe maître");
         _pw.BorderThickness = new Thickness(0); _pw.Background = Theme.Transparent; _pw.FontSize = Theme.Body; _pw.Padding = new Thickness(18, 5, 6, 6); _pw.VerticalAlignment = VerticalAlignment.Center; // marges de Windows (5 en haut, 6 en bas) : texte et indication centrés, le champ étant lui-même centré dans le cadre
         AutomationProperties.SetName(_pw, T("Mot de passe maître"));
-        _pw.KeyDown += (sender, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; _ = UnlockAsync(); } };
+        _pw.KeyDown += (sender, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; _ = _pw.Password.Length == 0 && _hello.Visibility == Visibility.Visible ? HelloAsync() : UnlockAsync(); } };
         _unlock = new Button
         {
             Width = 44, Height = 42, Padding = new Thickness(0), CornerRadius = new CornerRadius(0, 21, 21, 0), BorderThickness = new Thickness(0),
@@ -192,9 +192,26 @@ public sealed partial class LockView : Grid
 
         Loaded += (_, _) =>
         {
-            if (_hello.Visibility == Visibility.Visible) _ = HelloAsync();
-            else _pw.Focus(FocusState.Programmatic);
+            if (_hello.Visibility != Visibility.Visible) { _pw.Focus(FocusState.Programmatic); return; }
+            if (!afterLock) { _ = HelloAsync(); return; }
+            // Coffre qu'on vient de verrouiller (1.0.1) : Windows Hello ne se lance pas tout de suite. La caméra le
+            // rouvrait aussitôt quand on restait devant l'écran. Entrée le lance, ou revenir plus tard sur la fenêtre.
+            _pw.Focus(FocusState.Programmatic);
+            _left = Native.GetForegroundWindow() != _window.Hwnd; // verrouillé en réduisant la fenêtre, ou pendant qu'elle est derrière
+            _window.Activated += OnReturn;
         };
+        Unloaded += (_, _) => _window.Activated -= OnReturn;
+    }
+
+    private bool _left;
+
+    /// <summary>La fenêtre a été quittée puis reprise depuis le verrouillage : Windows Hello se lance, une seule fois.</summary>
+    private void OnReturn(object sender, WindowActivatedEventArgs e)
+    {
+        if (e.WindowActivationState == WindowActivationState.Deactivated) { _left = true; return; }
+        if (!_left) return;
+        _window.Activated -= OnReturn;
+        if (_hello.IsEnabled && _pw.Password.Length == 0) _ = HelloAsync();
     }
 
     /// <summary>Menu ⋮ du coffre verrouillé : seulement ce qui marche sans ouvrir le coffre (entrées grisées retirées en 0.3.1).</summary>
@@ -235,6 +252,16 @@ public sealed partial class LockView : Grid
         _busy.IsActive = on; ((Grid)_unlock.Content).Children[0].Opacity = on ? 0 : 1;
         _unlock.IsEnabled = !on; _hello.IsEnabled = !on; _securityKey.IsEnabled = !on; _pw.IsEnabled = !on;
         _scene.Checking(on);
+        // Un champ désactivé ne prend pas le focus (1.0.1) : après une erreur, il lui revient ici, et on retape sans cliquer.
+        if (!on && _refocus) { _refocus = false; _pw.Focus(FocusState.Programmatic); }
+    }
+
+    private bool _refocus;
+
+    /// <summary>Le curseur revient dans le mot de passe, tout de suite ou dès que le champ est réactivé.</summary>
+    private void FocusPassword()
+    {
+        if (_pw.IsEnabled) _pw.Focus(FocusState.Programmatic); else _refocus = true;
     }
 
     /// <summary>Déverrouillé : Suki se réveille, puis part de là vers sa place quand le coffre s'affiche (Suki.Arrive.cs).</summary>
@@ -247,7 +274,7 @@ public sealed partial class LockView : Grid
 
     private void Fail(string message)
     {
-        _error.Text = message; _error.Visibility = Visibility.Visible; _pw.Password = ""; _pw.Focus(FocusState.Programmatic);
+        _error.Text = message; _error.Visibility = Visibility.Visible; _pw.Password = ""; FocusPassword();
         Shake();
         _scene.Fail();
     }
@@ -332,7 +359,7 @@ public sealed partial class LockView : Grid
         }
         catch (Exception e) when (e is VaultException or IOException or UnauthorizedAccessException)
         {
-            Fail(e is FileNotFoundException ? T("Fichier du coffre introuvable.") : e.Message);
+            Fail(e is FileNotFoundException ? T("Fichier du coffre introuvable.") : SaveErrors.Explain(e));
         }
         finally { Busy(false); }
     }
@@ -362,7 +389,7 @@ public sealed partial class LockView : Grid
             await CelebrateAsync();
             _host.Opened(s, viaPassword: false);
         }
-        catch (OperationCanceledException) { _pw.Focus(FocusState.Programmatic); }
+        catch (OperationCanceledException) { FocusPassword(); }
         catch (VaultRollbackException e)
         {
             if (dek != null) CryptographicOperations.ZeroMemory(dek);
@@ -393,7 +420,7 @@ public sealed partial class LockView : Grid
             await CelebrateAsync();
             _host.Opened(s, viaPassword: false);
         }
-        catch (OperationCanceledException) { _pw.Focus(FocusState.Programmatic); }
+        catch (OperationCanceledException) { FocusPassword(); }
         catch (VaultRollbackException e)
         {
             if (dek != null) CryptographicOperations.ZeroMemory(dek);
@@ -416,6 +443,7 @@ public sealed partial class LockView : Grid
     {
         var code = await Dialogs.PromptAsync(T("Clé de récupération"), T("Saisis la clé de ton kit d'urgence (XXXXX-XXXXX-…)"), action: "Continuer");
         if (string.IsNullOrWhiteSpace(code)) return;
+        VaultSession? opened = null;
         try
         {
             VaultSession s;
@@ -426,6 +454,7 @@ public sealed partial class LockView : Grid
                 if (!await ConfirmOlderAsync(e)) { Fail(T("Ancienne version du coffre : non ouverte.")); return; }
                 s = await VaultSession.OpenWithRecoveryAsync(_host.Settings.VaultPath, code, _host.Policy, allowOlder: true);
             }
+            opened = s;
             string? next;
             while (true)
             {
@@ -434,9 +463,12 @@ public sealed partial class LockView : Grid
                 try { await s.ChangePasswordAsync(null, next); break; }
                 catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); }
             }
+            opened = null;
             _host.Opened(s, viaPassword: true);
             await Dialogs.InfoAsync(T("Accès rétabli"), T("Mot de passe maître modifié. Ta clé de récupération reste valable."));
         }
         catch (VaultException e) { Fail(e.Code is "RECOVERY_CODE" ? T("Clé de récupération incorrecte.") : e.Message); }
+        catch (Exception e) when (SaveErrors.IsFileProblem(e)) { Fail(e is FileNotFoundException ? T("Fichier du coffre introuvable.") : SaveErrors.Explain(e)); }
+        finally { opened?.Dispose(); }
     }
 }

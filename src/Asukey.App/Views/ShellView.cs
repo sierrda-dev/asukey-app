@@ -371,7 +371,10 @@ public sealed partial class ShellView : Grid
     private void ShowDetail(VaultItem it)
     {
         StopOtpTimers();
-        _detail.Content = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
+        var before = _detail.Content as ItemDetail;
+        var page = new ItemDetail(_host, it, this, t => _otpTimers.Add(t));
+        if (before != null) page.KeepScrollOf(before);
+        _detail.Content = page;
         UpdateSuki();
     }
 
@@ -405,11 +408,22 @@ public sealed partial class ShellView : Grid
         if (await ItemEditor.EditAsync(_host, copy, isNew: false)) { MarkReportDirty(); BuildSidebar(); RefreshList(); Select(copy.Id, record: false); }
     }
 
-    public void AfterRemoval()
+    /// <summary>
+    /// L'élément ouvert vient de quitter la liste (corbeille, archives…) : son voisin s'ouvre, là où on en était (1.0.1),
+    /// au lieu du premier de la liste. Un autre élément retiré : la fiche ouverte reste.
+    /// </summary>
+    /// <param name="at">Place de l'élément dans la liste, notée avant l'action (<see cref="PlaceOf"/>).</param>
+    public void AfterRemoval(int at = 0)
     {
-        MarkReportDirty(); _selected = null; BuildSidebar(); RefreshList();
-        if (_itemIds.Count > 0) Select(_itemIds[0], record: false); else ShowEmptyDetail();
+        if (_host.Session == null) return;
+        MarkReportDirty(); BuildSidebar(); RefreshList();
+        if (_selected != null && _itemIds.Contains(_selected)) { Select(_selected, record: false); return; }
+        _selected = null;
+        if (_itemIds.Count > 0) Select(_itemIds[Math.Clamp(at, 0, _itemIds.Count - 1)], record: false); else ShowEmptyDetail();
     }
+
+    /// <summary>Place d'un élément dans la liste affichée, à noter avant de le retirer.</summary>
+    public int PlaceOf(string id) => Math.Max(0, _itemIds.IndexOf(id));
 }
 
 /// <summary>Minuterie répétitive sur le fil de l'interface.</summary>

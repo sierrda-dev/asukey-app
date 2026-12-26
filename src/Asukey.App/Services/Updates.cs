@@ -187,6 +187,7 @@ internal static partial class Updates
                 status.Text = T("Préparation…");
                 var package = await Task.Run(() => UpdatePackage.Extract(zip, info.Version, UpdatePackage.Architecture, Path.Combine(folder, "paquet")));
                 host.Lock(); // le coffre est verrouillé avant que Windows ferme l'application
+                await host.WhenLockFinished;
                 RegisterApplicationRestart("", 0); // Windows relance asukey après l'installation
                 progress.Value = 0;
                 op = pm.AddPackageAsync(new Uri(package.MainPackage), package.Dependencies.Select(d => new Uri(d)).ToList(), DeploymentOptions.ForceTargetApplicationShutdown);

@@ -96,14 +96,14 @@ public sealed partial class SettingsView : UserControl
             {
                 var actions = Ui.H(8,
                     Ui.Button(T("Synchroniser maintenant"), async () => { await _host.Cloud.SyncNowAsync(); Build(); }, accent: true),
-                    Ui.Button(T("Se déconnecter de {0}", current!), () => _ = DisconnectCloudAsync(current!)));
+                    Ui.Button(T("Se déconnecter de {0}", current!), () => _host.Run(DisconnectCloudAsync(current!))));
                 actions.Margin = new Thickness(0, 8, 0, 0);
                 texts.Children.Add(actions);
             }
             else if (desktop != null)
             {
                 var local = Path.GetDirectoryName(AppSettings.DefaultVaultPath)!;
-                var stop = Ui.Button(T("Arrêter la synchronisation…"), () => _ = MoveVaultAsync(local));
+                var stop = Ui.Button(T("Arrêter la synchronisation…"), () => _host.Run(MoveVaultAsync(local)));
                 stop.Margin = new Thickness(0, 8, 0, 0); stop.HorizontalAlignment = HorizontalAlignment.Left;
                 texts.Children.Add(stop);
             }
@@ -141,8 +141,8 @@ public sealed partial class SettingsView : UserControl
             {
                 var when = link.LastSync is { } t ? t.ToLocalTime().ToString("d MMM, HH:mm", Culture) : T("jamais");
                 var desc = T("Dossier « {0} » · synchronisé : {1}", link.FolderPath, when) + (link.LastError is { } err ? "\n" + err : "");
-                MoreItem(T("Changer de dossier…"), () => _ = ChangeCloudFolderAsync(id));
-                ServiceRow(name, desc, WithMore(Ui.Button(T("Se déconnecter"), () => _ = DisconnectCloudAsync(name))));
+                MoreItem(T("Changer de dossier…"), () => _host.Run(ChangeCloudFolderAsync(id)));
+                ServiceRow(name, desc, WithMore(Ui.Button(T("Se déconnecter"), () => _host.Run(DisconnectCloudAsync(name)))));
                 continue;
             }
             if (desktop == name)
@@ -167,8 +167,8 @@ public sealed partial class SettingsView : UserControl
                 }, accent: free);
                 if (root != null)
                 {
-                    MoreItem(T("Utiliser plutôt l'application {0}", name), () => _ = MoveVaultAsync(target, svc));
-                    MoreItem(T("Choisir le dossier…"), () => _ = PickDesktopFolderAsync(svc, root));
+                    MoreItem(T("Utiliser plutôt l'application {0}", name), () => _host.Run(MoveVaultAsync(target, svc)));
+                    MoreItem(T("Choisir le dossier…"), () => _host.Run(PickDesktopFolderAsync(svc, root)));
                 }
             }
             else if (root != null)
@@ -176,8 +176,8 @@ public sealed partial class SettingsView : UserControl
                 text = File.Exists(Path.Combine(target!, Path.GetFileName(S.FilePath)))
                     ? T("Avec l'application {0} de ce PC. Coffre trouvé : {1}", name, target!)
                     : T("Par l'application {0} de ce PC, dans {1}", name, target!);
-                action = Ui.Button(T("Synchroniser"), () => _ = MoveVaultAsync(target, svc), accent: free);
-                MoreItem(T("Choisir le dossier…"), () => _ = PickDesktopFolderAsync(svc, root));
+                action = Ui.Button(T("Synchroniser"), () => _host.Run(MoveVaultAsync(target, svc)), accent: free);
+                MoreItem(T("Choisir le dossier…"), () => _host.Run(PickDesktopFolderAsync(svc, root)));
             }
             else
             {
@@ -191,7 +191,7 @@ public sealed partial class SettingsView : UserControl
             ServiceRow(name, text, WithMore(action), name == "WebDAV" ? "\uE774" : "\uE753");
         }
         Row(T("Autre dossier"), T("Syncthing, NAS ou tout autre dossier synchronisé sur ce PC."),
-            Ui.Button(T("Choisir un dossier…"), () => _ = MoveVaultAsync()));
+            Ui.Button(T("Choisir un dossier…"), () => _host.Run(MoveVaultAsync())));
         SubTitle(T("Fichier du coffre"));
         Row(T("Sur ce PC"), S.FilePath + (S.MergedConflicts > 0 ? " · " + T("{0} copie(s) en conflit fusionnée(s)", S.MergedConflicts) : ""), new Border());
     }
@@ -263,6 +263,7 @@ public sealed partial class SettingsView : UserControl
         _host.Lock();
         try
         {
+            await _host.WhenLockFinished; // le dernier enregistrement d'abord : sinon il recrée le fichier qu'on déplace (1.0.1)
             _host.Settings.VaultPath = VaultSession.MoveVaultTo(current, folder);
             _host.SaveSettings();
             _host.Notify(T("Coffre déplacé dans {0}", folder));
@@ -364,6 +365,7 @@ public sealed partial class SettingsView : UserControl
                 catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); }
             }
             _host.Lock();
+            await _host.WhenLockFinished;
             _host.Settings.VaultPath = dest; _host.SaveSettings();
             _host.Opened(copy, viaPassword: true);
         }
