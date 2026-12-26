@@ -7,7 +7,8 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Nouveau style, partout** : boutons, champs et rubriques deviennent des capsules, et les menus deviennent des pilules, noires en clair et blanches en sombre. Le bleu est réservé à « Nouvel élément », à l’élément ouvert et aux liens.
   - « Filtrer » et « Nouvel élément » ouvrent une pilule. « Autre » donne toutes les catégories, la recherche d’un site et l’import. Dans « Filtrer », « Autres » affiche les catégories restantes dans la même pilule.
   - Fiche vide : plus de logo, seulement les raccourcis et les éléments ouverts récemment.
-  - Compte : une pilule pleine en bas de la barre latérale, avec ta photo, ton nom et l’état de la synchronisation.
+  - Compte : une pilule pleine en bas de la barre latérale, avec ta photo, ton nom et l’état de la synchronisation. Elle est violette, comme le logo.
+  - Sécurité de connexion : mot de passe, 2FA et clé d’accès tiennent dans une pilule de la même couleur que le compte.
   - Synchronisation : les logos de Google Drive et de Dropbox, et l’icône de OneDrive quand l’application est installée sur ce PC.
   - **Plusieurs éléments** : clique sur l’icône d’un élément pour le cocher. Une pilule en bas propose de déplacer, ajouter un tag, mettre en favoris, archiver ou mettre à la corbeille. La fiche ouverte reste affichée. Ctrl+clic, Maj+clic et Ctrl+A marchent toujours.
   - **Changer un mot de passe** : une pilule montre les trois étapes, et la page n’affiche que celle en cours.
