@@ -78,8 +78,8 @@ enum Suki {
     /// Sa taille sur l'écran verrouillé et au réveil de l'accueil.
     static let large = CGSize(width: 132, height: 80)
     static let largeFace: CGFloat = 120
-    /// Sur la carte de l'accueil, où elle se pose après le réveil.
-    static let cardFace: CGFloat = 66
+    /// Dans la pilule de l'accueil, où elle se pose après le réveil.
+    static let cardFace: CGFloat = 76
     static let dockTrailing: CGFloat = 16
 
     /// Sur iPhone, la barre d'onglets est en bas ; sur iPad, en haut.
@@ -100,7 +100,7 @@ struct SukiAdvice: Equatable {
     }
 }
 
-/// Suki en bas à droite d'une fiche ; ailleurs, elle est dans la carte de l'accueil ou en tête de la Sentinelle. Un toucher, et elle donne le conseil du moment ; elle porte aussi les messages courts, qui restent
+/// Suki en bas à droite d'une fiche ; ailleurs, elle est dans la pilule de l'accueil ou en tête de la Sentinelle. Un toucher, et elle donne le conseil du moment ; elle porte aussi les messages courts, qui restent
 /// sans visage quand elle n'est pas là. Un seul visage à la fois.
 struct SukiDock: View {
     @EnvironmentObject var model: AppModel

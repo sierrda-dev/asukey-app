@@ -158,7 +158,7 @@ final class Guide: ObservableObject {
 }
 
 /// Premier démarrage : Suki pose ses questions une à une, les réponses sont dessous. À la fin, elle se pose dans la
-/// carte de l'accueil. La réponse conseillée est en bleu ; le noir et le blanc restent à Suki.
+/// pilule de l'accueil. La réponse conseillée est en bleu ; le noir et le blanc restent à Suki.
 struct WelcomeView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(SiteLogos.settingKey) private var siteLogos = true
@@ -253,7 +253,7 @@ struct WelcomeView: View {
 
     // MARK: Suki
 
-    /// Ronde au réveil, large pour parler, puis à la place du visage de la carte de l'accueil.
+    /// Ronde au réveil, large pour parler, puis dans la pilule de l'accueil.
     private func bubble(_ screen: CGRect, top: CGFloat, tall: CGFloat) -> some View {
         let landing = gliding ? model.sukiLanding : nil, open = guide.wide && !gliding
         let small = CGSize(width: Suki.cardFace + 6, height: 44)

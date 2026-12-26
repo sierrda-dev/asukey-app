@@ -104,7 +104,7 @@ actor SiteLogos {
 
     private static func decode(_ data: Data) -> UIImage? {
         guard let img = UIImage(data: data), img.size.width >= 16, img.size.height >= 16 else { return nil }
-        return img.preparingForDisplay() ?? img
+        return img.preparingForDisplay()   // nil : image abîmée, qui s'afficherait vide ; on essaie l'icône suivante
     }
 
     // MARK: Téléchargement

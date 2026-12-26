@@ -5,7 +5,7 @@ import UIKit
 /// Écran de verrouillage épuré, comme sous Windows et sur Mac : Suki dort derrière la photo du profil (ou le logo). Pendant
 /// Face ID, elle ouvre un œil puis regarde vers le haut, et rien ne double la demande d'iOS ; le bouton et le mot de passe ne
 /// viennent qu'en cas d'échec. Jamais le nom. Chaque touche lance une vague autour de la photo, qui retombe
-/// d'elle-même. Coffre ouvert : Suki se réveille, puis se pose dans la carte de l'accueil (`AppModel.waking`).
+/// d'elle-même. Coffre ouvert : Suki se réveille, puis se pose dans la pilule de l'accueil (`AppModel.waking`).
 struct LockView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var suki = Suki.always
@@ -132,8 +132,8 @@ struct LockView: View {
         .frame(width: 170, height: suki == Suki.never ? 120 : 170)
     }
 
-    /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'au visage de la carte de l'accueil, noire comme elle.
-    /// Sans carte à l'écran (coffre vide, autre onglet), elle s'efface.
+    /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'à son visage sur l'accueil, noire comme elle.
+    /// Sans pilule à l'écran (coffre vide, autre onglet), elle s'efface.
     private var sleeper: some View {
         let size = Suki.large, landing = gliding ? model.sukiLanding : nil
         let scale = gliding ? Suki.cardFace / Suki.largeFace : 1

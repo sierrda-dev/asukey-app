@@ -17,7 +17,7 @@ struct MoveItemSheet: View {
                             dismiss()
                         } label: {
                             HStack(spacing: 12) {
-                                VaultDot(ref: ref, size: 13).frame(width: 30, height: 30)
+                                VaultPill(ref: ref).frame(height: 30)
                                 Text(ref.shared ? "\(ref.name) (partagé)" : ref.name).foregroundStyle(.primary)
                             }
                         }

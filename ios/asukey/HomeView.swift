@@ -49,7 +49,7 @@ struct HomeLayout: DynamicProperty {
 
 // MARK: Accueil
 
-/// Accueil : la recherche, la carte de Suki, puis les favoris et les derniers éléments ouverts dans une seule liste.
+/// Accueil : la pilule de Suki, la recherche, puis les favoris et les derniers éléments ouverts dans une seule liste.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     private var layout = HomeLayout()
@@ -65,8 +65,8 @@ struct HomeView: View {
             if model.offline || model.pendingSave { SyncBanner() }
             if !empty {
                 Group {
+                    SukiBar()
                     searchField
-                    HomeCard()
                 }
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
@@ -139,45 +139,6 @@ struct HomeView: View {
             seen.formUnion(items.map(\.id))
             return items.isEmpty ? nil : Shelf(section: section, items: items)
         }
-    }
-}
-
-/// La carte de Suki : ce qu'il y a à faire, et les comptes en ordre. Elle s'y pose après le réveil (`AppModel.sukiLanding`).
-private struct HomeCard: View {
-    @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var suki = Suki.always
-
-    var body: some View {
-        let advice = model.vaultAdvice(), total = model.sentinel.total
-        let ok = max(0, total - model.alertIds.count)
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                if suki != Suki.never {
-                    SukiFace(mood: advice.mood, width: Suki.cardFace)
-                        .opacity(model.waking == nil ? 1 : 0)   // elle arrive de l'écran verrouillé, exactement à cette place
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiLanding = $0 }
-                        .onDisappear { model.sukiLanding = nil }
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(advice.title).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    if let detail = advice.detail { Text(detail).font(.subheadline) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if total > 0 { AccountBlocks(ok: ok, total: total, onPill: true).accessibilityHidden(true) }
-            if total > 0 || advice.action != nil {
-                HStack {
-                    if total > 0 { Text("\(ok) compte\(ok > 1 ? "s" : "") sur \(total) en ordre").font(.subheadline).padding(.leading, 6) }
-                    Spacer(minLength: 8)
-                    if let action = advice.action { Button(action) { advice.go?() }.buttonStyle(OnPillButton()) }
-                }
-            }
-        }
-        .foregroundStyle(Theme.pillInk)
-        .padding(.leading, suki == Suki.never ? 24 : 14).padding(.trailing, 18)
-        .padding(.top, 18).padding(.bottom, advice.action == nil ? 20 : 12)
-        .background(RoundedRectangle(cornerRadius: 36, style: .continuous).fill(Theme.pillFill))
     }
 }
 

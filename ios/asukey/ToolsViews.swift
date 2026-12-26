@@ -1,22 +1,6 @@
 import CoffreKit
 import SwiftUI
 
-// MARK: Coffres
-
-/// Tuile d'un coffre : sa couleur et son icône, comme dans la barre latérale de Windows (0.2.0).
-struct VaultIcon: View {
-    let ref: Vault.VaultRef
-    var size: CGFloat = 30
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(Theme.hex(ref.color).gradient)
-            .frame(width: size, height: size)
-            .overlay(Image(systemName: Theme.vaultSymbol(ref)).font(.system(size: size * 0.43, weight: .semibold)).foregroundStyle(.white))
-            .accessibilityHidden(true)
-    }
-}
-
 // MARK: Synchronisation
 
 /// Ligne discrète sous le nom du coffre : « Synchronisé il y a 2 minutes », ou « Hors ligne ».

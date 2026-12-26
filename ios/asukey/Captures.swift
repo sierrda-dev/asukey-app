@@ -105,8 +105,33 @@ enum Captures {
         model.openPill = .newItem
         await shot("\(theme)-22-nouvel-element")
         model.openPill = nil
+        model.sukiPage = .menu
+        await shot("\(theme)-50-pilule")
+        model.sukiPage = .add
+        await shot("\(theme)-51-pilule-ajouter")
+        model.sukiPage = .ask
+        await shot("\(theme)-52-demander")
+        let coded = model.items.first { $0.isActive && !$0.field("totp").isEmpty }?.title ?? ""
+        for (n, q) in ["code \(coded)", "qu'est-ce qui expire", "un mot de passe solide", "ajoute une carte", "zzzzzz"].enumerated() {
+            model.sukiQuery = q
+            await shot("\(theme)-53-demander-\(n + 1)")
+        }
+        model.sukiPage = .mission
+        await shot("\(theme)-54-mission")
+        model.sukiPage = nil
+        await wait(0.5)
+        if let it = PasswordChangeFlow(report: model.sentinel, canEdit: { model.canEdit($0) }).step.flatMap({ model.item($0.id) }), model.setPendingPassword(it, "Exemple-de-mot-7-neuf") {
+            model.sukiPage = .menu
+            await shot("\(theme)-55-mission-reprendre")
+            model.sukiPage = .mission
+            await shot("\(theme)-56-mission-confirmer")
+            model.sukiPage = nil
+            _ = model.setPendingPassword(it, nil)
+        }
+        await wait(0.5)
         model.copy("exemple", secret: true, what: "Mot de passe copié")
         await shot("\(theme)-24-message", after: 0.8)
+        if theme == "light" { vaultLook(model) }
         model.tab = .items
         await shot("\(theme)-25-elements", after: 3)
         brokenVault = true
@@ -165,6 +190,13 @@ enum Captures {
         await shot("\(theme)-42-reglages", after: 2)
         model.showSettings = false
         await wait(0.8)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        if let ref = model.vault?.vaults.first, let root = scenes.first?.windows.first?.rootViewController {
+            root.present(UIHostingController(rootView: VaultEditSheet(vaultId: ref.id).environmentObject(model)), animated: false)
+            await shot("\(theme)-45-coffre", after: 2)
+            root.dismiss(animated: false)
+            await wait(0.8)
+        }
         model.showGenerator = true
         await shot("\(theme)-43-generateur", after: 2)
         model.showGenerator = false
@@ -173,6 +205,17 @@ enum Captures {
         await shot("\(theme)-44-compte", after: 2)
         model.showProfile = false
         await wait(0.8)
+    }
+
+    /// Deux coffres du même bleu, jamais vus sur cet iPhone : le second doit changer de couleur. Le premier prend une icône.
+    private static func vaultLook(_ model: AppModel) {
+        guard let refs = model.vault?.vaults, refs.count > 1, let first = refs.first else { print("Coffres : raté"); return }
+        for ref in refs.prefix(2) { try? model.vault?.renameVault(ref.id, name: ref.name, color: "#1a6ef5") }
+        UserDefaults.standard.removeObject(forKey: AppModel.settledColorsKey)
+        model.spreadVaultColors()
+        let colors = model.vault?.vaults.map(\.color) ?? []
+        print("Couleurs différentes : \(Set(colors).count == refs.count ? "ok" : "raté") \(colors)")
+        model.updateVault(first.id, name: first.name, color: "#1a6ef5", icon: "home")
     }
 
     private static func style(_ s: UIUserInterfaceStyle) {

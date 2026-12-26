@@ -59,8 +59,9 @@ struct MainView: View {
         .fullScreenCover(item: $model.largeType) { v in LargeTypeView(value: v).environmentObject(model) }
         .sheet(isPresented: $model.showProfile) { ProfileSheet().toasts().environmentObject(model) }
         .onChange(of: model.searchRequested) { _, on in if on { model.tab = .search; model.searchRequested = false } }
-        .onChange(of: model.tab) { _, _ in model.openPill = nil; model.sukiOpen = nil }
+        .onChange(of: model.tab) { _, _ in model.openPill = nil; model.sukiOpen = nil; model.sukiPage = nil }
         .onAppear { if model.searchRequested { model.tab = .search; model.searchRequested = false } }
+        .overlay { SukiPanel() }
         .overlay { SukiDock() }
     }
 }
@@ -188,7 +189,7 @@ struct ItemsHomeView: View {
                 Section {
                     ForEach(vaults) { ref in
                         line(.vault(ref.id)) {
-                            VaultDot(ref: ref, size: 13).frame(width: 36, height: 30)
+                            VaultPill(ref: ref)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ref.name)
                                 if let fault = problem(ref) {
@@ -595,7 +596,7 @@ struct SearchView: View {
                 Section {
                     ForEach(vaults) { ref in
                         NavigationLink(value: Route.filter(.vault(ref.id))) {
-                            HStack(spacing: 14) { VaultDot(ref: ref, size: 13).frame(width: 36, height: 36); Text(ref.name) }
+                            HStack(spacing: 14) { VaultPill(ref: ref).frame(height: 36); Text(ref.name) }
                         }
                     }
                     ForEach(cats) { c in

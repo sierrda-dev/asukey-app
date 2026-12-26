@@ -14,11 +14,12 @@ Le même style que Windows et Mac 1.0.0. Les formes sont des pilules, les pages 
 
 Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 
-**Suki** est la même que sur Windows et sur Mac. Au premier lancement, elle pose les questions une à une : prénom et photo, mot de passe maître, kit d'urgence, Face ID, import, logos des sites. Elle dort derrière la photo de l'écran verrouillé, une vague accompagne la saisie du mot de passe, puis elle se réveille à l'ouverture et se pose dans la carte de l'accueil, qui dit ce qu'il y a à changer et combien de comptes sont en ordre. Sur une fiche, elle est en bas à droite ; ailleurs, elle ne couvre rien. Pendant Face ID, elle ouvre un œil et regarde vers le haut de l'écran, où iOS montre sa demande ; le bouton et le mot de passe ne s'affichent que si Face ID échoue. Un toucher, et elle donne le conseil du moment. Elle ne parle d'elle-même que pour un mot de passe trouvé dans une fuite. Réglages › Apparence › Suki : toujours, seulement si tu la touches, ou jamais. Quand iOS réduit les animations, elle ne bouge plus.
+**Suki** est la même que sur Windows et sur Mac. Au premier lancement, elle pose les questions une à une : prénom et photo, mot de passe maître, kit d'urgence, Face ID, import, logos des sites. Elle dort derrière la photo de l'écran verrouillé, une vague accompagne la saisie du mot de passe, puis elle se réveille à l'ouverture et se pose au milieu de la pilule de l'accueil, d'où elle surveille : seuls ses yeux bougent. Un toucher ouvre cette pilule. Sur une fiche, elle est en bas à droite ; ailleurs, elle ne couvre rien. Pendant Face ID, elle ouvre un œil et regarde vers le haut de l'écran, où iOS montre sa demande ; le bouton et le mot de passe ne s'affichent que si Face ID échoue. Un toucher, et elle donne le conseil du moment. Elle ne parle d'elle-même que pour un mot de passe trouvé dans une fuite. Réglages › Apparence › Suki : toujours, seulement si tu la touches, ou jamais. Quand iOS réduit les animations, elle ne bouge plus.
 
 - **Compte** (en haut à gauche) : une pilule avec le compte, le générateur, les réglages et le verrouillage. Un verrouillage à la main ne relance pas Face ID tout seul.
 - **Nouvel élément** (en haut à droite) : une pilule avec les catégories.
 - **Filtrer** et **options** d'une fiche : des pilules aussi. En sélection multiple, les actions sont dans une pilule en bas.
+- **Pilule de Suki**, sur l'accueil : le conseil du moment, les actions de base (ajouter, générateur, synchroniser, compte, réglages, verrouiller) et deux choses en plus. **Demande à Suki** : « code Netflix », « ajoute une carte », « qu'est-ce qui expire bientôt ? » ; elle comprend des mots-clés, sur l'iPhone (`SukiAsk.swift`), et rien ne se copie ni ne s'ouvre sans un bouton. **Réparer** : un mot de passe à changer à la fois, en trois étapes, avec la même logique que le changement pas à pas (`PasswordChangeFlow`).
 - **Sentinelle** : Suki dit combien de comptes sont en ordre, avec un bloc par compte, puis viennent les mots de passe à changer avec la raison de chacun. Le reste attend dans « Quand tu auras le temps ». Il n'y a plus de score sur 100.
 - **Changer un mot de passe** : une étape à la fois. L'ancien reste dans la fiche jusqu'à la confirmation.
 - Pendant un enregistrement ou un partage d'écran, asukey masque tous les secrets. Il n'y a plus de mode présentation à activer.
@@ -102,7 +103,7 @@ Pas encore sur iPhone : déverrouillage par clé de sécurité FIDO2 (Face ID re
 La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Windows. Dans Xcode, cible **asukey-iOS** › General › **Version** : 0.3.0 (le fichier du projet n'est pas livré, pour ne pas écraser tes réglages).
 
 **Coffres et partage** (Réglages › Coffres et partage, ou Éléments › Coffres)
-- Créer un coffre, changer son nom, sa couleur et son icône (mêmes 8 couleurs et 12 icônes que Windows), le supprimer, le marquer « sûr pour le voyage ».
+- Créer un coffre, changer son nom, sa couleur et son icône (9 couleurs, les mêmes que sur Mac, et une icône ou la première lettre du nom ; un nouveau coffre prend une couleur encore libre), le supprimer, le marquer « sûr pour le voyage ».
 - Coffres partagés : rejoindre un fichier .coffre-partage (avec vérification de l'empreinte du propriétaire), partager un coffre dans un dossier synchronisé, inviter avec un code de partage, changer le rôle ou retirer un membre, quitter ou arrêter le partage. Mon code de partage et mon empreinte sont affichés pour les envoyer.
 - **Dossier du coffre** (Réglages › Synchronisation) : sur iPhone, l'accès au fichier du coffre ne donne pas accès à ses voisins. Choisis une fois le dossier qui le contient (par exemple pCloud › asukey) pour les pièces jointes et les coffres partagés.
 
@@ -153,7 +154,7 @@ La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Win
 
 **Interface organisée comme 1Password pour iPhone**
 - Barre d'onglets en verre : **Accueil**, **Éléments**, **Sentinelle** (pastille du nombre de mots de passe à revoir) et **Recherche** à part, comme les apps d'iOS 26.
-- **Accueil personnalisable** (Réglages › Apparence) : champs épinglés, « À portée de main » (favoris puis derniers éléments ouverts, chacun une seule fois), créés récemment, souvent utilisés ; afficher, masquer, réordonner. La recherche est juste sous « Bonjour ».
+- **Accueil personnalisable** (Réglages › Apparence) : champs épinglés, « À portée de main » (favoris puis derniers éléments ouverts, chacun une seule fois), créés récemment, souvent utilisés ; afficher, masquer, réordonner. La pilule de Suki puis la recherche sont juste sous « Bonjour ».
 - **Champs épinglés** : maintiens le doigt sur un champ d'une fiche › « Épingler à l'accueil » ; un toucher sur l'accueil le copie (code 2FA toujours à jour).
 - **Compte en haut à gauche** (ta photo) : réglages, générateur, synchronisation, verrouillage ; **« + »** en haut à droite ouvre le choix de la catégorie.
 - **Fiche** en liste groupée : un toucher copie un champ ; maintenir le doigt : Copier, Afficher, **Afficher en grand** (caractères numérotés), Épingler à l'accueil, Ouvrir le site. « Modifier » en haut à droite ; menu ⋯ : favoris, **Dupliquer**, **Déplacer…**, historique, archiver, supprimer.
@@ -164,7 +165,7 @@ La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Win
 - **Enregistrement sûr** : si le fichier ne peut pas être écrit, la modification est gardée et réécrite automatiquement (toutes les 5 secondes, et au verrouillage).
 - **Sentinelle** : score de sécurité, mots de passe faibles, réutilisés, comptes en double, et vérification facultative des fuites (Have I Been Pwned, k-anonymat).
 - **Historique des versions** de chaque élément (menu ⋯ › Historique des versions…) : remettre une version précédente.
-- **Icônes et couleurs des coffres** choisies sous Windows 0.2.0.
+- **Icônes et couleurs des coffres** choisies sous Windows ou Mac. Deux coffres de la même couleur sont séparés une fois, puis ton choix est gardé.
 - Balayer un élément vers la droite copie son mot de passe.
 - Ouverture du coffre par Face ID hors du fil principal : plus de gel pendant que pCloud télécharge le fichier.
 

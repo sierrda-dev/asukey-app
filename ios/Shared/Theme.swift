@@ -92,8 +92,8 @@ enum Theme {
     }
 
     /// Icône d'un coffre : clés de VaultLook.Icons (Windows 0.2.0) traduites en symboles SF.
-    static func vaultSymbol(_ ref: Vault.VaultRef) -> String {
-        switch ref.icon {
+    static func vaultSymbol(_ icon: String) -> String {
+        switch icon {
         case "briefcase": return "briefcase.fill"
         case "home": return "house.fill"
         case "people": return "person.2.fill"
@@ -105,10 +105,21 @@ enum Theme {
         case "school": return "graduationcap.fill"
         case "star": return "star.fill"
         case "shield": return "shield.fill"
-        case "lock": return "lock.fill"
-        default: return ref.shared ? "person.2.fill" : "lock.fill"
+        default: return "lock.fill"
         }
     }
+
+    /// Icônes proposées pour un coffre, mêmes clés que `Vault.vaultIcons` ; vide : la première lettre de son nom.
+    static let vaultIcons: [(key: String, name: String)] = [
+        ("", "Première lettre"), ("lock", "Cadenas"), ("home", "Maison"), ("briefcase", "Travail"), ("people", "Personnes"), ("heart", "Cœur"),
+        ("card", "Carte bancaire"), ("code", "Code"), ("game", "Jeux"), ("plane", "Voyage"), ("school", "Études"), ("star", "Étoile"), ("shield", "Bouclier"),
+    ]
+
+    /// Couleurs proposées pour un coffre, les mêmes que sur Mac : un coffre reçoit ainsi la même couleur partout.
+    static let vaultPresets: [(hex: String, name: String)] = [
+        ("#1a6ef5", "Bleu"), ("#7c3aed", "Violet"), ("#db2777", "Rose"), ("#dc2626", "Rouge"), ("#ea580c", "Orange"),
+        ("#ca8a04", "Ambre"), ("#16a34a", "Vert"), ("#0d9488", "Turquoise"), ("#475569", "Graphite"),
+    ]
 
     static func hex(_ s: String) -> Color {
         let h = s.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
@@ -198,13 +209,42 @@ struct SoftIcon: View {
     }
 }
 
-/// Coffre repéré par sa couleur seule, dans les listes et sur la fiche.
-struct VaultDot: View {
-    let ref: Vault.VaultRef
-    var size: CGFloat = 10
+/// Repère d'un coffre : une pilule de sa couleur, avec son icône ou, sans icône choisie, la première lettre de son nom. Comme sur Mac.
+struct VaultPill: View {
+    let name: String
+    let color: String
+    let icon: String
+    var height: CGFloat = 25
+
+    init(ref: Vault.VaultRef, height: CGFloat = 25) {
+        self.init(name: ref.name, color: ref.color, icon: ref.icon, height: height)
+    }
+
+    init(name: String, color: String, icon: String, height: CGFloat = 25) {
+        self.name = name; self.color = color; self.icon = icon; self.height = height
+    }
+
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.36, style: .continuous).fill(Theme.hex(ref.color)).frame(width: size, height: size)
+        Capsule().fill(Theme.hex(color))
+            .frame(width: (height * 1.45).rounded(), height: height)
+            .overlay {
+                Group {
+                    if Vault.vaultIcons.contains(icon) {
+                        Image(systemName: Theme.vaultSymbol(icon)).font(.system(size: height * 0.52, weight: .semibold))
+                    } else {
+                        Text(name.first(where: \.isLetter).map { String($0).uppercased() } ?? "•").font(.system(size: height * 0.62, weight: .bold, design: .rounded))
+                    }
+                }
+                .foregroundStyle(.white)
+            }
             .accessibilityHidden(true)
+    }
+
+    /// La même pilule en image, pour un menu : iOS y dessine les icônes en une seule couleur.
+    @MainActor static func image(_ ref: Vault.VaultRef) -> Image {
+        let renderer = ImageRenderer(content: VaultPill(ref: ref, height: 20))
+        renderer.scale = 3
+        return Image(uiImage: (renderer.uiImage ?? UIImage()).withRenderingMode(.alwaysOriginal))
     }
 }
 
