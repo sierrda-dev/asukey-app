@@ -55,3 +55,4 @@ macos/.build/
 *.1pux
 !tests/**/*.vault
 !macos/Tests/**/*.vault
+ios/captures/

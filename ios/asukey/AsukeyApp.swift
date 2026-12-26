@@ -16,6 +16,9 @@ struct AsukeyApp: App {
                 .environmentObject(model)
                 .tint(Theme.accent)
                 .onAppear {
+                    #if CAPTURES
+                    Captures.start(model)
+                    #endif
                     AppModel.installQuickActions()
                     AppDelegate.handler = { [model] type in model.handleQuickAction(type) }
                     if let t = AppDelegate.pending { AppDelegate.pending = nil; model.handleQuickAction(t) }
