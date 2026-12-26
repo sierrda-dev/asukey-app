@@ -41,10 +41,10 @@ struct LockView: View {
             }
         }
         var up: Bool { self == .surprised || self == .happy || self == .home }
-        var lift: CGFloat { up ? -79 : self == .asleep ? -57 : self == .watching ? -66 : -62 }
+        var lift: CGFloat { up ? -79 : self == .asleep ? -57 : self == .watching ? -72 : -62 }
         var tilt: Double { up || self == .watching ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
         /// Endormie, ses yeux restent au-dessus de la photo.
-        var face: CGFloat { self == .home ? 0 : up ? -3 : -25 }
+        var face: CGFloat { self == .home ? 0 : up ? -3 : self == .watching ? -12 : -25 }
     }
 
     private static let sukiSize = CGSize(width: 174, height: 106)
