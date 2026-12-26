@@ -12,7 +12,7 @@ struct ItemList: View {
     private struct ItemGroup: Identifiable { let id: String; var items: [Item] }
 
     var body: some View {
-        let list = sorted(model.filtered)
+        let list = model.displayed
         VStack(spacing: 0) {
             ListHeader()
             if model.searchQuery.hasFilters { SearchFilterBar() }
@@ -36,20 +36,17 @@ struct ItemList: View {
             .listStyle(.inset)
             .environment(\.defaultMinListHeaderHeight, 22)
             .scrollContentBackground(.hidden)
+            // Suppr dans la liste : à la corbeille, avec « Annuler ». Pas dans la corbeille elle-même : là, c'est définitif.
+            .onDeleteCommand {
+                guard !model.bulkActive, let it = model.selectedItem, it.deletedAt == nil, model.vault?.canEdit(it.vaultId) == true else { return }
+                model.trash(it)
+            }
             // La dernière ligne reste accessible au-dessus de la pilule de sélection.
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: model.bulkActive ? Theme.dockHeight + 24 : 0) }
             .overlay { if list.isEmpty { EmptyList() } }
         }
         .background(Theme.list)
         .onExitCommand { if model.bulkActive { model.clearSelection() } }
-    }
-
-    private func sorted(_ l: [Item]) -> [Item] {
-        switch sort {
-        case "title": return l
-        case "created": return l.sorted { $0.created > $1.created }
-        default: return l.sorted { $0.updated > $1.updated }
-        }
     }
 
     /// Groupes : mois de modification (ou de création), ou initiale du nom.

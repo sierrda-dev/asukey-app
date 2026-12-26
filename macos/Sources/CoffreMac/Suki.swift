@@ -6,7 +6,7 @@ import SwiftUI
 enum Mood: Sendable {
     case calm, curious, worried, focused, away, wink, happy, asleep
     /// Réveil : un œil ouvert (mauvais mot de passe), les yeux à moitié, puis grands ouverts.
-    case peeking, drowsy, surprised
+    case peeking, drowsy, surprised, lookingUp
 
     typealias Stroke = (path: Path, width: CGFloat)
 
@@ -38,6 +38,7 @@ enum Mood: Sendable {
         case .asleep: return [curve(36, 28, 5, -1, 4, 3.6), curve(60, 28, 5, -1, 4, 3.6)]
         case .peeking: return [curve(36, 26, 5, -1, 4, 3.6), eye(60, 26, 4.5, 8)]
         case .drowsy: return eyes(0, 1, 1.5, 8)
+        case .lookingUp: return eyes(0, -5, 4.5, 8)
         case .surprised: return eyes(0, 0, 6, 9) + [eye(48, 38, 0.05, 5.5)]
         }
     }
@@ -72,13 +73,16 @@ struct SukiFace: View {
 enum Suki {
     static let key = "suki"
     static let always = "always", onClick = "click", never = "never"
+    /// Sa taille sur l'écran verrouillé et au réveil de l'accueil, la même que sous Windows.
+    static let large = CGSize(width: 174, height: 106)
+    static let largeFace: CGFloat = 159
 }
 
 /// Ce que Suki a à dire. `key` : l'élément que « Plus tard » met de côté.
 struct SukiAdvice {
     let mood: Mood
     let title: String
-    let detail: String
+    var detail: String?
     var action: String?
     var go: (@MainActor () -> Void)?
     var key: String?
@@ -107,6 +111,12 @@ struct SukiDock: View {
                     .allowsHitTesting(model.toastUndo != nil) // un simple message ne gêne pas les clics
                     .id(text)
                     .transition(Motion.popping(from: shown ? corner : .bottom))
+            } else if let why = model.unsaved {
+                PillBubble(mood: .worried, face: open && shown && !hero, title: "Pas encore enregistré",
+                           detail: "\(why) asukey réessaie tout seul, ne le ferme pas.")
+                    .frame(maxWidth: 620, alignment: shown ? .trailing : .center)
+                    .allowsHitTesting(false)
+                    .transition(Motion.popping(from: shown ? corner : .bottom))
             } else if let a = advice {
                 PillBubble(mood: a.mood, face: true, title: a.title, detail: a.detail,
                            action: a.action, run: { withAnimation(Motion.pop) { model.sukiOpen = nil }; a.go?() },
@@ -133,16 +143,18 @@ struct SukiDock: View {
         .padding(.bottom, Theme.dockBottom + (model.bulkActive ? Theme.dockHeight + 14 : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: open && shown ? .bottomTrailing : .bottom)
         .animation(Motion.pop, value: model.toast)
+        .animation(Motion.pop, value: model.unsaved)
         .animation(Motion.pop, value: advice?.title)
         .animation(Motion.pop, value: home)
         // VoiceOver lit la phrase sans déplacer le focus.
         .onChange(of: model.toast) { if let t = $0 { Self.announce(t) } }
-        .onChange(of: advice?.title) { if $0 != nil, let a = advice { Self.announce("\(a.title). \(a.detail)") } }
+        .onChange(of: advice?.title) { if $0 != nil, let a = advice { Self.announce([a.title, a.detail].compactMap { $0 }.joined(separator: ". ")) } }
+        .onChange(of: model.unsaved) { if let why = $0 { Self.announce("Pas encore enregistré. \(why)") } }
     }
 
     private func undo() {
         let action = model.toastUndo
-        withAnimation(Motion.pop) { model.toast = nil; model.toastUndo = nil }
+        withAnimation(Motion.pop) { model.dismissToast() }
         action?.perform()
     }
 
@@ -233,7 +245,7 @@ extension AppModel {
             let toChange = "\(n) mot\(n > 1 ? "s" : "") de passe à changer"
             let go: @MainActor () -> Void = { [weak self] in self?.go(.sentinel) }
             if let here { return SukiAdvice(mood: .calm, title: here, detail: "Dans la Sentinelle : \(toChange).", action: "Voir", go: go) }
-            return SukiAdvice(mood: .curious, title: toChange, detail: "La Sentinelle te dit par lequel commencer.", action: "Voir", go: go)
+            return SukiAdvice(mood: .curious, title: "\(n) mot\(n > 1 ? "s" : "") de passe \(n > 1 ? "sont" : "est") à changer", action: "Voir", go: go)
         }
         if vault?.hasRecovery == false {
             return SukiAdvice(mood: .curious, title: "Crée ton kit d'urgence", detail: "Pour retrouver ton coffre si tu oublies le mot de passe maître.",

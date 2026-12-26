@@ -261,7 +261,8 @@ struct PasswordChangePage: View {
 
     /// Garde le nouveau mot de passe à côté de l'ancien, puis le copie : jamais un mot de passe copié et perdu.
     private func keep(_ flow: PasswordChangeFlow, _ item: Item) -> Bool {
-        guard model.run(nil, { try $0.setPendingPassword(item.id, flow.proposed) }) else { return false }
+        // Pas encore dans le fichier : on ne le donne pas à coller sur un site.
+        guard model.run(nil, { try $0.setPendingPassword(item.id, flow.proposed) }), model.unsaved == nil else { return false }
         model.copy(flow.proposed, secret: true, what: "Nouveau mot de passe copié")
         return true
     }

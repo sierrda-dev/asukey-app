@@ -17,6 +17,8 @@ struct ItemEditorView: View {
     @State private var showGenerator = false
     /// Le pied demande « Abandonner ? » au lieu de fermer (0.4.1, comme Windows).
     @State private var confirmDiscard = false
+    /// L'enregistrement a échoué : la saisie reste là, avec la raison.
+    @State private var problem: String?
 
     private var compact: Bool { density == "compact" }
 
@@ -122,6 +124,11 @@ struct ItemEditorView: View {
             .formStyle(.grouped)
             .controlSize(compact ? .small : .regular)
             Divider()
+            if let problem {
+                Label(problem, systemImage: "exclamationmark.circle.fill").font(.callout).foregroundStyle(Theme.alert)
+                    .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, compact ? 12 : 16).padding(.top, 12)
+            }
             Group {
                 if confirmDiscard {
                     HStack(spacing: 10) {
@@ -175,8 +182,8 @@ struct ItemEditorView: View {
         for (k, v) in fieldValues { it.setField(k, v.trimmingCharacters(in: k == "password" ? [] : .whitespacesAndNewlines)) }
         it.custom = custom
         it.tags = tagsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        model.save(it)
-        dismiss()
+        do { try model.save(it); dismiss() }
+        catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
     }
 }
 

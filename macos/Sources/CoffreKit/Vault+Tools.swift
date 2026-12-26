@@ -315,12 +315,12 @@ extension Vault {
         let salt = Data(Bytes.random(16))
         let box = try AES.GCM.seal(Data(dataKey), using: Vault.recoveryKey(code, salt: salt), nonce: AES.GCM.Nonce(data: Data(Bytes.random(12))),
                                    authenticating: Data("coffre-recovery".utf8))
-        setRecovery(.object([
+        let block = JSON.object([
             "v": .number(1), "salt": .string(salt.base64EncodedString()), "iv": .string(box.nonce.withUnsafeBytes { Data($0) }.base64EncodedString()),
             "tag": .string(box.tag.base64EncodedString()), "ct": .string(box.ciphertext.base64EncodedString()),
-        ]))
-        audit("recovery_setup")
-        try save()
+        ])
+        // Pas écrite : l'ancien kit reste valable, celui-ci n'est pas donné.
+        try saveOrRevert { setRecovery(block); audit("recovery_setup") }
         return code
     }
 
