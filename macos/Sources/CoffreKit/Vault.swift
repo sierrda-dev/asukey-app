@@ -59,7 +59,8 @@ public final class Vault: @unchecked Sendable {
             let v = try Vault(url: url, file: file, dek: key)
             try v.checkRollback(allowOlder: allowOlder)
             let target = Kdf.target
-            if file.kdf.isWeaker(than: target) { try v.rewrap(password: password, secretKey: secretKey, kdf: target) }
+            // Fichier en lecture seule ou disque plein : le coffre s'ouvre quand même, l'enveloppe attendra (1.0.1).
+            if file.kdf.isWeaker(than: target) { try? v.rewrap(password: password, secretKey: secretKey, kdf: target) }
             return v
         }.value
     }
@@ -97,12 +98,11 @@ public final class Vault: @unchecked Sendable {
             newWrap = try VaultFile.wrapDek(dek, kek: kek, saltB64: saltB64)
         }
         let before = kdfJSON["memory"]?.int ?? 0
-        wrap = newWrap
-        kdfJSON = kdf.json(saltB64: saltB64)
-        var audit = data["audit"]?.array ?? []
-        audit.append(.object(["t": .number(Double(Bytes.nowMs())), "a": .string("kdf_upgrade"), "d": .string("\(before / 1024) → \(kdf.memory / 1024) Mio"), "dev": .string(Vault.deviceName)]))
-        data["audit"] = .array(Array(audit.suffix(5000)))
-        try save()
+        try saveOrRevert {
+            wrap = newWrap
+            kdfJSON = kdf.json(saltB64: saltB64)
+            audit("kdf_upgrade", detail: "\(before / 1024) → \(kdf.memory / 1024) Mio")
+        }
     }
 
     private convenience init(url: URL, file: VaultFile, dek: [UInt8]) throws {
@@ -474,7 +474,47 @@ public final class Vault: @unchecked Sendable {
 
     // MARK: Enregistrement et synchronisation
 
+    /// App Mac (1.0.1) : quand seule l'écriture du fichier échoue (disque plein, dossier absent…), `save` ne lance pas
+    /// d'erreur. La modification reste dans le coffre ouvert, `unsaved` dit pourquoi, et l'app réessaie avec `save()`.
+    /// Ailleurs (iPhone, remplissage automatique), l'erreur remonte comme avant.
+    nonisolated(unsafe) public static var keepsUnsaved = false
+    /// Pourquoi les dernières modifications ne sont pas encore dans le fichier ; nil quand tout est enregistré.
+    public private(set) var unsaved: String?
+    private var batching = false
+    private var batchDirty = false
+
     public func save() throws {
+        if batching { batchDirty = true; return }
+        do { try writeChanges() }
+        catch {
+            guard Vault.keepsUnsaved else { throw error }
+            unsaved = SaveErrors.explain(error, url: url)
+        }
+    }
+
+    /// Plusieurs modifications, une seule écriture. Une erreur en route : ce qui était fait avant est enregistré.
+    public func batch(_ work: () throws -> Void) throws {
+        guard !batching else { return try work() }
+        batching = true; batchDirty = false
+        var failure: Error?
+        do { try work() } catch { failure = error }
+        batching = false
+        if batchDirty { try save() }
+        if let failure { throw failure }
+    }
+
+    /// Modification qui n'a de sens qu'une fois écrite (mot de passe maître, clé de récupération) : si le fichier ne peut pas
+    /// l'être, le coffre redevient comme avant et l'erreur remonte. Sinon elle serait écrite plus tard, sans qu'on le sache.
+    func saveOrRevert(_ change: () throws -> Void) throws {
+        let before = (data: data, wrap: wrap, kdf: kdfJSON, recovery: recovery, disk: disk)
+        do { try change(); try writeChanges() }
+        catch {
+            data = before.data; wrap = before.wrap; kdfJSON = before.kdf; recovery = before.recovery; disk = before.disk
+            throw error
+        }
+    }
+
+    private func writeChanges() throws {
         _ = mergeIfChangedOnDisk()
         let updated = data["updated"]?.int64 ?? 0
         data["updated"] = .number(Double(max(Bytes.nowMs(), updated + 1)))
@@ -484,6 +524,7 @@ public final class Vault: @unchecked Sendable {
     private func write() throws {
         let file = try VaultFile.encrypt(Data(data.serialized().utf8), dek: dek, kdf: kdfJSON, wrap: wrap, recovery: recovery)
         try Vault.writeAtomic(file, to: url, backup: true)
+        unsaved = nil
         synced()
     }
 
@@ -492,7 +533,11 @@ public final class Vault: @unchecked Sendable {
     public func syncFromDisk() throws -> Bool {
         let sharedChanged = syncShared()
         guard mergeIfChangedOnDisk() else { return sharedChanged }
-        try write()
+        do { try write() }
+        catch {
+            guard Vault.keepsUnsaved else { throw error }
+            unsaved = SaveErrors.explain(error, url: url)
+        }
         return true
     }
 
@@ -575,10 +620,11 @@ public final class Vault: @unchecked Sendable {
         } else {
             newWrap = try VaultFile.wrapDek(dek, kek: kek, saltB64: saltB64)
         }
-        wrap = newWrap
-        kdfJSON = kdf.json(saltB64: saltB64)
-        audit("password_change")
-        try save()
+        try saveOrRevert {
+            wrap = newWrap
+            kdfJSON = kdf.json(saltB64: saltB64)
+            audit("password_change")
+        }
     }
 
     /// Historique des envois sécurisés, sans les secrets (comme Sends côté Windows).
@@ -848,11 +894,35 @@ public enum FileIO {
     nonisolated(unsafe) public static var backups = true
 }
 
+/// Erreurs d'écriture dites en clair (1.0.1), comme SaveErrors.cs sous Windows.
+public enum SaveErrors {
+    public static func explain(_ error: Error, url: URL) -> String {
+        var codes: [(domain: String, code: Int)] = []
+        var next: NSError? = error as NSError
+        while let e = next, codes.count < 5 { codes.append((e.domain, e.code)); next = e.userInfo[NSUnderlyingErrorKey] as? NSError }
+        func has(_ cocoa: [Int], _ posix: [Int32]) -> Bool {
+            codes.contains { $0.domain == NSCocoaErrorDomain ? cocoa.contains($0.code) : $0.domain == NSPOSIXErrorDomain && posix.contains(Int32($0.code)) }
+        }
+        if has([640], [ENOSPC, EDQUOT]) { return "Il n'y a plus de place sur le disque." }
+        if !FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) || has([4, 260], [ENOENT]) {
+            return "Le dossier du coffre est introuvable. Rebranche le disque ou vérifie ton dossier synchronisé."
+        }
+        if has([513, 642], [EACCES, EPERM, EROFS]) { return "L'accès au fichier est refusé. Vérifie qu'il n'est pas en lecture seule." }
+        return error.localizedDescription
+    }
+}
+
 /// Dernière version vue de chaque coffre sur cet appareil (date « updated » des données, en ms).
 public protocol VaultSeenStore: AnyObject {
     func get(_ vaultKey: String) -> Int64
     /// Retient `updated` s'il est plus récent que la valeur connue.
     func put(_ vaultKey: String, _ updated: Int64)
+    /// Oublie ce coffre : une sauvegarde plus ancienne vient d'être restaurée volontairement.
+    func forget(_ vaultKey: String)
+}
+
+public extension VaultSeenStore {
+    func forget(_ vaultKey: String) {}
 }
 
 /// Le fichier est plus ancien que la dernière version de ce coffre vue sur cet appareil.

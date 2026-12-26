@@ -17,16 +17,22 @@ struct LockView: View {
     @State private var pose = Pose.asleep
     @State private var pulse = 0
     @State private var window = CGSize.zero
+    /// Touch ID a été proposé, ou n'a pas à l'être : le mot de passe peut s'afficher.
+    @State private var ready = false
+    /// Touch ID s'est déjà lancé de lui-même depuis ce verrouillage.
+    @State private var offered = false
+    @State private var left = false
     @FocusState private var focused: Bool
 
     /// Où en est Suki ; `lift` : hauteur de son centre par rapport à celui de la photo.
     private enum Pose {
-        case asleep, peeking, drowsy, surprised, happy, home
+        case asleep, peeking, watching, drowsy, surprised, happy, home
 
         var mood: Mood {
             switch self {
             case .asleep: return .asleep
             case .peeking: return .peeking
+            case .watching: return .lookingUp
             case .drowsy: return .drowsy
             case .surprised: return .surprised
             case .happy: return .happy
@@ -34,25 +40,26 @@ struct LockView: View {
             }
         }
         var up: Bool { self == .surprised || self == .happy || self == .home }
-        var lift: CGFloat { up ? -92 : self == .asleep ? -62 : -68 }
-        var tilt: Double { up ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
+        var lift: CGFloat { up ? -79 : self == .asleep ? -57 : self == .watching ? -72 : -62 }
+        var tilt: Double { up || self == .watching ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
         /// Endormie, ses yeux restent au-dessus de la photo.
-        var face: CGFloat { self == .home ? 0 : up ? -4 : -33 }
+        var face: CGFloat { self == .home ? 0 : up ? -3 : self == .watching ? -11 : -25 }
     }
 
-    private static let sukiSize = CGSize(width: 232, height: 141)
     private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.62)
 
     private var photo: NSImage? { model.lockShowPhoto ? Avatar.image(model.lockPhoto) : nil }
     private var gliding: Bool { model.waking == .gliding }
+    /// Pendant Touch ID et le réveil, seulement Suki et la photo.
+    private var bare: Bool { !ready || model.scanning || model.waking != nil }
 
     /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'à la taille et la place de SukiDock.
     private var sleeper: some View {
-        let size = Self.sukiSize
+        let size = Suki.large
         return GeometryReader { g in
             let here = g.frame(in: .named("lock"))
             let dock = CGSize(width: window.width - 24 - 44 - here.midX, height: window.height - Theme.dockBottom - Theme.dockHeight / 2 - here.midY)
-            SukiFace(mood: pose.mood, width: 212)
+            SukiFace(mood: pose.mood, width: Suki.largeFace)
                 .offset(y: pose.face)
                 .frame(width: size.width, height: size.height)
                 .background(Capsule().fill(Theme.pillFill))
@@ -83,8 +90,8 @@ struct LockView: View {
             }
             .opacity(gliding ? 0 : 1)
         }
-        .offset(y: suki == Suki.never ? 0 : 56)
-        .frame(width: 260, height: suki == Suki.never ? 120 : 226)
+        .offset(y: suki == Suki.never ? 0 : 34)
+        .frame(width: 200, height: suki == Suki.never ? 120 : 204)
     }
 
     var body: some View {
@@ -93,13 +100,13 @@ struct LockView: View {
             Group {
             VStack(spacing: 4) {
                 Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold))
-                Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary)
+                Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary).opacity(bare ? 0 : 1).accessibilityHidden(bare)
             }
             .padding(.bottom, 6)
 
             VStack(spacing: 10) {
                 if model.canUseTouchID {
-                    Button { Task { await model.unlockWithTouchID() } } label: {
+                    Button { Task { await touch() } } label: {
                         Label("Déverrouiller avec Touch ID", systemImage: "touchid")
                     }
                     .buttonStyle(PillButton(height: 42))
@@ -109,7 +116,7 @@ struct LockView: View {
                     SecureField("Mot de passe maître", text: $password)
                         .textFieldStyle(.plain).withoutFocusRing().padding(.leading, 18).padding(.trailing, 12)
                         .focused($focused)
-                        .onSubmit { Task { await unlock() } }
+                        .onSubmit { Task { if password.isEmpty && model.canUseTouchID { await touch() } else { await unlock() } } }
                     Divider().frame(height: 22)
                     Button { Task { await unlock() } } label: {
                         if busy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.right").fontWeight(.semibold) }
@@ -129,14 +136,14 @@ struct LockView: View {
                 }
                 if let message {
                     Text(message).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
-                        .opacity(model.waking == nil ? 1 : 0) // ouvert ensuite par Touch ID : l'erreur n'a plus lieu d'être
                 }
                 if NSEvent.modifierFlags.contains(.capsLock) && focused {
                     Text("Verr. Maj est activée").font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .frame(width: 320)
-            .disabled(busy || model.waking != nil)
+            .disabled(busy || bare)
+            .opacity(bare ? 0 : 1).accessibilityHidden(bare)
             }
             .opacity(gliding ? 0 : 1)
         }
@@ -158,18 +165,56 @@ struct LockView: View {
             } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)) }
             .menuStyle(.borderlessButton).tint(.secondary).menuIndicator(.hidden).fixedSize().padding(14)
             .accessibilityLabel("Menu")
-            .opacity(gliding ? 0 : 1)
+            .opacity(bare ? 0 : 1).disabled(bare)
         }
         .allowsHitTesting(!gliding)
         .onChange(of: password) { if !$0.isEmpty { pulse += 1; if pose == .peeking { pose = .asleep } } }
         .task(id: model.waking) { await wake() }
-        .onAppear {
-            focused = true
-            if model.canUseTouchID { Task { await model.unlockWithTouchID() } }
+        .task(id: model.scanning) { await watch() }
+        .task {
+            left = !NSApp.isActive
+            // Coffre qu'on vient de verrouiller : Touch ID attend Entrée, son bouton, ou un retour dans asukey.
+            if model.canUseTouchID && !model.justLocked { await touch() } else { show() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in left = true }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in if left { returned() } }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)) { _ in if NSApp.isActive { returned() } }
     }
 
     private var line: some View { Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1) }
+
+    /// Le mot de passe s'affiche, curseur dedans. Un champ caché ou désactivé ne prend pas le focus : on le donne juste après.
+    private func show() {
+        withAnimation(Motion.pop) { ready = true }
+        Task { await Motion.wait(0.05); focused = true }
+    }
+
+    private func touch() async {
+        guard !busy, !model.scanning else { return }
+        offered = true
+        await model.unlockWithTouchID()
+        if model.phase == .locked { show() }
+    }
+
+    /// Retour dans asukey après l'avoir quitté verrouillé (ou réveil de l'écran) : Touch ID se lance, une seule fois.
+    private func returned() {
+        guard !offered, model.phase == .locked, model.canUseTouchID, password.isEmpty else { return }
+        Task { await touch() }
+    }
+
+    /// Pendant Touch ID : elle ouvre un œil, puis les deux. Refusé ou annulé, elle se rendort.
+    private func watch() async {
+        guard model.phase == .locked, model.waking == nil else { return }
+        if model.scanning {
+            withAnimation(Self.spring) { pose = .peeking }
+            await Motion.wait(0.25)
+            guard !Task.isCancelled, model.scanning else { return }
+            withAnimation(Self.spring) { pose = .watching }
+        } else if pose == .peeking || pose == .watching {
+            withAnimation(Self.spring) { pose = .asleep }
+            show()
+        }
+    }
 
     /// Le réveil : les yeux à moitié, puis grands ouverts, un sourire, et son visage de tous les jours en arrivant à sa place.
     private func wake() async {
@@ -200,7 +245,7 @@ struct LockView: View {
             busy = false
             message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             password = ""
-            focused = true
+            show()
             withAnimation(Self.spring) { pose = .peeking }
             withAnimation(.default) { shake = 8 }
             for x in [-8.0, 6, -4, 0] {

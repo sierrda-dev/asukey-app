@@ -31,6 +31,10 @@ enum Captures {
             model.choose(existing: vault)
             model.lockPhoto = theme == "light" ? portrait() : ""
             await shot(main, out, "\(theme)-1-verrouillage")
+            model.scanning = true // comme pendant Touch ID, que cette machine n'a pas
+            await shot(main, out, "\(theme)-1-touch-id")
+            model.scanning = false
+            try? await Task.sleep(nanoseconds: 700_000_000)
             // Vraie saisie dans le champ : la vague, puis un mauvais mot de passe, puis le réveil et le glissement.
             Motion.pace = 8
             for letter in ["e", "x", "e"] { (main?.firstResponder as? NSTextView)?.insertText(letter, replacementRange: NSRange(location: NSNotFound, length: 0)) }
@@ -130,6 +134,7 @@ enum Captures {
                 await shot(main, out, "\(theme)-13-suki-copie")
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
             }
+            await stability(model, main, out, theme, vault.deletingLastPathComponent())
             await panel(QuickAccessView().environmentObject(model), out, "\(theme)-8-acces-rapide")
             for tab in SettingsView.groups.flatMap(\.panes).map(\.id) {
                 ProfileFooter.openSettings(tab: tab)
@@ -140,6 +145,38 @@ enum Captures {
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
         }
         await logos(model, main, out)
+    }
+
+    /// Dossier du coffre en lecture seule : la modification reste, Suki le dit, puis tout s'enregistre quand il redevient accessible.
+    /// Mise à la corbeille : la fiche d'à côté s'ouvre, et « Annuler » rouvre l'élément.
+    private static func stability(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ folder: URL) async {
+        func lockFolder(_ on: Bool) { try? FileManager.default.setAttributes([.posixPermissions: on ? 0o555 : 0o755], ofItemAtPath: folder.path) }
+        model.go(.all)
+        let list = model.displayed.map(\.id)
+        guard list.count > 3 else { return }
+        model.selections = [list[1]]
+        model.dismissToast()
+        lockFolder(true)
+        if let item = model.openItem { model.toggleFavorite(item) }
+        await shot(main, out, "\(theme)-14-non-enregistre")
+        print("Écriture impossible : \(model.unsaved ?? "raté, rien de signalé")")
+        lockFolder(false)
+        if let item = model.openItem { model.toggleFavorite(item) }
+        print("Enregistré ensuite : \(model.unsaved == nil ? "ok" : "raté")")
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        let order = model.displayed.map(\.id)
+        guard let at = order.firstIndex(where: { $0 == model.openId }), let item = model.openItem else { return }
+        model.trash(item)
+        print("Fiche d'à côté : \(model.openId == order[at + 1] ? "ok" : "raté")")
+        await shot(main, out, "\(theme)-14-corbeille")
+        model.show("Copié")
+        try? await Task.sleep(nanoseconds: 3_200_000_000)
+        print("Annuler revient : \(model.toastUndo != nil ? "ok" : "raté")")
+        let undo = model.toastUndo
+        model.dismissToast()
+        undo?.perform()
+        print("Annulé : \(model.openId == item.id ? "ok" : "raté")")
+        model.selections = []
     }
 
     /// Accueil : chaque question, avec un vrai coffre créé dans le dossier de travail.
@@ -211,7 +248,7 @@ enum Captures {
             item.title = title
             item.setField("url", "https://\(site)")
             item.setField("username", "camille.martin")
-            model.save(item)
+            try? model.save(item)
             print("Logo de \(site) : \(await SiteLogos.shared.logo(for: item.host) == nil ? "aucun" : "ok")")
         }
         model.filter = .all

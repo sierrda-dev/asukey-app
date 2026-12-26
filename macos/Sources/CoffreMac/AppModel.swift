@@ -95,6 +95,16 @@ final class AppModel: ObservableObject {
     private var lastActivity = Date()
     private var eventMonitor: Any?
     private var clipboardChange = 0
+    private var toastTask: Task<Void, Never>?
+    /// Dernier « Annuler » proposé : il revient si un autre message l'a recouvert entre-temps.
+    private var lastUndo: (text: String, action: ToastAction, until: Date)?
+
+    /// Pourquoi les dernières modifications ne sont pas encore dans le fichier du coffre (nouvel essai toutes les 5 secondes).
+    @Published private(set) var unsaved: String?
+    /// Touch ID en cours : Suki regarde, et l'écran verrouillé ne montre rien d'autre.
+    @Published var scanning = false
+    /// Coffre qu'on vient de verrouiller : Touch ID ne se relance pas aussitôt de lui-même.
+    private(set) var justLocked = false
 
     // Réglages (stockés hors du coffre, sur ce Mac).
     @AppStorage("vaultPath") var vaultPath = ""
@@ -115,6 +125,7 @@ final class AppModel: ObservableObject {
     init() {
         Vault.seenStore = DefaultsSeenStore()
         Vault.sharedLocations = DefaultsSharedLocations()
+        Vault.keepsUnsaved = true
         phase = vaultURL.map { FileManager.default.fileExists(atPath: $0.path) } == true ? .locked : .welcome
         eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .scrollWheel, .mouseMoved]) { [weak self] e in
             self?.lastActivity = Date(); return e
@@ -129,6 +140,11 @@ final class AppModel: ObservableObject {
         timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         })
+        AppDelegate.beforeQuit = { [weak self] in
+            guard let v = self?.vault, v.unsaved != nil else { return nil }
+            try? v.save()
+            return v.unsaved
+        }
         Task { await checkForUpdates(manual: false) }
     }
 
@@ -164,10 +180,17 @@ final class AppModel: ObservableObject {
     }
 
     func unlockWithTouchID() async {
-        guard let url = vaultURL, let key = await Keychain.dataKey(for: url) else { return }
+        guard !scanning, let url = vaultURL else { return }
+        scanning = true
+        defer { scanning = false }
+        guard let key = await Keychain.dataKey(for: url), phase == .locked else { return }
         do { opened(try Vault.open(url: url, dataKey: key)) }
         catch let e as VaultRollbackError {
             if confirmOlder(e), let v = try? Vault.open(url: url, dataKey: key, allowOlder: true) { opened(v) }
+        }
+        catch where [NSCocoaErrorDomain, NSPOSIXErrorDomain].contains((error as NSError).domain) {
+            // Disque débranché, fichier pas encore synchronisé : la clé reste bonne.
+            self.error = "Le coffre n'a pas pu être lu. \(SaveErrors.explain(error, url: url))"
         }
         catch { self.error = "Touch ID n'a pas pu ouvrir le coffre : saisis ton mot de passe maître." ; Keychain.removeDataKey(for: url) }
     }
@@ -228,11 +251,13 @@ final class AppModel: ObservableObject {
     func choose(existing url: URL) {
         vaultPath = url.path
         lockPhoto = ""
+        justLocked = false
         phase = .locked
     }
 
     private func opened(_ v: Vault) {
         vault = v
+        justLocked = false
         lastActivity = Date()
         lockPhoto = lockShowPhoto ? (v.profilePhoto ?? "") : ""
         if let url = vaultURL { AutoFillVaultPath.remember(url) }
@@ -272,15 +297,25 @@ final class AppModel: ObservableObject {
     /// Restaure une sauvegarde : le coffre est verrouillé, remplacé, puis à déverrouiller de nouveau.
     func restoreBackup(_ zip: URL) {
         guard let url = vaultURL else { return }
+        let seen = vault?.seenKey
         lock()
-        do { try Backups.restore(zip, to: url); show("Sauvegarde restaurée : déverrouille ton coffre") }
-        catch { report(error) }
+        do {
+            try Backups.restore(zip, to: url)
+            if let seen { Vault.seenStore?.forget(seen) } // plus ancienne, et voulue : pas d'alerte au déverrouillage
+            show("Sauvegarde restaurée : déverrouille ton coffre")
+        } catch { self.error = "La sauvegarde n'a pas pu être restaurée. \((error as? VaultError)?.message ?? SaveErrors.explain(error, url: url))" }
     }
 
     func lock() {
         guard phase == .unlocked else { return }
         wakeTask?.cancel(); waking = nil; guiding = false
+        if let v = vault, v.unsaved != nil {
+            try? v.save()
+            if let why = v.unsaved { error = "Les dernières modifications n'ont pas pu être enregistrées. \(why)" }
+        }
         vault = nil
+        unsaved = nil
+        justLocked = true
         items = []
         selections = []
         forgetPlaces()
@@ -289,7 +324,7 @@ final class AppModel: ObservableObject {
         Pwned.clearCache()
         passwordChange = nil
         // Les phrases de Suki et les messages peuvent nommer un élément : rien n'en reste une fois verrouillé.
-        openPill = nil; sukiOpen = nil; sukiLater = []; recentIds = []; toast = nil; toastUndo = nil
+        openPill = nil; sukiOpen = nil; sukiLater = []; recentIds = []; dismissToast()
         breached = nil; breachStatus = nil // vide aussi l'analyse
         phase = .locked
     }
@@ -377,10 +412,15 @@ final class AppModel: ObservableObject {
     private func tick() {
         guard phase == .unlocked, let v = vault else { return }
         if autoLockMinutes > 0 && Date().timeIntervalSince(lastActivity) > Double(autoLockMinutes * 60) { lock(); return }
+        if v.unsaved != nil {
+            try? v.save()
+            if v.unsaved == nil { refresh(); show("C'est enregistré") } else { unsaved = v.unsaved }
+            return
+        }
         if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
     }
 
-    func refresh() { items = vault?.items ?? []; revision += 1; analyse() }
+    func refresh() { items = vault?.items ?? []; unsaved = vault?.unsaved; revision += 1; analyse() }
 
     private func analyse() {
         var r = Sentinel.analyse(items)
@@ -406,6 +446,15 @@ final class AppModel: ObservableObject {
         let l = list(for: filter, query: search)
         guard let c = listCategory else { return l }
         return l.filter { $0.category == c }
+    }
+
+    /// La liste dans l'ordre affiché : tri choisi dans « Filtrer ».
+    var displayed: [Item] {
+        switch UserDefaults.standard.string(forKey: "listSort") ?? "updated" {
+        case "title": return filtered
+        case "created": return filtered.sorted { $0.created > $1.created }
+        default: return filtered.sorted { $0.updated > $1.updated }
+        }
     }
 
     /// Filtres avancés présents dans le champ de recherche (`tag:`, `cat:`, `coffre:`).
@@ -584,10 +633,28 @@ final class AppModel: ObservableObject {
 
     func edit(_ item: Item) { editing = item; editingIsNew = false }
 
-    func save(_ item: Item) {
-        perform { try $0.upsert(item) }
+    /// Une erreur remonte à l'éditeur, qui reste ouvert : la saisie n'est pas perdue.
+    func save(_ item: Item) throws {
+        guard let v = vault else { return }
+        defer { refresh() }
+        try v.upsert(item)
         selections = [item.id]
         editing = nil
+    }
+
+    /// Action qui retire des éléments de la liste affichée. Si la fiche ouverte en fait partie, celle d'à côté s'ouvre, là où on
+    /// en était ; sinon elle reste.
+    @discardableResult
+    private func removing(_ action: (Vault) throws -> Void) -> Bool {
+        let before = displayed.map(\.id), open = openId
+        guard run(nil, action) else { return false }
+        let after = displayed.map(\.id)
+        picking = false
+        if let open, after.contains(open) { selections = [open] }
+        else if filter != .sentinel, !after.isEmpty, let at = before.firstIndex(where: { $0 == open }) {
+            selections = [after[min(at, after.count - 1)]]
+        } else { selections = [] }
+        return true
     }
 
     /// Fichier .coffre-partage d'un coffre partagé, choisi à la main (introuvable automatiquement sur ce Mac).
@@ -612,19 +679,24 @@ final class AppModel: ObservableObject {
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
     func trash(_ item: Item) {
-        guard run(nil, { try $0.moveToTrash(item.id) }) else { return }
-        selections.remove(item.id)
-        show("Élément dans la corbeille", undo: ToastAction(label: "Annuler") { [weak self] in self?.restore(item) })
+        guard removing({ try $0.moveToTrash(item.id) }) else { return }
+        show("Élément dans la corbeille", undo: ToastAction(label: "Annuler") { [weak self] in
+            if self?.run(nil, { try $0.restore(item.id) }) == true { self?.reopen(item.id) }
+        })
     }
-    func restore(_ item: Item) { perform { try $0.restore(item.id) } }
+    func restore(_ item: Item) { removing { try $0.restore(item.id) } }
+
+    /// « Annuler » : l'élément revenu dans la liste s'ouvre de nouveau.
+    private func reopen(_ id: String) {
+        if passwordChange == nil, !picking, filtered.contains(where: { $0.id == id }) { selections = [id] }
+    }
     func archive(_ item: Item, _ on: Bool) {
-        guard run(nil, { try $0.setArchived(item.id, on) }) else { return }
-        if on && filter != .archive { selections.remove(item.id) }
+        guard removing({ try $0.setArchived(item.id, on) }) else { return }
         show(on ? "Élément archivé" : "Élément sorti des archives", undo: on ? ToastAction(label: "Annuler") { [weak self] in
-            self?.run(nil) { try $0.setArchived(item.id, false) }
+            if self?.run(nil, { try $0.setArchived(item.id, false) }) == true { self?.reopen(item.id) }
         } : nil)
     }
-    func purge(_ item: Item) { perform { try $0.purge(item.id) }; selections.remove(item.id) }
+    func purge(_ item: Item) { removing { try $0.purge(item.id) } }
 
     // MARK: Actions groupées
 
@@ -635,7 +707,7 @@ final class AppModel: ObservableObject {
     func bulkFavorite(_ on: Bool) {
         let list = editable(selectedItems)
         guard !list.isEmpty else { return }
-        perform { v in for it in list { try v.setFavorite(it.id, on) } }
+        guard bulk({ v in for it in list { try v.setFavorite(it.id, on) } }) else { return }
         show(on ? "Ajoutés aux favoris" : "Retirés des favoris")
     }
 
@@ -643,17 +715,16 @@ final class AppModel: ObservableObject {
         let list = editable(selectedItems.filter { $0.deletedAt == nil })
         guard !list.isEmpty else { return }
         let ids = list.map(\.id)
-        perform { v in for id in ids { try v.moveToTrash(id) } }
-        selections.subtract(ids)
+        guard removing({ v in try v.batch { for id in ids { try v.moveToTrash(id) } } }) else { return }
         show(ids.count == 1 ? "Élément dans la corbeille" : "\(ids.count) éléments dans la corbeille", undo: ToastAction(label: "Annuler") { [weak self] in
-            self?.run(nil) { v in for id in ids { try v.restore(id) } }
+            self?.bulk { v in for id in ids { try v.restore(id) } }
         })
     }
 
     func bulkRestore() {
         let list = editable(selectedItems.filter { $0.deletedAt != nil })
         guard !list.isEmpty else { return }
-        perform { v in for it in list { try v.restore(it.id) } }
+        guard removing({ v in try v.batch { for it in list { try v.restore(it.id) } } }) else { return }
         show(list.count == 1 ? "Élément restauré" : "\(list.count) éléments restaurés")
     }
 
@@ -661,26 +732,24 @@ final class AppModel: ObservableObject {
         let list = editable(selectedItems.filter { $0.deletedAt != nil })
         guard !list.isEmpty else { return }
         let ids = list.map(\.id)
-        perform { v in for id in ids { try v.purge(id) } }
-        selections.subtract(ids)
+        guard removing({ v in try v.batch { for id in ids { try v.purge(id) } } }) else { return }
         show(ids.count == 1 ? "Élément supprimé" : "\(ids.count) éléments supprimés")
     }
 
     func bulkArchive(_ on: Bool) {
         let list = editable(selectedItems.filter { $0.deletedAt == nil })
         guard !list.isEmpty else { return }
-        perform { v in for it in list { try v.setArchived(it.id, on) } }
-        if on && filter != .archive { selections.subtract(list.map(\.id)) }
         let ids = list.map(\.id)
+        guard removing({ v in try v.batch { for id in ids { try v.setArchived(id, on) } } }) else { return }
         show(on ? "Éléments archivés" : "Éléments sortis des archives", undo: on ? ToastAction(label: "Annuler") { [weak self] in
-            self?.run(nil) { v in for id in ids { try v.setArchived(id, false) } }
+            self?.bulk { v in for id in ids { try v.setArchived(id, false) } }
         } : nil)
     }
 
     func bulkMove(to vaultId: String, name: String) {
         let list = editable(selectedItems.filter { $0.deletedAt == nil && $0.vaultId != vaultId })
         guard !list.isEmpty else { return }
-        let ok = run(nil) { v in
+        let ok = bulk { v in
             for it in list {
                 var moved = it
                 moved.vaultId = vaultId
@@ -695,21 +764,21 @@ final class AppModel: ObservableObject {
         guard !clean.isEmpty else { return }
         let list = editable(selectedItems.filter { $0.deletedAt == nil && !$0.tags.contains { SearchText.fold($0) == SearchText.fold(clean) } })
         guard !list.isEmpty else { return }
-        perform { v in
+        guard bulk({ v in
             for it in list {
                 var copy = it
                 copy.tags = it.tags + [clean]
                 try v.upsert(copy)
             }
-        }
+        }) else { return }
         show("Tag « \(clean) » ajouté")
     }
 
-    private func perform(_ action: (Vault) throws -> Void) {
-        guard let v = vault else { return }
-        do { try action(v); refresh() }
-        catch { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
-    }
+    /// Plusieurs modifications, enregistrées en une seule fois.
+    @discardableResult
+    private func bulk(_ action: (Vault) throws -> Void) -> Bool { run(nil) { v in try v.batch { try action(v) } } }
+
+    private func perform(_ action: (Vault) throws -> Void) { run(nil, action) }
 
     // MARK: Presse-papiers
 
@@ -731,21 +800,32 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Message court, le temps de le lire selon sa longueur. « Annuler » reste 10 secondes ; un autre message entre-temps passe
+    /// devant, puis « Annuler » revient (mêmes durées que Windows).
     func show(_ message: String, undo: ToastAction? = nil, secret: Bool = false) {
-        // Assigne sous animation pour que le toast entre / sorte proprement (wave 3).
+        if let undo { lastUndo = (message, undo, Date().addingTimeInterval(10)) }
+        present(message, undo, secret, undo != nil ? 10 : min(9, max(2.6, 1.4 + Double(message.count) * 0.055)))
+    }
+
+    private func present(_ message: String, _ undo: ToastAction?, _ secret: Bool, _ seconds: Double) {
         withAnimation(Motion.pop) {
             toast = message
             toastUndo = undo
             toastSecret = secret
         }
-        let m = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + (undo == nil ? 2.5 : 5)) { [weak self] in
-            guard let self, self.toast == m else { return }
-            withAnimation(Motion.pop) {
-                self.toast = nil
-                self.toastUndo = nil
-            }
+        toastTask?.cancel()
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled, let self else { return }
+            if self.toastUndo == nil, let u = self.lastUndo, u.until.timeIntervalSinceNow > 1 {
+                self.present(u.text, u.action, false, u.until.timeIntervalSinceNow)
+            } else { withAnimation(Motion.pop) { self.dismissToast() } }
         }
+    }
+
+    func dismissToast() {
+        toastTask?.cancel()
+        toast = nil; toastUndo = nil; lastUndo = nil
     }
 
     // MARK: Fiche (0.4.1)
@@ -835,6 +915,12 @@ final class DefaultsSeenStore: VaultSeenStore {
             d[vaultKey] = NSNumber(value: updated)
             UserDefaults.standard.set(d, forKey: key)
         }
+    }
+    func forget(_ vaultKey: String) {
+        lock.lock(); defer { lock.unlock() }
+        var d = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        d[vaultKey] = nil
+        UserDefaults.standard.set(d, forKey: key)
     }
 }
 

@@ -9,6 +9,17 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 26 décembre 2026, 1.0.1) : mêmes corrections que Windows 1.0.1 et l'iPhone
+
+- **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, dossier absent, accès refusé), asukey le dit, garde la modification et réessaie toutes les 5 secondes. Il prévient aussi avant de quitter. Un mot de passe maître ou un kit d'urgence qui n'a pas pu être enregistré ne change rien au coffre.
+- **Éditeur** : si l'enregistrement échoue, la saisie reste ouverte avec la raison.
+- **Verrouiller reste verrouillé** : Touch ID ne se relance plus aussitôt après. Entrée le lance, ou un retour dans asukey.
+- **Suki plus petite** au lancement et sur l'écran verrouillé, comme sous Windows. Pendant Touch ID, elle ouvre les yeux et le reste de l'écran s'efface.
+- **Liste** : après une mise à la corbeille ou aux archives, l'élément voisin s'ouvre. Suppr met à la corbeille, avec « Annuler ».
+- **Messages** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
+- **Plusieurs éléments** : une sélection déplacée, taguée ou archivée s'enregistre en une seule fois.
+- **Restaurer une sauvegarde** : plus d'alerte « ancienne version » au déverrouillage qui suit. Touch ID reste activé si le fichier est seulement absent un moment.
+
 ## Prévu (travail du 25 décembre 2026, 1.0.0) : style pilule et Suki, comme Windows 1.0
 
 - **Style pilule** : boutons, champs et rubriques sont des capsules, les menus deviennent des pilules, noires en clair et blanches en sombre. Le bleu est réservé à « Nouvel élément », à l'élément ouvert et aux liens.

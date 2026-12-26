@@ -164,6 +164,9 @@ struct WelcomeView: View {
 
     private enum Field { case name, password, again, open }
 
+    /// Hauteur de la pilule de Suki quand elle parle.
+    private static let tall: CGFloat = 104
+
     private var gliding: Bool { model.waking == .gliding }
 
     var body: some View {
@@ -176,7 +179,7 @@ struct WelcomeView: View {
                             .id(guide.remark == .answered ? "\(guide.step)-ok" : "\(guide.step)")
                             .transition(Motion.reduced ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 10)))
                             .frame(maxWidth: .infinity)
-                            .padding(.top, top + 124 + 28)
+                            .padding(.top, top + Self.tall + 28)
                         if guide.number != nil || guide.canGoBack { footer.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24) }
                     }
                 }
@@ -225,27 +228,27 @@ struct WelcomeView: View {
     /// Ronde au réveil, large pour parler, puis à la taille et à la place de SukiDock.
     private func bubble(_ window: CGSize, top: CGFloat) -> some View {
         let size = gliding ? CGSize(width: 88, height: Theme.dockHeight)
-            : guide.wide ? CGSize(width: min(640, window.width - 40), height: 124) : CGSize(width: 196, height: 119)
+            : guide.wide ? CGSize(width: min(560, window.width - 40), height: Self.tall) : Suki.large
         let center = gliding ? CGPoint(x: window.width - 24 - 44, y: window.height - Theme.dockBottom - Theme.dockHeight / 2)
-            : CGPoint(x: window.width / 2, y: top + 62)
-        let face: CGFloat = gliding ? 80 : guide.wide ? 124 : 179
+            : CGPoint(x: window.width / 2, y: top + Self.tall / 2)
+        let face: CGFloat = gliding ? 80 : guide.wide ? 104 : Suki.largeFace
         let says = guide.says
         return ZStack(alignment: .leading) {
             if guide.wide && !gliding {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(says.title).font(.system(size: 21, weight: .semibold))
-                    Text(says.detail).font(.system(size: 14.5))
+                    Text(says.title).font(.system(size: 19, weight: .semibold))
+                    Text(says.detail).font(.system(size: 14))
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 148).padding(.trailing, 32)
+                .padding(.leading, 126).padding(.trailing, 28)
                 .id(says.title)
                 .transition(.opacity)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }
             SukiFace(mood: gliding ? .calm : says.mood, width: face)
-                .padding(.leading, guide.wide && !gliding ? 16 : (size.width - face) / 2)
+                .padding(.leading, guide.wide && !gliding ? 13 : (size.width - face) / 2)
         }
         .foregroundStyle(Theme.pillInk)
         .frame(width: size.width, height: size.height, alignment: .leading)

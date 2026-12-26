@@ -122,11 +122,26 @@ struct CoffreMacApp: App {
 }
 
 /// Application normale du Dock même lancée hors d'un paquet .app (swift run), et fermeture avec la dernière fenêtre.
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         Theme.applyAppearance(UserDefaults.standard.string(forKey: "theme") ?? "system")
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Dernier essai d'enregistrement avant de quitter ; renvoie ce qui l'empêche, s'il reste des modifications non écrites.
+    static var beforeQuit: (@MainActor () -> String?)?
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let why = Self.beforeQuit?() else { return .terminateNow }
+        let a = NSAlert()
+        a.alertStyle = .critical
+        a.messageText = "Tes dernières modifications ne sont pas enregistrées"
+        a.informativeText = "\(why) Si tu quittes maintenant, elles seront perdues."
+        a.addButton(withTitle: "Rester dans asukey")
+        a.addButton(withTitle: "Quitter quand même").hasDestructiveAction = true
+        return a.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
