@@ -20,22 +20,30 @@ public sealed partial class VaultSession
     public AttachmentRef AddAttachment(string itemId, string name, ReadOnlySpan<byte> content, string mime = "application/octet-stream")
     {
         if (content.Length > MaxAttachmentBytes) throw new VaultException("TOO_BIG", "Pièce jointe limitée à 50 Mo");
-        var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
-        if (!CanEdit(it.VaultId)) throw new VaultException("READ_ONLY");
-        var att = new AttachmentRef { Id = Enc.Id(), Name = Trim(Path.GetFileName(name), 200), Size = content.Length, Mime = mime, Key = Enc.B64(Enc.Random(32)), Created = Clock.Now() };
-        var key = Enc.UnB64(att.Key);
-        var iv = Enc.Random(12); var ct = new byte[content.Length]; var tag = new byte[16];
-        using (var g = new AesGcm(key, 16)) g.Encrypt(iv, content, ct, tag, Encoding.UTF8.GetBytes(att.Id));
-        var dir = AttachmentDir(it.VaultId);
-        Directory.CreateDirectory(dir);
-        using (var fs = new FileStream(Path.Combine(dir, att.Id + ".bin"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.WriteThrough))
-        { fs.Write(iv); fs.Write(tag); fs.Write(ct); fs.Flush(true); }
-        CryptographicOperations.ZeroMemory(key);
-        it.Attachments ??= [];
-        it.Attachments.Add(att);
-        Upsert(it);
-        Log("attach", it, att.Name);
-        return att;
+        var copy = content.ToArray();
+        try
+        {
+            return WithWriteLock(() =>
+            {
+                var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
+                if (!CanEdit(it.VaultId)) throw new VaultException("READ_ONLY");
+                var att = new AttachmentRef { Id = Enc.Id(), Name = Trim(Path.GetFileName(name), 200), Size = copy.Length, Mime = mime, Key = Enc.B64(Enc.Random(32)), Created = Clock.Now() };
+                var key = Enc.UnB64(att.Key);
+                var iv = Enc.Random(12); var ct = new byte[copy.Length]; var tag = new byte[16];
+                using (var g = new AesGcm(key, 16)) g.Encrypt(iv, copy, ct, tag, Encoding.UTF8.GetBytes(att.Id));
+                var dir = AttachmentDir(it.VaultId);
+                Directory.CreateDirectory(dir);
+                using (var fs = new FileStream(Path.Combine(dir, att.Id + ".bin"), FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, FileOptions.WriteThrough))
+                { fs.Write(iv); fs.Write(tag); fs.Write(ct); fs.Flush(true); }
+                CryptographicOperations.ZeroMemory(key);
+                it.Attachments ??= [];
+                it.Attachments.Add(att);
+                UpsertLocked(it);
+                Log("attach", it, att.Name);
+                return att;
+            });
+        }
+        finally { CryptographicOperations.ZeroMemory(copy); }
     }
 
     public byte[] ReadAttachment(string itemId, string attId)
@@ -57,14 +65,14 @@ public sealed partial class VaultSession
         return pt;
     }
 
-    public void RemoveAttachment(string itemId, string attId)
+    public void RemoveAttachment(string itemId, string attId) => WithWriteLock(() =>
     {
         var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
         var att = it.Attachments?.FirstOrDefault(a => a.Id == attId) ?? throw new VaultException("NOT_FOUND");
         it.Attachments!.Remove(att);
-        Upsert(it);
+        UpsertLocked(it);
         DeleteAttachmentFile(it.VaultId, attId);
-    }
+    });
 
     private void DeleteAttachmentFile(string vaultId, string attId)
     {
@@ -73,11 +81,11 @@ public sealed partial class VaultSession
     }
 
     /* ================= Journal d'audit ================= */
-    public void Log(string action, VaultItem? item = null, string? detail = null)
+    public void Log(string action, VaultItem? item = null, string? detail = null) => WithWriteLock(() =>
     {
         Data.Audit.Add(new AuditEntry { T = Clock.Now(), A = action, Id = item?.Id, Title = item?.Title, D = detail, Dev = Device });
         if (Data.Audit.Count > 5000) Data.Audit.RemoveRange(0, Data.Audit.Count - 5000);
-    }
+    });
 
     /// <summary>Note une consultation ou une copie de secret (sans réécrire le fichier à chaque fois).</summary>
     public void LogAccess(string action, VaultItem item, string? detail = null) => Log(action, item, detail);
@@ -86,7 +94,9 @@ public sealed partial class VaultSession
     /// <summary>Historique des envois : qui a reçu quoi et jusqu'à quand (le contenu envoyé n'est pas conservé).</summary>
     public IReadOnlyList<SendRecord> Sends => Data.Sends ?? [];
 
-    public SendRecord RecordSend(VaultItem item, IReadOnlyList<string> recipients, DateTimeOffset expires, string file)
+    public SendRecord RecordSend(VaultItem item, IReadOnlyList<string> recipients, DateTimeOffset expires, string file) => WithWriteLock(() => RecordSendLocked(item, recipients, expires, file));
+
+    private SendRecord RecordSendLocked(VaultItem item, IReadOnlyList<string> recipients, DateTimeOffset expires, string file)
     {
         var r = new SendRecord
         {
@@ -96,19 +106,19 @@ public sealed partial class VaultSession
         (Data.Sends ??= []).Add(r);
         if (Data.Sends.Count > 500) Data.Sends.RemoveRange(0, Data.Sends.Count - 500);
         Log("send", item, string.Join(", ", r.Recipients.DefaultIfEmpty(r.File)));
-        Save();
+        SaveCore();
         return r;
     }
 
-    public void ForgetSends(string? itemId = null)
+    public void ForgetSends(string? itemId = null) => WithWriteLock(() =>
     {
         if (Data.Sends == null) return;
         if (itemId == null) Data.Sends.Clear(); else Data.Sends.RemoveAll(x => x.ItemId == itemId);
-        Save();
-    }
+        SaveCore();
+    });
 
     /* ================= Profil ================= */
-    public void UpdateProfile(Profile p)
+    public void UpdateProfile(Profile p) => WithWriteLock(() =>
     {
         p.Photo = CleanPhoto(p.Photo);
         p.FirstName = Trim(p.FirstName, 60); p.LastName = Trim(p.LastName, 60); p.Phone = Trim(p.Phone, 40); p.Email = Trim(p.Email, 120);
@@ -116,11 +126,11 @@ public sealed partial class VaultSession
         p.DefaultIdentity ??= Data.Profile?.DefaultIdentity; p.DefaultCard ??= Data.Profile?.DefaultCard;
         Data.Profile = p;
         if (p.FullName.Length > 0 && Data.Identity != null) Data.Identity.Name = Trim(p.FullName, 60);
-        Save();
-    }
+        SaveCore();
+    });
 
     /// <summary>Ignore (ou réactive) une alerte Watchtower pour un élément (0.1.0).</summary>
-    public void SetAlertIgnored(string itemId, string kind, bool ignored)
+    public void SetAlertIgnored(string itemId, string kind, bool ignored) => WithWriteLock(() =>
     {
         // Sans nouvelle version de l'élément : ce n'est pas une modification de son contenu.
         Mutate(itemId, it =>
@@ -130,39 +140,39 @@ public sealed partial class VaultSession
             if (!ignored) it.Ignore.Remove(kind);
             if (it.Ignore.Count == 0) it.Ignore = null;
         }, ignored ? "alert_ignore" : "alert_restore", touch: Get(itemId) is { } x && IsShared(x.VaultId)); // la fusion des coffres partagés se fie à la date
-    }
+    });
 
     /// <summary>
     /// Changement de mot de passe commencé (1.0.0) : garde le nouveau à côté de l'ancien, qui continue de servir au
     /// remplissage. Enregistré et synchronisé tout de suite : fermer asukey après avoir changé le mot de passe sur le site
     /// ne fait rien perdre. null abandonne le changement.
     /// </summary>
-    public void SetPendingPassword(string itemId, string? password)
+    public void SetPendingPassword(string itemId, string? password) => WithWriteLock(() =>
     {
         if (Get(itemId)?.Pending?.V == password) return;
         Mutate(itemId, it => it.Pending = string.IsNullOrEmpty(password) ? null : new HistoryEntry { V = password, T = Clock.Now() },
             password == null ? "pw_change_cancel" : "pw_change_start");
-    }
+    });
 
     /// <summary>Le mot de passe est changé sur le site : le nouveau remplace l'ancien, qui rejoint l'historique.</summary>
-    public void ConfirmPendingPassword(string itemId)
+    public void ConfirmPendingPassword(string itemId) => WithWriteLock(() =>
     {
         if (Get(itemId) is not { Pending.V: { Length: > 0 } next } it) return;
         var copy = it.Clone();
         copy.Fields["password"] = next;
         copy.Pending = null;
-        Upsert(copy);
-    }
+        UpsertLocked(copy);
+    });
 
     /// <summary>Identité (ou carte) par défaut pour le remplissage ; null pour aucune.</summary>
-    public void SetDefaultFill(string category, string? itemId)
+    public void SetDefaultFill(string category, string? itemId) => WithWriteLock(() =>
     {
         var p = Data.Profile ??= new Profile { Created = Clock.Now() };
         if (itemId != null && Items.FirstOrDefault(i => i.Id == itemId)?.Category != category) throw new VaultException("NOT_FOUND", "Élément introuvable");
         if (category == Categories.Card) p.DefaultCard = itemId; else p.DefaultIdentity = itemId;
         p.Updated = Clock.Now();
-        Save();
-    }
+        SaveCore();
+    });
 
     /// <summary>Identité ou carte par défaut, si elle existe encore (sinon la favorite, sinon la plus récente).</summary>
     public VaultItem? DefaultFill(string category)

@@ -62,10 +62,10 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
     private void InvalidateItems() => _itemCache = null;
 
     /* ---------- Chargement ---------- */
-    public void LoadAll()
+    public void LoadAll() => session.WithWriteLock(() =>
     {
         lock (_gate) foreach (var r in session.Data.Vaults.Where(v => v.Share != null)) LoadOne(r);
-    }
+    });
 
     private (bool pinChanged, bool changedItems, string? writer) LoadOne(VaultRef r)
     {
@@ -171,7 +171,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         }
     }
 
-    internal void SetMeta(string vaultId, string name, string color)
+    internal void SetMeta(string vaultId, string name, string color) => session.WithWriteLock(() =>
     {
         lock (_gate)
         {
@@ -181,9 +181,10 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             sv.Dirty = true; Write(sv);
         }
         session.Save();
-    }
+    });
 
     /* ---------- Écriture ---------- */
+
     private void Write(SharedVault sv)
     {
         var r = sv.Ref;
@@ -237,7 +238,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
     }
 
     /// <summary>À appeler toutes les quelques secondes : relit les fichiers modifiés par les autres membres.</summary>
-    public (List<SyncChange> changes, bool any) Tick(bool force = false)
+    public (List<SyncChange> changes, bool any) Tick(bool force = false) => session.WithWriteLock(() => TickLocked(force));
+
+    private (List<SyncChange> changes, bool any) TickLocked(bool force)
     {
         var changes = new List<SyncChange>(); var any = false; var pin = false;
         lock (_gate)
@@ -271,7 +274,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
     }
 
     /* ---------- Opérations de partage ---------- */
-    public string MakeShared(string vaultId, string file)
+    public string MakeShared(string vaultId, string file) => session.WithWriteLock(() => MakeSharedLocked(vaultId, file));
+
+    private string MakeSharedLocked(string vaultId, string file)
     {
         if (!session.Policy.AllowSharing) throw new VaultException("POLICY", "Le partage est désactivé par la politique de l'organisation");
         if (!file.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) file += Extension;
@@ -322,7 +327,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         return sv;
     }
 
-    private void EditMembers(string vaultId, Func<List<JsonObject>, List<JsonObject>> change, string action, string? detail, bool rekey = false)
+    private void EditMembers(string vaultId, Func<List<JsonObject>, List<JsonObject>> change, string action, string? detail, bool rekey = false) => session.WithWriteLock(() =>
     {
         lock (_gate)
         {
@@ -334,7 +339,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         }
         session.Log(action, detail: detail);
         session.Save();
-    }
+    });
 
     public SharePerson Invite(string vaultId, string code, string role)
     {
@@ -375,7 +380,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             ((JsonArray)st.Payload["items"]!).Count, st.Members.Count, Path.GetFullPath(file));
     }
 
-    public void Join(string token)
+    public void Join(string token) => session.WithWriteLock(() =>
     {
         (SharedState st, string path) p;
         lock (_gate) { if (!_pending.Remove(token, out p)) throw new ShareException("EXPIRED"); }
@@ -389,9 +394,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         lock (_gate) LoadOne(r);
         session.Log("share_join", detail: r.Name);
         session.Save();
-    }
+    });
 
-    public void Leave(string vaultId)
+    public void Leave(string vaultId) => session.WithWriteLock(() =>
     {
         var v = session.Data.Vaults.FirstOrDefault(x => x.Id == vaultId && x.Share != null) ?? throw new VaultException("NOT_FOUND");
         if (v.Share!.OwnerId == Me.Id) throw new ShareException("OWNER");
@@ -399,9 +404,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         lock (_gate) { _map.Remove(vaultId); InvalidateItems(); }
         session.Log("share_leave", detail: v.Name);
         session.Save();
-    }
+    });
 
-    public void StopSharing(string vaultId)
+    public void StopSharing(string vaultId) => session.WithWriteLock(() =>
     {
         SharedVault sv;
         lock (_gate) { sv = OwnerVault(vaultId); LoadOne(sv.Ref); }
@@ -419,9 +424,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         try { File.Delete(file); } catch (IOException) { }
         session.Log("share_stop", detail: sv.Ref.Name);
         session.Save();
-    }
+    });
 
-    public void Relocate(string vaultId, string file)
+    public void Relocate(string vaultId, string file) => session.WithWriteLock(() =>
     {
         var v = session.Data.Vaults.FirstOrDefault(x => x.Id == vaultId && x.Share != null) ?? throw new VaultException("NOT_FOUND");
         if (ShareCrypto.PeekHeader(File.ReadAllText(file))["vaultId"]!.GetValue<string>() != vaultId) throw new ShareException("OTHER_VAULT");
@@ -429,7 +434,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         v.Share.Hint = HintFor(file) ?? v.Share.Hint;
         lock (_gate) { if (_map.TryGetValue(vaultId, out var sv)) { sv.Mtime = default; sv.Size = -1; } LoadOne(v); }
         session.Save();
-    }
+    });
 
     public IReadOnlyList<(string Id, string Name, string Role, string Fingerprint, bool IsMe)> Members(string vaultId)
     {

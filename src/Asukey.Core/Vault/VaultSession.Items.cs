@@ -30,7 +30,9 @@ public sealed partial class VaultSession
     }
 
     /// <summary>Crée ou met à jour un élément : historique des mots de passe, versions précédentes, journal.</summary>
-    public void Upsert(VaultItem item)
+    public void Upsert(VaultItem item) => WithWriteLock(() => UpsertLocked(item));
+
+    private void UpsertLocked(VaultItem item)
     {
         if (!CanEdit(item.VaultId)) throw new VaultException("READ_ONLY", "Ce coffre est en lecture seule");
         var now = Clock.Now();
@@ -73,21 +75,23 @@ public sealed partial class VaultSession
         Data.Drafts?.RemoveAll(d => d.Id == item.Id);
         if (Data.Drafts?.Count == 0) Data.Drafts = null;
         Log(old == null ? "create" : "update", item);
-        Save();
+        SaveCore();
     }
 
     /* ---------- Brouillons (0.0.7) ---------- */
     public IReadOnlyList<VaultItem> Drafts => Data.Drafts ?? [];
 
     /// <summary>Conserve une saisie interrompue (verrouillage, fermeture) pour la reprendre plus tard.</summary>
-    public void SaveDraft(VaultItem draft)
+    public void SaveDraft(VaultItem draft) => WithWriteLock(() =>
     {
-        KeepDraft(draft);
-        Save();
-    }
+        KeepDraftLocked(draft);
+        SaveCore();
+    });
 
     /// <summary>Garde le brouillon en mémoire ; l'enregistrement du verrouillage l'écrit ensuite.</summary>
-    public void KeepDraft(VaultItem draft)
+    public void KeepDraft(VaultItem draft) => WithWriteLock(() => KeepDraftLocked(draft));
+
+    private void KeepDraftLocked(VaultItem draft)
     {
         Data.Drafts ??= [];
         Data.Drafts.RemoveAll(d => d.Id == draft.Id);
@@ -96,50 +100,50 @@ public sealed partial class VaultSession
         if (Data.Drafts.Count > 20) Data.Drafts.RemoveAt(0);
     }
 
-    public void DiscardDraft(string id)
+    public void DiscardDraft(string id) => WithWriteLock(() =>
     {
         if (Data.Drafts == null || Data.Drafts.RemoveAll(d => d.Id == id) == 0) return;
         if (Data.Drafts.Count == 0) Data.Drafts = null;
-        Save();
-    }
+        SaveCore();
+    });
 
-    public void RestoreVersion(string itemId, int index)
+    public void RestoreVersion(string itemId, int index) => WithWriteLock(() =>
     {
         var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
         var v = it.Versions?[index] ?? throw new VaultException("NOT_FOUND");
         var restored = v.Item.Deserialize<VaultItem>(Canon.Options)!;
         restored.Versions = it.Versions;
         restored.VaultId = it.VaultId;
-        Upsert(restored);
-    }
+        UpsertLocked(restored);
+    });
 
-    public void SetFavorite(string id, bool fav)
+    public void SetFavorite(string id, bool fav) => WithWriteLock(() =>
     {
         var it = Get(id) ?? throw new VaultException("NOT_FOUND");
         if (IsShared(it.VaultId))
         {
             Data.SharedFavs.Remove(id);
             if (fav) Data.SharedFavs.Add(id);
-            Save(); return;
+            SaveCore(); return;
         }
-        it.Fav = fav; Save();
-    }
+        it.Fav = fav; SaveCore();
+    });
 
     public void Trash(string id) => Mutate(id, it => it.DeletedAt = Clock.Now(), "delete");
     public void Restore(string id) => Mutate(id, it => { it.DeletedAt = null; it.Archived = null; }, "restore");
     public void Archive(string id, bool archived) => Mutate(id, it => it.Archived = archived ? true : null, archived ? "archive" : "unarchive");
 
-    public void Purge(string id)
+    public void Purge(string id) => WithWriteLock(() =>
     {
         var it = Get(id) ?? throw new VaultException("NOT_FOUND");
         if (!CanEdit(it.VaultId)) throw new VaultException("READ_ONLY");
         foreach (var a in it.Attachments ?? []) DeleteAttachmentFile(it.VaultId, a.Id);
         RemoveFromStore(it, tombstone: true);
         Log("purge", it);
-        Save();
-    }
+        SaveCore();
+    });
 
-    private void Mutate(string id, Action<VaultItem> change, string action, bool touch = true)
+    private void Mutate(string id, Action<VaultItem> change, string action, bool touch = true) => WithWriteLock(() =>
     {
         var it = Get(id) ?? throw new VaultException("NOT_FOUND");
         if (!CanEdit(it.VaultId)) throw new VaultException("READ_ONLY");
@@ -147,8 +151,8 @@ public sealed partial class VaultSession
         if (touch) it.Updated = Clock.Now();
         PutInStore(it);
         Log(action, it);
-        Save();
-    }
+        SaveCore();
+    });
 
     internal bool IsShared(string vaultId) => Data.Vaults.Any(v => v.Id == vaultId && v.Share != null);
 
