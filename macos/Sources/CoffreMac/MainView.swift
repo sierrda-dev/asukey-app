@@ -44,9 +44,9 @@ struct MainView: View {
                     .environment(\.colorScheme, chromeScheme)
             }
             .plain()
-            // Pousse « Nouvel élément » contre le bord droit.
+            // Pousse « Nouvel élément » à droite, son bord sur celui de Suki : la barre d'outils laisse déjà 8 points.
             if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
-            ToolbarItem(placement: .primaryAction) { NewItemMenu() }.plain()
+            ToolbarItem(placement: .primaryAction) { NewItemMenu().padding(.trailing, Theme.dockTrailing - 8) }.plain()
         }
         .sheet(item: $model.editing) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew)

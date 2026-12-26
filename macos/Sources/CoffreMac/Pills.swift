@@ -20,6 +20,8 @@ extension Theme {
     /// Pilules posées en bas de la fenêtre (compte à gauche, Suki à droite) : même hauteur, même distance au bord.
     static let dockHeight: CGFloat = 52
     static let dockBottom: CGFloat = 18
+    /// Bord droit de Suki, de « Nouvel élément » et de sa pilule, depuis celui de la fenêtre.
+    static let dockTrailing: CGFloat = 24
 }
 
 /// Animations courtes, absentes quand macOS demande de réduire les animations.
@@ -228,7 +230,7 @@ struct PillLayer: View {
             case .filter:
                 floating(filters, .topLeading).padding(.leading, listLeading + 12).padding(.top, ListHeader.height - 4)
             case .newItem:
-                floating(categories, .topTrailing).padding(.trailing, 14).padding(.top, 4)
+                floating(categories, .topTrailing).padding(.trailing, Theme.dockTrailing).padding(.top, 4)
             default: EmptyView()
             }
         }

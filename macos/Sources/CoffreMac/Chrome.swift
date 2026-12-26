@@ -39,7 +39,7 @@ struct ContentPanel: ViewModifier {
     }
 }
 
-/// Barre du haut : le bouton de la barre latérale et la recherche, alignée sur la liste. Page précédente et suivante restent
+/// Barre du haut : le bouton de la barre latérale et la recherche, alignée sur le titre et les icônes de la liste. Page précédente et suivante restent
 /// dans le menu Présentation (⌘[ et ⌘]).
 struct TopBar: View {
     @EnvironmentObject var model: AppModel
@@ -49,8 +49,8 @@ struct TopBar: View {
     let windowWidth: CGFloat
 
     /// Place prise par les pastilles de fenêtre et le bouton de la barre latérale, puis par « Nouvel élément ».
-    private var lead: CGFloat { sidebarShown ? max(sidebarWidth - 124, 4) : 4 }
-    private var searchWidth: CGFloat { min(max(windowWidth - lead - 124 - 210, 150), 460) }
+    private var lead: CGFloat { sidebarShown ? max(sidebarWidth - 112, 4) : 4 }
+    private var searchWidth: CGFloat { min(max(windowWidth - lead - 124 - 226, 150), 460) }
 
     var body: some View {
         HStack(spacing: 2) {
