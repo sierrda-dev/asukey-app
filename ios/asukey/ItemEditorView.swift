@@ -138,7 +138,7 @@ struct ItemEditorView: View {
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { showGenerator = false } } }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents(GeneratorPanel.detents)
                 .environmentObject(model)
             }
             .confirmationDialog("Mettre cet élément à la corbeille ?", isPresented: $confirmTrash, titleVisibility: .visible) {
@@ -335,6 +335,9 @@ struct SecureOrPlainField: View {
 /// Générateur : aperçu coloré (chiffres en bleu, symboles en rouge), robustesse, type, longueur, chiffres,
 /// symboles ; les choix sont mémorisés (comme le générateur de la version Windows).
 struct GeneratorPanel: View {
+    /// Assez haut pour montrer tous les réglages sans faire défiler.
+    static let detents: Set<PresentationDetent> = [.fraction(0.78), .large]
+
     @EnvironmentObject var model: AppModel
     /// Fourni quand le générateur sert à remplir un champ (« Utiliser »).
     var onUse: ((String) -> Void)?
@@ -357,7 +360,7 @@ struct GeneratorPanel: View {
                 .card()
 
                 HStack(spacing: 10) {
-                    Button("Autre", systemImage: "arrow.clockwise") { regenerate() }.buttonStyle(AnswerButton())
+                    Button("Autre", systemImage: "arrow.clockwise") { withAnimation(.snappy) { regenerate() } }.buttonStyle(AnswerButton())
                     if let onUse {
                         Button("Utiliser", systemImage: "checkmark") { model.generator = options; onUse(value) }.buttonStyle(AnswerButton(main: true))
                     } else {
@@ -393,9 +396,9 @@ struct GeneratorPanel: View {
                 .card()
             }
             .padding(18)
+            .padding(.bottom, 8)
         }
         .background(Theme.page)
-        .padding(.bottom, 8)
         .onAppear {
             guard !loaded else { return }
             loaded = true
@@ -405,7 +408,8 @@ struct GeneratorPanel: View {
         .onChange(of: options) { _, _ in regenerate() }
     }
 
-    private func regenerate() { withAnimation(.snappy) { value = Generator.generate(options) } }
+    /// Sans animation à l'ouverture : la feuille entière s'animerait avec, et ses textes mettraient du temps à paraître en sombre.
+    private func regenerate() { value = Generator.generate(options) }
 }
 
 /// Date au format AAAA-MM-JJ (comme sous Windows), choisie dans le calendrier d'iOS ; vide tant qu'on n'en ajoute pas.

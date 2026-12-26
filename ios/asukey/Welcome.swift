@@ -259,11 +259,11 @@ struct WelcomeView: View {
     private func bubble(_ screen: CGSize, top: CGFloat, tall: CGFloat) -> some View {
         let dock = Suki.dock, open = guide.wide && !gliding
         let full = min(520, screen.width - 32)
-        let size = gliding ? dock : guide.wide ? CGSize(width: full, height: tall) : CGSize(width: 174, height: 106)
+        let size = gliding ? dock : guide.wide ? CGSize(width: full, height: tall) : Suki.large
         let center = gliding
             ? CGPoint(x: screen.width - Suki.dockTrailing - dock.width / 2, y: screen.height - Suki.dockBottom(hSize, vSize) - dock.height / 2)
             : CGPoint(x: screen.width / 2, y: top + tall / 2)
-        let face: CGFloat = gliding ? 68 : guide.wide ? 84 : 159
+        let face: CGFloat = gliding ? Suki.dockFace : guide.wide ? 84 : Suki.largeFace
         let says = guide.says
         return ZStack(alignment: .leading) {
             if open {

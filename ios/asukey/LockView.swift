@@ -41,13 +41,14 @@ struct LockView: View {
             }
         }
         var up: Bool { self == .surprised || self == .happy || self == .home }
-        var lift: CGFloat { up ? -79 : self == .asleep ? -57 : self == .watching ? -72 : -62 }
+        var lift: CGFloat { up ? -65 : self == .asleep ? -48 : self == .watching ? -59 : -52 }
         var tilt: Double { up || self == .watching ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
         /// Endormie, ses yeux restent au-dessus de la photo.
-        var face: CGFloat { self == .home ? 0 : up ? -3 : self == .watching ? -12 : -25 }
+        var face: CGFloat { self == .home ? 0 : up ? -2 : self == .watching ? -9 : -19 }
     }
 
-    private static let sukiSize = CGSize(width: 174, height: 106)
+    /// Côté de la photo ; Suki dépasse autour (`Suki.large`).
+    private static let side: CGFloat = 80
     private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.62)
 
     private var photo: UIImage? { Avatar.image(model.lockPhoto) }
@@ -115,33 +116,33 @@ struct LockView: View {
         ZStack {
             if suki != Suki.never { sleeper(screen) }
             Group {
-                RoundedRectangle(cornerRadius: Theme.tileRadius(96) + 5, style: .continuous).fill(Theme.page).frame(width: 106, height: 106)
+                RoundedRectangle(cornerRadius: Theme.tileRadius(Self.side) + 5, style: .continuous).fill(Theme.page).frame(width: Self.side + 10, height: Self.side + 10)
                 WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.blue, Theme.idFill])
                     .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
-                    .scaleEffect(pose.up ? 1.3 : 1)
+                    .scaleEffect(Self.side / 96 * (pose.up ? 1.3 : 1))   // la vague est tracée pour une photo de 96
                     .animation(.easeOut(duration: 0.3), value: password.isEmpty)
                 if let photo {
-                    Image(uiImage: photo).resizable().scaledToFill().frame(width: 96, height: 96)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(96), style: .continuous))
+                    Image(uiImage: photo).resizable().scaledToFill().frame(width: Self.side, height: Self.side)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(Self.side), style: .continuous))
                         .accessibilityLabel("Photo du profil")
                 } else {
-                    LogoMark(size: 96)
+                    LogoMark(size: Self.side)
                 }
             }
             .opacity(gliding ? 0 : 1)
         }
-        .offset(y: suki == Suki.never ? 0 : 34)
-        .frame(width: 200, height: suki == Suki.never ? 140 : 204)
+        .offset(y: suki == Suki.never ? 0 : 28)
+        .frame(width: 170, height: suki == Suki.never ? 120 : 170)
     }
 
     /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'à la taille et la place de SukiDock.
     private func sleeper(_ screen: CGSize) -> some View {
-        let size = Self.sukiSize, dock = Suki.dock
+        let size = Suki.large, dock = Suki.dock
         return GeometryReader { g in
             let here = g.frame(in: .named("lock"))
             let away = CGSize(width: screen.width - Suki.dockTrailing - dock.width / 2 - here.midX,
                               height: screen.height - Suki.dockBottom(hSize, vSize) - dock.height / 2 - here.midY)
-            SukiFace(mood: pose.mood, width: 159)
+            SukiFace(mood: pose.mood, width: Suki.largeFace)
                 .offset(y: pose.face)
                 .frame(width: size.width, height: size.height)
                 .background(Capsule().fill(Theme.pillFill))

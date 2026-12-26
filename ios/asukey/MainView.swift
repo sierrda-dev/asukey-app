@@ -52,7 +52,7 @@ struct MainView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { model.showGenerator = false } } }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents(GeneratorPanel.detents)
             .toasts()
             .environmentObject(model)
         }
@@ -537,7 +537,7 @@ struct SearchView: View {
             if q.isEmpty, !recents.isEmpty {
                 Section {
                     ForEach(recents) { ItemLink(item: $0) }
-                }
+                } header: { clearable("Consultés récemment") { model.clearRecentItems() } }
             }
             if q.isEmpty, !recentSearches.isEmpty {
                 Section {
@@ -558,7 +558,12 @@ struct SearchView: View {
                     }
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
-                } header: { GroupTitle("Recherches récentes") }
+                } header: {
+                    clearable("Recherches récentes") {
+                        recentSearches = []
+                        UserDefaults.standard.removeObject(forKey: "recentSearches")
+                    }
+                }
             }
             if !cats.isEmpty || !vaults.isEmpty || !tags.isEmpty {
                 Section {
@@ -594,24 +599,23 @@ struct SearchView: View {
                 ContentUnavailableView.search(text: q)
             }
         }
-        .navigationTitle(q.isEmpty ? "Récent" : "Rechercher")
+        .navigationTitle("Rechercher")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .toolbar, prompt: prompt)
         .searchFocused($searchFocused)
-        .toolbar {
-            if q.isEmpty, !recents.isEmpty || !recentSearches.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Effacer", systemImage: "xmark.circle") {
-                        model.clearRecentItems()
-                        recentSearches = []
-                        UserDefaults.standard.removeObject(forKey: "recentSearches")
-                    }
-                }
-            }
-        }
         .onAppear { searchFocused = true }
         .onSubmit(of: .search) { remember(query) }
         .onDisappear { remember(query) }
+    }
+
+    /// Titre d'une liste récente, avec « Effacer » pour cette liste seulement.
+    private func clearable(_ title: String, _ clear: @escaping () -> Void) -> some View {
+        HStack {
+            GroupTitle(title)
+            Button("Effacer") { withAnimation { clear() } }
+                .font(.subheadline).foregroundStyle(Theme.accent).textCase(nil).buttonStyle(.plain)
+                .accessibilityLabel("Effacer : \(title)")
+        }
     }
 
     private func remember(_ raw: String) {

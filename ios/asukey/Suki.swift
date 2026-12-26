@@ -73,11 +73,15 @@ enum Suki {
     static let always = "always", onClick = "click", never = "never"
 
     /// Sa place, en bas à droite, au-dessus de la barre d'onglets. L'écran verrouillé et l'accueil l'y envoient.
-    static let dock = CGSize(width: 76, height: 48)
+    static let dock = CGSize(width: 60, height: 38)
+    static let dockFace: CGFloat = 54
+    /// Sa taille sur l'écran verrouillé et au réveil de l'accueil.
+    static let large = CGSize(width: 132, height: 80)
+    static let largeFace: CGFloat = 120
     static let dockTrailing: CGFloat = 16
 
     /// Sur iPhone, la barre d'onglets est en bas ; sur iPad, en haut.
-    static func dockBottom(_ h: UserInterfaceSizeClass?, _ v: UserInterfaceSizeClass?) -> CGFloat { h == .compact || v == .compact ? 72 : 18 }
+    static func dockBottom(_ h: UserInterfaceSizeClass?, _ v: UserInterfaceSizeClass?) -> CGFloat { h == .compact || v == .compact ? 64 : 18 }
 }
 
 /// Ce que Suki a à dire. `key` : l'élément que « Plus tard » met de côté.
@@ -123,10 +127,10 @@ struct SukiDock: View {
                     .transition(Motion.popping(from: corner))
             } else if home {
                 Button { withAnimation(Motion.pop) { model.sukiOpen = model.sukiAdvice } } label: {
-                    SukiFace(mood: model.sukiRest, width: 68)
+                    SukiFace(mood: model.sukiRest, width: Suki.dockFace)
                         .frame(width: Suki.dock.width, height: Suki.dock.height)
                         .background(Capsule().fill(Theme.pillFill))
-                        .contentShape(Capsule())
+                        .contentShape(Rectangle().inset(by: -6))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Suki, demander un conseil")

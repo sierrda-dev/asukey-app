@@ -153,7 +153,7 @@ La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Win
 
 **Interface organisée comme 1Password pour iPhone**
 - Barre d'onglets en verre : **Accueil**, **Éléments**, **Sentinelle** (pastille du nombre de mots de passe à revoir) et **Recherche** à part, comme les apps d'iOS 26.
-- **Accueil personnalisable** (bouton « Personnaliser l'accueil » en bas) : alertes de la Sentinelle, champs épinglés, favoris, consultés récemment, ajoutés récemment ; afficher, masquer, réordonner.
+- **Accueil personnalisable** (Réglages › Apparence) : alertes de la Sentinelle, champs épinglés, favoris, consultés récemment, ajoutés récemment ; afficher, masquer, réordonner.
 - **Champs épinglés** : maintiens le doigt sur un champ d'une fiche › « Épingler à l'accueil » ; un toucher sur l'accueil le copie (code 2FA toujours à jour).
 - **Compte en haut à gauche** (ta photo) : réglages, générateur, synchronisation, verrouillage ; **« + »** en haut à droite ouvre le choix de la catégorie.
 - **Fiche** en liste groupée : un toucher copie un champ ; maintenir le doigt : Copier, Afficher, **Afficher en grand** (caractères numérotés), Épingler à l'accueil, Ouvrir le site. « Modifier » en haut à droite ; menu ⋯ : favoris, **Dupliquer**, **Déplacer…**, historique, archiver, supprimer.
