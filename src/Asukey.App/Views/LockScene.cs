@@ -17,13 +17,13 @@ namespace Asukey.App.Views;
 /// </summary>
 internal sealed partial class LockScene : Grid
 {
-    private const double Photo = 96, SukiWidth = 232, SukiHeight = 141, Peak = 84; // Peak : ce qui dépasse au-dessus de la photo
-    private const double WakeRise = -30;
+    private const double Photo = 96, SukiWidth = 174, SukiHeight = 106, Peak = 62; // Peak : ce qui dépasse au-dessus de la photo
+    private const double WakeRise = -22, FaceUp = -25, FaceDown = -3; // visage : haut quand le menton est caché par la photo
 
     private readonly SukiFace? _face;
     private readonly Border? _body;
     private readonly CompositeTransform _pose = new() { Rotation = -4 };
-    private readonly TranslateTransform _look = new() { Y = -33 };
+    private readonly TranslateTransform _look = new() { Y = FaceUp };
     private readonly CompositeTransform _photoScale = new();
     private readonly LockWave _wave;
     private bool _typed, _checking, _failing, _awake;
@@ -38,7 +38,7 @@ internal sealed partial class LockScene : Grid
         Width = 260; Height = top + Photo + 14;
         if (suki)
         {
-            _face = new SukiFace(212, Mood.Asleep) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _look };
+            _face = new SukiFace(159, Mood.Asleep) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _look };
             _body = new Border
             {
                 Width = SukiWidth, Height = SukiHeight, CornerRadius = Theme.Pill(SukiHeight), Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
@@ -93,7 +93,7 @@ internal sealed partial class LockScene : Grid
         _failing = true; _wave.Breathe(false);
         _wave.Show(error: true); _wave.Push(); _wave.Hide(700);
         if (_face == null) return;
-        _face.Set(Mood.Peek); Pose(-6, -1, -33, 260);
+        _face.Set(Mood.Peek); Pose(-6, -1, FaceUp, 260);
         var turn = ++_sleep;
         await Task.Delay(1900);
         if (turn == _sleep) Sleep();
@@ -103,7 +103,7 @@ internal sealed partial class LockScene : Grid
     {
         _sleep++;
         if (_face == null) return;
-        _face.Set(Mood.Asleep); Pose(0, -4, -33, 300);
+        _face.Set(Mood.Asleep); Pose(0, -4, FaceUp, 300);
     }
 
     /// <summary>Déverrouillé : Suki se réveille (environ 0,8 s ; immédiat si Windows coupe les animations).</summary>
@@ -111,7 +111,7 @@ internal sealed partial class LockScene : Grid
     {
         _awake = true; _sleep++;
         _wave.Burst();
-        if (!Motion.Enabled) { _face?.Set(Mood.Happy); Pose(WakeRise, 0, -4, 0); return; }
+        if (!Motion.Enabled) { _face?.Set(Mood.Happy); Pose(WakeRise, 0, FaceDown, 0); return; }
         var bounce = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 };
         if (_face == null)
         {
@@ -119,9 +119,9 @@ internal sealed partial class LockScene : Grid
             Grow(1, 200, bounce); await Task.Delay(280);
             return;
         }
-        _face.Set(Mood.Waking); Pose(-7, -2, -33, 140);
+        _face.Set(Mood.Waking); Pose(-7, -2, FaceUp, 140);
         await Task.Delay(130);
-        _face.Set(Mood.Surprised); Pose(WakeRise, 0, -4, 380); Grow(1.05, 260, bounce);
+        _face.Set(Mood.Surprised); Pose(WakeRise, 0, FaceDown, 380); Grow(1.05, 260, bounce);
         await Task.Delay(330);
         _face.Set(Mood.Happy); Grow(1, 200, bounce);
         await Task.Delay(340);
