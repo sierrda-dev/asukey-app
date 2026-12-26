@@ -128,7 +128,7 @@ struct ItemEditorView: View {
                     Button("Enregistrer", role: .confirm) {
                         if missingUser { confirmNoUser = true } else { save() }
                     }
-                    .buttonStyle(.glassProminent).tint(Theme.accentFill)
+                    .buttonStyle(.glassProminent).tint(Theme.accentFill).foregroundStyle(.white)
                 }
             }
             .sheet(isPresented: $showGenerator) {

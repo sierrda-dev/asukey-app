@@ -96,7 +96,7 @@ struct VaultEditSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(isNew ? "Créer" : "Enregistrer", role: .confirm) { save() }
-                        .buttonStyle(.glassProminent).tint(Theme.accentFill)
+                        .buttonStyle(.glassProminent).tint(Theme.accentFill).foregroundStyle(.white)
                         .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || model.offline)
                 }
             }
@@ -330,7 +330,7 @@ struct ProfileSheet: View {
                         model.saveProfile(firstName: first, lastName: last, photo: photo ?? "")
                         dismiss()
                     }
-                    .buttonStyle(.glassProminent).tint(Theme.accentFill)
+                    .buttonStyle(.glassProminent).tint(Theme.accentFill).foregroundStyle(.white)
                     .disabled(model.offline)
                 }
             }
