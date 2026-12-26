@@ -33,7 +33,14 @@ defaults write dev.sierrda.asukey.captures updatesCheck -bool false
 defaults write dev.sierrda.asukey.captures autoBackup -bool false
 defaults write dev.sierrda.asukey.captures AppleShowScrollBars -string WhenScrolling
 
+STATUS=0
 ASUKEY_CAPTURES="$OUT" ASUKEY_VAULT="$WORK/coffre/asukey-demo.vault" ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
-  "$APP/Contents/MacOS/asukey"
+  "$APP/Contents/MacOS/asukey" || STATUS=$?
+if [ "$STATUS" -gt 128 ]; then
+  # Plantage : le rapport de macOS dit où. Il met quelques secondes à s'écrire.
+  sleep 20
+  find ~/Library/Logs/DiagnosticReports -name 'asukey-*.ips' -mmin -5 -exec cp {} "$OUT/" \;
+fi
+[ "$STATUS" -eq 0 ] || exit "$STATUS"
 defaults delete dev.sierrda.asukey.captures 2>/dev/null || true
 ls "$OUT"

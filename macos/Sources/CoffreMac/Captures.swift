@@ -288,7 +288,7 @@ enum Captures {
         model.refresh()
         let colors = model.vault?.vaults.map(\.color) ?? []
         print("Couleurs différentes : \(Set(colors).count == refs.count ? "ok" : "raté") \(colors)")
-        let color = Theme.vaultPresets[1].hex
+        let color = Theme.vaultPresets[2].hex
         model.run { try $0.renameVault(first.id, name: first.name, color: color) }
         model.run { try $0.setVaultIcon(first.id, icon: "home") }
         let now = model.vault?.vaults.first
