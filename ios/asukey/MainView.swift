@@ -68,7 +68,9 @@ struct MainView: View {
         .fullScreenCover(item: $model.largeType) { v in LargeTypeView(value: v).environmentObject(model) }
         .sheet(isPresented: $model.showProfile) { ProfileSheet().environmentObject(model) }
         .onChange(of: model.searchRequested) { _, on in if on { tab = .search; model.searchRequested = false } }
+        .onChange(of: model.openSentinel) { _, on in if on { tab = .sentinel; model.openSentinel = false } }
         .onAppear { if model.searchRequested { tab = .search; model.searchRequested = false } }
+        .overlay { SukiDock() }
     }
 
     /// Pastille sur l'onglet Sentinelle : mots de passe compromis, faibles ou réutilisés.

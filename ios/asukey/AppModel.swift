@@ -34,8 +34,17 @@ enum Filter: Hashable {
 @MainActor
 final class AppModel: ObservableObject {
     enum Phase { case welcome, locked, unlocked }
+    enum Waking { case rising, gliding }
 
     @Published private(set) var phase: Phase = .welcome
+    /// Réveil de Suki après le déverrouillage : elle ouvre les yeux, puis rejoint sa place.
+    @Published var waking: Waking?
+    var wakeTask: Task<Void, Never>?
+    @Published var sukiOpen: SukiAdvice?
+    @Published var sukiLater: Set<String> = []
+    @Published var sukiItemId: String?
+    @Published var openSentinel = false
+    @Published var toastSecret = false
     @Published private(set) var items: [Item] = []
     @Published var error: String?
     @Published var toast: String?
@@ -302,6 +311,7 @@ final class AppModel: ObservableObject {
         lockPhoto = v.profilePhoto ?? ""
         refresh()
         phase = .unlocked
+        beginWake()
         startTimer()
         if offline {
             show("Hors ligne : coffre ouvert en lecture seule")
@@ -336,6 +346,12 @@ final class AppModel: ObservableObject {
         pendingSave = false
         presentationMode = false
         showProfile = false
+        cancelWake()
+        sukiOpen = nil
+        sukiLater = []
+        sukiItemId = nil
+        openSentinel = false
+        toastSecret = false
         Strength.clearCache()
         phase = .locked
     }
@@ -547,6 +563,7 @@ final class AppModel: ObservableObject {
     }
 
     func viewed(_ item: Item) {
+        sukiItemId = item.id
         var r = recent.filter { $0 != item.id }
         r.insert(item.id, at: 0)
         recent = Array(r.prefix(12))
@@ -640,6 +657,7 @@ final class AppModel: ObservableObject {
         if secret && clipboardSeconds > 0 { options[.expirationDate] = Date().addingTimeInterval(TimeInterval(clipboardSeconds)) }
         UIPasteboard.general.setItems([["public.utf8-plain-text": value]], options: options)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        toastSecret = secret
         show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what)
     }
 
@@ -647,7 +665,10 @@ final class AppModel: ObservableObject {
         withAnimation(.spring(duration: 0.35)) { toast = message }
         let m = message
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [weak self] in
-            if self?.toast == m { withAnimation(.easeOut(duration: 0.25)) { self?.toast = nil } }
+            if self?.toast == m {
+                withAnimation(.easeOut(duration: 0.25)) { self?.toast = nil }
+                self?.toastSecret = false
+            }
         }
     }
 

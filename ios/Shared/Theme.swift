@@ -16,6 +16,9 @@ enum Theme {
     })
     static let blue = Color(red: 59 / 255, green: 111 / 255, blue: 242 / 255)
     static let purple = Color(red: 139 / 255, green: 92 / 255, blue: 246 / 255)
+    /// Suki : pilule noire en clair, blanche en sombre. Le visage suit l'inverse.
+    static let pillFill = dynamic(light: 0x000000, dark: 0xFFFFFF)
+    static let pillInk = dynamic(light: 0xFFFFFF, dark: 0x1A1B1F)
     static let brand = LinearGradient(colors: [blue, purple], startPoint: .topLeading, endPoint: .bottomTrailing)
 
     /// Étapes du Parcours de connexion (Windows 0.4.1, Theme.StepPassword/StepTwoFactor/StepPasskey) : mot de passe

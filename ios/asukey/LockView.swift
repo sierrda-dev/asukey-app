@@ -18,8 +18,28 @@ struct LockView: View {
     @State private var needsSecretKey = false
     @FocusState private var focused: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(Suki.key) private var suki = Suki.always
+    @State private var pose = Pose.asleep
+    @State private var pulse = 0
+
+    private enum Pose {
+        case asleep, peeking, drowsy, surprised, happy, home
+        var mood: Mood {
+            switch self {
+            case .asleep: return .asleep
+            case .peeking: return .peeking
+            case .drowsy: return .drowsy
+            case .surprised: return .surprised
+            case .happy: return .happy
+            case .home: return .calm
+            }
+        }
+        var up: Bool { self == .surprised || self == .happy || self == .home }
+    }
 
     private var photo: UIImage? { Avatar.image(model.lockPhoto) }
+    private var showSuki: Bool { suki != Suki.never }
 
     var body: some View {
         ZStack {
@@ -29,7 +49,7 @@ struct LockView: View {
                     VStack(spacing: 0) {
                         Spacer(minLength: 24)
                         hero
-                        Text("asukey est verrouillé").font(.title2.weight(.semibold)).padding(.top, 22)
+                        Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold)).padding(.top, 22)
                         Text("Déverrouille pour accéder à tes éléments")
                             .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
                             .padding(.top, 4)
@@ -70,19 +90,36 @@ struct LockView: View {
             triedBiometry = true
             if model.canUseBiometry { await model.unlockWithBiometry() } else { focused = true }
         }
+        .task(id: model.waking) { await wake() }
+        .onChange(of: password) { _, value in
+            if !value.isEmpty { pulse += 1; if pose == .peeking { pose = .asleep } }
+        }
     }
 
-    // MARK: Photo ou logo, avec l'anneau de vérification
+    // MARK: Photo ou logo, Suki endormie derrière, vague pendant la saisie
 
     private var hero: some View {
         ZStack {
+            if showSuki {
+                SukiFace(mood: pose.mood, width: 120)
+                    .frame(width: 188, height: 108)
+                    .background(Capsule().fill(Theme.pillFill))
+                    .rotationEffect(.degrees(pose == .asleep ? -4 : pose.up ? 0 : -2))
+                    .offset(y: pose.up ? -78 : -62)
+                    .scaleEffect(model.waking == .gliding ? 0.42 : 1)
+                    .offset(y: model.waking == .gliding ? 220 : 0)
+                    .opacity(model.waking == .gliding ? 0 : 1)
+                    .accessibilityHidden(true)
+            }
+            WaveRing(pulse: pulse, hold: busy, failed: failed)
+                .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
             Circle()
                 .trim(from: 0, to: 0.75)
                 .stroke(AngularGradient(colors: [failed ? .red : Theme.blue, Theme.purple, .clear], center: .center), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                 .frame(width: 148, height: 148)
                 .rotationEffect(.degrees(busy ? 360 : 0))
                 .animation(busy ? .linear(duration: 1.1).repeatForever(autoreverses: false) : .easeOut(duration: 0.3), value: busy)
-                .opacity(busy || failed ? 1 : 0)
+                .opacity((busy || failed) && model.waking == nil ? 1 : 0)
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill().frame(width: 112, height: 112)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(112), style: .continuous))
@@ -90,6 +127,25 @@ struct LockView: View {
             } else {
                 LogoMark(size: 108)
             }
+        }
+        .padding(.top, showSuki ? 64 : 0)
+        .frame(height: showSuki ? 210 : 148)
+        .opacity(model.waking == .gliding ? 0.2 : 1)
+    }
+
+    /// Réveil : yeux à moitié, grands ouverts, sourire, puis elle glisse vers sa place.
+    private func wake() async {
+        switch model.waking {
+        case .rising:
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .drowsy }
+            try? await Task.sleep(nanoseconds: 170_000_000)
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .surprised }
+            try? await Task.sleep(nanoseconds: 220_000_000)
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .happy }
+        case .gliding:
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { pose = .home }
+        case nil:
+            pose = .asleep
         }
     }
 
@@ -160,6 +216,7 @@ struct LockView: View {
             failed = true
             message = error.readable
             password = ""
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .peeking }
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             for x in [10.0, -8, 6, -4, 0] {
                 withAnimation(.spring(duration: 0.08)) { shake = x }
@@ -168,7 +225,39 @@ struct LockView: View {
             focused = true
             try? await Task.sleep(nanoseconds: 700_000_000)
             failed = false
+            if pose == .peeking { withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .asleep } }
         }
+    }
+}
+
+/// Vague autour de la photo pendant la saisie. Sa hauteur ne dépend pas de la longueur du mot de passe.
+private struct WaveRing: View {
+    let pulse: Int
+    let hold: Bool
+    let failed: Bool
+    @State private var start = Date.distantPast
+    @State private var moving = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(paused: !moving || reduceMotion)) { timeline in
+            let t = max(0, timeline.date.timeIntervalSince(start))
+            let level = hold ? 1.0 : max(0, 1 - t / 1.6)
+            Circle()
+                .stroke(failed ? Color.red.opacity(0.7) : Theme.accent.opacity(0.55), lineWidth: 3)
+                .frame(width: 132 + 16 * level, height: 132 + 16 * level)
+                .opacity(moving ? level : 0)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onChange(of: pulse) { _, _ in bump() }
+        .onChange(of: hold) { _, _ in bump() }
+    }
+
+    private func bump() {
+        guard !reduceMotion else { return }
+        start = Date()
+        moving = true
     }
 }
 
@@ -185,9 +274,12 @@ struct WelcomeView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         Spacer(minLength: 20)
-                        LogoMark(size: 128)
-                        Text("Bienvenue dans asukey").font(.largeTitle.weight(.bold)).multilineTextAlignment(.center).padding(.top, 26)
-                        Text("Tes mots de passe, chiffrés sur tes appareils. Aucun compte en ligne.")
+                        SukiFace(mood: .calm, width: 92)
+                            .frame(width: 108, height: 64)
+                            .background(Capsule().fill(Theme.pillFill))
+                            .accessibilityHidden(true)
+                        Text("Bonjour, moi c'est Suki.").font(.title2.weight(.semibold)).multilineTextAlignment(.center).padding(.top, 18)
+                        Text("Je veille sur tes mots de passe. Ils restent chiffrés sur tes appareils, sans compte en ligne.")
                             .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 8)
                         Spacer(minLength: 20)
                         VStack(alignment: .leading, spacing: 12) {

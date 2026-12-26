@@ -1,11 +1,13 @@
-# asukey pour iPhone, iPad et iPhone Duo — 0.4.1
+# asukey pour iPhone, iPad et iPhone Duo — 1.0.0
 
 Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. L'app tourne sur iPhone, iPad et iPhone Duo, en portrait et en paysage, et se redimensionne quand la fenêtre change ou quand iPhone Duo se plie. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
 ## Interface
 
-Le verre Liquid Glass est réservé à la navigation et aux commandes : barre d'onglets, barres d'outils, menus, boutons principaux. Les listes, fiches, réglages et cartes de la Sentinelle restent sur les fonds groupés du système, pour que le contenu reste lisible quand il défile sous les barres.
+Le verre Liquid Glass est réservé à la navigation et aux commandes : barre d'onglets, barres d'outils, menus, boutons principaux, et la bulle de Suki. Les listes, fiches, réglages et cartes de la Sentinelle restent sur les fonds groupés du système, pour que le contenu reste lisible quand il défile sous les barres.
+
+Suki, la mascotte d'asukey, est la même que sur Windows et sur Mac : une pilule noire en clair, blanche en sombre. Elle dort derrière la photo de l'écran verrouillé, se réveille à l'ouverture, puis se range en bas à droite. Un toucher, et elle donne le conseil du moment. Réglages › Apparence › Suki : toujours, seulement si tu la touches, ou jamais.
 
 - Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad et sur l'écran intérieur d'iPhone Duo, elle devient une barre en haut ou une barre latérale, y compris quand la fenêtre est redimensionnée ou que l'appareil se plie.
 - Sur iPhone Duo, compilé avec Xcode 27.1 ou plus récent, les barres passent sur le côté dans certaines positions. Le menu du compte reste alors accessible par son icône.
