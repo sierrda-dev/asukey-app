@@ -88,7 +88,7 @@ enum Suki {
 struct SukiAdvice: Equatable {
     let mood: Mood
     let title: String
-    let detail: String
+    var detail: String?
     var action: String?
     var go: (@MainActor () -> Void)?
     var key: String?
@@ -147,7 +147,7 @@ struct SukiDock: View {
         .animation(Motion.pop, value: home)
         // VoiceOver lit la phrase sans déplacer le focus.
         .onChange(of: model.toast) { _, text in if let text { Suki.say(text) } }
-        .onChange(of: advice?.title) { _, title in if title != nil, let a = advice { Suki.say("\(a.title). \(a.detail)") } }
+        .onChange(of: advice?.title) { _, title in if title != nil, let a = advice { Suki.say([a.title, a.detail].compactMap { $0 }.joined(separator: ". ")) } }
     }
 
     /// Elle se replie et ne reparle plus d'elle-même de cet élément jusqu'au verrouillage.
@@ -236,7 +236,7 @@ extension AppModel {
         if n > 0 {
             let toChange = "\(n) mot\(n > 1 ? "s" : "") de passe à changer"
             if let here { return SukiAdvice(mood: .calm, title: here, detail: "Dans la Sentinelle : \(toChange).", action: "Voir", go: { [weak self] in self?.tab = .sentinel }) }
-            return SukiAdvice(mood: .curious, title: toChange, detail: "La Sentinelle te dit par lequel commencer.", action: "Voir", go: { [weak self] in self?.tab = .sentinel })
+            return SukiAdvice(mood: .curious, title: "\(n) mot\(n > 1 ? "s" : "") de passe \(n > 1 ? "sont" : "est") à changer", action: "Voir", go: { [weak self] in self?.tab = .sentinel })
         }
         if vault?.hasRecovery == false {
             return SukiAdvice(mood: .curious, title: "Crée ton kit d'urgence", detail: "Pour retrouver ton coffre si tu oublies le mot de passe maître.",
