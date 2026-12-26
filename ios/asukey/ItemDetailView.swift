@@ -142,7 +142,7 @@ struct ItemDetailView: View {
                     Text(ref.name + (item.archived ? " · Archivé" : model.offline ? " · Hors ligne, lecture seule" : model.canEdit(item) ? "" : " · Lecture seule")).lineLimit(1)
                     if !dest.isEmpty { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
                 }
-                .font(.subheadline).foregroundStyle(Color(uiColor: .secondaryLabel))
+                .font(.subheadline).foregroundStyle(Theme.quiet)
                 .frame(minHeight: 30).contentShape(Rectangle())
             }
             .disabled(dest.isEmpty)
@@ -167,7 +167,7 @@ struct ItemDetailView: View {
             if let first = kinds.first {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(first.reason(item, r)).font(.subheadline.weight(.semibold)).foregroundStyle(tint(first))
-                    ForEach(kinds.dropFirst()) { Text($0.reason(item, r)).font(.subheadline).foregroundStyle(.secondary) }
+                    ForEach(kinds.dropFirst()) { Text($0.reason(item, r)).font(.subheadline).foregroundStyle(Theme.quiet) }
                     if editable {
                         HStack(spacing: 8) {
                             if kinds.contains(where: \.changesPassword) && item.pendingPassword == nil && !model.sukiSpeaks(for: item) {
@@ -188,7 +188,7 @@ struct ItemDetailView: View {
     }
 
     private func tint(_ k: SentinelKind) -> Color {
-        k.urgent ? Theme.alert : k == .expiring || k == .insecure ? Theme.warn : Color.secondary
+        k.urgent ? Theme.alert : k == .expiring || k == .insecure ? Theme.warn : Theme.quiet
     }
 
     private func notice<Actions: View>(_ text: String, _ tint: Color, @ViewBuilder _ actions: () -> Actions) -> some View {
@@ -224,7 +224,7 @@ struct ItemDetailView: View {
             }
             if !item.notes.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Notes").font(.footnote).foregroundStyle(.secondary)
+                    Text("Notes").font(.footnote).foregroundStyle(Theme.quiet)
                     Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 12)
@@ -248,7 +248,7 @@ struct ItemDetailView: View {
                             SoftIcon(symbol: AttachmentIcon.symbol(a.mime, a.name), size: 40)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(a.name).lineLimit(1).truncationMode(.middle)
-                                Text(ByteCountFormatter.string(fromByteCount: Int64(a.size), countStyle: .file)).font(.footnote).foregroundStyle(.secondary)
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(a.size), countStyle: .file)).font(.footnote).foregroundStyle(Theme.quiet)
                             }
                             Spacer()
                             if opening == a.id { ProgressView() }
@@ -314,7 +314,7 @@ private struct ModifiedFooter: View {
                 .buttonStyle(SoftPillButton())
             }
         }
-        .font(.footnote).foregroundStyle(.secondary)
+        .font(.footnote).foregroundStyle(Theme.quiet)
     }
 }
 
@@ -345,7 +345,7 @@ struct SignInPath: View {
                     Text(security.title).font(.subheadline.weight(.semibold))
                     if detail {
                         Text(offer == .twoFactor ? "Ce site propose un code à usage unique : ajoute-le pour renforcer la connexion." : security.line)
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(Theme.quiet)
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -415,7 +415,7 @@ private struct FieldFrame<Value: View, Trailing: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(copied ? "Copié" : Theme.capitalized(label)).font(.footnote).foregroundStyle(copied ? Theme.good : Color.secondary)
+                    Text(copied ? "Copié" : Theme.capitalized(label)).font(.footnote).foregroundStyle(copied ? Theme.good : Theme.quiet)
                         .contentTransition(.opacity)
                     value()
                 }
@@ -453,7 +453,7 @@ struct FieldRow: View {
             if strength { StrengthBadge(password: value) }
             if secret && !model.hidesSecrets {
                 Button(revealed ? "Masquer" : "Afficher", systemImage: revealed ? "eye.slash" : "eye") { withAnimation(.snappy) { revealed.toggle() } }
-                    .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.plain)
+                    .labelStyle(.iconOnly).foregroundStyle(Theme.quiet).buttonStyle(.plain)
                     .frame(width: 40, height: 44).contentShape(Rectangle())
             }
         }
@@ -511,7 +511,7 @@ struct PasskeyRow: View {
         FieldFrame(label: "clé d'accès") {
             Text(created > 0 ? "Créée le \(Date(timeIntervalSince1970: Double(created) / 1000).formatted(date: .long, time: .omitted))" : passkey["rpId"]?.string ?? "")
         } trailing: {
-            Image(systemName: "person.badge.key").foregroundStyle(.secondary).frame(width: 40)
+            Image(systemName: "person.badge.key").foregroundStyle(Theme.quiet).frame(width: 40)
         }
         .accessibilityElement(children: .combine)
     }
@@ -586,7 +586,7 @@ struct LargeTypeView: View {
                                 .font(.system(size: 34, weight: .semibold, design: .monospaced))
                                 .foregroundStyle(color(ch))
                                 .frame(maxWidth: .infinity, minHeight: 44)
-                            Text("\(i + 1)").font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                            Text("\(i + 1)").font(.caption2.monospacedDigit()).foregroundStyle(Theme.quiet)
                         }
                         .padding(.vertical, 6)
                         .background(Theme.tile, in: .rect(cornerRadius: 14))
@@ -644,7 +644,7 @@ struct PasswordHistoryView: View {
                             }
                             .font(.system(.body, design: .monospaced))
                             .foregroundStyle(.primary)
-                            Text("Remplacé le \(Theme.date(when))").font(.caption).foregroundStyle(.secondary)
+                            Text("Remplacé le \(Theme.date(when))").font(.caption).foregroundStyle(Theme.quiet)
                         }
                     }
                     .listRowBackground(Theme.tile)
@@ -684,7 +684,7 @@ struct WifiQRSheet: View {
                 }
                 Text(item.field("ssid")).font(.title2.weight(.bold))
                 Text("Vise ce code avec l'appareil photo d'un téléphone pour rejoindre le réseau.")
-                    .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .font(.callout).foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
             }
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

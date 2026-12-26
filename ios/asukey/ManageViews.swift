@@ -170,7 +170,7 @@ struct SharedVaultSections: View {
                             Avatar(name: m.name, photo: nil, size: 34)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(m.name + (m.isMe ? " (toi)" : ""))
-                                Text(m.fingerprint).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                Text(m.fingerprint).font(.caption.monospaced()).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                             }
                             Spacer()
                             if owner && !m.isMe && m.role != "owner" {
@@ -185,7 +185,7 @@ struct SharedVaultSections: View {
                                     Image(systemName: "chevron.up.chevron.down").font(.caption)
                                 }
                             } else {
-                                Text(Vault.roleLabels[m.role] ?? m.role).font(.subheadline).foregroundStyle(.secondary)
+                                Text(Vault.roleLabels[m.role] ?? m.role).font(.subheadline).foregroundStyle(Theme.quiet)
                             }
                         }
                     }
@@ -235,10 +235,10 @@ struct VaultsSettings: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ref.name).foregroundStyle(.primary)
                                 Text(ref.shared ? (model.vault?.isOwner(ref.id) == true ? "Partagé par toi" : "Partagé avec toi") : "Personnel")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.caption).foregroundStyle(Theme.quiet)
                             }
                             Spacer()
-                            Text("\(model.count(.vault(ref.id)))").foregroundStyle(.secondary).monospacedDigit()
+                            Text("\(model.count(.vault(ref.id)))").foregroundStyle(Theme.quiet).monospacedDigit()
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                         }
                     }
@@ -253,7 +253,7 @@ struct VaultsSettings: View {
                 let code = model.myShareCode
                 if !code.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Mon code de partage").font(.subheadline).foregroundStyle(.secondary)
+                        Text("Mon code de partage").font(.subheadline).foregroundStyle(Theme.quiet)
                         Text(code).font(.caption.monospaced()).lineLimit(3).textSelection(.enabled)
                     }
                     .padding(.vertical, 2)

@@ -43,9 +43,12 @@ struct RootView: View {
     private var showLock: Bool { !showWelcome && (model.phase == .locked || model.waking != nil) }
     private var showMain: Bool { model.phase == .unlocked && (model.waking == .gliding || (model.waking == nil && !model.guiding)) }
 
+    /// Déjà en place sous l'écran verrouillé pendant le réveil : Suki sait où se poser.
+    private var mountMain: Bool { showMain || (model.phase == .unlocked && model.waking == .rising) }
+
     var body: some View {
         ZStack {
-            if showMain { MainView().transition(.opacity) }
+            if mountMain { MainView().transition(.opacity).accessibilityHidden(!showMain) }
             if showLock { LockView() }
             if showWelcome { WelcomeView() }
         }

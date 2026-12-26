@@ -72,12 +72,14 @@ enum Suki {
     static let key = "suki"
     static let always = "always", onClick = "click", never = "never"
 
-    /// Sa place, en bas à droite, au-dessus de la barre d'onglets. L'écran verrouillé et l'accueil l'y envoient.
+    /// Sur une fiche, en bas à droite, au-dessus de la barre d'onglets.
     static let dock = CGSize(width: 60, height: 38)
     static let dockFace: CGFloat = 54
     /// Sa taille sur l'écran verrouillé et au réveil de l'accueil.
     static let large = CGSize(width: 132, height: 80)
     static let largeFace: CGFloat = 120
+    /// Sur la carte de l'accueil, où elle se pose après le réveil.
+    static let cardFace: CGFloat = 66
     static let dockTrailing: CGFloat = 16
 
     /// Sur iPhone, la barre d'onglets est en bas ; sur iPad, en haut.
@@ -98,8 +100,8 @@ struct SukiAdvice: Equatable {
     }
 }
 
-/// Suki en bas à droite. Un toucher, et elle donne le conseil du moment ; elle porte aussi les messages courts, qui restent
-/// sans visage quand elle est désactivée. Un seul visage à la fois : la Sentinelle a déjà le grand.
+/// Suki en bas à droite d'une fiche ; ailleurs, elle est dans la carte de l'accueil ou en tête de la Sentinelle. Un toucher, et elle donne le conseil du moment ; elle porte aussi les messages courts, qui restent
+/// sans visage quand elle n'est pas là. Un seul visage à la fois.
 struct SukiDock: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var mode = Suki.always
@@ -108,7 +110,7 @@ struct SukiDock: View {
 
     var body: some View {
         let shown = mode != Suki.never
-        let covered = model.sukiItem == nil && (model.tab == .sentinel || model.tab == .search)
+        let covered = model.sukiItem == nil
         let home = shown && !covered && !model.selecting && model.openPill == nil
         let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
         let corner: UnitPoint = .bottomTrailing
@@ -134,8 +136,6 @@ struct SukiDock: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Suki, demander un conseil")
-                // Elle arrive de l'écran verrouillé : celle-ci paraît d'un coup, exactement à sa place.
-                .opacity(model.waking == nil ? 1 : 0)
                 .transition(Motion.popping(from: corner))
             }
         }
@@ -231,7 +231,7 @@ extension AppModel {
         return vaultAdvice(here: "Rien à signaler ici")
     }
 
-    private func vaultAdvice(here: String? = nil) -> SukiAdvice {
+    func vaultAdvice(here: String? = nil) -> SukiAdvice {
         let n = alertIds.count
         if n > 0 {
             let toChange = "\(n) mot\(n > 1 ? "s" : "") de passe à changer"
@@ -259,7 +259,8 @@ extension AppModel {
     /// Fin de l'accueil : Suki rejoint sa place.
     func finishGuide() {
         guard guiding, waking == nil else { return }
-        glide(after: 0)
+        if sukiMoves { waking = .rising }   // le coffre se met en place dessous
+        glide(after: 0.2)
     }
 
     private func glide(after delay: Double) {

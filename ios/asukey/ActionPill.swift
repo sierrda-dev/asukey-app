@@ -213,24 +213,26 @@ struct PillHero: View {
 struct AccountBlocks: View {
     let ok: Int
     let total: Int
+    /// Posée sur la pilule de Suki : couleurs échangées.
+    var onPill = false
 
     var body: some View {
-        let off = Color.primary.opacity(0.15)
+        let on = onPill ? Theme.pillInk : Theme.pillFill, off = onPill ? Theme.pillInk.opacity(0.28) : Color.primary.opacity(0.15)
         GeometryReader { g in
             if total <= 40 {
                 HStack(spacing: total <= 20 ? 5 : 3) {
                     ForEach(0..<total, id: \.self) { i in
-                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(i < ok ? Theme.pillFill : off)
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).fill(i < ok ? on : off)
                     }
                 }
             } else {
                 HStack(spacing: 3) {
-                    if ok > 0 { Capsule().fill(Theme.pillFill).frame(width: max(6, (g.size.width - 3) * CGFloat(ok) / CGFloat(total))) }
+                    if ok > 0 { Capsule().fill(on).frame(width: max(6, (g.size.width - 3) * CGFloat(ok) / CGFloat(total))) }
                     if ok < total { Capsule().fill(off) }
                 }
             }
         }
-        .frame(height: 18)
+        .frame(height: onPill ? 12 : 18)
         .padding(.horizontal, 6)
         .accessibilityElement()
         .accessibilityLabel("Comptes en ordre : \(ok) sur \(total).")

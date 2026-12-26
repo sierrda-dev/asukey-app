@@ -41,7 +41,7 @@ struct SyncStatus: View {
                 }
             }
             .font(.footnote)
-            .foregroundStyle(model.offline || model.pendingSave ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+            .foregroundStyle(model.offline || model.pendingSave ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(Theme.quiet))
             .lineLimit(1)
         }
     }
@@ -58,7 +58,7 @@ struct SyncBanner: View {
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 3) {
                 Text(model.offline ? "Hors ligne · lecture seule" : "Modification pas encore enregistrée").font(.subheadline.weight(.semibold))
-                Text(detail).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.footnote).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Button { Task { await model.sync(quiet: false, fetch: true) } } label: {
@@ -265,7 +265,7 @@ struct SentinelView: View {
                 .buttonStyle(.plain)
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             } header: { GroupTitle("Quand tu auras le temps") } footer: {
-                Text(model.breachStatus ?? "L'analyse est faite sur cet appareil.").font(.footnote).foregroundStyle(.secondary)
+                Text(model.breachStatus ?? "L'analyse est faite sur cet appareil.").font(.footnote).foregroundStyle(Theme.quiet)
             }
         }
     }
@@ -275,11 +275,11 @@ struct SentinelView: View {
             SoftIcon(symbol: symbol, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
-                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                Text(detail).font(.subheadline).foregroundStyle(Theme.quiet)
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            if let count { Text("\(count)").font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(.secondary) }
+            if let count { Text("\(count)").font(.subheadline.weight(.medium)).monospacedDigit().foregroundStyle(Theme.quiet) }
         }
         .padding(.vertical, 5)
         .contentShape(Rectangle())
@@ -302,7 +302,7 @@ private struct AlertRow: View {
     var body: some View {
         let editable = model.canEdit(item)
         HStack(spacing: 10) {
-            ItemRow(item: item, note: note).frame(maxWidth: .infinity, alignment: .leading)
+            ItemRow(item: item, note: item.pendingPassword == nil ? note : "Changement commencé, à confirmer").frame(maxWidth: .infinity, alignment: .leading)
             if kind.changesPassword && editable {
                 Button(item.pendingPassword == nil ? "Changer" : "Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
                     .buttonStyle(SoftPillButton())
@@ -328,7 +328,7 @@ struct SentinelListView: View {
     var body: some View {
         let r = model.sentinel
         List {
-            Text(kind.line).font(.subheadline).foregroundStyle(.secondary)
+            Text(kind.line).font(.subheadline).foregroundStyle(Theme.quiet)
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
             if kind == .ignored {
                 ForEach(Array(r.ignored.enumerated()), id: \.offset) { _, x in
@@ -376,7 +376,7 @@ struct VersionsView: View {
                                 HStack(spacing: 12) {
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(Theme.date(r.json["t"]?.int64 ?? 0)).font(.body.weight(.medium))
-                                        Text(details(snap, current: item)).font(.caption).foregroundStyle(.secondary)
+                                        Text(details(snap, current: item)).font(.caption).foregroundStyle(Theme.quiet)
                                     }
                                     Spacer()
                                     if model.canEdit(item) {

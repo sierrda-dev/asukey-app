@@ -101,7 +101,7 @@ struct GroupTitle: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Color(uiColor: .secondaryLabel)).textCase(nil)
+        Text(text).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.quiet).textCase(nil)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityAddTraits(.isHeader)
     }

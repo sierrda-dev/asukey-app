@@ -191,7 +191,15 @@ struct ItemsHomeView: View {
                             VaultDot(ref: ref, size: 13).frame(width: 36, height: 30)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ref.name)
-                                if let s = statusText(ref) { Text(s).font(.footnote).foregroundStyle(.secondary) }
+                                if let fault = problem(ref) {
+                                    Label(fault, systemImage: "exclamationmark.triangle.fill").labelStyle(TightLabel())
+                                        .font(.footnote.weight(.medium)).foregroundStyle(Theme.alert)
+                                } else if let s = statusText(ref) { Text(s).font(.footnote).foregroundStyle(Theme.quiet) }
+                            }
+                            if problem(ref) != nil {
+                                Spacer(minLength: 8)
+                                Button("Réparer") { managing = ManagedVault(id: ref.id) }.buttonStyle(SoftPillButton()).fixedSize()
+                                    .accessibilityLabel("Réparer \(ref.name)")
                             }
                         }
                         .contextMenu { Button("Modifier le coffre…", systemImage: "slider.horizontal.3") { managing = ManagedVault(id: ref.id) } }
@@ -224,15 +232,33 @@ struct ItemsHomeView: View {
         line(f) { SoftIcon(symbol: symbol); Text(title) }
     }
 
+    /// Coffre partagé qui ne s'ouvre pas : « Réparer » mène au choix du fichier.
+    private func problem(_ ref: Vault.VaultRef) -> String? {
+        #if CAPTURES
+        if Captures.brokenVault && ref.id != model.vault?.vaults.first?.id { return "Fichier partagé illisible" }
+        #endif
+        guard ref.shared else { return nil }
+        switch ref.status {
+        case "missing": return "Fichier partagé introuvable"
+        case "invalid": return "Fichier partagé illisible"
+        default: return nil
+        }
+    }
+
     private func statusText(_ ref: Vault.VaultRef) -> String? {
         guard ref.shared else { return nil }
         switch ref.status {
-        case "missing": return "Fichier partagé introuvable sur cet appareil"
         case "revoked": return "Accès retiré"
         case "readonly": return "Lecture seule"
-        case "invalid": return "Fichier partagé illisible"
         default: return "Partagé"
         }
+    }
+}
+
+/// Icône et texte serrés, sur une ligne de liste.
+private struct TightLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) { configuration.icon.imageScale(.small); configuration.title }
     }
 }
 
@@ -440,7 +466,7 @@ struct ItemRow: View {
             ItemIcon(item: item, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title).font(.body.weight(.medium)).lineLimit(1)
-                Text(note ?? item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Text(note ?? item.subtitle).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(note == nil ? 1 : 2)
             }
             if note == nil && item.isActive && model.alertIds.contains(item.id) {
                 Spacer(minLength: 8)
@@ -546,7 +572,7 @@ struct SearchView: View {
                             query = term
                         } label: {
                             HStack(spacing: 12) {
-                                Image(systemName: "clock.arrow.circlepath").foregroundStyle(.secondary)
+                                Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.quiet)
                                 Text(term).foregroundStyle(.primary)
                                 Spacer()
                             }

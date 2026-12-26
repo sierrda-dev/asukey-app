@@ -5,12 +5,10 @@ import UIKit
 /// Écran de verrouillage épuré, comme sous Windows et sur Mac : Suki dort derrière la photo du profil (ou le logo). Pendant
 /// Face ID, elle ouvre un œil puis regarde vers le haut, et rien ne double la demande d'iOS ; le bouton et le mot de passe ne
 /// viennent qu'en cas d'échec. Jamais le nom. Chaque touche lance une vague autour de la photo, qui retombe
-/// d'elle-même. Coffre ouvert : Suki se réveille, puis glisse à sa place en bas à droite (`AppModel.waking`).
+/// d'elle-même. Coffre ouvert : Suki se réveille, puis se pose dans la carte de l'accueil (`AppModel.waking`).
 struct LockView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var suki = Suki.always
-    @Environment(\.horizontalSizeClass) private var hSize
-    @Environment(\.verticalSizeClass) private var vSize
     @State private var password = ""
     @State private var secretKey = ""
     @State private var busy = false
@@ -61,11 +59,11 @@ struct LockView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     Spacer(minLength: 16)
-                    portrait(geo.size)
+                    portrait
                     Group {
                         VStack(spacing: 5) {
                             Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold))
-                            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary).opacity(bare ? 0 : 1).accessibilityHidden(bare)
+                            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(Theme.quiet).opacity(bare ? 0 : 1).accessibilityHidden(bare)
                         }
                         .multilineTextAlignment(.center)
                         .padding(.top, 10)
@@ -82,7 +80,6 @@ struct LockView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
-            .coordinateSpace(.named("lock"))
             .overlay(alignment: .topTrailing) { menu.opacity(bare ? 0 : 1).disabled(bare) }
         }
         .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
@@ -112,9 +109,9 @@ struct LockView: View {
 
     // MARK: Photo ou logo, Suki endormie derrière, vague pendant la saisie
 
-    private func portrait(_ screen: CGSize) -> some View {
+    private var portrait: some View {
         ZStack {
-            if suki != Suki.never { sleeper(screen) }
+            if suki != Suki.never { sleeper }
             Group {
                 RoundedRectangle(cornerRadius: Theme.tileRadius(Self.side) + 5, style: .continuous).fill(Theme.page).frame(width: Self.side + 10, height: Self.side + 10)
                 WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.blue, Theme.idFill])
@@ -135,19 +132,21 @@ struct LockView: View {
         .frame(width: 170, height: suki == Suki.never ? 120 : 170)
     }
 
-    /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'à la taille et la place de SukiDock.
-    private func sleeper(_ screen: CGSize) -> some View {
-        let size = Suki.large, dock = Suki.dock
+    /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'au visage de la carte de l'accueil, noire comme elle.
+    /// Sans carte à l'écran (coffre vide, autre onglet), elle s'efface.
+    private var sleeper: some View {
+        let size = Suki.large, landing = gliding ? model.sukiLanding : nil
+        let scale = gliding ? Suki.cardFace / Suki.largeFace : 1
         return GeometryReader { g in
-            let here = g.frame(in: .named("lock"))
-            let away = CGSize(width: screen.width - Suki.dockTrailing - dock.width / 2 - here.midX,
-                              height: screen.height - Suki.dockBottom(hSize, vSize) - dock.height / 2 - here.midY)
+            let here = g.frame(in: .global)
+            let away = landing.map { CGSize(width: $0.midX - here.midX, height: $0.midY - here.midY) } ?? CGSize(width: 0, height: pose.lift)
             SukiFace(mood: pose.mood, width: Suki.largeFace)
                 .offset(y: pose.face)
                 .frame(width: size.width, height: size.height)
                 .background(Capsule().fill(Theme.pillFill))
                 .rotationEffect(.degrees(pose.tilt))
-                .scaleEffect(x: gliding ? dock.width / size.width : 1, y: gliding ? dock.height / size.height : 1)
+                .scaleEffect(scale)
+                .opacity(gliding && landing == nil ? 0 : 1)
                 .offset(gliding ? away : CGSize(width: 0, height: pose.lift))
         }
         .frame(width: size.width, height: size.height)
@@ -191,7 +190,7 @@ struct LockView: View {
         Menu {
             Button("Ouvrir un autre coffre…", systemImage: "folder") { confirmForget = true }
         } label: {
-            Image(systemName: "ellipsis").font(.body.weight(.medium)).foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: "ellipsis").font(.body.weight(.medium)).foregroundStyle(Theme.quiet).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .padding(.trailing, 12).padding(.top, 4)
         .accessibilityLabel("Plus d'options")
@@ -204,7 +203,7 @@ struct LockView: View {
                     Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
                 }
                 .buttonStyle(AnswerButton(main: true))
-                HStack { line; Text("ou").font(.footnote).foregroundStyle(.secondary); line }.accessibilityHidden(true)
+                HStack { line; Text("ou").font(.footnote).foregroundStyle(Theme.quiet); line }.accessibilityHidden(true)
             }
             HStack(spacing: 0) {
                 SecureField("Mot de passe maître", text: $password)
@@ -216,7 +215,7 @@ struct LockView: View {
                     if busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.semibold)) }
                 }
                 .frame(width: 44, height: 44)
-                .foregroundStyle(password.isEmpty ? Color.secondary : Theme.accent)
+                .foregroundStyle(password.isEmpty ? Theme.quiet : Theme.accent)
                 .disabled(password.isEmpty)
                 .padding(.trailing, -12)
                 .accessibilityLabel("Déverrouiller")

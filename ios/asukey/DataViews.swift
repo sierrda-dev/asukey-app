@@ -178,21 +178,21 @@ struct BackupsView: View {
             }
             let list = model.backups
             if list.isEmpty {
-                Section { Text("Aucune sauvegarde pour l'instant.").foregroundStyle(.secondary) }
+                Section { Text("Aucune sauvegarde pour l'instant.").foregroundStyle(Theme.quiet) }
             } else {
                 Section("\(list.count) sauvegarde\(list.count > 1 ? "s" : "")") {
                     ForEach(list) { b in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(b.date.formatted(date: .abbreviated, time: .shortened))
-                                Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).font(.caption).foregroundStyle(Theme.quiet)
                             }
                             Spacer()
                             Menu {
                                 Button("Restaurer…", systemImage: "clock.arrow.circlepath") { restoring = b }
                                 Button("Partager…", systemImage: "square.and.arrow.up") { share = SharedFile(url: b.url, temporary: false) }
                                 Button("Supprimer", systemImage: "trash", role: .destructive) { model.deleteBackup(b) }
-                            } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                            } label: { Image(systemName: "ellipsis").foregroundStyle(Theme.quiet).frame(width: 44, height: 44).contentShape(Rectangle()) }
                             .accessibilityLabel("Actions")
                         }
                     }
@@ -227,10 +227,10 @@ struct AuditLogView: View {
                 HStack {
                     Text(e.label).font(.subheadline.weight(.semibold))
                     Spacer()
-                    Text(e.date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(.secondary)
+                    Text(e.date.formatted(.relative(presentation: .named))).font(.caption).foregroundStyle(Theme.quiet)
                 }
                 if !e.title.isEmpty || !e.detail.isEmpty {
-                    Text([e.title, e.detail].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                    Text([e.title, e.detail].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(2)
                 }
                 if !e.device.isEmpty { Label(e.device, systemImage: "laptopcomputer.and.iphone").font(.caption).foregroundStyle(.tertiary) }
             }
