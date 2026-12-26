@@ -11,8 +11,8 @@ struct VaultEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     let vaultId: String
     @State private var name = ""
-    @State private var color = Vault.vaultColors[0]
-    @State private var icon = "lock"
+    @State private var color = Theme.vaultPresets[0].hex
+    @State private var icon = ""
     @State private var loaded = false
     @State private var confirmDelete = false
     @State private var pickShareFolder = false
@@ -26,7 +26,7 @@ struct VaultEditSheet: View {
                 Section {
                     HStack {
                         Spacer()
-                        VaultIcon(ref: Vault.VaultRef(preview: vaultId, name: name, color: color, shared: ref?.shared ?? false, icon: icon), size: 64)
+                        VaultPill(name: name, color: color, icon: icon, height: 60)
                         Spacer()
                     }
                     .listRowBackground(Color.clear)
@@ -36,16 +36,17 @@ struct VaultEditSheet: View {
                         .disabled(!canRename)
                 }
                 Section("Couleur") {
-                    HStack(spacing: 0) {
-                        ForEach(Vault.vaultColors, id: \.self) { c in
-                            Button { color = c } label: {
-                                Circle().fill(Theme.hex(c)).frame(width: 30, height: 30)
-                                    .overlay(Circle().stroke(Color.primary.opacity(color.lowercased() == c ? 0.9 : 0), lineWidth: 2.5).padding(-4))
-                                    .frame(maxWidth: .infinity)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 8) {
+                        ForEach(colors, id: \.hex) { c in
+                            let on = color.lowercased() == c.hex
+                            Button { color = c.hex } label: {
+                                Capsule().fill(Theme.hex(c.hex)).frame(width: 44, height: 30)
+                                    .overlay(Capsule().stroke(Color.primary.opacity(on ? 0.9 : 0), lineWidth: 2.5).padding(-4))
+                                    .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(Theme.colorName(c))
-                            .accessibilityAddTraits(color.lowercased() == c ? .isSelected : [])
+                            .accessibilityLabel(c.name)
+                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 6)
@@ -53,16 +54,23 @@ struct VaultEditSheet: View {
                 }
                 Section("Icône") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 14) {
-                        ForEach(Vault.vaultIcons, id: \.self) { k in
-                            Button { icon = k } label: {
-                                Image(systemName: Theme.vaultSymbol(Vault.VaultRef(preview: "", name: "", color: color, shared: false, icon: k)))
-                                    .font(.title3)
-                                    .frame(width: 44, height: 44)
-                                    .foregroundStyle(icon == k ? .white : .primary)
-                                    .background(Circle().fill(icon == k ? Theme.hex(color) : Color(.tertiarySystemFill)))
+                        ForEach(Theme.vaultIcons, id: \.key) { choice in
+                            let on = icon == choice.key
+                            Button { icon = choice.key } label: {
+                                Group {
+                                    if choice.key.isEmpty {
+                                        Text(name.first(where: \.isLetter).map { String($0).uppercased() } ?? "A").font(.system(.title3, design: .rounded, weight: .bold))
+                                    } else {
+                                        Image(systemName: Theme.vaultSymbol(choice.key)).font(.title3)
+                                    }
+                                }
+                                .frame(width: 44, height: 44)
+                                .foregroundStyle(on ? .white : .primary)
+                                .background(Circle().fill(on ? Theme.hex(color) : Color(.tertiarySystemFill)))
                             }
                             .buttonStyle(.plain)
-                            .accessibilityAddTraits(icon == k ? .isSelected : [])
+                            .accessibilityLabel(choice.name)
+                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 6)
@@ -109,9 +117,16 @@ struct VaultEditSheet: View {
             .onAppear {
                 guard !loaded else { return }
                 loaded = true
-                if let ref { name = ref.name; color = ref.color.lowercased(); icon = ref.icon.isEmpty ? (ref.shared ? "people" : "lock") : ref.icon }
+                if let ref { name = ref.name; color = ref.color.lowercased(); icon = ref.icon }
+                else { color = Vault.distinctColor(from: Theme.vaultPresets.map(\.hex), used: (model.vault?.vaults ?? []).map(\.color)) }
             }
         }
+    }
+
+    /// Les couleurs proposées, et celle du coffre si elle vient d'ailleurs (palette de Windows).
+    private var colors: [(hex: String, name: String)] {
+        guard let mine = ref?.color.lowercased(), !Theme.vaultPresets.contains(where: { $0.hex == mine }) else { return Theme.vaultPresets }
+        return Theme.vaultPresets + [(mine, "Couleur actuelle")]
     }
 
     private var canRename: Bool { isNew || ref?.shared != true || model.vault?.canEdit(vaultId) == true }
@@ -231,7 +246,7 @@ struct VaultsSettings: View {
                 ForEach(model.vault?.vaults ?? []) { ref in
                     Button { managing = ManagedVault(id: ref.id) } label: {
                         HStack(spacing: 14) {
-                            VaultDot(ref: ref, size: 13).frame(width: 30, height: 36)
+                            VaultPill(ref: ref).frame(height: 36)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ref.name).foregroundStyle(.primary)
                                 Text(ref.shared ? (model.vault?.isOwner(ref.id) == true ? "Partagé par toi" : "Partagé avec toi") : "Personnel")
@@ -344,23 +359,6 @@ struct ProfileSheet: View {
                 loaded = true
                 first = v.profileFirstName; last = v.profileLastName; photo = v.profilePhoto
             }
-        }
-    }
-}
-
-extension Theme {
-    /// Nom des couleurs de coffre (lecteur d'écran).
-    static func colorName(_ hex: String) -> String {
-        switch hex.lowercased() {
-        case "#1a6ef5": return "Bleu"
-        case "#7c4dff": return "Violet"
-        case "#e5484d": return "Rouge"
-        case "#f5a623": return "Orange"
-        case "#1fa463": return "Vert"
-        case "#00a3bf": return "Turquoise"
-        case "#d6409f": return "Rose"
-        case "#596273": return "Gris"
-        default: return "Couleur"
         }
     }
 }

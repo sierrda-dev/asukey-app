@@ -361,6 +361,7 @@ final class AppModel: ObservableObject {
         } else {
             lastSync = Date()
             updateCache()
+            spreadVaultColors()
         }
         publishForAutoFill()
         if breachCheck { Task { await checkBreaches() } }
@@ -463,7 +464,7 @@ final class AppModel: ObservableObject {
                 changed = true
             } else if !quiet { show("Coffre à jour") }
             lastSync = Date()
-            if changed { updateCache() }
+            if changed { updateCache(); spreadVaultColors() }
         } catch {
             if !quiet { self.error = "Synchronisation impossible : \(error.readable)" }
         }

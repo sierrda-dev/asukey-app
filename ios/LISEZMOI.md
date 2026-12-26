@@ -102,7 +102,7 @@ Pas encore sur iPhone : déverrouillage par clé de sécurité FIDO2 (Face ID re
 La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Windows. Dans Xcode, cible **asukey-iOS** › General › **Version** : 0.3.0 (le fichier du projet n'est pas livré, pour ne pas écraser tes réglages).
 
 **Coffres et partage** (Réglages › Coffres et partage, ou Éléments › Coffres)
-- Créer un coffre, changer son nom, sa couleur et son icône (mêmes 8 couleurs et 12 icônes que Windows), le supprimer, le marquer « sûr pour le voyage ».
+- Créer un coffre, changer son nom, sa couleur et son icône (9 couleurs, les mêmes que sur Mac, et une icône ou la première lettre du nom ; un nouveau coffre prend une couleur encore libre), le supprimer, le marquer « sûr pour le voyage ».
 - Coffres partagés : rejoindre un fichier .coffre-partage (avec vérification de l'empreinte du propriétaire), partager un coffre dans un dossier synchronisé, inviter avec un code de partage, changer le rôle ou retirer un membre, quitter ou arrêter le partage. Mon code de partage et mon empreinte sont affichés pour les envoyer.
 - **Dossier du coffre** (Réglages › Synchronisation) : sur iPhone, l'accès au fichier du coffre ne donne pas accès à ses voisins. Choisis une fois le dossier qui le contient (par exemple pCloud › asukey) pour les pièces jointes et les coffres partagés.
 
@@ -164,7 +164,7 @@ La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Win
 - **Enregistrement sûr** : si le fichier ne peut pas être écrit, la modification est gardée et réécrite automatiquement (toutes les 5 secondes, et au verrouillage).
 - **Sentinelle** : score de sécurité, mots de passe faibles, réutilisés, comptes en double, et vérification facultative des fuites (Have I Been Pwned, k-anonymat).
 - **Historique des versions** de chaque élément (menu ⋯ › Historique des versions…) : remettre une version précédente.
-- **Icônes et couleurs des coffres** choisies sous Windows 0.2.0.
+- **Icônes et couleurs des coffres** choisies sous Windows ou Mac. Deux coffres de la même couleur sont séparés une fois, puis ton choix est gardé.
 - Balayer un élément vers la droite copie son mot de passe.
 - Ouverture du coffre par Face ID hors du fil principal : plus de gel pendant que pCloud télécharge le fichier.
 

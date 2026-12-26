@@ -135,10 +135,10 @@ struct ItemDetailView: View {
         } else if let ref = model.vaultRef(item.vaultId) {
             let dest = model.canEdit(item) ? model.destinations(for: item) : []
             Menu {
-                Section("Déplacer vers") { ForEach(dest) { d in Button(d.name) { model.move(item, to: d.id) } } }
+                Section("Déplacer vers") { ForEach(dest) { d in Button { model.move(item, to: d.id) } label: { Label { Text(d.name) } icon: { VaultPill.image(d) } } } }
             } label: {
                 HStack(spacing: 7) {
-                    VaultDot(ref: ref)
+                    VaultPill(ref: ref, height: 20)
                     Text(ref.name + (item.archived ? " · Archivé" : model.offline ? " · Hors ligne, lecture seule" : model.canEdit(item) ? "" : " · Lecture seule")).lineLimit(1)
                     if !dest.isEmpty { Image(systemName: "chevron.down").font(.caption2.weight(.bold)) }
                 }

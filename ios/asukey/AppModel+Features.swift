@@ -11,6 +11,19 @@ import UserNotifications
 extension AppModel {
     // MARK: Coffres
 
+    static let settledColorsKey = "vaultColorsSettled"
+
+    /// Un coffre vu pour la première fois sur cet iPhone reçoit une couleur à lui si la sienne est déjà prise (même règle que sur
+    /// Mac). Une seule fois : la couleur choisie ensuite n'est plus touchée, même si c'est celle d'un autre coffre.
+    func spreadVaultColors() {
+        guard let v = vault, !offline else { return }
+        let settled = Set(UserDefaults.standard.stringArray(forKey: Self.settledColorsKey) ?? [])
+        let ids = Set(v.vaults.map(\.id))
+        guard !ids.isSubset(of: settled),
+              perform(nil, { try $0.spreadColors(palette: Theme.vaultPresets.map(\.hex), settled: settled) }) else { return }
+        UserDefaults.standard.set(settled.union(ids).sorted(), forKey: Self.settledColorsKey)
+    }
+
     func addVault(name: String, color: String, icon: String) {
         perform("Coffre « \(name) » créé") { v in
             let id = try v.addVault(name: name, color: color)
