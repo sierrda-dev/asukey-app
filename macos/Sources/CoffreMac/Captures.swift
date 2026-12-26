@@ -279,10 +279,15 @@ enum Captures {
         w.close()
     }
 
-    /// La liste (la plus haute après la barre latérale) prend le focus : sélection à la couleur d'accent, comme à l'usage.
     /// Couleur et icône d'un coffre, par les mêmes appels que le menu du clic droit ; le dernier coffre garde sa première lettre.
     private static func vaultLook(_ model: AppModel) {
         guard let refs = model.vault?.vaults, refs.count > 1, let first = refs.first else { print("Coffres : raté"); return }
+        // Deux coffres du même bleu, jamais vus sur ce Mac : le second doit changer de couleur.
+        for ref in refs.prefix(2) { try? model.vault?.renameVault(ref.id, name: ref.name, color: "#1a6ef5") }
+        UserDefaults.standard.removeObject(forKey: AppModel.settledColorsKey)
+        model.refresh()
+        let colors = model.vault?.vaults.map(\.color) ?? []
+        print("Couleurs différentes : \(Set(colors).count == refs.count ? "ok" : "raté") \(colors)")
         let color = Theme.vaultPresets[1].hex
         model.run { try $0.renameVault(first.id, name: first.name, color: color) }
         model.run { try $0.setVaultIcon(first.id, icon: "home") }
@@ -290,6 +295,7 @@ enum Captures {
         print("Couleur et icône du coffre : \(now?.color == color && now?.icon == "home" && now?.name == first.name ? "ok" : "raté")")
     }
 
+    /// La liste (la plus haute après la barre latérale) prend le focus : sélection à la couleur d'accent, comme à l'usage.
     private static func focusList(_ window: NSWindow?) {
         if let list = itemTable(window) { window?.makeFirstResponder(list) }
     }

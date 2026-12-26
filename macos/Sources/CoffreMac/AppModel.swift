@@ -420,7 +420,23 @@ final class AppModel: ObservableObject {
         if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
     }
 
-    func refresh() { items = vault?.items ?? []; unsaved = vault?.unsaved; revision += 1; analyse() }
+    func refresh() {
+        spreadVaultColors()
+        items = vault?.items ?? []; unsaved = vault?.unsaved; revision += 1; analyse()
+    }
+
+    static let settledColorsKey = "vaultColorsSettled"
+
+    /// Un coffre vu pour la première fois sur ce Mac reçoit une couleur à lui si la sienne est déjà prise. Une seule fois :
+    /// la couleur choisie ensuite n'est plus touchée, même si c'est celle d'un autre coffre.
+    private func spreadVaultColors() {
+        guard let v = vault, FileManager.default.isWritableFile(atPath: v.url.path) else { return }
+        let settled = Set(UserDefaults.standard.stringArray(forKey: Self.settledColorsKey) ?? [])
+        let ids = Set(v.vaults.map(\.id))
+        guard !ids.isSubset(of: settled) else { return }
+        do { try v.spreadColors(palette: Theme.vaultPresets.map(\.hex), settled: settled) } catch { report(error); return }
+        UserDefaults.standard.set(settled.union(ids).sorted(), forKey: Self.settledColorsKey)
+    }
 
     private func analyse() {
         var r = Sentinel.analyse(items)

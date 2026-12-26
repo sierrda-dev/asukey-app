@@ -537,12 +537,6 @@ struct VaultsTab: View {
     @State private var code = ""
     @State private var managing: ManagedVault?
 
-    /// Une couleur qu'aucun coffre n'a encore, pour les distinguer d'un coup d'œil ; au hasard quand elles sont toutes prises.
-    private func freeColor(_ v: Vault) -> String {
-        let used = Set(v.vaults.map { $0.color.lowercased() })
-        return (Theme.vaultPresets.first { !used.contains($0.hex) } ?? Theme.vaultPresets.randomElement())?.hex ?? "#1a6ef5"
-    }
-
     var body: some View {
         if let v = model.vault {
             Form {
@@ -563,7 +557,7 @@ struct VaultsTab: View {
                     HStack {
                         TextField("Nouveau coffre", text: $newName)
                         Button("Créer") {
-                            if model.run("Coffre créé", { try $0.addVault(name: newName, color: freeColor(v)) }) { newName = "" }
+                            if model.run("Coffre créé", { try $0.addVault(name: newName, color: Vault.distinctColor(from: Theme.vaultPresets.map(\.hex), used: v.vaults.map(\.color))) }) { newName = "" }
                         }
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
