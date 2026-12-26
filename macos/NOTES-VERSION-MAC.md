@@ -17,7 +17,7 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 - **Suki plus petite** au lancement et sur l'écran verrouillé, comme sous Windows. Pendant Touch ID, elle ouvre les yeux et le reste de l'écran s'efface.
 - **Liste** : après une mise à la corbeille ou aux archives, l'élément voisin s'ouvre. Suppr met à la corbeille, avec « Annuler ».
 - **Liste sans trait** : les mois défilent avec leurs éléments, qui s'effacent en fondu sous l'en-tête.
-- **« Nouvel élément »** est aligné à droite sur Suki.
+- **« Nouvel élément »** est aligné à droite sur Suki, et la recherche à gauche sur le contenu de la liste.
 - **Coffres** : une petite pilule de leur couleur, avec une icône ou la première lettre du nom. Clic droit sur un coffre : couleur et icône. Chaque coffre a par défaut une couleur bien différente ; deux coffres de la même couleur sont séparés une fois, puis ton choix est gardé.
 - **Messages** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
 - **Plusieurs éléments** : une sélection déplacée, taguée ou archivée s'enregistre en une seule fois.
