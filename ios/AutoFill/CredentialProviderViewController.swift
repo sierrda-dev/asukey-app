@@ -133,7 +133,7 @@ final class AutoFillModel: ObservableObject {
     func fill(_ item: Item) { complete(user(item), item.field("password")) }
 }
 
-/// Interface de l'extension : déverrouillage en verre, puis identifiants du site en premier.
+/// Interface de l'extension : déverrouillage, puis identifiants du site en premier.
 struct AutoFillView: View {
     @EnvironmentObject var model: AutoFillModel
     /// Élément choisi malgré l'alerte de site trompeur : confirmation demandée avant de remplir.
@@ -154,8 +154,7 @@ struct AutoFillView: View {
                     lock
                 }
             }
-            .background(model.unlocked ? Color(.systemGroupedBackground) : Color.clear)
-            .background { if !model.unlocked { AmbientBackground() } }
+            .background(Theme.page.ignoresSafeArea())
             .navigationTitle("asukey")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -172,34 +171,31 @@ struct AutoFillView: View {
                     LogoMark(size: 96)
                     Text("asukey est verrouillé").font(.title3.weight(.semibold))
                     if let h = model.hosts.first { Text("Remplir pour \(h)").foregroundStyle(.secondary) }
-                    GlassEffectContainer(spacing: 12) {
-                        VStack(spacing: 12) {
-                            if model.canUseBiometry {
-                                Button { Task { await model.unlockWithBiometry() } } label: {
-                                    Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
-                                        .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                                }
-                                .buttonStyle(.glassProminent).controlSize(.large)
+                    VStack(spacing: 14) {
+                        if model.canUseBiometry {
+                            Button { Task { await model.unlockWithBiometry() } } label: {
+                                Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
                             }
-                            HStack(spacing: 0) {
-                                SecureField("Mot de passe maître", text: $password)
-                                    .focused($focused)
-                                    .submitLabel(.go)
-                                    .onSubmit { Task { await model.unlock(password: password); password = "" } }
-                                    .padding(.leading, 20)
-                                Button { Task { await model.unlock(password: password); password = "" } } label: {
-                                    Group { if model.busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.bold)) } }
-                                        .frame(width: 44, height: 44)
-                                }
-                                .buttonStyle(.glassProminent).buttonBorderShape(.circle)
-                                .disabled(model.busy || password.isEmpty)
-                                .padding(5)
-                            }
-                            .frame(height: 56)
-                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .buttonStyle(AnswerButton(main: true))
                         }
+                        HStack(spacing: 0) {
+                            SecureField("Mot de passe maître", text: $password)
+                                .focused($focused)
+                                .submitLabel(.go)
+                                .onSubmit { Task { await model.unlock(password: password); password = "" } }
+                            Button { Task { await model.unlock(password: password); password = "" } } label: {
+                                if model.busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.semibold)) }
+                            }
+                            .frame(width: 44, height: 44)
+                            .foregroundStyle(password.isEmpty ? Color.secondary : Theme.accent)
+                            .disabled(model.busy || password.isEmpty)
+                            .padding(.trailing, -12)
+                            .accessibilityLabel("Déverrouiller")
+                        }
+                        .modifier(PillField(on: focused))
                     }
-                    if let e = model.error { Text(e).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center) }
+                    .padding(.top, 10)
+                    if let e = model.error { Text(e).font(.callout).foregroundStyle(Theme.alert).multilineTextAlignment(.center) }
                     Spacer(minLength: 16)
                 }
                 .padding(.horizontal, 22)
@@ -224,7 +220,7 @@ struct AutoFillView: View {
             if let hit = model.lookalike, let page = model.hosts.first {
                 Section {
                     HStack(alignment: .top, spacing: 12) {
-                        Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.red)
+                        Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(Theme.alert)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Site peut-être trompeur").font(.headline)
                             Text("\(page) n'est pas \(hit.site). \(hit.message) Ne remplis rien si tu n'es pas sûr de l'adresse.")
@@ -234,18 +230,14 @@ struct AutoFillView: View {
                     .padding(.vertical, 4)
                     .accessibilityElement(children: .combine)
                 }
-                .listRowBackground(Color.red.opacity(0.12))
+                .listRowBackground(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.alert.opacity(0.12)).padding(.horizontal, 8))
             }
             if !suggested.isEmpty {
-                Section(model.hosts.first.map { "Pour \($0)" } ?? "Suggestions") {
-                    ForEach(suggested) { row($0) }
-                }
+                Section { ForEach(suggested) { row($0) } } header: { GroupTitle(model.hosts.first.map { "Pour \($0)" } ?? "Suggestions") }
             }
-            Section(suggested.isEmpty ? "Identifiants" : "Autres identifiants") {
-                ForEach(others) { row($0) }
-            }
+            Section { ForEach(others) { row($0) } } header: { GroupTitle(suggested.isEmpty ? "Identifiants" : "Autres identifiants") }
         }
-        .listStyle(.insetGrouped)
+        .quietList()
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher")
         .confirmationDialog("Remplir sur ce site ?", isPresented: Binding(get: { risky != nil }, set: { if !$0 { risky = nil } }),
                             titleVisibility: .visible, presenting: risky) { item in
@@ -264,9 +256,10 @@ struct AutoFillView: View {
                     Text(item.title).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
                     Text(model.user(item).isEmpty ? item.host : model.user(item)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Spacer()
-                Image(systemName: "arrow.up.forward.app").foregroundStyle(Theme.accent)
             }
+            .padding(.vertical, 4)
         }
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
     }
 }

@@ -1,22 +1,31 @@
 # asukey pour iPhone, iPad et iPhone Duo — 1.0.0
 
-Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le design Liquid Glass d'iOS 26. L'app tourne sur iPhone, iPad et iPhone Duo, en portrait et en paysage, et se redimensionne quand la fenêtre change ou quand iPhone Duo se plie. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
+Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le style de Windows et Mac 1.0.0. L'app tourne sur iPhone, iPad et iPhone Duo, en portrait et en paysage, et se redimensionne quand la fenêtre change ou quand iPhone Duo se plie. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
 ## Interface
 
-Le verre Liquid Glass est réservé à la navigation et aux commandes : barre d'onglets, barres d'outils, menus, boutons principaux, et la bulle de Suki. Les listes, fiches, réglages et cartes de la Sentinelle restent sur les fonds groupés du système, pour que le contenu reste lisible quand il défile sous les barres.
+Le même style que Windows et Mac 1.0.0. Les formes sont des pilules, les pages sont blanches (presque noires en sombre), sans cartes ni traits superflus. Chaque couleur a un seul rôle :
 
-Suki, la mascotte d'asukey, est la même que sur Windows et sur Mac : une pilule noire en clair, blanche en sombre. Elle dort derrière la photo de l'écran verrouillé, se réveille à l'ouverture, puis se range en bas à droite. Un toucher, et elle donne le conseil du moment. Réglages › Apparence › Suki : toujours, seulement si tu la touches, ou jamais.
+- **Noir en clair, blanc en sombre** : Suki et les pilules d'actions.
+- **Violet du logo** (#6A45F5) : le compte et la sécurité de connexion (mot de passe, 2FA, clé d'accès).
+- **Bleu d'asukey** (#0570EB) : « Nouvel élément », la réponse conseillée et les liens.
+- **Rouge et orange** : seulement ce qui demande d'agir.
 
-- Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad et sur l'écran intérieur d'iPhone Duo, elle devient une barre en haut ou une barre latérale, y compris quand la fenêtre est redimensionnée ou que l'appareil se plie.
-- Sur iPhone Duo, compilé avec Xcode 27.1 ou plus récent, les barres passent sur le côté dans certaines positions. Le menu du compte reste alors accessible par son icône.
-- L'écran de verrouillage et l'accueil de premier lancement défilent quand la hauteur manque, par exemple en paysage.
-- Accueil, Éléments, Sentinelle et Recherche partagent la photo du compte et le bouton « + ».
-- L'accueil est personnalisable : alertes de la Sentinelle, champs épinglés, favoris, récents. Le bouton de personnalisation est dans la barre d'outils. Le profil s'ouvre depuis la photo du compte.
-- La recherche montre d'abord les éléments consultés récemment. « Effacer » retire cette liste de cet appareil.
-- Dans une liste d'éléments, la catégorie et le tri sont des menus de la barre d'outils, pas une barre opaque au-dessus de la liste.
-- Le bleu d'asukey a une variante sombre et une variante contraste élevé. Les icônes de barre ont un libellé pour VoiceOver.
+Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
+
+**Suki** est la même que sur Windows et sur Mac. Au premier lancement, elle pose les questions une à une : prénom et photo, mot de passe maître, kit d'urgence, Face ID, import, logos des sites. Elle dort derrière la photo de l'écran verrouillé, une vague accompagne la saisie du mot de passe, puis elle se réveille à l'ouverture et se range en bas à droite. Un toucher, et elle donne le conseil du moment. Elle ne parle d'elle-même que pour un mot de passe trouvé dans une fuite. Réglages › Apparence › Suki : toujours, seulement si tu la touches, ou jamais. Quand iOS réduit les animations, elle ne bouge plus.
+
+- **Compte** (en haut à gauche) : une pilule avec le compte, le générateur, les réglages et le verrouillage. Un verrouillage à la main ne relance pas Face ID tout seul.
+- **Nouvel élément** (en haut à droite) : une pilule avec les catégories.
+- **Filtrer** et **options** d'une fiche : des pilules aussi. En sélection multiple, les actions sont dans une pilule en bas.
+- **Sentinelle** : Suki dit combien de comptes sont en ordre, avec un bloc par compte, puis viennent les mots de passe à changer avec la raison de chacun. Le reste attend dans « Quand tu auras le temps ». Il n'y a plus de score sur 100.
+- **Changer un mot de passe** : une étape à la fois. L'ancien reste dans la fiche jusqu'à la confirmation.
+- Pendant un enregistrement ou un partage d'écran, asukey masque tous les secrets. Il n'y a plus de mode présentation à activer.
+- Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad et sur l'écran intérieur d'iPhone Duo, elle devient une barre en haut ou une barre latérale.
+- Les couleurs ont une variante sombre. Les icônes ont un libellé pour VoiceOver.
+
+Voir tous les écrans sans appareil : `scripts/captures.sh` (Mac avec Xcode), ou l'artefact « captures-iphone » du workflow « Captures iPhone ». Le coffre photographié est inventé.
 
 Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone, ton iPad ou ton iPhone Duo. Pour que l'app occupe tout l'écran d'iPhone Duo, compile-la avec Xcode 27.1 ou plus récent.
 
@@ -53,7 +62,7 @@ Le schéma lance l'app en configuration **Release** : sans optimisation, la dér
 
 Les modifications faites sur l'appareil sont écrites dans le même fichier : pCloud ou OneDrive les envoie au PC, et inversement (fusion élément par élément, comme entre deux PC). asukey demande la dernière version du fichier au retour dans l'app et quand tu tires la liste vers le bas.
 
-**Hors ligne** : asukey garde sur l'appareil une copie du coffre, chiffrée exactement comme le fichier (illisible sans ton mot de passe maître ou Face ID, exclue des sauvegardes). Si le fichier est injoignable (avion, métro, fichier pas encore téléchargé par pCloud), le coffre s'ouvre depuis cette copie, **en lecture seule**, avec un bandeau orange ; asukey se reconnecte tout seul au fichier dès qu'il redevient lisible.
+**Hors ligne** : asukey garde sur l'appareil une copie du coffre, chiffrée exactement comme le fichier (illisible sans ton mot de passe maître ou Face ID, exclue des sauvegardes). Si le fichier est injoignable (avion, métro, fichier pas encore téléchargé par pCloud), le coffre s'ouvre depuis cette copie, **en lecture seule**, avec un bandeau en haut de l'accueil ; asukey se reconnecte tout seul au fichier dès qu'il redevient lisible.
 
 ## Version « asukey + remplissage » (compte Apple Developer payant)
 

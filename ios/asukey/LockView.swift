@@ -1,30 +1,31 @@
 import CoffreKit
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
-/// Écran de verrouillage épuré, comme la version Windows : photo du profil (ou logo), Face ID en bouton principal,
-/// champ du mot de passe ; anneau animé autour de la photo pendant la vérification ; jamais le nom.
+/// Écran de verrouillage épuré, comme sous Windows et sur Mac : Suki dort derrière la photo du profil (ou le logo) ; Face ID en
+/// bouton principal, champ du mot de passe ; jamais le nom. Chaque touche lance une vague autour de la photo, qui retombe
+/// d'elle-même. Coffre ouvert : Suki se réveille, puis glisse à sa place en bas à droite (`AppModel.waking`).
 struct LockView: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage(Suki.key) private var suki = Suki.always
+    @Environment(\.horizontalSizeClass) private var hSize
+    @Environment(\.verticalSizeClass) private var vSize
     @State private var password = ""
     @State private var secretKey = ""
     @State private var busy = false
     @State private var failed = false
     @State private var message: String?
     @State private var shake: CGFloat = 0
-    @State private var triedBiometry = false
+    @State private var pose = Pose.asleep
+    @State private var pulse = 0
     @State private var confirmForget = false
     @State private var needsSecretKey = false
     @FocusState private var focused: Bool
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage(Suki.key) private var suki = Suki.always
-    @State private var pose = Pose.asleep
-    @State private var pulse = 0
 
+    /// Où en est Suki ; `lift` : hauteur de son centre par rapport à celui de la photo.
     private enum Pose {
         case asleep, peeking, drowsy, surprised, happy, home
+
         var mood: Mood {
             switch self {
             case .asleep: return .asleep
@@ -36,49 +37,49 @@ struct LockView: View {
             }
         }
         var up: Bool { self == .surprised || self == .happy || self == .home }
+        var lift: CGFloat { up ? -79 : self == .asleep ? -57 : -62 }
+        var tilt: Double { up ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
+        /// Endormie, ses yeux restent au-dessus de la photo.
+        var face: CGFloat { self == .home ? 0 : up ? -3 : -25 }
     }
 
+    private static let sukiSize = CGSize(width: 174, height: 106)
+    private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.62)
+
     private var photo: UIImage? { Avatar.image(model.lockPhoto) }
-    private var showSuki: Bool { suki != Suki.never }
+    private var gliding: Bool { model.waking == .gliding }
 
     var body: some View {
-        ZStack {
-            AmbientBackground()
-            GeometryReader { geo in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 24)
-                        hero
-                        Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold)).padding(.top, 22)
-                        Text("Déverrouille pour accéder à tes éléments")
-                            .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
-                            .padding(.top, 4)
-                        Spacer(minLength: 24)
-                        panel
-                        Text(model.vaultName).font(.footnote)
-                            .foregroundStyle(reduceTransparency ? Color.primary : Color.secondary)
-                            .padding(.top, 14)
-                            .lineLimit(1).truncationMode(.middle)
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: 0) {
+                    Spacer(minLength: 16)
+                    portrait(geo.size)
+                    Group {
+                        VStack(spacing: 5) {
+                            Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold))
+                            Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary)
+                        }
+                        .multilineTextAlignment(.center)
+                        .padding(.top, 10)
+                        panel.padding(.top, 34)
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.bottom, 16)
-                    .frame(maxWidth: 440)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: geo.size.height)
+                    .opacity(gliding ? 0 : 1)
+                    Spacer(minLength: 16)
+                    Spacer(minLength: 0)
                 }
-                .scrollBounceBehavior(.basedOnSize)
+                .padding(.horizontal, 24)
+                .frame(maxWidth: 440)
+                .frame(maxWidth: .infinity)
+                .frame(minHeight: geo.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollClipDisabled()
+            .coordinateSpace(.named("lock"))
+            .overlay(alignment: .topTrailing) { menu.opacity(gliding ? 0 : 1) }
         }
-        .overlay(alignment: .topTrailing) {
-            Menu {
-                Button("Ouvrir un autre coffre…", systemImage: "folder") { confirmForget = true }
-            } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: 44, height: 44)
-            }
-            .glassEffect(.regular.interactive(), in: .circle)
-            .padding(.trailing, 18).padding(.top, 6)
-            .accessibilityLabel("Plus d'options")
-        }
+        .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
+        .allowsHitTesting(!gliding)
         .confirmationDialog("Ouvrir un autre coffre ?", isPresented: $confirmForget, titleVisibility: .visible) {
             Button("Choisir un autre fichier", role: .destructive) { model.forgetVault() }
         } message: {
@@ -86,297 +87,242 @@ struct LockView: View {
         }
         .task {
             needsSecretKey = model.needsSecretKey()
-            guard !triedBiometry else { return }
-            triedBiometry = true
-            if model.canUseBiometry { await model.unlockWithBiometry() } else { focused = true }
+            guard model.phase == .locked else { return }
+            if !model.canUseBiometry { focused = true } else if !model.lockedByHand { await model.unlockWithBiometry() }
         }
         .task(id: model.waking) { await wake() }
+        #if CAPTURES
+        .onReceive(NotificationCenter.default.publisher(for: Captures.typing)) { _ in password += "•" }
+        #endif
         .onChange(of: password) { _, value in
-            if !value.isEmpty { pulse += 1; if pose == .peeking { pose = .asleep } }
+            if !value.isEmpty { pulse += 1; if pose == .peeking { withAnimation(Self.spring) { pose = .asleep } } }
         }
     }
 
     // MARK: Photo ou logo, Suki endormie derrière, vague pendant la saisie
 
-    private var hero: some View {
+    private func portrait(_ screen: CGSize) -> some View {
         ZStack {
-            if showSuki {
-                SukiFace(mood: pose.mood, width: 120)
-                    .frame(width: 188, height: 108)
-                    .background(Capsule().fill(Theme.pillFill))
-                    .rotationEffect(.degrees(pose == .asleep ? -4 : pose.up ? 0 : -2))
-                    .offset(y: pose.up ? -78 : -62)
-                    .scaleEffect(model.waking == .gliding ? 0.42 : 1)
-                    .offset(y: model.waking == .gliding ? 220 : 0)
-                    .opacity(model.waking == .gliding ? 0 : 1)
-                    .accessibilityHidden(true)
+            if suki != Suki.never { sleeper(screen) }
+            Group {
+                RoundedRectangle(cornerRadius: Theme.tileRadius(96) + 5, style: .continuous).fill(Theme.page).frame(width: 106, height: 106)
+                WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.blue, Theme.idFill])
+                    .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
+                    .scaleEffect(pose.up ? 1.3 : 1)
+                    .animation(.easeOut(duration: 0.3), value: password.isEmpty)
+                if let photo {
+                    Image(uiImage: photo).resizable().scaledToFill().frame(width: 96, height: 96)
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(96), style: .continuous))
+                        .accessibilityLabel("Photo du profil")
+                } else {
+                    LogoMark(size: 96)
+                }
             }
-            WaveRing(pulse: pulse, hold: busy, failed: failed)
-                .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
-            Circle()
-                .trim(from: 0, to: 0.75)
-                .stroke(AngularGradient(colors: [failed ? .red : Theme.blue, Theme.purple, .clear], center: .center), style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
-                .frame(width: 148, height: 148)
-                .rotationEffect(.degrees(busy ? 360 : 0))
-                .animation(busy ? .linear(duration: 1.1).repeatForever(autoreverses: false) : .easeOut(duration: 0.3), value: busy)
-                .opacity((busy || failed) && model.waking == nil ? 1 : 0)
-            if let photo {
-                Image(uiImage: photo).resizable().scaledToFill().frame(width: 112, height: 112)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(112), style: .continuous))
-                    .accessibilityLabel("Photo du profil")
-            } else {
-                LogoMark(size: 108)
-            }
+            .opacity(gliding ? 0 : 1)
         }
-        .padding(.top, showSuki ? 64 : 0)
-        .frame(height: showSuki ? 210 : 148)
-        .opacity(model.waking == .gliding ? 0.2 : 1)
+        .offset(y: suki == Suki.never ? 0 : 34)
+        .frame(width: 200, height: suki == Suki.never ? 140 : 204)
     }
 
-    /// Réveil : yeux à moitié, grands ouverts, sourire, puis elle glisse vers sa place.
+    /// Suki, posée derrière la photo. En partant, elle rapetisse jusqu'à la taille et la place de SukiDock.
+    private func sleeper(_ screen: CGSize) -> some View {
+        let size = Self.sukiSize, dock = Suki.dock
+        return GeometryReader { g in
+            let here = g.frame(in: .named("lock"))
+            let away = CGSize(width: screen.width - Suki.dockTrailing - dock.width / 2 - here.midX,
+                              height: screen.height - Suki.dockBottom(hSize, vSize) - dock.height / 2 - here.midY)
+            SukiFace(mood: pose.mood, width: 159)
+                .offset(y: pose.face)
+                .frame(width: size.width, height: size.height)
+                .background(Capsule().fill(Theme.pillFill))
+                .rotationEffect(.degrees(pose.tilt))
+                .scaleEffect(x: gliding ? dock.width / size.width : 1, y: gliding ? dock.height / size.height : 1)
+                .offset(gliding ? away : CGSize(width: 0, height: pose.lift))
+        }
+        .frame(width: size.width, height: size.height)
+        .accessibilityHidden(true)
+    }
+
+    /// Le réveil : les yeux à moitié, puis grands ouverts, un sourire, et son visage de tous les jours en arrivant à sa place.
     private func wake() async {
+        func then(_ seconds: Double, _ next: Pose, _ animation: Animation) async {
+            await Motion.wait(seconds)
+            guard !Task.isCancelled else { return }
+            withAnimation(animation) { pose = next }
+        }
         switch model.waking {
         case .rising:
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .drowsy }
-            try? await Task.sleep(nanoseconds: 170_000_000)
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .surprised }
-            try? await Task.sleep(nanoseconds: 220_000_000)
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .happy }
-        case .gliding:
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { pose = .home }
-        case nil:
-            pose = .asleep
+            focused = false
+            withAnimation(Self.spring) { pose = .drowsy }
+            await then(0.17, .surprised, Self.spring)
+            await then(0.39, .happy, Self.spring)
+        case .gliding: await then(0.25, .home, .easeOut(duration: 0.3))
+        case nil: if model.phase == .locked { pose = .asleep }
         }
     }
 
     // MARK: Face ID et mot de passe
 
-    private var panel: some View {
-        GlassEffectContainer(spacing: 14) {
-            VStack(spacing: 14) {
-                if model.canUseBiometry {
-                    Button { Task { await model.unlockWithBiometry() } } label: {
-                        Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
-                            .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    HStack { line; Text("ou").font(.caption).foregroundStyle(.secondary); line }
-                }
-                HStack(spacing: 0) {
-                    SecureField("Mot de passe maître", text: $password)
-                        .textContentType(.password)
-                        .submitLabel(.go)
-                        .focused($focused)
-                        .onSubmit { Task { await unlock() } }
-                        .padding(.leading, 20)
-                    Button { Task { await unlock() } } label: {
-                        Group {
-                            if busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.bold)) }
-                        }
-                        .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .buttonBorderShape(.circle)
-                    .disabled(busy || password.isEmpty)
-                    .padding(5)
-                    .accessibilityLabel("Déverrouiller")
-                }
-                .frame(height: 56)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .overlay(Capsule().strokeBorder(failed ? Color.red.opacity(0.8) : .clear, lineWidth: 1.5))
-                .offset(x: shake)
-
-                if needsSecretKey {
-                    TextField("Clé secrète (C7-…), depuis ton kit d'urgence", text: $secretKey)
-                        .font(.system(.body, design: .monospaced))
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .padding(.horizontal, 20).frame(height: 52)
-                        .glassEffect(.regular, in: .capsule)
-                }
-                if let message {
-                    Text(message).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
-                }
-            }
+    private var menu: some View {
+        Menu {
+            Button("Ouvrir un autre coffre…", systemImage: "folder") { confirmForget = true }
+        } label: {
+            Image(systemName: "ellipsis").font(.body.weight(.medium)).foregroundStyle(.secondary).frame(width: 44, height: 44).contentShape(Rectangle())
         }
-        .disabled(busy)
+        .padding(.trailing, 12).padding(.top, 4)
+        .accessibilityLabel("Plus d'options")
     }
 
-    private var line: some View { Rectangle().fill(Color.secondary.opacity(0.3)).frame(height: 1) }
+    private var panel: some View {
+        VStack(spacing: 14) {
+            if model.canUseBiometry {
+                Button { Task { await model.unlockWithBiometry() } } label: {
+                    Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
+                }
+                .buttonStyle(AnswerButton(main: true))
+                HStack { line; Text("ou").font(.footnote).foregroundStyle(.secondary); line }.accessibilityHidden(true)
+            }
+            HStack(spacing: 0) {
+                SecureField("Mot de passe maître", text: $password)
+                    .textContentType(.password)
+                    .submitLabel(.go)
+                    .focused($focused)
+                    .onSubmit { Task { await unlock() } }
+                Button { Task { await unlock() } } label: {
+                    if busy { ProgressView() } else { Image(systemName: "arrow.right").font(.body.weight(.semibold)) }
+                }
+                .frame(width: 44, height: 44)
+                .foregroundStyle(password.isEmpty ? Color.secondary : Theme.accent)
+                .disabled(password.isEmpty)
+                .padding(.trailing, -12)
+                .accessibilityLabel("Déverrouiller")
+            }
+            .modifier(PillField(on: focused, failed: failed))
+            .offset(x: shake)
+            if needsSecretKey {
+                TextField("Clé secrète, depuis ton kit d'urgence", text: $secretKey)
+                    .font(.system(.body, design: .monospaced))
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .modifier(PillField())
+            }
+            if let message {
+                Text(message).font(.callout).foregroundStyle(Theme.alert).multilineTextAlignment(.center)
+                    .opacity(model.waking == nil ? 1 : 0)   // ouvert ensuite par Face ID : l'erreur n'a plus lieu d'être
+            }
+        }
+        .disabled(busy || model.waking != nil)
+    }
+
+    private var line: some View { Rectangle().fill(Theme.hairline).frame(height: 1) }
 
     private func unlock() async {
         guard !password.isEmpty, !busy else { return }
         busy = true; failed = false; message = nil
-        defer { busy = false }
         do {
             try await model.unlock(password: password, secretKey: secretKey.isEmpty ? nil : secretKey)
+            busy = false
             password = ""
         } catch {
+            busy = false
             failed = true
             message = error.readable
             password = ""
-            withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .peeking }
             UINotificationFeedbackGenerator().notificationOccurred(.error)
-            for x in [10.0, -8, 6, -4, 0] {
-                withAnimation(.spring(duration: 0.08)) { shake = x }
-                try? await Task.sleep(nanoseconds: 70_000_000)
+            withAnimation(Self.spring) { pose = .peeking }
+            if !Motion.reduced {
+                for x in [10.0, -8, 6, -4, 0] {
+                    withAnimation(.spring(duration: 0.08)) { shake = x }
+                    try? await Task.sleep(nanoseconds: 70_000_000)
+                }
             }
             focused = true
-            try? await Task.sleep(nanoseconds: 700_000_000)
+            try? await Task.sleep(nanoseconds: 1_600_000_000)
             failed = false
-            if pose == .peeking { withAnimation(reduceMotion ? nil : .spring(duration: 0.42)) { pose = .asleep } }
+            if pose == .peeking { withAnimation(Self.spring) { pose = .asleep } }   // elle se rendort
         }
     }
 }
 
-/// Vague autour de la photo pendant la saisie. Sa hauteur ne dépend pas de la longueur du mot de passe.
+/// Cerclage en vague autour de la photo : chaque touche le relance, il s'aplatit en deux secondes. La hauteur est toujours la
+/// même : elle ne dit rien du mot de passe. Rien ne tourne une fois la vague retombée.
 private struct WaveRing: View {
     let pulse: Int
+    /// Vérification en cours : la vague tient jusqu'au résultat.
     let hold: Bool
-    let failed: Bool
+    let tint: [Color]
+    @State private var from = 0.0
     @State private var start = Date.distantPast
     @State private var moving = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func level(_ now: Date) -> Double {
+        let t = max(0, now.timeIntervalSince(start)) / Motion.pace
+        if t < 0.12 { return from + (1 - from) * t / 0.12 }
+        return hold ? 1 : exp(-(t - 0.12) / 0.75)
+    }
 
     var body: some View {
-        TimelineView(.animation(paused: !moving || reduceMotion)) { timeline in
-            let t = max(0, timeline.date.timeIntervalSince(start))
-            let level = hold ? 1.0 : max(0, 1 - t / 1.6)
-            Circle()
-                .stroke(failed ? Color.red.opacity(0.7) : Theme.accent.opacity(0.55), lineWidth: 3)
-                .frame(width: 132 + 16 * level, height: 132 + 16 * level)
-                .opacity(moving ? level : 0)
+        TimelineView(.animation(paused: !moving)) { timeline in
+            let height = moving ? 4.2 * level(timeline.date) : 0
+            let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2 * .pi) * 5
+            Canvas { context, size in
+                let gradient = GraphicsContext.Shading.linearGradient(Gradient(colors: tint), startPoint: CGPoint(x: size.width * 0.27, y: size.height * 0.27),
+                                                                      endPoint: CGPoint(x: size.width * 0.73, y: size.height * 0.73))
+                context.translateBy(x: size.width / 2, y: size.height / 2)
+                var behind = context
+                behind.opacity = 0.4
+                behind.stroke(Self.wave(height, .pi - phase), with: gradient, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                context.stroke(Self.wave(height, phase), with: gradient, style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
+            }
         }
+        .frame(width: 132, height: 132)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: pulse) { _, _ in bump() }
-        .onChange(of: hold) { _, _ in bump() }
+        .onChange(of: pulse) { _, _ in push() }
+        .onChange(of: hold) { _, _ in push() }
+        .task(id: start) {
+            guard moving else { return }
+            while true {
+                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                if Task.isCancelled { return }
+                if !hold { moving = false; return }
+            }
+        }
     }
 
-    private func bump() {
-        guard !reduceMotion else { return }
-        start = Date()
+    private func push() {
+        guard !Motion.reduced else { return }
+        let now = Date()
+        from = moving ? level(now) : 0
+        start = now
         moving = true
     }
-}
 
-/// Premier lancement : ouvrir le coffre du PC (synchronisé par pCloud, OneDrive, Dropbox ou iCloud Drive) ou en créer un.
-struct WelcomeView: View {
-    @EnvironmentObject var model: AppModel
-    @State private var importing = false
-    @State private var creating = false
-
-    var body: some View {
-        ZStack {
-            AmbientBackground()
-            GeometryReader { geo in
-                ScrollView {
-                    VStack(spacing: 0) {
-                        Spacer(minLength: 20)
-                        SukiFace(mood: .calm, width: 92)
-                            .frame(width: 108, height: 64)
-                            .background(Capsule().fill(Theme.pillFill))
-                            .accessibilityHidden(true)
-                        Text("Bonjour, moi c'est Suki.").font(.title2.weight(.semibold)).multilineTextAlignment(.center).padding(.top, 18)
-                        Text("Je veille sur tes mots de passe. Ils restent chiffrés sur tes appareils, sans compte en ligne.")
-                            .foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.top, 8)
-                        Spacer(minLength: 20)
-                        VStack(alignment: .leading, spacing: 12) {
-                            step("1", "Sur ton PC, ton coffre (fichier .vault) doit être dans un dossier synchronisé : pCloud, OneDrive, Dropbox ou iCloud Drive.")
-                            step("2", "Sur cet appareil, installe l'app du service (pCloud, OneDrive…) et connecte-toi.")
-                            step("3", "Touche « Ouvrir mon coffre » et choisis le fichier .vault dans Fichiers.")
-                        }
-                        .padding(20)
-                        .glassCard()
-                        GlassEffectContainer(spacing: 12) {
-                            VStack(spacing: 12) {
-                                Button { importing = true } label: {
-                                    Group {
-                                        if model.importing {
-                                            HStack(spacing: 8) { ProgressView(); Text("Téléchargement du coffre…") }
-                                        } else {
-                                            Label("Ouvrir mon coffre", systemImage: "folder")
-                                        }
-                                    }
-                                    .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                                }
-                                .buttonStyle(.glassProminent).controlSize(.large)
-                                .disabled(model.importing)
-                                Button { creating = true } label: {
-                                    Text("Créer un nouveau coffre").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                                }
-                                .buttonStyle(.glass).controlSize(.large)
-                            }
-                        }
-                        .padding(.top, 18)
-                    }
-                    .padding(.horizontal, 22).padding(.bottom, 16)
-                    .frame(maxWidth: 520)
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: geo.size.height)
-                }
-                .scrollBounceBehavior(.basedOnSize)
+    /// Contour d'un carré arrondi (demi-côté 57, rayon 30) : 240 points avec leur normale.
+    nonisolated private static let outline: [(point: CGPoint, normal: CGVector)] = {
+        let half = 57.0, radius = 30.0, flat = half - radius, arc = radius * .pi / 2, side = 2 * flat + arc
+        return (0..<240).map { i in
+            var d = Double(i) / 240 * 4 * side
+            let quarter = (d / side).rounded(.down)
+            d -= quarter * side
+            var x = -flat + d, y = -half, angle = -Double.pi / 2
+            if d >= 2 * flat {
+                angle += (d - 2 * flat) / radius
+                x = flat + radius * cos(angle); y = -flat + radius * sin(angle)
             }
+            let turn = quarter * .pi / 2
+            return (CGPoint(x: x * cos(turn) - y * sin(turn), y: x * sin(turn) + y * cos(turn)), CGVector(dx: cos(angle + turn), dy: sin(angle + turn)))
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "vault") ?? .data, .data], allowsMultipleSelection: false) { result in
-            switch result {
-            case .success(let urls): if let u = urls.first { Task { await model.choose(existing: u) } }
-            case .failure(let e): model.error = e.readable
+    }()
+
+    nonisolated private static func wave(_ height: Double, _ phase: Double) -> Path {
+        Path { p in
+            for (i, o) in outline.enumerated() {
+                let h = height * sin(12 * Double(i) / 240 * 2 * .pi + phase)
+                let at = CGPoint(x: o.point.x + o.normal.dx * h, y: o.point.y + o.normal.dy * h)
+                if i == 0 { p.move(to: at) } else { p.addLine(to: at) }
             }
+            p.closeSubpath()
         }
-        .sheet(isPresented: $creating) { CreateVaultView().environmentObject(model) }
-    }
-
-    private func step(_ n: String, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(n).font(.subheadline.weight(.bold)).foregroundStyle(.white)
-                .frame(width: 24, height: 24).background(Circle().fill(Theme.brand))
-            Text(text).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
-/// Création d'un coffre sur cet iPhone.
-struct CreateVaultView: View {
-    @EnvironmentObject var model: AppModel
-    @Environment(\.dismiss) private var dismiss
-    @State private var firstName = ""
-    @State private var password = ""
-    @State private var confirm = ""
-    @State private var busy = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Prénom (facultatif)", text: $firstName).textContentType(.givenName)
-                }
-                Section {
-                    SecureField("Mot de passe maître (10 caractères au moins)", text: $password).textContentType(.newPassword)
-                    SecureField("Confirme le mot de passe maître", text: $confirm).textContentType(.newPassword)
-                    if !password.isEmpty { StrengthBar(password: password).padding(.vertical, 4) }
-                } footer: {
-                    Text("Ce mot de passe ne peut pas être récupéré : note-le en lieu sûr. Le coffre est créé dans Fichiers › asukey ; tu pourras le déplacer vers pCloud ou OneDrive pour le retrouver sur ton PC.")
-                }
-            }
-            .navigationTitle("Nouveau coffre")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Créer") { Task { await create() } }
-                        .disabled(busy || password.count < 10 || password != confirm)
-                }
-            }
-            .overlay { if busy { ProgressView().controlSize(.large).padding(30).glassEffect(.regular, in: .rect(cornerRadius: 20)) } }
-        }
-    }
-
-    private func create() async {
-        busy = true
-        defer { busy = false }
-        do { try await model.create(password: password, firstName: firstName); dismiss() }
-        catch { model.error = error.readable }
     }
 }

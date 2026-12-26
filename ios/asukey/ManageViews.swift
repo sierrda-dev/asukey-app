@@ -22,11 +22,11 @@ struct VaultEditSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SoftForm {
                 Section {
                     HStack {
                         Spacer()
-                        VaultIcon(ref: Vault.VaultRef(preview: vaultId, name: name, color: color, shared: ref?.shared ?? false, icon: icon), size: 76)
+                        VaultIcon(ref: Vault.VaultRef(preview: vaultId, name: name, color: color, shared: ref?.shared ?? false, icon: icon), size: 64)
                         Spacer()
                     }
                     .listRowBackground(Color.clear)
@@ -158,7 +158,7 @@ struct SharedVaultSections: View {
                 if let url = v.sharedFileURL(vaultId) { LabeledContent("Fichier", value: url.lastPathComponent) }
                 if ref.status == "missing" || ref.status == "invalid" {
                     Label(ref.status == "missing" ? "Fichier partagé introuvable sur cet appareil" : "Fichier partagé illisible", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Theme.warn)
                     Button("Choisir le fichier partagé…") { pickFile = true }
                 }
             }
@@ -225,12 +225,12 @@ struct VaultsSettings: View {
     @State private var managing: ManagedVault?
 
     var body: some View {
-        Form {
+        SoftForm {
             Section {
                 ForEach(model.vault?.vaults ?? []) { ref in
                     Button { managing = ManagedVault(id: ref.id) } label: {
                         HStack(spacing: 14) {
-                            VaultIcon(ref: ref, size: 36)
+                            VaultDot(ref: ref, size: 13).frame(width: 30, height: 36)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ref.name).foregroundStyle(.primary)
                                 Text(ref.shared ? (model.vault?.isOwner(ref.id) == true ? "Partagé par toi" : "Partagé avec toi") : "Personnel")
@@ -252,7 +252,7 @@ struct VaultsSettings: View {
                 let code = model.myShareCode
                 if !code.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Mon code de partage").font(.subheadline).foregroundStyle(Theme.label)
+                        Text("Mon code de partage").font(.subheadline).foregroundStyle(.secondary)
                         Text(code).font(.caption.monospaced()).lineLimit(3).textSelection(.enabled)
                     }
                     .padding(.vertical, 2)
@@ -299,7 +299,7 @@ struct ProfileSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SoftForm {
                 Section {
                     VStack(spacing: 12) {
                         Avatar(name: "\(first) \(last)", photo: photo, size: 96)

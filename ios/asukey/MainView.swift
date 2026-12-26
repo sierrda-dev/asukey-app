@@ -3,56 +3,46 @@ import SwiftUI
 import UIKit
 
 /// Coffre ouvert : Accueil, Éléments, Sentinelle, et Recherche dans un bouton à part de la barre d'onglets.
-/// Compte, réglages, générateur et verrouillage sont sous la photo du profil, en haut à gauche ;
-/// « + » crée un élément depuis n'importe quel onglet.
+/// En haut, le compte (capsule violette) et « Nouvel élément » (bleu) ouvrent chacun leur pilule.
 struct MainView: View {
     @EnvironmentObject var model: AppModel
-    @State private var tab: TabID = .home
-    @State private var pendingCategory: Category?
-
-    enum TabID: Hashable { case home, items, sentinel, search }
 
     var body: some View {
-        TabView(selection: $tab) {
-            Tab("Accueil", systemImage: "house.fill", value: .home) {
-                NavigationStack { HomeView().itemDestinations().mainToolbar() }
+        TabView(selection: $model.tab) {
+            Tab("Accueil", systemImage: "house", value: AppModel.TabID.home) {
+                NavigationStack { HomeView().mainToolbar().itemDestinations() }
             }
-            Tab("Éléments", systemImage: "list.bullet.rectangle.portrait.fill", value: .items) {
-                NavigationStack { ItemsHomeView().itemDestinations().mainToolbar() }
+            Tab("Éléments", systemImage: "list.bullet", value: AppModel.TabID.items) {
+                NavigationStack(path: $model.itemsPath) { ItemsHomeView().mainToolbar().itemDestinations() }
             }
-            Tab("Sentinelle", systemImage: "shield.lefthalf.filled", value: .sentinel) {
-                NavigationStack { SentinelView().itemDestinations().mainToolbar() }
+            Tab("Sentinelle", systemImage: "shield", value: AppModel.TabID.sentinel) {
+                NavigationStack { SentinelView().mainToolbar().itemDestinations() }
             }
-            .badge(sentinelBadge)
-            Tab(value: .search, role: .search) {
+            .badge(model.alertIds.count)
+            Tab(value: AppModel.TabID.search, role: .search) {
                 NavigationStack { SearchView().itemDestinations() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(item: $model.editing) { item in
-            ItemEditorView(original: item, isNew: model.editingIsNew).environmentObject(model)
+            ItemEditorView(original: item, isNew: model.editingIsNew).toasts().environmentObject(model)
         }
         .sheet(item: $model.versionsFor) { item in
-            VersionsView(itemId: item.id).environmentObject(model)
+            VersionsView(itemId: item.id).toasts().environmentObject(model)
         }
         .sheet(item: $model.passwordChange) { r in
-            PasswordChangeView(request: r).environmentObject(model)
+            PasswordChangeView(request: r).toasts().environmentObject(model)
         }
         .sheet(item: $model.moving) { item in
-            MoveItemSheet(item: item).environmentObject(model)
-        }
-        .sheet(isPresented: $model.showNewItem, onDismiss: {
-            // La fiche de création s'ouvre une fois le choix de la catégorie refermé (une feuille à la fois).
-            if let c = pendingCategory { pendingCategory = nil; model.newItem(c) }
-        }) {
-            NewItemSheet { c in pendingCategory = c; model.showNewItem = false }.environmentObject(model)
+            MoveItemSheet(item: item).toasts().environmentObject(model)
         }
         .sheet(isPresented: $model.showSettings) {
             NavigationStack {
                 SettingsView()
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Terminé") { model.showSettings = false } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { model.showSettings = false } } }
             }
+            .toasts()
             .environmentObject(model)
         }
         .sheet(isPresented: $model.showGenerator) {
@@ -63,20 +53,15 @@ struct MainView: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { model.showGenerator = false } } }
             }
             .presentationDetents([.medium, .large])
+            .toasts()
             .environmentObject(model)
         }
         .fullScreenCover(item: $model.largeType) { v in LargeTypeView(value: v).environmentObject(model) }
-        .sheet(isPresented: $model.showProfile) { ProfileSheet().environmentObject(model) }
-        .onChange(of: model.searchRequested) { _, on in if on { tab = .search; model.searchRequested = false } }
-        .onChange(of: model.openSentinel) { _, on in if on { tab = .sentinel; model.openSentinel = false } }
-        .onAppear { if model.searchRequested { tab = .search; model.searchRequested = false } }
+        .sheet(isPresented: $model.showProfile) { ProfileSheet().toasts().environmentObject(model) }
+        .onChange(of: model.searchRequested) { _, on in if on { model.tab = .search; model.searchRequested = false } }
+        .onChange(of: model.tab) { _, _ in model.openPill = nil; model.sukiOpen = nil }
+        .onAppear { if model.searchRequested { model.tab = .search; model.searchRequested = false } }
         .overlay { SukiDock() }
-    }
-
-    /// Pastille sur l'onglet Sentinelle : mots de passe compromis, faibles ou réutilisés.
-    private var sentinelBadge: Int {
-        let r = model.sentinel
-        return r.breached.count + r.weak.count + r.reused.count + r.insecure.count
     }
 }
 
@@ -85,7 +70,7 @@ enum Route: Hashable {
     case item(String)
     case filter(Filter)
     case sentinel
-    case sentinelList(String)
+    case sentinelList(SentinelKind)
 }
 
 extension View {
@@ -100,236 +85,143 @@ extension View {
         }
     }
 
-    /// Barre du haut commune aux onglets : photo du profil et chevron à gauche (menu du compte),
-    /// boutons ronds en verre à droite (« + » toujours en dernier).
+    /// Barre du haut commune aux onglets : le compte à gauche, « Nouvel élément » à droite.
     func mainToolbar() -> some View {
-        toolbar {
-            ToolbarItem(placement: .topBarLeading) { AccountMenu() }
-                .sharedBackgroundVisibility(.hidden)
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
-        }
+        pills()
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { AccountButton() }
+                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
+            }
     }
 }
 
-/// Photo du profil et chevron, en haut à gauche : compte, synchronisation, générateur, réglages, verrouillage.
-struct AccountMenu: View {
+/// Le compte, en capsule violette : photo et prénom. Ouvre la pilule Compte, Générateur, Réglages, Verrouiller.
+struct AccountButton: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        Menu {
-            Section(model.vault?.profileName.isEmpty == false ? model.vault!.profileName : model.vaultName) {
-                Button("Profil…", systemImage: "person.crop.circle") { model.showProfile = true }
-                Toggle(isOn: $model.presentationMode) { Label("Mode présentation", systemImage: "eye.slash") }
-            }
-            Section {
-                Button("Synchroniser maintenant", systemImage: "arrow.triangle.2.circlepath") { Task { await model.sync(quiet: false, fetch: true) } }
-                Button("Générateur de mots de passe…", systemImage: "wand.and.sparkles") { model.showGenerator = true }
-            }
-            Section {
-                Button("Réglages…", systemImage: "gearshape") { model.showSettings = true }
-                Button("Verrouiller", systemImage: "lock.fill") { model.lock() }
-            }
-        } label: {
-            AccountMenuLabel()
-        }
-        .accessibilityLabel("Compte et réglages")
+        Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .account ? nil : .account } } label: { AccountMenuLabel() }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Compte, générateur et réglages")
     }
 }
 
-/// Photo du compte dans une barre horizontale. Sur iPhone Duo, une barre verticale ignore les vues
-/// personnalisées : l'icône et le titre gardent le menu visible. `toolbarVerticalEdge` n'existe qu'à partir du SDK 27.1.
+/// Capsule du compte dans une barre horizontale. Sur iPhone Duo, une barre verticale ignore les vues
+/// personnalisées : l'icône et le titre gardent le bouton visible. `toolbarVerticalEdge` n'existe qu'à partir du SDK 27.1.
 private struct AccountMenuLabel: View {
-    @EnvironmentObject var model: AppModel
-
     var body: some View {
         #if compiler(>=6.4)
         if #available(iOS 27.1, *) {
             DuoAwareAccountMenuLabel()
         } else {
-            photo
+            AccountCapsule()
         }
         #else
-        photo
+        AccountCapsule()
         #endif
     }
+}
 
-    private var photo: some View {
-        HStack(spacing: 6) {
-            Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 34)
+private struct AccountCapsule: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let first = model.vault?.profileFirstName ?? ""
+        HStack(spacing: 8) {
+            Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 32)
                 .overlay(alignment: .bottomTrailing) {
                     if model.offline || model.pendingSave {
-                        Circle().fill(.orange).frame(width: 10, height: 10)
-                            .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
-                            .offset(x: 3, y: 3)
+                        Circle().fill(Theme.stepPassword).frame(width: 11, height: 11)
+                            .overlay(Circle().stroke(Theme.idFill, lineWidth: 2))
+                            .offset(x: 2, y: 2)
+                            .accessibilityLabel(model.offline ? "Hors ligne" : "Enregistrement en attente")
                     }
                 }
-            Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+            if !first.isEmpty { Text(first).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 120).fixedSize() }
+            Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.idMuted)
         }
+        .foregroundStyle(Theme.idInk)
+        .padding(.leading, 5).padding(.trailing, 13)
+        .frame(height: 42)
+        .background(Capsule().fill(Theme.idFill))
+        .contentShape(Capsule())
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
 
 #if compiler(>=6.4)
 @available(iOS 27.1, *)
 private struct DuoAwareAccountMenuLabel: View {
-    @EnvironmentObject var model: AppModel
     @Environment(\.toolbarVerticalEdge) private var verticalEdge
 
     var body: some View {
-        if verticalEdge != nil {
-            Label("Compte", systemImage: "person.crop.circle")
-        } else {
-            HStack(spacing: 6) {
-                Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 34)
-                    .overlay(alignment: .bottomTrailing) {
-                        if model.offline || model.pendingSave {
-                            Circle().fill(.orange).frame(width: 10, height: 10)
-                                .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 1.5))
-                                .offset(x: 3, y: 3)
-                        }
-                    }
-                Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-            }
-        }
+        if verticalEdge != nil { Label("Compte", systemImage: "person.crop.circle") } else { AccountCapsule() }
     }
 }
 #endif
 
-/// « + » : choix de la catégorie dans une feuille (désactivé hors ligne).
+/// « Nouvel élément » : le seul bouton bleu de l'écran, il ouvre la pilule des catégories (désactivé hors ligne).
 struct NewItemButton: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
-        Button("Nouvel élément", systemImage: "plus") { model.showNewItem = true }
+        Button("Nouvel élément", systemImage: "plus") { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } }
+            .buttonStyle(.glassProminent)
+            .tint(Theme.accentFill)
             .disabled(!model.canCreate)
     }
 }
 
 // MARK: Onglet Éléments (barre latérale de Windows)
 
-/// Éléments : « Tous les éléments », puis des cartes repliables (Coffres, Catégories, Tags),
-/// puis Archives et Supprimés récemment.
+/// Éléments : tous, favoris, coffres, tags, archives et corbeille. Les catégories sont dans « Filtrer ».
 struct ItemsHomeView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("itemsCollapsed") private var collapsedRaw = ""
     @State private var managing: ManagedVault?
 
     var body: some View {
         List {
-            if model.offline || model.pendingSave {
+            if model.offline || model.pendingSave { SyncBanner() }
+            row(.all, "Tous les éléments", "tray.full")
+            row(.favorites, "Favoris", "star")
+            if let vaults = model.vault?.vaults, vaults.count > 1 {
                 Section {
-                    SyncBanner().listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-                }
-            }
-            Section {
-                row(.all, "Tous les éléments", "tray.full.fill", .gray)
-            } header: {
-                if let name = model.vault?.profileName, !name.isEmpty {
-                    Text(name).font(.title2.weight(.semibold)).foregroundStyle(.secondary).textCase(nil)
-                }
-            }
-
-            if let vaults = model.vault?.vaults, !vaults.isEmpty {
-                card("vaults", "Coffres") {
                     ForEach(vaults) { ref in
-                        NavigationLink(value: Route.filter(.vault(ref.id))) {
-                            HStack(spacing: 14) {
-                                VaultIcon(ref: ref, size: 36)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(ref.name)
-                                    if let s = statusText(ref) { Text(s).font(.caption).foregroundStyle(.secondary) }
-                                }
-                                Spacer()
-                                Text("\(model.count(.vault(ref.id)))").foregroundStyle(.secondary).monospacedDigit()
+                        line(.vault(ref.id)) {
+                            VaultDot(ref: ref, size: 13).frame(width: 36, height: 30)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(ref.name)
+                                if let s = statusText(ref) { Text(s).font(.footnote).foregroundStyle(.secondary) }
                             }
                         }
-                        .contextMenu {
-                            Button("Modifier le coffre…", systemImage: "slider.horizontal.3") { managing = ManagedVault(id: ref.id) }
-                        }
-                        .swipeActions {
-                            Button("Modifier", systemImage: "slider.horizontal.3") { managing = ManagedVault(id: ref.id) }.tint(.gray)
-                        }
+                        .contextMenu { Button("Modifier le coffre…", systemImage: "slider.horizontal.3") { managing = ManagedVault(id: ref.id) } }
                     }
-                    if !model.offline {
-                        Button { managing = ManagedVault(id: "") } label: {
-                            HStack(spacing: 14) {
-                                Image(systemName: "plus").font(.body.weight(.semibold)).frame(width: 36, height: 36)
-                                    .background(Circle().fill(Color(.tertiarySystemFill)))
-                                Text("Nouveau coffre")
-                            }
-                        }
-                    }
-                }
-            }
-            let cats = Category.allCases.filter { model.count(.category($0)) > 0 }
-            if !cats.isEmpty {
-                card("categories", "Catégories") {
-                    ForEach(cats) { c in
-                        NavigationLink(value: Route.filter(.category(c))) {
-                            HStack(spacing: 14) {
-                                CategoryIcon(category: c, size: 36)
-                                Text(Theme.plural(c))
-                                Spacer()
-                                Text("\(model.count(.category(c)))").foregroundStyle(.secondary).monospacedDigit()
-                            }
-                        }
-                    }
-                }
+                } header: { GroupTitle("Coffres") }
             }
             if !model.tags.isEmpty {
-                card("tags", "Tags") {
-                    ForEach(model.tags, id: \.self) { t in
-                        NavigationLink(value: Route.filter(.tag(t))) {
-                            HStack(spacing: 14) {
-                                PastelIcon(symbol: "tag.fill", color: Theme.pastel(t), size: 36, circle: true)
-                                Text(t)
-                                Spacer()
-                                Text("\(model.count(.tag(t)))").foregroundStyle(.secondary).monospacedDigit()
-                            }
-                        }
-                    }
-                }
+                Section {
+                    ForEach(model.tags, id: \.self) { t in row(.tag(t), t, "tag") }
+                } header: { GroupTitle("Tags") }
             }
             Section {
-                row(.favorites, "Favoris", "star.fill", .orange)
-                row(.archive, "Archives", "archivebox.fill", .gray)
-                row(.trash, "Supprimés récemment", "trash.fill", .red)
+                row(.archive, "Archives", "archivebox")
+                row(.trash, "Supprimés récemment", "trash")
             }
         }
-        .listSectionSpacing(18)
-        .listStyle(.insetGrouped)
+        .quietList()
         .navigationTitle("Éléments")
         .sheet(item: $managing) { m in VaultEditSheet(vaultId: m.id).environmentObject(model) }
         .refreshable { await model.sync(quiet: false, fetch: true) }
     }
 
-    /// Carte repliable : titre en gras et chevron au-dessus de la carte.
-    @ViewBuilder
-    private func card<Content: View>(_ key: String, _ title: String, @ViewBuilder _ content: () -> Content) -> some View {
-        let open = Binding(
-            get: { !collapsedRaw.split(separator: ",").contains(Substring(key)) },
-            set: { v in
-                var set = Set(collapsedRaw.split(separator: ",").map(String.init))
-                if v { set.remove(key) } else { set.insert(key) }
-                collapsedRaw = set.sorted().joined(separator: ",")
-            })
-        Section {
-            if open.wrappedValue { content() }
-        } header: {
-            CollapsibleHeader(title: title, expanded: open)
-                .textCase(nil)
-                .padding(.top, 2)
-        }
+    private func line<Content: View>(_ f: Filter, @ViewBuilder _ content: () -> Content) -> some View {
+        NavigationLink(value: Route.filter(f)) { HStack(spacing: 14) { content() }.frame(minHeight: 40) }
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 
-    private func row(_ f: Filter, _ title: String, _ symbol: String, _ color: Color) -> some View {
-        NavigationLink(value: Route.filter(f)) {
-            HStack(spacing: 14) {
-                PastelIcon(symbol: symbol, color: color, size: 36)
-                Text(title)
-                Spacer()
-                Text("\(model.count(f))").foregroundStyle(.secondary).monospacedDigit()
-            }
-        }
+    private func row(_ f: Filter, _ title: String, _ symbol: String) -> some View {
+        line(f) { SoftIcon(symbol: symbol); Text(title) }
     }
 
     private func statusText(_ ref: Vault.VaultRef) -> String? {
@@ -346,105 +238,50 @@ struct ItemsHomeView: View {
 
 // MARK: Liste d'éléments
 
-/// Liste d'une rubrique. « Sélectionner » passe en sélection multiple (actions groupées de Windows 0.1.9) :
-/// favoris, tag, déplacement, archives, corbeille ; restauration et suppression définitive dans la corbeille.
+/// Liste d'une rubrique. « Filtrer » ouvre la pilule des catégories, du tri et de la sélection ; les actions sur plusieurs
+/// éléments sont dans une pilule en bas, à la place de Suki et de la barre d'onglets.
 struct ItemListView: View {
     @EnvironmentObject var model: AppModel
     let filter: Filter
-    @State private var query = ""
-    @State private var editMode: EditMode = .inactive
     @State private var selection = Set<String>()
     @State private var askTag = false
+    @State private var askVault = false
     @State private var newTag = ""
     @State private var confirmPurge = false
     @State private var category: Category?
-    @State private var sort: ItemSort = .updated
+    @AppStorage("listSort") private var sort = ItemSort.updated
 
     var body: some View {
         let list = visibleItems
         List(selection: $selection) {
-            ForEach(monthGroups(list)) { group in
-                Section(group.title) {
-                    ForEach(group.items) { item in
-                        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
-                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                            .listRowSeparatorTint(Color(.separator))
-                            .swipeActions(edge: .leading) {
-                                if !item.field("password").isEmpty {
-                                    Button { model.copy(item.field("password"), secret: true, what: "Mot de passe copié") } label: {
-                                        Label("Copier le mot de passe", systemImage: "key.fill")
-                                    }
-                                    .tint(Theme.accent)
-                                }
-                                if item.deletedAt == nil && !model.offline {
-                                    Button { model.toggleFavorite(item) } label: {
-                                        Label(item.fav ? "Retirer des favoris" : "Favori", systemImage: item.fav ? "star.slash" : "star.fill")
-                                    }
-                                    .tint(.yellow)
-                                }
-                            }
-                            .swipeActions(edge: .trailing) {
-                                if item.deletedAt == nil {
-                                    if model.canEdit(item) {
-                                        Button(role: .destructive) { model.trash(item) } label: { Label("Corbeille", systemImage: "trash") }
-                                    }
-                                } else if model.canEdit(item) {
-                                    Button { model.restore(item) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }.tint(.green)
-                                }
-                            }
-                            .contextMenu { ItemMenu(item: item) }
-                    }
+            if sort == .title {
+                ForEach(list) { row($0) }
+            } else {
+                ForEach(monthGroups(list)) { group in
+                    Section { ForEach(group.items) { row($0) } } header: { GroupTitle(group.title) }
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(8)
-        .environment(\.editMode, $editMode)
+        .quietList()
+        .environment(\.editMode, .constant(model.selecting ? .active : .inactive))
         .navigationBarTitleDisplayMode(.inline)
-        .overlay {
-            if list.isEmpty { emptyState }
-        }
-        .navigationTitle(editMode.isEditing ? selectionTitle : title)
+        .overlay { if list.isEmpty { emptyState } }
+        .navigationTitle(model.selecting ? selectionTitle : title)
+        .navigationBarBackButtonHidden(model.selecting)
         .refreshable { await model.sync(quiet: false, fetch: true) }
+        .pills(.filter, filterRows)
         .toolbar {
-            if editMode.isEditing {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("OK", systemImage: "checkmark") {
-                        withAnimation { editMode = .inactive; selection.removeAll() }
-                    }
-                    .fontWeight(.semibold)
-                }
+            if model.selecting {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button(selection.count == list.count ? "Tout désélectionner" : "Tout sélectionner",
-                           systemImage: selection.count == list.count ? "circle" : "checkmark.circle") {
-                        selection = selection.count == list.count ? [] : Set(list.map(\.id))
-                    }
+                    Button(selection.count == list.count ? "Aucun" : "Tout") { selection = selection.count == list.count ? [] : Set(list.map(\.id)) }
+                        .accessibilityLabel(selection.count == list.count ? "Tout désélectionner" : "Tout sélectionner")
                 }
-                bulkBar
+                ToolbarItem(placement: .topBarTrailing) { Button("OK") { stopSelecting() }.fontWeight(.semibold) }
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Menu("Catégorie", systemImage: "square.grid.2x2") {
-                            Button("Toutes les catégories") { category = nil }
-                            ForEach(Category.allCases.filter { model.count(.category($0)) > 0 }) { c in
-                                Button(Theme.plural(c)) { category = c }
-                            }
-                        }
-                        Menu("Trier", systemImage: "arrow.up.arrow.down") {
-                            Button("Date de modification") { sort = .updated }
-                            Button("Date de création") { sort = .created }
-                            Button("Titre") { sort = .title }
-                        }
-                        if !list.isEmpty && !model.offline {
-                            Divider()
-                            Button("Sélectionner", systemImage: "checkmark.circle") {
-                                withAnimation { editMode = .active; selection.removeAll() }
-                            }
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .accessibilityLabel("Catégorie, tri et actions")
+                    Button(category?.short ?? "Filtrer") { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } }
+                        .fontWeight(category == nil ? .regular : .semibold)
+                        .accessibilityLabel(category.map { "Filtrer, \(Theme.plural($0))" } ?? "Filtrer")
                 }
                 if filter != .trash && filter != .archive {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -452,67 +289,88 @@ struct ItemListView: View {
                 }
             }
         }
-        .toolbar(editMode.isEditing ? .hidden : .visible, for: .tabBar)
+        .toolbar(model.selecting ? .hidden : .visible, for: .tabBar)
+        .overlay(alignment: .bottom) {
+            if model.selecting {
+                ActionPill(rows: [bulkActions(list)]).padding(.horizontal, 12).padding(.bottom, 8)
+                    .transition(Motion.popping(from: .bottom))
+            }
+        }
+        .animation(Motion.pop, value: model.selecting)
         .alert("Ajouter un tag", isPresented: $askTag) {
             TextField("Tag", text: $newTag).textInputAutocapitalization(.never)
             Button("Annuler", role: .cancel) { newTag = "" }
             Button("Ajouter") { apply(.tag(newTag.trimmingCharacters(in: .whitespaces))); newTag = "" }
-        } message: { Text("Le tag est ajouté aux \(selection.count) éléments sélectionnés.") }
+        } message: { Text("Le tag est ajouté aux éléments sélectionnés.") }
+        .confirmationDialog("Déplacer vers", isPresented: $askVault, titleVisibility: .visible) {
+            ForEach(model.editableVaults) { ref in Button(ref.name) { apply(.move(ref.id)) } }
+        }
         .confirmationDialog("Supprimer définitivement \(selection.count) élément\(selection.count > 1 ? "s" : "") ?", isPresented: $confirmPurge, titleVisibility: .visible) {
             Button("Supprimer définitivement", role: .destructive) { apply(.purge) }
         } message: { Text("Ils disparaissent aussi de tes autres appareils. Cette action est irréversible.") }
         .onChange(of: model.revision) { _, _ in
             // Éléments supprimés ou déplacés sur un autre appareil : la sélection ne garde que ceux encore listés.
-            let ids = Set(model.list(for: filter, query: query).map(\.id))
-            selection = selection.intersection(ids)
+            selection = selection.intersection(Set(model.list(for: filter).map(\.id)))
         }
+        .onDisappear { model.selecting = false }
     }
 
-    /// Actions groupées, dans la barre du bas (la barre d'onglets se retire pendant la sélection, comme dans Fichiers).
-    @ToolbarContentBuilder private var bulkBar: some ToolbarContent {
+    private func row(_ item: Item) -> some View {
+        ItemLink(item: item)
+            .swipeActions(edge: .trailing) {
+                if item.deletedAt == nil {
+                    if model.canEdit(item) {
+                        Button(role: .destructive) { model.trash(item) } label: { Label("Corbeille", systemImage: "trash") }
+                    }
+                } else if model.canEdit(item) {
+                    Button { model.restore(item) } label: { Label("Restaurer", systemImage: "arrow.uturn.backward") }.tint(Theme.control)
+                }
+            }
+    }
+
+    // MARK: Pilules
+
+    private var filterRows: [[PillAction]] {
+        let counts = Dictionary(grouping: model.list(for: filter), by: \.category)
+        let present = Category.allCases.filter { counts[$0] != nil }
+        let kinds = [PillAction(label: "Tout", symbol: "square.grid.2x2", spoken: "Toutes les catégories", on: category == nil) { category = nil }]
+            + present.map { c in PillAction(label: c.short, symbol: Theme.symbol(c), spoken: Theme.plural(c), on: category == c) { category = c } }
+        return (present.count > 1 || category != nil ? kinds.rows(of: 4) : []) + [[
+            PillAction(label: "Modifié", symbol: "clock.arrow.circlepath", spoken: "Trier par date de modification", on: sort == .updated) { sort = .updated },
+            PillAction(label: "Créé", symbol: "calendar", spoken: "Trier par date de création", on: sort == .created) { sort = .created },
+            PillAction(label: "Nom", symbol: "textformat", spoken: "Trier par nom", on: sort == .title) { sort = .title },
+            PillAction(label: "Choisir", symbol: "checkmark.circle", spoken: "Sélectionner plusieurs éléments", disabled: model.offline || counts.isEmpty) {
+                selection = []
+                model.selecting = true
+            },
+        ]]
+    }
+
+    private func bulkActions(_ list: [Item]) -> [PillAction] {
         let none = selection.isEmpty
         if filter == .trash {
-            ToolbarItem(placement: .bottomBar) {
-                Button("Restaurer", systemImage: "arrow.uturn.backward") { apply(.restore) }.disabled(none)
-            }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Button("Supprimer", systemImage: "trash.slash", role: .destructive) { confirmPurge = true }.disabled(none)
-            }
-        } else {
-            ToolbarItem(placement: .bottomBar) {
-                Menu {
-                    Button("Ajouter aux favoris", systemImage: "star") { apply(.favorite(true)) }
-                    Button("Retirer des favoris", systemImage: "star.slash") { apply(.favorite(false)) }
-                } label: { Label("Favoris", systemImage: "star") }
-                .disabled(none)
-            }
-            ToolbarItem(placement: .bottomBar) {
-                Button("Tag", systemImage: "tag") { askTag = true }.disabled(none)
-            }
-            ToolbarItem(placement: .bottomBar) {
-                Menu {
-                    ForEach(model.editableVaults) { ref in
-                        Button(ref.name, systemImage: Theme.vaultSymbol(ref)) { apply(.move(ref.id)) }
-                    }
-                } label: { Label("Déplacer", systemImage: "folder") }
-                .disabled(none || model.editableVaults.count < 2)
-            }
-            ToolbarSpacer(.flexible, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                Button(filter == .archive ? "Désarchiver" : "Archiver", systemImage: "archivebox") { apply(.archive(filter != .archive)) }.disabled(none)
-            }
-            ToolbarItem(placement: .bottomBar) {
-                Button("Corbeille", systemImage: "trash", role: .destructive) { apply(.trash) }.disabled(none)
-            }
+            return [
+                PillAction(label: "Restaurer", symbol: "arrow.uturn.backward", disabled: none) { apply(.restore) },
+                PillAction(label: "Supprimer", symbol: "trash.slash", danger: true, disabled: none) { confirmPurge = true },
+            ]
         }
+        let allFav = !none && list.filter { selection.contains($0.id) }.allSatisfy(\.fav)
+        return [
+            PillAction(label: "Favoris", symbol: allFav ? "star.slash" : "star", spoken: allFav ? "Retirer des favoris" : "Ajouter aux favoris", disabled: none) { apply(.favorite(!allFav)) },
+            PillAction(label: "Tag", symbol: "tag", disabled: none) { askTag = true },
+            PillAction(label: "Déplacer", symbol: "folder", disabled: none || model.editableVaults.count < 2) { askVault = true },
+            PillAction(label: filter == .archive ? "Sortir" : "Archiver", symbol: "archivebox", disabled: none) { apply(.archive(filter != .archive)) },
+            PillAction(label: "Corbeille", symbol: "trash", danger: true, disabled: none) { apply(.trash) },
+        ]
     }
 
     private func apply(_ action: AppModel.BulkAction) {
         if case .tag(let t) = action, t.isEmpty { return }
         model.bulk(selection, action)
-        withAnimation { selection.removeAll(); editMode = .inactive }
+        stopSelecting()
     }
+
+    private func stopSelecting() { selection = []; model.selecting = false }
 
     private var selectionTitle: String {
         selection.isEmpty ? "Sélectionner" : "\(selection.count) sélectionné\(selection.count > 1 ? "s" : "")"
@@ -520,15 +378,14 @@ struct ItemListView: View {
 
     private var title: String {
         if case .vault(let id) = filter { return model.vaultRef(id)?.name ?? "Coffre" }
-        if filter == .all, let vaults = model.vault?.vaults, vaults.count == 1 { return vaults[0].name }
         return filter.title
     }
 
     private var visibleItems: [Item] {
-        var list = model.list(for: filter, query: query)
+        var list = model.list(for: filter)   // déjà triés par titre
         if let category { list = list.filter { $0.category == category } }
         switch sort {
-        case .title: list.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .title: break
         case .updated: list.sort { $0.updated > $1.updated }
         case .created: list.sort { $0.created > $1.created }
         }
@@ -539,15 +396,12 @@ struct ItemListView: View {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "fr_FR")
         formatter.dateFormat = "LLLL yyyy"
-        var order: [String] = []
-        var groups: [String: [Item]] = [:]
+        var groups: [MonthGroup] = []
         for item in items {
-            let ms = sort == .created ? item.created : item.updated
-            let title = formatter.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)).uppercased()
-            if groups[title] == nil { order.append(title) }
-            groups[title, default: []].append(item)
+            let title = Theme.capitalized(formatter.string(from: Date(timeIntervalSince1970: Double(sort == .created ? item.created : item.updated) / 1000)))
+            if groups.last?.title == title { groups[groups.count - 1].items.append(item) } else { groups.append(MonthGroup(title: title, items: [item])) }
         }
-        return order.map { MonthGroup(title: $0, items: groups[$0] ?? []) }
+        return groups
     }
 
     @ViewBuilder private var emptyState: some View {
@@ -565,31 +419,61 @@ struct ItemListView: View {
 }
 
 /// Ordre de la liste d'éléments.
-enum ItemSort { case title, updated, created }
+enum ItemSort: String { case title, updated, created }
 
-/// Mois d'une liste, par exemple « DÉCEMBRE 2026 ».
+/// Mois d'une liste, par exemple « Décembre 2026 ».
 struct MonthGroup: Identifiable {
     var id: String { title }
     let title: String
-    let items: [Item]
+    var items: [Item]
 }
 
-/// Ligne de liste : tuile, titre, sous-titre (nom d'utilisateur, carte masquée…).
+/// Ligne de liste : tuile, titre, sous-titre (nom d'utilisateur, carte masquée…). Point rouge : mot de passe à changer.
 struct ItemRow: View {
+    @EnvironmentObject var model: AppModel
     let item: Item
+    /// Remplace le sous-titre (raison d'une alerte, échéance).
+    var note: String?
+
     var body: some View {
-        HStack(spacing: 12) {
-            ItemIcon(item: item, size: 32)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).font(.body).lineLimit(1)
-                Text(item.subtitle.isEmpty ? "—" : item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 14) {
+            ItemIcon(item: item, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.body.weight(.medium)).lineLimit(1)
+                Text(note ?? item.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if note == nil && item.isActive && model.alertIds.contains(item.id) {
+                Spacer(minLength: 8)
+                Circle().fill(Theme.alert).frame(width: 8, height: 8).accessibilityLabel("Mot de passe à changer")
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, 4)
     }
 }
 
-/// Actions d'un élément (menu contextuel et menu « … » de la fiche).
+/// Ligne qui ouvre la fiche, avec ses gestes : balayer vers la droite copie le mot de passe, appui long pour le reste.
+struct ItemLink: View {
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    var note: String?
+
+    var body: some View {
+        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item, note: note) }
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .contextMenu { ItemMenu(item: item) }
+            .swipeActions(edge: .leading) {
+                if !item.field("password").isEmpty {
+                    Button { model.copy(item.field("password"), secret: true, what: "Mot de passe copié") } label: {
+                        Label("Copier le mot de passe", systemImage: "key")
+                    }
+                    .tint(Theme.control)
+                }
+            }
+    }
+}
+
+/// Actions d'un élément, au toucher long dans une liste.
 struct ItemMenu: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -614,9 +498,6 @@ struct ItemMenu: View {
                 if !model.destinations(for: item).isEmpty {
                     Button("Déplacer…", systemImage: "folder") { model.moving = item }
                 }
-            }
-            if model.canChangePassword(item) {
-                Button("Changer le mot de passe sur le site", systemImage: "key.viewfinder") { model.openChangePassword(item) }
             }
             if !(item.json["versions"]?.array ?? []).isEmpty {
                 Button("Historique des versions…", systemImage: "clock.arrow.circlepath") { model.versionsFor = item }
@@ -655,14 +536,11 @@ struct SearchView: View {
         List {
             if q.isEmpty, !recents.isEmpty {
                 Section {
-                    ForEach(recents) { item in
-                        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }
-                            .contextMenu { ItemMenu(item: item) }
-                    }
+                    ForEach(recents) { ItemLink(item: $0) }
                 }
             }
             if q.isEmpty, !recentSearches.isEmpty {
-                Section("Recherches récentes") {
+                Section {
                     ForEach(recentSearches, id: \.self) { term in
                         Button {
                             query = term
@@ -678,36 +556,36 @@ struct SearchView: View {
                         recentSearches.remove(atOffsets: idx)
                         UserDefaults.standard.set(recentSearches, forKey: "recentSearches")
                     }
-                }
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                } header: { GroupTitle("Recherches récentes") }
             }
             if !cats.isEmpty || !vaults.isEmpty || !tags.isEmpty {
                 Section {
                     ForEach(vaults) { ref in
                         NavigationLink(value: Route.filter(.vault(ref.id))) {
-                            HStack(spacing: 14) { VaultIcon(ref: ref, size: 32); Text(ref.name) }
+                            HStack(spacing: 14) { VaultDot(ref: ref, size: 13).frame(width: 36, height: 36); Text(ref.name) }
                         }
                     }
                     ForEach(cats) { c in
                         NavigationLink(value: Route.filter(.category(c))) {
-                            HStack(spacing: 14) { CategoryIcon(category: c, size: 32); Text(Theme.plural(c)) }
+                            HStack(spacing: 14) { SoftIcon(symbol: Theme.symbol(c)); Text(Theme.plural(c)) }
                         }
                     }
                     ForEach(tags, id: \.self) { t in
                         NavigationLink(value: Route.filter(.tag(t))) {
-                            HStack(spacing: 14) { PastelIcon(symbol: "tag.fill", color: Theme.pastel(t), size: 32, circle: true); Text(t) }
+                            HStack(spacing: 14) { SoftIcon(symbol: "tag"); Text(t) }
                         }
                     }
                 }
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
             if !list.isEmpty {
-                Section("Éléments") {
-                    ForEach(list) { item in
-                        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item) }.contextMenu { ItemMenu(item: item) }
-                    }
-                }
+                Section { ForEach(list) { ItemLink(item: $0) } }
             }
         }
-        .listStyle(.insetGrouped)
+        .quietList()
         .overlay {
             if q.isEmpty && recents.isEmpty && recentSearches.isEmpty {
                 ContentUnavailableView("Récent", systemImage: "magnifyingglass",
@@ -721,8 +599,6 @@ struct SearchView: View {
         .searchable(text: $query, placement: .toolbar, prompt: prompt)
         .searchFocused($searchFocused)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { AccountMenu() }
-                .sharedBackgroundVisibility(.hidden)
             if q.isEmpty, !recents.isEmpty || !recentSearches.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Effacer", systemImage: "xmark.circle") {
@@ -731,8 +607,6 @@ struct SearchView: View {
                         UserDefaults.standard.removeObject(forKey: "recentSearches")
                     }
                 }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
             }
         }
         .onAppear { searchFocused = true }

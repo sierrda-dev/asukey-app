@@ -38,54 +38,42 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Suki fait le lien entre les écrans : le coffre s'affiche dessous pendant qu'elle rejoint sa place.
+    private var showWelcome: Bool { model.phase == .welcome || model.guiding }
+    private var showLock: Bool { !showWelcome && (model.phase == .locked || model.waking != nil) }
+    private var showMain: Bool { model.phase == .unlocked && (model.waking == .gliding || (model.waking == nil && !model.guiding)) }
+
     var body: some View {
         ZStack {
-            switch model.phase {
-            case .welcome: WelcomeView().transition(.opacity)
-            case .locked: LockView().transition(.opacity)
-            case .unlocked:
-                if model.waking != nil { LockView().transition(.opacity) }
-                else { MainView().transition(.opacity) }
-            }
+            if showMain { MainView().transition(.opacity) }
+            if showLock { LockView() }
+            if showWelcome { WelcomeView() }
         }
-        .animation(.smooth(duration: 0.35), value: model.phase)
+        .background(Theme.page.ignoresSafeArea())
+        .toggleStyle(SwitchToggleStyle(tint: Theme.control))
         // Cache le contenu dans le sélecteur d'apps (aperçu de l'app en arrière-plan).
         .overlay {
             if scenePhase != .active && model.phase == .unlocked {
-                ZStack { AmbientBackground(); LogoMark(size: 110) }.transition(.opacity)
+                ZStack { Theme.page.ignoresSafeArea(); LogoMark(size: 110) }.transition(.opacity)
             }
         }
-        // Mode présentation : contour ambré et rappel en haut, comme sous Windows.
-        .overlay {
-            if model.hidesSecrets && model.phase == .unlocked {
-                Rectangle().strokeBorder(Color.orange.opacity(0.85), lineWidth: 3)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
-        }
-        .overlay(alignment: .bottom) {
-            if model.hidesSecrets && model.phase == .unlocked && model.toast == nil {
-                Label(model.presentationMode ? "Mode présentation" : "Écran partagé : secrets masqués", systemImage: "eye.slash")
+        .overlay(alignment: .bottomLeading) {
+            if model.hidesSecrets && model.phase == .unlocked && model.waking == nil {
+                Label("Écran partagé : secrets masqués", systemImage: "eye.slash")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 12).padding(.vertical, 6)
-                    .glassEffect(.regular.tint(.orange.opacity(0.15)), in: .capsule)
-                    .padding(.bottom, 2)
+                    .padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(Capsule().fill(Theme.tile))
+                    .padding(.leading, 16).padding(.bottom, 82)
                     .allowsHitTesting(false)
-                    .accessibilityAddTraits(.isStaticText)
             }
         }
-        .animation(.smooth, value: model.hidesSecrets)
         .overlay(alignment: .top) {
             // Coffre ouvert : Suki porte le message, en bas à droite.
-            if let t = model.toast, model.phase != .unlocked || model.waking != nil {
-                Text(t)
-                    .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 18).padding(.vertical, 11)
-                    .glassEffect(.regular, in: .capsule)
-                    .padding(.top, 8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            if let t = model.toast, !showMain {
+                PillBubble(face: false, title: t).id(t)
+                    .padding(.horizontal, 20).padding(.top, 8)
+                    .transition(Motion.popping(from: .top))
+                    .allowsHitTesting(false)
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }

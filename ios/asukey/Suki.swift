@@ -1,3 +1,4 @@
+import Accessibility
 import CoffreKit
 import SwiftUI
 import UIKit
@@ -45,7 +46,6 @@ struct SukiFace: View {
     let mood: Mood
     let width: CGFloat
     @State private var closed = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Canvas { context, size in
@@ -57,7 +57,7 @@ struct SukiFace: View {
         .frame(width: width, height: width * 56 / 96)
         .scaleEffect(x: 1, y: closed ? 0.1 : 1)
         .onChange(of: mood) { _, _ in
-            guard !reduceMotion else { return }
+            guard !Motion.reduced else { return }
             closed = true
             DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.18)) { closed = false } }
         }
@@ -70,8 +70,16 @@ struct SukiFace: View {
 enum Suki {
     static let key = "suki"
     static let always = "always", onClick = "click", never = "never"
+
+    /// Sa place, en bas à droite, au-dessus de la barre d'onglets. L'écran verrouillé et l'accueil l'y envoient.
+    static let dock = CGSize(width: 76, height: 48)
+    static let dockTrailing: CGFloat = 16
+
+    /// Sur iPhone, la barre d'onglets est en bas ; sur iPad, en haut.
+    static func dockBottom(_ h: UserInterfaceSizeClass?, _ v: UserInterfaceSizeClass?) -> CGFloat { h == .compact || v == .compact ? 72 : 18 }
 }
 
+/// Ce que Suki a à dire. `key` : l'élément que « Plus tard » met de côté.
 struct SukiAdvice: Equatable {
     let mood: Mood
     let title: String
@@ -85,91 +93,72 @@ struct SukiAdvice: Equatable {
     }
 }
 
-/// Suki en bas à droite, au-dessus de la barre d'onglets. La pilule reste noire ou blanche ; la bulle de conseil
-/// est en Liquid Glass, comme les autres commandes de l'app.
+/// Suki en bas à droite. Un toucher, et elle donne le conseil du moment ; elle porte aussi les messages courts, qui restent
+/// sans visage quand elle est désactivée. Un seul visage à la fois : la Sentinelle a déjà le grand.
 struct SukiDock: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var mode = Suki.always
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
 
-    /// Sur iPhone, la barre d'onglets reste en bas : Suki se pose juste au-dessus. Sur iPad, elle devient une barre en haut.
-    private var bottomPad: CGFloat { hSize == .compact || vSize == .compact ? 76 : 18 }
-
     var body: some View {
-        let shown = mode != Suki.never && model.phase == .unlocked && model.waking == nil
-        let advice = shown ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
-        VStack(alignment: .trailing, spacing: 10) {
-            if let text = model.toast, shown || model.phase == .unlocked {
-                bubble(mood: model.toastSecret ? .away : .calm, face: shown, title: text, detail: nil, action: nil, run: nil, later: nil)
-            } else if let advice {
-                bubble(mood: advice.mood, face: true, title: advice.title, detail: advice.detail,
-                       action: advice.action, run: {
-                           withAnimation(reduceMotion ? nil : .spring(duration: 0.32)) { model.sukiOpen = nil }
-                           advice.go?()
-                       },
-                       later: advice.key != nil && advice.action != nil ? "Plus tard" : "Fermer",
-                       postpone: { later(advice) })
-            }
-            if shown && advice == nil && model.toast == nil {
-                Button {
-                    withAnimation(reduceMotion ? nil : .spring(duration: 0.32)) { model.sukiOpen = model.sukiAdvice }
-                } label: {
-                    SukiFace(mood: model.sukiRest, width: 64)
-                        .frame(width: 76, height: 48)
+        let shown = mode != Suki.never
+        let covered = model.sukiItemId == nil && (model.tab == .sentinel || model.tab == .search)
+        let home = shown && !covered && !model.selecting && model.openPill == nil
+        let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
+        let corner: UnitPoint = .bottomTrailing
+        ZStack(alignment: .bottomTrailing) {
+            if let text = model.toast {
+                PillBubble(mood: model.toastSecret ? .away : .calm, face: shown && !covered, title: text)
+                    .allowsHitTesting(false)
+                    .id(text)
+                    .transition(Motion.popping(from: corner))
+            } else if let a = advice {
+                PillBubble(mood: a.mood, title: a.title, detail: a.detail,
+                           action: a.action, run: { withAnimation(Motion.pop) { model.sukiOpen = nil }; a.go?() },
+                           later: a.key != nil && a.action != nil ? "Plus tard" : "Fermer", postpone: { later(a) })
+                    .frame(maxWidth: 360, alignment: .trailing)
+                    .id(a.title)
+                    .transition(Motion.popping(from: corner))
+            } else if home {
+                Button { withAnimation(Motion.pop) { model.sukiOpen = model.sukiAdvice } } label: {
+                    SukiFace(mood: model.sukiRest, width: 68)
+                        .frame(width: Suki.dock.width, height: Suki.dock.height)
                         .background(Capsule().fill(Theme.pillFill))
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Suki, demander un conseil")
+                // Elle arrive de l'écran verrouillé : celle-ci paraît d'un coup, exactement à sa place.
+                .opacity(model.waking == nil ? 1 : 0)
+                .transition(Motion.popping(from: corner))
             }
         }
-        .padding(.trailing, 16)
-        .padding(.bottom, bottomPad)
+        .padding(.leading, 16).padding(.trailing, Suki.dockTrailing)
+        .padding(.bottom, Suki.dockBottom(hSize, vSize) + (model.selecting ? 24 : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-        .animation(reduceMotion ? nil : .spring(duration: 0.32), value: model.toast)
-        .animation(reduceMotion ? nil : .spring(duration: 0.32), value: advice?.title)
-        .allowsHitTesting(shown || model.toast != nil)
+        .animation(Motion.pop, value: model.toast)
+        .animation(Motion.pop, value: advice?.title)
+        .animation(Motion.pop, value: home)
+        // VoiceOver lit la phrase sans déplacer le focus.
+        .onChange(of: model.toast) { _, text in if let text { Suki.say(text) } }
+        .onChange(of: advice?.title) { _, title in if title != nil, let a = advice { Suki.say("\(a.title). \(a.detail)") } }
     }
 
-    private func bubble(mood: Mood, face: Bool, title: String, detail: String?, action: String?, run: (() -> Void)?, later: String?, postpone: (() -> Void)? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 10) {
-                if face {
-                    SukiFace(mood: mood, width: 52)
-                        .frame(width: 60, height: 36)
-                        .background(Capsule().fill(Theme.pillFill))
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.subheadline.weight(.semibold))
-                    if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
-                }
-            }
-            if action != nil || later != nil {
-                HStack {
-                    if let later, let postpone {
-                        Button(later, action: postpone).font(.subheadline)
-                    }
-                    Spacer()
-                    if let action, let run {
-                        Button(action, action: run).font(.subheadline.weight(.semibold))
-                    }
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: 340, alignment: .leading)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22))
-        .accessibilityElement(children: .contain)
-    }
-
-    private func later(_ advice: SukiAdvice) {
-        withAnimation(reduceMotion ? nil : .spring(duration: 0.32)) {
-            if let key = advice.key { model.sukiLater.insert(key) }
+    /// Elle se replie et ne reparle plus d'elle-même de cet élément jusqu'au verrouillage.
+    private func later(_ a: SukiAdvice) {
+        withAnimation(Motion.pop) {
+            if let key = a.key { model.sukiLater.insert(key) }
             model.sukiOpen = nil
         }
     }
 }
+
+extension Suki {
+    @MainActor static func say(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+}
+
+// MARK: - Conseils (mêmes phrases que Windows)
 
 extension AppModel {
     private var sukiItem: Item? {
@@ -179,16 +168,19 @@ extension AppModel {
 
     var sukiRest: Mood {
         guard let it = sukiItem else { return .calm }
-        let report = sentinel
-        let flagged = report.breached.contains { $0.id == it.id } || report.weak.contains { $0.id == it.id }
-            || report.reused.contains { $0.id == it.id } || report.expiring.contains { $0.id == it.id } || it.pendingPassword != nil
-        return flagged ? .curious : .calm
+        return alertIds.contains(it.id) || expiringIds.contains(it.id) || it.pendingPassword != nil ? .curious : .calm
     }
 
+    /// Mot de passe trouvé dans une fuite et que l'on peut changer : le seul cas où elle parle sans qu'on lui demande.
     var sukiUrgent: SukiAdvice? {
         guard let it = sukiItem, it.pendingPassword == nil, !sukiLater.contains(it.id), canEdit(it),
               sentinel.breached.contains(where: { $0.id == it.id }) else { return nil }
         return advice(for: it)
+    }
+
+    /// Suki propose déjà « Le changer » pour cet élément : la fiche ne répète pas le bouton.
+    func sukiSpeaks(for item: Item) -> Bool {
+        (UserDefaults.standard.string(forKey: Suki.key) ?? Suki.always) == Suki.always && sukiItemId == item.id && sukiUrgent != nil
     }
 
     var sukiAdvice: SukiAdvice {
@@ -235,33 +227,48 @@ extension AppModel {
     }
 
     private func vaultAdvice(here: String? = nil) -> SukiAdvice {
-        let report = sentinel
-        let n = report.breached.count + report.weak.count + report.reused.count
+        let n = alertIds.count
         if n > 0 {
             let toChange = "\(n) mot\(n > 1 ? "s" : "") de passe à changer"
-            if let here { return SukiAdvice(mood: .calm, title: here, detail: "Dans la Sentinelle : \(toChange).", action: "Voir", go: { [weak self] in self?.openSentinel = true }) }
-            return SukiAdvice(mood: .curious, title: toChange, detail: "La Sentinelle te dit par lequel commencer.", action: "Voir", go: { [weak self] in self?.openSentinel = true })
+            if let here { return SukiAdvice(mood: .calm, title: here, detail: "Dans la Sentinelle : \(toChange).", action: "Voir", go: { [weak self] in self?.tab = .sentinel }) }
+            return SukiAdvice(mood: .curious, title: toChange, detail: "La Sentinelle te dit par lequel commencer.", action: "Voir", go: { [weak self] in self?.tab = .sentinel })
         }
         if vault?.hasRecovery == false {
             return SukiAdvice(mood: .curious, title: "Crée ton kit d'urgence", detail: "Pour retrouver ton coffre si tu oublies le mot de passe maître.",
-                              action: "Ouvrir", go: { [weak self] in self?.showSettings = true })
+                              action: "Voir", go: { [weak self] in self?.tab = .sentinel })
         }
         return SukiAdvice(mood: .happy, title: here ?? "Tout est en ordre", detail: "Aucun mot de passe à changer. Je te préviens si ça change.")
     }
 
+    // MARK: Réveil et arrivée à sa place
+
+    private var sukiMoves: Bool { UserDefaults.standard.string(forKey: Suki.key) != Suki.never && !Motion.reduced }
+
+    /// Coffre ouvert : elle se réveille, puis rejoint sa place pendant que le coffre s'affiche.
     func beginWake() {
-        guard UserDefaults.standard.string(forKey: Suki.key) != Suki.never, !UIAccessibility.isReduceMotionEnabled else { return }
-        wakeTask?.cancel()
+        guard sukiMoves else { return }
         waking = .rising
-        wakeTask = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 1_150_000_000)
+        glide(after: 1.15)
+    }
+
+    /// Fin de l'accueil : Suki rejoint sa place.
+    func finishGuide() {
+        guard guiding, waking == nil else { return }
+        glide(after: 0)
+    }
+
+    private func glide(after delay: Double) {
+        wakeTask?.cancel()
+        wakeTask = Task {
+            if delay > 0 { await Motion.wait(delay) }
             guard !Task.isCancelled else { return }
-            await MainActor.run {
-                withAnimation(.timingCurve(0.45, 0, 0.15, 1, duration: 0.6)) { self?.waking = .gliding }
+            if sukiMoves {
+                withAnimation(.timingCurve(0.45, 0, 0.15, 1, duration: 0.6 * Motion.pace)) { waking = .gliding }
+                await Motion.wait(0.68)
+                guard !Task.isCancelled else { return }
             }
-            try? await Task.sleep(nanoseconds: 680_000_000)
-            guard !Task.isCancelled else { return }
-            await MainActor.run { self?.waking = nil }
+            waking = nil
+            guiding = false
         }
     }
 
@@ -269,5 +276,6 @@ extension AppModel {
         wakeTask?.cancel()
         wakeTask = nil
         waking = nil
+        guiding = false
     }
 }

@@ -36,7 +36,7 @@ struct ItemEditorView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            SoftForm {
                 Section {
                     HStack(spacing: 14) {
                         ItemIcon(item: item, size: 48)
@@ -78,7 +78,7 @@ struct ItemEditorView: View {
                 Section("Champs personnalisés") {
                     ForEach($custom) { $c in
                         VStack(alignment: .leading, spacing: 6) {
-                            TextField("libellé", text: $c.label).font(.caption).foregroundStyle(Theme.accent)
+                            TextField("libellé", text: $c.label).font(.footnote).foregroundStyle(.secondary)
                             if c.isSecret { SecureOrPlainField(label: "valeur", text: $c.value) }
                             else { TextField("valeur", text: $c.value).textInputAutocapitalization(.never).autocorrectionDisabled() }
                         }
@@ -90,7 +90,7 @@ struct ItemEditorView: View {
                         Button("Site web", systemImage: "globe") { custom.append(CustomField(label: "site web", value: "", type: "url")) }
                         Button("Code 2FA (TOTP)", systemImage: "clock.badge.checkmark") { custom.append(CustomField(label: "code 2FA", value: "", type: "totp")) }
                     } label: {
-                        Label("Ajouter un champ", systemImage: "plus.circle.fill")
+                        Label("Ajouter un champ", systemImage: "plus")
                     }
                 }
 
@@ -212,11 +212,11 @@ struct ItemEditorView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     SecureOrPlainField(label: f.label, text: binding(f.key))
-                    Button { showGenerator = true } label: { Image(systemName: "wand.and.sparkles") }
-                        .buttonStyle(.glass).buttonBorderShape(.circle)
+                    Button { showGenerator = true } label: { Image(systemName: "wand.and.sparkles").frame(width: 40, height: 40).background(Circle().fill(Color.primary.opacity(0.07))) }
+                        .buttonStyle(.plain)
                         .accessibilityLabel("Créer un nouveau mot de passe")
                 }
-                if let pw = fieldValues["password"], !pw.isEmpty { StrengthBar(password: pw) }
+                if let pw = fieldValues["password"], !pw.isEmpty { StrengthBadge(password: pw) }
             }
         } else if f.key == "totp" {
             SecureOrPlainField(label: "code 2FA (clé ou lien otpauth://)", text: binding(f.key))
@@ -350,28 +350,18 @@ struct GeneratorPanel: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                         .contentTransition(.opacity)
-                    StrengthBar(password: value)
+                    StrengthBadge(password: value)
                 }
                 .padding(20)
                 .card()
 
-                GlassEffectContainer(spacing: 10) {
-                    HStack(spacing: 10) {
-                        Button { regenerate() } label: {
-                            Label("Autre", systemImage: "arrow.clockwise").frame(maxWidth: .infinity).padding(.vertical, 4)
-                        }
-                        .buttonStyle(.glass).controlSize(.large)
-                        if let onUse {
-                            Button { model.generator = options; onUse(value) } label: {
-                                Label("Utiliser", systemImage: "checkmark").frame(maxWidth: .infinity).padding(.vertical, 4)
-                            }
-                            .buttonStyle(.glassProminent).controlSize(.large)
-                        } else {
-                            Button { model.generator = options; model.copy(value, secret: true, what: "Mot de passe copié") } label: {
-                                Label("Copier", systemImage: "doc.on.doc").frame(maxWidth: .infinity).padding(.vertical, 4)
-                            }
-                            .buttonStyle(.glassProminent).controlSize(.large)
-                        }
+                HStack(spacing: 10) {
+                    Button("Autre", systemImage: "arrow.clockwise") { regenerate() }.buttonStyle(AnswerButton())
+                    if let onUse {
+                        Button("Utiliser", systemImage: "checkmark") { model.generator = options; onUse(value) }.buttonStyle(AnswerButton(main: true))
+                    } else {
+                        Button("Copier", systemImage: "doc.on.doc") { model.generator = options; model.copy(value, secret: true, what: "Mot de passe copié") }
+                            .buttonStyle(AnswerButton(main: true))
                     }
                 }
 
@@ -392,7 +382,7 @@ struct GeneratorPanel: View {
                     default:
                         VStack(alignment: .leading, spacing: 6) {
                             HStack { Text("Caractères"); Spacer(); Text("\(options.length)").monospacedDigit().foregroundStyle(.secondary) }
-                            Slider(value: Binding(get: { Double(options.length) }, set: { options.length = Int($0) }), in: 8...64, step: 1)
+                            Slider(value: Binding(get: { Double(options.length) }, set: { options.length = Int($0) }), in: 8...64, step: 1).tint(Theme.control)
                         }
                         Toggle("Chiffres", isOn: $options.digits)
                         Toggle("Symboles", isOn: $options.symbols)
@@ -403,7 +393,7 @@ struct GeneratorPanel: View {
             }
             .padding(18)
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Theme.page)
         .padding(.bottom, 8)
         .onAppear {
             guard !loaded else { return }
@@ -415,13 +405,6 @@ struct GeneratorPanel: View {
     }
 
     private func regenerate() { withAnimation(.snappy) { value = Generator.generate(options) } }
-}
-
-/// Onglet Générateur : générer et copier un mot de passe sans créer d'élément.
-struct GeneratorScreen: View {
-    var body: some View {
-        GeneratorPanel(onUse: nil).navigationTitle("Générateur")
-    }
 }
 
 /// Date au format AAAA-MM-JJ (comme sous Windows), choisie dans le calendrier d'iOS ; vide tant qu'on n'en ajoute pas.

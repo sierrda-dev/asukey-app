@@ -102,6 +102,7 @@ extension AppModel {
     // MARK: Sentinelle : alertes ignorées
 
     func setIgnored(_ item: Item, kind: String, _ on: Bool) {
+        if on && kind == "breached" { breached?.remove(item.id) }
         perform(on ? "Alerte ignorée pour « \(item.title) »" : "Alerte de nouveau signalée") { try $0.setIgnored(item.id, kind: kind, on) }
     }
 
@@ -265,14 +266,25 @@ extension AppModel {
 
     // MARK: Import et export
 
-    /// Importe un export de 1Password (.1pux), Bitwarden (JSON), CXF (JSON, reconnu à son contenu) ou un CSV
-    /// (Chrome, Safari, Firefox, LastPass…).
+    /// Importe un fichier et rend le compte rendu à afficher (Réglages › Données).
     func importFile(_ url: URL, into vaultId: String) -> String? {
+        guard let done = readImport(url, .csv, into: vaultId) else { return nil }
+        let s = done.count > 1 ? "s" : ""
+        var msg = "\(done.count) élément\(s) importé\(s) avec le tag « importé »."
+        if !done.warnings.isEmpty { msg += "\n\n" + done.warnings.prefix(8).joined(separator: "\n") }
+        return msg + "\n\nSupprime maintenant le fichier exporté : il contient tes mots de passe en clair."
+    }
+
+    struct ImportDone { let count: Int; let warnings: [String] }
+
+    /// Importe un export de 1Password (.1pux), Bitwarden ou Proton Pass, CXF (JSON, reconnu à son contenu) ou un CSV
+    /// (Chrome, Safari, Firefox, LastPass…). L'extension du fichier passe avant `asked`, le gestionnaire annoncé.
+    func readImport(_ url: URL, _ asked: Importers.Format, into vaultId: String) -> ImportDone? {
         guard let v = vault, !offline else { error = "Hors ligne : le coffre est en lecture seule."; return nil }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let ext = url.pathExtension.lowercased()
-        let format: Importers.Format = ext == "1pux" ? .onePux : ext == "json" ? .bitwarden : .csv
+        let format: Importers.Format = ext == "csv" ? .csv : ext == "1pux" ? .onePux : asked == .proton ? .proton : ext == "json" ? .bitwarden : asked
         do {
             // Copie locale d'abord : l'import lit le fichier plusieurs fois et le zip .1pux doit être sur l'iPhone.
             let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("import-" + UUID().uuidString + "." + ext)
@@ -282,10 +294,7 @@ extension AppModel {
             guard !r.items.isEmpty else { error = "Aucun élément trouvé dans ce fichier."; return nil }
             let n = try v.importItems(r, into: vaultId)
             refresh(); publishForAutoFill(); updateCacheAfterImport()
-            var msg = "\(n) élément\(n > 1 ? "s" : "") importé\(n > 1 ? "s" : "") avec le tag « importé »."
-            if !r.warnings.isEmpty { msg += "\n\n" + r.warnings.prefix(8).joined(separator: "\n") }
-            msg += "\n\nSupprime maintenant le fichier exporté : il contient tes mots de passe en clair."
-            return msg
+            return ImportDone(count: n, warnings: r.warnings)
         } catch {
             self.error = error.readable
             refresh()

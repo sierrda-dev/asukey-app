@@ -7,6 +7,8 @@ import UIKit
 /// `-DCAPTURES` : ce code, qui ouvre un coffre d'exemple sans rien demander, n'est jamais dans l'app distribuée.
 @MainActor
 enum Captures {
+    /// Une touche tapée sur l'écran verrouillé, pour photographier la vague.
+    static let typing = Notification.Name("captures.saisie")
     private static var started = false
     private static var out = URL(fileURLWithPath: "/")
 
@@ -28,23 +30,131 @@ enum Captures {
         for theme in ["light", "dark"] {
             style(theme == "dark" ? .dark : .light)
             model.forgetVault()
-            await shot("\(theme)-0-accueil")
-            await model.choose(existing: copy)
-            await shot("\(theme)-1-verrouillage")
-            do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
-            while model.waking != nil { await wait(0.1) }
-            await shot("\(theme)-2-depart")
-            model.sukiOpen = model.sukiAdvice
-            await shot("\(theme)-3-suki")
-            model.sukiOpen = nil
-            model.openSentinel = true
-            await shot("\(theme)-4-sentinelle")
-            model.showSettings = true
-            await shot("\(theme)-5-reglages")
-            model.showSettings = false
-            await wait(0.8)
+            await welcome(model, theme, copy, password)
+            await lock(model, theme, password)
+            await screens(model, theme)
             model.lock()
+            await wait(0.6)
         }
+    }
+
+    private static func welcome(_ model: AppModel, _ theme: String, _ copy: URL, _ password: String) async {
+        await take("\(theme)-01-accueil-reveil")
+        await shot("\(theme)-02-accueil-bonjour", after: 3)
+        guard let g = Guide.current else { print("Accueil absent"); return }
+        g.go(.name); g.firstName = "Eric"
+        await shot("\(theme)-03-accueil-prenom")
+        g.go(.password); g.suggest()
+        await shot("\(theme)-04-accueil-mot-de-passe")
+        g.go(.kit)
+        await shot("\(theme)-05-accueil-kit")
+        g.go(.importing)
+        await shot("\(theme)-06-accueil-import")
+        g.note("12 éléments importés")
+        await shot("\(theme)-07-accueil-importe")
+        g.go(.done)
+        await shot("\(theme)-08-accueil-bilan")
+        g.go(.place)
+        await shot("\(theme)-09-accueil-autre-appareil")
+        guard await model.prepare(copy) else { print("Coffre non lu"); return }
+        g.file = copy.lastPathComponent
+        g.go(.open)
+        await shot("\(theme)-10-accueil-ouvrir")
+        // Vrai parcours : ouverture, puis Suki rejoint sa place.
+        Motion.pace = 10
+        g.password = password
+        await g.open(model)
+        await shot("\(theme)-11-accueil-arrivee", after: 3)
+        while model.waking != nil { await wait(0.1) }
+        Motion.pace = 1
+        model.lock()
+    }
+
+    private static func lock(_ model: AppModel, _ theme: String, _ password: String) async {
+        await shot("\(theme)-12-verrouillage")
+        Motion.pace = 6
+        for _ in 0..<5 { NotificationCenter.default.post(name: typing, object: nil); await wait(0.15) }
+        await take("\(theme)-13-verrouillage-saisie")
+        do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
+        await shot("\(theme)-14-reveil", after: 4.5)
+        while model.waking == .rising { await wait(0.05) }
+        await shot("\(theme)-15-trajet", after: 1.6)
+        while model.waking != nil { await wait(0.1) }
+        Motion.pace = 1
+    }
+
+    private static func screens(_ model: AppModel, _ theme: String) async {
+        for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
+        model.sukiItemId = nil
+        await shot("\(theme)-20-accueil")
+        model.openPill = .account
+        await shot("\(theme)-21-compte")
+        model.openPill = .newItem
+        await shot("\(theme)-22-nouvel-element")
+        model.openPill = nil
+        model.sukiOpen = model.sukiAdvice
+        await shot("\(theme)-23-suki")
+        model.sukiOpen = nil
+        model.copy("exemple", secret: true, what: "Mot de passe copié")
+        await shot("\(theme)-24-message", after: 0.8)
+        model.tab = .items
+        await shot("\(theme)-25-elements", after: 3)
+        model.itemsPath = [.filter(.all)]
+        await shot("\(theme)-26-liste")
+        model.openPill = .filter
+        await shot("\(theme)-27-filtrer")
+        model.openPill = nil
+        model.selecting = true
+        await shot("\(theme)-28-selection")
+        model.selecting = false
+        let r = model.sentinel
+        let first = r.reused.first ?? r.weak.first ?? model.items.first { $0.category == .login }
+        if let first {
+            model.itemsPath = [.filter(.all), .item(first.id)]
+            await shot("\(theme)-30-fiche", after: 2.5)
+            model.openPill = .options
+            await shot("\(theme)-31-options")
+            model.openPill = nil
+            model.breached = [first.id]
+            await shot("\(theme)-32-fuite")
+            model.passwordChange = PasswordChangeRequest(itemId: first.id)
+            await shot("\(theme)-33-changer", after: 2)
+            model.passwordChange = nil
+            model.breached = nil
+            await wait(1)
+        }
+        for (n, c) in [(34, Category.card), (35, .wifi)] {
+            guard let it = model.items.first(where: { $0.isActive && $0.category == c }) else { continue }
+            model.itemsPath = [.item(it.id)]
+            await shot("\(theme)-\(n)-fiche-\(c.rawValue)", after: 2.5)
+        }
+        if let it = model.items.first(where: { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }) {
+            model.itemsPath = [.item(it.id)]
+            await shot("\(theme)-36-fiche-2fa", after: 2.5)
+            model.edit(it)
+            await shot("\(theme)-37-modifier", after: 2)
+            model.editing = nil
+            await wait(1)
+        }
+        model.itemsPath = []
+        model.tab = .sentinel
+        await shot("\(theme)-40-sentinelle", after: 2)
+        model.tab = .search
+        await shot("\(theme)-41-recherche", after: 2)
+        model.tab = .home
+        await wait(0.6)
+        model.showSettings = true
+        await shot("\(theme)-42-reglages", after: 2)
+        model.showSettings = false
+        await wait(0.8)
+        model.showGenerator = true
+        await shot("\(theme)-43-generateur", after: 2)
+        model.showGenerator = false
+        await wait(0.8)
+        model.showProfile = true
+        await shot("\(theme)-44-compte", after: 2)
+        model.showProfile = false
+        await wait(0.8)
     }
 
     private static func style(_ s: UIUserInterfaceStyle) {
