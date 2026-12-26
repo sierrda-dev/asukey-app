@@ -18,6 +18,10 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Elle ouvre la Sentinelle, te guide pendant les trois étapes d’un changement, et porte les messages courts comme « Mot de passe copié ». Quand tu copies ou tapes un mot de passe, elle regarde ailleurs.
   - Quand asukey est verrouillé, elle dort derrière ta photo de profil (ou derrière le logo). Une vague entoure la photo quand tu tapes ton mot de passe. Au déverrouillage, Suki se réveille et rejoint sa place en bas à droite. La vague est la même quelle que soit la longueur du mot de passe.
   - Ses conseils sont calculés sur ton ordinateur, rien n’est envoyé. Réglages › Apparence › Suki : toujours, seulement si tu cliques, ou jamais.
+- **Premier démarrage avec Suki** : elle se réveille et te pose ses questions, une par écran. Ton prénom, ton mot de passe maître (elle regarde ailleurs quand tu le tapes), le kit d’urgence, Windows Hello, l’import, l’extension, les logos des sites et les clés d’accès.
+  - Un bilan montre ce qui est prêt, puis Suki part se ranger en bas à droite du coffre. Ce que tu as passé reste dans les Réglages.
+  - Les logos des sites ne sont téléchargés que si tu réponds oui.
+  - Tu as déjà un coffre ? Elle le cherche sur ce PC, sinon dans ton service de synchronisation.
 - **Extension du navigateur, même style** : la fenêtre, la liste sous les champs et les bulles deviennent des pilules, noires en clair et blanches en sombre.
   - Fenêtre : « Ce site », « Tous » et « Favoris » sont visibles d’un coup d’œil. Clique sur un champ pour le copier. Le menu « ⋯ » est retiré, il répétait ces copies.
   - Suki y est aussi. Un clic, et elle te dit si le mot de passe a fuité, s’il sert ailleurs ou s’il est facile à deviner. « Le changer » ouvre asukey au bon endroit. Elle suit ton choix dans Réglages › Apparence › Suki.

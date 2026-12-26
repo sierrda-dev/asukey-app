@@ -5,6 +5,7 @@ using Asukey.Core.Model;
 using Asukey.Core.Tools;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -124,20 +125,38 @@ public sealed partial class ShellView
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
         host.Settings.LockPhoto = "data:image/png;base64," + Portrait;
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage-photo");
-        Motion.Forced = true; // la vague, le réveil et le trajet de Suki
+        Motion.Force = true; // la vague, le réveil et le trajet de Suki
         Find<PasswordBox>(window.Root)!.Password = "saisie"; await ScreenAsync(window, "verrouillage-saisie", 60, 120, 200, 1000, 3000);
         await ShotAsync(window, "verrouillage-saisie");
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync(); await ScreenAsync(window, "verrouillage-erreur", 700, 900, 1100, 1400, 1800, 4500);
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 540)); await ShotAsync(window, "verrouillage-fenetre-basse");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
-        window.ShowOnboarding(); await ShotAsync(window, "demarrage-accueil");
-        var view = Find<OnboardingView>(window.Root)!;
-        foreach (var (name, show) in view.CaptureSteps(session)) { show(); await ShotAsync(window, "demarrage-" + name); }
         // Le vrai déverrouillage, du réveil de Suki jusqu'à sa place en bas à droite.
         window.ShowLockScreen(); await Task.Delay(900);
         Find<PasswordBox>(window.Root)!.Password = DemoVault.DefaultPassword;
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync();
         await ScreenAsync(window, "reveil", [.. Enumerable.Range(1, 45).Select(i => i * 70), 4500]);
+        Motion.Force = false;
+        host.Settings.LockPhoto = null;
+        host.Lock();
+        await Task.Delay(600);
+        Motion.Force = true;
+        window.ShowOnboarding(); await ScreenAsync(window, "demarrage-reveil", 500, 1300, 1550, 1650, 1750, 1900, 3000);
+        Motion.Force = false;
+        await ShotAsync(window, "demarrage-accueil");
+        var view = Find<OnboardingView>(window.Root)!;
+        var steps = view.CaptureSteps(session).ToList();
+        foreach (var (name, show) in steps) { show(); await ShotAsync(window, "demarrage-" + name); }
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 700));
+        steps.First(s => s.Name == "import").Show(); await ShotAsync(window, "demarrage-etroit-import");
+        steps.First(s => s.Name == "bilan").Show(); await ShotAsync(window, "demarrage-etroit-bilan");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
+        await Task.Delay(500);
+        var again = DemoVault.Create(path + "2"); // le coffre d'exemple a été fermé par le verrouillage
+        Motion.Force = true;
+        view.CaptureOpen(again); await ScreenAsync(window, "demarrage-ouverture", 60, 150, 250, 350, 450, 550, 1500);
+        Motion.Force = false;
+        await ShotAsync(window, "demarrage-coffre");
     }
 
     /// <summary>Portrait inventé, pour la photo du profil.</summary>
@@ -259,10 +278,46 @@ public sealed partial class LockView
 
 public sealed partial class OnboardingView
 {
-    internal IEnumerable<(string Name, Action Show)> CaptureSteps(VaultSession s) =>
-    [
-        ("ouvrir", StepJoin), ("profil", StepProfile), ("mot-de-passe", StepPassword), ("protection", () => StepSecurity(s)), ("bien-demarrer", () => StepStart(s)),
-    ];
+    /// <summary>Chaque question, sur un PC qui les permet toutes. Rien n'est enregistré ni ouvert.</summary>
+    internal IEnumerable<(string Name, Action Show)> CaptureSteps(VaultSession s)
+    {
+        _hello = _passkeys = true; _session = s;
+        T1 Find<T1>() where T1 : DependencyObject => Search<T1>(this)!;
+        void Press(string label) => Click(Buttons(this).First(b => AutomationProperties.GetName(b) == label || b.Content as string == label || (b.Content as TextBlock)?.Text == label));
+        return
+        [
+            ("ailleurs", Join), ("prenom", () => { _profile.FirstName = "Camille"; AskName(); }), ("prenom-vide", () => { Find<TextBox>().Text = ""; Press(T("C'est moi")); }),
+            ("mot-de-passe", AskPassword), ("mot-de-passe-saisi", () => Find<PasswordBox>().Password = "violon marée cactus"), ("mot-de-passe-idee", () => Press(T("Une idée ?"))),
+            ("mot-de-passe-faible", () => Find<PasswordBox>().Password = "soleil"), ("mot-de-passe-refuse", () => Press(T("Continuer"))), ("mot-de-passe-encore", () => AskAgain("a")),
+            ("mot-de-passe-different", () => { Find<PasswordBox>().Password = "b"; Press(T("Créer mon coffre")); }),
+            ("kit", () => AskKit(s)), ("hello", () => AskHello(s)), ("import", () => AskImport(s)),
+            ("import-fini", () => Did(Topic.Import, T("{0} éléments", 42), Mood.Happy, T("Import depuis {0} terminé : {1}.", "Chrome", T("{0} éléments", 42)), T("Supprime le fichier exporté : il contient tes mots de passe en clair."))),
+            ("navigateur", () => AskBrowser(all: true)), ("logos", AskLogos), ("cles-acces", AskPasskeys),
+            ("bilan", () => { _done[Topic.Kit] = T("Enregistré"); _done[Topic.Hello] = T("Activé"); Finish(); }),
+        ];
+    }
+
+    internal void CaptureOpen(VaultSession s) { _session = s; Open(); }
+
+    private static void Click(Button b) => ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke();
+
+    private static IEnumerable<Button> Buttons(DependencyObject root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button b) yield return b;
+            foreach (var inner in Buttons(child)) yield return inner;
+        }
+    }
+
+    private static T1? Search<T1>(DependencyObject root) where T1 : DependencyObject
+    {
+        if (root is T1 hit) return hit;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (Search<T1>(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
+    }
 }
 
 public sealed partial class WatchtowerView

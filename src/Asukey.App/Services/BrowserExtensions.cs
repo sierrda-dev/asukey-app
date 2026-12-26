@@ -94,10 +94,13 @@ internal static class BrowserExtensions
     }
 
     /// <summary>Ouvre la page des extensions du navigateur ; faux s'il n'est pas installé.</summary>
-    public static bool OpenExtensionsPage(BrowserTarget b)
+    public static bool OpenExtensionsPage(BrowserTarget b) => OpenPage(b, b.ExtensionsPage);
+
+    /// <summary>Ouvre une adresse dans ce navigateur précis ; faux s'il n'est pas installé.</summary>
+    public static bool OpenPage(BrowserTarget b, string url)
     {
         if (ExePath(b) is not { } exe) return false;
-        try { Process.Start(new ProcessStartInfo(exe, b.ExtensionsPage) { UseShellExecute = false }); return true; }
+        try { Process.Start(new ProcessStartInfo(exe, url) { UseShellExecute = false }); return true; }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Diagnostics.Log("Extension : " + e.Message); return false; }
     }
 }

@@ -25,8 +25,8 @@ internal static class Motion
     private static readonly Windows.UI.ViewManagement.UISettings Settings = new();
 
 #if CAPTURES
-    /// <summary>Les machines de GitHub coupent les animations de Windows : les captures du mouvement les remettent.</summary>
-    internal static bool Forced { get; set; }
+    /// <summary>La machine des captures coupe les animations : les rejouer quand même pour les voir.</summary>
+    internal static bool Force;
 #endif
 
     public static bool Enabled
@@ -34,7 +34,7 @@ internal static class Motion
         get
         {
 #if CAPTURES
-            if (Forced) return true;
+            if (Force) return true;
 #endif
             try { return Settings.AnimationsEnabled; } catch { return true; }
         }
