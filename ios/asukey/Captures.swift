@@ -105,6 +105,30 @@ enum Captures {
         model.openPill = .newItem
         await shot("\(theme)-22-nouvel-element")
         model.openPill = nil
+        model.sukiPage = .menu
+        await shot("\(theme)-50-pilule")
+        model.sukiPage = .add
+        await shot("\(theme)-51-pilule-ajouter")
+        model.sukiPage = .ask
+        await shot("\(theme)-52-demander")
+        let coded = model.items.first { $0.isActive && !$0.field("totp").isEmpty }?.title ?? ""
+        for (n, q) in ["code \(coded)", "qu'est-ce qui expire", "un mot de passe solide", "ajoute une carte", "zzzzzz"].enumerated() {
+            model.sukiQuery = q
+            await shot("\(theme)-53-demander-\(n + 1)")
+        }
+        model.sukiPage = .mission
+        await shot("\(theme)-54-mission")
+        model.sukiPage = nil
+        await wait(0.5)
+        if let it = PasswordChangeFlow(report: model.sentinel, canEdit: { model.canEdit($0) }).step.flatMap({ model.item($0.id) }), model.setPendingPassword(it, "Exemple-de-mot-7-neuf") {
+            model.sukiPage = .menu
+            await shot("\(theme)-55-mission-reprendre")
+            model.sukiPage = .mission
+            await shot("\(theme)-56-mission-confirmer")
+            model.sukiPage = nil
+            _ = model.setPendingPassword(it, nil)
+        }
+        await wait(0.5)
         model.copy("exemple", secret: true, what: "Mot de passe copié")
         await shot("\(theme)-24-message", after: 0.8)
         if theme == "light" { vaultLook(model) }

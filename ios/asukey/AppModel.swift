@@ -44,8 +44,12 @@ final class AppModel: ObservableObject {
     var wakeTask: Task<Void, Never>?
     @Published var sukiOpen: SukiAdvice?
     @Published var sukiLater: Set<String> = []
-    /// Le visage de la carte de l'accueil, à l'écran : c'est là que Suki arrive. Pas publié : seul le départ du trajet le lit.
+    /// Le visage de la pilule de l'accueil, à l'écran : c'est là que Suki arrive. Pas publié : seul le départ du trajet le lit.
     var sukiLanding: CGRect?
+    /// Pilule de Suki ouverte (`SukiPanel`), ce qu'on lui demande, et sa place sur l'accueil.
+    @Published var sukiPage: SukiPage?
+    @Published var sukiQuery = ""
+    var sukiFrame = CGRect.zero
     @Published var sukiItemId: String?
     /// Onglet de cette fiche : Suki n'en parle pas depuis un autre.
     var sukiItemTab = TabID.home
@@ -395,6 +399,8 @@ final class AppModel: ObservableObject {
         pendingSave = false
         showProfile = false
         cancelWake()
+        sukiPage = nil
+        sukiQuery = ""
         sukiOpen = nil
         sukiLater = []
         sukiItemId = nil

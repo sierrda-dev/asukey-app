@@ -59,8 +59,9 @@ struct MainView: View {
         .fullScreenCover(item: $model.largeType) { v in LargeTypeView(value: v).environmentObject(model) }
         .sheet(isPresented: $model.showProfile) { ProfileSheet().toasts().environmentObject(model) }
         .onChange(of: model.searchRequested) { _, on in if on { model.tab = .search; model.searchRequested = false } }
-        .onChange(of: model.tab) { _, _ in model.openPill = nil; model.sukiOpen = nil }
+        .onChange(of: model.tab) { _, _ in model.openPill = nil; model.sukiOpen = nil; model.sukiPage = nil }
         .onAppear { if model.searchRequested { model.tab = .search; model.searchRequested = false } }
+        .overlay { SukiPanel() }
         .overlay { SukiDock() }
     }
 }
