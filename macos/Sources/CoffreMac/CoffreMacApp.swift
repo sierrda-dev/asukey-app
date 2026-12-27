@@ -1,5 +1,6 @@
 import AppKit
 import CoffreKit
+import CoreSpotlight
 import SwiftUI
 
 @main
@@ -118,7 +119,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         Theme.applyAppearance(UserDefaults.standard.string(forKey: "theme") ?? "system")
-        NSApp.activate(ignoringOtherApps: true)
+        // Lancé pour répondre à Siri ou à un raccourci : l'app d'avant reste devant.
+        if notification.userInfo?[NSApplication.launchIsDefaultUserInfoKey] as? Bool ?? true { NSApp.activate(ignoringOtherApps: true) }
+    }
+
+    /// Fiche choisie dans Spotlight.
+    func application(_ application: NSApplication, continue userActivity: NSUserActivity,
+                     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void) -> Bool {
+        SystemReach.shared.open(userActivity)
     }
 
     /// Dernier essai d'enregistrement avant de quitter ; renvoie ce qui l'empêche, s'il reste des modifications non écrites.
@@ -179,6 +187,7 @@ struct RootView: View {
         .modifier(AccentTint())
         .modifier(SettingsOpener())
         .modifier(MainWindowMark())
+        .onContinueUserActivity(CSSearchableItemActionType) { _ = SystemReach.shared.open($0) }
         .onAppear {
             CapturePrivacy.apply()
             #if CAPTURES

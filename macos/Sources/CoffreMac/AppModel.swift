@@ -173,6 +173,7 @@ final class AppModel: ObservableObject {
             return v.unsaved
         }
         SukiAnywhere.shared.attach(self)
+        SystemReach.shared.attach(self)
         Task { await checkForUpdates(manual: false) }
     }
 

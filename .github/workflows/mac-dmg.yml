@@ -72,6 +72,32 @@ jobs:
           APPLE_API_ISSUER: ${{ (steps.apple.outputs.ready == 'true' && inputs.notarize) && secrets.ASUKEY_MAC_API_ISSUER || '' }}
         run: bash scripts/build-app.sh
 
+      - name: ESSAI actions
+        if: always()
+        working-directory: macos
+        run: |
+          set +e
+          xcrun appintentsmetadataprocessor --help
+          xcrun --find appintentsnltrainingprocessor && xcrun appintentsnltrainingprocessor --help
+          find dist/asukey.app -type f; cat dist/asukey.app/Contents/Resources/Metadata.appintents/extract.actionsdata | head -c 30000
+          cp -R dist/asukey.app /Applications/
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/asukey.app
+          open /Applications/asukey.app; sleep 25
+          mkdir -p dist/essai; screencapture -x dist/essai/1-app.png
+          log show --last 2m --predicate 'process == "linkd" OR (process == "asukey" AND subsystem CONTAINS "appintents")' --style compact | grep -i "asukey" | tail -60
+          osascript -e 'tell application "System Events" to keystroke space using command down'; sleep 3
+          osascript -e 'tell application "System Events" to keystroke "asukey"'; sleep 6; screencapture -x dist/essai/2-spotlight.png
+          osascript -e 'tell application "System Events" to key code 53'; osascript -e 'tell application "System Events" to key code 53'
+          osascript -e 'tell application "System Events" to keystroke space using command down'; sleep 2
+          osascript -e 'tell application "System Events" to keystroke "mot de passe"'; sleep 6; screencapture -x dist/essai/3-spotlight.png
+          osascript -e 'tell application "System Events" to key code 53'; osascript -e 'tell application "System Events" to key code 53'
+          open -a Shortcuts; sleep 15; screencapture -x dist/essai/4-raccourcis.png
+          defaults read -g AppleLanguages
+          true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: essai, path: macos/dist/essai/, if-no-files-found: ignore }
+
       - name: Empreinte SHA-256
         run: shasum -a 256 macos/dist/asukey-*-mac.dmg
 

@@ -55,6 +55,7 @@ else
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+scripts/app-intents.sh "$APP"
 
 echo "› Signature"
 if [ -n "${DEVELOPER_ID:-}" ]; then

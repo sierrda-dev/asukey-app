@@ -25,6 +25,7 @@ cp "$BIN" "$APP/Contents/MacOS/asukey"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dev.sierrda.asukey.captures" "$APP/Contents/Info.plist"
+scripts/app-intents.sh "$APP"
 codesign --force --sign - "$APP"
 
 cp -R Tests/Captures/. "$WORK/coffre"
