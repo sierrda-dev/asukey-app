@@ -21,7 +21,12 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Fiche : survol (Copier, flèche, menu), clic sur la ligne copie, la flèche ne copie pas.
 - [ ] Clavier : Tab arrive sur chaque champ, Entrée copie, notification « … copié ».
 - [ ] Code 2FA : copie, compte à rebours ; passkey : suppression par le menu.
-- [ ] Recherche (Ctrl+F, Ctrl+K) et suggestions ; recherche rapide globale (Ctrl+Maj+Espace).
+- [ ] Recherche (Ctrl+F, Ctrl+K) et suggestions.
+- [ ] Suki partout (1.0.1) : Ctrl+Maj+Espace depuis un navigateur, une application en plein écran et un deuxième écran ; « code … » puis Entrée copie, la pilule s'en va et le clavier revient à l'application d'avant.
+- [ ] Icône près de l'heure : clic (pilule), clic droit (ouvrir, réglages, verrouiller, quitter) ; fermer la fenêtre garde asukey ouverte, le verrouillage automatique continue ; Quitter ferme vraiment.
+- [ ] Coffre verrouillé : la pilule dort, Windows Hello la réveille ; sans Hello, elle ouvre la fenêtre d'asukey.
+- [ ] Changer un mot de passe depuis la pilule : la page s'ouvre, l'ancien et le nouveau restent au-dessus, « C'est changé » met la fiche à jour, « Plus tard » garde le changement à finir.
+- [ ] Clic droit sur asukey dans la barre des tâches : appeler Suki, générer un mot de passe, verrouiller.
 - [ ] Recherche du haut : copier l'identifiant et le mot de passe depuis un résultat, à la souris et au clavier.
 
 ## 4. Extension

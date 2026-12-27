@@ -60,12 +60,7 @@ public sealed partial class ShellView
     }
 
     /// <summary>Quitte Coffre (0.1.5.1) : le coffre est verrouillé, la fenêtre fermée et l'application arrêtée.</summary>
-    private void Quit()
-    {
-        _host.Lock();
-        _window.Close();
-        Application.Current.Exit();
-    }
+    private void Quit() => _window.Quit();
 
     /// <summary>Pilule de « Nouvel élément » (1.0.0) : les catégories courantes ; « Autre » ouvre la recherche complète.</summary>
     private void FillNewItemPill(ActionPill m)

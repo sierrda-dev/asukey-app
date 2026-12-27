@@ -84,7 +84,7 @@ internal static class VaultPicker
                 var meta = Ui.V(0, name);
                 if (reason != null) meta.Children.Add(new TextBlock { Text = reason, FontSize = Theme.Caption, Foreground = Theme.Muted });
                 meta.VerticalAlignment = VerticalAlignment.Center;
-                var tile = Ui.VaultTile(v, 32);
+                var tile = Ui.VaultPill(v, 24);
                 var row = Ui.H(12, tile, meta);
                 var enabled = !current && editable;
                 if (!enabled) row.Opacity = 0.55;

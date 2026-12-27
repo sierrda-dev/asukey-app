@@ -298,6 +298,11 @@ internal static class ItemEditor
                             catch (FormatException) { info.Text = T("Clé non reconnue"); }
                         }
                         tb.PasswordChanged += (_, _) => Show(); Show();
+                        // Le code change toutes les 30 secondes : celui affiché reste bon à recopier sur le site (1.0.1).
+                        var tick = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                        tick.Tick += (_, _) => Show();
+                        tb.Loaded += (_, _) => tick.Start();
+                        tb.Unloaded += (_, _) => tick.Stop();
                         fields.Children.Add(FieldRow(Label(d.Label), tb, info, see));
                         inputs[d.Key] = () => tb.Password.Trim();
                         break;
@@ -504,14 +509,14 @@ internal static class ItemEditor
         {
             var v = vaults.FirstOrDefault(x => x.Id == it.VaultId) ?? vaults.FirstOrDefault();
             if (v != null) it.VaultId = v.Id;
-            var dot = new Border { Width = 10, Height = 10, CornerRadius = new CornerRadius(5), Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")) }; // même repère que dans la fiche
+            var dot = Ui.VaultPill(v, 18); dot.VerticalAlignment = VerticalAlignment.Center; // même repère que dans la fiche
             vaultButton.Content = Ui.H(8, dot, new TextBlock { Text = v?.Name ?? "", FontSize = Theme.Body }, Ui.Icon("", 10, Theme.Ink2));
             AutomationProperties.SetName(vaultButton, T("Coffre : {0}", v?.Name ?? ""));
         }
         var vaultMenu = new MenuFlyout();
         foreach (var v in vaults)
         {
-            var mi = new RadioMenuFlyoutItem { Text = v.Name, GroupName = "coffre", IsChecked = v.Id == it.VaultId, Icon = Ui.Icon(Ui.VaultGlyph(v.IconKey), 14, new SolidColorBrush(Theme.Parse(v.Color))) };
+            var mi = new RadioMenuFlyoutItem { Text = v.Name, GroupName = "coffre", IsChecked = v.Id == it.VaultId, Icon = new FontIcon { Glyph = Asukey.Core.Vault.VaultLook.IsIcon(v.IconKey) ? Ui.VaultGlyph(v.IconKey) : v.Initial, FontSize = 14, FontFamily = Asukey.Core.Vault.VaultLook.IsIcon(v.IconKey) ? Theme.Icons : Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = new SolidColorBrush(Theme.Parse(v.Color)) } };
             var id = v.Id; mi.Click += (_, _) => { it.VaultId = id; RenderVault(); };
             vaultMenu.Items.Add(mi);
         }

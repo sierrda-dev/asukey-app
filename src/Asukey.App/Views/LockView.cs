@@ -186,7 +186,7 @@ public sealed partial class LockView : Grid
         var close = new KeyboardAccelerator { Key = Windows.System.VirtualKey.W, Modifiers = Windows.System.VirtualKeyModifiers.Control };
         close.Invoked += (_, e) => { e.Handled = true; _window.Close(); };
         var quit = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Q, Modifiers = Windows.System.VirtualKeyModifiers.Control };
-        quit.Invoked += (_, e) => { e.Handled = true; _window.Close(); };
+        quit.Invoked += (_, e) => { e.Handled = true; _window.Quit(); };
         KeyboardAccelerators.Add(close); KeyboardAccelerators.Add(quit);
         KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
 
@@ -243,7 +243,7 @@ public sealed partial class LockView : Grid
         m.Items.Add(help);
         m.Items.Add(new MenuFlyoutSeparator());
         Item(T("Fermer"), () => _window.Close(), "Ctrl+W");
-        Item(T("Quitter"), () => _window.Close(), "Ctrl+Q");
+        Item(T("Quitter"), () => _window.Quit(), "Ctrl+Q");
         return m;
     }
 
@@ -377,23 +377,19 @@ public sealed partial class LockView : Grid
 
     private async Task HelloAsync(bool allowOlder = false)
     {
-        if (_host.Settings.HelloBlob is not { } blob || _busy.IsActive) return; // déjà en cours (navigateur et ouverture de l'écran en même temps)
+        if (_host.Settings.HelloBlob == null || _busy.IsActive) return; // déjà en cours (navigateur et ouverture de l'écran en même temps)
         Busy(true); _error.Visibility = Visibility.Collapsed;
-        byte[]? dek = null;
         try
         {
-            dek = await WindowsHello.UnlockAsync(blob);
-            await _host.WhenLockFinished;
-            await _host.Cloud.PullBeforeUnlockAsync();
-            var s = await VaultSession.OpenWithKeyAsync(_host.Settings.VaultPath, dek, _host.Policy, allowOlder);
+            var s = await _host.OpenWithHelloAsync(allowOlder);
+            if (_host.Session != null) { s.Dispose(); return; } // ouvert entre-temps par la pilule de Suki
             await CelebrateAsync();
             _host.Opened(s, viaPassword: false);
         }
         catch (OperationCanceledException) { FocusPassword(); }
         catch (VaultRollbackException e)
         {
-            if (dek != null) CryptographicOperations.ZeroMemory(dek);
-            dek = null; Busy(false);
+            Busy(false);
             if (await ConfirmOlderAsync(e)) await HelloAsync(allowOlder: true);
             else Fail(T("Ancienne version du coffre : non ouverte."));
         }
@@ -402,7 +398,7 @@ public sealed partial class LockView : Grid
             Diagnostics.Log("Windows Hello : " + e.Message);
             Fail(T("Échec de Windows Hello. Utilise ton mot de passe maître."));
         }
-        finally { if (dek != null) CryptographicOperations.ZeroMemory(dek); Busy(false); }
+        finally { Busy(false); }
     }
 
     /// <summary>Clé de sécurité FIDO2 (0.4.1) : Windows demande la clé, son code PIN et un toucher, puis le coffre s'ouvre.</summary>
@@ -460,6 +456,10 @@ public sealed partial class LockView : Grid
             {
                 next = await Dialogs.PromptAsync(T("Nouveau mot de passe maître"), T("Choisis un nouveau mot de passe maître (au moins {0} caractères).", _host.Policy.MinMasterPasswordLength), secret: true, action: "Enregistrer");
                 if (next == null) { s.Dispose(); return; }
+                // Deux saisies (1.0.1) : une faute de frappe cachée refermerait le coffre aussitôt.
+                var again = await Dialogs.PromptAsync(T("Nouveau mot de passe maître"), T("Confirme le nouveau mot de passe"), secret: true, action: "Enregistrer");
+                if (again == null) { s.Dispose(); return; }
+                if (again != next) { await Dialogs.ErrorAsync(T("Les deux mots de passe ne correspondent pas.")); continue; }
                 try { await s.ChangePasswordAsync(null, next); break; }
                 catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); }
             }

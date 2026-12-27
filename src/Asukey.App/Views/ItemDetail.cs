@@ -616,7 +616,7 @@ public sealed class ItemDetail : Grid
         var role = vault == null ? null : !S.CanEdit(vault.Id) ? T("Lecture seule") : vault.Shared ? T("Coffre partagé") : null;
         if (role != null) vaultMeta.Children.Add(new TextBlock { Text = role, FontSize = Theme.Caption, Foreground = Theme.Muted });
         vaultMeta.VerticalAlignment = VerticalAlignment.Center;
-        vaultRow.Children.Add(Ui.H(12, Ui.VaultTile(vault, 32), vaultMeta));
+        vaultRow.Children.Add(Ui.H(12, Ui.VaultPill(vault, 24), vaultMeta));
         if (canMove)
         {
             // Le choix du coffre se fait dans le panneau lui-même (0.3.1) : une boîte de dialogue ouverte depuis ce
