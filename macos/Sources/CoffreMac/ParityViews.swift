@@ -376,6 +376,8 @@ struct PasswordChangePage: View {
         f.siteOpened = true
         update(f)
         model.openChangePassword(item)
+        // Le navigateur va recouvrir la fenêtre : Suki garde les deux mots de passe à portée de main.
+        SukiAnywhere.shared.accompany(item, flow.proposed)
     }
 
     private func confirm(_ flow: PasswordChangeFlow, _ item: Item) {
@@ -408,6 +410,7 @@ struct PasswordChangePage: View {
 struct GeneralMacTab: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("menuBarIcon") private var menuBar = true
+    @AppStorage(Suki.key) private var suki = Suki.always
     @AppStorage("launchAtLogin") private var launchAtLogin = false
     @AppStorage("markdownNotes") private var markdownNotes = true
     @AppStorage("prefillUsername") private var prefillUsername = true
@@ -421,9 +424,10 @@ struct GeneralMacTab: View {
                 Toggle(isOn: $launchAtLogin) { Text("Ouvrir asukey à la connexion") }
                     .onChange(of: launchAtLogin) { on in setLaunch(on) }
                 Toggle(isOn: $menuBar) {
-                    Text("Garder asukey dans la barre des menus")
-                    Text("L'icône ouvre l'accès rapide : chercher un élément et copier son mot de passe.")
+                    Text(suki == Suki.never ? "Garder asukey dans la barre des menus" : "Garder Suki dans la barre des menus")
+                    Text("Un clic, et tu demandes un code, un mot de passe ou une fiche sans quitter ton app.")
                 }
+                SukiShortcutField()
             }
             Section("Éléments") {
                 Toggle(isOn: $prefillUsername) {
@@ -527,8 +531,9 @@ struct BrowserTab: View {
                 } icon: { Image(systemName: "safari").foregroundStyle(.secondary) }
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("En attendant, l'accès rapide")
-                        Text("L'icône d'asukey dans la barre des menus retrouve un élément et copie son mot de passe.")
+                        Text(Suki.present ? "En attendant, demande à Suki" : "En attendant, la barre des menus")
+                        Text(Suki.present ? "Depuis la barre des menus, elle retrouve un élément et copie son mot de passe ou son code."
+                             : "L'icône d'asukey retrouve un élément et copie son mot de passe ou son code.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 } icon: { Image(systemName: "menubar.rectangle").foregroundStyle(.secondary) }
@@ -548,14 +553,25 @@ struct ShortcutsTab: View {
         ("⌘[", "Page précédente"), ("⌘]", "Page suivante"), ("⌃⌘S", "Afficher ou masquer la barre latérale"),
         ("⇧⌘L", "Verrouiller"), ("⇧⌘,", "Compte"), ("⌘,", "Réglages"),
     ]
+    /// Dans la pilule de Suki, sur la ligne choisie.
+    private let pill: [(String, String)] = [
+        ("↩", "Faire ce qui est proposé"), ("⌥↩", "Copier le nom d'utilisateur"), ("⌃↩", "Copier le code 2FA"),
+        ("⌘↩", "Ouvrir la fiche"), ("⌘O", "Ouvrir le site"),
+    ]
 
     var body: some View {
         Form {
-            Section {
-                ForEach(rows, id: \.0) { row in
-                    LabeledContent(row.1) { Text(row.0).font(.system(.body, design: .rounded).weight(.medium)).tracking(1.5) }
-                }
+            Section { list(rows) }
+            Section(Suki.present ? "Depuis toutes les apps, avec Suki" : "Depuis toutes les apps") {
+                if let call = SukiShortcut.current { list([(call.label, Suki.present ? "Appeler Suki" : "Ouvrir la recherche")]) }
+                list(pill)
             }
+        }
+    }
+
+    private func list(_ rows: [(String, String)]) -> some View {
+        ForEach(rows, id: \.0) { row in
+            LabeledContent(row.1) { Text(row.0).font(.system(.body, design: .rounded).weight(.medium)).tracking(1.5) }
         }
     }
 }

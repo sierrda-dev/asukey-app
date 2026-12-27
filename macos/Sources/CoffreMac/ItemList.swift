@@ -113,10 +113,15 @@ private struct FreeHeaders: NSViewRepresentable {
             NotificationCenter.default.removeObserver(self)
         }
 
-        func attach(from view: NSView) {
+        /// SwiftUI pose parfois le tableau un peu après : on le cherche de nouveau, deux secondes au plus.
+        func attach(from view: NSView, tries: Int = 20) {
             guard !detached else { return }
             if table?.window == nil || table?.window !== view.window { find(from: view) }
             refresh()
+            guard tries > 0, table?.window == nil || table?.window !== view.window else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self, weak view] in
+                if let view { self?.attach(from: view, tries: tries - 1) }
+            }
         }
 
         private func find(from view: NSView) {

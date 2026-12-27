@@ -29,6 +29,11 @@ final class SukiAskTests: XCTestCase {
         XCTAssertEqual(ask("code banque"), .noCode("Banque Horizon"))
         XCTAssertEqual(ask("visa"), .item("Carte Horizon Visa"))
         XCTAssertEqual(ask("horizon"), .several(["Banque Horizon", "Carte Horizon Visa"]))
+        // Seule la fiche qui a un code répond à « code », pas la note du même nom.
+        let withNote = items + [item("Codes de secours Nébula", .note)]
+        XCTAssertEqual(SukiAsk.understand("code nébula", items: withNote), .code("Nébula Mail"))
+        XCTAssertEqual(SukiAsk.understand("nébula", items: withNote), .several(["Nébula Mail", "Codes de secours Nébula"]))
+        XCTAssertEqual(ask("code horizon"), .several(["Banque Horizon", "Carte Horizon Visa"]))
     }
 
     /// Jamais un autre élément que celui demandé.

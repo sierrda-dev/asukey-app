@@ -172,6 +172,7 @@ final class AppModel: ObservableObject {
             try? v.save()
             return v.unsaved
         }
+        SukiAnywhere.shared.attach(self)
         Task { await checkForUpdates(manual: false) }
     }
 
@@ -646,7 +647,7 @@ final class AppModel: ObservableObject {
     /// Filtres avancés présents dans le champ de recherche (`tag:`, `cat:`, `coffre:`).
     var searchQuery: SearchQuery { SearchText.parse(search) }
 
-    /// Résultats de l'accès rapide : les 20 premiers par titre.
+    /// Résultats de la recherche dans la pilule de Suki : les 20 premiers par titre.
     func quickResults(_ query: String) -> [Item] {
         if let known = cache.quick, known.query == query { return known.items }
         let out = Array(ListCache.byTitle(compute(.all, query: query)).prefix(20))
@@ -1018,7 +1019,8 @@ final class AppModel: ObservableObject {
     // MARK: Presse-papiers
 
     /// Copie ; une valeur secrète est effacée du presse-papiers après le délai choisi (si elle y est encore).
-    func copy(_ value: String, secret: Bool, what: String = "Copié") {
+    /// `announced` : la pilule de Suki le dit déjà au-dessus des autres apps, la fenêtre ne le répète pas.
+    func copy(_ value: String, secret: Bool, what: String = "Copié", announced: Bool = false) {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(value, forType: .string)
@@ -1027,7 +1029,7 @@ final class AppModel: ObservableObject {
             pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         }
         clipboardChange = pb.changeCount
-        show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what, secret: secret)
+        if !announced { show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what, secret: secret) }
         guard secret, clipboardSeconds > 0 else { return }
         let change = clipboardChange
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(clipboardSeconds)) {
