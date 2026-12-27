@@ -83,6 +83,19 @@ jobs:
       - name: Tests de CoffreKit (format du coffre, partage, vecteurs communs avec Windows)
         working-directory: macos
         run: swift test
+      # Arrêt brutal (« unexpected signal code ») : le rapport de macOS dit où. Il met quelques secondes à s'écrire.
+      - name: Rapport de plantage des tests
+        if: failure()
+        run: |
+          sleep 20
+          mkdir -p "$RUNNER_TEMP/plantages"
+          find ~/Library/Logs/DiagnosticReports -name 'xctest*.ips' -exec cp {} "$RUNNER_TEMP/plantages/" \;
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: plantages-tests-mac
+          path: ${{ runner.temp }}/plantages
+          if-no-files-found: ignore
       - name: Application Mac (SwiftUI) compilée
         working-directory: macos
         run: swift build -c release
