@@ -99,14 +99,23 @@ public sealed partial class WatchtowerView
         else ProposePassword(it);
     }
 
-    private void ProposePassword(VaultItem it)
+    private void ProposePassword(VaultItem it) => _proposed = ChangePassword.Propose(_host, it);
+
+    /// <summary>
+    /// Le coffre a changé ailleurs (1.0.1) : si la pilule de Suki, à côté du site, vient de confirmer le changement en cours,
+    /// on passe au suivant.
+    /// </summary>
+    public void OnDataChanged()
     {
-        var host = Watchtower.HostOf(it.Field("url"));
-        var rules = PasswordRules.For(host.Length > 0 ? host : null, null);
-        _proposed = rules != null
-            ? PasswordRules.Generate(rules, _host.Settings.Generator)
-            : Generator.Generate(_host.Settings.Generator);
+        if (_confirming || _repairQueue == null || _repairIndex >= _repairQueue.Count || _proposed.Length == 0 || _host.Session is not { } s) return;
+        if (s.Get(_repairQueue[_repairIndex].Id) is not { Pending: null } it || it.Field("password") != _proposed) return;
+        _repairFixed++;
+        RefreshReport();
+        NextStep();
+        Build();
     }
+
+    private bool _confirming;
 
     private string Why(VaultItem it, string kind, VaultSession s)
     {
@@ -292,11 +301,14 @@ public sealed partial class WatchtowerView
         _siteOpened = true;
         Build();
         await ChangePassword.OpenAsync(_host, it);
+        _host.Accompany(it.Id, password); // le navigateur recouvre asukey : la pilule de Suki reste à côté du site
     }
 
     private async Task ConfirmAsync(VaultItem it)
     {
-        if (!await WriteAsync(s => s.ConfirmPendingPassword(it.Id))) return;
+        _confirming = true;
+        try { if (!await WriteAsync(s => s.ConfirmPendingPassword(it.Id))) return; }
+        finally { _confirming = false; }
         _repairFixed++;
         _host.Notify(T("{0} est à jour. L'ancien mot de passe reste dans l'historique de la fiche.", it.Title));
         RefreshReport();

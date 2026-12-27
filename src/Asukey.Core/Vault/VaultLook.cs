@@ -11,5 +11,8 @@ public static class VaultLook
 
     public static readonly string[] Icons = ["lock", "briefcase", "home", "people", "heart", "card", "code", "game", "plane", "school", "star", "shield"];
 
+    /// <summary>Pas d'icône choisie : la première lettre du nom (1.0.1).</summary>
+    public const string Letter = "";
+
     public static bool IsIcon(string? key) => key != null && Array.IndexOf(Icons, key) >= 0;
 }

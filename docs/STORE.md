@@ -98,7 +98,7 @@ asukey est un gestionnaire de mots de passe pour Windows 11. Il garde tout sur t
 **Connexion plus simple**
 • Clés d’accès (passkeys) : se connecter sans taper de mot de passe. Sur Windows 11 à jour, asukey peut devenir le gestionnaire de clés d’accès de Windows, avec Windows Hello
 • Remplissage dans Chrome, Edge, Brave et Firefox, y compris les connexions en plusieurs étapes et les codes 2FA
-• Recherche rapide (Ctrl+Maj+Espace) pour retrouver un identifiant et le saisir dans une autre application
+• Suki partout (Ctrl+Maj+Espace) : demande un identifiant, un code ou un mot de passe neuf depuis n’importe quelle application
 
 **Protection au quotidien**
 • Déverrouillage par Windows Hello (visage, empreinte ou code PIN)
@@ -222,7 +222,7 @@ EN :
 | Extension de navigateur en mode développeur | toléré, mais à éviter | dès que l'extension est publiée, renseigner `src/Asukey.Core/Tools/ExtensionStores.cs` : « Installer l'extension » ouvre alors la boutique du navigateur |
 | Agent SSH (canal `openssh-ssh-agent`) | ne pas modifier le système | ne touche pas au service OpenSSH de Windows, désactivé par défaut |
 | Lancement au démarrage (`windows.startupTask`) | consentement de l'utilisateur | déclaré désactivé (`Enabled="false"`) |
-| Saisie automatique (SendInput) et raccourci global | fonction annoncée, déclenchée par l'utilisateur | uniquement sur action (Ctrl+Maj+Entrée dans l'accès rapide) |
+| Saisie automatique (SendInput) et raccourci global | fonction annoncée, déclenchée par l'utilisateur | uniquement sur action (Ctrl+Maj+Entrée dans la pilule de Suki) |
 | Données personnelles | politique de confidentialité exacte et accessible | `packaging/confidentialite.html` mise à jour (synchronisation directe, dossier des réglages) |
 | Gestionnaire de passkeys de Windows (0.1.8) | API publique de Windows (webauthn.dll) | désactivé par défaut ; serveur COM déclaré dans le manifeste (`com:ExeServer`, argument `-PluginActivated`), aucune modification du registre par asukey ; retiré de Windows quand l'option est désactivée |
 | Numéro de version | le Store exige un 4ᵉ chiffre à 0 | 0.1.8, trois chiffres ; les correctifs à quatre chiffres restent sur GitHub |

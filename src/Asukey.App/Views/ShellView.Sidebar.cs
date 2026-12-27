@@ -94,12 +94,12 @@ public sealed partial class ShellView
         _sideBottom.Children.Add(ProfileButton());
     }
 
-    /// <summary>Un coffre dans la barre latérale : rond de sa couleur, état du partage, menu contextuel.</summary>
+    /// <summary>Un coffre dans la barre latérale : pilule de sa couleur, état du partage, menu contextuel.</summary>
     private void VaultEntry(VaultView v)
     {
         var problem = v.Status is "revoked" or "missing" or "invalid" or "waiting";
         var vid0 = v.Id;
-        var b = Side(_side, v.Name, null, "vault:" + v.Id, vaultColor: Theme.Parse(v.Color), shared: v.Shared, warning: problem, count: S.Items.Count(i => i.IsActive && i.VaultId == vid0));
+        var b = Side(_side, v.Name, null, "vault:" + v.Id, vault: v, shared: v.Shared, warning: problem, count: S.Items.Count(i => i.IsActive && i.VaultId == vid0));
         if (problem) ToolTipService.SetToolTip(b, v.Status switch
         {
             "revoked" => T("Accès retiré"),
@@ -234,16 +234,16 @@ public sealed partial class ShellView
     }
 
     private Button Side(StackPanel host, string label, string? glyph, string tag, int alerts = 0,
-        Windows.UI.Color? vaultColor = null, bool shared = false, bool warning = false, int count = -1)
+        VaultView? vault = null, bool shared = false, bool warning = false, int count = -1)
     {
         var on = _filter == tag;
         var g = new Grid { ColumnSpacing = 12 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        // 1.0.0 : icônes d'une seule couleur ; la couleur est réservée aux coffres (petit rond).
-        FrameworkElement lead = vaultColor is { } vc
-            ? new Border { Width = 12, Height = 12, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(vc), Margin = new Thickness(2, 0, 0, 0) }
+        // 1.0.0 : icônes d'une seule couleur ; la couleur est réservée aux coffres. Leur pilule (1.0.1) est centrée sur les icônes.
+        FrameworkElement lead = vault != null
+            ? new Grid { Width = 26, Margin = new Thickness(-4, 0, -4, 0), Children = { Ui.VaultPill(vault, 18) } }
             : Ui.Icon(glyph!, 16, on ? Theme.SideText : Theme.SideIcon);
         lead.VerticalAlignment = VerticalAlignment.Center; lead.HorizontalAlignment = HorizontalAlignment.Left;
         g.Children.Add(lead);

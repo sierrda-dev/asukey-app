@@ -16,6 +16,15 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, fichier pris par OneDrive ou un antivirus, accès refusé), asukey te le dit, garde ta modification et réessaie tout seul jusqu’à ce que ce soit enregistré.
   - Fermer asukey pendant une saisie : le brouillon est bien écrit avant la fermeture.
   - Une action qui échoue (corbeille, archives, déplacement, partage…) affiche maintenant pourquoi. En cas de problème imprévu, le message est clair, sans texte technique.
+- **Suki partout** : appelle Suki depuis n’importe quelle application avec **Ctrl+Maj+Espace**, ou d’un clic sur l’icône d’asukey près de l’heure. Sa pilule s’ouvre au-dessus de ce que tu fais, puis te rend le clavier. Elle remplace la recherche rapide.
+  - **Demande à Suki** : « code » et le nom d’un site, « un mot de passe solide », « ajoute Netflix », « qu’est-ce qui expire bientôt ? ». Elle propose, Entrée copie ou ouvre. Rien n’est copié avant.
+  - **Changer un mot de passe** : l’ancien et le nouveau restent au-dessus du site, prêts à copier, jusqu’à « C’est changé ».
+  - **Coffre verrouillé** : Suki dort. Windows Hello la réveille, sans ouvrir la grande fenêtre.
+  - **Icône près de l’heure** : fermer la fenêtre laisse asukey ouverte, et le verrouillage automatique continue. Clic droit puis « Quitter asukey » pour la fermer. L’icône se retire dans Réglages › Apparence.
+  - **Barre des tâches** : clic droit sur asukey pour appeler Suki, générer un mot de passe ou verrouiller (version installée).
+- **Coffres** : chaque coffre a une pilule de couleur avec sa première lettre, ou l’icône que tu choisis. Un nouveau coffre prend une couleur bien différente des autres, et ceux qui se ressemblaient sont séparés une fois.
+- **Liste** : les éléments s’effacent en douceur sous l’en-tête quand tu fais défiler.
+- **Code 2FA** : dans « Modifier », le code affiché suit l’heure.
 - **Verrouillage plus sûr** : asukey se verrouille et efface la clé même si le dernier enregistrement échoue.
 - **Verrouiller reste verrouillé** : Windows Hello ne se relance plus aussitôt après, la caméra pouvait rouvrir le coffre dans la seconde. Appuie sur Entrée, ou reviens plus tard sur la fenêtre.
 - **Mot de passe maître refusé** : le curseur revient dans le champ, tu peux retaper sans cliquer.

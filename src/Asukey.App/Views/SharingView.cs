@@ -186,7 +186,7 @@ public sealed class SharingView : UserControl
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = Ui.VaultTile(v, 36); tile.VerticalAlignment = VerticalAlignment.Top;
+        var tile = Ui.VaultPill(v, 26); tile.VerticalAlignment = VerticalAlignment.Top; tile.Margin = new Thickness(0, 4, 0, 0);
         g.Children.Add(tile);
 
         var role = v.IsOwner ? T("Propriétaire") : pending ? T("En attente") : v.Role == "editor" ? T("Modification") : T("Lecture seule");

@@ -119,6 +119,9 @@ public sealed partial class AppHost : IBridgeHost
     }
     public void ShowWindow() => _window.BringToFront();
 
+    /// <summary>Le site d'un changement de mot de passe vient de s'ouvrir : la pilule de Suki le suit (1.0.1).</summary>
+    public void Accompany(string id, string proposed) { if (Session != null) _window.Pill.Accompany(id, proposed); }
+
     /// <summary>« Le changer » dans la fenêtre de l'extension (1.0.0) : asukey passe devant, sur le changement pas à pas.</summary>
     public void ChangePassword(string id)
     {
@@ -260,10 +263,33 @@ public sealed partial class AppHost : IBridgeHost
         _ = BackupIfDueAsync();
         Unlocked?.Invoke();
         ReturnToBrowser();
+        Run(SpreadVaultColorsAsync(s));
         // Mesure locale (0.1.4) : du déverrouillage à l'affichage de la liste, et mémoire utilisée.
         _ui.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Diagnostics.Perf($"ouverture du coffre ({s.Items.Count()} éléments)", shown.Elapsed));
         NotifyExpiries();
         _ui.TryEnqueue(() => _ = Updates.ShowWhatsNewAsync(this)); // après une mise à jour : nouveautés (0.1.3)
+    }
+
+    /// <summary>
+    /// Une couleur bien différente pour chaque coffre (1.0.1), comme sur Mac : ceux qui se ressemblent sont séparés une seule
+    /// fois. Une couleur choisie ensuite reste, même si c'est celle d'un autre coffre.
+    /// </summary>
+    private async Task SpreadVaultColorsAsync(VaultSession s)
+    {
+        var ids = s.Vaults.Select(v => v.Id).ToList();
+        var settled = Settings.SettledColors.ToHashSet(StringComparer.Ordinal);
+        if (settled.IsSupersetOf(ids)) return;
+        if (ids.Count > 1) await VaultAsync(() => s.SpreadColors(settled));
+        Settings.SettledColors = [.. settled.Union(ids)];
+        SaveSettings();
+    }
+
+    /// <summary>La couleur de ce coffre ne change plus toute seule.</summary>
+    public void KeepVaultColor(string? id)
+    {
+        if (id == null || Settings.SettledColors.Contains(id)) return;
+        Settings.SettledColors = [.. Settings.SettledColors, id];
+        SaveSettings();
     }
 
     /// <summary>Échéances (0.0.7) : une notification Windows par jour au plus, au déverrouillage.</summary>
@@ -544,7 +570,7 @@ public sealed partial class AppHost : IBridgeHost
     /// « Site web copié », « Adresse e-mail copiée » : le nom du champ tel qu'il est affiché dans la fiche, avec
     /// l'accord au féminin pour les noms féminins courants.
     /// </summary>
-    private static string Copied(string? what, string? label)
+    internal static string Copied(string? what, string? label)
     {
         if (label is not { Length: > 0 }) return what is "password" or "history" ? T("Mot de passe copié") : what == "totp" ? T("Code copié") : T("Copié");
         var name = char.ToUpper(label[0], System.Globalization.CultureInfo.CurrentCulture) + label[1..];
@@ -568,6 +594,22 @@ public sealed partial class AppHost : IBridgeHost
     }
 
     /* ---------------- Windows Hello ---------------- */
+    /// <summary>
+    /// Demande Windows Hello et ouvre le coffre (écran de verrouillage et pilule de Suki). L'appelant l'affiche ensuite avec
+    /// <see cref="Opened"/>.
+    /// </summary>
+    public async Task<VaultSession> OpenWithHelloAsync(bool allowOlder = false)
+    {
+        var dek = await WindowsHello.UnlockAsync(Settings.HelloBlob ?? throw new InvalidOperationException("Windows Hello"));
+        try
+        {
+            await WhenLockFinished;
+            await Cloud.PullBeforeUnlockAsync();
+            return await VaultSession.OpenWithKeyAsync(Settings.VaultPath, dek, Policy, allowOlder);
+        }
+        finally { System.Security.Cryptography.CryptographicOperations.ZeroMemory(dek); }
+    }
+
     public async Task EnableHelloAsync(VaultSession? session = null)
     {
         var s = session ?? Session;

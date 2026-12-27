@@ -1,5 +1,6 @@
 using System.Net;
 using Asukey.Core.Model;
+using Asukey.Core.Security;
 using Asukey.Core.Tools;
 using static Asukey.Core.L10n.Strings;
 
@@ -24,6 +25,13 @@ internal static class ChangePassword
     /// <summary>L'élément a-t-il un site où changer son mot de passe ?</summary>
     public static bool Available(VaultItem it) =>
         it.Category is Categories.Login or Categories.Password && ChangePasswordPage.CanOpen(it.Field("url"));
+
+    /// <summary>Un mot de passe neuf que ce site acceptera, selon ses règles connues et les réglages du générateur.</summary>
+    public static string Propose(AppHost host, VaultItem it)
+    {
+        var site = Watchtower.HostOf(it.Field("url"));
+        return PasswordRules.For(site.Length > 0 ? site : null, null) is { } rules ? PasswordRules.Generate(rules, host.Settings.Generator) : Generator.Generate(host.Settings.Generator);
+    }
 
     public static async Task OpenAsync(AppHost host, VaultItem it)
     {

@@ -103,7 +103,8 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 ## 7. Bon à savoir
 
 - **Mises à jour** : quand une nouvelle version sort, asukey te la propose avec ses nouveautés. « Mettre à jour maintenant » installe et rouvre asukey. Ton coffre et tes réglages sont conservés. La version du Microsoft Store se met à jour par le Store, la version installée depuis GitHub par asukey lui-même.
-- **Ctrl+Maj+Espace** ouvre la recherche rapide pour chercher un mot de passe depuis n’importe où. **Ctrl+Maj+Entrée** y tape l’identifiant et le mot de passe dans l’application que tu utilisais. Le raccourci se règle dans **Réglages › Apparence › Raccourci de la recherche rapide**.
+- **Ctrl+Maj+Espace** appelle Suki depuis n’importe quelle application. Demande-lui un mot de passe, un code 2FA, un mot de passe neuf ou une fiche à ajouter : Entrée copie, et elle se referme. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application que tu utilisais. Le raccourci se règle dans **Réglages › Apparence › Raccourci pour appeler Suki**.
+- **L’icône près de l’heure** (parfois derrière la flèche) : un clic appelle Suki, un clic droit permet d’ouvrir, de verrouiller ou de quitter asukey. Tant qu’elle est affichée, fermer la fenêtre laisse asukey ouverte. **Réglages › Apparence › Icône près de l’heure** la retire.
 - **Clic droit** sur un élément de la liste : copier, ouvrir le site, **afficher en grand** (pour recopier un mot de passe sur une télé ou une console).
 - **Windows Hello** (visage, empreinte, code PIN) : **Réglages › Sécurité**. Une clé de sécurité USB peut aussi déverrouiller asukey, si tu en ajoutes une.
 - La **Sentinelle** signale les mots de passe faibles, réutilisés ou apparus dans des fuites. Le bouton « Réparer N alerte(s) » ouvre le parcours « Réparer ma sécurité », qui te guide pour les corriger, un par un.

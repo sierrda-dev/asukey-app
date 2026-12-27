@@ -460,8 +460,10 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         BuildAppearance(st);
         Row(T("Langue"), T("Appliquée au prochain démarrage."), Ui.Combo(Languages.Select(l => (l.Code, l.Name)), Language, v => { st.Language = v; Save(); _host.Notify(T("Redémarre asukey pour changer de langue.")); }));
         var hotkey = new TextBox { Text = st.QuickAccessHotKey, Width = 200 };
-        hotkey.LostFocus += (_, _) => { if (Native.ParseHotKey(hotkey.Text) != null) { st.QuickAccessHotKey = hotkey.Text; Save(); _window.RegisterHotKey(); } else hotkey.Text = st.QuickAccessHotKey; };
-        Row(T("Raccourci de la recherche rapide"), T("Cherche un élément depuis n'importe quelle application et copie son mot de passe avec Entrée."), hotkey);
+        hotkey.LostFocus += (_, _) => { if (Native.ParseHotKey(hotkey.Text) != null) { st.QuickAccessHotKey = hotkey.Text; Save(); _window.RegisterHotKey(); _window.RefreshTray(); } else hotkey.Text = st.QuickAccessHotKey; };
+        var suki = st.Suki != Suki.Never;
+        Row(suki ? T("Raccourci pour appeler Suki") : T("Raccourci pour demander"), T("Depuis n'importe quelle application : un mot de passe, un code, une fiche à ajouter."), hotkey);
+        Row(T("Icône près de l'heure"), T("Fermer la fenêtre laisse alors asukey ouverte, et le verrouillage automatique continue."), Ui.Toggle(st.TrayIcon, v => { st.TrayIcon = v; Save(); _window.RefreshTray(); }));
 
         /* ---------- À propos (0.1.6) : bandeau illustré, version, mises à jour, liens ---------- */
         Section(T("À propos"), heading: false);

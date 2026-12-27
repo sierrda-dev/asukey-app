@@ -79,7 +79,12 @@ public sealed class AppSettings
     public bool LockOnMinimize { get; set; }
     public int ClipboardSeconds { get; set; } = 30;
     public bool HideFromCapture { get; set; } = true;
+    /// <summary>Raccourci qui appelle Suki depuis n'importe quelle application (jusqu'à la 1.0 : la recherche rapide).</summary>
     public string QuickAccessHotKey { get; set; } = "Ctrl+Shift+Space";
+    public bool TrayIcon { get; set; } = true;                  // Suki près de l'heure, et fermer la fenêtre n'arrête pas asukey (1.0.1)
+    public bool TrayNoticeShown { get; set; }                   // « asukey reste ouverte » a été dit une fois
+    /// <summary>Coffres dont la couleur ne change plus toute seule (1.0.1) : vus une fois, un choix ultérieur est gardé.</summary>
+    public List<string> SettledColors { get; set; } = [];
     // Fenêtre principale (0.3.1) : position et taille en pixels de l'écran (fenêtre non agrandie), et état agrandi.
     // Largeur 0 : jamais enregistrée, la fenêtre s'ouvre en 1320 × 860 au centre.
     public int WindowX { get; set; }

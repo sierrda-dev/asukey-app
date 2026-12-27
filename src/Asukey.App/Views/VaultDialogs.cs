@@ -35,11 +35,16 @@ internal static class VaultDialogs
     {
         var name = await Dialogs.PromptAsync(T("Nouveau coffre"), T("Nom du coffre"), action: "Créer");
         if (string.IsNullOrWhiteSpace(name)) return;
-        await host.VaultAsync(() => host.Session!.AddVault(name.Trim(), Colors[Random.Shared.Next(Colors.Length)]));
+        if (host.Session is not { } s) return;
+        // Une couleur bien différente de celles des autres coffres (1.0.1).
+        var color = VaultColors.Distinct(Colors, s.Vaults.Select(v => v.Color).ToList());
+        string? id = null;
+        await host.VaultAsync(() => id = s.AddVault(name.Trim(), color).Id);
+        host.KeepVaultColor(id);
     }
 
     /// <summary>
-    /// Couleur et icône d'un coffre (0.2.0) : huit couleurs et douze icônes, avec un aperçu de la tuile et du nom tels
+    /// Couleur et icône d'un coffre (0.2.0) : huit couleurs, douze icônes ou la première lettre du nom, avec un aperçu tels
     /// qu'ils apparaissent dans la barre latérale. La couleur d'un coffre partagé ne peut être changée que par son
     /// propriétaire ; l'icône, chacun la choisit pour soi.
     /// </summary>
@@ -59,7 +64,7 @@ internal static class VaultDialogs
         var previewBox = new Border { Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusControl, Child = preview };
 
         var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var iconGrid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 6, ItemWidth = 48, ItemHeight = 44 };
+        var iconGrid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 7, ItemWidth = 48, ItemHeight = 44 };
         var colorButtons = new List<(Button B, string C)>();
         var iconButtons = new List<(Button B, string K)>();
 
@@ -67,7 +72,7 @@ internal static class VaultDialogs
         {
             var vv = v with { Color = color, Icon = icon };
             preview.Children.Clear();
-            preview.Children.Add(Ui.VaultTile(vv, 28));
+            preview.Children.Add(Ui.VaultPill(vv, 22));
             preview.Children.Add(previewName);
             var c = new SolidColorBrush(Theme.Parse(color));
             previewBox.Background = Theme.HighContrast ? Theme.Transparent : Theme.Tonal;
@@ -98,10 +103,10 @@ internal static class VaultDialogs
             b.Click += (_, _) => { color = k; Refresh(); };
             colorRow.Children.Add(b); colorButtons.Add((b, k));
         }
-        foreach (var key in VaultLook.Icons)
+        foreach (var key in VaultLook.Icons.Prepend(VaultLook.Letter))
         {
             var k = key;
-            var b = new Button { Width = 42, Height = 38, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), Content = Ui.Icon(Ui.VaultGlyph(key), 18) };
+            var b = new Button { Width = 42, Height = 38, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), Content = key == VaultLook.Letter ? new TextBlock { Text = v.Initial.Length > 0 ? v.Initial : "•", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.Bold } : Ui.Icon(Ui.VaultGlyph(key), 18) };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, VaultIconLabel(key));
             ToolTipService.SetToolTip(b, VaultIconLabel(key));
             b.Click += (_, _) => { icon = k; Refresh(); };
@@ -123,7 +128,7 @@ internal static class VaultDialogs
     {
         "briefcase" => T("Travail"), "home" => T("Maison"), "people" => T("Famille"), "heart" => T("Santé"), "card" => T("Finances"),
         "code" => T("Développement"), "game" => T("Jeux"), "plane" => T("Voyage"), "school" => T("Études"), "star" => T("Important"),
-        "shield" => T("Sécurité"), _ => T("Personnel"),
+        "shield" => T("Sécurité"), VaultLook.Letter => T("Première lettre"), _ => T("Personnel"),
     };
 
     /// <summary>Mon code de partage : affiché en entier, à copier (sans effacement automatique), envoyer par e-mail ou enregistrer.</summary>
