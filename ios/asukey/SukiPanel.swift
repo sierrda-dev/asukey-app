@@ -263,9 +263,16 @@ struct SukiPanel: View {
                      other: stage == .copy ? "Autre" : "Copier l'ancien", back: {
                          if stage == .copy { another() } else { model.copy(item.field("password"), secret: true, what: "Ancien mot de passe copié") }
                      })
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 0) { extras(item, stage, site) }
-                VStack(alignment: .leading, spacing: 0) { extras(item, stage, site) }
+            VStack(spacing: 0) {
+                if stage != .copy {
+                    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                    layout {
+                        if stage == .site { Button("C'est déjà fait") { self.flow?.siteOpened = true } }
+                        if stage == .confirm && site { Button("Rouvrir le site") { openSite(item) } }
+                        if item.pendingPassword != nil { Button("Je ne l'ai pas changé") { abandon(item) } }
+                    }
+                }
+                Button("Plus tard") { later() }
             }
             .buttonStyle(OnPillButton(quiet: true))
         } else {
@@ -274,14 +281,6 @@ struct SukiPanel: View {
             SukiCard(title: model.vaultAdvice().title, detail: model.alertIds.isEmpty ? nil : blocked,
                      action: "Terminé", run: { close() })
         }
-    }
-
-    @ViewBuilder
-    private func extras(_ item: Item, _ stage: PasswordChangeFlow.Stage, _ site: Bool) -> some View {
-        if stage == .site { Button("C'est déjà fait") { self.flow?.siteOpened = true } }
-        if stage == .confirm && site { Button("Rouvrir le site") { openSite(item) } }
-        if item.pendingPassword != nil { Button("Je ne l'ai pas changé") { abandon(item) } }
-        Button("Plus tard") { later() }
     }
 
     private var canRepair: Bool { PasswordChangeFlow(report: model.sentinel) { model.canEdit($0) }.step != nil }
