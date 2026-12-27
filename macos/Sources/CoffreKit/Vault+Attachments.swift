@@ -83,6 +83,7 @@ extension Vault {
     /// Déplace les `.bin` quand un élément change de coffre (dossiers `.pj` différents).
     func moveAttachmentFiles(from fromVaultId: String, to toVaultId: String, attachments: [AttachmentRef]) {
         guard fromVaultId != toVaultId, !attachments.isEmpty else { return }
+        if afterBatch({ [unowned self] in self.moveAttachmentFiles(from: fromVaultId, to: toVaultId, attachments: attachments) }) { return }
         let src = attachmentDir(for: fromVaultId)
         let dst = attachmentDir(for: toVaultId)
         if src.standardizedFileURL == dst.standardizedFileURL { return }
@@ -100,6 +101,7 @@ extension Vault {
 
     func deleteAttachmentFile(vaultId: String, attachmentId: String) {
         guard !attachmentId.contains("/"), !attachmentId.contains("..") else { return }
+        if afterBatch({ [unowned self] in self.deleteAttachmentFile(vaultId: vaultId, attachmentId: attachmentId) }) { return }
         let f = attachmentDir(for: vaultId).appendingPathComponent(attachmentId + ".bin")
         try? FileManager.default.removeItem(at: f)
     }

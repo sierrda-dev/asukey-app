@@ -403,15 +403,25 @@ extension Vault {
     /// Ajoute les éléments importés au coffre choisi.
     public func importItems(_ r: ImportResult, into vaultId: String) throws -> Int {
         guard canEdit(vaultId) else { throw ShareError("READ_ONLY") }
-        var count = 0
-        for var it in r.items {
+        let by = JSON.string(profileName.isEmpty ? Vault.deviceName : profileName)
+        let incoming = r.items.map { (source: JSON) -> JSON in
+            var it = source
             it["vaultId"] = .string(vaultId)
-            it["by"] = .string(profileName.isEmpty ? Vault.deviceName : profileName)
-            if isShared(vaultId) { try upsert(Item(json: it)) }
-            else { edit { d in d["items"] = .array((d["items"]?.array ?? []) + [it]) } }
-            count += 1
+            it["by"] = by
+            return it
         }
-        audit("import", detail: "\(count) éléments (\(r.source))")
+        let count = incoming.count
+        let detail = "\(count) éléments (\(r.source))"
+        if isShared(vaultId) {
+            try batch {
+                for it in incoming { try upsert(Item(json: it)) }
+                audit("import", detail: detail)
+                try save()
+            }
+            return count
+        }
+        if !incoming.isEmpty { edit { d in d["items"] = .array((d["items"]?.array ?? []) + incoming) } }
+        audit("import", detail: detail)
         try save()
         return count
     }
