@@ -22,13 +22,19 @@ on:
         # Intel par défaut : les machines Apple Silicon manquent souvent, et un job resté 15 minutes sans machine est annulé.
         options: [macos-26-intel, macos-26]
         default: macos-26-intel
+      reprendre:
+        description: "Numéro d'une construction dont Apple n'avait pas encore répondu : agrafe son dmg sans tout reconstruire"
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   dmg:
     name: asukey-mac.dmg
+    if: inputs.reprendre == ''
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 60
     steps:
@@ -137,3 +143,50 @@ jobs:
           name: asukey-mac-dmg-non-notarise
           path: macos/dist/asukey-*-mac.dmg
           if-no-files-found: ignore
+
+  # Suite d'une notarisation trop longue : Apple a gardé l'envoi, il ne manque que l'agrafe.
+  agrafer:
+    name: Agrafer un dmg déjà envoyé à Apple
+    if: inputs.reprendre != ''
+    runs-on: ${{ inputs.machine }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: asukey-mac-dmg-non-notarise
+          path: dist
+          run-id: ${{ inputs.reprendre }}
+          github-token: ${{ github.token }}
+
+      - name: Réponses d'Apple aux derniers envois
+        continue-on-error: true
+        env:
+          API_KEY: ${{ secrets.ASUKEY_MAC_API_KEY_P8 }}
+          API_KEY_ID: ${{ secrets.ASUKEY_MAC_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.ASUKEY_MAC_API_ISSUER }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$API_KEY" > "$KEY")
+          xcrun notarytool history --key "$KEY" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" | head -40
+
+      - name: Agrafer (30 minutes au plus)
+        run: |
+          DMG=$(ls dist/asukey-*-mac.dmg)
+          for _ in $(seq 30); do
+            if xcrun stapler staple "$DMG"; then
+              xcrun stapler validate "$DMG"
+              spctl -a -t open --context context:primary-signature -v "$DMG"
+              shasum -a 256 "$DMG"
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::Apple n'a toujours pas validé ce dmg. Relance plus tard avec le même numéro."
+          exit 1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: asukey-mac-dmg
+          path: dist/asukey-*-mac.dmg
+          if-no-files-found: error
