@@ -22,6 +22,20 @@ extension Theme {
     static let dockBottom: CGFloat = 18
     /// Bord droit de Suki, de « Nouvel élément » et de sa pilule, depuis celui de la fenêtre.
     static let dockTrailing: CGFloat = 24
+
+    /// Marge intérieure de la liste : titre, recherche, filtres et lignes partagent ce bord.
+    static let gutter: CGFloat = 16
+    /// Feuilles : une seule marge, deux largeurs.
+    static let sheetPadding: CGFloat = 20
+    static let sheetWidth: CGFloat = 480
+    static let sheetWide: CGFloat = 560
+
+    /// Hauteur d'une feuille, sans dépasser la fenêtre qui la porte.
+    @MainActor
+    static func sheetHeight(_ wanted: CGFloat) -> CGFloat {
+        guard let front = NSApp.keyWindow ?? NSApp.mainWindow, let content = (front.sheetParent ?? front).contentView else { return wanted }
+        return max(400, min(wanted, content.bounds.height - 40))
+    }
 }
 
 /// Animations courtes, absentes quand macOS demande de réduire les animations.
@@ -105,7 +119,7 @@ struct PillSegments<Value: Hashable>: View {
             ForEach(options.indices, id: \.self) { i in
                 let on = options[i].value == selection
                 Button { withAnimation(Motion.pop) { selection = options[i].value } } label: {
-                    Text(options[i].title).font(.system(size: 12.5, weight: on ? .semibold : .regular))
+                    Text(options[i].title).font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(on ? Theme.pillInk : Color.primary)
                         .padding(.horizontal, 13).frame(height: 26)
                         .background(Capsule().fill(on ? Theme.pillFill : Color.clear))
@@ -140,6 +154,7 @@ enum PillPart {
 struct ActionPill: View {
     @EnvironmentObject var model: AppModel
     let parts: [PillPart]
+    var height: CGFloat = 56
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -158,7 +173,7 @@ struct ActionPill: View {
             ForEach(parts.indices, id: \.self) { i in
                 switch parts[i] {
                 case let .action(label, tip, symbol, on, danger, stay, run):
-                    PillAction(label: labels ? label : nil, tip: tip, symbol: symbol, on: on, danger: danger, width: width) {
+                    PillAction(label: labels ? label : nil, tip: tip, symbol: symbol, on: on, danger: danger, width: width, height: height - 8) {
                         if !stay { withAnimation(Motion.pop) { model.openPill = nil } }
                         run()
                     }
@@ -183,6 +198,7 @@ private struct PillAction: View {
     let on: Bool
     let danger: Bool
     let width: CGFloat
+    let height: CGFloat
     let run: () -> Void
     @State private var hover = false
 
@@ -194,7 +210,7 @@ private struct PillAction: View {
             }
             .foregroundStyle(danger ? Theme.pillDanger : Theme.pillInk)
             .padding(.horizontal, label == nil ? 0 : 9)
-            .frame(minWidth: width).frame(height: 48)
+            .frame(minWidth: width).frame(height: height)
             .background(Capsule().fill(Theme.pillInk.opacity(on ? 0.2 : hover ? 0.13 : 0)))
             .contentShape(Capsule())
         }
@@ -228,7 +244,7 @@ struct PillLayer: View {
             case .account:
                 floating(account, .bottomLeading).padding(.leading, 10).padding(.bottom, Theme.dockBottom + Theme.dockHeight + 8)
             case .filter:
-                floating(filters, .topLeading).padding(.leading, listLeading + 12).padding(.top, ListHeader.height - 4)
+                floating(filters, .topLeading).padding(.leading, listLeading + Theme.gutter).padding(.top, ListHeader.height - 4)
             case .newItem:
                 floating(categories, .topTrailing).padding(.trailing, Theme.dockTrailing).padding(.top, 4)
             default: EmptyView()
@@ -326,10 +342,11 @@ struct PillHero: View {
     var step = 0
     var action: String?
     var run: () -> Void = {}
+    @State private var narrow = false
 
     var body: some View {
         HStack(spacing: 14) {
-            if suki != Suki.never { SukiFace(mood: mood, width: 112) }
+            if suki != Suki.never { SukiFace(mood: mood, width: narrow ? 88 : 112) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 19, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
@@ -343,17 +360,23 @@ struct PillHero: View {
                     }
                     .padding(.top, 6).accessibilityHidden(true)
                 }
+                if narrow, let action { button(action).padding(.top, 10) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let action {
-                Button(action, action: run).buttonStyle(PillButton(height: 40, inverted: true)).keyboardShortcut(.defaultAction)
-            }
+            if !narrow, let action { button(action) }
         }
         .foregroundStyle(Theme.pillInk)
-        .padding(.leading, suki == Suki.never ? 40 : 12).padding(.trailing, 30).padding(.vertical, 18)
+        .padding(.leading, suki == Suki.never ? (narrow ? 28 : 40) : 12).padding(.trailing, narrow ? 24 : 30).padding(.vertical, 18)
         .frame(minHeight: 112)
-        .background(RoundedRectangle(cornerRadius: 56, style: .circular).fill(Theme.pillFill))
+        .background(RoundedRectangle(cornerRadius: narrow ? 36 : 56, style: .circular).fill(Theme.pillFill))
+        .background(GeometryReader { g in
+            Color.clear.onAppear { narrow = g.size.width < 560 }.onChange(of: g.size.width) { narrow = $0 < 560 }
+        })
+    }
+
+    private func button(_ action: String) -> some View {
+        Button(action, action: run).buttonStyle(PillButton(height: 40, inverted: true)).keyboardShortcut(.defaultAction)
     }
 }
 
@@ -416,5 +439,63 @@ struct PillBubble: View {
         .frame(minHeight: Theme.dockHeight)
         .background(RoundedRectangle(cornerRadius: Theme.dockHeight / 2, style: .circular).fill(Theme.pillFill))
         .shadow(color: .black.opacity(0.14), radius: 12, y: 4)
+    }
+}
+
+/// Largeur au plus `limit`, sans occuper plus que son contenu.
+struct Capped: ViewModifier {
+    let limit: CGFloat
+    init(_ limit: CGFloat) { self.limit = limit }
+    func body(content: Content) -> some View { CappedLayout(limit: limit) { content } }
+
+    private struct CappedLayout: Layout {
+        let limit: CGFloat
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            guard let s = subviews.first else { return .zero }
+            let most = min(limit, proposal.width ?? limit)
+            let ideal = s.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height))
+            return ideal.width <= most ? ideal : s.sizeThatFits(ProposedViewSize(width: most, height: proposal.height))
+        }
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+        }
+    }
+}
+
+/// Éléments posés à la suite, qui passent à la ligne quand la place manque.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+    var lineSpacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        let rows = arrange(width, subviews)
+        return CGSize(width: width.isFinite ? width : rows.width, height: rows.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = arrange(bounds.width, subviews)
+        for (s, at) in zip(subviews, rows.places) {
+            s.place(at: CGPoint(x: bounds.minX + at.minX, y: bounds.minY + at.minY), proposal: ProposedViewSize(at.size))
+        }
+    }
+
+    private func arrange(_ width: CGFloat, _ subviews: Subviews) -> (places: [CGRect], width: CGFloat, height: CGFloat) {
+        var places: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0, first = 0
+        func center() {
+            for i in first..<places.count { places[i].origin.y = y + (line - places[i].height) / 2 }
+        }
+        for s in subviews {
+            var size = s.sizeThatFits(.unspecified)
+            if size.width > width { size = s.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if x > 0 && x + size.width > width { center(); first = places.count; x = 0; y += line + lineSpacing; line = 0 }
+            places.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            x += size.width + spacing
+            line = max(line, size.height)
+            widest = max(widest, x - spacing)
+        }
+        center()
+        return (places, widest, y + line)
     }
 }

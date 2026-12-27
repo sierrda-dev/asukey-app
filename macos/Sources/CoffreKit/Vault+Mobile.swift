@@ -13,6 +13,9 @@ extension Vault {
     /// Couleurs des coffres, mêmes valeurs que VaultLook.Colors.
     public static let vaultColors = ["#1a6ef5", "#7c4dff", "#e5484d", "#f5a623", "#1fa463", "#00a3bf", "#d6409f", "#596273"]
 
+    /// La même palette avec un nom pour chaque couleur : le Mac et l'iPhone proposent celle-ci.
+    public static let vaultPalette: [(hex: String, name: String)] = zip(vaultColors, ["Bleu", "Violet", "Rouge", "Orange", "Vert", "Turquoise", "Rose", "Graphite"]).map { ($0, $1) }
+
     /// Icône d'un coffre : propre à chaque utilisateur, même pour un coffre partagé (comme sous Windows).
     public func setVaultIcon(_ id: String, icon: String) throws {
         edit { d in

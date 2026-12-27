@@ -19,6 +19,7 @@ struct ItemEditorView: View {
     @State private var confirmDiscard = false
     /// L'enregistrement a échoué : la saisie reste là, avec la raison.
     @State private var problem: String?
+    @State private var room = Theme.sheetHeight(640)
 
     private var compact: Bool { density == "compact" }
 
@@ -52,7 +53,7 @@ struct ItemEditorView: View {
                     .textFieldStyle(.plain)
                     .font(compact ? .title3.weight(.semibold) : .title2.weight(.semibold))
             }
-            .padding(compact ? 14 : 20)
+            .padding(.horizontal, Theme.sheetPadding).padding(.vertical, compact ? 14 : 20)
             Divider()
             Form {
                 if item.category == .login, let sec = SignInSecurity(draftItem) {
@@ -64,24 +65,27 @@ struct ItemEditorView: View {
                 Section {
                     ForEach(Array(item.category.fields.enumerated()), id: \.offset) { _, f in
                         if f.key == "password" {
-                            HStack {
-                                SecureOrPlainField(label: caps(f.label), text: binding(f.key))
-                                Button { showGenerator = true } label: { Image(systemName: "key.viewfinder") }
-                                    .help("Créer un nouveau mot de passe")
+                            SecureOrPlainField(label: caps(f.label), text: binding(f.key), extra: AnyView(
+                                IconButton("key.viewfinder", "Créer un nouveau mot de passe") { showGenerator = true }
                                     .popover(isPresented: $showGenerator, arrowEdge: .bottom) {
-                                        GeneratorView { pw in fieldValues["password"] = pw; showGenerator = false }
+                                        GeneratorView { pw in fieldValues["password"] = pw; showGenerator = false }.environmentObject(model)
                                     }
-                            }
+                            ))
                             if let pw = fieldValues["password"], !pw.isEmpty { LabeledContent("Robustesse") { StrengthBadge(password: pw) } }
                         } else if f.key == "totp" {
                             SecureOrPlainField(label: caps(f.label), text: binding(f.key))
-                            if let raw = fieldValues["totp"], !raw.isEmpty, let code = try? Totp.code(raw) {
-                                LabeledContent("Code actuel") { HStack(spacing: 8) {
-                                    Text(code.code.count == 6 ? String(code.code.prefix(3)) + " " + String(code.code.suffix(3)) : code.code)
-                                        .font(.body.weight(.medium)).monospacedDigit().foregroundStyle(.primary)
-                                    Text("\(code.secondsLeft) s").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                } }
-                                .accessibilityLabel("Aperçu du code 2FA : \(code.code), \(code.secondsLeft) secondes")
+                            if let raw = fieldValues["totp"], !raw.isEmpty, (try? Totp.code(raw)) != nil {
+                                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                                    if let code = try? Totp.code(raw, at: ctx.date) {
+                                        LabeledContent("Code actuel") { HStack(spacing: 8) {
+                                            Text(TotpRow.spaced(code.code))
+                                                .font(.body.weight(.medium)).monospacedDigit().foregroundStyle(.primary)
+                                            Text("\(code.secondsLeft) s").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                                .frame(minWidth: 26, alignment: .trailing)
+                                        } }
+                                        .accessibilityLabel("Aperçu du code 2FA : \(code.code), \(code.secondsLeft) secondes")
+                                    }
+                                }
                             }
                         } else if f.secret {
                             SecureOrPlainField(label: caps(f.label), text: binding(f.key))
@@ -96,10 +100,10 @@ struct ItemEditorView: View {
                     ForEach($custom) { $c in
                         HStack {
                             TextField("Libellé", text: $c.label, prompt: Text("Libellé")).labelsHidden().frame(width: compact ? 120 : 160)
-                            if c.isSecret { SecureOrPlainField(label: "Valeur", text: $c.value) }
-                            else { TextField("Valeur", text: $c.value) }
+                            if c.isSecret { SecureOrPlainField(label: "Valeur", text: $c.value, bare: true) }
+                            else { TextField("Valeur", text: $c.value, prompt: Text("Valeur")).labelsHidden() }
                             Button { custom.removeAll { $0.id == c.id } } label: { Image(systemName: "minus.circle.fill") }
-                                .buttonStyle(.borderless).foregroundStyle(.red).help("Retirer ce champ")
+                                .buttonStyle(.borderless).foregroundStyle(Theme.alert).help("Retirer ce champ").accessibilityLabel("Retirer ce champ")
                         }
                     }
                     Menu("Ajouter un champ") {
@@ -127,12 +131,12 @@ struct ItemEditorView: View {
             if let problem {
                 Label(problem, systemImage: "exclamationmark.circle.fill").font(.callout).foregroundStyle(Theme.alert)
                     .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, compact ? 12 : 16).padding(.top, 12)
+                    .padding(.horizontal, Theme.sheetPadding).padding(.top, 12)
             }
             Group {
                 if confirmDiscard {
                     HStack(spacing: 10) {
-                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+                        Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.warn)
                         Text(isNew ? "Abandonner ce nouvel élément ?" : "Abandonner tes modifications ?").font(.body.weight(.semibold))
                         Spacer()
                         Button("Continuer la saisie") { withAnimation(.easeOut(duration: 0.15)) { confirmDiscard = false } }
@@ -151,12 +155,12 @@ struct ItemEditorView: View {
                 }
             }
             .buttonStyle(SoftPillButton(height: 32))
-            .padding(compact ? 12 : 16)
+            .padding(.horizontal, Theme.sheetPadding).padding(.vertical, compact ? 12 : 16)
             .transition(.opacity)
         }
         .tint(Theme.control)
         .interactiveDismissDisabled(dirty)
-        .frame(width: compact ? 520 : 560, height: compact ? 560 : 640)
+        .frame(width: Theme.sheetWide, height: min(room, compact ? 560 : 640))
     }
 
     /// Quelque chose a-t-il été saisi ou changé depuis l'ouverture ?
@@ -191,16 +195,33 @@ struct ItemEditorView: View {
 struct SecureOrPlainField: View {
     let label: String
     @Binding var text: String
+    /// Sans libellé à gauche (champ personnalisé).
+    var bare = false
+    /// Bouton posé avant l'œil, qui reste aligné sur celui des autres champs.
+    var extra: AnyView?
     @State private var visible = false
 
     var body: some View {
-        HStack {
-            if visible { TextField(label, text: $text, prompt: Text("Facultatif")).font(.system(.body, design: .monospaced)) }
-            else { SecureField(label, text: $text, prompt: Text("Facultatif")) }
-            Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye") }
-                .buttonStyle(.borderless).help(visible ? "Masquer" : "Afficher")
+        let prompt = Text(bare ? label : "Facultatif")
+        HStack(spacing: 4) {
+            Group {
+                if visible { TextField(label, text: $text, prompt: prompt).font(.system(.body, design: .monospaced)) }
+                else { SecureField(label, text: $text, prompt: prompt) }
+            }
+            .modifier(HiddenLabel(on: bare))
+            HStack(spacing: 0) {
+                if let extra { extra }
+                IconButton(visible ? "eye.slash" : "eye", visible ? "Masquer" : "Afficher") { visible.toggle() }
+            }
+            .frame(height: 18)
         }
     }
+}
+
+private struct HiddenLabel: ViewModifier {
+    let on: Bool
+    @ViewBuilder
+    func body(content: Content) -> some View { if on { content.labelsHidden() } else { content } }
 }
 
 /// Générateur : Annuler · ↻ · Utiliser, aperçu coloré (chiffres en bleu, symboles en rouge), robustesse, type,
@@ -217,12 +238,11 @@ struct GeneratorView: View {
             HStack {
                 Button("Annuler") { dismiss() }
                 Spacer()
-                Button { regenerate() } label: { Image(systemName: "arrow.clockwise") }.buttonStyle(.borderless).help("Générer un autre")
-                Spacer()
                 Button("Utiliser") { model.generator = options; use(value) }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction)
             }
+            .overlay { IconButton("arrow.clockwise", "Générer un autre") { regenerate() } }
             VStack(alignment: .leading, spacing: 0) {
-                colored(value).font(.system(size: 16, design: .monospaced)).textSelection(.enabled)
+                FieldRow.colored(value).font(.system(size: 16, design: .monospaced)).textSelection(.enabled)
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 let s = Strength.evaluate(value)
                 GeometryReader { g in
@@ -268,13 +288,4 @@ struct GeneratorView: View {
     }
 
     private func regenerate() { value = Generator.generate(options) }
-
-    private func colored(_ s: String) -> Text {
-        s.reduce(Text("")) { acc, ch in
-            let t = Text(String(ch))
-            if ch.isASCII && ch.isNumber { return acc + t.foregroundColor(Theme.link) }
-            if !ch.isLetter && !ch.isNumber { return acc + t.foregroundColor(.red) }
-            return acc + t
-        }
-    }
 }

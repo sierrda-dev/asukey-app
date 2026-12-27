@@ -5,10 +5,10 @@ import SwiftUI
 /// Couleurs, icônes et formes communes (mêmes principes que la version Windows : tuiles en carré arrondi,
 /// arrondi proportionnel à la taille).
 enum Theme {
-    static func tileRadius(_ size: CGFloat) -> CGFloat { (size * 0.22).rounded() }
+    static func tileRadius(_ size: CGFloat) -> CGFloat { (size * 0.28).rounded() }
 
     /// Couleur de la robustesse (0 très faible … 4 excellent).
-    static func strength(_ score: Int) -> Color { score <= 1 ? .red : score == 2 ? .orange : .green }
+    static func strength(_ score: Int) -> Color { score <= 1 ? alert : score == 2 ? warn : good }
 
     /// Bleu d'asukey (#0570EB, comme Windows 0.3.1), quand aucune couleur d'accent n'est choisie dans Apparence.
     static let asukeyBlue = Color(red: 0x05 / 255, green: 0x70 / 255, blue: 0xEB / 255)
@@ -17,8 +17,8 @@ enum Theme {
     /// 2FA jaune, clé d'accès vert, en pastilles pleines avec une coche foncée, les mêmes en clair et en sombre.
     static let stepPassword = hex("#F08C1A")
     static let stepTwoFactor = hex("#F2C230")
-    static let stepPasskey = hex("#2FAE62")
-    static let stepInk = hex("#1C1500")
+    static let stepPasskey = hex("#3CB867")
+    static let stepInk = hex("#1F1604")
 
     /// Couleur qui suit le thème clair ou sombre.
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -140,16 +140,21 @@ enum Theme {
         Preset("", "Bleu asukey"), Preset("#7C3AED", "Violet"), Preset("#DB2777", "Rose"), Preset("#DC2626", "Rouge"), Preset("#EA580C", "Orange"),
         Preset("#CA8A04", "Ambre"), Preset("#16A34A", "Vert"), Preset("#0D9488", "Turquoise"), Preset("#475569", "Graphite"),
     ]
-    /// Couleurs des coffres.
-    static let vaultPresets: [Preset] = [
-        Preset("#1a6ef5", "Bleu"), Preset("#7c3aed", "Violet"), Preset("#db2777", "Rose"), Preset("#dc2626", "Rouge"), Preset("#ea580c", "Orange"),
-        Preset("#ca8a04", "Ambre"), Preset("#16a34a", "Vert"), Preset("#0d9488", "Turquoise"), Preset("#475569", "Graphite"),
-    ]
+    /// Couleurs des coffres : la palette commune à Windows et à l'iPhone.
+    static let vaultPresets: [Preset] = Vault.vaultPalette.map { Preset($0.hex, $0.name) }
 
-    static func date(_ ms: Int64) -> String {
+    /// Même palette, avec la couleur actuelle d'un coffre quand elle n'en fait pas partie.
+    static func vaultChoices(_ current: String) -> [Preset] {
+        current.isEmpty || vaultPresets.contains { $0.hex.caseInsensitiveCompare(current) == .orderedSame }
+            ? vaultPresets : vaultPresets + [Preset(current, "Couleur actuelle")]
+    }
+
+    static func date(_ ms: Int64) -> String { date(Date(timeIntervalSince1970: Double(ms) / 1000)) }
+
+    static func date(_ d: Date) -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "fr_FR"); f.dateStyle = .medium; f.timeStyle = .short
-        return f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
+        return f.string(from: d)
     }
 
     /// Luminance relative d'une couleur « #RRGGBB » : sombre en dessous de 0,4.
@@ -260,7 +265,7 @@ struct VaultPill: View {
     }
 }
 
-/// Photo du profil en carré arrondi (même forme que les tuiles), ou initiales.
+/// Photo du profil ronde, partout dans l'app, ou initiales.
 struct Avatar: View {
     let name: String
     let photo: String?
@@ -278,7 +283,7 @@ struct Avatar: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous))
+        .clipShape(Circle())
     }
 
     private var initials: String {
@@ -352,7 +357,7 @@ struct StrengthBadge: View {
 
     var body: some View {
         let s = Strength.evaluate(password)
-        let tint = s.score <= 1 ? Theme.alert : s.score == 2 ? Theme.warn : Theme.good
+        let tint = Theme.strength(s.score)
         HStack(spacing: 8) {
             Text(s.label).font(.callout.weight(.medium)).foregroundStyle(tint)
             HStack(spacing: 2.5) {
@@ -455,6 +460,29 @@ struct QuietButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
+    }
+}
+
+/// Bouton texte d'une barre (« Options », « Filtrer ») : un fond au survol, et tant que sa pilule est ouverte.
+struct BarButton: ButtonStyle {
+    var on = false
+    var tint: Color = .primary
+
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, on: on, tint: tint) }
+
+    private struct Face: View {
+        let configuration: Configuration
+        let on: Bool
+        let tint: Color
+        @State private var hover = false
+
+        var body: some View {
+            configuration.label.font(.system(size: 14, weight: .medium)).foregroundStyle(tint).lineLimit(1)
+                .padding(.horizontal, 10).frame(height: 28)
+                .background(Capsule().fill(Color.primary.opacity(on || configuration.isPressed ? 0.1 : hover ? 0.06 : 0)))
+                .contentShape(Capsule())
+                .onHover { hover = $0 }
+        }
     }
 }
 

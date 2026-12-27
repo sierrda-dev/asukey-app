@@ -9,56 +9,123 @@ struct SecureSendSheet: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let item: Item
-    @State private var days = 7
+    @State private var hours = 7 * 24
     @State private var recipients = ""
+    @State private var excluded: Set<Int> = []
+    @State private var withNotes = false
     @State private var package: SecureSend.Package?
+    @State private var saved = false
+    @State private var copied: String?
     @State private var problem: String?
     @State private var busy = false
     @State private var shown = false
 
+    private var choices: [SecureSend.Field] { SecureSend.choices(for: item) }
+    private var chosen: [SecureSend.Field] { choices.enumerated().filter { !excluded.contains($0.offset) }.map(\.element) }
+    private var empty: Bool { chosen.isEmpty && !(withNotes && !item.notes.isEmpty) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Envoi sécurisé").font(.title2.bold())
-            Text("asukey crée une page HTML chiffrée. Envoie le fichier et le code par deux canaux différents. Le destinataire ouvre la page dans son navigateur, sans compte.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Picker("Disponible pendant", selection: $days) {
-                Text("1 jour").tag(1); Text("7 jours").tag(7); Text("30 jours").tag(30)
-            }
-            TextField("Destinataires (facultatif, séparés par des virgules)", text: $recipients)
-            if let package {
-                Text("Code à transmettre à part").font(.headline)
-                ForEach(package.codes.keys.sorted(), id: \.self) { name in
-                    HStack {
-                        Text(name.isEmpty ? "Code" : name).foregroundStyle(.secondary)
-                        Text(package.codes[name] ?? "").font(.body.monospaced()).textSelection(.enabled)
-                        Spacer()
-                        Button("Copier") { model.copy(package.codes[name] ?? "", secret: true, what: "Code copié") }
-                    }
-                }
-            }
-            if let problem { Text(problem).foregroundStyle(.red).font(.callout) }
-            HStack {
-                if busy { ProgressView().controlSize(.small); Text("Chiffrement…").font(.callout).foregroundStyle(.secondary) }
-                Spacer()
-                Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(package == nil ? "Créer la page…" : "Enregistrer la page…") { create() }
-                    .keyboardShortcut(.defaultAction).buttonStyle(PillButton()).disabled(busy)
-            }
+        Group {
+            if let package { done(package) } else { form }
         }
         .buttonStyle(SoftPillButton(height: 32))
-        .padding(22)
-        .frame(width: 520)
         .onAppear { shown = true }
         .onDisappear { shown = false }
     }
 
+    private var form: some View {
+        SheetLayout(title: "Envoi sécurisé", detail: "asukey crée une page HTML chiffrée. Envoie le fichier et le code par deux canaux différents. Le destinataire ouvre la page dans son navigateur, sans compte.") {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("À envoyer").font(.callout.weight(.medium))
+                    let list = choices
+                    let count = list.count + (item.notes.isEmpty ? 0 : 1)
+                    if count == 0 {
+                        Text("Cet élément n'a rien à envoyer.").foregroundStyle(.secondary)
+                    } else {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(list.indices, id: \.self) { i in
+                                    Toggle(list[i].label, isOn: Binding(get: { !excluded.contains(i) }, set: { on in
+                                        if on { excluded.remove(i) } else { excluded.insert(i) }
+                                    }))
+                                    .frame(height: 24)
+                                }
+                                if !item.notes.isEmpty { Toggle("Inclure les notes", isOn: $withNotes).frame(height: 24) }
+                            }
+                            .toggleStyle(.checkbox).tint(Theme.control).lineLimit(1)
+                            .padding(.horizontal, 12).padding(.vertical, 6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .frame(height: min(CGFloat(count) * 24 + 12, 168))
+                        .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Color.primary.opacity(0.05)))
+                    }
+                }
+                SheetField(label: "Destinataires (facultatif)") {
+                    TextField("Destinataires", text: $recipients, prompt: Text("Marie, Paul…"))
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Disponible pendant").font(.callout.weight(.medium))
+                    PillSegments(label: "Disponible pendant", selection: $hours,
+                                 options: [(1, "1 heure"), (24, "1 jour"), (168, "7 jours"), (720, "30 jours")])
+                }
+                if let problem { Text(problem).foregroundStyle(Theme.alert).font(.callout).fixedSize(horizontal: false, vertical: true) }
+            }
+            .disabled(busy)
+        } actions: {
+            if busy { ProgressView().controlSize(.small); Text("Chiffrement…").font(.callout).foregroundStyle(.secondary).padding(.trailing, 4) }
+            Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Créer la page…") { create() }
+                .keyboardShortcut(.defaultAction).buttonStyle(PillButton()).disabled(busy || empty)
+        }
+    }
+
+    private func done(_ package: SecureSend.Package) -> some View {
+        let names = package.codes.keys.sorted()
+        return SheetLayout(title: saved ? "Page enregistrée" : "Page prête",
+                           detail: saved ? "Transmets le code à part, par un autre moyen que le fichier." : "Enregistre la page, puis transmets le code à part.") {
+            VStack(alignment: .leading, spacing: 12) {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(names, id: \.self) { name in
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(name.isEmpty ? "Code" : name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    Text(package.codes[name] ?? "").font(.body.monospaced()).textSelection(.enabled)
+                                }
+                                Spacer(minLength: 8)
+                                Button(copied == name ? "Copié" : "Copier") {
+                                    model.copy(package.codes[name] ?? "", secret: true, what: "Code copié")
+                                    copied = name
+                                }
+                                .buttonStyle(SoftPillButton())
+                                .accessibilityLabel(name.isEmpty ? "Copier le code" : "Copier le code de \(name)")
+                            }
+                            .padding(.horizontal, 12).frame(height: 48)
+                        }
+                    }
+                }
+                .frame(height: min(CGFloat(names.count) * 48, 240))
+                .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Color.primary.opacity(0.05)))
+                if let problem { Text(problem).foregroundStyle(Theme.alert).font(.callout).fixedSize(horizontal: false, vertical: true) }
+            }
+        } actions: {
+            Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
+            if saved {
+                Button("Enregistrer une autre copie…") { save(package) }
+            } else {
+                Button("Enregistrer la page…") { save(package) }.keyboardShortcut(.defaultAction).buttonStyle(PillButton())
+            }
+        }
+    }
+
     private func create() {
-        guard !busy else { return }
+        guard !busy, package == nil, !empty else { return }
         problem = nil
         busy = true
-        let fields = sendFields(item)
-        let names = recipients.split(separator: ",").map(String.init)
-        let title = item.title, note = item.notes, validity = TimeInterval(days * 86_400)
+        let fields = chosen
+        let names = recipients.split(whereSeparator: { $0 == "," || $0 == ";" }).map(String.init)
+        let title = item.title, note = withNotes ? item.notes : "", validity = TimeInterval(hours * 3_600)
         let sender = model.vault?.profileName.isEmpty == false ? model.vault!.profileName : "asukey"
         let session = model.session
         Task { @MainActor in
@@ -69,26 +136,24 @@ struct SecureSendSheet: View {
                 }.value
                 guard shown, model.session == session else { return }
                 package = made
-                guard let url = Panels.save("\(item.title)-envoi.html", ext: "html", title: "Enregistrer l'envoi sécurisé") else { return }
-                try made.html.write(to: url, atomically: true, encoding: .utf8)
-                model.run("Envoi sécurisé enregistré") {
-                    try $0.recordSend(itemId: item.id, title: item.title, recipients: names.map { $0.trimmingCharacters(in: .whitespaces) })
-                }
+                save(made)
             } catch {
                 problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
         }
     }
 
-    private func sendFields(_ item: Item) -> [SecureSend.Field] {
-        var out: [SecureSend.Field] = []
-        for f in item.category.fields where !item.field(f.key).isEmpty {
-            out.append(.init(label: f.label, value: item.field(f.key), secret: f.secret))
+    /// Enregistre la page déjà créée : les codes affichés restent les siens.
+    private func save(_ made: SecureSend.Package) {
+        problem = nil
+        guard let url = Panels.save("\(item.title)-envoi.html", ext: "html", title: "Enregistrer l'envoi sécurisé") else { return }
+        do { try made.html.write(to: url, atomically: true, encoding: .utf8) }
+        catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription; return }
+        guard !saved else { return }
+        saved = true
+        model.run("Envoi sécurisé enregistré") {
+            try $0.recordSend(itemId: item.id, title: item.title, recipients: made.codes.keys.sorted())
         }
-        for c in item.custom where !c.value.isEmpty {
-            out.append(.init(label: c.label, value: c.value, secret: c.isSecret))
-        }
-        return out
     }
 }
 
@@ -101,22 +166,24 @@ struct OpenSendSheet: View {
     @State private var busy = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Ouvrir un envoi reçu").font(.title2.bold())
-            Text("Choisis la page HTML, puis saisis le code reçu à part.").font(.callout).foregroundStyle(.secondary)
-            SecureField("Code", text: $code)
-            if let result { Text(result).textSelection(.enabled).font(.callout) }
-            if let problem { Text(problem).foregroundStyle(.red) }
-            HStack {
-                if busy { ProgressView().controlSize(.small); Text("Ouverture…").font(.callout).foregroundStyle(.secondary) }
-                Spacer()
-                Button("Fermer") { dismiss() }
-                Button("Choisir la page…") { open() }.keyboardShortcut(.defaultAction).buttonStyle(PillButton()).disabled(busy || code.trimmingCharacters(in: .whitespaces).isEmpty)
+        SheetLayout(title: "Ouvrir un envoi reçu", detail: "Saisis le code reçu à part, puis choisis la page HTML.") {
+            VStack(alignment: .leading, spacing: 12) {
+                SecureField("Code", text: $code).modifier(PillField())
+                if let result {
+                    ScrollView {
+                        Text(result).textSelection(.enabled).font(.callout)
+                            .frame(maxWidth: .infinity, alignment: .leading).padding(12)
+                    }
+                    .frame(height: 200)
+                    .background(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous).fill(Color.primary.opacity(0.05)))
+                }
+                if let problem { Text(problem).font(.callout).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true) }
             }
+        } actions: {
+            if busy { ProgressView().controlSize(.small); Text("Ouverture…").font(.callout).foregroundStyle(.secondary).padding(.trailing, 4) }
+            Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Choisir la page…") { open() }.keyboardShortcut(.defaultAction).buttonStyle(PillButton()).disabled(busy || code.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-        .buttonStyle(SoftPillButton(height: 32))
-        .padding(22)
-        .frame(width: 460)
     }
 
     private func open() {
@@ -225,7 +292,7 @@ struct PasswordChangePage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel("Nouveau mot de passe").accessibilityValue(flow.proposed)
             Spacer(minLength: 0)
-            if stage != .copy { IconButton("doc.on.doc", "Copier à nouveau") { if keep(flow, item) { update(flow) } } }
+            if stage != .copy { IconButton("doc.on.doc", "Copier à nouveau") { if keep(flow, item) { update(flow) } }.frame(height: 20) }
         }
         .padding(.horizontal, 20).padding(.vertical, 12).frame(minHeight: 46)
         .background(RoundedRectangle(cornerRadius: 23, style: .circular).fill(Color.primary.opacity(0.07)))
@@ -403,6 +470,7 @@ struct PrivacyTab: View {
     @AppStorage("breachCheck") private var breachCheck = false
     @AppStorage("updatesCheck") private var updatesCheck = true
     @AppStorage(SiteLogos.settingKey) private var siteLogos = true
+    @State private var openingSend = false
 
     var body: some View {
         Form {
@@ -425,13 +493,15 @@ struct PrivacyTab: View {
             }
             Section("Envoi sécurisé") {
                 LabeledContent {
-                    Button("Ouvrir…") { model.openingSend = true }.disabled(model.vault == nil)
+                    Button("Ouvrir…") { openingSend = true }.disabled(model.vault == nil)
                 } label: {
                     Text("Ouvrir un envoi reçu")
                     Text("La page HTML et le code reçus d'un autre utilisateur d'asukey.")
                 }
             }
         }
+        .sheet(isPresented: $openingSend) { OpenSendSheet().environmentObject(model).modifier(AccentTint()) }
+        .onChange(of: model.phase) { if $0 != .unlocked { openingSend = false } }
     }
 }
 
@@ -473,7 +543,10 @@ struct ShortcutsTab: View {
     private let rows: [(String, String)] = [
         ("⌘F", "Rechercher"), ("⌘N", "Nouvel identifiant"), ("⌘E", "Modifier"),
         ("⌘D", "Favori"), ("⇧⌘C", "Copier le mot de passe"), ("⌥⌘C", "Copier le nom d'utilisateur"),
-        ("⌃⌘C", "Copier le code 2FA"), ("⇧⌘L", "Verrouiller"), ("⇧⌘,", "Compte"), ("⌘,", "Réglages"),
+        ("⌃⌘C", "Copier le code 2FA"), ("⇧⌘O", "Ouvrir le site"),
+        ("⌘A", "Tout sélectionner"), ("⇧⌘A", "Tout désélectionner"),
+        ("⌘[", "Page précédente"), ("⌘]", "Page suivante"), ("⌃⌘S", "Afficher ou masquer la barre latérale"),
+        ("⇧⌘L", "Verrouiller"), ("⇧⌘,", "Compte"), ("⌘,", "Réglages"),
     ]
 
     var body: some View {
@@ -510,7 +583,7 @@ struct DeveloperTab: View {
                         }
                     }
                 }
-                Button("Nouvelle clé SSH") { model.newItem(.sshkey) }
+                Button("Nouvelle clé SSH") { model.newItem(.sshkey) }.disabled(model.vault == nil)
                 Text("L'agent SSH de la version Windows (ssh et git sans fichier sur le disque) n'est pas encore disponible sur Mac. Les clés restent dans le coffre et se copient depuis la fiche.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -522,16 +595,22 @@ struct EmergencyTab: View {
     @EnvironmentObject var model: AppModel
     @State private var code = ""
     @State private var note = ""
+    @State private var received: Received?
+
+    private struct Received: Identifiable {
+        let id = UUID()
+        let owner: String
+        let package: String
+        let destination: URL
+    }
 
     var body: some View {
         Form {
             Section("Contact de confiance") {
                 Text("Crée un fichier d'accès d'urgence pour un proche. Lui seul pourra ouvrir une copie de ton coffre, avec son propre asukey. Le fichier reste valable tant que tu ne recrées pas ton coffre.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                TextField("Code de partage du contact", text: $code)
-                    .textFieldStyle(.roundedBorder)
-                TextField("Note (facultatif)", text: $note)
-                    .textFieldStyle(.roundedBorder)
+                TextField("Code de partage", text: $code, prompt: Text("COFFRE1-…"))
+                TextField("Note", text: $note, prompt: Text("Facultatif"))
                 Button("Créer le fichier…") { grant() }.disabled(code.trimmingCharacters(in: .whitespaces).isEmpty || model.vault == nil)
                 ForEach(model.vault?.emergencyContacts ?? []) { c in
                     HStack {
@@ -550,6 +629,14 @@ struct EmergencyTab: View {
                 Button(model.deriving ? "Ouverture…" : "Ouvrir…") { openReceived() }.disabled(model.vault == nil || model.deriving)
             }
         }
+        .sheet(item: $received) { r in
+            MasterPasswordSheet(title: "Nouveau mot de passe maître", detail: "Il protège la copie du coffre de \(r.owner).", action: "Ouvrir",
+                                asksCurrent: false) { _, next, _ in
+                try await model.openEmergency(package: r.package, destination: r.destination, newPassword: next)
+            }
+            .modifier(AccentTint())
+        }
+        .onChange(of: model.phase) { if $0 != .unlocked { received = nil } }
     }
 
     private func grant() {
@@ -570,16 +657,7 @@ struct EmergencyTab: View {
             let peek = try Vault.peekEmergency(text)
             guard Panels.confirm("Ouvrir l'accès de \(peek.owner) ?", "asukey crée une copie du coffre. Tu choisiras ensuite un nouveau mot de passe maître.", "Continuer") else { return }
             guard let dest = Panels.save("coffre-\(peek.owner).vault", ext: "vault", title: "Enregistrer la copie du coffre") else { return }
-            let alert = NSAlert()
-            alert.messageText = "Nouveau mot de passe maître"
-            alert.informativeText = "Au moins 10 caractères. Il protège la copie du coffre de \(peek.owner)."
-            let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-            alert.accessoryView = field
-            alert.addButton(withTitle: "Ouvrir")
-            alert.addButton(withTitle: "Annuler")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-            let password = field.stringValue
-            Task { await model.openEmergency(package: text, destination: dest, newPassword: password) }
+            received = Received(owner: peek.owner, package: text, destination: dest)
         } catch { model.report(error) }
     }
 }
@@ -614,7 +692,7 @@ struct GeneratorTab: View {
                     TextField("Site", text: $site)
                     Button("Créer un alias") { Task { await make() } }
                     if !created.isEmpty { Text(created).textSelection(.enabled) }
-                    if let problem { Text(problem).foregroundStyle(.red).font(.caption) }
+                    if let problem { Text(problem).foregroundStyle(Theme.alert).font(.caption) }
                 }
             }
         }
@@ -632,24 +710,22 @@ struct GeneratorTab: View {
 
 struct MasterPasswordRow: View {
     @EnvironmentObject var model: AppModel
+    @State private var changing = false
 
     var body: some View {
-        Button(model.deriving ? "Changement…" : "Changer…") { change() }
+        Button(model.deriving ? "Changement…" : "Changer…") { changing = true }
             .disabled(model.vault == nil || model.deriving)
-    }
-
-    private func change() {
-        guard model.vault != nil else { return }
-        let alert = NSAlert()
-        alert.messageText = "Nouveau mot de passe maître"
-        alert.informativeText = "Au moins 10 caractères. La clé de récupération reste valable."
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Changer")
-        alert.addButton(withTitle: "Annuler")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let sk = model.vaultURL.flatMap { Vault.secretKeyId(of: $0) }.flatMap { Keychain.secretKey(id: $0) }
-        let password = field.stringValue
-        Task { await model.changeMasterPassword(password, secretKey: sk) }
+            .sheet(isPresented: $changing) {
+                let id = model.vault?.secretKeyId
+                let kept = id.flatMap { Keychain.secretKey(id: $0) }
+                MasterPasswordSheet(title: "Changer le mot de passe maître", detail: "La clé de récupération reste valable.", action: "Changer",
+                                    missingSecretKey: id != nil && kept == nil, asksCurrent: true) { current, next, typed in
+                    let sk = kept ?? (typed.isEmpty ? nil : typed)
+                    try await model.changeMasterPassword(current: current, to: next, secretKey: sk)
+                    if kept == nil, let id, let sk { Keychain.storeSecretKey(sk, id: id) }
+                }
+                .modifier(AccentTint())
+            }
+            .onChange(of: model.phase) { if $0 != .unlocked { changing = false } }
     }
 }

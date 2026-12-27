@@ -161,6 +161,7 @@ struct WelcomeView: View {
     @AppStorage(SiteLogos.settingKey) private var siteLogos = true
     @StateObject private var guide = Guide()
     @FocusState private var focus: Field?
+    @State private var recovering = false
 
     private enum Field { case name, password, again, open }
 
@@ -195,6 +196,9 @@ struct WelcomeView: View {
         .toolbarBackground(.hidden, for: .windowToolbar)
         .navigationTitle("")
         .allowsHitTesting(!gliding)
+        .sheet(isPresented: $recovering) {
+            RecoverySheet(file: guide.file, secretKey: guide.secretKey).environmentObject(model).modifier(AccentTint())
+        }
         .task {
             #if CAPTURES
             Guide.current = guide
@@ -272,7 +276,7 @@ struct WelcomeView: View {
             case .name: nameAnswer
             case .password: passwordAnswer
             case .again:
-                VStack(spacing: 22) {
+                VStack(spacing: 20) {
                     field("Le même mot de passe") { SecureField("", text: $guide.again).focused($focus, equals: .again) }
                     choices { main("Créer mon coffre…", create) }
                 }
@@ -310,7 +314,7 @@ struct WelcomeView: View {
     private var nameAnswer: some View {
         VStack(spacing: 20) {
             HStack(spacing: 14) {
-                Avatar(name: guide.name, photo: guide.photo, size: 68).clipShape(Circle()).accessibilityHidden(true)
+                Avatar(name: guide.name, photo: guide.photo, size: 68).accessibilityHidden(true)
                 Button(guide.photo == nil ? "Ajouter une photo…" : "Retirer la photo") {
                     guide.photo = guide.photo == nil ? model.pickPhoto() : nil
                 }
@@ -322,7 +326,7 @@ struct WelcomeView: View {
     }
 
     private var passwordAnswer: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 20) {
             VStack(spacing: 10) {
                 field("Mot de passe maître") { SecureField("", text: $guide.password).focused($focus, equals: .password) }
                 StrengthBadge(password: guide.password).opacity(guide.password.isEmpty ? 0 : 1).accessibilityHidden(guide.password.isEmpty)
@@ -366,14 +370,17 @@ struct WelcomeView: View {
     }
 
     private var openAnswer: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 20) {
             field(guide.file?.lastPathComponent ?? "Mot de passe maître") {
                 SecureField("Mot de passe maître", text: $guide.password).focused($focus, equals: .open)
             }
             if let id = guide.file.flatMap({ Vault.secretKeyId(of: $0) }), Keychain.secretKey(id: id) == nil {
                 field("Clé secrète, depuis ton kit d'urgence") { TextField("C7-…", text: $guide.secretKey).font(.system(.body, design: .monospaced)) }
             }
-            choices { main("Ouvrir mon coffre") { Task { await guide.open(model); if guide.remark != nil { focus = .open } } } }
+            choices {
+                Button("Mot de passe oublié ?") { recovering = true }
+                main("Ouvrir mon coffre") { Task { await guide.open(model); if guide.remark != nil { focus = .open } } }
+            }
         }
     }
 

@@ -78,6 +78,45 @@ public final class Vault: @unchecked Sendable {
         try await Task.detached(priority: .userInitiated) { try open(url: url, dataKey: dataKey, allowOlder: allowOlder) }.value
     }
 
+    /// Vrai si ce fichier de coffre a une clé de récupération.
+    public static func hasRecovery(at url: URL) -> Bool {
+        guard let d = try? FileIO.read(url), let f = try? VaultFile.parse(d) else { return false }
+        return f.recovery?.object != nil
+    }
+
+    /// Ouvre avec la clé de récupération du kit d'urgence et pose aussitôt un nouveau mot de passe maître
+    /// (OpenWithRecovery puis ChangePasswordAsync côté Windows). Le coffre n'est rendu qu'une fois ce mot de passe écrit.
+    /// La clé de récupération reste valable. Une clé secrète exigée est gardée, sauf `dropSecretKey`.
+    public static func recover(url: URL, code: String, newPassword: String, secretKey: String? = nil,
+                               dropSecretKey: Bool = false, allowOlder: Bool = false) async throws -> Vault {
+        guard newPassword.count >= 10 else { throw VaultError("PASSWORD_SHORT", "Choisis un mot de passe maître d'au moins 10 caractères") }
+        return try await Task.detached(priority: .userInitiated) {
+            let file = try VaultFile.parse(try FileIO.read(url))
+            guard let block = file.recovery, block.object != nil else {
+                throw VaultError("NO_RECOVERY", "Aucune clé de récupération n'a été créée pour ce coffre")
+            }
+            var key = try Vault.unwrapRecovery(block, code: code)
+            defer { Bytes.wipe(&key) }
+            guard key.count == 32 else { throw VaultError("FORMAT") }
+            if let skId = file.secretKeyId, !dropSecretKey {
+                guard let sk = secretKey, !sk.isEmpty else { throw VaultError("SECRET_KEY") }
+                guard try SecretKey.id(of: sk) == skId else { throw VaultError("SECRET_KEY_WRONG") }
+            }
+            let v = try Vault(url: url, file: file, dek: key)
+            try v.checkRollback(allowOlder: allowOlder)
+            let next = try MasterKey.derive(newPassword)
+            v.audit("unlock_recovery")
+            try v.changeMasterPassword(next, secretKey: secretKey, dropSecretKey: dropSecretKey)
+            return v
+        }.value
+    }
+
+    /// Enveloppe actuelle du mot de passe maître, pour le vérifier hors du fil qui utilise ce coffre.
+    public var passwordCheck: PasswordCheck { PasswordCheck(kdfJSON: kdfJSON, wrap: wrap) }
+
+    /// Identifiant de la clé secrète exigée par ce coffre.
+    public var secretKeyId: String? { wrap["sk"]?.string }
+
     private func checkRollback(allowOlder: Bool) throws {
         let updated = data["updated"]?.int64 ?? 0
         if !allowOlder, let store = Vault.seenStore, let key = seenKey {

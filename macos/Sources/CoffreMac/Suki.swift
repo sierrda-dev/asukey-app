@@ -104,10 +104,13 @@ struct SukiDock: View {
         let home = open && shown && !hero && !model.bulkActive
         let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
         let corner: UnitPoint = .bottomTrailing
+        let toast = model.toastInSettings ? nil : model.toast
+        let face = open && shown && !hero
         ZStack(alignment: .bottomTrailing) {
-            if let text = model.toast {
-                PillBubble(mood: model.toastSecret ? .away : .calm, face: open && shown && !hero, title: text,
+            if let text = toast {
+                PillBubble(mood: model.toastSecret ? .away : .calm, face: face, title: text,
                            action: model.toastUndo?.label, run: undo)
+                    .frame(maxWidth: face ? 620 : 560, alignment: open && shown ? .trailing : .center)
                     .allowsHitTesting(model.toastUndo != nil) // un simple message ne gêne pas les clics
                     .id(text)
                     .transition(Motion.popping(from: shown ? corner : .bottom))
@@ -122,6 +125,13 @@ struct SukiDock: View {
                            action: a.action, run: { withAnimation(Motion.pop) { model.sukiOpen = nil }; a.go?() },
                            later: a.key != nil && a.action != nil ? "Plus tard" : "Fermer", postpone: { later(a) })
                     .frame(maxWidth: 620, alignment: .trailing)
+                    .onExitCommand { later(a) }
+                    .background {
+                        // Conseil demandé : Échap le referme, sauf quand une pilule ouverte le prend déjà.
+                        if model.sukiOpen != nil && model.openPill == nil {
+                            Button("Fermer") { later(a) }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                        }
+                    }
                     .id(a.title)
                     .transition(Motion.popping(from: corner))
             } else if home {
@@ -140,9 +150,10 @@ struct SukiDock: View {
             }
         }
         .padding(.leading, 24).padding(.trailing, Theme.dockTrailing)
-        .padding(.bottom, Theme.dockBottom + (model.bulkActive ? Theme.dockHeight + 14 : 0))
+        // Avant l'ouverture du coffre, au-dessus du pied de page de l'écran verrouillé ou de l'accueil.
+        .padding(.bottom, !open ? 64 : Theme.dockBottom + (model.bulkActive ? Theme.dockHeight + 14 : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: open && shown ? .bottomTrailing : .bottom)
-        .animation(Motion.pop, value: model.toast)
+        .animation(Motion.pop, value: toast)
         .animation(Motion.pop, value: model.unsaved)
         .animation(Motion.pop, value: advice?.title)
         .animation(Motion.pop, value: home)
@@ -194,7 +205,8 @@ extension AppModel {
 
     /// Suki propose déjà « Le changer » pour cet élément : la fiche ne répète pas le bouton.
     func sukiSpeaks(for item: Item) -> Bool {
-        (UserDefaults.standard.string(forKey: Suki.key) ?? Suki.always) == Suki.always && openId == item.id && sukiUrgent != nil
+        (UserDefaults.standard.string(forKey: Suki.key) ?? Suki.always) == Suki.always && !bulkActive && unsaved == nil
+            && openId == item.id && sukiUrgent != nil
     }
 
     /// Conseil du moment, demandé au clic.

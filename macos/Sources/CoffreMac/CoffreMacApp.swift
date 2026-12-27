@@ -37,7 +37,13 @@ struct CoffreMacApp: App {
                     .disabled(!model.ready)
             }
             CommandGroup(replacing: .sidebar) {
-                Button(sidebarShown ? "Masquer la barre latérale" : "Afficher la barre latérale", systemImage: "sidebar.left") { sidebarShown.toggle() }
+                Button(sidebarShown && !model.sidebarFolded ? "Masquer la barre latérale" : "Afficher la barre latérale", systemImage: "sidebar.left") {
+                    let visible = sidebarShown && !model.sidebarFolded
+                    withAnimation(.easeOut(duration: 0.22)) {
+                        sidebarShown = !visible
+                        if !visible { model.sidebarFolded = false }
+                    }
+                }
                     .keyboardShortcut("s", modifiers: [.command, .control])
                     .disabled(!model.ready)
                 Button("Page précédente", systemImage: "arrow.left") { model.goBack() }
@@ -171,10 +177,12 @@ struct RootView: View {
             if model.phase == .welcome || model.guiding { WelcomeView() }
             SukiDock()
         }
-        .alert("asukey", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        .alert("asukey", isPresented: Binding(get: { !model.errorInSettings && model.error != nil }, set: { if !$0 && !model.errorInSettings { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
-        .sheet(item: $model.update) { info in UpdateSheet(info: info) }
+        .sheet(item: Binding(get: { model.updateInSettings ? nil : model.update }, set: { if $0 == nil && !model.updateInSettings { model.update = nil } })) { info in
+            UpdateSheet(info: info)
+        }
         .modifier(AccentTint())
         .modifier(SettingsOpener())
         .onAppear {
@@ -193,37 +201,33 @@ struct UpdateSheet: View {
     @State private var problem: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Mise à jour disponible").font(.title2.bold())
-            Text("asukey \(info.version) est disponible. Tu utilises la version \(UpdateInfo.current).")
-            if !info.notes.isEmpty {
-                Text("Nouveautés").font(.headline)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(info.notes, id: \.self) { n in Text("•  " + n).fixedSize(horizontal: false, vertical: true) }
-                    }
-                }.frame(maxHeight: 220)
-            }
-            Text("asukey télécharge le fichier .dmg, vérifie qu'il est bien celui signé par l'éditeur, puis l'ouvre : glisse asukey dans Applications pour remplacer l'ancienne version. Ton coffre est conservé.")
-                .font(.callout).foregroundStyle(.secondary)
-            if let problem { Text(problem).font(.callout).foregroundStyle(.red) }
-            HStack {
-                if busy { ProgressView().controlSize(.small); Text("Téléchargement et vérification…").font(.callout).foregroundStyle(.secondary) }
-                Spacer()
-                Button("Plus tard") { dismiss() }.disabled(busy)
-                Button("Télécharger") {
-                    busy = true; problem = nil
-                    Task {
-                        defer { busy = false }
-                        do { _ = try await info.downloadAndOpen(); dismiss() }
-                        catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
-                    }
+        SheetLayout(title: "Mise à jour disponible", detail: "asukey \(info.version) est disponible. Tu utilises la version \(UpdateInfo.current).") {
+            VStack(alignment: .leading, spacing: 12) {
+                if !info.notes.isEmpty {
+                    Text("Nouveautés").font(.headline)
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(info.notes, id: \.self) { n in Text("•  " + n).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(maxHeight: 220)
                 }
-                .keyboardShortcut(.defaultAction).disabled(busy).buttonStyle(PillButton())
+                Text("asukey télécharge le fichier .dmg, vérifie qu'il est bien celui signé par l'éditeur, puis l'ouvre : glisse asukey dans Applications pour remplacer l'ancienne version. Ton coffre est conservé.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let problem { Text(problem).font(.callout).foregroundStyle(Theme.alert).fixedSize(horizontal: false, vertical: true) }
             }
+        } actions: {
+            if busy { ProgressView().controlSize(.small); Text("Téléchargement et vérification…").font(.callout).foregroundStyle(.secondary).padding(.trailing, 4) }
+            Button("Plus tard") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+            Button("Télécharger") {
+                busy = true; problem = nil
+                Task {
+                    defer { busy = false }
+                    do { _ = try await info.downloadAndOpen(); dismiss() }
+                    catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+                }
+            }
+            .keyboardShortcut(.defaultAction).disabled(busy).buttonStyle(PillButton())
         }
-        .buttonStyle(SoftPillButton())
-        .padding(24)
-        .frame(width: 460)
     }
 }

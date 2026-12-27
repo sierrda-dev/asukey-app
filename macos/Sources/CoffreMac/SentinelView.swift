@@ -110,7 +110,7 @@ struct SentinelView: View {
     @ViewBuilder
     private func overview(_ r: SentinelReport) -> some View {
         if r.total == 0 && model.reportPending {
-            ProgressView().controlSize(.small).accessibilityLabel("Analyse en cours")
+            PillHero(mood: .focused, title: "Analyse en cours", detail: "Je regarde tes mots de passe, sur ce Mac.")
         } else if r.total == 0 {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Rien à surveiller pour l'instant").font(.system(size: 28, weight: .semibold)).accessibilityAddTraits(.isHeader)
@@ -282,47 +282,49 @@ private struct SentinelRow: View {
     let ignored: Bool
     /// Raison affichée sous le nom, à la place de l'identifiant.
     var reason: String?
-    @State private var hover = false
 
     var body: some View {
         let editable = model.vault?.canEdit(item.vaultId) ?? false
-        HStack(spacing: 16) {
-            ItemIcon(item: item, size: 38)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.system(size: 16, weight: .medium)).lineLimit(1)
-                Text(ignored ? (SentinelKind(rawValue: kind)?.title ?? kind) : reason ?? item.subtitle).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+        HStack(spacing: 8) {
+            Button(action: open) {
+                HStack(spacing: 16) {
+                    ItemIcon(item: item, size: 38)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).font(.system(size: 16, weight: .medium)).lineLimit(1)
+                        Text(ignored ? (SentinelKind(rawValue: kind)?.title ?? kind) : reason ?? item.subtitle).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                }
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 8)
+            .buttonStyle(.plain)
+            .accessibilityHint("Ouvre la fiche")
             if ignored {
-                Button("Ne plus ignorer") { _ = model.run(nil) { try $0.setAlertIgnored(item.id, kind, false) } }.buttonStyle(SoftPillButton()).disabled(!editable)
-            } else if hover {
-                if editable { QuietButton("Ignorer") { model.ignoreSuggestion(item, kind) }.help("Ne plus signaler ce problème pour cet élément") }
+                Button("Ne plus ignorer") { _ = model.run(nil) { try $0.setAlertIgnored(item.id, kind, false) } }.disabled(!editable)
+            } else if editable {
+                Button("Ignorer") { model.ignoreSuggestion(item, kind) }.buttonStyle(BarButton(tint: .secondary))
+                    .fixedSize().help("Ne plus signaler ce problème pour cet élément").accessibilityLabel("Ignorer pour \(item.title)")
             }
             // De l'alerte à l'action en un clic : le changement pas à pas. Un clic sur la ligne ouvre la fiche.
             if !ignored && editable && ["breached", "reused", "weak", "old"].contains(kind) {
                 Button(item.pendingPassword == nil ? "Changer" : "Reprendre") { model.startPasswordChange(item.id) }
-                    .buttonStyle(SoftCapsuleButton()).help("Changer ce mot de passe pas à pas")
+                    .help("Changer ce mot de passe pas à pas")
             } else {
-                Button("Voir la fiche", action: open).buttonStyle(SoftCapsuleButton())
+                Button("Voir la fiche", action: open)
             }
         }
-        .padding(.vertical, 14)
+        .buttonStyle(SoftPillButton(height: 32))
         .contentShape(Rectangle())
-        .onHover { hover = $0 }
-        .onTapGesture(perform: open)
-        .contextMenu { ItemMenu(item: item) }
+        .contextMenu {
+            if !ignored && editable {
+                Button("Ignorer cette alerte", systemImage: "eye.slash") { model.ignoreSuggestion(item, kind) }
+                Divider()
+            }
+            ItemMenu(item: item)
+        }
         .accessibilityElement(children: .contain)
     }
 
     private func open() { model.go(.all); model.listCategory = nil; model.search = ""; model.selection = item.id }
-}
-
-/// Bouton en pastille grise, texte à la couleur d'accent.
-private struct SoftCapsuleButton: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.link).fixedSize()
-            .padding(.horizontal, 14).frame(height: 32)
-            .background(Capsule().fill(Color.primary.opacity(configuration.isPressed ? 0.12 : 0.065)))
-            .contentShape(Capsule())
-    }
 }

@@ -8,6 +8,8 @@ struct ItemList: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("density") private var density = "comfortable"
     @AppStorage("listSort") private var sort = "updated"
+    /// Une seule colonne : ouvre la fiche de l'élément choisi.
+    var open: (() -> Void)?
 
     @State private var scrolled = false
 
@@ -43,8 +45,9 @@ struct ItemList: View {
                 guard !model.bulkActive, let it = model.selectedItem, it.deletedAt == nil, model.vault?.canEdit(it.vaultId) == true else { return }
                 model.trash(it)
             }
-            // La dernière ligne reste accessible au-dessus de la pilule de sélection.
-            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: model.bulkActive ? Theme.dockHeight + 24 : 0) }
+            .background { if let open { ReturnKey { if !model.bulkActive, model.openId != nil { open() } } } }
+            // La dernière ligne reste accessible au-dessus de la pilule de sélection, ou de Suki quand la liste est seule.
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: model.bulkActive || open != nil ? Theme.dockHeight + 24 : 0) }
             .background(FreeHeaders(scrolled: $scrolled))
             // Les lignes s'effacent en fondu sous l'en-tête, au lieu d'être coupées par un trait. Rien en haut de la liste.
             .overlay(alignment: .top) {
@@ -159,24 +162,19 @@ struct ItemRow: View {
     var body: some View {
         HStack(spacing: compact ? 9 : 12) {
             tile
-            if compact {
-                Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1).layoutPriority(1)
-                Text(item.subtitle).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
-            } else {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).font(.system(size: 16, weight: .medium)).lineLimit(1)
-                    Text(item.subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                }
+            VStack(alignment: .leading, spacing: compact ? 0 : 1) {
+                Text(item.title).font(.system(size: compact ? 14 : 16, weight: .medium)).lineLimit(1)
+                Text(item.subtitle).font(.system(size: compact ? 11.5 : 12)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
             if let alert { Circle().fill(alert).frame(width: 7, height: 7).accessibilityLabel("À vérifier") }
         }
-        .padding(.vertical, compact ? 1 : 8)
+        .padding(.vertical, compact ? 3 : 8)
     }
 
     /// Logo ou initiale ; coche pleine quand l'élément est sélectionné avec d'autres, case vide au survol.
     private var tile: some View {
-        let size: CGFloat = compact ? 22 : 38
+        let size: CGFloat = compact ? 28 : 38
         let shape = RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
         return Button(action: toggle) {
             ZStack {
@@ -213,18 +211,14 @@ struct ListHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .help("\(count) élément\(count > 1 ? "s" : "")")
             Spacer(minLength: 0)
-            Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } } label: {
-                Text(model.listCategory?.label ?? "Filtrer").font(.system(size: 14, weight: model.listCategory == nil ? .regular : .medium)).lineLimit(1)
-                    .foregroundStyle(model.listCategory == nil ? Color.primary : Theme.link)
-                    .frame(height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
+            Button(model.listCategory?.label ?? "Filtrer") { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } }
+            .buttonStyle(BarButton(on: model.openPill == .filter, tint: model.listCategory == nil ? .primary : Theme.link))
+            .modifier(Capped(130))
+            .layoutPriority(1)
             .help("Filtrer et trier")
             .accessibilityLabel(model.listCategory.map { "Filtre : \($0.label)" } ?? "Filtrer et trier")
         }
-        .padding(.leading, 16).padding(.trailing, 18)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: Self.height)
         .onChange(of: model.filter) { _ in
             // La catégorie choisie ne survit pas à un changement de rubrique si elle n'y a plus d'éléments.
@@ -253,7 +247,7 @@ struct SearchFilterBar: View {
                     chip("coffre:\(vault)", systemImage: "archivebox") { removeToken(prefix: "coffre:") }
                 }
             }
-            .padding(.horizontal, 18).padding(.bottom, 8)
+            .padding(.horizontal, Theme.gutter).padding(.bottom, 8)
         }
     }
 
@@ -289,27 +283,33 @@ struct EmptyList: View {
             Image(systemName: symbol).font(.system(size: 32, weight: .light)).foregroundStyle(.tertiary)
             Text(title).font(.headline)
             if let line { Text(line).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
-            HStack(spacing: 8) {
-                if !model.search.isEmpty {
-                    Button("Effacer la recherche") { model.search = "" }
-                    if model.filter != .all { Button("Chercher partout") { model.filter = .all } }
-                } else if case .category(let c) = model.filter {
-                    Button("Nouveau : \(c.label.lowercased())") { model.newItem(c) }.buttonStyle(PillButton())
-                } else if model.filter == .all || model.filter == .favorites || isVaultOrTag {
-                    Button("Nouvel identifiant") { model.newItem(.login) }.buttonStyle(PillButton())
-                    Menu("Autre élément") {
-                        ForEach(Category.allCases.filter { $0 != .login }) { c in
-                            Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
-                        }
-                    }
-                    .fixedSize()
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { actions }
+                VStack(spacing: 8) { actions }
             }
             .buttonStyle(SoftPillButton(height: 32))
             .padding(.top, 4)
         }
-        .padding(28)
+        .padding(Theme.gutter)
         .frame(maxWidth: 340)
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        if !model.search.isEmpty {
+            Button("Effacer la recherche") { model.search = "" }
+            if model.filter != .all { Button("Chercher partout") { model.filter = .all } }
+        } else if case .category(let c) = model.filter {
+            Button("Nouveau : \(c.label.lowercased())") { model.newItem(c) }.buttonStyle(PillButton())
+        } else if model.filter == .all || model.filter == .favorites || isVaultOrTag {
+            Button("Nouvel identifiant") { model.newItem(.login) }.buttonStyle(PillButton())
+            Menu("Autre élément") {
+                ForEach(Category.allCases.filter { $0 != .login }) { c in
+                    Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
+                }
+            }
+            .fixedSize()
+        }
     }
 
     private var isVaultOrTag: Bool {
@@ -347,6 +347,55 @@ struct EmptyList: View {
         case .favorites: return "Ajoute un élément aux favoris avec ⌘D pour le retrouver ici."
         case .all: return "Crée ton premier élément, ou importe tes mots de passe depuis Réglages › Importer et exporter."
         default: return nil
+        }
+    }
+}
+
+/// Entrée dans la liste : ouvre la fiche quand la fenêtre n'a qu'une colonne.
+private struct ReturnKey: NSViewRepresentable {
+    let action: @MainActor () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> NSView { NSView() }
+    func updateNSView(_ view: NSView, context: Context) {
+        context.coordinator.action = action
+        context.coordinator.attach(view)
+    }
+    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) { coordinator.detach() }
+
+    @MainActor
+    final class Coordinator {
+        var action: @MainActor () -> Void = {}
+        private var monitor: Any?
+
+        func attach(_ view: NSView) {
+            guard monitor == nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseUp]) { [weak self, weak view] event in
+                if event.type == .leftMouseUp {
+                    // Clic sur une ligne déjà choisie avec les flèches : la sélection ne change pas, la fiche s'ouvre quand même.
+                    if let self, let view, let window = view.window, event.window === window,
+                       event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                       view.bounds.contains(view.convert(event.locationInWindow, from: nil)) {
+                        let point = event.locationInWindow
+                        DispatchQueue.main.async {
+                            guard let table = window.firstResponder as? NSTableView else { return }
+                            let row = table.row(at: table.convert(point, from: nil))
+                            if row >= 0, table.selectedRowIndexes.contains(row) { self.action() }
+                        }
+                    }
+                    return event
+                }
+                guard let self, let window = view?.window, event.window === window, event.keyCode == 36 || event.keyCode == 76,
+                      event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                      window.firstResponder is NSTableView else { return event }
+                self.action()
+                return nil
+            }
+        }
+
+        func detach() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
         }
     }
 }

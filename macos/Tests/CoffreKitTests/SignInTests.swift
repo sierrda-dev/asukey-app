@@ -34,6 +34,32 @@ final class SignInTests: XCTestCase {
         XCTAssertNil(SignInSecurity(Item.new(category: .note, vaultId: "v", by: "test")))
     }
 
+    func testPasskeyOfferedFirst() {
+        let google = SignInSecurity(login(["password": "x", "url": "https://accounts.google.com"]))!
+        XCTAssertEqual(google.offer(ignored: [], passkeyFirst: true), .passkey)
+        XCTAssertEqual(google.offer(ignored: ["passkey"], passkeyFirst: true), .twoFactor)
+        XCTAssertEqual(google.offer(ignored: []), .twoFactor)
+        let done = SignInSecurity(login(["password": "x", "url": "https://accounts.google.com"], passkeys: 1))!
+        XCTAssertEqual(done.offer(ignored: [], passkeyFirst: true), .nothing)
+    }
+
+    func testDuplicate() {
+        var item = login(["password": "x"], passkeys: 1)
+        item.json["versions"] = .array([.object([:])])
+        item.json["attachments"] = .array([.object([:])])
+        item.json["pending"] = .object(["v": .string("y")])
+        item.json["history"] = .array([.object(["v": .string("z")])])
+        let copy = item.duplicate(title: "Copie")
+        XCTAssertNotEqual(copy.id, item.id)
+        XCTAssertEqual(copy.title, "Copie")
+        XCTAssertEqual(copy.field("password"), "x")
+        XCTAssertTrue(copy.passkeys.isEmpty)
+        XCTAssertNil(copy.json["versions"])
+        XCTAssertNil(copy.json["attachments"])
+        XCTAssertNil(copy.json["pending"])
+        XCTAssertEqual(copy.json["history"]?.array?.count, 0)
+    }
+
     func testTwoFactorSitesParents() {
         XCTAssertTrue(TwoFactorSites.known("accounts.google.com"))
         XCTAssertTrue(TwoFactorSites.known("impots.gouv.fr"))

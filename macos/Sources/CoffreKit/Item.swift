@@ -55,6 +55,17 @@ public struct Item: Identifiable, Equatable, Sendable {
         ]))
     }
 
+    /// Copie d'un élément, comme sous Windows : sans historique, versions, pièces jointes, clés d'accès ni changement en cours.
+    public func duplicate(title: String) -> Item {
+        var copy = self
+        copy.json["id"] = .string(Bytes.newId())
+        copy.title = title
+        copy.json["history"] = .array([])
+        for key in ["pending", "versions", "attachments", "passkeys"] { copy.json[key] = nil }
+        copy.json["created"] = .number(Double(Bytes.nowMs()))
+        return copy
+    }
+
     public var id: String { json["id"]?.string ?? "" }
     public var vaultId: String {
         get { json["vaultId"]?.string ?? "" }

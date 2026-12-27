@@ -33,3 +33,40 @@ public final class MasterKey: @unchecked Sendable {
         return out
     }
 }
+
+/// Vérifie le mot de passe maître sans modifier le coffre (VerifyPasswordAsync côté Windows).
+public struct PasswordCheck: Sendable, Equatable {
+    let kdfJSON: JSON
+    let wrap: JSON
+
+    /// Vrai si `password` ouvre cette enveloppe. La dérivation se fait hors du fil appelant.
+    public func verify(_ password: String, secretKey: String? = nil) async throws -> Bool {
+        let kdf = Kdf(name: kdfJSON["name"]?.string ?? "", memory: kdfJSON["memory"]?.int ?? 0,
+                      passes: kdfJSON["passes"]?.int ?? 0, parallelism: kdfJSON["parallelism"]?.int ?? 0)
+        let saltB64 = kdfJSON["salt"]?.string ?? ""
+        guard let salt = Bytes.unBase64(saltB64), salt.count >= 8 else { throw VaultError("FORMAT") }
+        let envelope = wrap
+        let needsSecret = envelope["sk"]?.string
+        if let skId = needsSecret {
+            guard let sk = secretKey else { throw VaultError("SECRET_KEY") }
+            guard try SecretKey.id(of: sk) == skId else { throw VaultError("SECRET_KEY_WRONG") }
+        }
+        guard !password.isEmpty else { return false }
+        return try await Task.detached(priority: .userInitiated) {
+            var kek = try kdf.derive(password: password, salt: salt)
+            defer { Bytes.wipe(&kek) }
+            if needsSecret != nil, let sk = secretKey {
+                let combined = try SecretKey.combine(passwordKey: kek, secretKey: sk)
+                Bytes.wipe(&kek)
+                kek = combined
+            }
+            do {
+                var opened = try VaultFile.unwrapDek(envelope, kek: kek, saltB64: saltB64)
+                Bytes.wipe(&opened)
+                return true
+            } catch let e as VaultError where e.code == "PASSWORD" {
+                return false
+            }
+        }.value
+    }
+}

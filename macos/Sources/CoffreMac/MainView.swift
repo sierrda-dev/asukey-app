@@ -10,11 +10,10 @@ struct MainView: View {
     @AppStorage("sidebarWidth") private var sidebarWidth = 220.0
     @AppStorage("sidebarColor") private var sidebarColor = ""
     @Environment(\.colorScheme) private var scheme
-    @State private var narrow = false
     @State private var windowWidth: CGFloat = 1200
 
     var body: some View {
-        let visible = sidebarShown && !narrow
+        let visible = sidebarShown && !model.sidebarFolded
         HStack(spacing: 0) {
             if visible {
                 Sidebar()
@@ -25,7 +24,7 @@ struct MainView: View {
             Group {
                 if let request = model.passwordChange { PasswordChangePage(request: request).id(request.id) }
                 else if model.filter == .sentinel { SentinelView() }
-                else { BrowseView() }
+                else { BrowseView(width: windowWidth - (visible ? sidebarWidth : 8) - 8) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .modifier(ContentPanel(alone: !visible))
@@ -39,7 +38,7 @@ struct MainView: View {
         .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                TopBar(sidebarShown: Binding(get: { visible }, set: { sidebarShown = $0; if $0 { narrow = false } }),
+                TopBar(sidebarShown: Binding(get: { visible }, set: { sidebarShown = $0; if $0 { model.sidebarFolded = false } }),
                        sidebarWidth: sidebarWidth, windowWidth: windowWidth)
                     .environment(\.colorScheme, chromeScheme)
             }
@@ -48,13 +47,12 @@ struct MainView: View {
             if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
             ToolbarItem(placement: .primaryAction) { NewItemMenu().padding(.trailing, Theme.dockTrailing - 8) }.plain()
         }
-        .sheet(item: $model.editing) { item in
+        .sheet(item: Binding(get: { model.editingInSettings ? nil : model.editing }, set: { if $0 == nil && !model.editingInSettings { model.editing = nil } })) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew)
         }
         .sheet(item: $model.versionsFor) { item in VersionsView(item: item) }
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
         .sheet(item: $model.secureSendItem) { item in SecureSendSheet(item: item) }
-        .sheet(isPresented: $model.openingSend) { OpenSendSheet() }
         .onAppear {
             if UserDefaults.standard.string(forKey: "openFilter") == "favorites" { model.filter = .favorites }
             model.recordPlace()
@@ -65,7 +63,7 @@ struct MainView: View {
             // Autre élément : les options et le conseil de Suki parlaient du précédent.
             model.openPill = nil; model.sukiOpen = nil
         }
-        .onChange(of: sidebarShown) { if $0 { narrow = false } }
+        .onChange(of: sidebarShown) { if $0 { model.sidebarFolded = false } }
         .onChange(of: model.search) { q in
             // Le champ annonce « tous les coffres » : une recherche commencée dans la Sentinelle ou la corbeille part de tout.
             if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all }
@@ -78,7 +76,7 @@ struct MainView: View {
         // la place à la liste et à la fiche ; elle revient quand la fenêtre s'élargit.
         .background(GeometryReader { g in
             Color.clear
-                .onAppear { adapt(g.size.width) }
+                .onAppear { model.sidebarFolded = false; adapt(g.size.width) }
                 .onChange(of: g.size.width) { adapt($0) }
         })
     }
@@ -93,24 +91,59 @@ struct MainView: View {
         let now = width < 900
         guard now != self.wasNarrow else { return }
         wasNarrow = now
-        withAnimation(.easeOut(duration: 0.22)) { narrow = now }
+        withAnimation(.easeOut(duration: 0.22)) { model.sidebarFolded = now }
     }
 
     /// Dernière largeur vue : rouvrir la barre à la main dans une fenêtre étroite reste possible.
     @State private var wasNarrow = false
 }
 
-/// Liste et fiche côte à côte, avec un filet que l'on tire pour élargir la liste.
+/// Liste et fiche côte à côte, avec un filet que l'on tire pour élargir la liste. Quand la place manque, une seule colonne :
+/// la liste, ou la fiche de l'élément ouvert.
 struct BrowseView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("listWidth") private var listWidth = 336.0
+    /// Largeur du panneau.
+    let width: CGFloat
+    /// Une seule colonne : la fiche a pris la place de la liste.
+    @State private var reading = false
+
+    private static let detailMin: CGFloat = 400
+    private var single: Bool { width < 700 }
 
     var body: some View {
-        HStack(spacing: 0) {
-            ItemList().frame(width: listWidth)
-            PaneDivider(width: $listWidth, range: 260...440)
-            detail.frame(minWidth: 280, maxWidth: .infinity, maxHeight: .infinity)
+        let most = max(260, min(440, Double(width - Self.detailMin - 1)))
+        let list = min(max(listWidth.rounded(), 260), most.rounded(.down))
+        let shown = single && reading && model.openItem != nil
+        ZStack {
+            HStack(spacing: 0) {
+                ItemList(open: single ? { reading = true } : nil)
+                    .frame(width: single ? nil : list)
+                    .frame(maxWidth: single ? .infinity : nil)
+                if !single {
+                    PaneDivider(width: Binding(get: { list }, set: { listWidth = $0 }), range: 260...most.rounded(.down))
+                    detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+            .opacity(shown ? 0 : 1)
+            .allowsHitTesting(!shown)
+            .accessibilityHidden(shown)
+            if shown {
+                detail.frame(maxWidth: .infinity, maxHeight: .infinity).background(Theme.page)
+            }
         }
+        .onAppear { reading = single && model.openId != nil && !model.bulkActive }
+        .onChange(of: model.openId) { id in
+            guard single, !model.bulkActive else { return }
+            // Les flèches parcourent la liste ; Entrée ou un clic ouvre la fiche.
+            if let e = NSApp.currentEvent, e.type == .keyDown, (123...126).contains(e.keyCode) { return }
+            reading = id != nil
+        }
+        .onChange(of: shown) { now in
+            if now, let window = NSApp.keyWindow, window.firstResponder is NSTableView { window.makeFirstResponder(nil) }
+        }
+        .onChange(of: model.search) { _ in reading = false }
+        .onChange(of: single) { now in reading = now && model.openId != nil && !model.bulkActive }
         .overlay(alignment: .bottom) {
             if model.bulkActive { BulkPill().padding(.horizontal, 12).padding(.bottom, Theme.dockBottom - 8).transition(Motion.popping(from: .bottom)) }
         }
@@ -121,7 +154,7 @@ struct BrowseView: View {
         Group {
             if let item = model.openItem {
                 VStack(spacing: 0) {
-                    DetailBar(item: item)
+                    DetailBar(item: item, back: single ? { model.openPill = nil; reading = false; model.selections = [] } : nil)
                     if model.openPill == .options { OptionsPill(item: item).transition(Motion.popping(from: .topTrailing)) }
                     ItemDetailView(item: item).id(item.id)
                 }
@@ -138,12 +171,32 @@ struct BrowseView: View {
 struct DetailBar: View {
     @EnvironmentObject var model: AppModel
     let item: Item
+    /// Une seule colonne : revenir à la liste.
+    var back: (() -> Void)?
+    @State private var confirmPurge = false
 
     var body: some View {
         let live = item.deletedAt == nil
         let editable = live && (model.vault?.canEdit(item.vaultId) ?? false)
         HStack(spacing: 4) {
+            if let back {
+                IconButton("chevron.left", "Revenir à la liste (Échap)", tint: Theme.link, action: back)
+                    .background {
+                        if model.openPill == nil && model.sukiOpen == nil {
+                            Button("Revenir à la liste", action: back).keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                        }
+                    }
+            }
             Spacer(minLength: 0)
+            if !live {
+                let canEdit = model.vault?.canEdit(item.vaultId) ?? false
+                HStack(spacing: 8) {
+                    Button("Supprimer définitivement", role: .destructive) { confirmPurge = true }
+                    Button("Restaurer") { model.restore(item) }
+                }
+                .buttonStyle(SoftPillButton())
+                .disabled(!canEdit)
+            }
             if live {
                 IconButton(item.fav ? "star.fill" : "star", item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)",
                            tint: item.fav ? Theme.hex("#F5B301") : .secondary) { model.toggleFavorite(item) }
@@ -153,16 +206,20 @@ struct DetailBar: View {
             }
             if live {
                 let open = model.openPill == .options
-                Button { withAnimation(Motion.pop) { model.openPill = open ? nil : .options } } label: {
-                    Text("Options").font(.system(size: 14, weight: open ? .semibold : .regular)).padding(.horizontal, 10).frame(height: 28).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(open ? "Refermer les options" : "Changer, envoyer, joindre un fichier, archiver, supprimer")
-                .accessibilityValue(open ? "ouvert" : "fermé")
+                Button("Options") { withAnimation(Motion.pop) { model.openPill = open ? nil : .options } }
+                    .buttonStyle(BarButton(on: open))
+                    .help(open ? "Refermer les options" : "Changer, envoyer, joindre un fichier, dupliquer, archiver, supprimer")
+                    .accessibilityValue(open ? "ouvert" : "fermé")
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, Theme.gutter)
         .frame(height: ListHeader.height)
+        .confirmationDialog("Supprimer « \(item.title) » définitivement ?", isPresented: $confirmPurge) {
+            Button("Supprimer", role: .destructive) { model.purge(item) }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Il sera supprimé de ce coffre et de tes autres appareils. Action irréversible.")
+        }
     }
 }
 
@@ -172,7 +229,7 @@ struct OptionsPill: View {
     let item: Item
 
     var body: some View {
-        ActionPill(parts: parts).padding(.horizontal, 14).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .trailing)
+        ActionPill(parts: parts).padding(.horizontal, Theme.gutter).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var parts: [PillPart] {
@@ -184,6 +241,7 @@ struct OptionsPill: View {
         out.append(.action("Envoyer", tip: "Envoi sécurisé…", symbol: "paperplane") { model.secureSendItem = item })
         if editable {
             out.append(.action("Fichier", tip: "Ajouter une pièce jointe…", symbol: "paperclip") { model.addAttachment(to: item) })
+            out.append(.action("Dupliquer", tip: "Dupliquer", symbol: "plus.square.on.square") { model.duplicate(item) })
             out.append(.action(item.archived ? "Désarchiver" : "Archiver", tip: item.archived ? "Sortir des archives" : "Archiver", symbol: "archivebox") { model.archive(item, !item.archived) })
             out.append(.action("Corbeille", tip: "Mettre à la corbeille", symbol: "trash", danger: true) { model.trash(item) })
         }
@@ -220,7 +278,7 @@ struct PaneDivider: View {
                         .onChanged { g in
                             let from = start ?? width
                             start = from
-                            width = min(max(from + g.translation.width, range.lowerBound), range.upperBound)
+                            width = min(max((from + g.translation.width).rounded(), range.lowerBound), range.upperBound)
                         }
                         .onEnded { _ in start = nil })
             }
@@ -284,7 +342,7 @@ struct BulkPill: View {
 
     var body: some View {
         let editable = model.selectedItems.filter { model.vault?.canEdit($0.vaultId) ?? false }
-        ActionPill(parts: parts)
+        ActionPill(parts: parts, height: Theme.dockHeight)
             .shadow(color: .black.opacity(0.18), radius: 14, y: 5)
             .background {
                 // Échap : comme « Fermer », sauf quand une pilule ouverte le prend déjà.
@@ -361,6 +419,7 @@ struct ItemMenu: View {
             Button(item.fav ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: item.fav ? "star.slash" : "star") { model.toggleFavorite(item) }
             if model.vault?.canEdit(item.vaultId) ?? false {
                 Button("Modifier", systemImage: "pencil") { model.edit(item) }
+                Button("Dupliquer", systemImage: "plus.square.on.square") { model.duplicate(item) }
                 Button(item.archived ? "Sortir des archives" : "Archiver", systemImage: "archivebox") { model.archive(item, !item.archived) }
             }
             if !(item.json["versions"]?.array ?? []).isEmpty {
