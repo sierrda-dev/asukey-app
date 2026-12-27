@@ -37,10 +37,8 @@ struct CoffreMacApp: App {
             CommandGroup(replacing: .sidebar) {
                 Button(sidebarShown && !model.sidebarFolded ? "Masquer la barre latérale" : "Afficher la barre latérale", systemImage: "sidebar.left") {
                     let visible = sidebarShown && !model.sidebarFolded
-                    withAnimation(.easeOut(duration: 0.22)) {
-                        sidebarShown = !visible
-                        if !visible { model.sidebarFolded = false }
-                    }
+                    sidebarShown = !visible
+                    if !visible { model.sidebarFolded = false }
                 }
                     .keyboardShortcut("s", modifiers: [.command, .control])
                     .disabled(!model.ready)

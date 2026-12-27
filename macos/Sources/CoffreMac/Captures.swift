@@ -68,6 +68,7 @@ enum Captures {
                 model.selections = [item.id]
                 focusList(main)
                 await shot(main, out, "\(theme)-3-fiche")
+                if theme == "light" { await fieldClicks(main); await sidebar(main, out) }
                 scrollList(main, 150)
                 await shot(main, out, "\(theme)-3-defilement")
                 scrollList(main, 0)
@@ -76,6 +77,7 @@ enum Captures {
                     model.managedVault = ManagedVault(id: ref.id)
                     await shot(main, out, "\(theme)-15-coffre", sheetOf: main)
                     model.managedVault = nil
+                    await panel(VaultIconPicker(vaultId: ref.id, name: ref.name, color: ref.color).environmentObject(model), out, "\(theme)-15-icones")
                     try? await Task.sleep(nanoseconds: 700_000_000)
                 }
                 model.edit(item)
@@ -575,6 +577,37 @@ enum Captures {
         func tables(_ v: NSView) -> [NSTableView] { ((v as? NSTableView).map { [$0] } ?? []) + v.subviews.flatMap(tables) }
         guard let root = window?.contentView else { return nil }
         return tables(root).max { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
+    }
+
+    /// Vrais clics sur l'e-mail et le mot de passe de Nébula Mail, sur le texte et dans le vide de la ligne : chacun copie.
+    private static func fieldClicks(_ window: NSWindow?) async {
+        guard let window else { return }
+        for (what, x, y) in [("texte de l'e-mail", 780.0, 247.0), ("points du mot de passe", 735, 308), ("vide à droite de l'e-mail", 1000, 247), ("vide à droite du mot de passe", 1000, 300)] {
+            NSPasteboard.general.clearContents()
+            let at = NSPoint(x: x, y: window.frame.height - y)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                 context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) else { return }
+                NSApp.postEvent(e, atStart: false)
+                try? await Task.sleep(nanoseconds: 60_000_000)
+            }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            let text = NSPasteboard.general.string(forType: .string) ?? ""
+            print("Clic, \(what) : \(!text.isEmpty && text.contains("@") == what.contains("e-mail") ? "ok" : "raté")")
+        }
+        try? await Task.sleep(nanoseconds: 1_800_000_000)
+    }
+
+    /// La barre latérale se range puis revient, photographiée en route (animation ralentie).
+    private static func sidebar(_ window: NSWindow?, _ out: URL) async {
+        for (shown, name) in [(false, "range"), (true, "revient")] {
+            Motion.pace = 10
+            UserDefaults.standard.set(shown, forKey: "sidebarShown")
+            for i in 1...3 { await moment(window, out, "light-16-barre-\(name)-\(i)", 700) }
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            Motion.pace = 1
+            await shot(window, out, "light-16-barre-\(name)-fin")
+        }
     }
 
     /// Fait défiler la liste de `y` points depuis le haut.

@@ -12,6 +12,8 @@ struct Sidebar: View {
     @AppStorage("sidebarVaultsOpen") private var vaultsOpen = true
     @AppStorage("sidebarTagsOpen") private var tagsOpen = true
     @FocusState private var focused: Bool
+    /// Coffre dont la grille d'icônes est ouverte.
+    @State private var pickingIcon: String?
     @AppStorage("density") private var density = "comfortable"
     private var compact: Bool { density == "compact" }
     private var rowHeight: CGFloat { compact ? 28 : 34 }
@@ -125,6 +127,9 @@ struct Sidebar: View {
         .buttonStyle(SideRowStyle(selected: model.filter == f, height: rowHeight))
         .help("Clic droit : couleur et icône du coffre")
         .accessibilityAddTraits(model.filter == f ? .isSelected : [])
+        .popover(isPresented: Binding(get: { pickingIcon == ref.id }, set: { if !$0 { pickingIcon = nil } }), arrowEdge: .trailing) {
+            VaultIconPicker(vaultId: ref.id, name: ref.name, color: ref.color)
+        }
         .contextMenu {
             Button(ref.shared ? "Gérer le coffre partagé…" : "Gérer le coffre…", systemImage: "slider.horizontal.3") { model.managedVault = ManagedVault(id: ref.id) }
             if model.vault?.canEdit(ref.id) == true {
@@ -136,13 +141,8 @@ struct Sidebar: View {
                     }
                 } label: { Label("Couleur", systemImage: "paintpalette") }
             }
-            Menu {
-                ForEach(Theme.vaultIcons, id: \.key) { icon in
-                    Toggle(isOn: Binding(get: { ref.icon == icon.key }, set: { _ in model.run { try $0.setVaultIcon(ref.id, icon: icon.key) } })) {
-                        Label(icon.name, systemImage: icon.key.isEmpty ? "textformat" : Theme.vaultSymbol(icon.key))
-                    }
-                }
-            } label: { Label("Icône", systemImage: "square.grid.2x2") }
+            // Après la fermeture du menu : macOS refermerait la grille avec lui.
+            Button("Icône…", systemImage: "square.grid.2x2") { DispatchQueue.main.async { pickingIcon = ref.id } }
             Divider()
             if ref.shared { Button("Choisir le fichier partagé…", systemImage: "folder") { model.chooseSharedFile(ref.id) } }
             Divider()

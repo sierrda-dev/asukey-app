@@ -459,7 +459,8 @@ struct FieldRow: View {
         HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 3) {
                 FieldLabel(label)
-                content.lineLimit(revealed || !secret ? nil : 1).textSelection(.enabled)
+                // Pas de sélection du texte : elle garderait le clic sur la valeur, qui doit copier comme le reste de la ligne.
+                content.lineLimit(revealed || !secret ? nil : 1)
                 if weak && narrow { StrengthBadge(password: value).padding(.vertical, 4) }
             }
             Spacer(minLength: 8)
