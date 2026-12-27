@@ -30,7 +30,7 @@ jobs:
   dmg:
     name: asukey-mac.dmg
     runs-on: ${{ inputs.machine }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -106,6 +106,8 @@ jobs:
       - name: Construire le dmg (ad hoc si pas de secrets / notarize=false)
         working-directory: macos
         env:
+          # Apple répond d'habitude en quelques minutes, mais les premiers envois d'un compte peuvent attendre des heures.
+          NOTARY_TIMEOUT: 25m
           SKIP_TESTS: ${{ inputs.skip_tests && '1' || '' }}
           # Passés seulement si ready+notarize ; sinon chaînes vides → signature ad hoc.
           DEVELOPER_ID: ${{ (steps.apple.outputs.ready == 'true' && inputs.notarize) && secrets.ASUKEY_MAC_DEVELOPER_ID || '' }}
@@ -127,3 +129,11 @@ jobs:
           name: asukey-mac-dmg
           path: macos/dist/asukey-*-mac.dmg
           if-no-files-found: error
+
+      # Notarisation refusée ou trop longue : le dmg signé reste disponible pour un essai, sous un autre nom.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: asukey-mac-dmg-non-notarise
+          path: macos/dist/asukey-*-mac.dmg
+          if-no-files-found: ignore

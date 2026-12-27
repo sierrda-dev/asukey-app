@@ -14,6 +14,7 @@
 # Options d'environnement :
 #   SKIP_TESTS=1     saute swift test (CI déjà testée ailleurs)
 #   SKIP_NOTARY=1    signe Developer ID mais ne soumet pas à Apple
+#   NOTARY_TIMEOUT   attente maximale d'Apple avec une clé API (2h par défaut)
 #   NOTARY_PROFILE   nom du profil « xcrun notarytool store-credentials » (local)
 #
 # Voir docs/MAC-PUBLICATION.md pour le compte Apple, les secrets GitHub et le jour de sortie.
@@ -87,7 +88,7 @@ notarize_dmg() {
       --key "$APPLE_API_KEY_PATH" \
       --key-id "$APPLE_API_KEY_ID" \
       --issuer "$APPLE_API_ISSUER" \
-      --wait
+      --wait --timeout "${NOTARY_TIMEOUT:-2h}"
   else
     echo "› Notarisation : DEVELOPER_ID présent, mais ni NOTARY_PROFILE ni APPLE_API_* — dmg signé seulement" >&2
     return 0
