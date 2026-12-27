@@ -207,7 +207,7 @@ struct WelcomeView: View {
                         ScrollView {
                             answers
                                 .frame(maxWidth: 440)
-                                .padding(.horizontal, 20).padding(.vertical, 24)
+                                .padding(.horizontal, 20).padding(.vertical, g.size.height < 380 ? 10 : 24)
                                 .frame(maxWidth: .infinity)
                         }
                         .scrollBounceBehavior(.basedOnSize)

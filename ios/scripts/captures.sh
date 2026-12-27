@@ -39,19 +39,15 @@ mkdir -p "$WORK/coffre"
 cp -R ../macos/Tests/Captures/. "$WORK/coffre"
 if [[ "$POSES" == *ferme* ]]; then clang -fobjc-arc -framework Foundation -o "$WORK/duo-hinge" scripts/duo-hinge/duo-hinge.m; fi
 if [ -n "$POSES" ]; then export SIMCTL_CHILD_ASUKEY_POSES="$POSES"; fi
-# Plie iPhone Duo selon la fin du nom, puis dit quel écran est allumé.
+# Demande « pli-<posture> » : plie iPhone Duo, sans image.
 fold() {
-  local angle display
-  case "$1" in
-    *-ferme) angle=closed; display=1 ;;
-    *-demi) angle=half; display=3 ;;
-    *-ouvert) angle=flat; display=3 ;;
-    *) return ;;
-  esac
+  local angle
+  case "$1" in *-ferme) angle=closed ;; *-demi) angle=half ;; *) angle=flat ;; esac
   "$WORK/duo-hinge" -d "$ID" $angle >> "$OUT/pliure.txt" 2>&1 || echo "Pliure ratée : $1" >&2
-  sleep 2.5
-  echo "--display=$display"
+  sleep 2
 }
+# Écran allumé dans cette posture : l'extérieur, ou l'intérieur.
+display() { case "$1" in *-ferme) echo --display=1 ;; *-demi|*-ouvert) echo --display=3 ;; esac; }
 
 SIMCTL_CHILD_ASUKEY_CAPTURES="$WORK/demandes" SIMCTL_CHILD_ASUKEY_VAULT="$WORK/coffre/asukey-demo.vault" \
   SIMCTL_CHILD_ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
@@ -63,7 +59,10 @@ while [ ! -f "$WORK/demandes/fini" ]; do
   for want in "$WORK/demandes"/*.want; do
     [ -e "$want" ] || continue
     name=$(basename "$want" .want)
-    xcrun simctl io "$ID" screenshot --type=png $(fold "$name") "$OUT/$name.png" > /dev/null 2>&1 || echo "Image ratée : $name"
+    case "$name" in
+      pli-*) fold "$name" ;;
+      *) xcrun simctl io "$ID" screenshot --type=png $(display "$name") "$OUT/$name.png" > /dev/null 2>&1 || echo "Image ratée : $name" ;;
+    esac
     mv "$want" "$WORK/demandes/$name.done"
   done
   if ! kill -0 $LAUNCH 2>/dev/null; then echo "L'app s'est arrêtée"; tail -40 "$OUT/journal.txt"; exit 1; fi

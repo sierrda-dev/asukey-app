@@ -78,14 +78,19 @@ enum Route: Hashable {
 }
 
 extension View {
-    func itemDestinations() -> some View {
-        navigationDestination(for: Route.self) { route in
-            switch route {
-            case .item(let id): ItemDetailView(itemId: id)
-            case .filter(let f): ItemListView(filter: f)
-            case .sentinel: SentinelView()
-            case .sentinelList(let k): SentinelListView(kind: k)
+    /// L'environnement ne passe pas de la pile à ses écrans : chacun reçoit sa colonne ici.
+    func itemDestinations(in column: Column) -> some View {
+        environment(\.column, column).navigationDestination(for: Route.self) { route in
+            Group {
+                switch route {
+                case .item(let id): ItemDetailView(itemId: id)
+                case .filter(let f): ItemListView(filter: f)
+                case .sentinel: SentinelView()
+                case .sentinelList(let k): SentinelListView(kind: k)
+                }
             }
+            .environment(\.column, column)
+            .toolbar(removing: column == .list ? .sidebarToggle : nil)
         }
     }
 

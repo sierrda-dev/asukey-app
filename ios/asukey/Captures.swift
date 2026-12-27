@@ -44,18 +44,17 @@ enum Captures {
         }
     }
 
-    /// Les mêmes écrans dans chaque posture d'un appareil. Une posture qu'iOS connaît est demandée ici (portrait, paysage) ; pour les
-    /// autres (ferme, demi, ouvert), le script plie l'iPhone Duo en lisant le nom de l'image. L'état de l'app traverse les pliures.
+    /// Les mêmes écrans dans chaque posture d'un appareil : portrait et paysage sont demandés à iOS ; pour les autres (ferme, demi,
+    /// ouvert), le script plie l'iPhone Duo. À la fin, une fiche traverse les changements de posture.
     private static func formats(_ model: AppModel, _ vault: URL, _ password: String, _ poses: [String]) async {
         model.autoBackup = false
         let copy = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("asukey-demo.vault")
         try? FileManager.default.copyItem(at: vault, to: copy)
         await wait(40)
-        func all(_ name: String, after seconds: Double = 1.5) async {
-            await wait(seconds)
-            for pose in poses { turn(pose); await wait(1.5); await take("\(name)-\(pose)") }
+        func all(_ name: String) async {
+            for pose in poses { await turn(pose); await shot("\(name)-\(pose)") }
         }
-        await all("01-bonjour", after: 3)
+        await all("01-bonjour")
         Guide.current?.go(.name)
         await all("02-prenom")
         guard await model.prepare(copy) else { print("Coffre non lu"); return }
@@ -64,50 +63,64 @@ enum Captures {
         do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
         while model.waking != nil { await wait(0.1) }
         for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
-        model.sukiItemId = nil
-        await all("04-accueil")
-        model.openPill = .newItem
-        await all("05-nouvel-element")
-        model.openPill = nil
-        model.sukiPage = .menu
-        await all("06-pilule")
-        model.sukiPage = nil
-        model.tab = .items
-        await all("07-elements")
-        let coded = model.items.first { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }
-        model.paths[.items] = [.filter(.all)]
-        await all("08-liste")
-        model.openPill = .filter
-        await all("09-filtrer")
-        model.openPill = nil
-        if let coded {
-            model.paths[.items] = [.filter(.all), .item(coded.id)]
-            await all("10-fiche")
+        guard let coded = model.items.first(where: { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }),
+              let bad = model.sentinel.weak.first ?? model.sentinel.reused.first else { print("Coffre d'exemple incomplet"); return }
+        for pose in poses {
+            await turn(pose)
+            func snap(_ name: String) async { await shot("\(name)-\(pose)") }
+            await snap("04-accueil")
+            model.openPill = .newItem
+            await snap("05-nouvel-element")
+            model.openPill = .account
+            await snap("06-compte")
+            model.openPill = nil
+            model.sukiPage = .menu
+            await snap("07-pilule")
+            model.sukiPage = nil
+            model.tab = .items
+            await snap("08-elements")
+            model.paths[.items] = [.filter(.all)]
+            await snap("09-liste")
+            model.openPill = .filter
+            await snap("10-filtrer")
+            model.openPill = nil
+            model.open(item: coded.id, in: .items)
+            await snap("11-fiche")
             model.sukiOpen = model.sukiAdvice
-            await all("11-suki")
+            await snap("12-suki")
             model.sukiOpen = nil
             model.openPill = .options
-            await all("12-options")
+            await snap("13-options")
             model.openPill = nil
             model.edit(coded)
-            await all("13-modifier")
+            await snap("14-modifier")
             model.editing = nil
             await wait(1)
+            model.tab = .sentinel
+            await snap("15-sentinelle")
+            model.paths[.sentinel] = [.item(bad.id)]
+            await snap("16-sentinelle-fiche")
+            model.tab = .search
+            model.searchQuery = "a"
+            await snap("17-recherche")
+            model.searchQuery = ""
+            model.tab = .home
+            model.showSettings = true
+            await snap("18-reglages")
+            model.showSettings = false
+            await wait(1)
+            model.paths = [:]
         }
-        model.tab = .sentinel
-        if let bad = model.sentinel.weak.first ?? model.sentinel.reused.first { model.paths[.sentinel] = [.item(bad.id)] }
-        await all("14-sentinelle")
-        model.tab = .search
-        model.searchQuery = "a"
-        await all("15-recherche")
-        model.tab = .home
-        model.showSettings = true
-        await all("16-reglages")
-        model.showSettings = false
+        model.tab = .items
+        model.paths[.items] = [.filter(.all), .item(coded.id)]
+        for (i, pose) in (poses + poses.reversed()).enumerated() {
+            await turn(pose)
+            await shot("2\(i)-traversee-\(pose)", after: 2)
+        }
     }
 
-    private static func turn(_ pose: String) {
-        guard pose == "portrait" || pose == "paysage" else { return }
+    private static func turn(_ pose: String) async {
+        guard pose == "portrait" || pose == "paysage" else { return await take("pli-\(pose)") }
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             scene.requestGeometryUpdate(.iOS(interfaceOrientations: pose == "portrait" ? .portrait : .landscapeRight)) { print("Rotation refusée : \($0)") }
         }
@@ -168,7 +181,6 @@ enum Captures {
 
     private static func screens(_ model: AppModel, _ theme: String) async {
         for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
-        model.sukiItemId = nil
         await shot("\(theme)-20-accueil")
         model.openPill = .account
         await shot("\(theme)-21-compte")
@@ -303,7 +315,7 @@ enum Captures {
     private static func take(_ name: String) async {
         let want = out.appendingPathComponent(name + ".want")
         guard (try? Data().write(to: want)) != nil else { print("Demande impossible : \(name)"); return }
-        for _ in 0..<1200 where FileManager.default.fileExists(atPath: want.path) { await wait(0.05) }
+        for _ in 0..<2400 where FileManager.default.fileExists(atPath: want.path) { await wait(0.05) }
         print(name)
     }
 }

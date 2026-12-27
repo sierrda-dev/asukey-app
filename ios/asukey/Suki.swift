@@ -176,7 +176,7 @@ extension Suki {
 
 extension AppModel {
     var sukiItem: Item? {
-        guard let id = sukiItemId, sukiItemTab == tab, !sukiInList else { return nil }
+        guard case .item(let id)? = paths[tab]?.last, !sukiInList else { return nil }
         return item(id).flatMap { $0.deletedAt == nil ? $0 : nil }
     }
 
@@ -195,7 +195,7 @@ extension AppModel {
 
     /// Suki propose déjà « Le changer » pour cet élément : la fiche ne répète pas le bouton.
     func sukiSpeaks(for item: Item) -> Bool {
-        Suki.mode == Suki.always && sukiItemId == item.id && sukiUrgent != nil
+        Suki.mode == Suki.always && sukiItem?.id == item.id && sukiUrgent != nil
     }
 
     var sukiAdvice: SukiAdvice {

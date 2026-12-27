@@ -23,8 +23,8 @@ struct ItemDetailView: View {
         if let item = model.item(itemId) {
             content(item)
                 .onAppear { model.viewed(item); model.sukiOpen = nil }
-                // Suki ne parle que de la fiche affichée.
-                .onDisappear { if model.sukiItemId == itemId { model.sukiItemId = nil; model.sukiOpen = nil } }
+                // Suki ne parle que de la fiche affichée ; plier l'appareil refait l'écran sans quitter la fiche.
+                .onDisappear { if model.sukiItem?.id != itemId { model.sukiOpen = nil } }
         } else {
             ContentUnavailableView("Élément introuvable", systemImage: "questionmark.square.dashed",
                                    description: Text("Il a peut-être été supprimé sur un autre appareil."))

@@ -60,9 +60,10 @@ struct LockView: View {
 
     var body: some View {
         FoldAware { GeometryReader { geo in
+            let short = geo.size.height < 380   // iPhone Duo fermé, clavier ouvert
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: 16)
+                    Spacer(minLength: short ? 0 : 16)
                     portrait
                     Group {
                         VStack(spacing: 5) {
@@ -71,10 +72,10 @@ struct LockView: View {
                         }
                         .multilineTextAlignment(.center)
                         .padding(.top, 10)
-                        panel.padding(.top, 34).opacity(bare ? 0 : 1).accessibilityHidden(bare)
+                        panel.padding(.top, short ? 14 : 34).opacity(bare ? 0 : 1).accessibilityHidden(bare)
                     }
                     .opacity(gliding ? 0 : 1)
-                    Spacer(minLength: 16)
+                    Spacer(minLength: short ? 0 : 16)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 24)

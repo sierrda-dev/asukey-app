@@ -53,9 +53,6 @@ final class AppModel: ObservableObject {
     @Published var sukiPage: SukiPage?
     @Published var sukiQuery = ""
     var sukiFrame = CGRect.zero
-    @Published var sukiItemId: String?
-    /// Onglet de cette fiche : Suki n'en parle pas depuis un autre.
-    var sukiItemTab = TabID.home
     enum TabID: Hashable { case home, items, sentinel, search }
     @Published var tab = TabID.home
     /// Écrans ouverts dans chaque onglet ; vidés au verrouillage. Le même chemin sert à une ou deux colonnes (`Columns`).
@@ -469,7 +466,6 @@ final class AppModel: ObservableObject {
         sukiQuery = ""
         sukiOpen = nil
         sukiLater = []
-        sukiItemId = nil
         dismissToast()
         Strength.clearCache()
         phase = .locked
@@ -685,8 +681,6 @@ final class AppModel: ObservableObject {
     }
 
     func viewed(_ item: Item) {
-        sukiItemId = item.id
-        sukiItemTab = tab
         var r = recent.filter { $0 != item.id }
         r.insert(item.id, at: 0)
         recent = Array(r.prefix(12))

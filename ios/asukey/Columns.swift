@@ -29,10 +29,22 @@ struct Columns<Root: View>: View {
     @EnvironmentObject var model: AppModel
     let tab: AppModel.TabID
     @ViewBuilder let root: () -> Root
+    /// Change une fois l'appareil replié : la pile créée pendant la pliure perd les boutons de la fiche ouverte (iOS 27.1).
+    @State private var folded = 0
 
     var body: some View {
-        if model.split { split } else {
-            NavigationStack(path: Binding { model.paths[tab] ?? [] } set: { model.paths[tab] = $0 }) { root().itemDestinations() }
+        Group {
+            if model.split { split } else {
+                NavigationStack(path: Binding { model.paths[tab] ?? [] } set: { model.paths[tab] = $0 }) { root().itemDestinations(in: .single) }
+                    .id(folded)
+            }
+        }
+        .onChange(of: model.split) { _, wide in
+            guard !wide, !(model.paths[tab] ?? []).isEmpty else { return }
+            Task {
+                try? await Task.sleep(for: .seconds(0.6))
+                if !model.split { folded += 1 }
+            }
         }
     }
 
@@ -42,8 +54,7 @@ struct Columns<Root: View>: View {
         return NavigationSplitView(columnVisibility: .constant(.all)) {
             NavigationStack(path: Binding { ColumnPath.list(model.paths[tab] ?? []) } set: {
                 model.paths[tab] = $0 + ColumnPath.detail(model.paths[tab] ?? [])
-            }) { root().itemDestinations() }
-                .environment(\.column, .list)
+            }) { root().itemDestinations(in: .list) }
                 .toolbar(removing: .sidebarToggle)
                 .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 440)
         } detail: {
@@ -53,7 +64,7 @@ struct Columns<Root: View>: View {
                         let now = model.paths[tab] ?? []
                         guard ColumnPath.detail(now).first == .item(id) else { return }   // une autre fiche vient de s'ouvrir
                         model.paths[tab] = ColumnPath.list(now) + [.item(id)] + rest
-                    }) { ItemDetailView(itemId: id).itemDestinations() }
+                    }) { ItemDetailView(itemId: id).itemDestinations(in: .detail) }
                         .id(id)
                 } else {
                     NothingOpen()
