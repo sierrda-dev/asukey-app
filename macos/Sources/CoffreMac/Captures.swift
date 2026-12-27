@@ -48,7 +48,7 @@ enum Captures {
             (main?.firstResponder as? NSTextView)?.insertNewline(nil)
             for _ in 0..<100 where model.phase == .locked { // le champ se vide quand la réponse arrive
                 try? await Task.sleep(nanoseconds: 50_000_000)
-                if (main?.firstResponder as? NSTextView)?.string.isEmpty == true { break }
+                if let field = main?.firstResponder as? NSTextView, field.isEditable, field.string.isEmpty { break }
             }
             await moment(main, out, "\(theme)-1-erreur", 300)
             try? await Task.sleep(nanoseconds: 2_000_000_000)

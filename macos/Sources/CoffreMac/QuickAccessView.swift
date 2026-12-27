@@ -76,11 +76,11 @@ struct QuickAccessView: View {
                             }
                         }
                         // Une liste n'a pas de hauteur à elle dans un panneau : on la donne d'après le nombre de lignes.
-                        .frame(height: min(320, CGFloat(results.count) * Self.row + 8))
+                        .frame(height: CGFloat(min(results.count, 8)) * Self.row + 8)
                     }
                 }
             }
-            .frame(maxHeight: 320)
+            .frame(maxHeight: Self.row * 8 + 8)
             Divider()
             Text(notice ?? hint)
                 .font(.caption2)

@@ -46,8 +46,8 @@ struct ItemList: View {
                 model.trash(it)
             }
             .background { if let open { ReturnKey { if !model.bulkActive, model.openId != nil { open() } } } }
-            // La dernière ligne reste accessible au-dessus de la pilule de sélection.
-            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: model.bulkActive ? Theme.dockHeight + 24 : 0) }
+            // La dernière ligne reste accessible au-dessus de la pilule de sélection, ou de Suki quand la liste est seule.
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: model.bulkActive || open != nil ? Theme.dockHeight + 24 : 0) }
             .background(FreeHeaders(scrolled: $scrolled))
             // Les lignes s'effacent en fondu sous l'en-tête, au lieu d'être coupées par un trait. Rien en haut de la liste.
             .overlay(alignment: .top) {
