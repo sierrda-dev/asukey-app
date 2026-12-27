@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 final class Guide: ObservableObject {
     enum Step { case hello, name, password, again, kit, touchID, importing, logos, done, place, open }
     /// Ce que Suki relève dans la réponse, à la place de sa question.
-    enum Remark: Equatable { case empty, weak, idea, different, answered, wrong(String) }
+    enum Remark: Equatable { case empty, short, weak, idea, different, answered, wrong(String), failed(String, String) }
 
     @Published private(set) var step = Step.hello
     @Published var remark: Remark?
@@ -27,6 +27,8 @@ final class Guide: ObservableObject {
     /// Réponses gardées pour le bilan.
     @Published private(set) var results: [Step: String] = [:]
     var hasTouchID = Keychain.biometryAvailable
+    /// Points à vérifier après l'import.
+    @Published var warnings: [String] = []
 
     #if CAPTURES
     static weak var current: Guide?
@@ -67,7 +69,9 @@ final class Guide: ObservableObject {
     func checkName() { if name.isEmpty { remark = .empty } else { next() } }
 
     func checkPassword() {
-        if password.count < 10 || Strength.evaluate(password).score <= 1 { remark = .weak } else { again = ""; next() }
+        if password.count < 10 { remark = .short }
+        else if Strength.evaluate(password).score <= 1 { remark = .weak }
+        else { again = ""; next() }
     }
 
     func suggest() {
@@ -85,7 +89,7 @@ final class Guide: ObservableObject {
             try await model.create(at: url, password: password, firstName: name, photo: photo)
             password = ""; again = ""
             next()
-        } catch { model.report(error) }
+        } catch { remark = .failed("Je n'arrive pas à créer ton coffre.", (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
     }
 
     func open(_ model: AppModel) async {
@@ -106,7 +110,15 @@ final class Guide: ObservableObject {
 
     private func say(_ mood: Mood, _ title: String, _ detail: String) -> (mood: Mood, title: String, detail: String) { (mood, title, detail) }
 
+    /// Une erreur pendant l'accueil : Suki la dit elle-même.
+    func fail(_ title: String, from model: AppModel) {
+        guard let why = model.error else { return }
+        model.error = nil
+        remark = .failed(title, why)
+    }
+
     var says: (mood: Mood, title: String, detail: String) {
+        if case .failed(let title, let why) = remark, !busy { return say(.worried, title, why) }
         switch step {
         case .hello:
             return say(awake ? .calm : .asleep, "Bonjour, moi c'est Suki.", "Je veille sur tes mots de passe. Tu as déjà un coffre asukey ?")
@@ -115,6 +127,7 @@ final class Guide: ObservableObject {
                 : say(.curious, "Comment tu t'appelles ?", "Ton prénom et ta photo restent dans ton coffre, sur ce Mac.")
         case .password:
             switch remark {
+            case .short: return say(.worried, "Un peu court.", "Il me faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent.")
             case .weak: return say(.worried, "Trop facile à deviner.", "Allonge-le : quelques mots sans rapport entre eux suffisent.")
             case .idea: return say(.wink, "Cinq mots au hasard.", "Facile à retenir pour toi, très long à deviner pour les autres.")
             default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Enchantée !" : "Enchantée, \(name).") + " Quel sera ton mot de passe maître ?",
@@ -131,11 +144,13 @@ final class Guide: ObservableObject {
             return remark == .answered ? say(.happy, "Touch ID est activé.", "Pose ton doigt, et j'ouvre.")
                 : say(.curious, "Tu veux ouvrir asukey sans tout retaper ?", "Avec ton empreinte, grâce à Touch ID.")
         case .importing:
-            return remark == .answered ? say(.happy, "\(results[.importing] ?? "").", "Supprime le fichier exporté : tes mots de passe y sont en clair.")
+            let check = warnings.isEmpty ? "" : "À vérifier : " + warnings.prefix(3).joined(separator: " ; ") + (warnings.count > 3 ? " (et \(warnings.count - 3) autres)" : "") + "\n"
+            return remark == .answered ? say(warnings.isEmpty ? .happy : .curious, "\(results[.importing] ?? "").", check + "Supprime le fichier exporté : tes mots de passe y sont en clair.")
                 : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "Je les récupère à partir d'un fichier exporté.")
         case .logos: return say(.curious, "J'affiche les logos des sites ?", "Pour les télécharger, j'envoie seulement le nom du site.")
         case .done:
-            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), "Je serai en bas à droite. Clique sur moi pour un conseil.")
+            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), Suki.present ? "Je serai en bas à droite. Clique sur moi pour un conseil."
+                : "Je reste cachée. Tu peux me rappeler dans Réglages › Apparence.")
         case .place: return say(.curious, "Où est ton coffre ?", "Choisis le dossier synchronisé où il est rangé, puis son fichier .vault.")
         case .open:
             if case .wrong(let why) = remark { return say(.worried, "Je n'arrive pas à l'ouvrir.", why) }
@@ -165,8 +180,10 @@ struct WelcomeView: View {
 
     private enum Field { case name, password, again, open }
 
+    /// Hauteur du texte de Suki : sa pilule s'y ajuste.
+    @State private var spoken: CGFloat = 60
     /// Hauteur de la pilule de Suki quand elle parle.
-    private static let tall: CGFloat = 104
+    private var tall: CGFloat { max(104, spoken + 36) }
 
     private var gliding: Bool { model.waking == .gliding }
 
@@ -180,7 +197,7 @@ struct WelcomeView: View {
                             .id(guide.remark == .answered ? "\(guide.step)-ok" : "\(guide.step)")
                             .transition(Motion.reduced ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 10)))
                             .frame(maxWidth: .infinity)
-                            .padding(.top, top + Self.tall + 28)
+                            .padding(.top, top + tall + 28)
                         if guide.number != nil || guide.canGoBack { footer.frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 24) }
                     }
                 }
@@ -190,6 +207,7 @@ struct WelcomeView: View {
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.step)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.remark)
+            .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: spoken)
         }
         .disabled(guide.busy)
         .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
@@ -232,9 +250,9 @@ struct WelcomeView: View {
     /// Ronde au réveil, large pour parler, puis à la taille et à la place de SukiDock.
     private func bubble(_ window: CGSize, top: CGFloat) -> some View {
         let size = gliding ? CGSize(width: 88, height: Theme.dockHeight)
-            : guide.wide ? CGSize(width: min(560, window.width - 40), height: Self.tall) : Suki.large
+            : guide.wide ? CGSize(width: min(560, window.width - 40), height: tall) : Suki.large
         let center = gliding ? CGPoint(x: window.width - 24 - 44, y: window.height - Theme.dockBottom - Theme.dockHeight / 2)
-            : CGPoint(x: window.width / 2, y: top + Self.tall / 2)
+            : CGPoint(x: window.width / 2, y: top + tall / 2)
         let face: CGFloat = gliding ? 80 : guide.wide ? 104 : Suki.largeFace
         let says = guide.says
         return ZStack(alignment: .leading) {
@@ -244,6 +262,11 @@ struct WelcomeView: View {
                     Text(says.detail).font(.system(size: 14))
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { t in
+                    Color.clear
+                        .onAppear { spoken = t.size.height }
+                        .onChange(of: t.size.height) { spoken = $0 }
+                })
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, 126).padding(.trailing, 28)
                 .id(says.title)
@@ -256,8 +279,8 @@ struct WelcomeView: View {
         }
         .foregroundStyle(Theme.pillInk)
         .frame(width: size.width, height: size.height, alignment: .leading)
-        .background(Capsule().fill(Theme.pillFill))
-        .clipShape(Capsule())
+        .background(RoundedRectangle(cornerRadius: min(52, size.height / 2), style: .circular).fill(Theme.pillFill))
+        .clipShape(RoundedRectangle(cornerRadius: min(52, size.height / 2), style: .circular))
         .position(center)
     }
 
@@ -284,7 +307,8 @@ struct WelcomeView: View {
                 choices {
                     main("Enregistrer mon kit d'urgence…") {
                         model.makeEmergencyKit(explained: true)
-                        if model.vault?.hasRecovery == true { guide.note("Enregistré") }
+                        if model.error != nil { guide.fail("Je n'arrive pas à créer ton kit.", from: model) }
+                        else if model.vault?.hasRecovery == true { guide.note("Enregistré") }
                     }
                     Button("Plus tard") { guide.next() }
                 }
@@ -317,6 +341,8 @@ struct WelcomeView: View {
                 Avatar(name: guide.name, photo: guide.photo, size: 68).accessibilityHidden(true)
                 Button(guide.photo == nil ? "Ajouter une photo…" : "Retirer la photo") {
                     guide.photo = guide.photo == nil ? model.pickPhoto() : nil
+                    if guide.photo != nil { guide.remark = nil }
+                    guide.fail("Je n'arrive pas à prendre cette photo.", from: model)
                 }
                 .buttonStyle(LinkButton())
             }
@@ -461,15 +487,14 @@ struct WelcomeView: View {
     }
 
     private func bring(_ format: Importers.Format) {
-        guard let v = model.vault, let done = model.readImport(format, into: v.defaultVaultId) else { return }
-        let s = done.count > 1 ? "s" : ""
-        guide.note("\(done.count) élément\(s) importé\(s)")
-        if !done.warnings.isEmpty {
-            let a = NSAlert()
-            a.messageText = "À vérifier après l'import"
-            a.informativeText = done.warnings.prefix(10).joined(separator: "\n")
-            a.runModal()
+        guard let v = model.vault else { return }
+        guard let done = model.readImport(format, into: v.defaultVaultId) else {
+            guide.fail("Je n'arrive pas à lire ce fichier.", from: model)
+            return
         }
+        let s = done.count > 1 ? "s" : ""
+        guide.warnings = done.warnings
+        guide.note("\(done.count) élément\(s) importé\(s)")
     }
 
     private func find(in folder: URL?) {

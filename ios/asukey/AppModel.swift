@@ -67,6 +67,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var items: [Item] = []
     @Published var error: String?
     @Published var toast: String?
+    /// « Annuler » dans le message court.
+    private(set) var toastUndo: (() -> Void)?
+    private var toastTask: Task<Void, Never>?
     @Published var editing: Item?
     @Published var editingIsNew = false
     /// Historique des versions affiché (fiche).
@@ -404,7 +407,7 @@ final class AppModel: ObservableObject {
         sukiOpen = nil
         sukiLater = []
         sukiItemId = nil
-        toastSecret = false
+        dismissToast()
         Strength.clearCache()
         phase = .locked
     }
@@ -643,16 +646,29 @@ final class AppModel: ObservableObject {
     }
 
     func toggleFavorite(_ item: Item) { perform(nil) { try $0.setFavorite(item.id, !item.fav) } }
-    func trash(_ item: Item) { perform("Élément mis à la corbeille") { try $0.moveToTrash(item.id) } }
+    func trash(_ item: Item) {
+        let id = item.id
+        performUndoable("Élément mis à la corbeille", undo: { [weak self] in self?.perform("Élément restauré") { try $0.restore(id) } }) { try $0.moveToTrash(id) }
+    }
     func restore(_ item: Item) { perform("Élément restauré") { try $0.restore(item.id) } }
-    func archive(_ item: Item, _ on: Bool) { perform(on ? "Élément archivé" : "Élément sorti des archives") { try $0.setArchived(item.id, on) } }
+    func archive(_ item: Item, _ on: Bool) {
+        let id = item.id
+        performUndoable(on ? "Élément archivé" : "Élément sorti des archives", undo: { [weak self] in
+            self?.perform(on ? "Élément sorti des archives" : "Élément archivé") { try $0.setArchived(id, !on) }
+        }) { try $0.setArchived(id, on) }
+    }
     func purge(_ item: Item) { perform("Élément supprimé définitivement") { try $0.purge(item.id) } }
     @discardableResult
     func restoreVersion(_ item: Item, index: Int) -> Bool { perform("Version remise") { try $0.restoreVersion(item.id, index: index) } }
 
     /// Applique une modification et l'enregistre ; `message` est affiché une fois le fichier écrit.
     @discardableResult
-    func perform(_ message: String?, _ action: (Vault) throws -> Void) -> Bool {
+    func perform(_ message: String?, _ action: (Vault) throws -> Void) -> Bool { perform(message, undo: nil, action) }
+
+    private func performUndoable(_ message: String, undo: @escaping () -> Void, _ action: (Vault) throws -> Void) { perform(message, undo: undo, action) }
+
+    @discardableResult
+    private func perform(_ message: String?, undo: (() -> Void)?, _ action: (Vault) throws -> Void) -> Bool {
         guard let v = vault else { return false }
         guard !offline else { error = "Hors ligne : le coffre est en lecture seule jusqu'au retour du fichier d'origine."; return false }
         do {
@@ -660,7 +676,7 @@ final class AppModel: ObservableObject {
             pendingSave = false
             refresh(); publishForAutoFill(); updateCache()
             lastSync = Date()
-            if let message { show(message) }
+            if let message { show(message, undo: undo) }
             return true
         } catch let e as VaultError {
             error = e.readable; refresh(); return false
@@ -682,6 +698,11 @@ final class AppModel: ObservableObject {
         sentinel = r
         alertIds = Set((r.breached + r.reused + r.weak).map(\.id))
         expiringIds = Set(r.expiring.map(\.id))
+        // Un conseil ouvert suit le coffre.
+        if let open = sukiOpen {
+            let now = sukiAdvice
+            if now != open || now.mood != open.mood { sukiOpen = now }
+        }
     }
 
     func checkBreaches() async {
@@ -704,19 +725,37 @@ final class AppModel: ObservableObject {
         if secret && clipboardSeconds > 0 { options[.expirationDate] = Date().addingTimeInterval(TimeInterval(clipboardSeconds)) }
         UIPasteboard.general.setItems([["public.utf8-plain-text": value]], options: options)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        toastSecret = secret
         show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what)
+        toastSecret = secret
     }
 
-    func show(_ message: String) {
-        withAnimation(.spring(duration: 0.35)) { toast = message }
-        let m = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) { [weak self] in
-            if self?.toast == m {
-                withAnimation(.easeOut(duration: 0.25)) { self?.toast = nil }
-                self?.toastSecret = false
-            }
+    func show(_ message: String, undo: (() -> Void)? = nil) {
+        toastTask?.cancel()
+        toastUndo = undo
+        toastSecret = false
+        withAnimation(Motion.pop) { toast = message }
+        // VoiceOver lit chaque message, où qu'il s'affiche, sans déplacer le focus.
+        Suki.say(undo == nil ? message : "\(message). Annuler disponible.")
+        let seconds = undo != nil ? 6 : min(9, max(2.6, 1.4 + Double(message.count) * 0.055))
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.reduced ? nil : .easeOut(duration: 0.25)) { self?.dismissToast() }
         }
+    }
+
+    func dismissToast() {
+        toastTask?.cancel()
+        toastTask = nil
+        toastUndo = nil
+        toast = nil
+        toastSecret = false
+    }
+
+    func undoToast() {
+        let undo = toastUndo
+        dismissToast()
+        undo?()
     }
 
     // MARK: Remplissage automatique

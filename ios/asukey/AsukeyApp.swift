@@ -81,7 +81,7 @@ struct RootView: View {
                     .accessibilityAddTraits(.updatesFrequently)
             }
         }
-        .alert("asukey", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        .alert("asukey", isPresented: Binding(get: { model.error != nil && !showWelcome }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
         .alert("Ce coffre est une ancienne version", isPresented: Binding(get: { model.olderPrompt != nil }, set: { _ in })) {

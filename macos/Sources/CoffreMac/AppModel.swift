@@ -52,6 +52,10 @@ final class AppModel: ObservableObject {
     /// Conseil demandé à Suki, et éléments dont elle ne reparle plus d'elle-même jusqu'au verrouillage.
     @Published var sukiOpen: SukiAdvice?
     @Published var sukiLater: Set<String> = []
+    /// Fenêtre étroite : seule la liste est affichée, même si un élément est sélectionné.
+    @Published var listOnly = false {
+        didSet { if listOnly != oldValue { sukiOpen = nil } }
+    }
     @Published private var places: [Place] = []
     @Published private var placeIndex = 0
     /// Dernier élément cliqué seul (compatibilité menus / détail).
@@ -294,7 +298,7 @@ final class AppModel: ObservableObject {
         wakeTask = Task {
             if delay > 0 { await Motion.wait(delay) }
             guard !Task.isCancelled else { return }
-            if !Motion.reduced {
+            if !Motion.reduced && Suki.present {
                 withAnimation(.timingCurve(0.45, 0, 0.15, 1, duration: 0.6 * Motion.pace)) { waking = .gliding }
                 await Motion.wait(0.68)
                 guard !Task.isCancelled else { return }
@@ -378,7 +382,8 @@ final class AppModel: ObservableObject {
         forgetPlaces()
         editing = nil
         analysis?.cancel(); analysis = nil
-        analysisGeneration += 1; analysing = false
+        analysisGeneration += 1; analysing = false; hasReport = false
+        listOnly = false
         breachTask?.cancel(); breachTask = nil
         Strength.clearCache()
         Pwned.clearCache()
@@ -523,6 +528,7 @@ final class AppModel: ObservableObject {
             let r = await work.value
             guard let self, !Task.isCancelled, generation == self.analysisGeneration, self.vault != nil else { return }
             self.analysing = false
+            self.hasReport = true
             self.analysis = nil
             self.publish(r)
         }
@@ -530,6 +536,9 @@ final class AppModel: ObservableObject {
 
     /// Vrai tant que `report` ne correspond pas encore aux éléments actuels.
     var reportPending: Bool { analysing }
+    private var hasReport = false
+    /// Première analyse depuis l'ouverture du coffre.
+    var reportStarting: Bool { analysing && !hasReport }
 
     /// Attend la fin de l'analyse en cours.
     func analysed() async {
@@ -544,6 +553,7 @@ final class AppModel: ObservableObject {
         expiringIds = Set(r.expiring.map(\.id))
         cache.dropExpiring()
         reportRevision += 1
+        refreshSuki()
     }
 
     /// Action sur le coffre ouvert, avec message de confirmation ou d'erreur.

@@ -433,7 +433,7 @@ struct AppearanceTab: View {
                     Text("Compact : lignes plus basses dans la liste, la barre latérale et les Réglages.")
                 }
                 LabeledContent {
-                    PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, "Toujours"), (Suki.onClick, "Au clic"), (Suki.never, "Jamais")])
+                    PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, "Toujours"), (Suki.onClick, "Sur demande"), (Suki.never, "Jamais")])
                 } label: {
                     Text("Suki")
                     Text("Ses conseils sont calculés sur ce Mac. « Toujours » : elle parle d'elle-même pour une fuite.")

@@ -123,6 +123,20 @@ public struct PasswordChangeFlow {
         }
     }
 
+    /// Ce que dit une étape : titre, explication et bouton.
+    public static func words(_ stage: Stage, hasSite: Bool) -> (title: String, detail: String, action: String) {
+        switch stage {
+        case .copy:
+            return ("Copie le nouveau mot de passe", "asukey le garde de côté dans la fiche. Tu le colleras ensuite \(hasSite ? "sur le site" : "là où il sert").", "Copier")
+        case .site:
+            return ("Change-le sur le site", "asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.", "Ouvrir le site")
+        case .confirm:
+            return hasSite
+                ? ("C'est changé sur le site ?", "Confirme seulement quand le site a accepté le nouveau mot de passe.", "Oui, c'est changé")
+                : ("Change-le là où il sert, puis confirme", "Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.", "C'est changé")
+        }
+    }
+
     public static func changedText(_ n: Int) -> String {
         n == 0 ? "Aucun mot de passe n'a été changé." : n == 1 ? "1 mot de passe changé." : "\(n) mots de passe changés."
     }

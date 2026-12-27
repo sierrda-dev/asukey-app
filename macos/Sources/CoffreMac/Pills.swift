@@ -420,6 +420,10 @@ struct PillBubble: View {
     var run: () -> Void = {}
     var later: String?
     var postpone: () -> Void = {}
+    /// Conseil demandé : le clavier passe sur son bouton principal.
+    var takesFocus = false
+    private enum Spot: Hashable { case later, action }
+    @FocusState private var spot: Spot?
 
     var body: some View {
         HStack(spacing: 4) {
@@ -431,9 +435,16 @@ struct PillBubble: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.trailing, 12)
             .accessibilityElement(children: .combine)
-            if let later { Button(later, action: postpone).buttonStyle(PillTextButton()) }
-            if let action { Button(action, action: run).buttonStyle(PillButton(height: 36, inverted: true)) }
+            if let later {
+                Button(later, action: postpone).buttonStyle(PillTextButton())
+                    .focused($spot, equals: .later)
+            }
+            if let action {
+                Button(action, action: run).buttonStyle(PillButton(height: 36, inverted: true))
+                    .focused($spot, equals: .action)
+            }
         }
+        .onAppear { if takesFocus { DispatchQueue.main.async { spot = action == nil ? .later : .action } } }
         .foregroundStyle(Theme.pillInk)
         .padding(.leading, face ? 6 : 20).padding(.trailing, action == nil && later == nil ? 10 : 8).padding(.vertical, 7)
         .frame(minHeight: Theme.dockHeight)

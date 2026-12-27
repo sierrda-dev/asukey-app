@@ -47,7 +47,7 @@ struct LockView: View {
 
     /// Côté de la photo ; Suki dépasse autour (`Suki.large`).
     private static let side: CGFloat = 80
-    private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.62)
+    private static var spring: Animation? { Motion.reduced ? nil : .spring(response: 0.42, dampingFraction: 0.62) }
 
     private var photo: UIImage? { Avatar.image(model.lockPhoto) }
     private var gliding: Bool { model.waking == .gliding }
@@ -117,7 +117,7 @@ struct LockView: View {
                 WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.blue, Theme.idFill])
                     .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
                     .scaleEffect(Self.side / 96 * (pose.up ? 1.3 : 1))   // la vague est tracée pour une photo de 96
-                    .animation(.easeOut(duration: 0.3), value: password.isEmpty)
+                    .animation(Motion.reduced ? nil : .easeOut(duration: 0.3), value: password.isEmpty)
                 if let photo {
                     Image(uiImage: photo).resizable().scaledToFill().frame(width: Self.side, height: Self.side)
                         .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(Self.side), style: .continuous))
@@ -168,7 +168,7 @@ struct LockView: View {
 
     /// Le réveil : les yeux à moitié, puis grands ouverts, un sourire, et son visage de tous les jours en arrivant à sa place.
     private func wake() async {
-        func then(_ seconds: Double, _ next: Pose, _ animation: Animation) async {
+        func then(_ seconds: Double, _ next: Pose, _ animation: Animation?) async {
             await Motion.wait(seconds)
             guard !Task.isCancelled else { return }
             withAnimation(animation) { pose = next }

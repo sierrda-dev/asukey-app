@@ -53,6 +53,22 @@ final class SukiAskTests: XCTestCase {
         XCTAssertEqual(ask("verrouille"), .lock)
     }
 
+    func testCreateAndCustomCode() {
+        XCTAssertEqual(ask("enregistre un mot de passe"), .generate)
+        XCTAssertEqual(ask("nouveau mot de passe pour Banque Horizon"), .create(.login))
+        XCTAssertEqual(ask("génère un nouveau mot de passe pour Ciné+"), .generate)
+        items[1].custom = [CustomField(label: "otp", value: "JBSWY3DPEHPK3PXP", type: "totp")]
+        XCTAssertEqual(ask("code banque horizon"), .code("Banque Horizon"))
+        XCTAssertEqual(ask("mes codes"), .several(["Nébula Mail", "Banque Horizon"]))
+    }
+
+    func testChoiceKeepsTheRequest() {
+        XCTAssertEqual(SukiAsk.choose(items[0], for: "2fa"), .code("Nébula Mail"))
+        XCTAssertEqual(SukiAsk.choose(items[1], for: "otp horizon"), .noCode("Banque Horizon"))
+        XCTAssertEqual(SukiAsk.choose(items[1], for: "changer horizon"), .change("Banque Horizon"))
+        XCTAssertEqual(SukiAsk.choose(items[2], for: "horizon"), .item("Carte Horizon Visa"))
+    }
+
     func testDeletedItemsStayHidden() {
         items[1].json["deletedAt"] = .number(1)
         XCTAssertEqual(ask("banque horizon"), .nothing)

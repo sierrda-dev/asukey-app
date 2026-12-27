@@ -39,6 +39,10 @@ public sealed partial class AppHost : IBridgeHost
 
     public void ApplyCaptureProtection() => _window?.ApplyCaptureProtection();
     public event Action<string>? Toast;
+    /// <summary>Message d'échec : Suki le porte avec un visage inquiet.</summary>
+    public event Action<string>? ErrorToast;
+    /// <summary>Enregistrement en attente (la raison), ou null quand c'est enregistré.</summary>
+    public event Action<string?>? Unsaved;
     /// <summary>Message avec bouton « Annuler » (déplacement, mise à la corbeille).</summary>
     public event Action<string, Action>? UndoToast;
     /// <summary>Un secret vient d'être copié (1.0.0), juste après son message : Suki regarde ailleurs.</summary>
@@ -168,6 +172,7 @@ public sealed partial class AppHost : IBridgeHost
         _ui.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Native.SetForegroundWindow(target));
     }
     public void Notify(string message) => _ui.TryEnqueue(() => Toast?.Invoke(message));
+    public void NotifyError(string message) => _ui.TryEnqueue(() => ErrorToast?.Invoke(message));
     public void NotifyUndo(string message, Action undo) => _ui.TryEnqueue(() => UndoToast?.Invoke(message, undo));
 
     public Task<T> RunAsync<T>(Func<T> work)
@@ -196,7 +201,8 @@ public sealed partial class AppHost : IBridgeHost
             Diagnostics.Log("Enregistrement : " + e.Message);
             _unsavedShown = true;
             _ui.TryEnqueue(() => DataChanged?.Invoke());
-            Notify(T("Pas encore enregistré. {0} asukey réessaie tout seul, ne le ferme pas.", SaveErrors.Explain(e)));
+            var why = SaveErrors.Explain(e);
+            _ui.TryEnqueue(() => { if (ReferenceEquals(s, Session)) Unsaved?.Invoke(why); });
         }
     }
 
@@ -210,7 +216,7 @@ public sealed partial class AppHost : IBridgeHost
         try
         {
             if (s.Unsaved) await s.SaveAsync();
-            if (_unsavedShown && ReferenceEquals(s, Session)) { _unsavedShown = false; Notify(T("C'est enregistré.")); }
+            if (_unsavedShown && ReferenceEquals(s, Session)) { _unsavedShown = false; _ui.TryEnqueue(() => Unsaved?.Invoke(null)); Notify(T("C'est enregistré.")); }
         }
         catch (Exception e) when (SaveErrors.IsFileProblem(e) || e is VaultException or ObjectDisposedException) { Diagnostics.Log("Nouvel essai d'enregistrement : " + e.Message); }
         finally { Interlocked.Exchange(ref _retrying, 0); }
@@ -228,7 +234,7 @@ public sealed partial class AppHost : IBridgeHost
         {
             Diagnostics.Log("Action : " + e);
             if (Session == null || e is ObjectDisposedException) return; // verrouillé entre-temps : l'écran de verrouillage le montre déjà
-            Notify(SaveErrors.IsFileProblem(e) || e is VaultException ? SaveErrors.Explain(e) : T("L'action n'a pas abouti. Réessaie."));
+            NotifyError(SaveErrors.IsFileProblem(e) || e is VaultException ? SaveErrors.Explain(e) : T("L'action n'a pas abouti. Réessaie."));
         }
     }
 
@@ -349,7 +355,7 @@ public sealed partial class AppHost : IBridgeHost
         try { s.Dispose(); } catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); }
         _locking = false;
         _lockDone?.TrySetResult();
-        if (failed != null) Notify(T("Les dernières modifications n'ont pas pu être enregistrées. {0}", SaveErrors.Explain(failed)));
+        if (failed != null) NotifyError(T("Les dernières modifications n'ont pas pu être enregistrées. {0}", SaveErrors.Explain(failed)));
         _ui.TryEnqueue(() => _ = Cloud.PushAfterLockAsync(path)); // dernières modifications envoyées au cloud (0.1.5.1)
     }
 
@@ -377,7 +383,7 @@ public sealed partial class AppHost : IBridgeHost
         if (Bridge.Listening) { Toast?.Invoke(T("Connexion avec le navigateur active")); return; }
         if (_bridgeWarned) return;
         _bridgeWarned = true;
-        Toast?.Invoke(T("Une autre copie d'asukey utilise la connexion avec le navigateur. Quitte-la pour que l'extension parle à celle-ci."));
+        ErrorToast?.Invoke(T("Une autre copie d'asukey utilise la connexion avec le navigateur. Quitte-la pour que l'extension parle à celle-ci."));
     }
 
     private int _syncTick;
@@ -432,7 +438,7 @@ public sealed partial class AppHost : IBridgeHost
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException)
         {
             Diagnostics.Log("Sauvegarde : " + e.Message);
-            Toast?.Invoke(T("La sauvegarde automatique a échoué : {0}", e.Message));
+            ErrorToast?.Invoke(T("La sauvegarde automatique a échoué : {0}", e.Message));
             return null;
         }
     }
@@ -464,7 +470,7 @@ public sealed partial class AppHost : IBridgeHost
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Diagnostics.Log("Agent SSH : " + e.Message);
-                Notify(T("L'agent SSH n'a pas pu démarrer. Arrête le service Windows « OpenSSH Authentication Agent »."));
+                NotifyError(T("L'agent SSH n'a pas pu démarrer. Arrête le service Windows « OpenSSH Authentication Agent »."));
             }
         }, ct);
     }
@@ -499,7 +505,7 @@ public sealed partial class AppHost : IBridgeHost
         {
             try { Clipboard.SetContent(dp); break; }
             catch (COMException) when (i < 4) { Thread.Sleep(30); }
-            catch (COMException) { Toast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
+            catch (COMException) { ErrorToast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
         }
         try { Clipboard.Flush(); } catch (COMException) { }
         Toast?.Invoke(message ?? T("Copié"));
@@ -518,7 +524,7 @@ public sealed partial class AppHost : IBridgeHost
         {
             try { Clipboard.SetContentWithOptions(dp, opts); break; }
             catch (COMException) when (i < 4) { Thread.Sleep(30); }
-            catch (COMException) { Toast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
+            catch (COMException) { ErrorToast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
         }
         _clip = text;
         CopyCount++;

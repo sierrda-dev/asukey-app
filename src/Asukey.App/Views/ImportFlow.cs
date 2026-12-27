@@ -34,7 +34,7 @@ internal static class ImportFlow
 
     /// <summary>Choix du fichier, lecture, ajout au coffre personnel. Renvoie le nombre d'éléments importés (0 si annulé).
     /// <paramref name="quiet"/> : l'appelant annonce le résultat, seuls les avertissements s'affichent.</summary>
-    public static async Task<int> RunAsync(VaultSession s, string format, bool quiet = false)
+    public static async Task<int> RunAsync(VaultSession s, string format, bool quiet = false, Action<string>? failed = null)
     {
         var ext = format switch { "asukey" => Asukey.Core.Vault.VaultExport.Extension, "1pux" => ".1pux", "bitwarden" or "cxf" => ".json", "keepass" => ".kdbx", "protonpass" => ".zip", _ => ".csv" };
         var f = format == "protonpass" ? await Ui.PickOpenAsync(".zip", ".json") : await Ui.PickOpenAsync(ext);
@@ -60,6 +60,7 @@ internal static class ImportFlow
             else if (format == "protonpass") { var bytes = await File.ReadAllBytesAsync(f); r = await Task.Run(() => Importers.ProtonPass(bytes)); }
             else if (format == "cxf") { var text = await File.ReadAllTextAsync(f, Encoding.UTF8); r = Importers.Cxf(text); }
             else { var text = await File.ReadAllTextAsync(f, Encoding.UTF8); r = format == "bitwarden" ? Importers.Bitwarden(text) : Importers.Csv(text); }
+            if (failed != null && r.Items.Count == 0) { failed(T("Aucun élément trouvé dans ce fichier.")); return 0; }
             var vault = s.NewItem(Categories.Login).VaultId;
             await Task.Run(() =>
             {
@@ -74,7 +75,7 @@ internal static class ImportFlow
         }
         catch (Exception e) when (e is ImportException or IOException or System.Text.Json.JsonException or InvalidDataException)
         {
-            await Dialogs.ErrorAsync(e.Message);
+            if (failed != null) failed(e.Message); else await Dialogs.ErrorAsync(e.Message);
             return 0;
         }
     }

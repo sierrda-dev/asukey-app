@@ -103,7 +103,7 @@ public sealed partial class SettingsView
             {
                 var v = server.Text.Trim();
                 try { if (v.Length > 0) EmailAliases.Server(st.AliasService, v); st.AliasServer = v; Save(); }
-                catch (AliasException e) { server.Text = st.AliasServer; _host.Notify(e.Message); }
+                catch (AliasException e) { server.Text = st.AliasServer; _host.NotifyError(e.Message); }
             };
             Row(T("Serveur auto-hébergé"), T("Laisse vide pour utiliser le service en ligne."), server);
         }

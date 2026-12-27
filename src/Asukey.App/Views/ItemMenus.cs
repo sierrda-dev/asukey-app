@@ -55,7 +55,7 @@ internal static class ItemMenus
         void Run(Action a)
         {
             f.Hide();
-            if (shell.DispatcherQueue?.TryEnqueue(() => { try { a(); } catch (Exception ex) { host.Notify(ex.Message); } }) != true) a();
+            if (shell.DispatcherQueue?.TryEnqueue(() => { try { a(); } catch (Exception ex) { host.NotifyError(ex.Message); } }) != true) a();
         }
         AppBarButton Quick(string label, string glyph, Action a)
         {
@@ -92,7 +92,7 @@ internal static class ItemMenus
             if (cur.Field("username") is { Length: > 0 } user) f.PrimaryCommands.Add(Quick(T("Copier l'identifiant"), "\uE77B", () => host.Copy(user, cur, "username")));
             if (cur.Field("password") is { Length: > 0 } pw) f.PrimaryCommands.Add(Quick(T("Copier le mot de passe"), "\uE8C8", () => host.Copy(pw, cur, "password")));
             if (cur.Field("totp") is { Length: > 0 } otp)
-                f.PrimaryCommands.Add(Quick(T("Copier le code 2FA"), "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.Notify(T("Clé 2FA non reconnue.")); } }));
+                f.PrimaryCommands.Add(Quick(T("Copier le code 2FA"), "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.NotifyError(T("Clé 2FA non reconnue.")); } }));
             if (canEdit)
             {
                 f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => host.Run(ToggleFavoriteAsync(host, s, cur))));
@@ -121,7 +121,7 @@ internal static class ItemMenus
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
         {
             Diagnostics.Log("Favori : " + e.Message);
-            host.Notify(SaveErrors.Explain(e));
+            host.NotifyError(SaveErrors.Explain(e));
         }
     }
 

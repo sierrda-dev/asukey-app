@@ -136,7 +136,8 @@ internal sealed partial class SukiHero : Grid
         var root = window.Root;
         Windows.Foundation.Rect Place(FrameworkElement e) => e.TransformToVisual(root).TransformBounds(new Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
         var from = Place(_pill); var eyes = Place(_face);
-        const double coin = 92, coinFace = 84;
+        var z = Theme.Zoom;
+        double coin = 92 * z, coinFace = 84 * z, tall = Theme.DockHeight * z;
         var move = new TranslateTransform { X = from.X, Y = from.Y };
         var slide = new TranslateTransform { X = eyes.X - from.X };
         var face = new SukiFace(eyes.Width, Mood.Happy) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = slide };
@@ -153,8 +154,8 @@ internal sealed partial class SukiHero : Grid
         {
             open();
             var sb = Board(560, new CubicEase { EasingMode = EasingMode.EaseInOut },
-                (move, "X", from.X, root.ActualWidth - 22 - coin), (move, "Y", from.Y, root.ActualHeight - Theme.DockBottom - Theme.DockHeight),
-                (traveller, "Width", from.Width, coin), (traveller, "Height", from.Height, Theme.DockHeight),
+                (move, "X", from.X, root.ActualWidth - 22 * z - coin), (move, "Y", from.Y, root.ActualHeight - Theme.DockBottom * z - tall),
+                (traveller, "Width", from.Width, coin), (traveller, "Height", from.Height, tall),
                 (face, "Width", eyes.Width, coinFace), (face, "Height", eyes.Height, coinFace * 56 / 96), (slide, "X", slide.X, (coin - coinFace) / 2));
             sb.Completed += (_, _) => Land();
             sb.Begin();

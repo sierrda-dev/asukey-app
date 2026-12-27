@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 final class Guide: ObservableObject {
     enum Step { case hello, name, password, again, kit, faceID, importing, logos, done, place, open }
     /// Ce que Suki relève dans la réponse, à la place de sa question.
-    enum Remark: Equatable { case empty, weak, idea, different, answered, wrong(String) }
+    enum Remark: Equatable { case empty, short, weak, idea, different, answered, wrong(String), failed(String, String) }
 
     @Published private(set) var step = Step.hello
     @Published var remark: Remark?
@@ -29,6 +29,8 @@ final class Guide: ObservableObject {
     /// Réponses gardées pour le bilan.
     @Published private(set) var results: [Step: String] = [:]
     var hasFaceID = Keychain.biometryAvailable
+    /// Points à vérifier après l'import.
+    @Published var warnings: [String] = []
 
     #if CAPTURES
     static weak var current: Guide?
@@ -69,7 +71,9 @@ final class Guide: ObservableObject {
     func checkName() { if name.isEmpty { remark = .empty } else { next() } }
 
     func checkPassword() {
-        if password.count < 10 || Strength.evaluate(password).score <= 1 { remark = .weak } else { again = ""; next() }
+        if password.count < 10 { remark = .short }
+        else if Strength.evaluate(password).score <= 1 { remark = .weak }
+        else { again = ""; next() }
     }
 
     func suggest() {
@@ -87,7 +91,7 @@ final class Guide: ObservableObject {
             try await model.create(password: password, firstName: name, photo: photo)
             password = ""; again = ""
             next()
-        } catch { model.error = error.readable }
+        } catch { remark = .failed("Je n'arrive pas à créer ton coffre.", error.readable) }
     }
 
     func open(_ model: AppModel) async {
@@ -108,7 +112,19 @@ final class Guide: ObservableObject {
 
     private func say(_ mood: Mood, _ title: String, _ detail: String) -> (mood: Mood, title: String, detail: String) { (mood, title, detail) }
 
+    /// Une erreur pendant l'accueil : Suki la dit elle-même.
+    func fail(_ why: String) {
+        switch step {
+        case .open: remark = .wrong(why)
+        case .importing: remark = .failed("Je n'arrive pas à lire ce fichier.", why)
+        case .place: remark = .failed("Je n'arrive pas à lire ce coffre.", why)
+        case .kit: remark = .failed("Je n'arrive pas à créer ton kit.", why)
+        default: remark = .failed("Ça n'a pas marché.", why)
+        }
+    }
+
     var says: (mood: Mood, title: String, detail: String) {
+        if case .failed(let title, let why) = remark, !busy { return say(.worried, title, why) }
         switch step {
         case .hello:
             return say(awake ? .calm : .asleep, "Bonjour, moi c'est Suki.", "Je veille sur tes mots de passe. Tu as déjà un coffre asukey ?")
@@ -117,6 +133,7 @@ final class Guide: ObservableObject {
                 : say(.curious, "Comment tu t'appelles ?", "Ton prénom et ta photo restent dans ton coffre, sur cet appareil.")
         case .password:
             switch remark {
+            case .short: return say(.worried, "Un peu court.", "Il me faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent.")
             case .weak: return say(.worried, "Trop facile à deviner.", "Allonge-le : quelques mots sans rapport entre eux suffisent.")
             case .idea: return say(.wink, "Cinq mots au hasard.", "Facile à retenir pour toi, très long à deviner pour les autres.")
             default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Enchantée !" : "Enchantée, \(name).") + " Quel sera ton mot de passe maître ?",
@@ -133,11 +150,13 @@ final class Guide: ObservableObject {
             return remark == .answered ? say(.happy, "\(Keychain.biometryName) est activé.", Keychain.biometrySymbol == "touchid" ? "Pose ton doigt, et j'ouvre." : "Un regard, et j'ouvre.")
                 : say(.curious, "Tu veux ouvrir asukey sans tout retaper ?", "Avec \(Keychain.biometryName).")
         case .importing:
-            return remark == .answered ? say(.happy, "\(results[.importing] ?? "").", "Supprime le fichier exporté : tes mots de passe y sont en clair.")
+            let check = warnings.isEmpty ? "" : "À vérifier : " + warnings.prefix(3).joined(separator: " ; ") + (warnings.count > 3 ? " (et \(warnings.count - 3) autres)" : "") + "\n"
+            return remark == .answered ? say(warnings.isEmpty ? .happy : .curious, "\(results[.importing] ?? "").", check + "Supprime le fichier exporté : tes mots de passe y sont en clair.")
                 : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "Je les récupère à partir d'un fichier exporté.")
         case .logos: return say(.curious, "J'affiche les logos des sites ?", "Pour les télécharger, j'envoie seulement le nom du site.")
         case .done:
-            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), "Je serai en bas à droite. Touche-moi pour un conseil.")
+            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), Suki.present ? "Je serai dans la pilule de l'accueil. Touche-moi pour me demander quelque chose."
+                : "Je reste cachée. Tu peux me rappeler dans Réglages › Apparence.")
         case .place: return busy ? say(.focused, "Je vais le chercher.", "Ton service le télécharge sur cet appareil.")
             : say(.curious, "Où est ton coffre ?", "Dans Fichiers, choisis ton fichier .vault. Installe d'abord l'app de ton service : OneDrive, pCloud, Dropbox…")
         case .open:
@@ -211,7 +230,7 @@ struct WelcomeView: View {
         .fileImporter(isPresented: $showPicker, allowedContentTypes: types) { result in
             switch result {
             case .success(let url): took(url)
-            case .failure(let e): model.error = e.readable
+            case .failure(let e): guide.fail(e.readable)
             }
         }
         .sheet(item: $kit) { f in
@@ -247,7 +266,21 @@ struct WelcomeView: View {
         .onChange(of: guide.password) { _, value in if !value.isEmpty { guide.remark = nil } }
         .onChange(of: guide.again) { _, value in if !value.isEmpty { guide.remark = nil } }
         .onChange(of: picked) { _, item in
-            Task { if let data = try? await item?.loadTransferable(type: Data.self) { guide.photo = AppModel.photoDataURL(data) } }
+            guard let item else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let photo = AppModel.photoDataURL(data) {
+                    guide.photo = photo
+                    guide.remark = nil
+                } else {
+                    picked = nil
+                    guide.remark = .failed("Je n'arrive pas à lire cette photo.", "Choisis-en une autre, ou continue sans photo.")
+                }
+            }
+        }
+        .onChange(of: model.error, initial: true) { _, why in
+            guard let why else { return }
+            model.error = nil
+            guide.fail(why)
         }
     }
 
@@ -285,7 +318,7 @@ struct WelcomeView: View {
         .frame(width: size.width, height: size.height, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: min(56, size.height / 2), style: .continuous).fill(Theme.pillFill))
         .clipShape(RoundedRectangle(cornerRadius: min(56, size.height / 2), style: .continuous))
-        .opacity(gliding && landing == nil ? 0 : 1)   // coffre vide : pas de carte où se poser
+        .opacity(gliding && landing == nil ? 0 : 1)   // pas de pilule où se poser
         .position(center)
     }
 
@@ -499,7 +532,7 @@ struct WelcomeView: View {
             guard let v = model.vault, let done = model.readImport(url, format, into: v.defaultVaultId) else { return }
             let s = done.count > 1 ? "s" : ""
             guide.note("\(done.count) élément\(s) importé\(s)")
-            if !done.warnings.isEmpty { model.error = "À vérifier après l'import :\n\n" + done.warnings.prefix(8).joined(separator: "\n") }
+            guide.warnings = done.warnings
         }
     }
 }

@@ -144,6 +144,9 @@ struct BrowseView: View {
         }
         .onChange(of: model.search) { _ in reading = false }
         .onChange(of: single) { now in reading = now && model.openId != nil && !model.bulkActive }
+        .onChange(of: single && !shown) { model.listOnly = $0 }
+        .onAppear { model.listOnly = single && !shown }
+        .onDisappear { model.listOnly = false }
         .overlay(alignment: .bottom) {
             if model.bulkActive { BulkPill().padding(.horizontal, 12).padding(.bottom, Theme.dockBottom - 8).transition(Motion.popping(from: .bottom)) }
         }
@@ -182,7 +185,7 @@ struct DetailBar: View {
             if let back {
                 IconButton("chevron.left", "Revenir à la liste (Échap)", tint: Theme.link, action: back)
                     .background {
-                        if model.openPill == nil && model.sukiOpen == nil {
+                        if model.openPill == nil && !model.sukiTalking {
                             Button("Revenir à la liste", action: back).keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                         }
                     }

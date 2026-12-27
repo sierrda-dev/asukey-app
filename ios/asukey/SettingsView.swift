@@ -66,7 +66,7 @@ private struct AppearanceSettings: View {
             Section {
                 Picker("Suki", selection: $suki) {
                     Text("Toujours").tag(Suki.always)
-                    Text("Seulement si je la touche").tag(Suki.onClick)
+                    Text("Sur demande").tag(Suki.onClick)
                     Text("Jamais").tag(Suki.never)
                 }
             } footer: {
