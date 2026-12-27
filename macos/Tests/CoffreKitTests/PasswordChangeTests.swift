@@ -99,5 +99,14 @@ final class PasswordChangeTests: XCTestCase {
         var asked = PasswordChangeFlow(report: Sentinel.analyse(vault.items), startingWith: vault.item(twin)) { _ in true }
         asked.settle(report: Sentinel.analyse(vault.items), items: vault.items, generate: generate)
         XCTAssertEqual(asked.step, PasswordChangeFlow.Step(id: twin, kind: ""))
+
+        // Confirmé ailleurs (pilule de Suki, autre appareil) : le parcours avance sans le reproposer.
+        try vault.setPendingPassword(twin, asked.proposed)
+        asked.settle(report: Sentinel.analyse(vault.items), items: vault.items, generate: generate)
+        XCTAssertEqual(asked.step?.id, twin)
+        try vault.confirmPendingPassword(twin)
+        asked.settle(report: Sentinel.analyse(vault.items), items: vault.items, generate: generate)
+        XCTAssertEqual(asked.changed, 1)
+        XCTAssertEqual(asked.step?.id, weak)
     }
 }

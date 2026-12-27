@@ -70,6 +70,10 @@ public struct PasswordChangeFlow {
     /// Saute les éléments réglés entre-temps (ex. un jumeau réutilisé) et prépare un mot de passe pour le suivant.
     public mutating func settle(report r: SentinelReport, items: [Item], generate: () -> String) {
         while let s = step {
+            if !proposed.isEmpty, let it = items.first(where: { $0.id == s.id }), it.pendingPassword == nil, it.field("password") == proposed {
+                confirmed() // confirmé ailleurs : dans la pilule de Suki, ou sur un autre appareil
+                continue
+            }
             if let it = items.first(where: { $0.id == s.id }), it.deletedAt == nil,
                s.id == forced || it.pendingPassword != nil || (r.breached + r.reused + r.weak).contains(where: { $0.id == s.id }) {
                 guard proposed.isEmpty else { return }
