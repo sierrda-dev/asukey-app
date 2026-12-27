@@ -7,8 +7,6 @@ import SwiftUI
 @MainActor
 public enum AutoFillCaptures {
     public static func run(vault: URL, password: String, out: URL) async throws {
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("asukey-remplissage-\(UUID().uuidString)")
         let store = AutoFillStore(folder: folder)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -49,21 +47,21 @@ public enum AutoFillCaptures {
 
         for (theme, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
             for (label, m) in [("verrou", locked), ("nouvelle-cle", registering), ("liste", list), ("codes", codes), ("trompeur", trap)] {
-                shot(m, NSAppearance(named: name), out.appendingPathComponent("\(theme)-20-remplissage-\(label).png"))
+                await shot(m, NSAppearance(named: name), out.appendingPathComponent("\(theme)-20-remplissage-\(label).png"))
             }
         }
     }
 
     private final class Box { var answer: AutoFillAnswer? }
 
-    private static func shot(_ model: AutoFillModel, _ appearance: NSAppearance?, _ file: URL) {
+    private static func shot(_ model: AutoFillModel, _ appearance: NSAppearance?, _ file: URL) async {
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: AutoFillView.size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = appearance
         let view = NSHostingView(rootView: AutoFillView().environmentObject(model))
         window.contentView = view
         window.orderFrontRegardless()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        try? await Task.sleep(nanoseconds: 600_000_000)
         view.layoutSubtreeIfNeeded()
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: rep)

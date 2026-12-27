@@ -35,6 +35,23 @@ defaults write dev.sierrda.asukey.captures updatesCheck -bool false
 defaults write dev.sierrda.asukey.captures autoBackup -bool false
 defaults write dev.sierrda.asukey.captures AppleShowScrollBars -string WhenScrolling
 
+# Fenêtre de l'extension de remplissage : la vraie demande l'app signée, son contenu est dessiné ici.
+cp -R Tests/Captures/. "$WORK/coffre-remplissage"
+ASUKEY_CAPTURES="$OUT" ASUKEY_VAULT="$WORK/coffre-remplissage/asukey-demo.vault" ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
+  "$(dirname "$BIN")/asukey-autofill" > "$WORK/remplissage.txt" 2>&1 &
+FILL=$!
+# Cinq minutes au plus : bloquée, elle est arrêtée après un relevé de ce qu'elle faisait.
+for _ in $(seq 150); do kill -0 "$FILL" 2>/dev/null || break; sleep 2; done
+if kill -0 "$FILL" 2>/dev/null; then
+  echo "Remplissage : raté, toujours pas fini après 5 minutes" >> "$WORK/remplissage.txt"
+  sample "$FILL" 3 -file "$OUT/remplissage-bloque.txt" >/dev/null 2>&1 || true
+  kill -9 "$FILL"
+fi
+FILLED=0
+wait "$FILL" || FILLED=$?
+cat "$WORK/remplissage.txt"
+if [ "$FILLED" -ne 0 ] || grep -q raté "$WORK/remplissage.txt"; then exit 1; fi
+
 STATUS=0
 ASUKEY_CAPTURES="$OUT" ASUKEY_VAULT="$WORK/coffre/asukey-demo.vault" ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
   "$APP/Contents/MacOS/asukey" || STATUS=$?
@@ -46,9 +63,4 @@ fi
 [ "$STATUS" -eq 0 ] || exit "$STATUS"
 defaults delete dev.sierrda.asukey.captures 2>/dev/null || true
 
-# Fenêtre de l'extension de remplissage : la vraie demande l'app signée, son contenu est dessiné ici.
-cp -R Tests/Captures/. "$WORK/coffre-remplissage"
-ASUKEY_CAPTURES="$OUT" ASUKEY_VAULT="$WORK/coffre-remplissage/asukey-demo.vault" ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
-  "$(dirname "$BIN")/asukey-autofill" | tee "$WORK/remplissage.txt"
-if grep -q raté "$WORK/remplissage.txt"; then exit 1; fi
 ls "$OUT"
