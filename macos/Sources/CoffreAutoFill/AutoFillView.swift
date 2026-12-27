@@ -13,6 +13,9 @@ public struct AutoFillView: View {
     @State private var risky: Item?
     @FocusState private var focused: Bool
 
+    /// Lue dans le paquet : `NSApp.applicationIconImage` interroge un service de macOS et peut bloquer la fenêtre.
+    private static let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns").flatMap(NSImage.init(contentsOf:)) ?? NSImage()
+
     public init() {}
 
     public var body: some View {
@@ -45,7 +48,7 @@ public struct AutoFillView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 26, height: 26).accessibilityHidden(true)
+            Image(nsImage: Self.icon).resizable().frame(width: 26, height: 26).accessibilityHidden(true)
             Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
             Button("Annuler") { model.cancel() }

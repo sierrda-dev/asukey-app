@@ -37,6 +37,7 @@ defaults write dev.sierrda.asukey.captures AppleShowScrollBars -string WhenScrol
 
 # Fenêtre de l'extension de remplissage : la vraie demande l'app signée, son contenu est dessiné ici.
 cp -R Tests/Captures/. "$WORK/coffre-remplissage"
+cp Resources/AppIcon.icns "$(dirname "$BIN")/AppIcon.icns"
 ASUKEY_CAPTURES="$OUT" ASUKEY_VAULT="$WORK/coffre-remplissage/asukey-demo.vault" ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
   "$(dirname "$BIN")/asukey-autofill" > "$WORK/remplissage.txt" 2>&1 &
 FILL=$!
