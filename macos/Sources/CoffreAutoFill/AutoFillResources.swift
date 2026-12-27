@@ -33,6 +33,6 @@ struct PillInput: ViewModifier {
         content.textFieldStyle(.plain).font(.system(size: 14))
             .padding(.horizontal, 16).frame(height: 40)
             .background(Capsule().fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(focused ? 0.8 : 0.22), lineWidth: focused ? 1.5 : 1))
+            .overlay(RoundedRectangle(cornerRadius: 20).inset(by: 0.75).stroke(Color.primary.opacity(focused ? 0.8 : 0.22), lineWidth: focused ? 1.5 : 1))
     }
 }

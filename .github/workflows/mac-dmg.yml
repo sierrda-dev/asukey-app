@@ -30,7 +30,7 @@ jobs:
   dmg:
     name: asukey-mac.dmg
     runs-on: ${{ inputs.machine }}
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v7
 
@@ -75,7 +75,7 @@ jobs:
           PASS=$(openssl rand -hex 24)
           printf '%s' "$CERT" | base64 -D > "$RUNNER_TEMP/cert.p12"
           security create-keychain -p "$PASS" "$KEYCHAIN"
-          security set-keychain-settings -lut 5400 "$KEYCHAIN"
+          security set-keychain-settings -lut 9000 "$KEYCHAIN"
           security unlock-keychain -p "$PASS" "$KEYCHAIN"
           security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
           rm -f "$RUNNER_TEMP/cert.p12"
@@ -110,8 +110,8 @@ jobs:
       - name: Construire le dmg (ad hoc si pas de secrets / notarize=false)
         working-directory: macos
         env:
-          # Apple répond d'habitude en quelques minutes, mais les premiers envois d'un compte peuvent attendre des heures.
-          NOTARY_TIMEOUT: 25m
+          # Apple répond d'habitude en quelques minutes ; les premiers envois de ce compte ont demandé 25 minutes et plus.
+          NOTARY_TIMEOUT: 100m
           SKIP_TESTS: ${{ inputs.skip_tests && '1' || '' }}
           # Passés seulement si ready+notarize ; sinon chaînes vides → signature ad hoc.
           DEVELOPER_ID: ${{ (steps.apple.outputs.ready == 'true' && inputs.notarize) && secrets.ASUKEY_MAC_DEVELOPER_ID || '' }}
