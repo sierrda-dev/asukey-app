@@ -13,8 +13,11 @@ namespace Asukey.Core.Vault;
 /// <summary>Coffre (personnel ou partagé) tel que l'interface le voit.</summary>
 public sealed record VaultView(string Id, string Name, string Color, bool Shared, string Role, string Status, string? OwnerName, bool IsOwner, string? Path, string Icon = "")
 {
-    /// <summary>Icône à afficher : celle choisie, sinon cadenas (personnel) ou groupe (partagé).</summary>
-    public string IconKey => VaultLook.IsIcon(Icon) ? Icon : Shared ? "people" : "lock";
+    /// <summary>Icône à afficher : celle choisie, sinon <see cref="VaultLook.Letter"/>, la première lettre du nom (1.0.1).</summary>
+    public string IconKey => VaultLook.IsIcon(Icon) ? Icon : VaultLook.Letter;
+
+    /// <summary>Première lettre ou premier chiffre du nom, en majuscule ; vide si le nom n'en a pas.</summary>
+    public string Initial => Name.EnumerateRunes().FirstOrDefault(System.Text.Rune.IsLetterOrDigit) is { Value: > 0 } r ? System.Text.Rune.ToUpperInvariant(r).ToString() : "";
 }
 
 /// <summary>
@@ -504,12 +507,29 @@ public sealed partial class VaultSession : IDisposable
     /// </summary>
     public void SetVaultLook(string id, string color, string icon) => WithWriteLock(() =>
     {
-        if (!VaultLook.IsIcon(icon)) throw new VaultException("BAD_ICON", "Icône inconnue");
+        if (icon != VaultLook.Letter && !VaultLook.IsIcon(icon)) throw new VaultException("BAD_ICON", "Icône inconnue");
         var v = Data.Vaults.First(x => x.Id == id);
-        v.Icon = icon;
+        v.Icon = icon == VaultLook.Letter ? null : icon;
         if (v.Share == null) v.Color = ValidColor(color);
         else if (v.Share.OwnerId == Data.Identity!.Id) Shared.SetMeta(id, Vaults.First(x => x.Id == id).Name, ValidColor(color));
         SaveCore();
+    });
+
+    /// <summary>
+    /// Donne une autre couleur aux coffres personnels qui en ont une déjà prise (1.0.1). Les coffres de
+    /// <paramref name="settled"/> gardent la leur, comme les coffres partagés, dont la couleur est celle de tous les membres.
+    /// </summary>
+    public bool SpreadColors(IReadOnlyCollection<string> settled) => WithWriteLock(() =>
+    {
+        var used = Vaults.Where(v => v.Shared || settled.Contains(v.Id)).Select(v => v.Color).ToList();
+        var changed = false;
+        foreach (var v in Data.Vaults.Where(v => v.Share == null && !settled.Contains(v.Id)))
+        {
+            if (used.Exists(c => VaultColors.LookSame(c, v.Color))) { v.Color = VaultColors.Distinct(VaultLook.Colors, used); changed = true; }
+            used.Add(v.Color);
+        }
+        if (changed) SaveCore();
+        return changed;
     });
 
     /// <summary>Mode voyage : le coffre reste-t-il sur l'appareil pendant un voyage ?</summary>

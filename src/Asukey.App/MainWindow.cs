@@ -1,5 +1,6 @@
 ﻿using Asukey.App.Services;
 using Asukey.App.Views;
+using Asukey.Core.L10n;
 using Microsoft.UI;
 using Microsoft.UI.Input;
 using Microsoft.UI.Windowing;
@@ -29,6 +30,12 @@ public sealed class MainWindow : Window
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private FrameworkElement[] _interactive = [];
     public ShellView? Shell { get; private set; }
+
+    private readonly TrayIcon _tray;
+    private SukiWindow? _pill;
+    private bool _quitting;
+    /// <summary>Suki au-dessus des autres applications (1.0.1) ; créée au premier appel.</summary>
+    internal SukiWindow Pill => _pill ??= new SukiWindow(_host);
 
     /// <summary>Largeur réservée aux boutons Réduire / Agrandir / Fermer en haut à droite.</summary>
     public const double CaptionWidth = 140;
@@ -75,6 +82,21 @@ public sealed class MainWindow : Window
         Native.SetWindowSubclass(Hwnd, _proc, 1, 0);
         Native.WTSRegisterSessionNotification(Hwnd, 0);
         RegisterHotKey();
+        // Suki près de l'heure (1.0.1). Fermer la fenêtre laisse alors asukey ouverte ; « Quitter » (ou Ctrl+Q) la ferme vraiment.
+        _tray = new TrayIcon(Hwnd, _host);
+        _tray.Clicked += () => Pill.Clicked(_tray.Bounds());
+        _tray.OpenAsked += BringToFront;
+        _tray.SettingsAsked += () => { BringToFront(); Shell?.ShowSettings(null); };
+        _tray.QuitAsked += Quit;
+        _host.Unlocked += RefreshTray;
+        _host.Locked += RefreshTray;
+        RefreshTray();
+        AppWindow.Closing += (_, e) =>
+        {
+            if (_quitting || !_tray.Shown) return;
+            e.Cancel = true;
+            HideToTray();
+        };
         RestorePlacement();
         AppWindow.Changed += (_, e) =>
         {
@@ -84,6 +106,8 @@ public sealed class MainWindow : Window
         Closed += (_, _) =>
         {
             SavePlacement();
+            _tray.Dispose();
+            _pill?.Close(); // sinon asukey resterait ouverte sans fenêtre
             Native.UnregisterHotKey(Hwnd, 1);
             Native.WTSUnRegisterSessionNotification(Hwnd);
             Native.RemoveWindowSubclass(Hwnd, _proc, 1);
@@ -201,6 +225,7 @@ public sealed class MainWindow : Window
     public void ReloadAppearance(string? settingsSection)
     {
         Theme.Configure(_host.Settings);
+        RefreshTray();
         // Thème changé : boutons principaux noirs en clair, blancs en sombre.
         try { Ui.AccentResources(Root); }
         catch (System.Runtime.InteropServices.COMException e) { Diagnostics.Log("Couleur des boutons d'accent : " + e.Message); }
@@ -226,7 +251,41 @@ public sealed class MainWindow : Window
         AppWindow.TitleBar.ButtonHoverForegroundColor = dark ? Colors.White : Colors.Black;
     }
 
-    public void ApplyCaptureProtection() => Native.SetWindowDisplayAffinity(Hwnd, _host.CaptureAffinity);
+    public void ApplyCaptureProtection() { Native.SetWindowDisplayAffinity(Hwnd, _host.CaptureAffinity); _pill?.ApplyCaptureProtection(); }
+
+    /// <summary>Icône près de l'heure et tâches de la barre des tâches, après un changement de réglage.</summary>
+    public void RefreshTray() { if (!App.SmokeTest) _tray.Refresh(); }
+
+    /// <summary>Fenêtre fermée : asukey reste près de l'heure, et on le dit la première fois.</summary>
+    private void HideToTray()
+    {
+        SavePlacement();
+        if (_host.Settings.LockOnMinimize) _host.Lock();
+        AppWindow.Hide();
+        if (_host.Settings.TrayNoticeShown) return;
+        _host.Settings.TrayNoticeShown = true; _host.SaveSettings();
+        Notifications.Show(Strings.T("asukey reste ouverte"), Strings.T("Son icône est près de l'heure, parfois derrière la flèche. Pour la fermer : clic droit sur l'icône, puis Quitter asukey."));
+    }
+
+    /// <summary>Ferme vraiment asukey.</summary>
+    public void Quit()
+    {
+        _quitting = true;
+        _host.Lock();
+        Close();
+        Application.Current.Exit();
+    }
+
+    /// <summary>Action choisie au clic droit dans la barre des tâches (1.0.1).</summary>
+    public void Run(string jump)
+    {
+        switch (jump)
+        {
+            case TaskbarJumps.Ask: Pill.Call(null); break;
+            case TaskbarJumps.Generate: Pill.CopyNew(); break;
+            case TaskbarJumps.Lock: _host.Lock(); break;
+        }
+    }
 
     public void RegisterHotKey()
     {
@@ -238,13 +297,13 @@ public sealed class MainWindow : Window
     {
         if (msg == Native.WM_HOTKEY && wParam == 1)
         {
-            // Coffre ouvert : recherche rapide, sauf si asukey est déjà devant (une seule recherche dans l'app : la barre) ;
-            // verrouillé : fenêtre principale pour déverrouiller.
-            if (_host.Session != null && Native.GetForegroundWindow() == Hwnd && Shell != null) Shell.FocusSearch();
-            else if (_host.Session != null) QuickAccessWindow.Toggle(_host);
-            else BringToFront();
+            // Suki partout (1.0.1), même coffre verrouillé ; sur l'écran de verrouillage lui-même, elle est déjà là.
+            if (_host.Session != null || Native.GetForegroundWindow() != Hwnd) Pill.Toggle();
             return 0;
         }
+        if (msg == Native.WM_QUERYENDSESSION) _quitting = true;                // Windows s'arrête, ou installe une mise à jour
+        else if (msg == Native.WM_ENDSESSION && wParam == 0) _quitting = false; // finalement non
+        if (_tray?.Handle(msg, wParam, lParam) == true) return 0;
         if (msg == Native.WM_WTSSESSION_CHANGE && wParam == Native.WTS_SESSION_LOCK && _host.Settings.LockOnSessionLock) _host.Lock();
         return Native.DefSubclassProc(hwnd, msg, wParam, lParam);
     }

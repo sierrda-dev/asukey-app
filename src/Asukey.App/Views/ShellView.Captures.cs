@@ -35,6 +35,7 @@ public sealed partial class ShellView
             host.Opened(DemoVault.Create(path), viaPassword: true);
             await Task.Delay(2500);
             await window.Shell!.CaptureAllAsync(window);
+            await window.Shell!.CapturePillAsync(window);
             await CaptureOutsideAsync(host, window, path);
         }
         catch (Exception e)
@@ -57,6 +58,7 @@ public sealed partial class ShellView
         }
 
         await Shot("liste");
+        _rowsScroll.ChangeView(null, 90, null, true); await Shot("liste-defilee"); _rowsScroll.ChangeView(null, 0, null, true);
         Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
         Select(Id("Nébula Mail")); await Shot("fiche");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
@@ -114,6 +116,53 @@ public sealed partial class ShellView
         await ((ItemDetail)_detail.Content).CaptureArchiveAsync(); await Shot("message-annuler");
     }
 
+    /// <summary>Suki partout : la pilule au-dessus du bureau, page par page.</summary>
+    private async Task CapturePillAsync(MainWindow window)
+    {
+        var pill = window.Pill;
+        Navigate("all");
+        foreach (var (name, text) in new[] { ("demande", ""), ("code", "code banque"), ("neuf", "mot de passe solide"), ("changer", "changer marché vert"), ("chercher", "voy"), ("expire", "qu'est-ce qui expire bientôt ?"), ("ajouter", "ajoute une carte"), ("rien", "zzzz") })
+        {
+            await pill.CaptureAskAsync(text); await PillShotAsync(window, "pilule-" + name);
+        }
+        pill.Dismiss();
+        pill.CopyNew(); await PillShotAsync(window, "pilule-copiee"); pill.Dismiss();
+        var id = S.Items.First(i => i.Title == "Marché Vert").Id;
+        pill.CaptureMission(id); await PillShotAsync(window, "pilule-changement");
+        await pill.CaptureMissionCopyAsync(old: true); await PillShotAsync(window, "pilule-changement-ancien");
+        await pill.CaptureMissionCopyAsync(old: false); await PillShotAsync(window, "pilule-changement-nouveau");
+        await pill.CaptureMissionDoneAsync(); await PillShotAsync(window, "pilule-changement-fini");
+        pill.Dismiss();
+        pill.Clicked(null); await PillShotAsync(window, "pilule-depuis-l-icone"); pill.Dismiss();
+        // Rouvrir encore et encore, mémoire nettoyée entre deux : un panneau gardé d'une fois à l'autre plantait par moments.
+        for (var i = 0; i < 20; i++)
+        {
+            pill.Call(null); await Task.Delay(40); pill.Dismiss();
+            GC.Collect(); GC.WaitForPendingFinalizers(); await Task.Delay(20);
+        }
+        // L'icône près de l'heure, si cette machine a une barre des tâches.
+        var all = Microsoft.UI.Windowing.DisplayArea.Primary.OuterBounds;
+        await SavePixelsAsync("ecran-barre-des-taches", new(all.X, all.Y + all.Height - 160, all.Width, 160));
+    }
+
+    private static async Task PillShotAsync(MainWindow window, string name)
+    {
+        await Task.Delay(900);
+        await File.AppendAllTextAsync(Path.Combine(_out, "pilule.txt"), $"{name} : {window.Pill.CaptureState}\n");
+        var r = window.Pill.CaptureBounds;
+        await SavePixelsAsync($"{++_shots:00}-{name}", new(r.X - 40, r.Y - 40, r.Width + 80, r.Height + 80));
+    }
+
+    private static Task SavePixelsAsync(string file, Windows.Graphics.RectInt32 r) => WritePngAsync(file, Gdi.Screen(r.X, r.Y, r.Width, r.Height), r.Width, r.Height);
+
+    private static async Task WritePngAsync(string file, byte[] pixels, int width, int height)
+    {
+        using var f = File.Create(Path.Combine(_out, file + ".png"));
+        var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, f.AsRandomAccessStream());
+        enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)width, (uint)height, 96, 96, pixels);
+        await enc.FlushAsync();
+    }
+
     /// <summary>Hors du coffre ouvert : écran de verrouillage, puis chaque étape du premier démarrage.</summary>
     private static async Task CaptureOutsideAsync(AppHost host, MainWindow window, string path)
     {
@@ -123,6 +172,7 @@ public sealed partial class ShellView
         host.Lock();
         await Task.Delay(600);
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage");
+        window.Pill.Call(null); await PillShotAsync(window, "pilule-verrouillee"); window.Pill.Dismiss();
         host.Settings.LockPhoto = "data:image/png;base64," + Portrait;
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage-photo");
         Motion.Force = true; // la vague, le réveil et le trajet de Suki
@@ -204,13 +254,7 @@ public sealed partial class ShellView
             var ms = clock.ElapsedMilliseconds;
             shots.Add(($"ecran-{name}-{(at == times[^1] ? "fin" : ms.ToString("0000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
         }
-        foreach (var (file, pixels) in shots)
-        {
-            using var f = File.Create(Path.Combine(_out, file + ".png"));
-            var enc = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, f.AsRandomAccessStream());
-            enc.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)s.Width, (uint)s.Height, 96, 96, pixels);
-            await enc.FlushAsync();
-        }
+        foreach (var (file, pixels) in shots) await WritePngAsync(file, pixels, s.Width, s.Height);
     }
 
     private static class Gdi

@@ -199,6 +199,7 @@ public sealed partial class ShellView : Grid
         _rowsScroll.Content = new StackPanel { Children = { _emptyList, _repeater } };
         var rowsHost = SlimScroll.Wrap(_rowsScroll);
         Grid.SetRow(rowsHost, 2); listPane.Children.Add(rowsHost); // barre de défilement fine (0.3.1)
+        FadeUnderHeader(rowsHost);
         _browse.Children.Add(listPane);
         WatchListFocus(listPane);
         var detailHost = BuildDetailHost(); // fiche, avec « ← liste » en fenêtre étroite (0.4.1)
@@ -283,6 +284,7 @@ public sealed partial class ShellView : Grid
             RefreshDetail();
         }
         else if (_main.Child is SharingView sharing) sharing.Refresh();
+        else if (_main.Child is WatchtowerView watchtower) watchtower.OnDataChanged();
     }
 
     public void FocusSearch() => Search.Focus(FocusState.Keyboard);

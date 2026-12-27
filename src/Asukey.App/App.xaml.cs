@@ -175,6 +175,7 @@ public partial class App : Application
     {
         try
         {
+            var asked = Services.TaskbarJumps.Find(string.Join(' ', Environment.GetCommandLineArgs().Skip(1)));
             // Une seule instance : une deuxième ouverture (raccourci, fichier .vault) réactive la fenêtre existante.
             var main = AppInstance.FindOrRegisterForKey(SmokeTest ? "asukey-smoke-" + Environment.ProcessId : "asukey-main");
             if (!main.IsCurrent)
@@ -183,6 +184,8 @@ public partial class App : Application
                 Environment.Exit(0);
                 return;
             }
+
+            if (asked == Services.TaskbarJumps.Lock) { Environment.Exit(0); return; } // asukey fermée : le coffre l'est déjà
 
             if (!SmokeTest) Notifications.Register(); // avant toute autre initialisation, comme le demande le Windows App SDK
             Host = new AppHost();
@@ -194,10 +197,13 @@ public partial class App : Application
                 // on le démarre pour que la tentative suivante aboutisse (0.1.8).
                 if (e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs l && l.Arguments.Contains("-PluginActivated", StringComparison.OrdinalIgnoreCase))
                     Host.Passkeys.Start(register: false);
+                if (e.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs jump && Services.TaskbarJumps.Find(jump.Arguments) is { } action) { Window.Run(action); return; }
                 Window.BringToFront();
             });
             Host.Start(Window);
             Window.Activate();
+            if (asked == Services.TaskbarJumps.Generate) Window.Run(asked);
+            if (!SmokeTest) _ = Services.TaskbarJumps.RefreshAsync(Host.Settings.Suki != Views.Suki.Never);
 #if CAPTURES
             Views.ShellView.Capture(Host, Window); // compilation de captures seulement (workflow « Captures Windows »)
 #endif

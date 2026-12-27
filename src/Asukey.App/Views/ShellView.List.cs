@@ -72,6 +72,27 @@ public sealed partial class ShellView
         }
     }
 
+    /// <summary>Les lignes s'effacent en fondu sous l'en-tête quand la liste défile (1.0.1), au lieu d'être coupées net.</summary>
+    private void FadeUnderHeader(Grid rows)
+    {
+        if (Theme.HighContrast) return;
+        var c = Theme.Layer.Color;
+        // La couche est translucide : le fondu prend la couleur qu'elle a posée sur Mica, sinon une bande se verrait en sombre.
+        byte Over(byte v) => (byte)Math.Round((v * c.A + (Theme.Dark ? 0x20 : 0xF3) * (255 - c.A)) / 255.0);
+        c = Windows.UI.Color.FromArgb(255, Over(c.R), Over(c.G), Over(c.B));
+        var fade = new Border
+        {
+            Height = 22, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Opacity = 0,
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1),
+                GradientStops = { new GradientStop { Color = c, Offset = 0 }, new GradientStop { Color = Windows.UI.Color.FromArgb(0, c.R, c.G, c.B), Offset = 1 } },
+            },
+        };
+        rows.Children.Insert(1, fade); // sous la barre de défilement
+        _rowsScroll.ViewChanged += (_, _) => fade.Opacity = Math.Clamp(_rowsScroll.VerticalOffset / 22, 0, 1);
+    }
+
     private async Task DiscardDraftAsync(string id)
     {
         if (_host.Session is not { } s) return;

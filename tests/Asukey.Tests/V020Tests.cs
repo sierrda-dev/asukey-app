@@ -21,7 +21,7 @@ public static class V020Tests
         {
             var work = s.AddVault("Travail", "#7c4dff");
             id = work.Id;
-            Assert.Equal("lock", s.Vaults.First(v => v.Id == id).IconKey, "cadenas par défaut");
+            Assert.Equal("", s.Vaults.First(v => v.Id == id).IconKey, "première lettre par défaut (1.0.1)");
             s.SetVaultLook(id, "#1fa463", "briefcase");
             Assert.Throws<VaultException>(() => s.SetVaultLook(id, "#1fa463", "<script>"), "icône inconnue");
             s.SetVaultLook(id, "rouge", "home");
@@ -224,7 +224,7 @@ public static class V020Tests
         if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
         string Read(string rel) => File.ReadAllText(Path.Combine(root.FullName, rel));
         Assert.True(Read("src/Asukey.App/Services/AppHost.cs").Contains("CaptureAffinity => Settings.HideFromCapture ?", StringComparison.Ordinal), "le réglage seul décide");
-        foreach (var f in new[] { "src/Asukey.App/MainWindow.cs", "src/Asukey.App/Views/QuickAccessWindow.cs", "src/Asukey.App/Views/LargeTypeWindow.cs" })
+        foreach (var f in new[] { "src/Asukey.App/MainWindow.cs", "src/Asukey.App/Views/SukiWindow.cs", "src/Asukey.App/Views/LargeTypeWindow.cs" })
             Assert.True(Read(f).Contains("CaptureAffinity", StringComparison.Ordinal), "fenêtre visible dans les captures : " + f);
     }
 }

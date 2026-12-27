@@ -79,13 +79,24 @@ internal static class Ui
         "shield" => "\uEA18", _ => "\uE72E",
     };
 
-    /// <summary>Tuile carrée d'un coffre : sa couleur, son icône en blanc.</summary>
-    public static Border VaultTile(Asukey.Core.Vault.VaultView? v, double size) => new()
+    /// <summary>Un coffre (1.0.1, comme sur Mac) : une pilule de sa couleur, avec son icône ou la première lettre de son nom.</summary>
+    public static Border VaultPill(Asukey.Core.Vault.VaultView? v, double height)
     {
-        Width = size, Height = size, CornerRadius = Theme.Tile(size),
-        Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")),
-        Child = Icon(VaultGlyph(v?.IconKey ?? "lock"), Math.Round(size * 0.52), Theme.White),
-    };
+        var icon = v != null && Asukey.Core.Vault.VaultLook.IsIcon(v.IconKey);
+        var pill = new Border
+        {
+            Width = Math.Round(height * 1.45), Height = height, CornerRadius = Theme.Pill(height), Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")),
+            Child = icon ? new FontIcon { Glyph = VaultGlyph(v!.IconKey), FontSize = Math.Round(height * 0.56), FontFamily = Theme.Icons, Foreground = Theme.White }
+                : new TextBlock
+                {
+                    Text = v is { Initial.Length: > 0 } ? v.Initial : "•", FontSize = Math.Round(height * 0.62), FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Theme.White,
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsTextScaleFactorEnabled = false,
+                    TextLineBounds = TextLineBounds.Tight, // la lettre seule est centrée, sans l'espace des accents et des jambages
+                },
+        };
+        AutomationProperties.SetAccessibilityView(pill, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw); // le nom est à côté
+        return pill;
+    }
 
     /// <summary>
     /// Tailles d'icônes nettes (0.3.1) : les icônes (tracés sur une grille de 24) sont ramenées à une taille paire de la
