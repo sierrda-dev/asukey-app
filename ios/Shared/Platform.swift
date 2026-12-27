@@ -22,6 +22,11 @@ enum AppGroup {
 
     /// Copie chiffrée du coffre (voir LocalCache), dans le groupe d'apps pour que le remplissage automatique la lise.
     static var cachedVault: URL? { container?.appendingPathComponent("Library/Application Support/asukey/coffre.vault") }
+
+    /// Dépôt chiffré des clés d'accès créées par le remplissage automatique, que l'app range dans le coffre.
+    static var autoFill: AutoFillStore? {
+        container.map { AutoFillStore(folder: $0.appendingPathComponent("Library/Application Support/asukey", isDirectory: true)) }
+    }
 }
 
 /// Copie locale du coffre, chiffrée exactement comme le fichier d'origine (mêmes clés : elle ne s'ouvre qu'avec le

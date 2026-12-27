@@ -3,21 +3,16 @@ import CoffreKit
 import SwiftUI
 import UIKit
 
-/// Extension de remplissage automatique : iOS l'ouvre au-dessus de Safari ou d'une app quand on touche « Mots de
-/// passe » au-dessus du clavier, ou une suggestion asukey. Elle ouvre le coffre en lecture seule (Face ID ou mot
-/// de passe maître) et renvoie l'identifiant choisi. Elle n'écrit jamais dans le coffre.
+/// Extension de remplissage automatique : iOS l'ouvre au-dessus de Safari ou d'une app pour un mot de passe, une clé d'accès ou un
+/// code 2FA, et pour garder une clé d'accès qu'un site vient de créer. Elle ouvre le coffre en lecture seule (Face ID, Touch ID ou mot
+/// de passe maître) et n'y écrit jamais : une clé créée ici est déposée à part, chiffrée, et l'app la range à sa prochaine ouverture.
 final class CredentialProviderViewController: ASCredentialProviderViewController {
     private let model = AutoFillModel()
 
     override func viewDidLoad() {
         super.viewDidLoad()
         CoordinatedIO.install()
-        model.complete = { [weak self] user, password in
-            self?.extensionContext.completeRequest(withSelectedCredential: ASPasswordCredential(user: user, password: password), completionHandler: nil)
-        }
-        model.cancel = { [weak self] in
-            self?.extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userCanceled.rawValue))
-        }
+        model.answer = { [weak self] in self?.finish($0) }
         let host = UIHostingController(rootView: AutoFillView().environmentObject(model).tint(Theme.accent))
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false
@@ -32,24 +27,77 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
         host.didMove(toParent: self)
     }
 
-    /// Liste des identifiants pour le site ou l'app en cours.
-    override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
-        model.hosts = serviceIdentifiers.map { id in
-            let raw = id.identifier
-            if id.type == .URL { return Sentinel.host(of: raw) }
-            return Sentinel.host(of: raw).isEmpty ? raw.lowercased() : Sentinel.host(of: raw)
-        }.filter { !$0.isEmpty }
-        model.start()
+    private func finish(_ answer: AutoFillAnswer) {
+        switch answer {
+        case let .password(user, password):
+            extensionContext.completeRequest(withSelectedCredential: ASPasswordCredential(user: user, password: password), completionHandler: nil)
+        case let .assertion(signed, record, hash):
+            guard let id = record.credentialID else { return fail(.failed) }
+            extensionContext.completeAssertionRequest(using: ASPasskeyAssertionCredential(
+                userHandle: record.userHandle, relyingParty: record.rpId, signature: signed.signature, clientDataHash: hash,
+                authenticatorData: signed.authenticatorData, credentialID: id), completionHandler: nil)
+        case let .registration(made, hash):
+            extensionContext.completeRegistrationRequest(using: ASPasskeyRegistrationCredential(
+                relyingParty: made.record.rpId, clientDataHash: hash, credentialID: made.credentialID,
+                attestationObject: made.attestationObject), completionHandler: nil)
+        case let .code(code):
+            extensionContext.completeOneTimeCodeRequest(using: ASOneTimeCodeCredential(code: code), completionHandler: nil)
+        case .cancelled: fail(.userCanceled)
+        case .alreadyRegistered: fail(.matchedExcludedCredential)
+        }
     }
 
-    /// Suggestion choisie au-dessus du clavier : Face ID est toujours demandé, donc jamais sans interface.
-    override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
-        extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: ASExtensionError.userInteractionRequired.rawValue))
+    private func fail(_ code: ASExtensionError.Code) {
+        extensionContext.cancelRequest(withError: NSError(domain: ASExtensionErrorDomain, code: code.rawValue))
     }
+
+    private func hosts(_ services: [ASCredentialServiceIdentifier]) -> [String] {
+        services.map { AutoFillMatch.host(of: $0.identifier) }.filter { !$0.isEmpty }
+    }
+
+    // MARK: Listes
+
+    override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        model.start(.password(id: nil), hosts: hosts(serviceIdentifiers))
+    }
+
+    override func prepareCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier], requestParameters: ASPasskeyCredentialRequestParameters) {
+        let challenge = PasskeyChallenge(clientDataHash: requestParameters.clientDataHash, rpId: requestParameters.relyingPartyIdentifier,
+                                         allowed: requestParameters.allowedCredentials)
+        model.start(.passkey(challenge, credential: nil), hosts: hosts(serviceIdentifiers))
+    }
+
+    override func prepareOneTimeCodeCredentialList(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+        model.start(.code(id: nil), hosts: hosts(serviceIdentifiers))
+    }
+
+    // MARK: Suggestion choisie au-dessus du clavier
+
+    /// Le déverrouillage est demandé à chaque fois : jamais de réponse sans interface.
+    override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) { fail(.userInteractionRequired) }
 
     override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
-        model.wantedId = credentialRequest.credentialIdentity.recordIdentifier
-        model.start()
+        let identity = credentialRequest.credentialIdentity
+        let site = hosts([identity.serviceIdentifier])
+        if let request = credentialRequest as? ASPasskeyCredentialRequest, let key = identity as? ASPasskeyCredentialIdentity {
+            let challenge = PasskeyChallenge(clientDataHash: request.clientDataHash, rpId: key.relyingPartyIdentifier, allowed: [key.credentialID])
+            model.start(.passkey(challenge, credential: key.credentialID), hosts: site)
+        } else if credentialRequest.type == .oneTimeCode {
+            model.start(.code(id: identity.recordIdentifier), hosts: site)
+        } else {
+            model.start(.password(id: identity.recordIdentifier), hosts: site)
+        }
+    }
+
+    // MARK: Nouvelle clé d'accès
+
+    override func prepareInterface(forPasskeyRegistration registrationRequest: any ASCredentialRequest) {
+        guard let request = registrationRequest as? ASPasskeyCredentialRequest, let key = request.credentialIdentity as? ASPasskeyCredentialIdentity else {
+            return fail(.failed)
+        }
+        model.start(.register(PasskeyCreation(clientDataHash: request.clientDataHash, rpId: key.relyingPartyIdentifier, userName: key.userName,
+                                              userHandle: key.userHandle, excluded: request.excludedCredentials?.map(\.credentialID) ?? [],
+                                              supported: request.supportedAlgorithms.isEmpty || request.supportedAlgorithms.contains(.ES256))))
     }
 
     override func prepareInterfaceForExtensionConfiguration() {
@@ -57,42 +105,96 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     }
 }
 
-/// État de l'extension : verrouillée, ouverte ; éléments correspondant au site.
+/// Ce que Safari ou une app demande ; `id` et `credential` : la suggestion déjà choisie. Mêmes cas que sur Mac.
+enum AutoFillRequest {
+    case password(id: String?)
+    /// La liste montre aussi les mots de passe du site.
+    case passkey(PasskeyChallenge, credential: Data?)
+    case code(id: String?)
+    case register(PasskeyCreation)
+}
+
+struct PasskeyChallenge {
+    let clientDataHash: Data
+    let rpId: String
+    /// Vide : toutes les clés du site conviennent.
+    let allowed: [Data]
+}
+
+struct PasskeyCreation {
+    let clientDataHash: Data
+    let rpId: String
+    let userName: String
+    let userHandle: Data
+    /// Clés que le site connaît déjà pour ce compte.
+    let excluded: [Data]
+    /// Le site accepte ES256, le seul algorithme d'asukey.
+    let supported: Bool
+}
+
+enum AutoFillAnswer {
+    case password(user: String, password: String)
+    case assertion(PasskeyCrypto.Assertion, PasskeyRecord, clientDataHash: Data)
+    case code(String)
+    case registration(PasskeyCrypto.Registration, clientDataHash: Data)
+    case cancelled
+    case alreadyRegistered
+}
+
+/// État de l'extension : verrouillée, puis ouverte sur ce qui correspond au site.
 @MainActor
 final class AutoFillModel: ObservableObject {
-    @Published var unlocked = false
-    @Published var items: [Item] = []
-    @Published var error: String?
-    @Published var busy = false
+    @Published private(set) var unlocked = false
+    @Published private(set) var items: [Item] = []
+    @Published private(set) var error: String?
+    @Published private(set) var busy = false
     /// Alerte de site trompeur (Windows 0.4.0) : la page imite un site du coffre sans en être un.
-    @Published var lookalike: LookalikeHit?
-    var hosts: [String] = []
-    var wantedId: String?
-    var complete: (String, String) -> Void = { _, _ in }
-    var cancel: () -> Void = {}
-    private var url: URL?
-    private var started = false
+    @Published private(set) var lookalike: LookalikeHit?
     /// Face ID en cours : le bouton et le mot de passe attendent, iOS montre déjà sa demande.
     @Published private(set) var scanning = false
+    @Published private(set) var request = AutoFillRequest.password(id: nil)
+    private(set) var hosts: [String] = []
+    var answer: (AutoFillAnswer) -> Void = { _ in }
+    private var url: URL?
+    private var dataKey: [UInt8] = []
+    private var started = false
 
     var canUseBiometry: Bool { Keychain.biometryAvailable && Keychain.hasDataKey }
     var hasVault: Bool { VaultLocation.isSet }
+    var site: String {
+        switch request {
+        case .passkey(let c, _): return c.rpId
+        case .register(let c): return c.rpId
+        default: return hosts.first ?? ""
+        }
+    }
 
-    func start() {
+    func start(_ request: AutoFillRequest, hosts: [String] = []) {
         guard !started else { return }
         started = true
+        self.request = request
+        self.hosts = hosts
         url = VaultLocation.resolve()
         if canUseBiometry { Task { await unlockWithBiometry() } }
     }
 
+    func cancel() { answer(.cancelled) }
+
+    // MARK: Ouverture
+
     /// Fichier d'origine si joignable (le plus à jour), sinon la copie chiffrée laissée par l'app (LocalCache).
     private func candidates() -> [URL] { [url, LocalCache.exists ? LocalCache.url : nil].compactMap { $0 } }
+
+    private var reason: String {
+        if case .register = request { return "Garder une clé d'accès pour \(site)" }
+        return site.isEmpty ? "Remplir avec asukey" : "Te connecter à \(site)"
+    }
 
     func unlockWithBiometry() async {
         guard !scanning else { return }
         scanning = true
         defer { scanning = false }
-        guard let key = await Keychain.dataKey(reason: "Remplir avec asukey") else { return }
+        guard let key = await Keychain.dataKey(reason: reason) else { return }
         for u in candidates() {
             // Hors du fil principal : la lecture du fichier d'origine peut attendre OneDrive ou pCloud.
             let v = await Task.detached(priority: .userInitiated) { try? Vault.open(url: u, dataKey: key, allowOlder: true) }.value
@@ -102,6 +204,7 @@ final class AutoFillModel: ObservableObject {
     }
 
     func unlock(password: String) async {
+        guard !busy, !password.isEmpty else { return }
         busy = true
         defer { busy = false }
         var last: Error?
@@ -115,30 +218,106 @@ final class AutoFillModel: ObservableObject {
     }
 
     private func opened(_ v: Vault) {
-        items = v.items.filter { $0.isActive && !$0.field("password").isEmpty }
-            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-        unlocked = true
+        guard !unlocked else { return }
+        dataKey = v.dataKeyForKeychain
+        items = v.items.filter(\.isActive)
+        // Clés d'accès créées ici et pas encore rangées par l'app : utilisables tout de suite.
+        let known = Set(items.flatMap { $0.passkeyRecords.map(\.id) })
+        for p in AppGroup.autoFill?.pending(dataKey: dataKey) ?? [] where !known.contains(p.record.id) { items.append(Self.item(for: p.record)) }
+        items.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         error = nil
-        // Sur l'appareil, à partir des adresses du coffre (tous les éléments, pas seulement ceux qui ont un mot de passe).
-        if !items.contains(where: matches) {
-            let saved = v.items.filter { $0.isActive && !$0.host.isEmpty }.map { (host: $0.host, title: $0.title) }
+        // Sur l'appareil, à partir des adresses du coffre.
+        if !hosts.isEmpty, !items.contains(where: matches) {
+            let saved = items.filter { !$0.host.isEmpty }.map { (host: $0.host, title: $0.title) }
             lookalike = hosts.lazy.compactMap { Lookalike.check($0, saved: saved) }.first
         }
-        if let id = wantedId, let it = items.first(where: { $0.id == id }) { fill(it) }
+        unlocked = true
+        finishIfChosen()
     }
 
-    func matches(_ item: Item) -> Bool {
-        let h = item.host
-        guard !h.isEmpty else { return false }
-        return hosts.contains { $0 == h || $0.hasSuffix("." + h) || h.hasSuffix("." + $0) }
+    private static func item(for record: PasskeyRecord) -> Item {
+        var it = Item.new(category: .login, vaultId: "", by: "")
+        it.title = record.rpId
+        it.setField("username", record.userName)
+        it.setField("url", "https://" + record.rpId)
+        it.json["passkeys"] = .array([record.json])
+        return it
     }
 
-    func user(_ item: Item) -> String { item.field("username").isEmpty ? item.field("email") : item.field("username") }
+    /// Suggestion déjà choisie, ou création demandée : rien d'autre à montrer.
+    private func finishIfChosen() {
+        switch request {
+        case .password(let id?), .code(let id?):
+            if let it = items.first(where: { $0.id == id }) { choose(it) }
+        case .passkey(_, let wanted?):
+            if let hit = passkeys.first(where: { $0.record.credentialID == wanted }) { sign(hit.record) }
+            else { error = "Cette clé d'accès n'est plus dans ton coffre." }
+        case .register(let creation): register(creation)
+        default: break
+        }
+    }
 
-    func fill(_ item: Item) { complete(user(item), item.field("password")) }
+    // MARK: Ce qui correspond
+
+    struct Key: Identifiable {
+        let item: Item
+        let record: PasskeyRecord
+        var id: String { record.id }
+    }
+
+    /// Clés d'accès du site : son nom doit être exactement celui de la clé (règle WebAuthn).
+    var passkeys: [Key] {
+        guard case .passkey(let c, _) = request else { return [] }
+        return items.flatMap { it in it.passkeyRecords.map { Key(item: it, record: $0) } }.filter { k in
+            guard k.record.rpId == c.rpId, let id = k.record.credentialID else { return false }
+            return c.allowed.isEmpty || c.allowed.contains(id)
+        }
+    }
+
+    /// Éléments qui peuvent répondre : ceux qui ont un mot de passe, ou un code 2FA.
+    func usable(_ query: String) -> [Item] {
+        let words = SearchText.words(query)
+        return items.filter { it in
+            if case .code = request { if SukiAsk.totp(of: it).isEmpty { return false } } else if it.field("password").isEmpty { return false }
+            return words.isEmpty || SearchText.matches(SearchText.fold([it.title, user(it), it.host].joined(separator: "\n")), words: words)
+        }
+    }
+
+    func matches(_ item: Item) -> Bool { AutoFillMatch.matches(item, hosts: hosts) }
+
+    func user(_ item: Item) -> String { AutoFillMatch.user(of: item) }
+
+    // MARK: Réponses
+
+    func choose(_ item: Item) {
+        if case .code = request {
+            do { answer(.code(try Totp.code(SukiAsk.totp(of: item)).code)) } catch { self.error = error.readable }
+        } else if !item.field("password").isEmpty {
+            answer(.password(user: user(item), password: item.field("password")))
+        }
+    }
+
+    func sign(_ record: PasskeyRecord) {
+        guard case .passkey(let c, _) = request else { return }
+        do { answer(.assertion(try PasskeyCrypto.assert(record: record, clientDataHash: c.clientDataHash, rpId: c.rpId), record, clientDataHash: c.clientDataHash)) }
+        catch { self.error = error.readable }
+    }
+
+    private func register(_ c: PasskeyCreation) {
+        guard c.supported else { error = "Ce site demande un type de clé d'accès qu'asukey ne sait pas créer."; return }
+        let mine = Set(items.flatMap { $0.passkeyRecords.compactMap(\.credentialID) })
+        guard mine.isDisjoint(with: c.excluded) else { answer(.alreadyRegistered); return }
+        do {
+            let made = try PasskeyCrypto.create(rpId: c.rpId, userHandle: c.userHandle, userName: c.userName)
+            // Déposée avant de répondre au site : une clé que le site connaît est toujours gardée.
+            guard let store = AppGroup.autoFill else { throw VaultError("PASSKEY", "La clé d'accès n'a pas pu être enregistrée.") }
+            try store.addPending(made.record, dataKey: dataKey)
+            answer(.registration(made, clientDataHash: c.clientDataHash))
+        } catch { self.error = error.readable }
+    }
 }
 
-/// Interface de l'extension : déverrouillage, puis identifiants du site en premier.
+/// Interface de l'extension : déverrouillage, puis ce qui correspond au site en premier.
 struct AutoFillView: View {
     @EnvironmentObject var model: AutoFillModel
     /// Élément choisi malgré l'alerte de site trompeur : confirmation demandée avant de remplir.
@@ -153,6 +332,8 @@ struct AutoFillView: View {
                 if !model.hasVault {
                     ContentUnavailableView("Aucun coffre", systemImage: "lock.rectangle.stack",
                                            description: Text("Ouvre l'app asukey et choisis ton coffre, puis reviens ici."))
+                } else if model.unlocked, case .register = model.request {
+                    ContentUnavailableView("Clé d'accès non créée", systemImage: "person.badge.key", description: Text(model.error ?? ""))
                 } else if model.unlocked {
                     list
                 } else {
@@ -174,8 +355,11 @@ struct AutoFillView: View {
                 VStack(spacing: 18) {
                     Spacer(minLength: 16)
                     LogoMark(size: 96)
-                    Text("asukey est verrouillé").font(.title3.weight(.semibold))
-                    if let h = model.hosts.first { Text("Remplir pour \(h)").foregroundStyle(Theme.quiet) }
+                    VStack(spacing: 5) {
+                        Text("asukey est verrouillé").font(.title3.weight(.semibold))
+                        if !purpose.isEmpty { Text(purpose).foregroundStyle(Theme.quiet) }
+                    }
+                    .multilineTextAlignment(.center)
                     VStack(spacing: 14) {
                         if model.canUseBiometry {
                             Button { Task { await model.unlockWithBiometry() } } label: {
@@ -214,12 +398,19 @@ struct AutoFillView: View {
         .onAppear { if !model.canUseBiometry { focused = true } }
     }
 
-    private var list: some View {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        let fq = SearchText.fold(q)
-        let filtered = q.isEmpty ? model.items : model.items.filter { it in
-            [it.title, model.user(it), it.host].contains { SearchText.fold($0).contains(fq) }
+    /// Ce que le déverrouillage va permettre.
+    private var purpose: String {
+        let site = model.site
+        switch model.request {
+        case .register(let c): return c.userName.isEmpty ? "Pour garder une clé d'accès de \(site)" : "Pour garder la clé d'accès de \(c.userName) sur \(site)"
+        case .code: return site.isEmpty ? "Pour choisir un code 2FA" : "Pour le code 2FA de \(site)"
+        default: return site.isEmpty ? "" : "Pour te connecter à \(site)"
         }
+    }
+
+    private var list: some View {
+        let filtered = model.usable(query)
+        let keys = query.trimmingCharacters(in: .whitespaces).isEmpty ? model.passkeys : []
         let suggested = filtered.filter { model.matches($0) }
         let others = filtered.filter { !model.matches($0) }
         return List {
@@ -238,16 +429,43 @@ struct AutoFillView: View {
                 }
                 .listRowBackground(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.alert.opacity(0.12)).padding(.horizontal, 8))
             }
+            if let e = model.error {
+                Text(e).font(.callout).foregroundStyle(Theme.alert).listRowSeparator(.hidden).listRowBackground(Color.clear)
+            }
+            if !keys.isEmpty {
+                Section {
+                    ForEach(keys) { k in
+                        Button { model.sign(k.record) } label: {
+                            HStack(spacing: 12) {
+                                SoftIcon(symbol: "person.badge.key", size: 40)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(k.record.userName.isEmpty ? k.item.title : k.record.userName).font(.body.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
+                                    Text(k.record.rpId).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(1)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                    }
+                } header: { GroupTitle("Clés d'accès") }
+            }
             if !suggested.isEmpty {
                 Section { ForEach(suggested) { row($0) } } header: { GroupTitle(model.hosts.first.map { "Pour \($0)" } ?? "Suggestions") }
             }
-            Section { ForEach(others) { row($0) } } header: { GroupTitle(suggested.isEmpty ? "Identifiants" : "Autres identifiants") }
+            if !others.isEmpty {
+                Section { ForEach(others) { row($0) } } header: { GroupTitle(suggested.isEmpty && keys.isEmpty ? "Tous tes identifiants" : "Autres identifiants") }
+            }
         }
         .quietList()
+        .overlay {
+            if keys.isEmpty && filtered.isEmpty {
+                ContentUnavailableView(query.isEmpty ? "Rien pour ce site" : "Aucun résultat", systemImage: "magnifyingglass")
+            }
+        }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher")
         .confirmationDialog("Remplir sur ce site ?", isPresented: Binding(get: { risky != nil }, set: { if !$0 { risky = nil } }),
                             titleVisibility: .visible, presenting: risky) { item in
-            Button("Remplir quand même", role: .destructive) { model.fill(item) }
+            Button("Remplir quand même", role: .destructive) { model.choose(item) }
             Button("Annuler", role: .cancel) {}
         } message: { item in
             Text("« \(item.title) » est enregistré pour \(item.host), pas pour \(model.hosts.first ?? "ce site"). Un site qui imite un autre sert souvent à voler des mots de passe.")
@@ -255,7 +473,7 @@ struct AutoFillView: View {
     }
 
     private func row(_ item: Item) -> some View {
-        Button { if model.lookalike != nil && !model.matches(item) { risky = item } else { model.fill(item) } } label: {
+        Button { if model.lookalike != nil && !model.matches(item) { risky = item } else { model.choose(item) } } label: {
             HStack(spacing: 12) {
                 ItemIcon(item: item, size: 40)
                 VStack(alignment: .leading, spacing: 2) {

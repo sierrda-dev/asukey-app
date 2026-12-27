@@ -1,7 +1,10 @@
 #!/bin/bash
 # Captures des écrans de l'app iPhone (simulateur), en clair et en sombre, avec le coffre d'exemple (données inventées).
 #
-#   scripts/captures.sh [dossier] [modèle]     (par défaut : captures, « iPhone 17 »)
+#   scripts/captures.sh [dossier] [modèle] [postures]     (par défaut : captures, « iPhone 17 »)
+#
+# Avec des postures, moins d'écrans mais chacun dans chaque posture, en clair : « portrait,paysage » pour un iPad,
+# « ferme,demi,ouvert » pour iPhone Duo (Xcode 27.1), que duo-hinge plie en cours de route.
 #
 # L'app est compilée avec -DCAPTURES : ce mode, qui ouvre le coffre d'exemple sans rien demander, n'existe pas dans l'app
 # distribuée. L'app demande une image en posant « nom.want » dans un dossier temporaire neuf ; ce script la prend, puis
@@ -11,6 +14,7 @@ cd "$(dirname "$0")/.."
 
 OUT="${1:-captures}"
 MODEL="${2:-iPhone 17}"
+POSES="${3:-}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 WORK=$(mktemp -d)
@@ -23,7 +27,7 @@ APP=$(find "$WORK/build/Build/Products" -maxdepth 2 -name asukey.app | head -1)
 
 ID=$(xcrun simctl list devices available -j | python3 -I -c '
 import json, sys
-found = [d["udid"] for r, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in ds if d["name"] == sys.argv[1]]
+found = [d["udid"] for r, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in ds if d["name"] == sys.argv[1] or sys.argv[1] == "iPad" and d["name"].startswith("iPad Pro 1")]
 sys.exit("Simulateur absent : " + sys.argv[1]) if not found else print(found[-1])' "$MODEL")
 xcrun simctl boot "$ID" 2>/dev/null || true
 xcrun simctl bootstatus "$ID" -b > /dev/null
@@ -31,7 +35,24 @@ trap 'xcrun simctl shutdown "$ID" || true' EXIT
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 xcrun simctl install "$ID" "$APP"
 
+mkdir -p "$WORK/coffre"
 cp -R ../macos/Tests/Captures/. "$WORK/coffre"
+if [[ "$POSES" == *ferme* ]]; then clang -fobjc-arc -framework Foundation -o "$WORK/duo-hinge" scripts/duo-hinge/duo-hinge.m; fi
+if [ -n "$POSES" ]; then export SIMCTL_CHILD_ASUKEY_POSES="$POSES"; fi
+# Plie iPhone Duo selon la fin du nom, puis dit quel écran est allumé.
+fold() {
+  local angle display
+  case "$1" in
+    *-ferme) angle=closed; display=1 ;;
+    *-demi) angle=half; display=3 ;;
+    *-ouvert) angle=flat; display=3 ;;
+    *) return ;;
+  esac
+  "$WORK/duo-hinge" -d "$ID" $angle >> "$OUT/pliure.txt" 2>&1 || echo "Pliure ratée : $1" >&2
+  sleep 2.5
+  echo "--display=$display"
+}
+
 SIMCTL_CHILD_ASUKEY_CAPTURES="$WORK/demandes" SIMCTL_CHILD_ASUKEY_VAULT="$WORK/coffre/asukey-demo.vault" \
   SIMCTL_CHILD_ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
   xcrun simctl launch --console-pty "$ID" dev.sierrda.asukey -AppleLanguages '(fr)' -AppleLocale fr_FR > "$OUT/journal.txt" 2>&1 &
@@ -42,7 +63,7 @@ while [ ! -f "$WORK/demandes/fini" ]; do
   for want in "$WORK/demandes"/*.want; do
     [ -e "$want" ] || continue
     name=$(basename "$want" .want)
-    xcrun simctl io "$ID" screenshot --type=png "$OUT/$name.png" > /dev/null 2>&1 || echo "Image ratée : $name"
+    xcrun simctl io "$ID" screenshot --type=png $(fold "$name") "$OUT/$name.png" > /dev/null 2>&1 || echo "Image ratée : $name"
     mv "$want" "$WORK/demandes/$name.done"
   done
   if ! kill -0 $LAUNCH 2>/dev/null; then echo "L'app s'est arrêtée"; tail -40 "$OUT/journal.txt"; exit 1; fi

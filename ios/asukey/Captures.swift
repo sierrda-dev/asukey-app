@@ -22,7 +22,8 @@ enum Captures {
         started = true
         out = URL(fileURLWithPath: folder)
         Task {
-            await run(model, URL(fileURLWithPath: vault), password)
+            if let poses = env["ASUKEY_POSES"] { await formats(model, URL(fileURLWithPath: vault), password, poses.split(separator: ",").map(String.init)) }
+            else { await run(model, URL(fileURLWithPath: vault), password) }
             try? Data().write(to: out.appendingPathComponent("fini"))
         }
     }
@@ -40,6 +41,75 @@ enum Captures {
             await screens(model, theme)
             model.lock()
             await wait(0.6)
+        }
+    }
+
+    /// Les mêmes écrans dans chaque posture d'un appareil. Une posture qu'iOS connaît est demandée ici (portrait, paysage) ; pour les
+    /// autres (ferme, demi, ouvert), le script plie l'iPhone Duo en lisant le nom de l'image. L'état de l'app traverse les pliures.
+    private static func formats(_ model: AppModel, _ vault: URL, _ password: String, _ poses: [String]) async {
+        model.autoBackup = false
+        let copy = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("asukey-demo.vault")
+        try? FileManager.default.copyItem(at: vault, to: copy)
+        await wait(40)
+        func all(_ name: String, after seconds: Double = 1.5) async {
+            await wait(seconds)
+            for pose in poses { turn(pose); await wait(1.5); await take("\(name)-\(pose)") }
+        }
+        await all("01-bonjour", after: 3)
+        Guide.current?.go(.name)
+        await all("02-prenom")
+        guard await model.prepare(copy) else { print("Coffre non lu"); return }
+        model.showLockForCaptures()
+        await all("03-verrouille")
+        do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
+        while model.waking != nil { await wait(0.1) }
+        for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
+        model.sukiItemId = nil
+        await all("04-accueil")
+        model.openPill = .newItem
+        await all("05-nouvel-element")
+        model.openPill = nil
+        model.sukiPage = .menu
+        await all("06-pilule")
+        model.sukiPage = nil
+        model.tab = .items
+        await all("07-elements")
+        let coded = model.items.first { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }
+        model.paths[.items] = [.filter(.all)]
+        await all("08-liste")
+        model.openPill = .filter
+        await all("09-filtrer")
+        model.openPill = nil
+        if let coded {
+            model.paths[.items] = [.filter(.all), .item(coded.id)]
+            await all("10-fiche")
+            model.sukiOpen = model.sukiAdvice
+            await all("11-suki")
+            model.sukiOpen = nil
+            model.openPill = .options
+            await all("12-options")
+            model.openPill = nil
+            model.edit(coded)
+            await all("13-modifier")
+            model.editing = nil
+            await wait(1)
+        }
+        model.tab = .sentinel
+        if let bad = model.sentinel.weak.first ?? model.sentinel.reused.first { model.paths[.sentinel] = [.item(bad.id)] }
+        await all("14-sentinelle")
+        model.tab = .search
+        model.searchQuery = "a"
+        await all("15-recherche")
+        model.tab = .home
+        model.showSettings = true
+        await all("16-reglages")
+        model.showSettings = false
+    }
+
+    private static func turn(_ pose: String) {
+        guard pose == "portrait" || pose == "paysage" else { return }
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: pose == "portrait" ? .portrait : .landscapeRight)) { print("Rotation refusée : \($0)") }
         }
     }
 
@@ -138,7 +208,7 @@ enum Captures {
         model.objectWillChange.send()
         await shot("\(theme)-29-coffre-illisible")
         brokenVault = false
-        model.itemsPath = [.filter(.all)]
+        model.paths[.items] = [.filter(.all)]
         await shot("\(theme)-26-liste")
         model.openPill = .filter
         await shot("\(theme)-27-filtrer")
@@ -149,7 +219,7 @@ enum Captures {
         let r = model.sentinel
         let first = r.reused.first ?? r.weak.first ?? model.items.first { $0.category == .login }
         if let first {
-            model.itemsPath = [.filter(.all), .item(first.id)]
+            model.paths[.items] = [.filter(.all), .item(first.id)]
             await shot("\(theme)-30-fiche", after: 2.5)
             model.sukiOpen = model.sukiAdvice
             await shot("\(theme)-23-suki")
@@ -167,18 +237,18 @@ enum Captures {
         }
         for (n, c) in [(34, Category.card), (35, .wifi)] {
             guard let it = model.items.first(where: { $0.isActive && $0.category == c }) else { continue }
-            model.itemsPath = [.item(it.id)]
+            model.paths[.items] = [.item(it.id)]
             await shot("\(theme)-\(n)-fiche-\(c.rawValue)", after: 2.5)
         }
         if let it = model.items.first(where: { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }) {
-            model.itemsPath = [.item(it.id)]
+            model.paths[.items] = [.item(it.id)]
             await shot("\(theme)-36-fiche-2fa", after: 2.5)
             model.edit(it)
             await shot("\(theme)-37-modifier", after: 2)
             model.editing = nil
             await wait(1)
         }
-        model.itemsPath = []
+        model.paths[.items] = []
         await wait(1.5)
         model.tab = .sentinel
         await shot("\(theme)-40-sentinelle", after: 2)

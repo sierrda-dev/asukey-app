@@ -18,6 +18,19 @@ struct VaultEditSheet: View {
     @State private var pickShareFolder = false
 
     private var isNew: Bool { vaultId.isEmpty }
+
+    private func tile<Content: View>(on: Bool, _ label: String, _ run: @escaping () -> Void, @ViewBuilder content: () -> Content) -> some View {
+        Button(action: run) {
+            content()
+                .frame(width: 44, height: 44)
+                .foregroundStyle(on ? .white : .primary)
+                .background(Circle().fill(on ? Theme.hex(color) : Color(.tertiarySystemFill)))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     private var ref: Vault.VaultRef? { _ = model.revision; return model.vaultRef(vaultId) }
 
     var body: some View {
@@ -53,24 +66,18 @@ struct VaultEditSheet: View {
                     .disabled(!canRename)
                 }
                 Section("Icône") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 14) {
-                        ForEach(Theme.vaultIcons, id: \.key) { choice in
-                            let on = icon == choice.key
-                            Button { icon = choice.key } label: {
-                                Group {
-                                    if choice.key.isEmpty {
-                                        Text(name.first(where: \.isLetter).map { String($0).uppercased() } ?? "A").font(.system(.title3, design: .rounded, weight: .bold))
-                                    } else {
-                                        Image(systemName: Theme.vaultSymbol(choice.key)).font(.title3)
-                                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        tile(on: !Vault.vaultIcons.contains(icon), "Première lettre du nom") { icon = "" } content: {
+                            Text(name.first(where: \.isLetter).map { String($0).uppercased() } ?? "A").font(.system(.title3, design: .rounded, weight: .bold))
+                        }
+                        // Toutes les icônes du Mac, par thème.
+                        ForEach(Vault.vaultIconGroups, id: \.title) { group in
+                            Text(group.title).font(.footnote).foregroundStyle(Theme.quiet).padding(.top, 6).accessibilityAddTraits(.isHeader)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 8)], alignment: .leading, spacing: 10) {
+                                ForEach(group.icons) { choice in
+                                    tile(on: icon == choice.key, choice.name) { icon = choice.key } content: { Image(systemName: choice.symbol).font(.title3) }
                                 }
-                                .frame(width: 44, height: 44)
-                                .foregroundStyle(on ? .white : .primary)
-                                .background(Circle().fill(on ? Theme.hex(color) : Color(.tertiarySystemFill)))
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(choice.name)
-                            .accessibilityAddTraits(on ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 6)

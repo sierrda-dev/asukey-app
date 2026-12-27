@@ -605,6 +605,6 @@ private struct SukiAnswer: View {
     private func show(_ it: Item) {
         close()
         model.tab = .items
-        model.itemsPath = [.item(it.id)]
+        model.paths[.items] = [.item(it.id)]
     }
 }

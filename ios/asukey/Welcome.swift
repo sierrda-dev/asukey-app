@@ -189,6 +189,7 @@ struct WelcomeView: View {
     @State private var showPicker = false
     @State private var picked: PhotosPickerItem?
     @State private var kit: SharedFile?
+    @State private var recovering = false
 
     private enum Field { case name, password, again, open }
     /// Un seul sélecteur de fichiers par vue.
@@ -197,7 +198,7 @@ struct WelcomeView: View {
     private var gliding: Bool { model.waking == .gliding }
 
     var body: some View {
-        GeometryReader { g in
+        FoldAware { GeometryReader { g in
             let top = max(8, (g.size.height - 540) * 0.32), tall = max(112, spoken + 40)
             ZStack(alignment: .top) {
                 if guide.wide {
@@ -223,7 +224,8 @@ struct WelcomeView: View {
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.step)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.remark)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: spoken)
-        }
+        } }
+        .sheet(isPresented: $recovering) { RecoverySheet(welcome: true).environmentObject(model) }
         .disabled(guide.busy)
         .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
         .allowsHitTesting(!gliding)
@@ -430,6 +432,7 @@ struct WelcomeView: View {
                     .modifier(PillField())
             }
             main("Ouvrir mon coffre", open)
+            link("Mot de passe oublié ?") { recovering = true }
         }
     }
 

@@ -87,8 +87,10 @@ enum Suki {
     /// Faux quand Suki est masquée : les textes ne parlent plus à la première personne.
     static var present: Bool { mode != never }
 
-    /// Sur iPhone, la barre d'onglets est en bas ; sur iPad, en haut.
-    static func dockBottom(_ h: UserInterfaceSizeClass?, _ v: UserInterfaceSizeClass?) -> CGFloat { h == .compact || v == .compact ? 64 : 18 }
+    /// Sur iPhone, la barre d'onglets est en bas ; sur iPad, en haut ; sur iPhone Duo, elle peut être sur le côté.
+    static func dockBottom(_ h: UserInterfaceSizeClass?, _ v: UserInterfaceSizeClass?, _ bar: HorizontalEdge?) -> CGFloat {
+        bar == nil && (h == .compact || v == .compact) ? 64 : 18
+    }
 }
 
 /// Ce que Suki a à dire. `key` : l'élément que « Plus tard » met de côté.
@@ -112,6 +114,7 @@ struct SukiDock: View {
     @AppStorage(Suki.key) private var mode = Suki.always
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
+    @Environment(\.barEdge) private var bar
 
     var body: some View {
         let shown = mode != Suki.never
@@ -147,7 +150,7 @@ struct SukiDock: View {
             }
         }
         .padding(.leading, 16).padding(.trailing, Suki.dockTrailing)
-        .padding(.bottom, Suki.dockBottom(hSize, vSize) + (model.selecting ? 24 : 0))
+        .padding(.bottom, Suki.dockBottom(hSize, vSize, bar) + (model.selecting ? 24 : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
         .animation(Motion.pop, value: model.toast)
         .animation(Motion.pop, value: advice?.title)
@@ -173,7 +176,7 @@ extension Suki {
 
 extension AppModel {
     var sukiItem: Item? {
-        guard let id = sukiItemId, sukiItemTab == tab else { return nil }
+        guard let id = sukiItemId, sukiItemTab == tab, !sukiInList else { return nil }
         return item(id).flatMap { $0.deletedAt == nil ? $0 : nil }
     }
 

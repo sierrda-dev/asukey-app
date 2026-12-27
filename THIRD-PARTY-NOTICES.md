@@ -14,6 +14,7 @@ leurs propres licences, toutes compatibles avec la GPLv3.
 | ZXing.Net (lecture des QR codes 2FA, Android) | `android/` (paquet NuGet) | Apache 2.0 |
 | Police Google Sans Flex (Android) | `android/Asukey.Android/Resources/font` | SIL OFL 1.1 ([licence](tools/android/OFL-google-sans-flex.txt)) |
 | Police Google Sans Code (Android) | `android/Asukey.Android/Resources/font` | SIL OFL 1.1 ([licence](tools/android/OFL-google-sans-code.txt)) |
+| duo-hinge (plie le simulateur iPhone Duo pour les captures, non livré) | `ios/scripts/duo-hinge` | MIT ([licence](ios/scripts/duo-hinge/LICENSE)) |
 | hash-wasm (génération des vecteurs de test, non livré) | `tools/vectors` | MIT |
 
 Les noms et logos de services tiers (OneDrive, Google Drive, Dropbox, 1Password, Bitwarden…) appartiennent à leurs

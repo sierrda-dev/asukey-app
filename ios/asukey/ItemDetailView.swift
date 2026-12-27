@@ -72,7 +72,7 @@ struct ItemDetailView: View {
         .sheet(isPresented: $sharing) { ActivitySheet(text: shareText(item)).presentationDetents([.medium, .large]) }
         .toolbar {
             if canEdit {
-                ToolbarItem(placement: .topBarTrailing) { Button("Modifier") { model.edit(item) } }
+                ToolbarItem(placement: .topBarTrailing) { BarButton(title: "Modifier", symbol: "pencil") { model.edit(item) } }
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
             }
             if live && !model.offline {
@@ -212,7 +212,7 @@ struct ItemDetailView: View {
                     FieldRow(item: item, field: f.key, label: f.label, value: item.field(f.key), secret: f.secret, strength: f.key == "password")
                 }
             }
-            ForEach(passkeys.indices, id: \.self) { PasskeyRow(passkey: passkeys[$0]) }
+            ForEach(passkeys.indices, id: \.self) { PasskeyRow(item: item, index: $0) }
             if !item.field("url").isEmpty { FieldRow(item: item, field: "url", label: "site web", value: item.field("url"), isURL: true) }
             ForEach(custom) { c in
                 if c.type == "totp" {
@@ -270,7 +270,7 @@ struct ItemDetailView: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(item.tags, id: \.self) { t in
-                        NavigationLink(value: Route.filter(.tag(t))) {
+                        Button { model.open(filter: .tag(t)) } label: {
                             Text(t).font(.subheadline).padding(.horizontal, 14).frame(minHeight: 34)
                                 .background(Capsule().fill(Color.primary.opacity(0.07)))
                         }
@@ -326,25 +326,27 @@ struct SignInPath: View {
     let security: SignInSecurity
     let canEdit: Bool
     @State private var detail = false
+    @Environment(\.openURL) private var openURL
 
     private struct Step { let label: String; let on: Bool; let color: Color; let state: String }
 
     var body: some View {
-        let offer = canEdit ? security.offer(ignored: item.ignored) : .nothing
+        let offer = canEdit ? security.offer(ignored: item.ignored, passkeyFirst: true) : .nothing
         let steps = [
             Step(label: "Mot de passe", on: security.hasPassword, color: Theme.stepPassword,
                  state: security.hasPassword ? "Mot de passe enregistré" : "Pas de mot de passe"),
             Step(label: "2FA", on: security.hasTwoFactor, color: Theme.stepTwoFactor,
                  state: security.hasTwoFactor ? "2FA activée" : offer == .twoFactor ? "2FA possible sur ce site" : "2FA non configurée"),
             Step(label: "Clé d'accès", on: security.hasPasskey, color: Theme.stepPasskey,
-                 state: security.hasPasskey ? "Clé d'accès enregistrée" : "Pas de clé d'accès"),
+                 state: security.hasPasskey ? "Clé d'accès enregistrée" : offer == .passkey ? "Clé d'accès possible sur ce site" : "Pas de clé d'accès"),
         ]
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.snappy) { detail.toggle() } } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(security.title).font(.subheadline.weight(.semibold))
                     if detail {
-                        Text(offer == .twoFactor ? "Ce site propose un code à usage unique : ajoute-le pour renforcer la connexion." : security.line)
+                        Text(offer == .twoFactor ? "Ce site propose un code à usage unique : ajoute-le pour renforcer la connexion."
+                             : offer == .passkey ? "Ce site accepte les clés d'accès : crée-la dans ses réglages, rien à retenir ni à voler." : security.line)
                             .font(.subheadline).foregroundStyle(Theme.quiet)
                             .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                     }
@@ -357,7 +359,7 @@ struct SignInPath: View {
                 link
                 step(steps[1], action: offer == .twoFactor).layoutPriority(1)
                 link
-                step(steps[2], action: false).layoutPriority(1)
+                step(steps[2], action: offer == .passkey, passkey: true).layoutPriority(1)
             }
             .padding(.leading, 13).padding(.trailing, 18)
             .frame(minHeight: 52)
@@ -369,10 +371,15 @@ struct SignInPath: View {
         .accessibilityLabel("Sécurité de connexion : \(security.title)")
     }
 
+    private func openSite() {
+        let raw = item.field("url")
+        if ChangePasswordPage.canOpen(raw), let url = URL(string: raw.contains("://") ? raw : "https://" + raw) { openURL(url) }
+    }
+
     private var link: some View { Capsule().fill(Color.white.opacity(0.4)).frame(maxWidth: .infinity).frame(height: 2).accessibilityHidden(true) }
 
     @ViewBuilder
-    private func step(_ s: Step, action: Bool) -> some View {
+    private func step(_ s: Step, action: Bool, passkey: Bool = false) -> some View {
         let column = HStack(spacing: 6) {
             ZStack {
                 if s.on {
@@ -389,7 +396,16 @@ struct SignInPath: View {
                 .layoutPriority(1)
         }
 
-        if action {
+        if action && passkey {
+            Button(action: openSite) { column.frame(minHeight: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Ajouter une clé d'accès")
+                .accessibilityHint("Ouvre le site : la clé d'accès se crée dans ses réglages de sécurité.")
+                .contextMenu {
+                    Button("Ouvrir le site", systemImage: "arrow.up.right") { openSite() }
+                    Button("Ne plus proposer", systemImage: "eye.slash") { model.setIgnored(item, kind: "passkey", true) }
+                }
+        } else if action {
             Button { model.edit(item) } label: { column.frame(minHeight: 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Activer la 2FA")
@@ -504,16 +520,44 @@ private struct PinButton: View {
 
 /// Clé d'accès enregistrée pour cet identifiant (utilisée par le remplissage).
 struct PasskeyRow: View {
-    let passkey: JSON
+    @EnvironmentObject var model: AppModel
+    let item: Item
+    let index: Int
+    @State private var confirm = false
 
     var body: some View {
-        let created = passkey["created"]?.int64 ?? 0
-        FieldFrame(label: "clé d'accès") {
-            Text(created > 0 ? "Créée le \(Date(timeIntervalSince1970: Double(created) / 1000).formatted(date: .long, time: .omitted))" : passkey["rpId"]?.string ?? "")
-        } trailing: {
-            Image(systemName: "person.badge.key").foregroundStyle(Theme.quiet).frame(width: 40)
+        let all = item.passkeyRecords
+        if all.indices.contains(index) {
+            let key = all[index]
+            let value = key.created > 0 ? "Créée le \(Date(timeIntervalSince1970: Double(key.created) / 1000).formatted(date: .long, time: .omitted))" : key.rpId
+            // Le nom du site n'est utile que s'il n'est pas celui de la fiche.
+            let other = !item.host.isEmpty && !item.host.lowercased().hasSuffix(key.rpId.lowercased())
+            let editable = item.deletedAt == nil && model.canEdit(item)
+            FieldFrame(label: "clé d'accès") {
+                Text(other ? "\(value) · \(key.rpId)" : value)
+            } trailing: {
+                if editable {
+                    Menu {
+                        Button("Supprimer la clé d'accès…", systemImage: "trash", role: .destructive) { confirm = true }
+                    } label: { Image(systemName: "person.badge.key").foregroundStyle(Theme.quiet).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                        .accessibilityLabel("Options de la clé d'accès")
+                } else {
+                    Image(systemName: "person.badge.key").foregroundStyle(Theme.quiet).frame(width: 40).accessibilityHidden(true)
+                }
+            }
+            .confirmationDialog("Supprimer la clé d'accès ?", isPresented: $confirm, titleVisibility: .visible) {
+                Button("Supprimer", role: .destructive, action: remove)
+            } message: { Text("Tu ne pourras plus te connecter à \(key.rpId) avec cette clé. Retire-la aussi dans les réglages du site.") }
         }
-        .accessibilityElement(children: .combine)
+    }
+
+    private func remove() {
+        var copy = item
+        var list = copy.json["passkeys"]?.array ?? []
+        guard list.indices.contains(index) else { return }
+        list.remove(at: index)
+        copy.json["passkeys"] = .array(list)
+        model.perform("Clé d'accès supprimée") { try $0.upsert(copy) }
     }
 }
 

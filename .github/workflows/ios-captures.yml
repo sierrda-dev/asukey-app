@@ -1,5 +1,5 @@
-# Captures de l'app iPhone (clair et sombre) dans le simulateur, avec le coffre d'exemple : à regarder avant de fusionner un
-# changement d'interface. Artefact « captures-iphone ».
+# Captures de l'app dans le simulateur, avec le coffre d'exemple : iPhone en clair et en sombre, iPhone Duo dans ses trois
+# postures, iPad. À regarder avant de fusionner un changement d'interface. Artefacts « captures-… ».
 name: Captures iPhone
 
 on:
@@ -29,4 +29,28 @@ jobs:
         with:
           name: captures-iphone
           path: ios/captures/
+          if-no-files-found: error
+
+  # Xcode 27.1 : c'est aussi la seule compilation avec le SDK d'iPhone Duo.
+  formats:
+    name: ${{ matrix.nom }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: Captures iPhone Duo, modele: iPhone Duo, postures: 'ferme,demi,ouvert', dossier: captures-iphone-duo }
+          - { nom: Captures iPad, modele: iPad, postures: 'portrait,paysage', dossier: captures-ipad }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Appareils disponibles
+        run: xcodebuild -version && xcrun simctl list devices available
+      - name: Compiler et capturer
+        run: ios/scripts/captures.sh "${{ matrix.dossier }}" "${{ matrix.modele }}" "${{ matrix.postures }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.dossier }}
+          path: ios/${{ matrix.dossier }}/
           if-no-files-found: error

@@ -102,7 +102,7 @@ struct DataSettings: View {
                 Button("Créer un kit d'urgence…", systemImage: "doc.text.fill") { confirmKit = true }
                     .disabled(model.offline)
             } header: { Text("Kit d'urgence") } footer: {
-                Text("Un PDF à imprimer avec une clé de récupération : avec lui et une copie du coffre, on peut l'ouvrir sans le mot de passe maître (version Windows).")
+                Text("Un PDF à imprimer avec une clé de récupération : avec lui et une copie du coffre, tu retrouves ton accès si tu oublies le mot de passe maître (« Mot de passe oublié ? » sur l'écran verrouillé).")
             }
         }
         .onAppear { if importTarget.isEmpty { importTarget = model.vault?.defaultVaultId ?? "" } }
@@ -153,7 +153,7 @@ struct DataSettings: View {
         let p = v.travelPreview()
         if p.leaving.isEmpty { return "Tous les coffres sont marqués sûrs pour le voyage : rien ne serait retiré. Change ce réglage dans chaque coffre." }
         if p.keeping.isEmpty { return "Marque d'abord au moins un coffre « sûr pour le voyage » (Réglages › Coffres et partage)." }
-        return "\(p.leaving.count) coffre(s) et \(p.items) élément(s) quitteront tes appareils : \(p.leaving.map(\.name).joined(separator: ", ")). Range l'archive hors de cet appareil, par exemple dans pCloud."
+        return "\(p.leaving.count) coffre\(p.leaving.count > 1 ? "s" : "") et \(p.items) élément\(p.items > 1 ? "s" : "") vont quitter tes appareils : \(p.leaving.map(\.name).joined(separator: ", ")). Range l'archive hors de cet appareil, par exemple dans pCloud."
     }
 }
 

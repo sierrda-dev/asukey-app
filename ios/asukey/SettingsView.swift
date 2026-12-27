@@ -88,16 +88,21 @@ private struct AppearanceSettings: View {
 
 private struct SecuritySettings: View {
     @EnvironmentObject var model: AppModel
+    @State private var changing = false
+    private var newFace: String { Keychain.biometrySymbol == "touchid" ? "si une nouvelle empreinte est ajoutée" : "si un nouveau visage est ajouté" }
     var body: some View {
         SoftForm {
             Section {
                 if Keychain.biometryAvailable {
                     Toggle("Déverrouiller avec \(Keychain.biometryName)", isOn: Binding(get: { model.biometryEnabled }, set: { model.setBiometry($0) }))
                 } else {
-                    Text("Face ID n'est pas configuré sur cet appareil").foregroundStyle(Theme.quiet)
+                    Text("\(Keychain.biometryName) n'est pas configuré sur cet appareil").foregroundStyle(Theme.quiet)
                 }
             } footer: {
-                Text("Le mot de passe maître n'est jamais enregistré. \(Keychain.biometryName) libère une clé gardée dans le trousseau de cet appareil ; elle est effacée si un nouveau visage est ajouté.")
+                Text("Le mot de passe maître n'est jamais enregistré. \(Keychain.biometryName) libère une clé gardée dans le trousseau de cet appareil ; elle est effacée \(newFace).")
+            }
+            Section {
+                Button("Changer le mot de passe maître…") { changing = true }.disabled(model.offline)
             }
             Section {
                 Picker("Verrouillage automatique", selection: $model.autoLockMinutes) {
@@ -120,11 +125,13 @@ private struct SecuritySettings: View {
                 Text("Les mots de passe et codes copiés s'effacent du presse-papiers et ne passent jamais sur tes autres appareils Apple. Pendant un enregistrement ou un partage d'écran, asukey masque tous les secrets.")
             }
         }
+        .sheet(isPresented: $changing) { MasterPasswordSheet().environmentObject(model) }
     }
 }
 
 private struct PrivacySettings: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage(SystemReach.key) private var spotlight = false
     var body: some View {
         SoftForm {
             Section {
@@ -136,6 +143,12 @@ private struct PrivacySettings: View {
                 Toggle("Rappels d'échéance", isOn: $model.expiryReminders)
             } footer: {
                 Text("Une notification 30 jours avant l'expiration d'une carte, d'une pièce d'identité ou d'un document, puis le jour même. Le texte ne dit jamais de quel élément il s'agit.")
+            }
+            Section {
+                Toggle("Mes fiches dans Spotlight et Siri", isOn: $spotlight)
+                    .onChange(of: spotlight) { _, _ in SystemReach.shared.settingChanged() }
+            } footer: {
+                Text("Trouve une fiche depuis l'écran d'accueil, ou demande-la à Siri. Son nom et son site sortent alors du coffre chiffré et restent sur cet appareil ; jamais un identifiant, un mot de passe ou un code.")
             }
             Section {
                 LabeledContent("Données envoyées à asukey", value: "Aucune")
@@ -156,16 +169,13 @@ private struct AutoFillSettings: View {
                 LabeledContent("asukey dans les mots de passe") {
                     Text(on ? "Activé" : "Désactivé").foregroundStyle(on ? Theme.good : Theme.quiet)
                 }
-                if !on {
-                    Text("Réglages › Général › Remplissage automatique et mots de passe › active « asukey ».")
-                        .font(.callout).foregroundStyle(Theme.quiet)
-                }
+                if !on { Button("Activer…") { Task { await model.turnOnAutoFill(); on = await model.autoFillEnabled() } } }
                 #else
                 Text("Disponible dans la version « asukey + remplissage », qui demande un compte Apple Developer (99 € par an). Voir ios/LISEZMOI.md.")
                     .font(.callout).foregroundStyle(Theme.quiet)
                 #endif
             } footer: {
-                Text("Seuls les sites et noms d'utilisateur sont proposés au-dessus du clavier ; les mots de passe restent dans le coffre chiffré jusqu'à Face ID.")
+                Text("Mots de passe, clés d'accès et codes 2FA, dans Safari et les apps. Seuls les sites et noms d'utilisateur sont proposés au-dessus du clavier ; les mots de passe restent dans le coffre chiffré jusqu'au déverrouillage.")
             }
         }
         .task {
@@ -293,7 +303,7 @@ private struct SyncSettings: View {
 }
 
 private struct AboutSettings: View {
-    private let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "0.3.0"
+    private let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
     var body: some View {
         SoftForm {
             Section {
