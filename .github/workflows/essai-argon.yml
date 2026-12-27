@@ -21,7 +21,7 @@ jobs:
         if: matrix.quoi == 'boucle'
         run: |
           cd essai-argon; swift build 2>&1 | tail -3; B=$(swift build --show-bin-path)/argon
-          tour() { local end=$((SECONDS+2100)); while [ $SECONDS -lt $end ]; do "$B" "$@" ; s=$?; [ $s -eq 0 ] || echo "ARRÊT $s : $*"; done; }
+          tour() { local end=$((SECONDS+2100)); while [ $SECONDS -lt $end ]; do s=0; "$B" "$@" || s=$?; [ $s -eq 0 ] || echo "ARRÊT $s : $*"; done; }
           tour detache 300 4 19456 & tour direct 300 4 19456 & tour detache 300 1 19456 & wait
       - name: Sanitizers puis vrais tests
         if: matrix.quoi == 'verifs'
@@ -35,7 +35,7 @@ jobs:
           X=$(swift build --show-bin-path)/asukeyPackageTests.xctest
           end=$((SECONDS+1500)); n=0
           while [ $SECONDS -lt $end ]; do
-            xcrun xctest -XCTest CoffreKitTests.SaveTests,CoffreKitTests.RecoveryTests "$X" > t.txt 2>&1; s=$?; n=$((n+1))
+            s=0; xcrun xctest -XCTest CoffreKitTests.SaveTests,CoffreKitTests.RecoveryTests "$X" > t.txt 2>&1 || s=$?; n=$((n+1))
             [ $s -eq 0 ] || { echo "ARRÊT $s au tour $n"; tail -30 t.txt; }
           done; echo "$n tours"
       - name: Rapports de plantage
