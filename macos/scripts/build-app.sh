@@ -60,6 +60,7 @@ else
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+scripts/app-intents.sh "$APP"
 
 # Le profil doit être celui d'une distribution Developer ID, pour le bon identifiant, avec le droit de remplissage :
 # sinon macOS refuserait de lancer l'app, sans dire pourquoi.

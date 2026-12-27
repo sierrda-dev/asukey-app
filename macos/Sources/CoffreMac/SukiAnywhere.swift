@@ -215,8 +215,18 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
+    /// Demande venue de Spotlight, Raccourcis ou Siri. Coffre verrouillé : elle attend le réveil, cinq minutes au plus.
+    private var wanted: (text: String, until: Date)?
+
+    func call(asking text: String) {
+        wanted = (text, Date().addingTimeInterval(300))
+        call()
+    }
+
     private func ask() {
-        query = ""; pick = 0; notice = nil
+        let text = wanted.flatMap { $0.until > Date() ? $0.text : nil } ?? ""
+        wanted = nil
+        query = text; pick = 0; notice = nil
         if password.isEmpty, let model { password = Generator.generate(model.generator) }
         settleMouse()
         show(.ask, keyed: true)
@@ -371,7 +381,11 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
 
     private func phaseChanged(_ phase: AppModel.Phase) {
         drawStatus(phase == .unlocked)
-        guard phase != .unlocked else { return }
+        guard phase != .unlocked else {
+            // Ouvert avec le mot de passe maître, dans la fenêtre : la demande en attente reprend ici.
+            if let wanted, wanted.until > Date(), page == nil { DispatchQueue.main.async { if self.page == nil { self.call() } } }
+            return
+        }
         // La demande, la mission et le mot de passe proposé partent avec le coffre.
         let wasAsking = page == .ask && panel?.isKeyWindow == true
         mission = nil; query = ""; password = ""; notice = nil

@@ -25,6 +25,12 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 - **Coffre verrouillé** : elle dort, Touch ID la réveille.
 - **Fermer la fenêtre** ne quitte plus asukey. Le verrouillage automatique continue, ⌘Q quitte.
 
+## Prévu (travail du 27 décembre 2026) : Spotlight, Raccourcis et Siri
+
+- **Quatre actions** : ouvrir une fiche, demander à Suki, générer un mot de passe, verrouiller. Le mot de passe neuf est copié, jamais affiché.
+- **Coffre verrouillé** : la fiche demandée s'ouvre après le déverrouillage.
+- **Mes fiches dans Spotlight et Siri** (Réglages › Confidentialité, coupé au départ) : macOS garde alors leur titre et leur site, jamais un identifiant, un mot de passe ni une note. Couper le réglage les efface.
+
 ## Prévu (travail du 27 décembre 2026) : interface plus cohérente
 
 - **Suki** : ses conseils suivent l'écran affiché, proposent une action et donnent la date d'expiration. Le clavier entre dans sa bulle et Échap la replie.

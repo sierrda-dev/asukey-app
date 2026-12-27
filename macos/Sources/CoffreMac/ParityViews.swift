@@ -474,6 +474,7 @@ struct PrivacyTab: View {
     @AppStorage("breachCheck") private var breachCheck = false
     @AppStorage("updatesCheck") private var updatesCheck = true
     @AppStorage(SiteLogos.settingKey) private var siteLogos = true
+    @AppStorage(SystemReach.key) private var spotlightItems = false
     @State private var openingSend = false
 
     var body: some View {
@@ -494,6 +495,15 @@ struct PrivacyTab: View {
                 }
             } header: { Text("Ce qui peut sortir de ce Mac") } footer: {
                 Text("asukey n'a ni compte en ligne ni statistiques d'utilisation.")
+            }
+            Section {
+                Toggle(isOn: $spotlightItems) {
+                    Text("Mes fiches dans Spotlight et Siri")
+                    Text("Leur titre et leur site, même coffre verrouillé. Jamais un identifiant, un mot de passe ni une note.")
+                }
+                .onChange(of: spotlightItems) { _ in SystemReach.shared.settingChanged() }
+            } header: { Text("Ce que macOS connaît") } footer: {
+                Text("Ces titres sont alors gardés par macOS hors du coffre chiffré. Coupe le réglage pour les effacer.")
             }
             Section("Envoi sécurisé") {
                 LabeledContent {
@@ -547,6 +557,8 @@ struct ShortcutsTab: View {
         ("⌘[", "Page précédente"), ("⌘]", "Page suivante"), ("⌃⌘S", "Afficher ou masquer la barre latérale"),
         ("⇧⌘L", "Verrouiller"), ("⇧⌘,", "Compte"), ("⌘,", "Réglages"),
     ]
+    /// Mêmes phrases que `AsukeyShortcuts`.
+    private let phrases = ["Ouvre Netflix dans asukey", "Demande à asukey", "Génère un mot de passe avec asukey", "Verrouille asukey"]
     /// Dans la pilule de Suki, sur la ligne choisie.
     private let pill: [(String, String)] = [
         ("↩", "Faire ce qui est proposé"), ("⌥↩", "Copier le nom d'utilisateur"), ("⌃↩", "Copier le code 2FA"),
@@ -559,6 +571,12 @@ struct ShortcutsTab: View {
             Section(Suki.present ? "Depuis toutes les apps, avec Suki" : "Depuis toutes les apps") {
                 if let call = SukiShortcut.current { list([(call.label, Suki.present ? "Appeler Suki" : "Ouvrir la recherche")]) }
                 list(pill)
+            }
+            Section {
+                ForEach(phrases, id: \.self) { Text("« \($0) »") }
+                Button("Ouvrir Raccourcis") { if let url = URL(string: "shortcuts://") { NSWorkspace.shared.open(url) } }
+            } header: { Text("Avec Siri, Spotlight et Raccourcis") } footer: {
+                Text("Pour dire le nom d'une fiche, active « Mes fiches dans Spotlight et Siri » dans Confidentialité. Un secret ne s'affiche jamais hors d'asukey.")
             }
         }
     }
