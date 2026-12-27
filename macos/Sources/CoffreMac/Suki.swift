@@ -76,6 +76,10 @@ enum Suki {
     /// Sa taille sur l'écran verrouillé et au réveil de l'accueil, la même que sous Windows.
     static let large = CGSize(width: 174, height: 106)
     static let largeFace: CGFloat = 159
+    /// Réglage en vigueur.
+    static var mode: String { UserDefaults.standard.string(forKey: key) ?? always }
+    /// Faux quand Suki est masquée : les textes ne parlent plus à la première personne.
+    static var present: Bool { mode != never }
 }
 
 /// Ce que Suki a à dire. `key` : l'élément que « Plus tard » met de côté.
@@ -94,6 +98,7 @@ struct SukiAdvice {
 struct SukiDock: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var mode = Suki.always
+    @FocusState private var focused: Bool
 
     var body: some View {
         let gliding = model.waking == .gliding
@@ -123,12 +128,13 @@ struct SukiDock: View {
             } else if let a = advice {
                 PillBubble(mood: a.mood, face: true, title: a.title, detail: a.detail,
                            action: a.action, run: { withAnimation(Motion.pop) { model.sukiOpen = nil }; a.go?() },
-                           later: a.key != nil && a.action != nil ? "Plus tard" : "Fermer", postpone: { later(a) })
+                           later: a.key != nil && a.action != nil ? "Plus tard" : "Fermer", postpone: { later(a) },
+                           takesFocus: model.sukiOpen != nil)
                     .frame(maxWidth: 620, alignment: .trailing)
                     .onExitCommand { later(a) }
                     .background {
-                        // Conseil demandé : Échap le referme, sauf quand une pilule ouverte le prend déjà.
-                        if model.sukiOpen != nil && model.openPill == nil {
+                        // Échap referme le conseil, demandé ou non, sauf quand une pilule ouverte le prend déjà.
+                        if model.openPill == nil {
                             Button("Fermer") { later(a) }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                         }
                     }
@@ -142,6 +148,7 @@ struct SukiDock: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .focused($focused)
                 .help("Demander un conseil à Suki")
                 .accessibilityLabel("Suki, demander un conseil")
                 // Elle arrive de l'écran verrouillé : celle-ci paraît d'un coup, exactement à sa place.
@@ -171,10 +178,12 @@ struct SukiDock: View {
 
     /// Elle se replie et ne reparle plus d'elle-même de cet élément jusqu'au verrouillage.
     private func later(_ a: SukiAdvice) {
+        let asked = model.sukiOpen != nil
         withAnimation(Motion.pop) {
             if let key = a.key { model.sukiLater.insert(key) }
             model.sukiOpen = nil
         }
+        if asked { DispatchQueue.main.async { focused = true } }
     }
 
     static func announce(_ text: String) {
@@ -187,32 +196,44 @@ struct SukiDock: View {
 // MARK: - Conseils (mêmes phrases que Windows)
 
 extension AppModel {
-    /// Élément ouvert dont Suki peut parler.
-    private var sukiItem: Item? { openItem.flatMap { $0.deletedAt == nil ? $0 : nil } }
+    /// Élément ouvert et visible dont Suki peut parler.
+    private var sukiItem: Item? { listOnly ? nil : openItem.flatMap { $0.deletedAt == nil ? $0 : nil } }
 
     /// Au repos : curieuse quand elle a quelque chose à dire sur l'élément ouvert.
     var sukiRest: Mood {
-        guard let it = sukiItem else { return .calm }
-        return alertIds.contains(it.id) || expiringIds.contains(it.id) || it.pendingPassword != nil ? .curious : .calm
+        guard let it = sukiItem, !it.archived else { return .calm }
+        return advice(for: it).key != nil ? .curious : .calm
     }
 
     /// Mot de passe trouvé dans une fuite et que l'on peut changer : le seul cas où elle parle sans qu'on lui demande.
     var sukiUrgent: SukiAdvice? {
-        guard let it = sukiItem, it.pendingPassword == nil, !sukiLater.contains(it.id), vault?.canEdit(it.vaultId) == true,
+        guard let it = sukiItem, it.isActive, it.pendingPassword == nil, !sukiLater.contains(it.id), vault?.canEdit(it.vaultId) == true,
               report.breached.contains(where: { $0.id == it.id }) else { return nil }
         return advice(for: it)
     }
 
     /// Suki propose déjà « Le changer » pour cet élément : la fiche ne répète pas le bouton.
     func sukiSpeaks(for item: Item) -> Bool {
-        (UserDefaults.standard.string(forKey: Suki.key) ?? Suki.always) == Suki.always && !bulkActive && unsaved == nil
-            && openId == item.id && sukiUrgent != nil
+        Suki.mode == Suki.always && !bulkActive && unsaved == nil && openId == item.id && sukiUrgent != nil
+    }
+
+    /// Vrai tant que le conseil affiché peut être refermé par Échap.
+    var sukiTalking: Bool {
+        guard ready, unsaved == nil, Suki.present, filter != .sentinel, passwordChange == nil, !bulkActive else { return false }
+        return sukiOpen != nil || (Suki.mode == Suki.always && sukiUrgent != nil)
     }
 
     /// Conseil du moment, demandé au clic.
     var sukiAdvice: SukiAdvice {
         if let it = sukiItem { return advice(for: it) }
-        return vaultAdvice()
+        return screenAdvice() ?? vaultAdvice()
+    }
+
+    /// Un conseil ouvert suit le coffre.
+    func refreshSuki() {
+        guard let open = sukiOpen else { return }
+        let now = sukiAdvice
+        if now.title != open.title || now.detail != open.detail || now.action != open.action || now.key != open.key || now.mood != open.mood { sukiOpen = now }
     }
 
     private func advice(for it: Item) -> SukiAdvice {
@@ -223,10 +244,22 @@ extension AppModel {
             canEdit ? SukiAdvice(mood: mood, title: title, detail: detail, action: "Le changer", go: { [weak self] in self?.startPasswordChange(id) }, key: id)
                 : SukiAdvice(mood: mood, title: title, detail: "Ce coffre est en lecture seule : son propriétaire peut le changer.", key: id)
         }
+        func edit(_ title: String, _ detail: String, _ action: String) -> SukiAdvice {
+            SukiAdvice(mood: .curious, title: title, detail: detail, action: canEdit ? action : nil, go: { [weak self] in
+                if let now = self?.items.first(where: { $0.id == id }) { self?.edit(now) }
+            }, key: id)
+        }
+        if it.archived {
+            return SukiAdvice(mood: .calm, title: "Cet élément est dans les archives", detail: "La Sentinelle ne le surveille plus.",
+                              action: canEdit ? "Le sortir" : nil, go: { [weak self] in
+                                  if let now = self?.items.first(where: { $0.id == id }) { self?.archive(now, false) }
+                              }, key: id)
+        }
         if it.pendingPassword != nil {
             return SukiAdvice(mood: .focused, title: "Changement commencé, à confirmer", detail: "Ta fiche garde l'ancien mot de passe en attendant.",
                               action: canEdit ? "Reprendre" : nil, go: { [weak self] in self?.startPasswordChange(id) }, key: id)
         }
+        if reportStarting { return waiting }
         if has(report.breached) { return change(.worried, "Ce mot de passe a fuité", "On le change ensemble ? Une minute suffit.") }
         if has(report.reused) {
             let same = Sentinel.samePassword(items, as: it)
@@ -235,29 +268,78 @@ extension AppModel {
         }
         if has(report.weak) { return change(.curious, "Ce mot de passe est facile à deviner", "asukey peut t'en proposer un solide.") }
         if has(report.expiring) {
-            return SukiAdvice(mood: .curious, title: "Cet élément expire bientôt, ou a déjà expiré", detail: "Mets la fiche à jour quand tu auras le nouveau.", key: id)
+            return edit(Sentinel.expiryText(of: it) ?? "Cet élément expire bientôt", "Mets la fiche à jour quand tu auras le nouveau.", "Mettre à jour")
         }
         if has(report.passkeyAvailable) {
-            return SukiAdvice(mood: .curious, title: "Ce site accepte les clés d'accès", detail: "Rien à retenir, et rien à voler. Crée-la dans les réglages du site.", key: id)
+            let site = CoffreMacApp.siteURL(it)
+            return SukiAdvice(mood: .curious, title: "Ce site accepte les clés d'accès", detail: "Rien à retenir, et rien à voler. Crée-la dans les réglages du site.",
+                              action: site == nil ? nil : "Ouvrir le site", go: { if let site { NSWorkspace.shared.open(site) } }, key: id)
         }
         if has(report.twoFactor) {
-            return SukiAdvice(mood: .curious, title: "Ajoute une deuxième étape ici", detail: "Même volé, ton mot de passe ne suffira plus. Le « + » de la fiche t'aide.", key: id)
+            return edit("Ajoute une deuxième étape ici", "Même volé, ton mot de passe ne suffira plus.", "Ajouter la 2FA")
         }
         if has(report.insecure) {
-            return SukiAdvice(mood: .curious, title: "L'adresse de ce site n'est pas sécurisée", detail: "En http://, ce que tu saisis circule en clair.", key: id)
+            return edit("L'adresse de ce site n'est pas sécurisée", "En http://, ce que tu saisis circule en clair.", "Modifier l'adresse")
         }
         if has(report.old) { return change(.calm, "Ce mot de passe a plus d'un an", "À renouveler pour tes comptes importants.") }
         return vaultAdvice(here: "Rien à signaler ici")
     }
 
+    private var waiting: SukiAdvice {
+        SukiAdvice(mood: .focused, title: "Je regarde ton coffre", detail: "Un instant, l'analyse se termine.")
+    }
+
+    /// Ce que Suki dit de la rubrique affichée, quand elle a son propre sujet.
+    private func screenAdvice() -> SukiAdvice? {
+        if !listOnly, let it = openItem, it.deletedAt != nil {
+            let id = it.id, canEdit = vault?.canEdit(it.vaultId) ?? false
+            return SukiAdvice(mood: .calm, title: "Cet élément est dans la corbeille", detail: "Tu peux le restaurer pendant 30 jours.",
+                              action: canEdit ? "Restaurer" : nil, go: { [weak self] in
+                                  if let now = self?.items.first(where: { $0.id == id }) { self?.restore(now) }
+                              }, key: id)
+        }
+        switch filter {
+        case .trash:
+            let n = count(.trash)
+            return n == 0 ? SukiAdvice(mood: .calm, title: "La corbeille est vide", detail: "Les éléments supprimés y attendent 30 jours.")
+                : SukiAdvice(mood: .calm, title: "\(n) élément\(n > 1 ? "s" : "") dans la corbeille", detail: "Ouvre-en un pour le restaurer. Ils y restent 30 jours.")
+        case .archive:
+            let n = count(.archive)
+            return n == 0 ? SukiAdvice(mood: .calm, title: "Les archives sont vides", detail: "Archive ce que tu n'utilises plus : la Sentinelle le laisse de côté.")
+                : SukiAdvice(mood: .calm, title: "\(n) élément\(n > 1 ? "s" : "") dans les archives", detail: "La Sentinelle ne les surveille plus. Ouvre-en un pour le sortir.")
+        case .expiring:
+            if reportStarting { return waiting }
+            let list = report.expiring
+            guard let first = list.first else { return SukiAdvice(mood: .happy, title: "Rien n'expire bientôt", detail: "Cartes, pièces d'identité, documents et clés d'API sont à jour.") }
+            let id = first.id
+            return SukiAdvice(mood: .curious, title: list.count == 1 ? "Un élément expire bientôt" : "\(list.count) éléments expirent bientôt",
+                              detail: Sentinel.expiryText(of: first).map { "\(first.title) : \($0.prefix(1).lowercased())\($0.dropFirst())." },
+                              action: "Voir", go: { [weak self] in self?.selection = id })
+        case .favorites where count(.favorites) == 0 && count(.all) > 0:
+            return SukiAdvice(mood: .calm, title: "Pas encore de favoris", detail: "L'étoile d'une fiche la range ici.")
+        case .vault(let id) where vault?.canEdit(id) == false:
+            return SukiAdvice(mood: .calm, title: "Ce coffre est en lecture seule", detail: "Son propriétaire peut modifier ses éléments.")
+        case .category(let c) where count(filter) == 0 && count(.all) > 0:
+            return SukiAdvice(mood: .curious, title: "Rien ici pour l'instant", detail: "Ajoute une fiche « \(c.label) ».",
+                              action: "Ajouter", go: { [weak self] in self?.newItem(c) })
+        default: return nil
+        }
+    }
+
     /// L'état du coffre entier ; `here` : la fiche ouverte est en ordre, on le dit d'abord.
     private func vaultAdvice(here: String? = nil) -> SukiAdvice {
+        if here == nil && count(.all) == 0 {
+            return SukiAdvice(mood: .curious, title: "Ton coffre est vide", detail: "Ajoute un premier identifiant, ou importe tes mots de passe depuis les Réglages.",
+                              action: "Ajouter", go: { [weak self] in self?.newItem(.login) })
+        }
+        if reportStarting { return waiting }
         let n = alertIds.count
         if n > 0 {
             let toChange = "\(n) mot\(n > 1 ? "s" : "") de passe à changer"
             let go: @MainActor () -> Void = { [weak self] in self?.go(.sentinel) }
             if let here { return SukiAdvice(mood: .calm, title: here, detail: "Dans la Sentinelle : \(toChange).", action: "Voir", go: go) }
-            return SukiAdvice(mood: .curious, title: "\(n) mot\(n > 1 ? "s" : "") de passe \(n > 1 ? "sont" : "est") à changer", action: "Voir", go: go)
+            return SukiAdvice(mood: .curious, title: "\(n) mot\(n > 1 ? "s" : "") de passe \(n > 1 ? "sont" : "est") à changer",
+                              detail: "La Sentinelle te dit par lequel commencer.", action: "Voir", go: go)
         }
         if vault?.hasRecovery == false {
             return SukiAdvice(mood: .curious, title: "Crée ton kit d'urgence", detail: "Pour retrouver ton coffre si tu oublies le mot de passe maître.",

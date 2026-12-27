@@ -157,7 +157,7 @@ internal static class ItemEditor
         var before = box.PlaceholderText;
         box.IsEnabled = false; box.PlaceholderText = T("Création de l'alias…");
         try { box.Text = await host.CreateEmailAliasAsync(site); }
-        catch (AliasException e) { host.Notify(e.Message); }
+        catch (AliasException e) { host.NotifyError(e.Message); }
         finally { box.IsEnabled = true; box.PlaceholderText = before; }
     }
 
@@ -314,7 +314,7 @@ internal static class ItemEditor
                         {
                             var gen = Ui.IconButton("", T("Générer un nom d'utilisateur"), () => { });
                             var menu = new MenuFlyout();
-                            void Opt(string label, Func<string> make) { var mi = new MenuFlyoutItem { Text = label }; mi.Click += (_, _) => { try { tb.Text = make(); } catch (FormatException ex) { host.Notify(ex.Message); } }; menu.Items.Add(mi); } // pas de fenêtre par-dessus l'éditeur : elle attendrait sa fermeture
+                            void Opt(string label, Func<string> make) { var mi = new MenuFlyoutItem { Text = label }; mi.Click += (_, _) => { try { tb.Text = make(); } catch (FormatException ex) { host.NotifyError(ex.Message); } }; menu.Items.Add(mi); } // pas de fenêtre par-dessus l'éditeur : elle attendrait sa fermeture
                             Opt(T("Deux mots et un nombre (tortue-agile42)"), () => UsernameGenerator.Generate(UsernameGenerator.Words));
                             Opt(T("Caractères aléatoires"), () => UsernameGenerator.Generate(UsernameGenerator.RandomChars));
                             Opt(T("Alias de mon e-mail (moi+site@…)"), () => UsernameGenerator.Generate(UsernameGenerator.EmailAlias,

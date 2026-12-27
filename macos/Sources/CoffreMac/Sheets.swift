@@ -237,6 +237,7 @@ struct SettingsFeedback: ViewModifier {
     @AppStorage(Suki.key) private var mode = Suki.always
 
     func body(content: Content) -> some View {
+        let face = mode != Suki.never && model.ready
         content
             .background(SettingsWindowWatch { front in
                 if model.settingsInFront != front { model.settingsInFront = front }
@@ -247,19 +248,19 @@ struct SettingsFeedback: ViewModifier {
                 if model.editingInSettings { model.editing = nil }
                 if model.toastInSettings { model.dismissToast() }
             })
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: face ? .bottomTrailing : .bottom) {
                 if model.toastInSettings, let text = model.toast {
-                    PillBubble(mood: model.toastSecret ? .away : .calm, face: mode != Suki.never, title: text,
+                    PillBubble(mood: model.toastSecret ? .away : .calm, face: face, title: text,
                                action: model.toastUndo?.label, run: {
                                    let action = model.toastUndo
                                    withAnimation(Motion.pop) { model.dismissToast() }
                                    action?.perform()
                                })
-                        .frame(maxWidth: 560, alignment: .trailing)
+                        .frame(maxWidth: 560, alignment: face ? .trailing : .center)
                         .allowsHitTesting(model.toastUndo != nil)
                         .padding(Theme.dockBottom)
                         .id(text)
-                        .transition(Motion.popping(from: .bottomTrailing))
+                        .transition(Motion.popping(from: face ? .bottomTrailing : .bottom))
                 }
             }
             .animation(Motion.pop, value: model.toastInSettings ? model.toast : nil)

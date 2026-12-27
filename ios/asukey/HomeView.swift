@@ -63,13 +63,21 @@ struct HomeView: View {
         let first = model.vault?.profileFirstName ?? ""
         List {
             if model.offline || model.pendingSave { SyncBanner() }
-            if !empty {
-                Group {
-                    SukiBar()
-                    searchField
+            Group {
+                SukiBar()
+                if !empty { searchField }
+            }
+            .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            if empty {
+                ContentUnavailableView {
+                    Label("Ton coffre est vide", systemImage: "tray")
+                } description: {
+                    Text("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +.")
                 }
+                .padding(.top, 40)
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
+            } else {
                 ForEach(shelves) { shelf in
                     Section {
                         if shelf.section == .pinned {
@@ -91,15 +99,6 @@ struct HomeView: View {
             }
         }
         .quietList()
-        .overlay {
-            if empty {
-                ContentUnavailableView {
-                    Label("Ton coffre est vide", systemImage: "tray")
-                } description: {
-                    Text("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +.")
-                }
-            }
-        }
         .navigationTitle(first.isEmpty ? "Bonjour" : "Bonjour \(first)")
         .refreshable { await model.sync(quiet: false, fetch: true) }
         .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }

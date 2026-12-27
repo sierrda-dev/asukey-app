@@ -270,7 +270,7 @@ public sealed partial class SettingsView : UserControl
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException)
         {
-            _host.Notify(e.Message);
+            _host.NotifyError(e.Message);
         }
     }
 

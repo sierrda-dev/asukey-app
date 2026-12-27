@@ -256,8 +256,8 @@ public sealed class QuickAccessWindow : Window
         Native.SetForegroundWindow(target);
         await Task.Delay(180);
         if (_host.Session == null) return;
-        if (Native.GetForegroundWindow() != target) { _host.Notify(T("Saisie annulée : impossible d'activer la fenêtre de destination.")); return; }
-        if (!Native.TypeText(text)) _host.Notify(T("Saisie bloquée. L'application est peut-être lancée en administrateur."));
+        if (Native.GetForegroundWindow() != target) { _host.NotifyError(T("Saisie annulée : impossible d'activer la fenêtre de destination.")); return; }
+        if (!Native.TypeText(text)) _host.NotifyError(T("Saisie bloquée. L'application est peut-être lancée en administrateur."));
         else _host.Session?.LogAccess("autotype", it, null);
     }
 }

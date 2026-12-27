@@ -27,14 +27,14 @@ public sealed partial class ShellView
         // La Sentinelle a déjà son grand visage en tête de page ; en fenêtre étroite, la pilule cacherait les lignes de la liste.
         if (_main.Child is WatchtowerView || _narrow && SukiItem() == null) { _window.Suki.Settle(false, hero: _main.Child is WatchtowerView); return; }
         var it = SukiItem();
-        var issues = it == null ? null : _report?.IssuesFor(it.Id).ToList();
-        var toSay = issues is { Count: > 0 } || it?.Pending != null;
+        var toSay = it is { IsActive: true } && (it.Pending != null || _report?.PasskeyAvailable.Contains(it.Id) == true
+            || _report?.IssuesFor(it.Id).Any(i => i != "duplicate") == true);
         _window.Suki.Settle(true, toSay ? Mood.Curious : Mood.Calm, it != null && LeakToSay(it) ? ItemAdvice(it) : null);
     }
 
     /// <summary>Mot de passe trouvé dans une fuite, que l'on peut changer : le seul cas où Suki parle sans qu'on lui demande.</summary>
     private bool LeakToSay(VaultItem it) =>
-        it.DeletedAt == null && it.Pending == null && S.CanEdit(it.VaultId) && _report?.Breached.Contains(it.Id) == true;
+        it.IsActive && it.Pending == null && S.CanEdit(it.VaultId) && _report?.Breached.Contains(it.Id) == true;
 
     /// <summary>Suki propose déjà « Le changer » pour cet élément : la fiche garde la raison, sans répéter le bouton.</summary>
     internal bool SukiSpeaksFor(VaultItem it) => LeakToSay(it) && _window.Suki.Speaks(it.Id);
@@ -42,21 +42,35 @@ public sealed partial class ShellView
     private SukiAdvice? SukiAdviceNow()
     {
         if (_host.Session == null) return null;
-        return SukiItem() is { DeletedAt: null } it ? ItemAdvice(it) : VaultAdvice();
+        return SukiItem() switch
+        {
+            { DeletedAt: null } it => ItemAdvice(it),
+            { } gone => TrashedAdvice(gone),
+            null => ScreenAdvice() ?? VaultAdvice(),
+        };
     }
+
+    private static SukiAdvice WaitingAdvice() => new(Mood.Focused, T("Je regarde ton coffre"), T("Un instant, l'analyse se termine."), Key: Suki.Waiting);
 
     private SukiAdvice ItemAdvice(VaultItem it)
     {
         var id = it.Id;
-        var issues = CurrentReport()?.IssuesFor(id).ToHashSet() ?? [];
         var canEdit = S.CanEdit(it.VaultId);
         SukiAdvice Change(Mood mood, string title, string detail) => canEdit
             ? new(mood, title, detail, T("Le changer"), () => ChangePasswordGuided(id), id)
             : new(mood, title, T("Ce coffre est en lecture seule : son propriétaire peut le changer."), Key: id);
+        SukiAdvice Edit(string title, string detail, string action) => canEdit
+            ? new(Mood.Curious, title, detail, action, () => { if (_host.Session?.Get(id) is { } now) _host.Run(EditAsync(now)); }, id)
+            : new(Mood.Curious, title, detail, Key: id);
 
+        if (it.Archived == true)
+            return new(Mood.Calm, T("Cet élément est dans les archives"), T("La Sentinelle ne le surveille plus."),
+                canEdit ? T("Le sortir") : null, () => _host.Run(LeaveAsync(id, s => s.Archive(id, false))), id);
         if (it.Pending != null)
             return new(Mood.Focused, T("Changement commencé, à confirmer"), T("Ta fiche garde l'ancien mot de passe en attendant."),
                 canEdit ? T("Reprendre") : null, () => ChangePasswordGuided(id), id);
+        if (CurrentReport() is not { } report) return WaitingAdvice();
+        var issues = report.IssuesFor(id).ToHashSet();
         if (issues.Contains("breached")) return Change(Mood.Worried, T("Ce mot de passe a fuité"), T("On le change ensemble ? Une minute suffit."));
         if (issues.Contains("reused"))
         {
@@ -65,27 +79,85 @@ public sealed partial class ShellView
         }
         if (issues.Contains("weak")) return Change(Mood.Curious, T("Ce mot de passe est facile à deviner"), T("asukey peut t'en proposer un solide."));
         if (issues.Contains("expiring") && Watchtower.ExpiryOf(it) is { } when)
-            return new(Mood.Curious, when < DateTime.Today ? T("Expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("Expire le {0}", when.ToString("d MMMM yyyy", Culture)), T("Mets la fiche à jour quand tu auras le nouveau."), Key: id);
-        if (_report?.PasskeyAvailable.Contains(id) == true)
-            return new(Mood.Curious, T("Ce site accepte les clés d'accès"), T("Rien à retenir, et rien à voler. Ajoute-la avec le « + » de la fiche."), Key: id);
-        if (issues.Contains("twofa"))
-            return new(Mood.Curious, T("Ajoute une deuxième étape ici"), T("Même volé, ton mot de passe ne suffira plus. Le « + » de la fiche t'aide."), Key: id);
-        if (issues.Contains("insecure")) return new(Mood.Curious, T("L'adresse de ce site n'est pas sécurisée"), T("En http://, ce que tu saisis circule en clair"), Key: id);
-        if (issues.Contains("old")) return Change(Mood.Calm, T("Ce mot de passe a plus d'un an"), T("À renouveler pour tes comptes importants"));
+            return Edit(when < DateTime.Today ? T("Expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("Expire le {0}", when.ToString("d MMMM yyyy", Culture)), T("Mets la fiche à jour quand tu auras le nouveau."), T("Mettre à jour"));
+        if (report.PasskeyAvailable.Contains(id))
+        {
+            var go = ItemDetail.PasskeyOffer(it).Go;
+            return new(Mood.Curious, T("Ce site accepte les clés d'accès"), T("Rien à retenir, et rien à voler. Crée-la dans les réglages du site."),
+                go != null ? T("Ouvrir le site") : null, () => { if (go != null) _ = Windows.System.Launcher.LaunchUriAsync(go); }, id);
+        }
+        if (issues.Contains("twofa")) return Edit(T("Ajoute une deuxième étape ici"), T("Même volé, ton mot de passe ne suffira plus."), T("Ajouter la 2FA"));
+        if (issues.Contains("insecure")) return Edit(T("L'adresse de ce site n'est pas sécurisée"), T("En http://, ce que tu saisis circule en clair."), T("Modifier l'adresse"));
+        if (issues.Contains("old")) return Change(Mood.Calm, T("Ce mot de passe a plus d'un an"), T("À renouveler pour tes comptes importants."));
         return VaultAdvice(T("Rien à signaler ici"));
     }
+
+    private SukiAdvice TrashedAdvice(VaultItem it)
+    {
+        var id = it.Id;
+        return new(Mood.Calm, T("Cet élément est dans la corbeille"), T("Tu peux le restaurer pendant 30 jours."),
+            S.CanEdit(it.VaultId) ? T("Restaurer") : null, () => _host.Run(LeaveAsync(id, s => s.Restore(id))), id);
+    }
+
+    /// <summary>L'élément quitte la corbeille ou les archives : la liste passe au suivant.</summary>
+    private async Task LeaveAsync(string id, Action<Asukey.Core.Vault.VaultSession> work)
+    {
+        if (_host.Session is not { } s) return;
+        var at = PlaceOf(id);
+        await _host.VaultAsync(() => work(s));
+        if (ReferenceEquals(_host.Session, s)) AfterRemoval(at);
+    }
+
+    /// <summary>Ce que Suki dit de la page affichée, quand elle a son propre sujet.</summary>
+    private SukiAdvice? ScreenAdvice()
+    {
+        switch (_filter)
+        {
+            case "settings":
+                if (!S.HasRecovery) return KitAdvice();
+                return _host.Settings.AutoLockMinutes == 0
+                    ? new(Mood.Curious, T("asukey ne se verrouille pas tout seul"), T("Choisis un délai pour qu'il se ferme quand tu t'absentes."), T("Régler"), () => ShowSettings(T("Sécurité")))
+                    : new(Mood.Calm, T("Tes réglages"), T("Verrouillage, sauvegardes et apparence : tout se règle ici."));
+            case "profile":
+                return new(Mood.Calm, T("Ton profil"), T("Ton nom et ta photo restent dans ton coffre chiffré."));
+            case "sharing":
+                var shared = S.Vaults.Count(v => v.Shared);
+                return new(Mood.Calm, shared == 0 ? T("Aucun coffre partagé") : shared == 1 ? T("1 coffre partagé") : T("{0} coffres partagés", shared),
+                    T("Avant d'inviter quelqu'un, vérifie son empreinte de vive voix."));
+            case "trash":
+                var trashed = S.Items.Count(i => i.DeletedAt != null);
+                return trashed == 0 ? new(Mood.Calm, T("La corbeille est vide"), T("Les éléments supprimés y attendent 30 jours."))
+                    : new(Mood.Calm, trashed == 1 ? T("1 élément dans la corbeille") : T("{0} éléments dans la corbeille", trashed), T("Ouvre-en un pour le restaurer. Ils y restent 30 jours."));
+            case "archived":
+                var archived = S.Items.Count(i => i.DeletedAt == null && i.Archived == true);
+                return archived == 0 ? new(Mood.Calm, T("Les archives sont vides"), T("Archive ce que tu n'utilises plus : la Sentinelle le laisse de côté."))
+                    : new(Mood.Calm, archived == 1 ? T("1 élément dans les archives") : T("{0} éléments dans les archives", archived), T("La Sentinelle ne les surveille plus. Ouvre-en un pour le sortir."));
+            case "fav" when !S.Items.Any(i => i.IsActive && i.Fav) && S.Items.Any(i => i.IsActive):
+                return new(Mood.Calm, T("Pas encore de favoris"), T("L'étoile d'une fiche la range ici."));
+        }
+        if (_filter.StartsWith("vault:", StringComparison.Ordinal) && !S.CanEdit(_filter[6..]))
+            return new(Mood.Calm, T("Ce coffre est en lecture seule"), T("Son propriétaire peut modifier ses éléments."));
+        if (_filter.StartsWith("cat:", StringComparison.Ordinal) && _filter[4..] is var cat && !S.Items.Any(i => i.IsActive && i.Category == cat) && S.Items.Any(i => i.IsActive))
+            return new(Mood.Curious, T("Rien ici pour l'instant"), T("Ajoute une fiche « {0} ».", Ui.CategoryLabel(cat)), T("Ajouter"), () => _host.Run(NewItemAsync(cat)));
+        return null;
+    }
+
+    private SukiAdvice KitAdvice() =>
+        new(Mood.Curious, T("Crée ton kit d'urgence"), T("Pour retrouver ton coffre si tu oublies le mot de passe maître."), T("Créer"), () => ShowSettings(T("Sécurité")));
 
     /// <summary>L'état du coffre entier ; <paramref name="here"/> : la fiche ouverte est en ordre, on le dit d'abord.</summary>
     private SukiAdvice VaultAdvice(string? here = null)
     {
-        var alerts = CurrentReport()?.Alerts ?? 0;
+        if (here == null && !S.Items.Any(i => i.IsActive))
+            return new(Mood.Curious, T("Ton coffre est vide"), T("Ajoute un premier identifiant, ou importe tes mots de passe depuis les Réglages."), T("Ajouter"), () => _host.Run(NewItemAsync(Categories.Login)));
+        if (CurrentReport() is not { } report) return WaitingAdvice();
+        var alerts = report.Alerts;
         var toChange = alerts == 1 ? T("1 mot de passe à changer") : T("{0} mots de passe à changer", alerts);
         void Open() => Navigate("watchtower");
         if (alerts > 0)
-            return here != null ? new(Mood.Calm, here, T("Dans la Sentinelle : {0}.", alerts == 1 ? T("1 mot de passe à changer") : T("{0} mots de passe à changer", alerts)), T("Voir"), Open)
+            return here != null ? new(Mood.Calm, here, T("Dans la Sentinelle : {0}.", toChange), T("Voir"), Open)
                 : new(Mood.Curious, toChange, T("La Sentinelle te dit par lequel commencer."), T("Voir"), Open);
-        if (!S.HasRecovery)
-            return new(Mood.Curious, T("Crée ton kit d'urgence"), T("Pour retrouver ton coffre si tu oublies le mot de passe maître"), T("Créer"), () => ShowSettings(T("Sécurité")));
+        if (!S.HasRecovery) return KitAdvice();
         return new(Mood.Happy, here ?? T("Tout est en ordre"), T("Aucun mot de passe à changer. Je te préviens si ça change."));
     }
 }

@@ -283,10 +283,11 @@ private struct ToastBubble: ViewModifier {
         content
             .overlay(alignment: .bottom) {
                 if let text = model.toast {
-                    PillBubble(face: false, title: text).id(text)
+                    let undo = model.toastUndo != nil
+                    PillBubble(face: false, title: text, action: undo ? "Annuler" : nil, run: { model.undoToast() }).id(text)
                         .padding(.horizontal, 20).padding(.bottom, 14)
                         .transition(Motion.popping(from: .bottom))
-                        .allowsHitTesting(false)
+                        .allowsHitTesting(undo)
                 }
             }
             .animation(Motion.pop, value: model.toast)

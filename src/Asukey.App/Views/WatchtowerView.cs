@@ -60,10 +60,9 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         var root = Page();
         if (report.Total == 0)
         {
-            var none = Ui.Heading(T("Rien à surveiller pour l'instant"), 28);
-            AutomationProperties.SetHeadingLevel(none, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-            root.Children.Add(none);
-            root.Children.Add(Ui.Text(T("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer."), 14, muted: true));
+            var add = Suki.PillButton(T("Ajouter un identifiant"), () => _host.Run(_shell.NewItemAsync(Asukey.Core.Model.Categories.Login)), height: 44);
+            root.Children.Add(Suki.Hero(SukiShown, Mood.Calm, T("Rien à surveiller pour l'instant"),
+                SukiShown ? T("Ajoute ou importe des identifiants : je te dirai lesquels changer.") : T("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer."), add));
             Content = Scrolled(root);
             return;
         }
@@ -126,9 +125,9 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     {
         var (ok, total) = (report.Total - alerts, report.Total);
         var title = alerts == 0 ? T("Tout est en ordre") : ok < 2 ? T("{0} compte sur {1} en ordre", ok, total) : T("{0} comptes sur {1} en ordre", ok, total);
-        var detail = alerts == 0 ? T("Aucun mot de passe à changer. Je te préviens si ça change.")
+        var detail = alerts == 0 ? (SukiShown ? T("Aucun mot de passe à changer. Je te préviens si ça change.") : T("Aucun mot de passe à changer."))
             : toChange.Count == 0 ? T("Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.")
-            : T("On commence par {0} ?", s.Get(toChange[0].Id)!.Title);
+            : SukiShown ? T("On commence par {0} ?", s.Get(toChange[0].Id)!.Title) : T("Commence par {0}.", s.Get(toChange[0].Id)!.Title);
         var mood = alerts == 0 ? Mood.Happy : report.Breached.Count > 0 ? Mood.Worried : Mood.Curious;
         var start = toChange.Count == 0 ? null : Suki.PillButton(T("Commencer"), () => _host.Run(StartRepairAsync()), height: 44);
         return Ui.V(18, Suki.Hero(SukiShown, mood, title, detail, start), Blocks(ok, total));

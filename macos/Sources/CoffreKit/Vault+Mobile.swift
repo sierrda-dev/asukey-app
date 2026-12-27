@@ -176,6 +176,16 @@ extension Sentinel {
         return parseDate(raw)
     }
 
+    /// « Expire le 3 mars 2027 » ou « Expiré le … », comme sous Windows.
+    public static func expiryText(of it: Item, now: Date = Date()) -> String? {
+        guard let d = expiry(of: it) else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.dateFormat = "d MMMM yyyy"
+        let past = d < Calendar.current.startOfDay(for: now)
+        return (past ? "Expiré le " : "Expire le ") + f.string(from: d)
+    }
+
     public static func parseDate(_ raw: String) -> Date? {
         let t = raw.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return nil }

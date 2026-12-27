@@ -56,7 +56,7 @@ public sealed partial class SettingsView
             Ui.SettingRow(T("Densité"), T("Espace entre les lignes de la liste et de la barre latérale."), Ui.Segments(new[] { ("comfortable", T("Confortable")), ("compact", T("Compact")) }, st.Density == "compact" ? "compact" : "comfortable", v => { st.Density = v; ApplyAppearance(); })),
             Ui.SettingRow(T("Taille de l'interface"), T("Au clavier : Ctrl+= et Ctrl+−."), Ui.Capsule(new StackPanel { Orientation = Orientation.Horizontal, Children = { minus, value, plus } })),
             Ui.SettingRow(T("Nombre d'éléments à côté de chaque rubrique"), null, Ui.Toggle(st.SidebarCounts, v => { st.SidebarCounts = v; ApplyAppearance(); })),
-            Ui.SettingRow("Suki", T("Ses conseils sont calculés sur cet ordinateur. « Toujours » : elle parle d'elle-même pour une fuite."), Ui.Segments(new[] { (Suki.Always, T("Toujours")), (Suki.OnClick, T("Si je clique")), (Suki.Never, T("Jamais")) }, st.Suki is Suki.OnClick or Suki.Never ? st.Suki : Suki.Always, v => { st.Suki = v; ApplyAppearance(); }))));
+            Ui.SettingRow("Suki", T("Ses conseils sont calculés sur cet ordinateur. « Toujours » : elle parle d'elle-même pour une fuite."), Ui.Segments(new[] { (Suki.Always, T("Toujours")), (Suki.OnClick, T("Sur demande")), (Suki.Never, T("Jamais")) }, st.Suki is Suki.OnClick or Suki.Never ? st.Suki : Suki.Always, v => { st.Suki = v; ApplyAppearance(); }))));
 
         SubHeading(T("Couleurs"));
         _root.Children.Add(Ui.Group(

@@ -49,7 +49,7 @@ struct LockView: View {
         var face: CGFloat { self == .home ? 0 : up ? -3 : self == .watching ? -11 : -25 }
     }
 
-    private static let spring = Animation.spring(response: 0.42, dampingFraction: 0.62)
+    @MainActor private static var spring: Animation? { Motion.reduced ? nil : .spring(response: 0.42, dampingFraction: 0.62) }
 
     private var photo: NSImage? { model.lockShowPhoto ? Avatar.image(model.lockPhoto) : nil }
     private var gliding: Bool { model.waking == .gliding }
@@ -83,7 +83,7 @@ struct LockView: View {
                 WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.hex("#2A8BFF"), Theme.idFill], circle: photo != nil)
                     .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
                     .scaleEffect(pose.up ? 1.3 : 1)
-                    .animation(.easeOut(duration: 0.3), value: password.isEmpty)
+                    .animation(Motion.reduced ? nil : .easeOut(duration: 0.3), value: password.isEmpty)
                 if let photo {
                     Image(nsImage: photo).resizable().scaledToFill().frame(width: 96, height: 96)
                         .clipShape(Circle())
@@ -256,7 +256,7 @@ struct LockView: View {
 
     /// Le réveil : les yeux à moitié, puis grands ouverts, un sourire, et son visage de tous les jours en arrivant à sa place.
     private func wake() async {
-        func then(_ seconds: Double, _ next: Pose, _ animation: Animation) async {
+        func then(_ seconds: Double, _ next: Pose, _ animation: Animation?) async {
             await Motion.wait(seconds)
             guard !Task.isCancelled else { return }
             withAnimation(animation) { pose = next }
@@ -288,10 +288,12 @@ struct LockView: View {
             #endif
             show()
             withAnimation(Self.spring) { pose = .peeking }
-            withAnimation(.default) { shake = 8 }
-            for x in [-8.0, 6, -4, 0] {
-                try? await Task.sleep(nanoseconds: 60_000_000)
-                withAnimation(.default) { shake = x }
+            if !Motion.reduced {
+                withAnimation(.default) { shake = 8 }
+                for x in [-8.0, 6, -4, 0] {
+                    try? await Task.sleep(nanoseconds: 60_000_000)
+                    withAnimation(.default) { shake = x }
+                }
             }
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             failed = false

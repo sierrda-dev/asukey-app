@@ -394,7 +394,7 @@ public sealed class ItemDetail : Grid
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
         {
             Diagnostics.Log("Favori : " + e.Message);
-            _host.Notify(SaveErrors.Explain(e));
+            _host.NotifyError(SaveErrors.Explain(e));
         }
     }
 
@@ -410,7 +410,7 @@ public sealed class ItemDetail : Grid
     }
 
     /// <summary>Le site accepte les clés d'accès (catalogue intégré ou liste publique) : page où en créer une, sinon le site.</summary>
-    private static (bool Accepts, Uri? Go) PasskeyOffer(VaultItem it)
+    internal static (bool Accepts, Uri? Go) PasskeyOffer(VaultItem it)
     {
         var url = it.Field("url");
         var known = ServiceCatalog.ForUrl(url);
@@ -687,7 +687,7 @@ public sealed class ItemDetail : Grid
             var c = it.Clone(); c.VaultId = target.Id; await _host.VaultAsync(() => S.Upsert(c));
             _host.NotifyUndo(T("« {0} » déplacé vers {1}.", it.Title, target.Name), () => _host.Run(UndoMoveAsync(id, from)));
         }
-        catch (Exception e) when (e is VaultException or ObjectDisposedException || SaveErrors.IsFileProblem(e)) { Diagnostics.Log("Déplacer : " + e.Message); _host.Notify(SaveErrors.Explain(e)); }
+        catch (Exception e) when (e is VaultException or ObjectDisposedException || SaveErrors.IsFileProblem(e)) { Diagnostics.Log("Déplacer : " + e.Message); _host.NotifyError(SaveErrors.Explain(e)); }
     }
 
     private async Task UndoMoveAsync(string id, string from)

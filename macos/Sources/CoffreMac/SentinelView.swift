@@ -76,6 +76,7 @@ struct SentinelView: View {
     @EnvironmentObject var model: AppModel
     @State private var showAll = false
     @State private var kind: SentinelKind?
+    @AppStorage(Suki.key) private var suki = Suki.always
 
     /// Au-delà, « Tout afficher » : la page reste lisible avec un coffre fraîchement importé.
     private static let limit = 8
@@ -110,12 +111,11 @@ struct SentinelView: View {
     @ViewBuilder
     private func overview(_ r: SentinelReport) -> some View {
         if r.total == 0 && model.reportPending {
-            PillHero(mood: .focused, title: "Analyse en cours", detail: "Je regarde tes mots de passe, sur ce Mac.")
+            PillHero(mood: .focused, title: "Analyse en cours", detail: suki == Suki.never ? "asukey regarde tes mots de passe, sur ce Mac." : "Je regarde tes mots de passe, sur ce Mac.")
         } else if r.total == 0 {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Rien à surveiller pour l'instant").font(.system(size: 28, weight: .semibold)).accessibilityAddTraits(.isHeader)
-                Text("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer.").font(.system(size: 14)).foregroundStyle(.secondary)
-            }
+            PillHero(mood: .calm, title: "Rien à surveiller pour l'instant",
+                     detail: suki == Suki.never ? "Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer." : "Ajoute ou importe des identifiants : je te dirai lesquels changer.",
+                     action: "Ajouter un identifiant") { model.newItem(.login) }
         } else {
             let alerts = Self.alerts(r)
             VStack(alignment: .leading, spacing: 40) {
@@ -131,10 +131,11 @@ struct SentinelView: View {
     private func header(_ r: SentinelReport, _ alerts: [Alert]) -> some View {
         let ok = max(0, r.total - alerts.count)
         let first = PasswordChangeFlow(report: r) { model.vault?.canEdit($0.vaultId) ?? false }.step.flatMap { s in model.items.first { $0.id == s.id } }
-        let detail = alerts.isEmpty ? "Aucun mot de passe à changer. Je te préviens si ça change."
-            : first.map { "On commence par \($0.title) ?" } ?? "Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe."
+        let voice = suki != Suki.never
+        let detail = alerts.isEmpty ? (voice ? "Aucun mot de passe à changer. Je te préviens si ça change." : "Aucun mot de passe à changer.")
+            : first.map { voice ? "On commence par \($0.title) ?" : "Commence par \($0.title)." } ?? "Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe."
         return VStack(spacing: 18) {
-            PillHero(mood: alerts.isEmpty ? .happy : r.breached.isEmpty ? .calm : .worried,
+            PillHero(mood: alerts.isEmpty ? .happy : r.breached.isEmpty ? .curious : .worried,
                      title: alerts.isEmpty ? "Tout est en ordre" : "\(ok) compte\(ok > 1 ? "s" : "") sur \(r.total) en ordre",
                      detail: detail, action: alerts.isEmpty || first == nil ? nil : "Commencer") { model.startPasswordChange() }
             AccountBlocks(ok: ok, total: r.total)

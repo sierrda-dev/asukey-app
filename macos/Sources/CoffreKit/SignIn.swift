@@ -22,8 +22,10 @@ public struct SignInSecurity: Equatable {
         hasPasskey = !(item.json["passkeys"]?.array ?? []).isEmpty
         hasTwoFactor = !item.field("totp").isEmpty || item.custom.contains { $0.type == "totp" && !$0.value.isEmpty }
         guard hasPassword || hasPasskey else { return nil }
-        twoFactorPossible = TwoFactorSites.known(item.host)
-        passkeyPossible = ServiceCatalog.forHost(item.host)?.passkey == true
+        // Mêmes sources que la Sentinelle : le catalogue et la liste des sites à 2FA.
+        let known = ServiceCatalog.forHost(item.host)
+        twoFactorPossible = known?.twoFactor == true || TwoFactorSites.known(item.host) || ServiceCatalog.knownTwoFactor(item.host)
+        passkeyPossible = known?.passkey == true
     }
 
     public var level: Level { hasPasskey ? .maximal : hasTwoFactor ? .reinforced : .simple }

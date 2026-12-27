@@ -11,6 +11,7 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 
 ## Prévu (travail du 27 décembre 2026) : interface plus cohérente
 
+- **Suki** : ses conseils suivent l'écran affiché, proposent une action et donnent la date d'expiration. Le clavier entre dans sa bulle et Échap la replie.
 - **Mot de passe oublié ?** : sur l'écran verrouillé et à l'accueil, la clé de récupération du kit d'urgence rouvre le coffre et pose un nouveau mot de passe maître.
 - **Changer le mot de passe maître** demande l'actuel, puis le nouveau deux fois.
 - **Envoi sécurisé** : choisis les champs envoyés. Les secrets 2FA ne partent pas, les notes sont décochées, et enregistrer la page garde les codes affichés.

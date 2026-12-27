@@ -50,7 +50,7 @@ struct PasswordChangeView: View {
     private func update(_ value: PasswordChangeFlow) {
         var next = value
         next.settle(report: model.sentinel, items: model.items) { Generator.generate(model.generator) }
-        withAnimation(.snappy) { flow = next }
+        withAnimation(Motion.reduced ? nil : .snappy) { flow = next }
     }
 
     @ViewBuilder
@@ -108,22 +108,14 @@ struct PasswordChangeView: View {
     }
 
     /// L'étape en cours : ce qu'il faut faire, et le bouton.
-    @ViewBuilder
     private func hero(_ flow: PasswordChangeFlow, _ item: Item, _ stage: PasswordChangeFlow.Stage, _ hasSite: Bool) -> some View {
-        switch stage {
-        case .copy:
-            PillHero(mood: .focused, title: "Copie le nouveau mot de passe",
-                     detail: "asukey le garde de côté dans la fiche. Tu le colleras ensuite \(hasSite ? "sur le site" : "là où il sert").",
-                     step: 1, action: "Copier") { if keep(flow, item) { update(flow) } }
-        case .site:
-            PillHero(mood: .focused, title: "Change-le sur le site",
-                     detail: "asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.",
-                     step: 2, action: "Ouvrir le site") { openSite(flow, item) }
-        case .confirm:
-            PillHero(mood: .curious, title: hasSite ? "C'est changé sur le site ?" : "Change-le là où il sert, puis confirme",
-                     detail: hasSite ? "Confirme seulement quand le site a accepté le nouveau mot de passe."
-                        : "Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.",
-                     step: 3, action: hasSite ? "Oui, c'est changé" : "C'est changé") { confirm(flow, item) }
+        let words = PasswordChangeFlow.words(stage, hasSite: hasSite)
+        return PillHero(mood: stage == .confirm ? .curious : .focused, title: words.title, detail: words.detail, step: stage.rawValue, action: words.action) {
+            switch stage {
+            case .copy: if keep(flow, item) { update(flow) }
+            case .site: openSite(flow, item)
+            case .confirm: confirm(flow, item)
+            }
         }
     }
 

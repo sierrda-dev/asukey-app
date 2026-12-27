@@ -43,6 +43,13 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(done.offer(ignored: [], passkeyFirst: true), .nothing)
     }
 
+    /// Tout site que la Sentinelle signale pour la 2FA a aussi son « + » sur la fiche.
+    func testTwoFactorMatchesSentinel() {
+        let snap = login(["password": "x", "url": "https://accounts.snapchat.com"])
+        XCTAssertEqual(Sentinel.analyse([snap]).twoFactor.count, 1)
+        XCTAssertEqual(SignInSecurity(snap)?.offer(ignored: [], passkeyFirst: true), .twoFactor)
+    }
+
     func testDuplicate() {
         var item = login(["password": "x"], passkeys: 1)
         item.json["versions"] = .array([.object([:])])

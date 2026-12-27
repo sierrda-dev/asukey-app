@@ -137,7 +137,7 @@ public sealed class CloudService(AppHost host)
                 : e.Message;
             link.LastError = msg; host.SaveSettings();
             Diagnostics.Log("Synchronisation cloud : " + e.Message);
-            if (!quiet) host.Notify(msg);
+            if (!quiet) host.NotifyError(msg);
             return msg;
         }
         finally { Busy = false; _gate.Release(); StatusChanged?.Invoke(); }

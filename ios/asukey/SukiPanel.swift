@@ -61,12 +61,22 @@ struct SukiBar: View {
 
     static let height: CGFloat = 56
 
+    /// Ce que dit le menu ouvert : un changement commencé passe avant le conseil du coffre.
+    @MainActor static func headline(_ model: AppModel) -> String {
+        resume(model).map { "Changement commencé : \($0.title)" } ?? model.vaultAdvice().title
+    }
+
+    @MainActor static func resume(_ model: AppModel) -> Item? {
+        model.items.first { $0.isActive && $0.pendingPassword != nil && model.canEdit($0) }
+    }
+
     var body: some View {
-        let advice = model.vaultAdvice()
+        let title = Self.headline(model)
         Button { model.sukiPage = .menu } label: {
             Group {
                 if suki == Suki.never {
-                    Text(advice.title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 20)
+                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.7)
+                        .multilineTextAlignment(.center).padding(.horizontal, 20)
                 } else {
                     SukiWatcher()
                         .opacity(model.waking == nil ? 1 : 0)   // elle arrive de l'écran verrouillé, exactement à cette place
@@ -82,7 +92,7 @@ struct SukiBar: View {
         .buttonStyle(.plain)
         .opacity(model.sukiPage == nil ? 1 : 0)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiFrame = $0 }
-        .accessibilityLabel(suki == Suki.never ? advice.title : "Suki. \(advice.title)")
+        .accessibilityLabel(suki == Suki.never ? title : "Suki. \(title)")
         .accessibilityHint("Ouvre les actions et le champ pour demander quelque chose")
     }
 }
@@ -94,12 +104,11 @@ struct SukiPanel: View {
     @State private var open = false
     @State private var tall: CGFloat = 0
     @State private var flow: PasswordChangeFlow?
-    /// La personne a dit « On y va » pour l'élément en cours.
-    @State private var started = false
     /// Élément dont le mot de passe vient d'être changé.
     @State private var finished: String?
     @State private var password = ""
     @FocusState private var typing: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         if let page = model.sukiPage {
@@ -125,12 +134,11 @@ struct SukiPanel: View {
                 }
                 .onChange(of: g.size.width) { _, _ in model.sukiPage = nil }   // rotation : la pilule n'est plus à sa place
             }
-            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
             .accessibilityAction(.escape) { close() }
             .onAppear { prepare(page); withAnimation(Motion.pop) { open = true } }
-            .onDisappear { open = false; tall = 0; flow = nil; started = false; finished = nil }
+            .onDisappear { open = false; tall = 0; flow = nil; finished = nil }
             .onChange(of: page) { _, next in prepare(next) }
             // Coffre mis à jour depuis un autre appareil : l'élément en cours est peut-être déjà réglé.
             .onChange(of: model.revision) { _, _ in if flow != nil { settle() } }
@@ -148,7 +156,7 @@ struct SukiPanel: View {
                 .frame(maxWidth: .infinity).frame(height: SukiBar.height).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Refermer la pilule de Suki")
+            .accessibilityLabel(suki == Suki.never ? "Refermer" : "Refermer la pilule de Suki")
             ScrollView {
                 VStack(spacing: 10) {
                     if page == .menu || page == .ask { field(page) }
@@ -191,11 +199,12 @@ struct SukiPanel: View {
 
     @ViewBuilder
     private var menu: some View {
-        let resume = model.items.first { $0.isActive && $0.pendingPassword != nil && model.canEdit($0) }
+        let resume = SukiBar.resume(model)
         let advice = model.vaultAdvice()
-        HStack(spacing: 8) {
-            Text(resume.map { "Changement commencé : \($0.title)" } ?? advice.title)
-                .font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.85)
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Text(SukiBar.headline(model))
+                .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, 8).frame(maxWidth: .infinity, alignment: .leading)
             if let resume { Button("Reprendre") { begin(resume.id) }.buttonStyle(OnPillButton()) }
             else if !model.alertIds.isEmpty && canRepair { Button("Réparer") { begin(nil) }.buttonStyle(OnPillButton()) }
@@ -225,42 +234,54 @@ struct SukiPanel: View {
         })
     }
 
-    // MARK: Mission : un seul compte à la fois, et la personne confirme toujours
+    // MARK: Mission : les mêmes étapes que le changement pas à pas (`PasswordChangeView`)
 
     @ViewBuilder
     private var mission: some View {
         if let finished {
             let more = flow?.step != nil
-            SukiCard(title: "C'est fait, bravo !", detail: "\(finished) a un nouveau mot de passe. \(model.vaultAdvice().title).",
-                     action: more ? "Suivant" : "Terminer", run: { if more { self.finished = nil } else { close() } },
+            SukiCard(title: suki == Suki.never ? "Mot de passe changé" : "C'est fait, bravo !", detail: "\(finished) a un nouveau mot de passe. \(model.vaultAdvice().title).",
+                     action: more ? "Suivant" : "Terminé", run: { if more { self.finished = nil } else { close() } },
                      other: more ? "Plus tard" : nil, back: { close() })
         } else if let flow, let step = flow.step, let item = model.item(step.id) {
             let site = ChangePasswordPage.canOpen(item.field("url")), stage = flow.stage(item, hasSite: site)
-            if stage == .confirm {
-                SukiCard(title: site ? "C'est changé sur le site ?" : "Change-le là où il sert", step: 3,
-                         detail: site ? "Confirme seulement quand le site a accepté le nouveau. L'ancien reste dans l'historique de la fiche."
-                            : "Dans l'application ou sur l'appareil concerné, puis confirme : cette fiche n'a pas d'adresse de site.",
-                         action: "Oui, c'est changé", run: { confirm(item) },
-                         other: "Pas encore", back: { if site { self.flow?.siteOpened = false } else { close() } })
-                HStack(spacing: 0) {
-                    Button("Copier l'ancien") { model.copy(item.field("password"), secret: true, what: "Ancien mot de passe copié") }
-                    Spacer(minLength: 0)
-                    Button("Copier le nouveau") { model.copy(flow.proposed, secret: true, what: "Nouveau mot de passe copié") }
-                }
-                .buttonStyle(OnPillButton(quiet: true))
-            } else if !started && stage == .copy {
-                SukiCard(title: "\(item.title), 2 minutes ?", step: 1, detail: PasswordChangeFlow.why(item, kind: step.kind, items: model.items),
-                         action: "On y va", run: { started = true }, other: "Plus tard", back: { later() })
-            } else {
-                SukiCard(title: "Voici le nouveau", step: 2,
-                         detail: site ? "Je le garde de côté, je le copie et j'ouvre le site. Tu n'auras qu'à le coller." : "Je le garde de côté et je le copie. Tu n'auras qu'à le coller.",
-                         tile: flow.proposed, secret: true, action: site ? "Copier et ouvrir" : "Copier", run: { copyAndOpen(item, site) },
-                         other: stage == .copy ? "Autre" : "Abandonner", back: { stage == .copy ? another() : abandon(item) })
+            let words = PasswordChangeFlow.words(stage, hasSite: site)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title).font(.subheadline.weight(.semibold))
+                Text(PasswordChangeFlow.why(item, kind: step.kind, items: model.items)).font(.footnote)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8).frame(maxWidth: .infinity, alignment: .leading)
+            SukiCard(title: words.title, step: stage.rawValue, detail: words.detail, tile: flow.proposed, secret: true,
+                     action: words.action, run: {
+                         switch stage {
+                         case .copy: keep(item)
+                         case .site: openSite(item)
+                         case .confirm: confirm(item)
+                         }
+                     },
+                     other: stage == .copy ? "Autre" : "Copier l'ancien", back: {
+                         if stage == .copy { another() } else { model.copy(item.field("password"), secret: true, what: "Ancien mot de passe copié") }
+                     })
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) { extras(item, stage, site) }
+                VStack(alignment: .leading, spacing: 0) { extras(item, stage, site) }
+            }
+            .buttonStyle(OnPillButton(quiet: true))
         } else {
-            SukiCard(title: model.vaultAdvice().title, detail: model.alertIds.isEmpty ? nil : "Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.",
-                     action: "Terminer", run: { close() })
+            let blocked = model.offline ? "Hors ligne : tu pourras changer ces mots de passe quand le fichier du coffre sera de nouveau là."
+                : "Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe."
+            SukiCard(title: model.vaultAdvice().title, detail: model.alertIds.isEmpty ? nil : blocked,
+                     action: "Terminé", run: { close() })
         }
+    }
+
+    @ViewBuilder
+    private func extras(_ item: Item, _ stage: PasswordChangeFlow.Stage, _ site: Bool) -> some View {
+        if stage == .site { Button("C'est déjà fait") { self.flow?.siteOpened = true } }
+        if stage == .confirm && site { Button("Rouvrir le site") { openSite(item) } }
+        if item.pendingPassword != nil { Button("Je ne l'ai pas changé") { abandon(item) } }
+        Button("Plus tard") { later() }
     }
 
     private var canRepair: Bool { PasswordChangeFlow(report: model.sentinel) { model.canEdit($0) }.step != nil }
@@ -268,7 +289,6 @@ struct SukiPanel: View {
     private func begin(_ itemId: String?) {
         typing = false
         finished = nil
-        started = false
         flow = PasswordChangeFlow(report: model.sentinel, startingWith: itemId.flatMap { model.item($0) }) { model.canEdit($0) }
         settle()
         model.sukiPage = .mission
@@ -287,17 +307,23 @@ struct SukiPanel: View {
     }
 
     /// Le nouveau est gardé à côté de l'ancien avant d'être copié : jamais un mot de passe copié et perdu.
-    private func copyAndOpen(_ item: Item, _ site: Bool) {
-        guard let new = flow?.proposed, item.pendingPassword == new || model.setPendingPassword(item, new) else { return }
+    @discardableResult
+    private func keep(_ item: Item) -> Bool {
+        guard let new = flow?.proposed, model.setPendingPassword(item, new) else { return false }
         model.copy(new, secret: true, what: "Nouveau mot de passe copié")
+        settle()
+        return true
+    }
+
+    private func openSite(_ item: Item) {
+        if item.pendingPassword != flow?.proposed && !keep(item) { return }
         flow?.siteOpened = true
-        if site { model.openChangePassword(item) }
+        model.openChangePassword(item)
     }
 
     private func confirm(_ item: Item) {
         guard model.confirmPendingPassword(item) else { return }
         flow?.confirmed()
-        started = false
         finished = item.title
         settle()
     }
@@ -336,6 +362,7 @@ struct SukiCard: View {
     var run: () -> Void = {}
     var other: String?
     var back: () -> Void = {}
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -359,7 +386,8 @@ struct SukiCard: View {
                     .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.pillInk.opacity(0.13)))
             }
             if action != nil || other != nil {
-                HStack(spacing: 8) {
+                let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+                layout {
                     if let other { Button(other, action: back).buttonStyle(CardButton()) }
                     if let action { Button(action, action: run).buttonStyle(CardButton(main: true)) }
                 }
@@ -373,29 +401,32 @@ private struct CardButton: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+            .font(.body.weight(.semibold)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(main ? Theme.pillFill : Theme.pillInk)
-            .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 48)
-            .background(Capsule().fill(main ? Theme.pillInk : Theme.pillInk.opacity(0.13)))
+            .padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, minHeight: 48)
+            .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(main ? Theme.pillInk : Theme.pillInk.opacity(0.13)))
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
 /// Actions en grandes cases, trois par ligne.
 private struct PillGrid: View {
     let actions: [PillAction]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+        let columns = typeSize >= .accessibility3 ? 1 : typeSize.isAccessibilitySize ? 2 : 3
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
             ForEach(actions.indices, id: \.self) { i in
                 let a = actions[i]
                 Button(action: a.run) {
                     VStack(spacing: 6) {
                         Image(systemName: a.symbol).font(.system(size: 21, weight: .medium)).frame(height: 26)
-                        Text(a.label).font(.footnote.weight(.medium)).lineLimit(1).minimumScaleFactor(0.75)
+                        Text(a.label).font(.footnote.weight(.medium)).multilineTextAlignment(.center)
+                            .minimumScaleFactor(0.75).fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 4).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: 80)
                     .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Theme.pillInk.opacity(0.13)))
                     .opacity(a.disabled ? 0.5 : 1)
@@ -414,15 +445,23 @@ private struct PillGrid: View {
 /// La réponse à la phrase en cours. Rien ne se copie et rien ne s'ouvre sans un bouton.
 private struct SukiAnswer: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage(Suki.key) private var suki = Suki.always
     @Binding var query: String
     @Binding var password: String
     let mission: (String?) -> Void
     let close: () -> Void
+    /// Élément choisi parmi plusieurs, tant que la phrase ne change pas.
+    @State private var chosen: (query: String, id: String)?
+    @State private var all = false
+
+    private var voice: Bool { suki != Suki.never }
+    private var lostTitle: String { voice ? "Je n'ai rien trouvé" : "Aucun résultat" }
 
     var body: some View {
         let text = query.trimmingCharacters(in: .whitespaces)
-        let asked = text.count > 2 ? SukiAsk.understand(text, items: model.items) : .nothing
-        Group {
+        let asked = answer(text)
+        let lost = text.count > 4
+        VStack(spacing: 10) {
             switch asked {
             case .code(let id): if let it = model.item(id) { code(it) }
             case .password(let id):
@@ -437,10 +476,11 @@ private struct SukiAnswer: View {
                     SukiCard(title: "\(it.title) n'a pas de code", detail: "Active la double authentification sur le site, puis ajoute la clé 2FA à la fiche.",
                              action: "Ouvrir la fiche", run: { show(it) })
                 }
-            case .several(let ids): choices(ids)
+            case .several(let ids): choices(ids, text)
             case .create(let c):
-                SukiCard(title: "J'ajoute une fiche « \(c.label) » ?",
-                         detail: model.canCreate ? "Je prépare la fiche, tu n'as plus qu'à la remplir." : "Hors ligne, le coffre est en lecture seule.",
+                SukiCard(title: voice ? "J'ajoute une fiche « \(c.label) » ?" : "Ajouter une fiche « \(c.label) » ?",
+                         detail: !model.canCreate ? "Hors ligne, le coffre est en lecture seule."
+                            : voice ? "Je prépare la fiche, tu n'as plus qu'à la remplir." : "La fiche s'ouvre, prête à remplir.",
                          action: model.canCreate ? "Préparer la fiche" : nil, run: { close(); model.newItem(c) })
             case .expiring: expiring
             case .generate:
@@ -448,33 +488,43 @@ private struct SukiAnswer: View {
                          action: "Copier", run: { model.copy(password, secret: true, what: "Mot de passe copié") },
                          other: "Autre", back: { password = Generator.generate(model.generator) })
             case .change(let id): change(id)
-            case .lock: SukiCard(title: "Je verrouille asukey ?", action: "Verrouiller", run: { model.lock(byHand: true) })
-            case .nothing: examples(lost: text.count > 4)
+            case .lock: SukiCard(title: voice ? "Je verrouille asukey ?" : "Verrouiller asukey ?", action: "Verrouiller", run: { model.lock(byHand: true) })
+            case .nothing: examples(lost: lost)
             }
+            if chosen?.query == text { Button("Revenir à la liste") { chosen = nil }.buttonStyle(OnPillButton(quiet: true)) }
         }
-        .onChange(of: heading(asked)) { _, title in if let title { Suki.say(title) } }
+        .onChange(of: heading(asked, lost: lost)) { _, title in if let title { Suki.say(title) } }
+        .onChange(of: text) { _, _ in all = false }
+    }
+
+    private func answer(_ text: String) -> SukiAsk {
+        if let chosen, chosen.query == text, let it = model.item(chosen.id), it.isActive { return SukiAsk.choose(it, for: text) }
+        return text.count > 2 ? SukiAsk.understand(text, items: model.items) : .nothing
     }
 
     /// Lu par VoiceOver quand la réponse change.
-    private func heading(_ asked: SukiAsk) -> String? {
+    private func heading(_ asked: SukiAsk, lost: Bool) -> String? {
         switch asked {
-        case .code(let id), .password(let id), .item(let id), .noCode(let id): return model.item(id)?.title
+        case .code(let id): return model.item(id).map { "Ton code pour \($0.title)" }
+        case .password(let id), .item(let id): return model.item(id)?.title
+        case .noCode(let id): return model.item(id).map { "\($0.title) n'a pas de code" }
         case .several(let ids): return "\(ids.count) éléments correspondent"
         case .create(let c): return "Ajouter : \(c.label)"
         case .expiring: return "Ce qui expire bientôt"
         case .generate: return "Un mot de passe solide"
         case .change: return "Changer un mot de passe"
         case .lock: return "Verrouiller asukey"
-        case .nothing: return nil
+        case .nothing: return lost ? lostTitle : nil
         }
     }
 
     private func code(_ it: Item) -> some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            let now = try? Totp.code(it.field("totp"), at: context.date)
+        let key = SukiAsk.totp(of: it)
+        return TimelineView(.periodic(from: .now, by: 1)) { context in
+            let now = try? Totp.code(key, at: context.date)
             SukiCard(title: "Ton code pour \(it.title)", detail: now.map { "Encore valable \($0.secondsLeft) seconde\($0.secondsLeft > 1 ? "s" : "")." } ?? "Sa clé 2FA est illisible.",
                      tile: now.map { Theme.spaced($0.code) }, secret: true,
-                     action: now == nil ? nil : "Copier", run: { if let fresh = try? Totp.code(it.field("totp")) { model.copy(fresh.code, secret: true, what: "Code copié") } },
+                     action: now == nil ? nil : "Copier", run: { if let fresh = try? Totp.code(key) { model.copy(fresh.code, secret: true, what: "Code copié") } },
                      other: "Ouvrir la fiche", back: { show(it) })
         }
     }
@@ -482,39 +532,46 @@ private struct SukiAnswer: View {
     @ViewBuilder
     private var expiring: some View {
         let list = model.sentinel.expiring
-        if list.isEmpty { SukiCard(title: "Rien n'expire bientôt", detail: "J'ai regardé les cartes, les pièces d'identité, les documents et les clés d'API.") }
-        else {
+        if list.isEmpty {
+            SukiCard(title: "Rien n'expire bientôt", detail: voice ? "J'ai regardé les cartes, les pièces d'identité, les documents et les clés d'API."
+                        : "Les cartes, les pièces d'identité, les documents et les clés d'API ont été vérifiés.")
+        } else {
             SukiCard(title: list.count == 1 ? "Un élément expire bientôt" : "\(list.count) éléments expirent bientôt")
             rows(list) { SentinelKind.expiring.reason($0, model.sentinel) } run: { show($0) }
         }
     }
 
     @ViewBuilder
-    private func choices(_ ids: [String]) -> some View {
+    private func choices(_ ids: [String], _ text: String) -> some View {
         SukiCard(title: "Lequel ?")
-        // « code » reste dans la phrase : le choix répond à la même demande.
-        let wantsCode = SearchText.fold(query).contains("code")
-        rows(ids.compactMap { model.item($0) }) { $0.subtitle } run: { query = (wantsCode ? "Code " : "") + $0.title }
+        // Le choix garde la demande de départ, même entre deux fiches du même nom.
+        rows(ids.compactMap { model.item($0) }) { $0.subtitle } run: { chosen = (text, $0.id) }
     }
 
     @ViewBuilder
     private func change(_ id: String?) -> some View {
         if let id, let it = model.item(id) {
-            SukiCard(title: "On change \(it.title) ?", detail: model.canEdit(it) ? "Je te guide, en trois étapes." : "Ce coffre est en lecture seule.",
-                     action: model.canEdit(it) ? "On y va" : nil, run: { mission(id) })
+            let ok = model.canEdit(it)
+            SukiCard(title: voice ? "On change \(it.title) ?" : "Changer \(it.title) ?",
+                     detail: !ok ? model.readOnlyText : voice ? "Je te guide, en trois étapes." : "Le changement se fait en trois étapes.",
+                     action: ok ? (voice ? "On y va" : "Commencer") : nil, run: { mission(id) })
         } else {
             let none = model.alertIds.isEmpty
-            SukiCard(title: model.vaultAdvice().title, detail: none ? "Pour en changer un quand même, écris « changer » et son nom." : "Je te guide, un compte à la fois.",
-                     action: none ? nil : "On y va", run: { mission(nil) })
+            let blocked = model.offline
+            SukiCard(title: model.vaultAdvice().title,
+                     detail: none ? "Pour en changer un quand même, écris « changer » et son nom."
+                        : blocked ? model.readOnlyText : voice ? "Je te guide, un compte à la fois." : "Un compte à la fois, en trois étapes.",
+                     action: none || blocked ? nil : (voice ? "On y va" : "Commencer"), run: { mission(nil) })
         }
     }
 
     @ViewBuilder
     private func examples(lost: Bool) -> some View {
-        let withCode = model.items.first { $0.isActive && $0.fav && !$0.field("totp").isEmpty } ?? model.items.first { $0.isActive && !$0.field("totp").isEmpty }
+        let coded = model.items.filter { $0.isActive && !SukiAsk.totp(of: $0).isEmpty }
+        let withCode = coded.first(where: \.fav) ?? coded.first
         let list = [withCode.map { "Code \($0.title)" }, "Ajoute une carte", "Qu'est-ce qui expire bientôt ?", "Un mot de passe solide"].compactMap { $0 }
         if lost {
-            SukiCard(title: "Je n'ai rien trouvé", detail: "Essaie plutôt :")
+            SukiCard(title: lostTitle, detail: "Essaie plutôt :")
         }
         VStack(spacing: 0) {
             ForEach(list, id: \.self) { e in row(e, nil) { query = e } }
@@ -523,7 +580,10 @@ private struct SukiAnswer: View {
 
     private func rows(_ list: [Item], detail: @escaping (Item) -> String, run: @escaping (Item) -> Void) -> some View {
         VStack(spacing: 0) {
-            ForEach(list.prefix(5)) { it in row(it.title, detail(it)) { run(it) } }
+            ForEach(all ? list : Array(list.prefix(5))) { it in row(it.title, detail(it)) { run(it) } }
+            if !all && list.count > 5 {
+                Button("Voir les \(list.count)") { all = true }.buttonStyle(OnPillButton(quiet: true))
+            }
         }
     }
 
@@ -531,13 +591,14 @@ private struct SukiAnswer: View {
         Button(action: run) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).lineLimit(1)
-                    if let detail, !detail.isEmpty { Text(detail).font(.footnote).lineLimit(1) }
+                    Text(title)
+                    if let detail, !detail.isEmpty { Text(detail).font(.footnote) }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold))
             }
-            .padding(.leading, 8).padding(.trailing, 14).frame(minHeight: 46).contentShape(Rectangle())
+            .padding(.leading, 8).padding(.trailing, 14).padding(.vertical, 6).frame(minHeight: 46).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

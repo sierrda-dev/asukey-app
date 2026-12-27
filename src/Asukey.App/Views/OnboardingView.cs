@@ -453,7 +453,9 @@ public sealed partial class OnboardingView : Grid
     {
         async void From(string format, string? source) => await RunAsync(async () =>
         {
-            var n = await ImportFlow.RunAsync(s, format, quiet: true);
+            string? why = null;
+            var n = await ImportFlow.RunAsync(s, format, quiet: true, failed: m => why = m);
+            if (why != null) { _suki.Say(Mood.Worried, T("Je n'arrive pas à lire ce fichier."), why); return; }
             if (n == 0)
             {
                 _suki.Say(Mood.Curious, T("Il me faut un fichier exporté."), source == null ? T("Exporte tes mots de passe, puis choisis le fichier ici.") : T("Dans {0}, exporte tes mots de passe, puis choisis le fichier ici.", source));
@@ -566,7 +568,8 @@ public sealed partial class OnboardingView : Grid
         var first = _profile.FirstName;
         var open = Primary(T("Ouvrir asukey"), Open);
         Show(null, Mood.Happy, first.Length is > 0 and <= 20 ? T("C'est prêt, {0}.", first) : T("C'est prêt."),
-            _host.Settings.Suki == Suki.Never ? T("Tout se retrouve plus tard dans les Réglages.") : T("Je serai en bas à droite. Clique sur moi pour un conseil."),
+            _host.Settings.Suki == Suki.Never ? T("Tout se retrouve plus tard dans les Réglages.")
+                : Narrow ? T("Ouvre une fiche : je serai en bas à droite. Clique sur moi pour un conseil.") : T("Je serai en bas à droite. Clique sur moi pour un conseil."),
             Ui.V(24, card, Row(open)), open);
     }
 
@@ -574,8 +577,11 @@ public sealed partial class OnboardingView : Grid
     {
         if (_session is not { } s) return;
         _session = null; // un double-clic n'ouvre qu'une fois
-        _suki.Fly(_window, _host.Settings.Suki != Suki.Never, () => _host.Opened(s, viaPassword: true));
+        _suki.Fly(_window, _host.Settings.Suki != Suki.Never && !Narrow, () => _host.Opened(s, viaPassword: true));
     }
+
+    /// <summary>Fenêtre étroite : Suki n'a sa place que sur une fiche ouverte.</summary>
+    private bool Narrow => _window.Root.ActualWidth / Theme.Zoom is > 0 and < ShellView.NarrowWidth;
 }
 
 /// <summary>Ligne de boutons centrés, écartés de 10 px, qui continue dessous quand la largeur manque.</summary>

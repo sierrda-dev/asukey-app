@@ -22,6 +22,8 @@ public sealed class MainWindow : Window
     private readonly ContentControl _content = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
     /// <summary>Suki (1.0.0), en bas à droite : conseils et messages courts, par-dessus tous les écrans.</summary>
     internal Suki Suki { get; } = new();
+    /// <summary>Couche de Suki, à la même taille que le contenu.</summary>
+    private readonly Grid _sukiLayer = new();
     private readonly Native.SubclassProc _proc; // gardé en vie pour le ramasse-miettes
     /// <summary>Source des changements de thème de Windows (0.3.0), gardée en vie pour que l'abonnement tienne.</summary>
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
@@ -49,7 +51,10 @@ public sealed class MainWindow : Window
         _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
         Ui.AccentResources(Root); // boutons principaux dans la couleur des pilules
         Root.Children.Add(_content);
-        Root.Children.Add(Suki);
+        _sukiLayer.Children.Add(Suki);
+        Root.Children.Add(_sukiLayer);
+        // Échap referme le conseil de Suki, même quand le focus est ailleurs.
+        Root.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape && !e.Handled && Suki.Escape()) e.Handled = true; };
         Content = Root;
         Root.SizeChanged += (_, _) => { ApplyZoom(); UpdateRegions(); };
 
@@ -60,6 +65,8 @@ public sealed class MainWindow : Window
         _host.Unlocked += ShowShell;
         _host.Locked += () => ShowLock(afterLock: true);
         _host.Toast += m => Suki.Say(m);
+        _host.ErrorToast += Suki.Warn;
+        _host.Unsaved += Suki.Unsaved;
         _host.UndoToast += (m, undo) => Suki.Say(m, undo);
         _host.SecretCopied += Suki.LookAway;
 
@@ -171,17 +178,20 @@ public sealed class MainWindow : Window
     public void ApplyZoom()
     {
         var z = Theme.Zoom;
-        if (Math.Abs(z - 1) < 0.001)
+        foreach (FrameworkElement layer in new FrameworkElement[] { _content, _sukiLayer })
         {
-            _content.RenderTransform = null;
-            _content.Width = double.NaN; _content.Height = double.NaN;
-            _content.HorizontalAlignment = HorizontalAlignment.Stretch; _content.VerticalAlignment = VerticalAlignment.Stretch;
-        }
-        else
-        {
-            _content.RenderTransform = new ScaleTransform { ScaleX = z, ScaleY = z };
-            _content.HorizontalAlignment = HorizontalAlignment.Left; _content.VerticalAlignment = VerticalAlignment.Top;
-            if (Root.ActualWidth > 0) { _content.Width = Root.ActualWidth / z; _content.Height = Root.ActualHeight / z; }
+            if (Math.Abs(z - 1) < 0.001)
+            {
+                layer.RenderTransform = null;
+                layer.Width = double.NaN; layer.Height = double.NaN;
+                layer.HorizontalAlignment = HorizontalAlignment.Stretch; layer.VerticalAlignment = VerticalAlignment.Stretch;
+            }
+            else
+            {
+                layer.RenderTransform = new ScaleTransform { ScaleX = z, ScaleY = z };
+                layer.HorizontalAlignment = HorizontalAlignment.Left; layer.VerticalAlignment = VerticalAlignment.Top;
+                if (Root.ActualWidth > 0) { layer.Width = Root.ActualWidth / z; layer.Height = Root.ActualHeight / z; }
+            }
         }
         Shell?.OnZoomChanged();
         RefreshRegions();

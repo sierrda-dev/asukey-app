@@ -16,7 +16,8 @@ namespace Asukey.App.Views;
 /// </summary>
 public sealed partial class ShellView
 {
-    private const double SidebarAutoWidth = 1000, NarrowWidth = 720, CompactTopWidth = 640, ListWidth = 320;
+    internal const double NarrowWidth = 720;
+    private const double SidebarAutoWidth = 1000, CompactTopWidth = 640, ListWidth = 320;
 
     private readonly ColumnDefinition _listCol = new() { Width = new GridLength(ListWidth) };
     private readonly ColumnDefinition _detailCol = new() { Width = new GridLength(1, GridUnitType.Star) };
@@ -47,7 +48,8 @@ public sealed partial class ShellView
         _detailHost.KeyDown += (_, e) =>
         {
             if (e.Key != VirtualKey.Escape || !_narrow || !_narrowDetail || e.Handled) return;
-            e.Handled = true; ShowNarrowList();
+            e.Handled = true;
+            if (!_window.Suki.Escape()) ShowNarrowList();
         };
         return _detailHost;
     }
