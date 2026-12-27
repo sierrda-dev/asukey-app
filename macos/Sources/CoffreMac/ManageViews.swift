@@ -36,7 +36,9 @@ struct VersionsView: View {
                     }
                 }
                 .padding(.vertical, 3)
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain).scrollContentBackground(.hidden) // pas de boîte blanche au milieu de la feuille
         } actions: {
             Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
         }
@@ -422,7 +424,10 @@ struct AppearanceTab: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("Thème") {
+                // HStack : LabeledContent colle un libellé d'une ligne en haut quand le contrôle est plus haut que lui.
+                HStack {
+                    Text("Thème")
+                    Spacer()
                     PillSegments(label: "Thème", selection: $theme, options: [("system", "Comme macOS"), ("light", "Clair"), ("dark", "Sombre")])
                         .onChange(of: theme) { Theme.applyAppearance($0) }
                 }
@@ -442,7 +447,11 @@ struct AppearanceTab: View {
             Section("Barre latérale") {
                 Toggle("Afficher les tags", isOn: $showTags)
                 Toggle("Afficher le nombre d'éléments", isOn: $showCounts)
-                LabeledContent("Couleur") { Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor), fallbackMark: .primary) }
+                HStack {
+                    Text("Couleur")
+                    Spacer()
+                    Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor), fallbackMark: .primary)
+                }
             }
             Section("Couleur d'accent") {
                 Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Theme.asukeyBlue)
@@ -687,13 +696,17 @@ struct TravelTab: View {
             Form {
                 Section {
                     if v.isTravelMode {
-                        Text("Activé : \(v.travelVaults.joined(separator: ", ")) retiré(s) de ce Mac.").fixedSize(horizontal: false, vertical: true)
+                        Text("Activé. Hors de ce Mac : \(v.travelVaults.joined(separator: ", ")).").fixedSize(horizontal: false, vertical: true)
                         Button("Réintégrer l'archive de voyage…") { model.endTravel() }
                     } else {
                         Text("Avant de passer une frontière, retire de ce Mac les coffres non marqués « sûrs pour le voyage » : ils partent dans une archive chiffrée que tu ranges ailleurs, puis tu la réintègres au retour.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if !v.isTravelMode {
+                    Section("Coffres sûrs pour le voyage") {
                         ForEach(v.vaults) { ref in
-                            Toggle("\(ref.name) : sûr pour le voyage", isOn: Binding(get: { v.isSafeForTravel(ref.id) }, set: { on in _ = model.run { try $0.setSafeForTravel(ref.id, on) } }))
+                            Toggle(ref.name, isOn: Binding(get: { v.isSafeForTravel(ref.id) }, set: { on in _ = model.run { try $0.setSafeForTravel(ref.id, on) } }))
                         }
                         Button("Activer le Mode voyage…") { model.startTravel() }
                     }

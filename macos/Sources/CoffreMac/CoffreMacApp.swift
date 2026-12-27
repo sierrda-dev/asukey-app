@@ -33,8 +33,10 @@ struct CoffreMacApp: App {
                 Button("Nouvel identifiant") { model.newItem(.login) }
                     .keyboardShortcut("n")
                     .disabled(!model.ready)
+                Divider()
                 Button("Nouveau coffre…") { ProfileFooter.openSettings(tab: "coffres") }
                     .disabled(!model.ready)
+                Button("Ouvrir un autre coffre…") { model.forgetVault() }
             }
             CommandGroup(replacing: .sidebar) {
                 Button(sidebarShown && !model.sidebarFolded ? "Masquer la barre latérale" : "Afficher la barre latérale", systemImage: "sidebar.left") {
@@ -52,7 +54,8 @@ struct CoffreMacApp: App {
                     .keyboardShortcut("]").disabled(!model.ready || !model.canGoForward)
                 Divider()
             }
-            CommandMenu("asukey") {
+            // Dans le menu asukey, sous « Réglages… » (un menu à part ferait deux « asukey » côte à côte).
+            CommandGroup(after: .appSettings) {
                 // ⇧⌘, : Réglages › Compte (dédié ; ⌘, reste le raccourci système des Réglages).
                 Button("Compte…", systemImage: "person.crop.circle") { ProfileFooter.openSettings(tab: "compte") }
                     .keyboardShortcut(",", modifiers: [.command, .shift])
@@ -60,8 +63,6 @@ struct CoffreMacApp: App {
                 Button("Verrouiller", systemImage: "lock") { model.lock() }
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .disabled(!model.ready)
-                Divider()
-                Button("Ouvrir un autre coffre…") { model.forgetVault() }
             }
             // Après Couper/Copier/Coller/Tout sélectionner (pas de placement `.selectAll` : invalide → échec swift test).
             CommandGroup(after: .pasteboard) {

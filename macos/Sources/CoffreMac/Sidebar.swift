@@ -63,7 +63,7 @@ struct Sidebar: View {
                         .padding(.horizontal, 12).padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
-                .help("\(v.travelVaults.count) coffre(s) retiré(s) de ce Mac. Clique pour les réintégrer.")
+                .help(v.travelVaults.count > 1 ? "\(v.travelVaults.count) coffres retirés de ce Mac. Clique pour les réintégrer." : "1 coffre retiré de ce Mac. Clique pour le réintégrer.")
             }
             ProfileFooter(name: v.profileName, photo: v.profilePhoto)
                 .padding(.top, 6).padding(.bottom, Theme.dockBottom)

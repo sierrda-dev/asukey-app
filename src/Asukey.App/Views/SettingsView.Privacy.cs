@@ -45,7 +45,7 @@ public sealed partial class SettingsView
 
         SubHeading(T("Sur cet ordinateur uniquement")); _group = null;
         Row(T("Extension de navigateur"), T("Communique uniquement avec asukey sur cet ordinateur (127.0.0.1)."), LocalChip(T("Local")));
-        Row(T("Analyses de la Sentinelle"), T("Mots de passe faibles ou réutilisés, sites avec 2FA ou passkeys : analysé sur cet ordinateur."), LocalChip(T("Local")));
+        Row(T("Analyses de la Sentinelle"), T("Mots de passe faibles ou réutilisés, sites avec 2FA ou clés d'accès : analysé sur cet ordinateur."), LocalChip(T("Local")));
         Row(T("Alerte de site trompeur"), T("L'adresse de la page est comparée aux sites de ton coffre sur cet ordinateur. Rien n'est envoyé."), LocalChip(T("Local")));
         Row(T("Règles de mot de passe des sites"), T("La liste des exigences de plus de 400 sites est intégrée à asukey. Rien n'est téléchargé."), LocalChip(T("Local")));
         Row(T("Statistiques et rapports d'erreur"), T("Aucune statistique d'utilisation, aucun rapport d'erreur, aucun identifiant d'appareil."), LocalChip(T("Jamais")));

@@ -193,7 +193,7 @@ public sealed partial class SettingsView : UserControl
         Row(T("Autre dossier"), T("Syncthing, NAS ou tout autre dossier synchronisé sur ce PC."),
             Ui.Button(T("Choisir un dossier…"), () => _host.Run(MoveVaultAsync())));
         SubTitle(T("Fichier du coffre"));
-        Row(T("Sur ce PC"), S.FilePath + (S.MergedConflicts > 0 ? " · " + T("{0} copie(s) en conflit fusionnée(s)", S.MergedConflicts) : ""), new Border());
+        Row(T("Sur ce PC"), S.FilePath + (S.MergedConflicts > 0 ? " · " + Plural(S.MergedConflicts, "{0} copie en conflit fusionnée", "{0} copies en conflit fusionnées") : ""), new Border());
     }
 
     /// <summary>Déconnexion du service (0.1.9) : jetons oubliés, coffre gardé sur ce PC et dans le cloud.</summary>
@@ -414,12 +414,12 @@ public sealed partial class SettingsView : UserControl
         if (plan.Keeping.Count == 0) { await Dialogs.InfoAsync(T("Mode voyage"), T("Marque d'abord un coffre comme « sûr pour le voyage » (clic droit sur le coffre › Gérer).")); return; }
         if (plan.Leaving.Count == 0) { await Dialogs.InfoAsync(T("Mode voyage"), T("Tous les coffres sont sûrs pour le voyage. Rien à retirer.")); return; }
         var backups = Backups.List(_host.Settings.BackupDirectoryFor(S.FilePath));
-        var wipe = new CheckBox { Content = T("Supprimer aussi les {0} sauvegarde(s) locale(s) (elles contiennent tous les coffres)", backups.Count), IsChecked = true, Visibility = backups.Count > 0 ? Visibility.Visible : Visibility.Collapsed };
+        var wipe = new CheckBox { Content = Plural(backups.Count, "Supprimer aussi la sauvegarde locale (elle contient tous les coffres)", "Supprimer aussi les {0} sauvegardes locales (elles contiennent tous les coffres)"), IsChecked = true, Visibility = backups.Count > 0 ? Visibility.Visible : Visibility.Collapsed };
         var ok = new ContentDialog
         {
             Title = T("Activer le Mode voyage ?"),
             Content = Ui.V(12,
-                Ui.Text(T("Seront retirés de cet ordinateur : {0} ({1} élément(s), {2} pièce(s) jointe(s)).", string.Join(", ", plan.Leaving.Select(v => v.Name)), plan.Items, plan.Attachments)),
+                Ui.Text(T("Seront retirés de cet ordinateur : {0} ({1}, {2}).", string.Join(", ", plan.Leaving.Select(v => v.Name)), Ui.ItemCount(plan.Items), Ui.AttachmentCount(plan.Attachments))),
                 Ui.Text(T("Restent disponibles : {0}.", string.Join(", ", plan.Keeping))),
                 Ui.Text(T("Enregistre l'archive en dehors de cet ordinateur, par exemple sur une clé USB que tu laisses chez toi. Sans elle, les coffres retirés ne pourront pas être réintégrés. L'archive est chiffrée."), 12, muted: true),
                 wipe),
@@ -435,8 +435,8 @@ public sealed partial class SettingsView : UserControl
             var wiped = 0;
             if (wipe.IsChecked == true)
                 foreach (var b in backups) { try { File.Delete(b.Path); wiped++; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Diagnostics.Log("Mode voyage : " + e.Message); } }
-            await Dialogs.InfoAsync(T("Mode voyage activé"), T("{0} coffre(s) et {1} élément(s) sont dans l'archive {2}.{3}\n\nDébranche maintenant le support de l'archive. Au retour : Réglages › Mode voyage › Désactiver.",
-                st.Vaults.Count, st.Items, Path.GetFileName(file), wiped > 0 ? " " + T("{0} sauvegarde(s) locale(s) supprimée(s).", wiped) : ""));
+            await Dialogs.InfoAsync(T("Mode voyage activé"), T("{0} et {1} sont dans l'archive {2}.{3}\n\nDébranche maintenant le support de l'archive. Au retour : Réglages › Mode voyage › Désactiver.",
+                Ui.VaultCount(st.Vaults.Count), Ui.ItemCount(st.Items), Path.GetFileName(file), wiped > 0 ? " " + Plural(wiped, "{0} sauvegarde locale supprimée.", "{0} sauvegardes locales supprimées.") : ""));
         }
         catch (Exception e) when (e is VaultException or IOException or UnauthorizedAccessException) { await Dialogs.ErrorAsync(e.Message); }
         Build();
@@ -449,7 +449,7 @@ public sealed partial class SettingsView : UserControl
         try
         {
             var n = await _host.VaultAsync(() => Travel.Disable(S, file));
-            _host.Notify(T("Mode voyage désactivé : {0} élément(s) réintégré(s).", n));
+            _host.Notify(Plural(n, "Mode voyage désactivé : {0} élément réintégré.", "Mode voyage désactivé : {0} éléments réintégrés."));
             _ = _host.BackupIfDueAsync(force: true);
         }
         catch (VaultException e)

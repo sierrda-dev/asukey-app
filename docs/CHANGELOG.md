@@ -2,6 +2,15 @@
 
 Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
 
+## À venir
+
+- **Réglages** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
+- **Textes** : plus de « élément(s) », le singulier et le pluriel sont écrits. « Clé d’accès », « Notes », « Clé d’API » et « Carte bancaire » portent le même nom partout. Un guillemet ou un point d’interrogation ne passe plus seul à la ligne.
+- **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche.
+- **Configurer un autre appareil** : les étapes reprennent les mots du premier démarrage.
+- **Barre latérale** : un trait sépare les tags d’Archives et Corbeille.
+- **Liste** : un identifiant sans nom d’utilisateur affiche « Sans identifiant » au lieu d’un tiret, et les archives vides ont leur message.
+
 ## 1.0.1
 
 - **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, fichier pris par OneDrive ou un antivirus, accès refusé), asukey te le dit, garde ta modification et réessaie tout seul jusqu’à ce que ce soit enregistré.

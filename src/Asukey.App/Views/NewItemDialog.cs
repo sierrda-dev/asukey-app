@@ -23,7 +23,7 @@ internal static class NewItemDialog
     /// <summary>Libellés de la grille (plus parlants que ceux de la liste).</summary>
     private static string Label(string c) => c switch
     {
-        Categories.Login => T("Connexion"), Categories.Card => T("Carte de crédit"), Categories.ApiKey => T("Identifiants de l'API"),
+        Categories.Login => T("Connexion"),
         _ => Ui.CategoryLabel(c),
     };
 

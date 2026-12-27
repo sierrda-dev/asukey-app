@@ -299,7 +299,7 @@ struct EmptyDetail: View {
         VStack(spacing: 18) {
             Text("Sélectionne un élément").font(.system(size: 18, weight: .semibold))
             HStack(spacing: 8) {
-                shortcut("⌘N", "Nouvel élément") { withAnimation(Motion.pop) { model.openPill = .newItem } }
+                shortcut("⌘N", "Nouvel identifiant") { model.newItem(.login) }
                 shortcut("⌘F", "Rechercher") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
             }
             if !recent.isEmpty {

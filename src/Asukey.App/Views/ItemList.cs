@@ -82,7 +82,7 @@ internal sealed class RowView
         : it.Field("signin") is { Length: > 0 } via ? T("Se connecte avec {0}", via)
         : it.Category == Categories.Card && it.Field("number").Length >= 4 ? "•••• " + it.Field("number")[^4..]
         : it.Category == Categories.Identity ? $"{it.Field("firstName")} {it.Field("lastName")}".Trim()
-        : it.Category is Categories.Login or Categories.Password ? "—" : Ui.CategoryLabel(it.Category);
+        : it.Category == Categories.Login ? T("Sans identifiant") : Ui.CategoryLabel(it.Category);
 
     public void Bind(VaultItem it, bool selected, bool active, bool picked, WatchtowerReport? report, Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase menu)
     {

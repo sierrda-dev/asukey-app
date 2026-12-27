@@ -95,8 +95,8 @@ public sealed partial class ShellView
         if (items.Count == 0)
         {
             var empty = Ui.V(8,
-                Ui.Icon(Query.Length > 0 ? "" : _filter == "trash" ? "" : "", 40, Theme.Line2),
-                Ui.Heading(Query.Length > 0 ? T("Aucun résultat") : _filter == "trash" ? T("La corbeille est vide") : T("Aucun élément"), 16),
+                Ui.Icon(Query.Length > 0 ? "" : _filter == "trash" ? "" : _filter == "archived" ? "\uE7B8" : "", 40, Theme.Line2),
+                Ui.Heading(Query.Length > 0 ? T("Aucun résultat") : _filter == "trash" ? T("La corbeille est vide") : _filter == "archived" ? T("Aucun élément archivé") : T("Aucun élément"), 16),
                 Ui.Text(Query.Length > 0 ? T("Rien ne correspond à « {0} ».", Query) : _filter is "trash" or "archived" ? "" : T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), 13, muted: true));
             // Liste vide (0.3.1) : les deux actions sous la main, plutôt qu'un renvoi vers les réglages.
             if (Query.Length == 0 && _filter is not ("trash" or "archived"))

@@ -16,7 +16,21 @@ public static partial class Strings
 
     private static string Detect() => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "fr" ? "fr" : "en";
 
-    public static string T(string fr) => _lang == "en" && En.TryGetValue(fr, out var en) ? en : fr;
+    public static string T(string fr) => _lang == "en" && En.TryGetValue(fr, out var en) ? en : Unbreakable(fr);
     public static string T(string fr, params object[] args) => string.Format(Culture, T(fr), args);
+
+    /// <summary>Singulier ou pluriel selon le nombre (« 0 élément » en français, « 0 items » en anglais). Sans argument, {0} est le nombre.</summary>
+    public static string Plural(int count, string one, string many, params object[] args) =>
+        T(count == 1 || (count == 0 && _lang == "fr") ? one : many, args.Length == 0 ? [count] : args);
+
+    /// <summary>Espaces insécables du français : un guillemet, « ? » ou « : » ne passe jamais seul à la ligne.</summary>
+    private static string Unbreakable(string fr)
+    {
+        if (!fr.Contains(' ', StringComparison.Ordinal)) return fr;
+        var text = fr.Replace("« ", "«\u00A0", StringComparison.Ordinal);
+        foreach (var mark in "»?!:;") text = text.Replace(" " + mark, "\u00A0" + mark, StringComparison.Ordinal);
+        return text;
+    }
+
     public static bool HasEnglish(string fr) => En.ContainsKey(fr);
 }

@@ -159,7 +159,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         {
             0 => T("Mot de passe utilisé sur plusieurs sites"),
             1 => T("Même mot de passe que {0}", same[0].Title),
-            _ => T("Même mot de passe que {0} et {1} autre(s)", same[0].Title, same.Count - 1),
+            _ => Plural(same.Count - 1, "Même mot de passe que {0} et {1} autre", "Même mot de passe que {0} et {1} autres", same[0].Title, same.Count - 1),
         };
     }
 
@@ -202,7 +202,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             if (leaked.Count == 0)
                 await Dialogs.InfoAsync(T("Aucune fuite détectée"), T("Aucun de tes {0} mots de passe n'apparaît dans les fuites de données connues.", pws.Count));
             else
-                await Dialogs.InfoAsync(T("Mots de passe dans des fuites"), T("{0} élément(s) utilisent un mot de passe apparu dans des fuites de données. Change-les en priorité.", items));
+                await Dialogs.InfoAsync(T("Mots de passe dans des fuites"), Plural(items, "{0} élément utilise un mot de passe apparu dans des fuites de données. Change-le en priorité.", "{0} éléments utilisent un mot de passe apparu dans des fuites de données. Change-les en priorité."));
         }
         catch (HttpRequestException e) { status.Text = ""; check.IsEnabled = true; await Dialogs.ErrorAsync(T("Service indisponible : {0}", e.Message)); }
         catch (TaskCanceledException) { status.Text = ""; check.IsEnabled = true; await Dialogs.ErrorAsync(T("Délai dépassé.")); }
@@ -391,7 +391,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     {
         "insecure" => T("Sites en http:// : ce que tu y saisis circule en clair."),
         "duplicate" => T("Éléments identiques. Supprime les doublons."),
-        "passkey" => T("Ces sites acceptent les passkeys, plus sûres que les mots de passe."),
+        "passkey" => T("Ces sites acceptent les clés d'accès, plus sûres que les mots de passe."),
         "twofa" => T("Sites qui proposent la 2FA, pas encore configurée."),
         "expiring" => T("Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."),
         "old" => T("Inchangés depuis plus d'un an."),

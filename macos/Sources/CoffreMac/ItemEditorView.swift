@@ -114,7 +114,7 @@ struct ItemEditorView: View {
                     .fixedSize()
                 }
                 Section("Notes") {
-                    TextEditor(text: $item.notes).font(.body).frame(minHeight: compact ? 64 : 90)
+                    TextEditor(text: $item.notes).font(.body).scrollContentBackground(.hidden).frame(minHeight: compact ? 64 : 90)
                 }
                 Section {
                     TextField("Tags", text: $tagsText, prompt: Text("Séparés par des virgules"))
@@ -263,19 +263,19 @@ struct GeneratorView: View {
             }
             switch options.mode {
             case "memorable":
-                Stepper("Mots : \(options.words)", value: $options.words, in: 3...10)
-                Toggle("Majuscules", isOn: $options.capitalize)
-                Toggle("Ajouter un nombre", isOn: $options.addNumber)
+                Stepper(value: $options.words, in: 3...10) { Text("Mots : \(options.words)").frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: $options.capitalize) { Text("Majuscules").frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: $options.addNumber) { Text("Ajouter un nombre").frame(maxWidth: .infinity, alignment: .leading) }
             case "pin":
-                Stepper("Chiffres : \(options.pinLength)", value: $options.pinLength, in: 4...12)
+                Stepper(value: $options.pinLength, in: 4...12) { Text("Chiffres : \(options.pinLength)").frame(maxWidth: .infinity, alignment: .leading) }
             default:
                 HStack {
                     Text("Caractères")
                     Slider(value: Binding(get: { Double(options.length) }, set: { options.length = Int($0) }), in: 8...64, step: 1)
                     Text("\(options.length)").monospacedDigit().frame(width: 28, alignment: .trailing)
                 }
-                Toggle("Chiffres", isOn: $options.digits)
-                Toggle("Symboles", isOn: $options.symbols)
+                Toggle(isOn: $options.digits) { Text("Chiffres").frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: $options.symbols) { Text("Symboles").frame(maxWidth: .infinity, alignment: .leading) }
             }
         }
         .toggleStyle(.switch)
