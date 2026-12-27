@@ -2,12 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- À activer avec un compte Apple Developer payant (extension Credential Provider). -->
-	<key>com.apple.developer.authentication-services.autofill-credential-provider</key>
-	<true/>
+	<!-- Extension de remplissage : bac à sable, sans accès au réseau. __TEAM__ est remplacé par scripts/build-app.sh. -->
+	<key>com.apple.application-identifier</key><string>__TEAM__.dev.sierrda.asukey.autofill</string>
+	<key>com.apple.developer.team-identifier</key><string>__TEAM__</string>
+	<key>com.apple.developer.authentication-services.autofill-credential-provider</key><true/>
 	<key>com.apple.security.application-groups</key>
-	<array>
-		<string>group.dev.sierrda.asukey</string>
-	</array>
+	<array><string>__TEAM__.dev.sierrda.asukey.partage</string></array>
+	<key>keychain-access-groups</key>
+	<array><string>__TEAM__.dev.sierrda.asukey.partage</string></array>
+	<key>com.apple.security.app-sandbox</key><true/>
 </dict>
 </plist>

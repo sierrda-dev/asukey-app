@@ -7,6 +7,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 PLIST="$ROOT/macos/Resources/Info.plist"
+AUTOFILL="$ROOT/macos/Resources/AutoFill-Info.plist"
 PROPS="$ROOT/Directory.Build.props"
 
 VERSION=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' "$PROPS" | head -1)
@@ -31,7 +32,10 @@ if [ "$CURRENT" = "$VERSION" ]; then
   exit 0
 fi
 
-/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
-/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$PLIST"
+# macOS veut la même version pour l'app et son extension.
+for f in "$PLIST" "$AUTOFILL"; do
+  /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$f"
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$f"
+done
 echo "Info.plist : $CURRENT → $VERSION"
 echo "Ensuite : mets à jour macos/NOTES-VERSION-MAC.md → docs/CHANGELOG.md (jour J), puis build-app.sh."

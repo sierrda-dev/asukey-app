@@ -17,6 +17,8 @@ trap 'rm -rf "$WORK"' EXIT
 swift build --scratch-path .build-captures --product asukey -Xswiftc -DCAPTURES
 BIN=$(swift build --scratch-path .build-captures --show-bin-path)/asukey
 
+swift build --scratch-path .build-captures --product asukey-autofill -Xswiftc -DCAPTURES
+
 # Vrai paquet .app : icône, nom et fenêtre Réglages comme dans la version distribuée, mais un identifiant à part
 # pour ne pas toucher aux réglages de l'app installée.
 APP="$WORK/asukey.app"
@@ -43,4 +45,10 @@ if [ "$STATUS" -gt 128 ]; then
 fi
 [ "$STATUS" -eq 0 ] || exit "$STATUS"
 defaults delete dev.sierrda.asukey.captures 2>/dev/null || true
+
+# Fenêtre de l'extension de remplissage : la vraie demande l'app signée, son contenu est dessiné ici.
+cp -R Tests/Captures/. "$WORK/coffre-remplissage"
+ASUKEY_CAPTURES="$OUT" ASUKEY_VAULT="$WORK/coffre-remplissage/asukey-demo.vault" ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
+  "$(dirname "$BIN")/asukey-autofill" | tee "$WORK/remplissage.txt"
+if grep -q raté "$WORK/remplissage.txt"; then exit 1; fi
 ls "$OUT"

@@ -9,13 +9,11 @@ Application native (SwiftUI), macOS 13 Ventura ou plus récent. Même format de 
 ## Ce qui est vrai aujourd’hui
 
 - Tu peux compiler et essayer l’application sur ton Mac (voir plus bas).
-- **Sans compte développeur Apple payant**, situation actuelle pour une sortie publique :
-  - pas de **notarisation** : la notarisation est le contrôle d’Apple qui évite l’avertissement au premier lancement ;
-  - pas d’**extension de remplissage installable** dans Réglages Système › Mots de passe. Le code de cette extension est dans le dépôt et compile, mais il n’est pas dans le fichier d’installation d’essai.
+- Compilée à la main, l’app n’est pas **notariée** (macOS affiche un avertissement au premier lancement) et n’a pas le **remplissage dans Safari et les apps** : macOS le réserve à une app signée avec l’accord d’Apple.
 - Touch ID et le trousseau peuvent fonctionner avec une signature d’essai. Après une mise à jour, macOS peut redemander une fois l’accès au trousseau.
 - L’extension de navigateur pour Mac n’existe pas encore.
 
-Détail du remplissage système : [docs/MAC-AUTOFILL.md](../docs/MAC-AUTOFILL.md). Publication, le jour où un compte Apple sera en place : [docs/MAC-PUBLICATION.md](../docs/MAC-PUBLICATION.md).
+Remplissage dans Safari et les apps : [docs/MAC-AUTOFILL.md](../docs/MAC-AUTOFILL.md). Signature et publication : [docs/MAC-PUBLICATION.md](../docs/MAC-PUBLICATION.md).
 
 ## Si tu ouvres une version d’essai non notariée
 
@@ -30,7 +28,9 @@ Ensuite, l’avertissement ne revient en principe plus.
 
 Ouvrir ou créer un coffre ; déverrouiller par mot de passe, clé secrète ou Touch ID ; liste, recherche, fiche, éditeur ; Sentinelle ; partage de coffres ; import / export ; mode voyage ; kit d’urgence ; sauvegardes ; pièces jointes (ouvrir, enregistrer, ajouter, retirer).
 
-**Pas encore, pour une installation publique sans compte Apple :** extension de remplissage installable, notarisation, extension de navigateur Mac.
+Dans l’app signée : remplissage des mots de passe, clés d’accès et codes 2FA dans Safari et les apps.
+
+**Pas encore :** extension de navigateur Mac.
 
 ## Pour compiler (développeurs)
 
@@ -39,7 +39,7 @@ macos/
   Package.swift
     Sources/CoffreKit/     cœur : format du coffre, fusion, 2FA, générateur, Sentinelle
     Sources/CoffreMac/     application SwiftUI
-    Sources/CoffreAutoFill/ code du remplissage système (compile, sans extension signée dans le dmg d’essai)
+    Sources/CoffreAutoFill/ remplissage dans Safari et les apps (Sources/AutoFillHost/ : son programme)
     Tests/CoffreKitTests/  tests, dont l’ouverture de coffres créés par Windows
     scripts/build-app.sh   asukey.app + asukey-<version>-mac.dmg
 ```

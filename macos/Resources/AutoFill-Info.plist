@@ -3,9 +3,13 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key><string>asukey</string>
-	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleExecutable</key><string>asukey-autofill</string>
 	<key>CFBundleIdentifier</key><string>dev.sierrda.asukey.autofill</string>
-	<key>CFBundleName</key><string>asukey AutoFill</string>
+	<key>CFBundleName</key><string>asukey</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleDevelopmentRegion</key><string>fr</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>CFBundlePackageType</key><string>XPC!</string>
 	<key>CFBundleShortVersionString</key><string>1.0.1</string>
 	<key>CFBundleVersion</key><string>1.0.1</string>
@@ -17,14 +21,15 @@
 			<dict>
 				<key>ProvidesPasswords</key><true/>
 				<key>ProvidesPasskeys</key><true/>
+				<key>ProvidesOneTimeCodes</key><true/>
 			</dict>
 			<key>ASCredentialProviderExtensionShowsConfigurationUI</key>
-			<true/>
+			<false/>
 		</dict>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.authentication-services-credential-provider-ui</string>
 		<key>NSExtensionPrincipalClass</key>
-		<string>$(PRODUCT_MODULE_NAME).CredentialProviderViewController</string>
+		<string>CredentialProviderViewController</string>
 	</dict>
 </dict>
 </plist>

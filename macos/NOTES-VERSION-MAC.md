@@ -9,6 +9,13 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (27 décembre 2026) : remplissage dans Safari et les apps
+
+- **Mots de passe** proposés par Safari et les autres apps, avec Touch ID ou le mot de passe maître à chaque fois. À activer dans Réglages › Navigateur.
+- **Clés d'accès** (macOS 14 et plus) : connexion et création. Une clé créée dans Safari rejoint le coffre au déverrouillage suivant d'asukey.
+- **Codes 2FA** (macOS 15 et plus).
+- **Site trompeur** : une alerte si l'adresse imite celle d'un site du coffre, et une confirmation avant de remplir.
+
 ## Prévu (travail du 27 décembre 2026) : interface plus cohérente
 
 - **Suki** : ses conseils suivent l'écran affiché, proposent une action et donnent la date d'expiration. Le clavier entre dans sa bulle et Échap la replie.

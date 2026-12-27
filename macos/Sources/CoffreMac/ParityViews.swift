@@ -517,17 +517,11 @@ enum CapturePrivacy {
 struct BrowserTab: View {
     var body: some View {
         Form {
+            AutoFillSettings()
             Section {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Remplissage dans Safari et les apps")
-                        Text("Pas encore disponible : l'extension est prête, mais son installation demande une signature d'Apple.")
-                            .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                } icon: { Image(systemName: "safari").foregroundStyle(.secondary) }
-                Label {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("En attendant, l'accès rapide")
+                        Text("Accès rapide")
                         Text("L'icône d'asukey dans la barre des menus retrouve un élément et copie son mot de passe.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }

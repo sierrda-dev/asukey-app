@@ -82,9 +82,10 @@ enum Keychain {
 
     private static func vaultKey(_ url: URL) -> String { url.standardizedFileURL.path }
 
-    static func storeDataKey(_ key: [UInt8], for url: URL) { set(Data(key), kind: "dek", key: vaultKey(url)) }
+    // L'extension de remplissage a sa propre copie, dans le trousseau partagé (AutoFillKeychain).
+    static func storeDataKey(_ key: [UInt8], for url: URL) { set(Data(key), kind: "dek", key: vaultKey(url)); AutoFillKeychain.storeDataKey(key) }
     static func hasDataKey(for url: URL) -> Bool { get(kind: "dek", key: vaultKey(url)) != nil }
-    static func removeDataKey(for url: URL) { remove(kind: "dek", key: vaultKey(url)) }
+    static func removeDataKey(for url: URL) { remove(kind: "dek", key: vaultKey(url)); AutoFillKeychain.removeDataKey() }
 
     static func dataKey(for url: URL) async -> [UInt8]? {
         guard let d = get(kind: "dek", key: vaultKey(url)) else { return nil }
@@ -95,5 +96,5 @@ enum Keychain {
     // MARK: Clés secrètes
 
     static func secretKey(id: String) -> String? { get(kind: "sk", key: id).flatMap { String(data: $0, encoding: .utf8) } }
-    static func storeSecretKey(_ key: String, id: String) { set(Data(key.utf8), kind: "sk", key: id) }
+    static func storeSecretKey(_ key: String, id: String) { set(Data(key.utf8), kind: "sk", key: id); AutoFillKeychain.storeSecretKey(key, id: id) }
 }
