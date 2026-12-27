@@ -45,10 +45,26 @@ public static class V100VaultLockTests
         }
     }
 
+    /// <summary>
+    /// Attend la fin tant que le travail avance ; faux après 90 secondes sans un seul pas. Un interblocage n'avance plus du
+    /// tout, une machine de CI lente avance : une durée totale ne permettait pas de les distinguer.
+    /// </summary>
+    private static bool Finish(Task[] tasks, Func<int> steps)
+    {
+        var last = steps(); var idle = System.Diagnostics.Stopwatch.StartNew();
+        while (!Task.WaitAll(tasks, TimeSpan.FromSeconds(1)))
+        {
+            if (steps() is var now && now != last) { last = now; idle.Restart(); }
+            else if (idle.Elapsed > TimeSpan.FromSeconds(90)) return false;
+        }
+        return true;
+    }
+
     private static void RunMutationRound(VaultSession s, int threads, int perThread, ConcurrentBag<string> ids)
     {
         var errors = new ConcurrentBag<Exception>();
         using var start = new ManualResetEventSlim(false);
+        var steps = 0;
         var workers = new Task[threads + 2];
         for (var t = 0; t < threads; t++)
         {
@@ -67,6 +83,7 @@ public static class V100VaultLockTests
                         s.SetFavorite(it.Id, true);
                         s.Log("lock_test", it);
                         ids.Add(it.Id);
+                        Interlocked.Increment(ref steps);
                     }
                 }
                 catch (Exception e) { errors.Add(e); }
@@ -75,7 +92,7 @@ public static class V100VaultLockTests
         workers[threads] = Task.Run(() =>
         {
             start.Wait();
-            try { for (var i = 0; i < 180; i++) { s.Save(); s.SyncFromDisk(); } }
+            try { for (var i = 0; i < 180; i++) { s.Save(); s.SyncFromDisk(); Interlocked.Increment(ref steps); } }
             catch (Exception e) { errors.Add(e); }
         });
         workers[threads + 1] = Task.Run(() =>
@@ -89,13 +106,14 @@ public static class V100VaultLockTests
                     draft.Title = "brouillon " + i;
                     s.KeepDraft(draft);
                     s.LogAccess("copy", draft);
+                    Interlocked.Increment(ref steps);
                 }
             }
             catch (Exception e) { errors.Add(e); }
         });
 
         start.Set();
-        Assert.True(Task.WaitAll(workers, TimeSpan.FromSeconds(90)), "les accès concurrents se terminent (pas d'interblocage)");
+        Assert.True(Finish(workers, () => Volatile.Read(ref steps)), "les accès concurrents se terminent (pas d'interblocage)");
         Assert.True(errors.IsEmpty, "aucune exception pendant les accès concurrents : " + string.Join(" | ", errors.Select(e => e.GetType().Name + " " + e.Message)));
         s.Save();
     }
@@ -135,6 +153,7 @@ public static class V100VaultLockTests
     {
         var errors = new ConcurrentBag<Exception>();
         using var start = new ManualResetEventSlim(false);
+        var steps = 0;
         var edit = Task.Run(() =>
         {
             start.Wait();
@@ -146,6 +165,7 @@ public static class V100VaultLockTests
                     it.Title = "pendant-fusion-" + Guid.NewGuid().ToString("N");
                     local.Upsert(it);
                     added.Add(it.Id);
+                    Interlocked.Increment(ref steps);
                 }
             }
             catch (Exception e) { errors.Add(e); }
@@ -153,11 +173,11 @@ public static class V100VaultLockTests
         var merge = Task.Run(() =>
         {
             start.Wait();
-            try { for (var i = 0; i < 50; i++) local.MergeFrom(remote); }
+            try { for (var i = 0; i < 50; i++) { local.MergeFrom(remote); Interlocked.Increment(ref steps); } }
             catch (Exception e) { errors.Add(e); }
         });
         start.Set();
-        Assert.True(Task.WaitAll([edit, merge], TimeSpan.FromSeconds(90)), "fusion concurrente terminée (pas d'interblocage)");
+        Assert.True(Finish([edit, merge], () => Volatile.Read(ref steps)), "fusion concurrente terminée (pas d'interblocage)");
         Assert.True(errors.IsEmpty, "fusion concurrente sans exception : " + string.Join(" | ", errors.Select(e => e.GetType().Name + " " + e.Message)));
     }
 }

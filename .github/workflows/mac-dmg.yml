@@ -22,15 +22,21 @@ on:
         # Intel par défaut : les machines Apple Silicon manquent souvent, et un job resté 15 minutes sans machine est annulé.
         options: [macos-26-intel, macos-26]
         default: macos-26-intel
+      reprendre:
+        description: "Numéro d'une construction dont Apple n'avait pas encore répondu : agrafe son dmg sans tout reconstruire"
+        type: string
+        default: ''
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   dmg:
     name: asukey-mac.dmg
+    if: inputs.reprendre == ''
     runs-on: ${{ inputs.machine }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
 
@@ -65,12 +71,27 @@ jobs:
         run: |
           KEYCHAIN="$RUNNER_TEMP/asukey.keychain-db"
           PASS=$(openssl rand -hex 24)
-          printf '%s' "$CERT" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          P12="$RUNNER_TEMP/cert.p12"
+          fail() { rm -f "$P12"; echo "::error::$1"; exit 1; }
+          printf '%s' "$CERT" | tr -d '[:space:]' | base64 -D > "$P12" || fail "ASUKEY_MAC_CERT_P12 n'est pas du base64."
+          # Dire ce que contient le secret, sans rien en montrer : « security » répond « Unknown format » dans tous les cas.
+          echo "ASUKEY_MAC_CERT_P12 : $(wc -c < "$P12" | tr -d ' ') octets"
+          TYPE=$(openssl asn1parse -inform DER -in "$P12" 2>/dev/null | head -2 | tail -1 || true)
+          case "$TYPE" in
+            *INTEGER*:03*) ;;
+            *signedData*) fail "ASUKEY_MAC_CERT_P12 contient un profil (.provisionprofile), pas le certificat .p12." ;;
+            *SEQUENCE*) fail "ASUKEY_MAC_CERT_P12 contient un certificat .cer sans clé privée : il faut l'export .p12." ;;
+            *) fail "ASUKEY_MAC_CERT_P12 ne contient pas de fichier .p12." ;;
+          esac
+          if ! openssl pkcs12 -in "$P12" -noout -passin env:CERT_PASSWORD 2>/dev/null \
+            && ! openssl pkcs12 -legacy -in "$P12" -noout -passin env:CERT_PASSWORD 2>/dev/null; then
+            echo "::warning::Le fichier est bien un .p12, mais ASUKEY_MAC_CERT_PASSWORD ne semble pas être son mot de passe."
+          fi
           security create-keychain -p "$PASS" "$KEYCHAIN"
           security set-keychain-settings -lut 5400 "$KEYCHAIN"
           security unlock-keychain -p "$PASS" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
-          rm -f "$RUNNER_TEMP/cert.p12"
+          security import "$P12" -f pkcs12 -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$P12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$PASS" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
           if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -qF "$DEVELOPER_ID"; then
@@ -91,6 +112,8 @@ jobs:
       - name: Construire le dmg (ad hoc si pas de secrets / notarize=false)
         working-directory: macos
         env:
+          # Apple répond d'habitude en quelques minutes, mais les premiers envois d'un compte peuvent attendre des heures.
+          NOTARY_TIMEOUT: 25m
           SKIP_TESTS: ${{ inputs.skip_tests && '1' || '' }}
           # Passés seulement si ready+notarize ; sinon chaînes vides → signature ad hoc.
           DEVELOPER_ID: ${{ (steps.apple.outputs.ready == 'true' && inputs.notarize) && secrets.ASUKEY_MAC_DEVELOPER_ID || '' }}
@@ -111,4 +134,59 @@ jobs:
         with:
           name: asukey-mac-dmg
           path: macos/dist/asukey-*-mac.dmg
+          if-no-files-found: error
+
+      # Notarisation refusée ou trop longue : le dmg signé reste disponible pour un essai, sous un autre nom.
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: asukey-mac-dmg-non-notarise
+          path: macos/dist/asukey-*-mac.dmg
+          if-no-files-found: ignore
+
+  # Suite d'une notarisation trop longue : Apple a gardé l'envoi, il ne manque que l'agrafe.
+  agrafer:
+    name: Agrafer un dmg déjà envoyé à Apple
+    if: inputs.reprendre != ''
+    runs-on: ${{ inputs.machine }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: asukey-mac-dmg-non-notarise
+          path: dist
+          run-id: ${{ inputs.reprendre }}
+          github-token: ${{ github.token }}
+
+      - name: Réponses d'Apple aux derniers envois
+        continue-on-error: true
+        env:
+          API_KEY: ${{ secrets.ASUKEY_MAC_API_KEY_P8 }}
+          API_KEY_ID: ${{ secrets.ASUKEY_MAC_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.ASUKEY_MAC_API_ISSUER }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077; printf '%s\n' "$API_KEY" > "$KEY")
+          xcrun notarytool history --key "$KEY" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" | head -40
+
+      - name: Agrafer (30 minutes au plus)
+        run: |
+          DMG=$(ls dist/asukey-*-mac.dmg)
+          for _ in $(seq 30); do
+            if xcrun stapler staple "$DMG"; then
+              xcrun stapler validate "$DMG"
+              spctl -a -t open --context context:primary-signature -v "$DMG"
+              shasum -a 256 "$DMG"
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::Apple n'a toujours pas validé ce dmg. Relance plus tard avec le même numéro."
+          exit 1
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: asukey-mac-dmg
+          path: dist/asukey-*-mac.dmg
           if-no-files-found: error

@@ -2,6 +2,7 @@
 
 Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encore disponible.
 À remettre dans docs/CHANGELOG.md le jour de sa sortie.
+Première version publique : **1.0.1**, comme Windows. Toutes les rubriques ci-dessous en font partie.
 
 **Jour J (P0)** — voir aussi `docs/MAC-PUBLICATION.md` :
 

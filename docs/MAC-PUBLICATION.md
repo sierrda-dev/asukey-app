@@ -129,7 +129,7 @@ Checklist sortie :
 | Workflow | Rôle |
 |---|---|
 | `ci.yml` → job `mac-core` | `swift test` + `swift build -c release` + `CoffreAutoFill` (chaque PR) |
-| `mac-dmg.yml` | Manuel : artefact `asukey-mac-dmg` ; notarise si secrets présents |
+| `mac-dmg.yml` | Manuel : artefact `asukey-mac-dmg` ; notarise si secrets présents. Si Apple met plus de 25 min à répondre : relancer avec le numéro de la construction dans `reprendre`, le dmg est agrafé sans être reconstruit |
 
 La CI ne publie **pas** sur GitHub Releases : la signature de `version.json` reste sur le PC
 éditeur (`tools/signing-key.ps1`), comme pour Windows.
