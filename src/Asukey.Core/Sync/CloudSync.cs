@@ -19,6 +19,21 @@ public sealed class CloudLink
     public string? AttachmentsFolderId { get; set; }
     public string? Rev { get; set; }                  // version distante lue ou écrite en dernier
     public string? LocalHash { get; set; }            // empreinte du fichier local à ce moment-là
+    /// <summary>Fichier du coffre local auquel cette liaison est rattachée (Windows) ; null : non rattachée à un chemin.</summary>
+    public string? VaultPath { get; set; }
+    /// <summary>Empreinte du coffre vérifié lors d'une synchronisation coffre ouvert.</summary>
+    public string? VaultId { get; set; }
+    /// <summary>Empreinte de l'enveloppe de clé du dernier fichier reconnu : contrôle l'envoi coffre verrouillé.</summary>
+    public string? WrapHash { get; set; }
+
+    /// <summary>Vrai si cette liaison concerne le coffre local <paramref name="path"/>.</summary>
+    public bool BelongsTo(string path) => VaultPath == null || SamePath(VaultPath, path);
+
+    public static bool SamePath(string a, string b)
+    {
+        try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+    }
     public DateTime? LastSync { get; set; }
     public string? LastError { get; set; }
     /// <summary>Jetons du compte, chiffrés par Windows (DPAPI) pour cet utilisateur et cet appareil.</summary>
@@ -190,10 +205,38 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
     public static string Hash(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
     private static string? LocalHashOf(string path) => File.Exists(path) ? Hash(File.ReadAllBytes(path)) : null;
 
+    private static string? WrapHashOf(byte[] data)
+    {
+        try
+        {
+            var f = VaultFile.Parse(Encoding.UTF8.GetString(data));
+            return f.Wrap == null ? null : Hash(Encoding.UTF8.GetBytes(f.SaltB64 + "|" + f.Wrap.ToJsonString()));
+        }
+        catch (VaultException) { return null; }
+    }
+
+    private static VaultException OtherVault() => new("SYNC_OTHER", "Le fichier synchronisé appartient à un autre coffre");
+
+    /// <summary>
+    /// Juste avant le verrouillage : retient l'enveloppe de clé actuelle si ce coffre est bien celui de la liaison
+    /// (mot de passe changé depuis la dernière synchronisation). L'envoi coffre verrouillé reste alors possible.
+    /// </summary>
+    public static void RememberBeforeLock(CloudLink link, VaultSession s)
+    {
+        if (link.VaultId == null || !link.BelongsTo(s.FilePath)) return;
+        try
+        {
+            if (s.CloudIdentity() != link.VaultId) return;
+            var bytes = File.ReadAllBytes(s.FilePath);
+            if (s.Owns(bytes)) link.WrapHash = WrapHashOf(bytes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ObjectDisposedException) { }
+    }
+
     /// <summary>Coffre verrouillé : récupère la version distante si le fichier local n'a pas bougé. Vrai si remplacé.</summary>
     public async Task<bool> PullBeforeUnlockAsync(string localPath, CancellationToken ct = default)
     {
-        if (Link.FileId == null) return false;
+        if (Link.FileId == null || !Link.BelongsTo(localPath)) return false;
         var remote = await Store.StatAsync(Link.FileId, ct);
         if (remote == null || remote.Rev == Link.Rev) return false;
         var local = LocalHashOf(localPath);
@@ -212,10 +255,13 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
     /// </summary>
     public async Task<bool> PushWhileLockedAsync(string localPath, CancellationToken ct = default)
     {
-        if (Link.FileId == null || !File.Exists(localPath)) return false;
+        // Sans révision connue, l'envoi écraserait le fichier distant sans contrôle.
+        if (Link.FileId == null || string.IsNullOrEmpty(Link.Rev) || !Link.BelongsTo(localPath) || !File.Exists(localPath)) return false;
         var bytes = await File.ReadAllBytesAsync(localPath, ct);
         var hash = Hash(bytes);
         if (hash == Link.LocalHash) return false;
+        // Enveloppe inconnue : peut-être un autre coffre. La vérification se fera au prochain déverrouillage.
+        if (Link.WrapHash == null || WrapHashOf(bytes) != Link.WrapHash) return false;
         try
         {
             var up = await Store.UploadAsync(Link.FolderId, Link.FileName, Link.FileId, bytes, Link.Rev, ct);
@@ -228,6 +274,9 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
     /// <summary>Coffre ouvert : fusionne la version distante puis envoie la version locale si elle a changé.</summary>
     public async Task<CloudSyncResult> SyncAsync(VaultSession s, CancellationToken ct = default)
     {
+        if (!Link.BelongsTo(s.FilePath)) throw OtherVault();
+        var id = s.CloudIdentity();
+        if (Link.VaultId != null && Link.VaultId != id) throw OtherVault();
         var downloaded = false; var uploaded = false;
         for (var attempt = 0; attempt < 4; attempt++)
         {
@@ -246,7 +295,15 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
                 Link.Rev = remote.Rev; downloaded = true;
             }
             var local = await File.ReadAllBytesAsync(s.FilePath, ct);
+            if (!s.Owns(local)) throw OtherVault();
             var hash = Hash(local);
+            if (Link.VaultId == null)
+            {
+                // Liaison pas encore vérifiée : le fichier distant doit être ce même coffre avant tout envoi.
+                if (remote != null && !downloaded && hash != Link.LocalHash && !s.Owns(await Store.DownloadAsync(remote.Id, ct), legacy: true)) throw OtherVault();
+                Link.VaultId = id;
+            }
+            Link.WrapHash = WrapHashOf(local);
             if (Link.FileId != null && hash == Link.LocalHash) break; // rien de nouveau ici : rien à envoyer
             try
             {
@@ -295,6 +352,18 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
     public async Task<CloudItem?> FindExistingAsync(CancellationToken ct = default)
         => (await Store.ListAsync(Link.FolderId, ct)).FirstOrDefault(i => !i.IsFolder && string.Equals(i.Name, Link.FileName, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Relie le coffre ouvert à ce dossier et fait la première synchronisation. Lève une erreur si la liaison n'aboutit
+    /// pas à une révision connue : l'appelant n'enregistre le lien qu'après ce succès.
+    /// </summary>
+    public async Task LinkAsync(VaultSession s, CancellationToken ct = default)
+    {
+        if (await FindExistingAsync(ct) is { } existing) { Link.FileId = existing.Id; Link.Rev = null; }
+        await SyncAsync(s, ct);
+        if (Link.FileId == null || string.IsNullOrEmpty(Link.Rev))
+            throw new CloudException(Asukey.Core.L10n.Strings.T("La synchronisation n'a pas pu démarrer avec ce dossier. Réessaie."));
+    }
+
     /// <summary>Nouvel appareil : télécharge le coffre du dossier vers <paramref name="localPath"/> (coffre verrouillé).</summary>
     public async Task DownloadToAsync(CloudItem file, string localPath, CancellationToken ct = default)
     {
@@ -303,5 +372,6 @@ public sealed class CloudSync(ICloudStore store, CloudLink link)
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(localPath))!);
         VaultFile.WriteAtomic(localPath, Encoding.UTF8.GetString(bytes));
         Link.FileId = file.Id; Link.FileName = file.Name; Link.Rev = file.Rev; Link.LocalHash = Hash(File.ReadAllBytes(localPath)); Link.LastSync = DateTime.UtcNow;
+        Link.VaultId = null; Link.WrapHash = WrapHashOf(bytes);
     }
 }

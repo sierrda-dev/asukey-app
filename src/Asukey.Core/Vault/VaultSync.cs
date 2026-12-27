@@ -101,8 +101,27 @@ public sealed partial class VaultSession
         return true;
     });
 
+    /// <summary>Empreinte stable de ce coffre, tirée de la clé des données : sert à rattacher une liaison cloud à un seul coffre.</summary>
+    internal string CloudIdentity() => WithWriteLock(() =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(_dek, "asukey-cloud-vault"u8).AsSpan(0, 16)));
+
+    /// <summary>Vrai si ce fichier de coffre a été chiffré avec la clé des données de cette session.</summary>
+    internal bool Owns(byte[] file, bool legacy = false) => WithWriteLock(() =>
+    {
+        try
+        {
+            var f = VaultFile.Parse(System.Text.Encoding.UTF8.GetString(file));
+            if (f.Version != 3) return legacy;
+            CryptographicOperations.ZeroMemory(f.Decrypt(_dek));
+            return true;
+        }
+        catch (VaultException) { return false; }
+    });
+
     /// <summary>Même fusion que <see cref="MergeFrom"/>, hors du fil appelant.</summary>
     public Task<bool> MergeFromAsync(string path) => Task.Run(() => MergeFrom(path));
+
+    internal void MergeDiskChanges() => MergeIfChangedOnDisk();
 
     /// <summary>Le fichier a changé depuis notre dernière lecture/écriture : on le relit et on fusionne.</summary>
     private bool MergeIfChangedOnDisk()
@@ -141,7 +160,9 @@ public sealed partial class VaultSession
         {
             _wrap = f.Wrap; _salt = f.Salt; _kdf = f.Kdf; _recovery = f.Recovery ?? _recovery; keys = true;
         }
-        return Merge(Data, remote, remote.Updated > _seenUpdated) | keys;
+        var changed = Merge(Data, remote, remote.Updated > _seenUpdated) | keys;
+        Shared.Rebind();
+        return changed;
     }
 
     /// <summary>

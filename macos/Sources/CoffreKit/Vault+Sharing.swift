@@ -211,12 +211,19 @@ extension Vault {
     /// Arrête le partage (propriétaire) : les éléments reviennent dans ton coffre et le fichier partagé est supprimé.
     public func stopSharing(_ vaultId: String) throws {
         guard isOwner(vaultId), let sv = shared[vaultId], let st = sv.state else { throw ShareError("NOT_OWNER") }
+        mergeDiskChanges()
         let favs = Set((data["sharedFavs"]?.array ?? []).compactMap { $0.string })
+        let tombs = data["tombs"]?.object ?? [:]
+        let now = Bytes.nowMs()
         var back: [JSON] = []
         for var it in st.payload["items"]?.array ?? [] {
+            let id = it["id"]?.string ?? ""
             it["vaultId"] = .string(vaultId)
-            it["fav"] = .bool(favs.contains(it["id"]?.string ?? ""))
+            it["fav"] = .bool(favs.contains(id))
             it["by"] = nil
+            // Daté après la tombe laissée au début du partage : sinon la fusion suivante efface l'élément.
+            let last = max(tombs[id]?.int64 ?? 0, it["updated"]?.int64 ?? 0)
+            it["updated"] = .number(Double(max(now, last + 1)))
             back.append(it)
         }
         let file = sv.url

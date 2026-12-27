@@ -120,6 +120,7 @@ sealed class CloudService
             Provider = provider, Account = await store.AccountAsync(ct), FolderId = c.FolderId, FolderPath = c.FolderPath,
             FileName = c.Item.Name, Token = DeviceProtector.Protect(token.ToJson()),
         };
+        if (string.IsNullOrEmpty(c.Item.Rev)) throw new CloudException(T("La synchronisation n'a pas pu démarrer avec ce dossier. Réessaie."));
         App.Lock();
         var tmp = App.VaultPath + ".telechargement";
         await new CloudSync(store, link).DownloadToAsync(c.Item, tmp, ct);
@@ -146,11 +147,17 @@ sealed class CloudService
             FileName = "asukey.vault", Token = DeviceProtector.Protect(token.ToJson()),
         };
         var sync = new CloudSync(store, link);
-        if (await sync.FindExistingAsync(ct) is { } existing) { link.FileId = existing.Id; link.Rev = null; }
-        App.Settings.Cloud = link;
-        App.SaveSettings();
-        if (App.Session is { } s) await sync.SyncAsync(s, ct);
-        App.SaveSettings();
+        // Le lien n'est gardé qu'une fois la première synchronisation réussie, avec une révision connue.
+        await gate.WaitAsync(ct);
+        try
+        {
+            if (App.Session is not { } s) throw new CloudException(T("Déverrouille ton coffre avant de le synchroniser."));
+            try { await Task.Run(() => sync.LinkAsync(s, ct), ct); }
+            catch (Exception e) when (e is ObjectDisposedException or InvalidOperationException) { throw new CloudException(T("Déverrouille ton coffre avant de le synchroniser.")); }
+            App.Settings.Cloud = link;
+            App.SaveSettings();
+        }
+        finally { gate.Release(); }
         StatusChanged?.Invoke();
     }
 

@@ -53,6 +53,7 @@ public sealed partial class AppHost : IBridgeHost
     public AppHost()
     {
         Settings.Enforce(Policy);
+        Settings.BindCloudToCurrentVault();
         Views.Theme.Configure(Settings); // apparence choisie (0.1.5.1)
         SiteLogos.Enabled = Settings.SiteLogos; // logos des sites (0.1.6)
         Bridge = new BridgeServer(this);
@@ -342,11 +343,14 @@ public sealed partial class AppHost : IBridgeHost
                 await Task.Delay(300).ConfigureAwait(false);
             }
         }
+        var path = s.FilePath;
+        try { if (Settings.CloudOf(path) is { } link) Asukey.Core.Sync.CloudSync.RememberBeforeLock(link, s); }
+        catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); }
         try { s.Dispose(); } catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); }
         _locking = false;
         _lockDone?.TrySetResult();
         if (failed != null) Notify(T("Les dernières modifications n'ont pas pu être enregistrées. {0}", SaveErrors.Explain(failed)));
-        _ui.TryEnqueue(() => _ = Cloud.SyncNowAsync(quiet: true)); // dernières modifications envoyées au cloud (0.1.5.1)
+        _ui.TryEnqueue(() => _ = Cloud.PushAfterLockAsync(path)); // dernières modifications envoyées au cloud (0.1.5.1)
     }
 
     /// <summary>

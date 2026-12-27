@@ -10,7 +10,35 @@ namespace Asukey.Core.Sharing;
 /// <summary>Un coffre partagé chargé en mémoire.</summary>
 public sealed class SharedVault
 {
-    public required VaultRef Ref { get; init; }
+    private VaultRef _ref;
+    private readonly VaultSession _session;
+
+    internal SharedVault(VaultSession session, VaultRef r) { _session = session; _ref = r; }
+
+    /// <summary>
+    /// Référence actuelle de ce coffre dans les données du coffre principal. Une fusion remplace ces références :
+    /// elle est donc relue par identifiant, pour que révision, clé et arrêt du partage portent sur le bon objet.
+    /// </summary>
+    public VaultRef Ref
+    {
+        get
+        {
+            var cur = _ref;
+            if (cur.Share is not { } prev) return cur;
+            VaultRef? now;
+            try { now = _session.Data.Vaults.Find(v => v.Id == cur.Id); }
+            catch (Exception e) when (e is InvalidOperationException or ArgumentException or NullReferenceException) { return cur; }
+            if (now == null || ReferenceEquals(now, cur) || now.Share is not { } next) return cur;
+            // Ne jamais reculer la révision retenue, ni perdre l'emplacement trouvé sur cet appareil.
+            if (next.OwnerSpub == prev.OwnerSpub && prev.Rev > next.Rev)
+            {
+                next.Rev = prev.Rev; next.KeyId = prev.KeyId; next.Key = prev.Key; next.Role = prev.Role;
+            }
+            if (!string.Equals(next.Path, prev.Path, StringComparison.Ordinal) && !File.Exists(next.Path) && File.Exists(prev.Path)) next.Path = prev.Path;
+            _ref = now;
+            return now;
+        }
+    }
     public SharedState? State { get; set; }
     public string Role { get; set; } = "viewer";
     public string Status { get; set; } = "loading"; // ok, missing, revoked, invalid
@@ -44,6 +72,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
     public SharedVault? Get(string vaultId) { lock (_gate) return _map.GetValueOrDefault(vaultId); }
     public IReadOnlyCollection<SharedVault> All { get { lock (_gate) return _map.Values.ToList(); } }
 
+    /// <summary>Après une fusion : chaque coffre partagé reprend sa référence actuelle.</summary>
+    internal void Rebind() { lock (_gate) foreach (var sv in _map.Values) _ = sv.Ref; }
+
     private static ShareCrypto.Pin PinOf(VaultRef r) => new(r.Share!.OwnerSpub, r.Share.Rev, r.Share.Key, r.Share.KeyId);
 
     private static bool UpdatePin(VaultRef r, SharedState st, string role)
@@ -69,7 +100,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
 
     private (bool pinChanged, bool changedItems, string? writer) LoadOne(VaultRef r)
     {
-        if (!_map.TryGetValue(r.Id, out var sv)) { sv = new SharedVault { Ref = r, Role = r.Share!.Role }; _map[r.Id] = sv; }
+        if (!_map.TryGetValue(r.Id, out var sv)) { sv = new SharedVault(session, r) { Role = r.Share!.Role }; _map[r.Id] = sv; }
         var located = false;
         if (!File.Exists(r.Share!.Path) && Locate(r) is { } found) { r.Share.Path = found; located = true; } // 0.1.5.2
         var fi = new FileInfo(r.Share!.Path);
@@ -301,7 +332,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             session.Tomb(id);
         }
         var fi = new FileInfo(file);
-        lock (_gate) { _map[vaultId] = new SharedVault { Ref = v, State = st, Role = "owner", Status = "ok", LastSync = Clock.Now(), Mtime = fi.LastWriteTimeUtc, Size = fi.Length }; InvalidateItems(); }
+        lock (_gate) { _map[vaultId] = new SharedVault(session, v) { State = st, Role = "owner", Status = "ok", LastSync = Clock.Now(), Mtime = fi.LastWriteTimeUtc, Size = fi.Length }; InvalidateItems(); }
         session.Log("share_create", detail: v.Name);
         session.Save();
         return file;
@@ -408,12 +439,18 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
 
     public void StopSharing(string vaultId) => session.WithWriteLock(() =>
     {
+        OwnerVault(vaultId);
+        session.MergeDiskChanges();
         SharedVault sv;
         lock (_gate) { sv = OwnerVault(vaultId); LoadOne(sv.Ref); }
+        var now = Clock.Now();
         foreach (var n in (JsonArray)sv.State!.Payload["items"]!)
         {
             var it = n.Deserialize<VaultItem>(Canon.Options)!;
             it.VaultId = vaultId; it.Fav = session.Data.SharedFavs.Contains(it.Id); it.By = null;
+            // Daté après la tombe laissée au début du partage : sinon la fusion suivante efface l'élément.
+            var tomb = session.Data.Tombs?.GetValueOrDefault(it.Id) ?? 0;
+            it.Updated = Math.Max(now, Math.Max(tomb, it.Updated) + 1);
             session.Data.Items.Add(it);
         }
         var file = sv.Ref.Share!.Path;

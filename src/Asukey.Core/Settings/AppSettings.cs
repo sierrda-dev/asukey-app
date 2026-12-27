@@ -43,6 +43,37 @@ public sealed class AppSettings
     public bool SiteLogos { get; set; } = true;                 // logos des sites, téléchargés depuis chaque site (0.1.6)
     /// <summary>Synchronisation directe avec OneDrive ou Google Drive (0.1.5.1) ; null : aucune.</summary>
     public Asukey.Core.Sync.CloudLink? Cloud { get; set; }
+    /// <summary>Liaisons cloud des autres coffres ouverts sur ce PC : chaque coffre garde la sienne.</summary>
+    public List<Asukey.Core.Sync.CloudLink>? OtherClouds { get; set; }
+
+    /// <summary>Liaison d'avant le rattachement à un coffre : rattachée au coffre ouvert à ce moment-là.</summary>
+    public void BindCloudToCurrentVault()
+    {
+        if (Cloud is { VaultPath: null } c && !string.IsNullOrWhiteSpace(VaultPath)) c.VaultPath = Path.GetFullPath(VaultPath);
+    }
+
+    /// <summary>Liaison cloud du coffre local <paramref name="path"/>, s'il en a une.</summary>
+    public Asukey.Core.Sync.CloudLink? CloudOf(string path)
+    {
+        if (Cloud != null && Cloud.BelongsTo(path)) return Cloud;
+        return OtherClouds?.FirstOrDefault(c => c.VaultPath != null && c.BelongsTo(path));
+    }
+
+    /// <summary>Remplace ou retire la liaison cloud du coffre <paramref name="path"/>, sans toucher à celles des autres coffres.</summary>
+    public void SetCloudOf(string path, Asukey.Core.Sync.CloudLink? link)
+    {
+        var all = new List<Asukey.Core.Sync.CloudLink>();
+        if (Cloud != null) all.Add(Cloud);
+        if (OtherClouds != null) all.AddRange(OtherClouds);
+        all.RemoveAll(c => c.BelongsTo(path) || ReferenceEquals(c, link));
+        if (link != null)
+        {
+            link.VaultPath = Path.GetFullPath(path);
+            all.Insert(0, link);
+        }
+        Cloud = all.FirstOrDefault();
+        OtherClouds = all.Count > 1 ? all.Skip(1).ToList() : null;
+    }
     public int AutoLockMinutes { get; set; } = 10;
     public bool LockOnSessionLock { get; set; } = true;
     public bool LockOnMinimize { get; set; }

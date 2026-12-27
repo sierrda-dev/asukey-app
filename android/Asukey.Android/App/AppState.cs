@@ -57,6 +57,8 @@ static class App
         VaultPath = Path.Combine(DataDir, "vault", "asukey.vault");
         Settings = AppSettings.Load(Path.Combine(DataDir, "settings.json"));
         Settings.VaultPath = VaultPath;
+        // Lien resté d'une liaison interrompue : sans révision, il ne peut pas synchroniser sans risque.
+        if (Settings.Cloud is { } stale && string.IsNullOrEmpty(stale.Rev)) Settings.Cloud = null;
         Prefs = DroidPrefs.Load(Path.Combine(DataDir, "android.json"));
         L10n.Apply(Settings.Language);
 
@@ -150,6 +152,7 @@ static class App
     static async Task FinalizeLockAsync(VaultSession s)
     {
         await Cloud.DrainAsync().ConfigureAwait(false);
+        if (Settings.Cloud is { } link) Asukey.Core.Sync.CloudSync.RememberBeforeLock(link, s);
         s.Dispose();
         _ = Cloud.SyncNowAsync(quiet: true); // dernières modifications envoyées, coffre verrouillé
     }

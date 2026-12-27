@@ -68,7 +68,7 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildSync()
     {
-        var link = _host.Settings.Cloud;
+        var link = _host.Cloud.Link;
         var desktop = SyncFolders.ProviderOf(S.FilePath);
         // Bandeau d'état (0.1.9) : service utilisé, compte, dernière synchronisation, puis la marche à suivre.
         if (_active)
@@ -252,7 +252,7 @@ public sealed partial class SettingsView : UserControl
             _host.Lock();
             return;
         }
-        if (_host.Settings.Cloud is { } direct && !await Dialogs.ConfirmAsync(null, T("Arrêter la connexion directe ?"), T("Ton coffre est synchronisé avec {0}. Le déplacer dans un dossier synchronisé arrête cette connexion.", Asukey.Core.Sync.CloudApps.Name(direct.Provider)), T("Continuer"))) return;
+        if (_host.Cloud.Link is { } direct && !await Dialogs.ConfirmAsync(null, T("Arrêter la connexion directe ?"), T("Ton coffre est synchronisé avec {0}. Le déplacer dans un dossier synchronisé arrête cette connexion.", Asukey.Core.Sync.CloudApps.Name(direct.Provider)), T("Continuer"))) return;
         if (!await Dialogs.ConfirmAsync(null, service != null ? T("Synchroniser avec {0}", service) : T("Déplacer le coffre"),
             T("asukey va se verrouiller et copier le coffre et ses pièces jointes dans « {0} ». L'ancien fichier est renommé en « .deplace » : supprime-le quand tout fonctionne. Sur tes autres appareils, choisis « Ouvrir un autre coffre… » sur l'écran de verrouillage.", folder),
             service != null ? T("Synchroniser") : T("Déplacer"))) return;
