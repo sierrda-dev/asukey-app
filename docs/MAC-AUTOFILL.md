@@ -4,7 +4,7 @@ Cette page explique le remplissage automatique d’asukey sur Mac : ce qui march
 
 Le **remplissage système** permet à Safari et aux apps de proposer tes identifiants sans ouvrir la grande fenêtre d’asukey. Sur Mac, cela passe par une petite extension appelée Credential Provider.
 
-**Aujourd’hui, cette extension n’est pas installable** dans une version publique. Le code existe et compile. Pour l’embarquer dans l’application, il faut un **compte Apple Developer payant**. Ce compte n’est pas en place pour une sortie publique. Il n’y a pas non plus de notarisation publique en ce moment.
+**Aujourd’hui, cette extension n’est pas installable** dans une version publique. Le code existe et compile. Pour l’embarquer dans l’application, il faut un **compte Apple Developer payant**. Ce compte est en cours d’activation. Il n’y a pas non plus de notarisation publique en ce moment.
 
 En attendant, tu peux toujours ouvrir le coffre dans l’application Mac (quand tu la compiles) et copier un identifiant.
 

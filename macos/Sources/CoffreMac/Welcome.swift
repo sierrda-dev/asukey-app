@@ -212,6 +212,10 @@ struct WelcomeView: View {
         .disabled(guide.busy)
         .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
         .toolbarBackground(.hidden, for: .windowToolbar)
+        // Vide, mais présente : les boutons de la fenêtre restent à la même place que dans le coffre.
+        .toolbar {
+            if !gliding { ToolbarItem(placement: .primaryAction) { Color.clear.frame(width: 1, height: 28).accessibilityHidden(true) }.plain() }
+        }
         .navigationTitle("")
         .allowsHitTesting(!gliding)
         .sheet(isPresented: $recovering) {

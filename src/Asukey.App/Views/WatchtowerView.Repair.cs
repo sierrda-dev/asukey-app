@@ -119,7 +119,7 @@ public sealed partial class WatchtowerView
                 {
                     0 => T("Ce mot de passe a servi sur plusieurs sites. Donne à celui-ci le sien."),
                     1 => T("{0} utilise le même mot de passe. Si l'un des deux fuit, l'autre tombe aussi.", same[0].Title),
-                    _ => T("{0} et {1} autre(s) utilisent le même mot de passe. Si l'un fuit, tous tombent.", same[0].Title, same.Count - 1),
+                    _ => Plural(same.Count - 1, "{0} et {1} autre utilisent le même mot de passe. Si l'un fuit, tous tombent.", "{0} et {1} autres utilisent le même mot de passe. Si l'un fuit, tous tombent.", same[0].Title, same.Count - 1),
                 };
             case "weak": return T("Ce mot de passe est facile à deviner.");
             case "old": return T("Ce mot de passe n'a pas changé depuis plus d'un an.");

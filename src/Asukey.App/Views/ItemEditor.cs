@@ -285,18 +285,21 @@ internal static class ItemEditor
                     }
                 case FieldKind.Totp:
                     {
-                        var tb = Bare(new TextBox { Text = value, PlaceholderText = T("Clé secrète ou lien otpauth://") });
+                        // Masquée comme un mot de passe : cette clé suffit à fabriquer tous les codes à venir.
+                        var tb = Bare(new PasswordBox { Password = value, PasswordRevealMode = PasswordRevealMode.Hidden, PlaceholderText = T("Clé secrète ou lien otpauth://") });
                         AutomationProperties.SetName(tb, d.Label);
+                        var see = Ui.IconButton("\uE7B3", T("Afficher ou masquer la clé"),
+                            () => tb.PasswordRevealMode = tb.PasswordRevealMode == PasswordRevealMode.Hidden ? PasswordRevealMode.Visible : PasswordRevealMode.Hidden);
                         var info = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center, FontFamily = Theme.Mono };
                         void Show()
                         {
-                            if (tb.Text.Trim().Length == 0) { info.Text = ""; return; }
-                            try { info.Text = Totp.Generate(tb.Text.Trim()).Code; }
+                            if (tb.Password.Trim().Length == 0) { info.Text = ""; return; }
+                            try { info.Text = Totp.Generate(tb.Password.Trim()).Code; }
                             catch (FormatException) { info.Text = T("Clé non reconnue"); }
                         }
-                        tb.TextChanged += (_, _) => Show(); Show();
-                        fields.Children.Add(FieldRow(Label(d.Label), tb, info));
-                        inputs[d.Key] = () => tb.Text.Trim();
+                        tb.PasswordChanged += (_, _) => Show(); Show();
+                        fields.Children.Add(FieldRow(Label(d.Label), tb, info, see));
+                        inputs[d.Key] = () => tb.Password.Trim();
                         break;
                     }
                 default:
@@ -384,7 +387,7 @@ internal static class ItemEditor
             AddSite(it.Field("url"), null);
             foreach (var c in it.Custom.Where(c => c.Type == "url")) AddSite(c.Value, c);
             body.Children.Add(siteRows);
-            body.Children.Add(Block(AddLink(T("ajouter un autre site web"), () => AddSite("", new CustomField { Id = Enc.Id(), Type = "url" }))));
+            body.Children.Add(Block(AddLink(T("Ajouter un autre site web"), () => AddSite("", new CustomField { Id = Enc.Id(), Type = "url" }))));
         }
 
         /* ---------- Champs personnalisés et « + ajouter plus » ---------- */
@@ -418,7 +421,7 @@ internal static class ItemEditor
         {
             // Environnement (éléments créés avant la 0.2.0) : une variable par champ.
             if (customRows.Count == 0) AddCustom(new CustomField { Id = Enc.Id(), Type = "secret" });
-            body.Children.Add(Block(AddLink(T("ajouter une variable"), () => AddCustom(new CustomField { Id = Enc.Id(), Type = "secret" }))));
+            body.Children.Add(Block(AddLink(T("Ajouter une variable"), () => AddCustom(new CustomField { Id = Enc.Id(), Type = "secret" }))));
         }
 
         var addMenu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
@@ -440,15 +443,15 @@ internal static class ItemEditor
             }
         }
         addMenu.Opening += (_, _) => RefreshAddMenu();
-        var addMore = AddLink(T("ajouter plus"), () => { }, chevron: true);
+        var addMore = AddLink(T("Ajouter un champ"), () => { }, chevron: true);
         addMore.Flyout = addMenu;
         RefreshAddMenu();
         body.Children.Add(Block(addMore));
 
         /* ---------- Remarques ---------- */
-        var notes = Bare(new TextBox { Text = it.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40, PlaceholderText = T("Ajoute ici une remarque sur cet élément.") });
-        AutomationProperties.SetName(notes, T("Remarques"));
-        body.Children.Add(Block(new StackPanel { Padding = new Thickness(0, 9, 0, 12), Children = { Label(T("remarques")), notes } }));
+        var notes = Bare(new TextBox { Text = it.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40, PlaceholderText = T("Ajoute une note sur cet élément.") });
+        AutomationProperties.SetName(notes, T("Notes"));
+        body.Children.Add(Block(new StackPanel { Padding = new Thickness(0, 9, 0, 12), Children = { Label(T("Notes")), notes } }));
 
         /* ---------- Tags ---------- */
         var tagList = it.Tags.ToList();

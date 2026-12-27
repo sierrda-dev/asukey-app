@@ -41,15 +41,41 @@ jobs:
           API_KEY_ID: ${{ secrets.ASUKEY_MAC_API_KEY_ID }}
           API_ISSUER: ${{ secrets.ASUKEY_MAC_API_ISSUER }}
           API_KEY: ${{ secrets.ASUKEY_MAC_API_KEY_P8 }}
+          CERT: ${{ secrets.ASUKEY_MAC_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.ASUKEY_MAC_CERT_PASSWORD }}
         run: |
-          if [ -n "${DEVELOPER_ID}" ] && [ -n "${API_KEY_ID}" ] && [ -n "${API_ISSUER}" ] && [ -n "${API_KEY}" ]; then
+          if [ -n "${DEVELOPER_ID}" ] && [ -n "${API_KEY_ID}" ] && [ -n "${API_ISSUER}" ] && [ -n "${API_KEY}" ] && [ -n "${CERT}" ] && [ -n "${CERT_PASSWORD}" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "Secrets Apple : présents (notarisation possible)."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "Secrets Apple : absents ou incomplets — dmg ad hoc uniquement."
             echo "Noms attendus : ASUKEY_MAC_DEVELOPER_ID, ASUKEY_MAC_API_KEY_ID,"
-            echo "ASUKEY_MAC_API_ISSUER, ASUKEY_MAC_API_KEY_P8 (voir docs/MAC-PUBLICATION.md)."
+            echo "ASUKEY_MAC_API_ISSUER, ASUKEY_MAC_API_KEY_P8, ASUKEY_MAC_CERT_P12,"
+            echo "ASUKEY_MAC_CERT_PASSWORD (voir docs/MAC-PUBLICATION.md)."
+          fi
+
+      # codesign cherche l'identité dans un trousseau : la machine de GitHub n'a pas le certificat.
+      - name: Importer le certificat Developer ID dans un trousseau temporaire
+        if: steps.apple.outputs.ready == 'true' && inputs.notarize
+        env:
+          CERT: ${{ secrets.ASUKEY_MAC_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.ASUKEY_MAC_CERT_PASSWORD }}
+          DEVELOPER_ID: ${{ secrets.ASUKEY_MAC_DEVELOPER_ID }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/asukey.keychain-db"
+          PASS=$(openssl rand -hex 24)
+          printf '%s' "$CERT" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 5400 "$KEYCHAIN"
+          security unlock-keychain -p "$PASS" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASS" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
+          if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -qF "$DEVELOPER_ID"; then
+            echo "::error::Le certificat importé ne correspond pas à ASUKEY_MAC_DEVELOPER_ID, ou sa clé privée manque dans le .p12."
+            exit 1
           fi
 
       - name: Préparer la clé API (.p8) hors logs
@@ -72,37 +98,11 @@ jobs:
           APPLE_API_ISSUER: ${{ (steps.apple.outputs.ready == 'true' && inputs.notarize) && secrets.ASUKEY_MAC_API_ISSUER || '' }}
         run: bash scripts/build-app.sh
 
-      - name: ESSAI actions
+      - name: Effacer le certificat et la clé
         if: always()
-        working-directory: macos
         run: |
-          set +e
-          find dist/asukey.app -type f; cat dist/asukey.app/Contents/Resources/fr.lproj/AppShortcuts.strings
-          mkdir -p dist/essai ~/coffre; cp -R Tests/Captures/. ~/coffre/
-          B=dev.sierrda.asukey
-          defaults write $B vaultPath "$HOME/coffre/asukey-demo.vault"; defaults write $B spotlightItems -bool true
-          defaults write $B updatesCheck -bool false; defaults write $B autoBackup -bool false; defaults write $B siteLogos -bool false
-          sudo mdutil -a -s; sudo mdutil -i on /
-          cp -R dist/asukey.app /Applications/
-          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/asukey.app
-          key() { osascript -e "tell application \"System Events\" to $1"; }
-          pic() { screencapture -x "dist/essai/$1.png"; }
-          open /Applications/asukey.app; sleep 12
-          key 'keystroke "Lavande-Phare-Mistral-2026"'; sleep 1; key 'key code 36'; sleep 12; pic 1-ouvert
-          ls -la "$HOME/Library/Application Support/$B"; head -c 600 "$HOME/Library/Application Support/$B/spotlight.json"
-          spot() { key 'keystroke space using command down'; sleep 3; }
-          spot; key 'key code 36'; sleep 2; key 'key code 53'; key 'key code 53'; sleep 1
-          open -a Finder; sleep 1
-          spot; key 'keystroke "nebula mail"'; sleep 8; pic 2-spotlight-fiche; key 'key code 36'; sleep 5; pic 3-fiche-ouverte
-          open -a Finder; sleep 1
-          for q in "asukey" "verrouiller"; do spot; key "keystroke \"$q\""; sleep 8; pic "4-spotlight-$q"; key 'key code 53'; key 'key code 53'; sleep 1; done
-          spot; key 'keystroke "3" using command down'; sleep 3; key 'keystroke "asukey"'; sleep 6; pic 5-spotlight-actions; key 'key code 53'; key 'key code 53'; key 'key code 53'; sleep 1
-          open -a Shortcuts; sleep 10; key 'keystroke "n" using command down'; sleep 6; pic 6-raccourcis; key 'keystroke "f" using command down'; sleep 1; key 'keystroke "asukey"'; sleep 6; pic 7-raccourcis-actions
-          log show --last 5m --predicate 'process == "asukey"' --style compact | grep -i "spotlight\|appintents" | tail -40
-          true
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with: { name: essai, path: macos/dist/essai/, if-no-files-found: ignore }
+          security delete-keychain "$RUNNER_TEMP/asukey.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AuthKey.p8"
 
       - name: Empreinte SHA-256
         run: shasum -a 256 macos/dist/asukey-*-mac.dmg

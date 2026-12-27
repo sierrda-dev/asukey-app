@@ -44,7 +44,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         {
             var narrow = e.NewSize.Width < 760;
             navCol.Width = new GridLength(narrow ? 190 : 232);
-            _root.Padding = narrow ? new Thickness(20, 20, 20, 40) : new Thickness(40, 28, 40, 88);
+            _root.Padding = narrow ? new Thickness(20, 20, 20, 88) : new Thickness(40, 28, 40, 88);
         };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var navScroll = new ScrollViewer { Content = _nav, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };
@@ -211,10 +211,10 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     {
         return new (string Name, string Glyph)[]
         {
-            (T("Sécurité"), "\uE72E"), (T("Clés d'accès"), "\uE8D7"), (T("Confidentialité"), "\uE72E"), (T("Navigateur"), "\uE774"),
+            (T("Sécurité"), "\uE72E"), (T("Clés d'accès"), "\uE8D7"), (T("Confidentialité"), "\uED1A"), (T("Navigateur"), "\uE774"),
             (T("Mode voyage"), "\uE709"), (T("Synchronisation"), "\uE895"), (T("Sauvegardes"), "\uE74E"),
             (T("Importer et exporter"), "\uE896"), (T("Accès d'urgence"), "\uEA18"),
-            (T("Clés SSH"), "\uE8D7"), (T("Journal d'activité"), "\uE81C"),
+            (T("Clés SSH"), "\uE756"), (T("Journal d'activité"), "\uE81C"),
             (T("Générateur"), "\uE72C"), (T("Apparence"), "\uE790"), (T("À propos"), "\uE946"),
         };
     }
@@ -301,13 +301,13 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         /* ---------- Passkeys de Windows (0.1.8) ---------- */
         Section(T("Clés d'accès"));
         if (!PasskeyProvider.Supported)
-            Row(T("Gestionnaire de passkeys de Windows"), T("Nécessite Windows 11 avec la mise à jour de novembre 2025 ou plus récente."), Ui.Text(T("Non disponible"), 13, muted: true));
+            Row(T("Gestionnaire de clés d'accès de Windows"), T("Nécessite Windows 11 avec la mise à jour de novembre 2025 ou plus récente."), Ui.Text(T("Non disponible"), 13, muted: true));
         else if (!Updates.IsPackaged)
-            Row(T("Gestionnaire de passkeys de Windows"), T("Windows le réserve à asukey installé, depuis le Microsoft Store ou avec l'installateur."), Ui.Text(T("Non disponible"), 13, muted: true));
+            Row(T("Gestionnaire de clés d'accès de Windows"), T("Windows le réserve à asukey installé, depuis le Microsoft Store ou avec l'installateur."), Ui.Text(T("Non disponible"), 13, muted: true));
         else
         {
-            Row(T("Gestionnaire de passkeys de Windows"),
-                T("Enregistre et utilise les passkeys des sites et des applications dans asukey, avec Windows Hello, sans l'extension."),
+            Row(T("Gestionnaire de clés d'accès de Windows"),
+                T("Enregistre et utilise les clés d'accès des sites et des applications dans asukey, avec Windows Hello, sans l'extension."),
                 Ui.Toggle(st.PasskeyProvider, async v =>
                 {
                     st.PasskeyProvider = v; Save();
@@ -318,7 +318,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                         if (await PasskeyProvider.RegisterAsync() is { } error)
                         {
                             st.PasskeyProvider = false; Save(); _host.Passkeys.Stop(unregister: false);
-                            await Dialogs.ErrorAsync(T("Windows a refusé asukey comme gestionnaire de passkeys : {0}", error));
+                            await Dialogs.ErrorAsync(T("Windows a refusé asukey comme gestionnaire de clés d'accès : {0}", error));
                         }
                         else PasskeyProvider.OpenWindowsSettings();
                     }
@@ -327,7 +327,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 }));
             if (st.PasskeyProvider)
                 Row(T("Choisir asukey dans Windows"),
-                    PasskeyProvider.EnabledInWindows() ? T("asukey est activé dans les Paramètres de Windows.") : T("Active asukey dans Paramètres › Comptes › Passkeys › Options avancées."),
+                    PasskeyProvider.EnabledInWindows() ? T("asukey est activé dans les Paramètres de Windows.") : T("Active asukey dans Paramètres › Comptes › Clés d'accès › Options avancées."),
                     Ui.Button(T("Ouvrir les Paramètres"), PasskeyProvider.OpenWindowsSettings));
         }
 
@@ -351,7 +351,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Section(T("Mode voyage"));
         if (S.Data.Travel is { } trip)
         {
-            Row(T("Mode voyage activé"), T("Depuis le {0}, {1} coffre(s) et {2} élément(s) sont hors de cet ordinateur. Sauvegardes automatiques suspendues.", Ui.Date(trip.Since), trip.Vaults.Count, trip.Items),
+            Row(T("Mode voyage activé"), T("Depuis le {0}, {1} et {2} sont hors de cet ordinateur. Sauvegardes automatiques suspendues.", Ui.Date(trip.Since), Ui.VaultCount(trip.Vaults.Count), Ui.ItemCount(trip.Items)),
                 Ui.Button(T("Désactiver…"), () => _host.Run(TravelOffAsync()), accent: true));
         }
         else
@@ -360,7 +360,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             Row(T("Mode voyage"), T("Retire de cet ordinateur les coffres qui ne sont pas « sûrs pour le voyage ». Ils sont placés dans une archive chiffrée que tu gardes ailleurs, puis réintégrés au retour."),
                 Ui.Button(T("Activer…"), () => _host.Run(TravelOnAsync())));
             Row(T("Coffres conservés"), plan.Keeping.Count > 0 ? string.Join(", ", plan.Keeping) : T("Aucun. Active « Sûr pour le voyage » dans un coffre (clic droit › Gérer le coffre…)."), new Border());
-            Row(T("Coffres retirés"), plan.Leaving.Count > 0 ? T("{0} · {1} élément(s), {2} pièce(s) jointe(s)", string.Join(", ", plan.Leaving.Select(v => v.Name)), plan.Items, plan.Attachments) : T("Aucun"), new Border());
+            Row(T("Coffres retirés"), plan.Leaving.Count > 0 ? $"{string.Join(", ", plan.Leaving.Select(v => v.Name))} · {Ui.ItemCount(plan.Items)}, {Ui.AttachmentCount(plan.Attachments)}" : T("Aucun"), new Border());
         }
 
         /* ---------- Sauvegardes ---------- */
@@ -407,7 +407,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Row(T("Agent SSH"), T("Remplace l'agent OpenSSH de Windows. git et ssh utilisent les clés du coffre, sans fichier sur le disque."),
             Ui.Toggle(st.SshAgent, v => { st.SshAgent = v; Save(); _host.StartSsh(); }));
         Row(T("Demander l'autorisation à chaque utilisation"), null, Ui.Toggle(st.SshConfirmEachUse, v => { st.SshConfirmEachUse = v; Save(); }));
-        Row(T("Clés"), T("{0} clé(s) dans le coffre.", _host.SshKeys().Count), Ui.H(8,
+        Row(T("Clés"), Plural(_host.SshKeys().Count, "{0} clé dans le coffre.", "{0} clés dans le coffre."), Ui.H(8,
             Ui.Button(T("Nouvelle clé"), () => _host.Run(_shell.NewItemAsync(Categories.SshKey))),
             Ui.Button(T("Importer une clé…"), async () =>
             {

@@ -35,6 +35,10 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 - **Fiche** : « Dupliquer », suppression d'une clé d'accès, clé d'accès proposée avant la 2FA.
 - **Densité Compact** : deux lignes dans la liste, barre latérale et Réglages resserrés.
 - **Couleurs des coffres** : la même palette que sous Windows, sur Mac et sur iPhone.
+- **Fenêtre** : les trois boutons restent à la même place entre l'écran verrouillé, l'accueil et le coffre.
+- **Écran verrouillé** : l'erreur et « Verr. Maj est activée » s'affichent juste sous le champ.
+- **Barre des menus** : un seul menu « asukey ». « Compte… » et « Verrouiller » sont sous « Réglages… », « Ouvrir un autre coffre… » dans « Fichier ».
+- **Boutons désactivés** lisibles, interrupteurs du générateur alignés à droite, plus de carré blanc dans l'historique ni dans les notes, Mode voyage plus clair.
 
 ## Prévu (travail du 26 décembre 2026, 1.0.1) : mêmes corrections que Windows 1.0.1 et l'iPhone
 

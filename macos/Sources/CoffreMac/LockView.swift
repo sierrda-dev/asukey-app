@@ -141,25 +141,24 @@ struct LockView: View {
                     TextField("Clé secrète (C7-…), depuis ton kit d'urgence", text: $secretKey)
                         .modifier(PillField(height: 42)).font(.system(.body, design: .monospaced))
                 }
-                Button("Mot de passe oublié ?") { recovering = true }
-                    .buttonStyle(.plain).foregroundStyle(Theme.link).padding(.top, 2)
+                // L'erreur ou Verr. Maj, juste sous le champ : elle pousse le lien vers le bas, le bloc ne bouge pas (hauteur fixe).
+                VStack(spacing: 10) {
+                    Group {
+                        if let message {
+                            Text(message).foregroundStyle(Theme.alert)
+                        } else if capsLock && focused {
+                            Text("Verr. Maj est activée").foregroundStyle(Theme.warn)
+                        }
+                    }
+                    .font(.callout).multilineTextAlignment(.center).lineLimit(2)
+                    Button("Mot de passe oublié ?") { recovering = true }
+                        .buttonStyle(.plain).foregroundStyle(Theme.link)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(height: 18, alignment: .top)
+                .padding(.top, 2)
             }
             .frame(width: 320)
-            // Sous le bloc, sans le déplacer : l'erreur ou Verr. Maj.
-            .overlay(alignment: .bottom) {
-                Group {
-                    if let message {
-                        Text(message).foregroundStyle(Theme.alert)
-                    } else if capsLock && focused {
-                        Text("Verr. Maj est activée").foregroundStyle(Theme.warn)
-                    }
-                }
-                .font(.callout).multilineTextAlignment(.center).lineLimit(2)
-                .frame(width: 320, alignment: .top)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
-                .frame(height: 0, alignment: .top)
-            }
             .disabled(busy || bare)
             .opacity(bare ? 0 : 1).accessibilityHidden(bare)
             }
@@ -176,15 +175,24 @@ struct LockView: View {
             Text(model.autoLockMinutes > 0 ? "Verrouillé automatiquement après \(model.autoLockMinutes) min d'inactivité · ⌘Q pour quitter" : "⌘Q pour quitter")
                 .font(.caption).foregroundStyle(.secondary).padding(.bottom, 14).opacity(gliding ? 0 : 1)
         }
-        .overlay(alignment: .topTrailing) {
-            Menu {
-                Button("Mot de passe oublié…", systemImage: "key") { recovering = true }.disabled(busy)
-                Button("Ouvrir un autre coffre…", systemImage: "folder") { model.forgetVault() }
-                Button("Rechercher une mise à jour…", systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
-            } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)) }
-            .menuStyle(.borderlessButton).tint(.secondary).menuIndicator(.hidden).fixedSize().padding(14)
-            .accessibilityLabel("Menu")
-            .opacity(bare ? 0 : 1).disabled(bare)
+        // Dans la barre d'outils : la fenêtre en a une partout, ses trois boutons ne sautent plus à l'ouverture du coffre.
+        // Pendant le départ de Suki, celle du coffre est déjà là.
+        .toolbar {
+            if !gliding {
+                // Pousse le menu à droite : sans titre ni autre élément, la barre d'outils le collerait aux boutons de la fenêtre.
+                if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Mot de passe oublié…", systemImage: "key") { recovering = true }.disabled(busy)
+                        Button("Ouvrir un autre coffre…", systemImage: "folder") { model.forgetVault() }
+                        Button("Rechercher une mise à jour…", systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
+                    } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)) }
+                    .menuStyle(.borderlessButton).tint(.secondary).menuIndicator(.hidden).fixedSize().padding(.trailing, 6)
+                    .accessibilityLabel("Menu")
+                    .opacity(bare ? 0 : 1).disabled(bare)
+                }
+                .plain()
+            }
         }
         .allowsHitTesting(!gliding)
         .sheet(isPresented: $recovering, onDismiss: { if model.phase == .locked { show() } }) {

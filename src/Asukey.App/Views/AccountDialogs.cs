@@ -138,15 +138,15 @@ internal static class AccountDialogs
         {
             steps.Children.Add(Ui.Banner(link != null ? T("Ton coffre est synchronisé avec {0}.", CloudApps.Name(link.Provider)) : T("Ton coffre est synchronisé par l'application {0}.", desktop!), "info"));
             Step(1, Updates.IsStore ? T("Sur l'autre ordinateur, installe asukey depuis le Microsoft Store.") : T("Sur l'autre ordinateur, installe asukey avec l'installateur du site d'asukey."));
-            Step(2, link != null ? T("Au premier lancement, choisis « J'utilise déjà asukey sur un autre appareil », puis connecte {0} avec le même compte.", CloudApps.Name(link.Provider))
-                                 : T("Installe et connecte {0} sur cet ordinateur, puis lance asukey et choisis « J'utilise déjà asukey sur un autre appareil ».", desktop!));
+            Step(2, link != null ? T("Au premier lancement, choisis « Oui, sur un autre appareil », puis connecte {0} avec le même compte.", CloudApps.Name(link.Provider))
+                                 : T("Installe et connecte {0} sur cet ordinateur, puis lance asukey et choisis « Oui, sur un autre appareil ».", desktop!));
             Step(3, s.SecretKeyId != null ? T("Déverrouille avec ton mot de passe maître et la clé secrète de ton kit d'urgence.") : T("Déverrouille avec ton mot de passe maître."));
         }
         else
         {
             steps.Children.Add(Ui.Banner(T("Ton coffre n'est pas synchronisé. Il n'existe que sur cet ordinateur."), "warn"));
             Step(1, T("Synchronise d'abord ton coffre dans Réglages › Synchronisation."));
-            Step(2, T("Installe ensuite asukey sur l'autre appareil et choisis « J'utilise déjà asukey sur un autre appareil »."));
+            Step(2, T("Installe ensuite asukey sur l'autre appareil et choisis « Oui, sur un autre appareil »."));
         }
         var d = new ContentDialog { Title = T("Configurer un autre appareil"), Content = steps, CloseButtonText = T("Fermer") };
         if (!synced) d.PrimaryButtonText = T("Ouvrir Synchronisation");
@@ -236,7 +236,7 @@ internal static class AccountDialogs
                 Ui.Group(
                     Ui.SettingRow(T("Mot de passe maître"), T("asukey ne connaît pas ton mot de passe maître et ne peut pas le récupérer."), Ui.Button(T("Changer…"), () => { d.Hide(); shell.ShowSettings(T("Sécurité")); })),
                     Ui.SettingRow(T("Windows Hello"), hello ? T("Activé : visage, empreinte ou code PIN de Windows.") : T("Désactivé."), Ui.Chip(hello ? T("Activé") : T("Désactivé"), hello ? Theme.Good : Theme.Muted)),
-                    Ui.SettingRow(T("Clés de sécurité (FIDO2)"), keys > 0 ? T("{0} clé(s) enregistrée(s) : YubiKey ou autre clé FIDO2, avec son code PIN.", keys) : T("Aucune clé enregistrée."), Ui.Chip(keys > 0 ? T("Activé") : T("Désactivé"), keys > 0 ? Theme.Good : Theme.Muted)),
+                    Ui.SettingRow(T("Clés de sécurité (FIDO2)"), keys > 0 ? Plural(keys, "{0} clé enregistrée : YubiKey ou autre clé FIDO2, avec son code PIN.", "{0} clés enregistrées : YubiKey ou autres clés FIDO2, avec leur code PIN.") : T("Aucune clé enregistrée."), Ui.Chip(keys > 0 ? T("Activé") : T("Désactivé"), keys > 0 ? Theme.Good : Theme.Muted)),
                     Ui.SettingRow(T("Clé secrète"), s.SecretKeyId != null ? T("Activée : un nouvel appareil demande aussi la clé secrète de ton kit d'urgence.") : T("Désactivée."), Ui.Chip(s.SecretKeyId != null ? T("Activée") : T("Désactivée"), s.SecretKeyId != null ? Theme.Good : Theme.Muted)),
                     Ui.SettingRow(T("Kit d'urgence"), s.HasRecovery ? T("Une clé de récupération existe.") : T("Aucune clé de récupération : crée ton kit d'urgence."), Ui.Chip(s.HasRecovery ? T("Prêt") : T("À créer"), s.HasRecovery ? Theme.Good : Theme.Bad))),
                 Ui.Button(T("Ouvrir Réglages › Sécurité"), () => { d.Hide(); shell.ShowSettings(T("Sécurité")); }, glyph: ""));

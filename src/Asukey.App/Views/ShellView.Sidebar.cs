@@ -73,7 +73,9 @@ public sealed partial class ShellView
             }
         }
 
-        // Bas de la barre : Archives et Corbeille, toujours visibles, puis le profil.
+        // Bas de la barre : Archives et Corbeille, toujours visibles, puis le profil. Un trait les sépare de la partie qui défile.
+        var rule = Ui.Rule(); rule.Margin = new Thickness(12, 0, 12, 4);
+        _sideBottom.Children.Add(rule);
         Side(_sideBottom, T("Archives"), "\uE7B8", "archived", count: S.Items.Count(i => i.DeletedAt == null && i.Archived == true));
         Side(_sideBottom, T("Corbeille"), "\uE74D", "trash", count: S.Items.Count(i => i.DeletedAt != null));
         if (S.Data.Travel != null)
@@ -85,7 +87,7 @@ public sealed partial class ShellView
                 BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 6),
             };
             Ui.Paint(travel, Theme.Transparent, Theme.SideHover, Theme.SideText, border: Theme.Warn);
-            ToolTipService.SetToolTip(travel, T("{0} coffre(s) retiré(s) de cet ordinateur. Clique pour les réintégrer.", S.Data.Travel.Vaults.Count));
+            ToolTipService.SetToolTip(travel, Plural(S.Data.Travel.Vaults.Count, "{0} coffre retiré de cet ordinateur. Clique pour le réintégrer.", "{0} coffres retirés de cet ordinateur. Clique pour les réintégrer."));
             travel.Click += (_, _) => ShowSettings(T("Mode voyage"));
             _sideBottom.Children.Add(travel);
         }

@@ -166,6 +166,12 @@ public static class ToolTests
                 var key = System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value);
                 if (!Strings.HasEnglish(key)) missing.Add(key);
             }
+        // Plural(n, "un", "plusieurs") : les deux formes.
+        var plural = new System.Text.RegularExpressions.Regex("\\bPlural\\([^\"]*\"((?:[^\"\\\\]|\\\\.)*)\",\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
+        foreach (var f in Directory.EnumerateFiles(Path.Combine(dir.FullName, "src", "Asukey.App"), "*.cs", SearchOption.AllDirectories))
+            foreach (System.Text.RegularExpressions.Match m in plural.Matches(File.ReadAllText(f)))
+                foreach (var key in new[] { m.Groups[1].Value, m.Groups[2].Value })
+                    if (!Strings.HasEnglish(key)) missing.Add(key);
         Assert.True(count > 300, "textes trouvés : " + count);
         Assert.Equal(0, missing.Count, "traductions manquantes : " + string.Join(" | ", missing.Distinct().Take(10)));
         foreach (var label in new[] { "Très faible", "Faible", "Correct", "Fort", "Excellent" }) Assert.True(Strings.HasEnglish(label), label);
@@ -173,6 +179,13 @@ public static class ToolTests
         try { Assert.Equal("Unlock", Strings.T("Déverrouiller")); Assert.Equal("PIN copied", Strings.T("{0} copié", "PIN")); }
         finally { Strings.Language = "fr"; }
         Assert.Equal("Déverrouiller", Strings.T("Déverrouiller"));
+        // Singulier, pluriel et espaces insécables (1.0.2).
+        Assert.Equal("0 élément", Strings.Plural(0, "{0} élément", "{0} éléments"));
+        Assert.Equal("2 éléments", Strings.Plural(2, "{0} élément", "{0} éléments"));
+        Assert.Equal("Rien ne correspond à «\u00A0Wi-Fi\u00A0».", Strings.T("Rien ne correspond à « {0} ».", "Wi-Fi"));
+        Strings.Language = "en";
+        try { Assert.Equal("0 items", Strings.Plural(0, "{0} élément", "{0} éléments")); Assert.Equal("1 item", Strings.Plural(1, "{0} élément", "{0} éléments")); }
+        finally { Strings.Language = "fr"; }
     }
 
     internal static (int, string) Run(string exe, string args, string? stdin = null, Dictionary<string, string>? env = null)
