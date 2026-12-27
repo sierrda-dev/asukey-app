@@ -283,6 +283,9 @@ struct LockView: View {
             busy = false
             message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             password = ""
+            #if CAPTURES
+            Captures.lockFailures += 1
+            #endif
             show()
             withAnimation(Self.spring) { pose = .peeking }
             withAnimation(.default) { shake = 8 }

@@ -8,6 +8,8 @@ import SwiftUI
 @MainActor
 enum Captures {
     private static var started = false
+    /// Mots de passe refusés par l'écran verrouillé.
+    static var lockFailures = 0
 
     static func start(_ model: AppModel) {
         let env = ProcessInfo.processInfo.environment
@@ -45,12 +47,11 @@ enum Captures {
             for letter in ["e", "x", "e"] { (main?.firstResponder as? NSTextView)?.insertText(letter, replacementRange: NSRange(location: NSNotFound, length: 0)) }
             await moment(main, out, "\(theme)-1-saisie", 1_000)
             Motion.pace = 1
+            let failures = lockFailures
             (main?.firstResponder as? NSTextView)?.insertNewline(nil)
-            for _ in 0..<100 where model.phase == .locked { // le champ se vide quand la réponse arrive
-                try? await Task.sleep(nanoseconds: 50_000_000)
-                if let field = main?.firstResponder as? NSTextView, field.isEditable, field.string.isEmpty { break }
-            }
-            await moment(main, out, "\(theme)-1-erreur", 300)
+            for _ in 0..<1200 where lockFailures == failures { try? await Task.sleep(nanoseconds: 50_000_000) } // une minute au plus
+            if lockFailures == failures { print("Erreur de déverrouillage : raté") }
+            await moment(main, out, "\(theme)-1-erreur", 500)
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             Motion.pace = 8
             do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); exit(1) }
@@ -238,6 +239,16 @@ enum Captures {
         let frame = main.frame
         main.setFrame(NSRect(x: frame.minX, y: frame.minY, width: 640, height: 520), display: true)
         await shot(main, out, "\(theme)-16-petite-liste")
+        if let table = itemTable(main), let scroll = table.enclosingScrollView {
+            table.scrollRowToVisible(table.numberOfRows - 1)
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            let clip = scroll.contentView
+            let bottom = clip.constrainBoundsRect(NSRect(origin: NSPoint(x: clip.bounds.minX, y: table.bounds.maxY), size: clip.bounds.size))
+            clip.scroll(to: bottom.origin)
+            scroll.reflectScrolledClipView(clip)
+            await shot(main, out, "\(theme)-16-petite-liste-bas")
+            scrollList(main, 0)
+        } else { print("Liste introuvable : raté") }
         model.selections = [item.id]
         await shot(main, out, "\(theme)-16-petite-fiche")
         model.selections = []
