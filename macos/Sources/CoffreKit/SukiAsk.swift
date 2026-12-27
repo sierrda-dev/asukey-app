@@ -47,6 +47,11 @@ public enum SukiAsk: Equatable {
             return all.isEmpty ? .nothing : all.count == 1 ? .code(all[0].id) : .several(all.map(\.id))
         }
         guard let first = found.first else { return .nothing }
+        // Un code demandé : une seule de ces fiches en donne un, c'est elle (pas la note « Codes de secours »).
+        if code, found.count > 1 {
+            let coded = found.filter { !totp(of: $0).isEmpty }
+            if coded.count == 1 { return .code(coded[0].id) }
+        }
         if found.count > 1 { return .several(found.map(\.id)) }
         return answer(first, code: code)
     }

@@ -188,6 +188,14 @@ enum Captures {
         func check(_ what: String, _ ok: Bool) { print("Suki partout, \(what) : \(ok ? "ok" : "raté")") }
         func pause(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
         func picture(_ name: String) async { await pause(900); await take(suki.panel, out, "\(theme)-8-suki-\(name)") }
+        /// L'écran entier ou un morceau : l'icône appartient à la barre des menus, pas à asukey.
+        func screen(_ name: String, _ area: [String] = []) async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x"] + area + [out.appendingPathComponent("\(theme)-8-suki-\(name).png").path]
+            try? p.run()
+            while p.isRunning { await pause(50) }
+        }
         func press(_ code: UInt16, _ letters: String, _ flags: NSEvent.ModifierFlags = []) {
             guard let panel = suki.panel, let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: panel.windowNumber,
                                                                       context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code) else { return }
@@ -203,14 +211,10 @@ enum Captures {
         await model.analysed()
         check("icône dans la barre des menus", suki.statusWindow != nil)
         check("raccourci accepté", !suki.shortcutRefused)
-        await take(suki.statusWindow, out, "\(theme)-8-suki-icone")
+        await screen("icone", ["-R1500,0,420,30"])
         suki.call()
         await picture("ouverte")
-        let whole = Process()
-        whole.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        whole.arguments = ["-x", out.appendingPathComponent("\(theme)-8-suki-ecran.png").path]
-        try? whole.run()
-        while whole.isRunning { await pause(50) }
+        await screen("ecran")
         check("clavier dans la pilule", suki.panel?.isKeyWindow == true)
         let count = suki.answer.rows.count
         press(125, "\u{F701}")
@@ -266,7 +270,7 @@ enum Captures {
         UserDefaults.standard.set(Suki.never, forKey: Suki.key)
         suki.call()
         await picture("sans-visage")
-        await take(suki.statusWindow, out, "\(theme)-8-suki-icone-sans-visage")
+        await screen("icone-sans-visage", ["-R1500,0,420,30"])
         suki.close()
         UserDefaults.standard.set(Suki.always, forKey: Suki.key)
         suki.call()
@@ -275,7 +279,7 @@ enum Captures {
         await pause(300)
         check("verrouillée, elle s'endort", suki.page == .locked && suki.answer.rows.isEmpty)
         await picture("verrou")
-        await take(suki.statusWindow, out, "\(theme)-8-suki-icone-verrou")
+        await screen("icone-verrou", ["-R1500,0,420,30"])
         press(53, "\u{1B}")
         check("Échap referme", suki.page == nil)
         do { try await model.unlock(password: password, secretKey: nil) } catch { check("réouverture", false) }
