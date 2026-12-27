@@ -191,6 +191,11 @@ public final class Vault: @unchecked Sendable {
     /// Clé des données (pour Touch ID). À garder seulement dans le trousseau, jamais sur disque en clair.
     public var dataKeyForKeychain: [UInt8] { dek }
 
+    /// Copie pour l'extension de remplissage du Mac, coffres partagés compris.
+    public func autoFillCopy() -> AutoFillCopy {
+        AutoFillCopy(items: items, created: data["created"], dek: dek, kdf: kdfJSON, wrap: wrap)
+    }
+
     // MARK: Lecture
 
     public var items: [Item] { (data["items"]?.array ?? []).map { Item(json: $0) } + sharedItems }

@@ -167,6 +167,7 @@ final class AppModel: ObservableObject {
         timers.append(Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         })
+        AutoFill.shared.current = { [weak self] in self?.vault }
         AppDelegate.beforeQuit = { [weak self] in
             guard let v = self?.vault, v.unsaved != nil else { return nil }
             try? v.save()
@@ -321,7 +322,8 @@ final class AppModel: ObservableObject {
         justLocked = false
         lastActivity = Date()
         lockPhoto = lockShowPhoto ? (v.profilePhoto ?? "") : ""
-        if let url = vaultURL { AutoFillVaultPath.remember(url) }
+        AutoFill.shared.opened(v, touchID: touchIDEnabled)
+        _ = AutoFill.shared.adopt(into: v)
         refresh()
         if !guiding, !Motion.reduced, UserDefaults.standard.string(forKey: Suki.key) != Suki.never {
             waking = .rising
@@ -404,7 +406,7 @@ final class AppModel: ObservableObject {
         lock()
         vaultPath = ""
         lockPhoto = ""
-        AutoFillVaultPath.forget()
+        AutoFill.shared.forget()
         phase = .welcome
     }
 
@@ -489,12 +491,15 @@ final class AppModel: ObservableObject {
             return
         }
         if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
+        let keys = AutoFill.shared.adopt(into: v)
+        if keys > 0 { refresh(); show(keys == 1 ? "Clé d'accès ajoutée à ton coffre" : "\(keys) clés d'accès ajoutées à ton coffre") }
     }
 
     func refresh() {
         spreadVaultColors()
         items = vault?.items ?? []; cache = ListCache(); unsaved = vault?.unsaved; revision += 1; analyse()
         pruneSelection()
+        if let vault { AutoFill.shared.publish(vault) }
     }
 
     /// Retire de la sélection groupée les éléments qui ne sont plus dans la liste.

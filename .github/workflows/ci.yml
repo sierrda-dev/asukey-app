@@ -99,9 +99,11 @@ jobs:
       - name: Application Mac (SwiftUI) compilée
         working-directory: macos
         run: swift build -c release
-      - name: Credential Provider (bibliothèque, sans signature Apple)
+      - name: Extension de remplissage compilée (sans signature Apple)
         working-directory: macos
-        run: swift build -c release --product CoffreAutoFill
+        run: |
+          swift build -c release --product asukey-autofill
+          plutil -lint Resources/*.plist Resources/*.entitlements
 
   ios-app:
     name: Application iPhone (Xcode, simulateur iOS)

@@ -49,7 +49,15 @@ jobs:
           API_KEY: ${{ secrets.ASUKEY_MAC_API_KEY_P8 }}
           CERT: ${{ secrets.ASUKEY_MAC_CERT_P12 }}
           CERT_PASSWORD: ${{ secrets.ASUKEY_MAC_CERT_PASSWORD }}
+          PROFILE_APP: ${{ secrets.ASUKEY_MAC_PROFILE_APP }}
+          PROFILE_AUTOFILL: ${{ secrets.ASUKEY_MAC_PROFILE_AUTOFILL }}
         run: |
+          if [ -n "${PROFILE_APP}" ] && [ -n "${PROFILE_AUTOFILL}" ]; then
+            echo "autofill=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "autofill=false" >> "$GITHUB_OUTPUT"
+            echo "Profils de remplissage absents : app sans remplissage dans Safari (voir docs/MAC-AUTOFILL.md)."
+          fi
           if [ -n "${DEVELOPER_ID}" ] && [ -n "${API_KEY_ID}" ] && [ -n "${API_ISSUER}" ] && [ -n "${API_KEY}" ] && [ -n "${CERT}" ] && [ -n "${CERT_PASSWORD}" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
             echo "Secrets Apple : présents (notarisation possible)."
@@ -109,6 +117,17 @@ jobs:
           chmod 600 "$KEY_PATH"
           echo "APPLE_API_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
+      - name: Préparer les profils de remplissage
+        if: steps.apple.outputs.ready == 'true' && steps.apple.outputs.autofill == 'true' && inputs.notarize
+        env:
+          PROFILE_APP: ${{ secrets.ASUKEY_MAC_PROFILE_APP }}
+          PROFILE_AUTOFILL: ${{ secrets.ASUKEY_MAC_PROFILE_AUTOFILL }}
+        run: |
+          printf '%s' "$PROFILE_APP" | base64 -D > "$RUNNER_TEMP/app.provisionprofile"
+          printf '%s' "$PROFILE_AUTOFILL" | base64 -D > "$RUNNER_TEMP/remplissage.provisionprofile"
+          echo "PROFILE_APP=$RUNNER_TEMP/app.provisionprofile" >> "$GITHUB_ENV"
+          echo "PROFILE_AUTOFILL=$RUNNER_TEMP/remplissage.provisionprofile" >> "$GITHUB_ENV"
+
       - name: Construire le dmg (ad hoc si pas de secrets / notarize=false)
         working-directory: macos
         env:
@@ -125,7 +144,7 @@ jobs:
         if: always()
         run: |
           security delete-keychain "$RUNNER_TEMP/asukey.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AuthKey.p8"
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP"/*.provisionprofile
 
       - name: Empreinte SHA-256
         run: shasum -a 256 macos/dist/asukey-*-mac.dmg

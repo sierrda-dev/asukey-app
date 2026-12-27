@@ -11,6 +11,10 @@
 #       scripts/build-app.sh
 #       même chose avec une clé API App Store Connect (CI / GitHub Actions)
 #
+# Remplissage dans Safari et les apps (docs/MAC-AUTOFILL.md), avec DEVELOPER_ID seulement :
+#   PROFILE_APP=…/app.provisionprofile PROFILE_AUTOFILL=…/remplissage.provisionprofile
+#   Sans ces deux profils, l'app est construite sans l'extension.
+#
 # Options d'environnement :
 #   SKIP_TESTS=1     saute swift test (CI déjà testée ailleurs)
 #   SKIP_NOTARY=1    signe Developer ID mais ne soumet pas à Apple
@@ -39,16 +43,16 @@ echo "› Compilation $VERSION (arm64 + x86_64)"
 # Binaire universel : demande Xcode (gratuit, App Store). Avec les seuls outils en ligne de commande,
 # on compile pour l'architecture de ce Mac.
 if swift build -c release --arch arm64 --arch x86_64; then
-  BIN=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/asukey
+  BINDIR=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
 else
   echo "  (binaire universel impossible : compilation pour $(uname -m) seulement)"
   swift build -c release
-  BIN=$(swift build -c release --show-bin-path)/asukey
+  BINDIR=$(swift build -c release --show-bin-path)
 fi
 
 echo "› Assemblage d'asukey.app"
 rm -rf "$DIST"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/asukey"
+cp "$BINDIR/asukey" "$APP/Contents/MacOS/asukey"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 if command -v iconutil >/dev/null; then
   iconutil -c icns Resources/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
@@ -58,8 +62,47 @@ fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 scripts/app-intents.sh "$APP"
 
+# Le profil doit être celui d'une distribution Developer ID, pour le bon identifiant, avec le droit de remplissage :
+# sinon macOS refuserait de lancer l'app, sans dire pourquoi.
+check_profile() {
+  local file="$1" id="$2" plist="$WORK/profil.plist"
+  security cms -D -i "$file" > "$plist" 2>/dev/null || { echo "Profil illisible : $file" >&2; exit 1; }
+  local app; app=$(/usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.application-identifier" "$plist" 2>/dev/null || true)
+  [ "$app" = "$TEAM.$id" ] || { echo "Profil pour « ${app:-?} », attendu « $TEAM.$id »." >&2; exit 1; }
+  [ "$(/usr/libexec/PlistBuddy -c "Print :Entitlements:com.apple.developer.authentication-services.autofill-credential-provider" "$plist" 2>/dev/null)" = "true" ] \
+    || { echo "Profil de $id sans « AutoFill Credential Provider » : coche-le dans l'identifiant, puis recrée le profil." >&2; exit 1; }
+  [ "$(/usr/libexec/PlistBuddy -c "Print :ProvisionsAllDevices" "$plist" 2>/dev/null)" = "true" ] \
+    || { echo "Profil de $id : choisis le type « Developer ID » (Distribution)." >&2; exit 1; }
+}
+
 echo "› Signature"
-if [ -n "${DEVELOPER_ID:-}" ]; then
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+if [ -n "${DEVELOPER_ID:-}" ] && [ -n "${PROFILE_APP:-}" ] && [ -n "${PROFILE_AUTOFILL:-}" ]; then
+  TEAM=$(printf '%s' "$DEVELOPER_ID" | sed -n 's/.*(\([A-Z0-9]\{10\}\))$/\1/p')
+  [ -n "$TEAM" ] || { echo "Équipe introuvable à la fin de DEVELOPER_ID (« … (ABCDE12345) »)." >&2; exit 1; }
+  check_profile "$PROFILE_APP" dev.sierrda.asukey
+  check_profile "$PROFILE_AUTOFILL" dev.sierrda.asukey.autofill
+
+  echo "› Extension de remplissage"
+  EXT="$APP/Contents/PlugIns/asukey-autofill.appex"
+  mkdir -p "$EXT/Contents/MacOS" "$EXT/Contents/Resources"
+  cp "$BINDIR/asukey-autofill" "$EXT/Contents/MacOS/asukey-autofill"
+  cp Resources/AutoFill-Info.plist "$EXT/Contents/Info.plist"
+  cp "$APP/Contents/Resources/AppIcon.icns" "$EXT/Contents/Resources/AppIcon.icns"
+  cp "$PROFILE_AUTOFILL" "$EXT/Contents/embedded.provisionprofile"
+  cp "$PROFILE_APP" "$APP/Contents/embedded.provisionprofile"
+  for plist in "$APP/Contents/Info.plist" "$EXT/Contents/Info.plist"; do
+    /usr/libexec/PlistBuddy -c "Add :AsukeyAutoFillGroup string $TEAM.dev.sierrda.asukey.partage" "$plist"
+  done
+  for f in AutoFill asukey-autofill; do
+    sed "s/__TEAM__/$TEAM/g" "Resources/$f.entitlements" > "$WORK/$f.entitlements"
+  done
+  # De l'intérieur vers l'extérieur : la signature de l'app couvre celle de l'extension.
+  codesign --force --options runtime --timestamp --entitlements "$WORK/AutoFill.entitlements" --sign "$DEVELOPER_ID" "$EXT"
+  codesign --force --options runtime --timestamp --entitlements "$WORK/asukey-autofill.entitlements" --sign "$DEVELOPER_ID" "$APP"
+elif [ -n "${DEVELOPER_ID:-}" ]; then
+  echo "  (pas de profils : app signée, sans remplissage dans Safari)"
   codesign --force --options runtime --timestamp --entitlements Resources/asukey.entitlements --sign "$DEVELOPER_ID" "$APP"
 else
   echo "  (pas de DEVELOPER_ID : signature ad hoc)"

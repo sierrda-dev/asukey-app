@@ -25,7 +25,7 @@ jobs:
         # macOS 27 est donc capturé seulement au lancement manuel (Actions › Captures Mac › Run workflow).
         os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26-intel","xcode-27"]' || '["macos-26-intel"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - name: Compiler et capturer
