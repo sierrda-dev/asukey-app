@@ -27,7 +27,7 @@ Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 - iPhone Duo à demi plié : l'écran verrouillé et l'accueil tiennent d'un seul côté de la pliure.
 - Les couleurs ont une variante sombre. Les icônes ont un libellé pour VoiceOver.
 
-Voir tous les écrans sans appareil : `scripts/captures.sh` (Mac avec Xcode), ou les artefacts « captures-iphone », « captures-iphone-duo » et « captures-ipad » du workflow « Captures iPhone ». Le coffre photographié est inventé.
+Voir tous les écrans sans appareil : `scripts/captures.sh` (Mac avec Xcode), ou les artefacts « captures-iphone » et « captures-ipad » du workflow « Captures iPhone » (« captures-iphone-duo » quand on le lance à la main). Le coffre photographié est inventé.
 
 Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone, ton iPad ou ton iPhone Duo. Pour que l'app occupe tout l'écran d'iPhone Duo, compile-la avec Xcode 27.1 ou plus récent.
 
