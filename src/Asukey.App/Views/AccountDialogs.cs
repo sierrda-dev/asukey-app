@@ -126,7 +126,7 @@ internal static class AccountDialogs
     public static async Task OtherDeviceAsync(AppHost host)
     {
         if (host.Session is not { } s) return;
-        var link = host.Settings.Cloud;
+        var link = host.Cloud.Link;
         var desktop = SyncFolders.ProviderOf(s.FilePath);
         var synced = link != null || desktop != null;
         var steps = new StackPanel { Spacing = 10, MaxWidth = 480 };
@@ -245,7 +245,7 @@ internal static class AccountDialogs
         // Appareils : synchronisation et fichier du coffre.
         sections.Add((T("Appareils et synchronisation"), "", () =>
         {
-            var link = host.Settings.Cloud;
+            var link = host.Cloud.Link;
             var desktop = SyncFolders.ProviderOf(s.FilePath);
             var state = link != null ? T("Synchronisé avec {0}", CloudApps.Name(link.Provider))
                 : desktop != null ? T("Synchronisé par l'application {0}", desktop) : T("Seulement sur cet ordinateur");

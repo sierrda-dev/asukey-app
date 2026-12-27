@@ -17,7 +17,9 @@ public sealed class CloudService(AppHost host)
     private DateTime _lastRun = DateTime.MinValue;
     private DateTime _dirtySince = DateTime.MinValue;
 
-    public CloudLink? Link => host.Settings.Cloud;
+    private string CurrentPath => host.Session?.FilePath ?? host.Settings.VaultPath;
+    /// <summary>Liaison du coffre ouvert (ou de celui de l'écran de verrouillage) : chaque coffre a la sienne.</summary>
+    public CloudLink? Link => host.Settings.CloudOf(CurrentPath);
     public bool Busy { get; private set; }
     public event Action? StatusChanged;
 
@@ -59,9 +61,9 @@ public sealed class CloudService(AppHost host)
     public static string Protect(CloudToken t) => DpapiSecretKeyStore.ProtectText(t.ToJson());
 
     /// <summary>Enregistre le lien (après la connexion et le choix du dossier).</summary>
-    public void SetLink(CloudLink? link)
+    public void SetLink(CloudLink? link, string? path = null)
     {
-        host.Settings.Cloud = link;
+        host.Settings.SetCloudOf(path ?? CurrentPath, link);
         host.SaveSettings();
         StatusChanged?.Invoke();
     }
@@ -69,11 +71,12 @@ public sealed class CloudService(AppHost host)
     /// <summary>Avant le déverrouillage : récupère la dernière version (8 secondes au plus ; hors ligne, on continue).</summary>
     public async Task PullBeforeUnlockAsync()
     {
-        if (Link is not { } link) return;
+        var path = host.Settings.VaultPath;
+        if (host.Settings.CloudOf(path) is not { } link) return;
         try
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-            if (await new CloudSync(StoreFor(link), link).PullBeforeUnlockAsync(host.Settings.VaultPath, cts.Token))
+            if (await new CloudSync(StoreFor(link), link).PullBeforeUnlockAsync(path, cts.Token))
                 Diagnostics.Log($"Synchronisation {CloudApps.Name(link.Provider)} : version plus récente récupérée avant le déverrouillage");
             host.SaveSettings();
         }
@@ -95,22 +98,34 @@ public sealed class CloudService(AppHost host)
     }
 
     /// <summary>Synchronise maintenant (coffre ouvert : fusion puis envoi ; verrouillé : envoi des dernières modifications).</summary>
-    public async Task<string?> SyncNowAsync(bool quiet = false)
+    public Task<string?> SyncNowAsync(bool quiet = false)
     {
-        if (Link is not { } link) return null;
+        var session = host.Session;
+        return RunAsync(session, session?.FilePath ?? host.Settings.VaultPath, quiet);
+    }
+
+    /// <summary>Après le verrouillage : envoie les dernières modifications du coffre qui vient d'être fermé.</summary>
+    public Task<string?> PushAfterLockAsync(string path)
+    {
+        if (host.Session is { } open && CloudLink.SamePath(open.FilePath, path)) return SyncNowAsync(quiet: true);
+        return RunAsync(null, path, quiet: true);
+    }
+
+    private async Task<string?> RunAsync(VaultSession? session, string path, bool quiet)
+    {
+        if (host.Settings.CloudOf(path) is not { } link) return null;
         if (!await _gate.WaitAsync(0)) return null;
         Busy = true; _dirtySince = DateTime.MinValue; _lastRun = DateTime.UtcNow; StatusChanged?.Invoke();
         try
         {
             var sync = new CloudSync(StoreFor(link), link);
-            var session = host.Session;
             if (session != null)
             {
                 var r = await Task.Run(() => sync.SyncAsync(session)).ConfigureAwait(true);
                 if (r.Downloaded && !quiet) host.Notify(T("Ton coffre a été mis à jour depuis {0}", CloudApps.Name(link.Provider)));
                 else if (r.Downloaded) host.Notify(T("Modifications reçues de {0}", CloudApps.Name(link.Provider)));
             }
-            else await sync.PushWhileLockedAsync(host.Settings.VaultPath);
+            else await sync.PushWhileLockedAsync(path);
             host.SaveSettings();
             return null;
         }

@@ -326,6 +326,12 @@ public final class Vault: @unchecked Sendable {
             }
             return
         }
+        var item = item
+        // Élément vivant dans un coffre personnel : retire une tombe laissée par un déplacement (sinon Merge l'efface).
+        if var tombs = data["tombs"]?.object, let t = tombs.removeValue(forKey: item.id) {
+            if let when = t.int64, when >= item.updated { item.updated = when + 1 }
+            data["tombs"] = tombs.isEmpty ? nil : .object(tombs)
+        }
         var list = data["items"]?.array ?? []
         if let i = list.firstIndex(where: { $0["id"]?.string == item.id }) { list[i] = item.json } else { list.append(item.json) }
         data["items"] = .array(list)
@@ -588,6 +594,8 @@ public final class Vault: @unchecked Sendable {
         seenWrap = wrap.canonical()
         if seenChecked, !holdingSeen, let key = seenKey { Vault.seenStore?.put(key, seenUpdated) }
     }
+
+    func mergeDiskChanges() { _ = mergeIfChangedOnDisk() }
 
     private func mergeIfChangedOnDisk() -> Bool {
         guard let now = stamp() else { return false }

@@ -217,7 +217,7 @@ internal static class CloudDialogs
                     if (File.Exists(local)) local = Path.Combine(Path.GetDirectoryName(local)!, $"asukey ({CloudApps.Name(provider)}).vault");
                     await sync.DownloadToAsync(existing, local);
                     host.Settings.VaultPath = local;
-                    host.Cloud.SetLink(link);
+                    host.Cloud.SetLink(link, local);
                     d.Hide();
                     App.Window.ShowLockScreen();
                     return;
@@ -229,7 +229,7 @@ internal static class CloudDialogs
                 }
                 host.Cloud.SetLink(link);
                 var msg = await host.Cloud.SyncNowAsync();
-                if (msg != null) { error.Text = msg; host.Cloud.SetLink(null); return; }
+                if (msg != null) { error.Text = msg; host.Cloud.SetLink(null, link.VaultPath); return; }
                 d.Hide();
                 host.Notify(T("Ton coffre est maintenant synchronisé avec {0} ({1})", CloudApps.Name(provider), link.FolderPath));
             }
@@ -255,7 +255,7 @@ internal static class CloudDialogs
             sync.Link.FileId = existing.Id; sync.Link.Rev = null; // téléchargé puis fusionné à la synchronisation
             host.Cloud.SetLink(sync.Link);
             var msg = await host.Cloud.SyncNowAsync();
-            if (msg != null) { error.Text = msg; host.Cloud.SetLink(null); return; }
+            if (msg != null) { error.Text = msg; host.Cloud.SetLink(null, sync.Link.VaultPath); return; }
             d.Hide();
             host.Notify(T("Ton coffre est maintenant synchronisé avec {0} ({1})", name, sync.Link.FolderPath));
         }, accent: true);
@@ -268,7 +268,7 @@ internal static class CloudDialogs
                 await host.WhenLockFinished;
                 await sync.DownloadToAsync(existing, local);
                 host.Settings.VaultPath = local;
-                host.Cloud.SetLink(sync.Link);
+                host.Cloud.SetLink(sync.Link, local);
                 d.Hide();
                 App.Window.ShowLockScreen();
             }

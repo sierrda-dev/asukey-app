@@ -35,7 +35,7 @@ public sealed partial class SettingsView
         if (!Updates.IsStore)
             Row(T("Mises à jour"), T("Une fois par jour, seul le numéro de la dernière version est demandé au site d'asukey."),
                 Ui.Toggle(st.UpdatesCheck, v => { st.UpdatesCheck = v; Save(); }));
-        var cloud = st.Cloud is { } link ? T("Activée avec {0}. Seul le fichier chiffré du coffre est envoyé.", Asukey.Core.Sync.CloudApps.Name(link.Provider)) : T("Désactivée. Une fois activée, seul le fichier chiffré du coffre est envoyé au service choisi (OneDrive, Google Drive, Dropbox ou WebDAV).");
+        var cloud = _host.Cloud.Link is { } link ? T("Activée avec {0}. Seul le fichier chiffré du coffre est envoyé.", Asukey.Core.Sync.CloudApps.Name(link.Provider)) : T("Désactivée. Une fois activée, seul le fichier chiffré du coffre est envoyé au service choisi (OneDrive, Google Drive, Dropbox ou WebDAV).");
         Row(T("Synchronisation"), cloud, Ui.Button(T("Régler…"), () => ShowSection(T("Synchronisation"))));
         var alias = st.AliasService.Length > 0
             ? T("Activé avec {0}. Seul le nom du site est envoyé pour créer un alias ; le jeton d'API reste sur cet ordinateur.", EmailAliases.Label(st.AliasService))

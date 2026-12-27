@@ -1186,6 +1186,8 @@ public static partial class Strings
         ["Modifications reçues de {0}"] = "Changes received from {0}",
         ["Reconnecte ton compte {0} (Réglages › Synchronisation)."] = "Reconnect your {0} account (Settings › Sync).",
         ["Ce fichier sur {0} appartient à un autre coffre. Choisis un autre dossier."] = "This file on {0} belongs to another vault. Choose another folder.",
+        ["Déverrouille ton coffre avant de le synchroniser."] = "Unlock your vault before syncing it.",
+        ["La synchronisation n'a pas pu démarrer avec ce dossier. Réessaie."] = "Sync couldn't start with this folder. Try again.",
         ["{0} est injoignable. Nouvel essai dans une minute."] = "{0} can't be reached. Retrying in a minute.",
         ["Logos des sites"] = "Site logos",
         ["Gérer le compte"] = "Manage account",
