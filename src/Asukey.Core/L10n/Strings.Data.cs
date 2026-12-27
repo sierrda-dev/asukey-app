@@ -1871,7 +1871,7 @@ public static partial class Strings
         ["Demander quelque chose"] = "Ask for something",
         ["Maj+Entrée : identifiant"] = "Shift+Enter: username",
         ["Ctrl+Entrée : code"] = "Ctrl+Enter: code",
-        ["Ctrl+Maj+Entrée : taper dans l'app"] = "Ctrl+Shift+Enter: type in the app",
+        ["Ctrl+Maj+Entrée : remplir"] = "Ctrl+Shift+Enter: fill in",
         ["Ctrl+O : fiche"] = "Ctrl+O: item",
         ["Voilà ton code"] = "Here's your code",
         ["Le voilà"] = "Here it is",

@@ -139,7 +139,7 @@ internal sealed partial class SukiWindow
         {
             if (it.Field("username").Length + it.Field("email").Length > 0) keys.Add(T("Maj+Entrée : identifiant"));
             if (SukiAsk.TotpOf(it).Length > 0) keys.Add(T("Ctrl+Entrée : code"));
-            if (_previous != 0) keys.Add(T("Ctrl+Maj+Entrée : taper dans l'app"));
+            if (_previous != 0) keys.Add(T("Ctrl+Maj+Entrée : remplir"));
             keys.Add(T("Ctrl+O : fiche"));
         }
         _keys.Text = string.Join("  ·  ", keys);
