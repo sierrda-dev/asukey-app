@@ -31,17 +31,17 @@ jobs:
           path: ios/captures/
           if-no-files-found: error
 
-  # Xcode 27.1 : c'est aussi la seule compilation avec le SDK d'iPhone Duo.
+  # iPhone Duo demande Xcode 27.1 : c'est aussi la seule compilation avec ce SDK. Ces machines sont rares, l'iPad passe donc sur Intel.
   formats:
     name: ${{ matrix.nom }}
-    runs-on: xcode-27
+    runs-on: ${{ matrix.machine }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { nom: Captures iPhone Duo, modele: iPhone Duo, postures: 'ferme,demi,ouvert', dossier: captures-iphone-duo }
-          - { nom: Captures iPad, modele: iPad, postures: 'portrait,paysage', dossier: captures-ipad }
+          - { nom: Captures iPhone Duo, machine: xcode-27, modele: iPhone Duo, postures: 'ferme,demi,ouvert', dossier: captures-iphone-duo }
+          - { nom: Captures iPad, machine: macos-26-intel, modele: iPad, postures: 'portrait,paysage', dossier: captures-ipad }
     steps:
       - uses: actions/checkout@v7
       - name: Appareils disponibles
