@@ -2,15 +2,6 @@
 
 Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
 
-## À venir
-
-- **Réglages** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
-- **Textes** : plus de « élément(s) », le singulier et le pluriel sont écrits. « Clé d’accès », « Notes », « Clé d’API » et « Carte bancaire » portent le même nom partout. Un guillemet ou un point d’interrogation ne passe plus seul à la ligne.
-- **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche.
-- **Configurer un autre appareil** : les étapes reprennent les mots du premier démarrage.
-- **Barre latérale** : un trait sépare les tags d’Archives et Corbeille.
-- **Liste** : un identifiant sans nom d’utilisateur affiche « Sans identifiant » au lieu d’un tiret, et les archives vides ont leur message.
-
 ## 1.0.1
 
 - **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, fichier pris par OneDrive ou un antivirus, accès refusé), asukey te le dit, garde ta modification et réessaie tout seul jusqu’à ce que ce soit enregistré.
@@ -21,10 +12,15 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Mot de passe maître refusé** : le curseur revient dans le champ, tu peux retaper sans cliquer.
 - **Restaurer une sauvegarde ou déplacer le coffre** : asukey attend la fin du dernier enregistrement, qui pouvait remettre l’ancien contenu.
 - **Modifications simultanées** : une modification dans l’app, le navigateur ou une clé d’accès, et la synchronisation passent maintenant l’une après l’autre.
-- **Liste** : après une mise à la corbeille ou aux archives, l’élément voisin s’ouvre, plus le premier de la liste. Suppr met à la corbeille avec « Annuler », Début et Fin vont aux deux bouts.
+- **Liste** : après une mise à la corbeille ou aux archives, l’élément voisin s’ouvre, plus le premier de la liste. Suppr met à la corbeille avec « Annuler », Début et Fin vont aux deux bouts. Un identifiant sans nom d’utilisateur affiche « Sans identifiant » au lieu d’un tiret, et les archives vides ont leur message.
 - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Messages de Suki** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
 - **Plusieurs éléments** : déplacer, taguer ou archiver une sélection s’enregistre en une seule fois.
+- **Réglages** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
+- **Textes** : plus de « élément(s) », le singulier et le pluriel sont écrits. « Clé d’accès », « Notes », « Clé d’API » et « Carte bancaire » portent le même nom partout. Un guillemet ou un point d’interrogation ne passe plus seul à la ligne.
+- **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche.
+- **Configurer un autre appareil** : les étapes reprennent les mots du premier démarrage.
+- **Barre latérale** : un trait sépare les tags d’Archives et Corbeille.
 
 ## 1.0.0
 
