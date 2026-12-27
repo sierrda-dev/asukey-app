@@ -32,7 +32,10 @@ struct PillInput: ViewModifier {
     func body(content: Content) -> some View {
         content.textFieldStyle(.plain).font(.system(size: 14))
             .padding(.horizontal, 16).frame(height: 40)
-            .background(Capsule().fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 20).inset(by: 0.75).stroke(Color.primary.opacity(focused ? 0.8 : 0.22), lineWidth: focused ? 1.5 : 1))
+            // Deux pilules pleines plutôt qu'un contour : sur macOS 26, le trait débordait aux deux bouts.
+            .background {
+                Capsule().fill(Color.primary.opacity(focused ? 0.8 : 0.22))
+                Capsule().inset(by: focused ? 1.5 : 1).fill(Color(nsColor: .textBackgroundColor))
+            }
     }
 }
