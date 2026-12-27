@@ -533,7 +533,7 @@ public sealed partial class OnboardingView : Grid
                 return;
             }
             PasskeyProvider.OpenWindowsSettings();
-            Did(Topic.Passkeys, T("Activées"), Mood.Wink, T("Il reste un clic dans Windows."), T("Active asukey dans Paramètres › Comptes › Passkeys › Options avancées."));
+            Did(Topic.Passkeys, T("Activées"), Mood.Wink, T("Il reste un clic dans Windows."), T("Active asukey dans Paramètres › Comptes › Clés d'accès › Options avancées."));
         });
         var yes = Primary(T("Oui, garde-les"), On);
         Show(Topic.Passkeys, Mood.Calm, T("Je garde aussi tes clés d'accès ?"), T("Elles remplacent le mot de passe sur les sites et les applications qui les acceptent."),
@@ -594,6 +594,7 @@ internal sealed partial class CenteredWrap : Panel
         var lines = new List<(List<UIElement> Items, double Width, double Height)>();
         foreach (var child in Children)
         {
+            if (child.Visibility == Visibility.Collapsed) continue; // un anneau d'attente caché ne décale pas le bouton
             var size = child.DesiredSize;
             if (lines.Count > 0 && lines[^1] is var last && last.Width + Gap + size.Width <= width + 0.5)
             {

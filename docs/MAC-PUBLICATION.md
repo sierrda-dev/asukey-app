@@ -33,6 +33,16 @@ du compte. Le profil `asukey` reste dans le trousseau du Mac.
 
 ## 2. Secrets GitHub (Actions « DMG macOS »)
 
+La machine de GitHub n’a pas ton trousseau : il lui faut aussi le certificat **avec sa clé privée**.
+Dans Trousseaux d’accès › session › Mes certificats, clic droit sur « Developer ID Application: … »
+› Exporter, format **.p12**, avec un mot de passe long. Puis, dans le Terminal :
+
+```bash
+base64 -i asukey.p12 | pbcopy   # le contenu à coller dans ASUKEY_MAC_CERT_P12
+```
+
+Colle-le dans le secret, puis supprime le fichier `.p12`.
+
 Dans le dépôt `sierrda-dev/asukey-app` › Settings › Secrets and variables › Actions,
 crée (noms exacts) :
 
@@ -42,8 +52,10 @@ crée (noms exacts) :
 | `ASUKEY_MAC_API_KEY_ID` | Key ID de la clé App Store Connect |
 | `ASUKEY_MAC_API_ISSUER` | Issuer ID (UUID) |
 | `ASUKEY_MAC_API_KEY_P8` | Contenu entier du fichier `AuthKey_….p8` (PEM) |
+| `ASUKEY_MAC_CERT_P12` | Certificat Developer ID exporté en `.p12`, encodé en base64 |
+| `ASUKEY_MAC_CERT_PASSWORD` | Mot de passe choisi à l’export du `.p12` |
 
-Sans ces quatre secrets, le workflow `mac-dmg.yml` produit quand même un **dmg ad hoc**
+Le workflow importe le certificat dans un trousseau temporaire, effacé à la fin. Sans ces six secrets, le workflow `mac-dmg.yml` produit quand même un **dmg ad hoc**
 (artefact Actions) : utile pour tester le packaging, pas pour une sortie publique.
 
 Équivalents Cursor / cloud (si un jour un runner Mac y a accès) : mêmes noms, jamais collés
@@ -99,7 +111,7 @@ correspond.
 
 ## 5. Jour J : version + journal
 
-État actuel (préparation) : Info.plist Mac et produit Windows en **1.0.0**.
+État actuel (préparation) : Info.plist Mac et produit Windows en **1.0.1**.
 Notes Mac en attente dans `macos/NOTES-VERSION-MAC.md` (retirées du journal public tant que
 non publié).
 

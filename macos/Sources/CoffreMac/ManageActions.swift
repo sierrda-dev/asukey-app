@@ -156,7 +156,7 @@ extension AppModel {
     func startTravel() {
         guard let v = vault else { return }
         let plan = v.travelPreview()
-        let text = "\(plan.leaving.count) coffre(s) et \(plan.items) élément(s) seront retirés de ce Mac et placés dans une archive chiffrée : \(plan.leaving.map(\.name).joined(separator: ", ")).\n\nRange l'archive ailleurs que sur ce Mac (clé USB restée à la maison, cloud). Sans elle, ces données ne sont plus sur l'appareil ; au retour, réintègre-la."
+        let text = "\(plan.leaving.count) coffre\(plan.leaving.count > 1 ? "s" : "") et \(plan.items) élément\(plan.items > 1 ? "s" : "") seront retirés de ce Mac et placés dans une archive chiffrée : \(plan.leaving.map(\.name).joined(separator: ", ")).\n\nRange l'archive ailleurs que sur ce Mac (clé USB restée à la maison, cloud). Sans elle, ces données ne sont plus sur l'appareil ; au retour, réintègre-la."
         guard Panels.confirm("Activer le Mode voyage ?", text, "Créer l'archive…") else { return }
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
         guard let url = Panels.save("asukey-voyage-\(f.string(from: Date())).coffre-voyage", ext: "coffre-voyage", title: "Archive de voyage") else { return }
@@ -166,7 +166,7 @@ extension AppModel {
     func endTravel() {
         guard let url = Panels.open(["coffre-voyage"], title: "Réintégrer l'archive de voyage") else { return }
         var n = 0
-        if run(nil, { n = try $0.disableTravel(archive: url) }) { show("Mode voyage désactivé : \(n) élément(s) réintégré(s)") }
+        if run(nil, { n = try $0.disableTravel(archive: url) }) { show("Mode voyage désactivé : \(n) élément\(n > 1 ? "s" : "") réintégré\(n > 1 ? "s" : "")") }
     }
 
     // MARK: Kit d'urgence

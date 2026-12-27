@@ -66,16 +66,18 @@ struct PillButton: ButtonStyle {
     var height: CGFloat = 32
     var inverted = false
     @Environment(\.isEnabled) private var enabled
+    /// Désactivé : capsule à peine teintée et texte gris, qui reste lisible.
+    private var ground: Color { inverted ? Theme.pillInk : Color.primary }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: height > 36 ? 14 : 13, weight: .semibold))
-            .foregroundStyle(inverted ? Theme.pillFill : Theme.pillInk)
+            .foregroundStyle(enabled ? (inverted ? Theme.pillFill : Theme.pillInk) : ground.opacity(0.5))
             .lineLimit(1).fixedSize()
             .padding(.horizontal, height > 36 ? 20 : 16)
             .frame(height: height)
-            .background(Capsule().fill(inverted ? Theme.pillInk : Theme.pillFill))
-            .opacity(!enabled ? 0.35 : configuration.isPressed ? 0.78 : 1)
+            .background(Capsule().fill(enabled ? (inverted ? Theme.pillInk : Theme.pillFill) : ground.opacity(0.1)))
+            .opacity(configuration.isPressed ? 0.78 : 1)
             .contentShape(Capsule())
     }
 }

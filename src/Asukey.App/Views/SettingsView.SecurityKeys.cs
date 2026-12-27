@@ -26,7 +26,7 @@ public sealed partial class SettingsView
         Row(T("Clés de sécurité (FIDO2)"),
             keys.Count == 0
                 ? T("Déverrouille avec une YubiKey ou une autre clé FIDO2 : insère-la, saisis son code PIN et touche-la. Le mot de passe maître reste demandé tous les {0} jours.", _host.Policy.HelloPasswordMaxAgeDays ?? 14)
-                : T("{0} clé(s) enregistrée(s) sur cet ordinateur pour ce coffre. Enregistre une deuxième clé en secours.", keys.Count),
+                : Plural(keys.Count, "{0} clé enregistrée sur cet ordinateur pour ce coffre. Enregistre une deuxième clé en secours.", "{0} clés enregistrées sur cet ordinateur pour ce coffre."),
             Ui.Button(T("Ajouter une clé…"), () => _host.Run(AddSecurityKeyAsync()), accent: keys.Count == 0));
         foreach (var k in keys)
         {

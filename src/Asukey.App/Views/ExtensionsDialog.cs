@@ -41,7 +41,7 @@ internal static class ExtensionsDialog
     private static UIElement Chooser(AppHost host, ContentDialog d)
     {
         var list = Ui.V(0,
-            Ui.Text(T("Remplis tes identifiants et utilise tes passkeys dans le navigateur."), 13.5, muted: true));
+            Ui.Text(T("Remplis tes identifiants et utilise tes clés d'accès dans le navigateur."), 13.5, muted: true));
         if (!BrowserExtensions.Available)
         {
             list.Children.Add(Ui.Text((Updates.IsStore ? T("Fichiers de l'extension introuvables. Réinstalle asukey depuis le Microsoft Store.") : T("Fichiers de l'extension introuvables. Réinstalle asukey avec l'installateur.")), 13.5));

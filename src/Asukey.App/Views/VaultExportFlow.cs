@@ -53,7 +53,7 @@ internal static class VaultExportFlow
         if (vault == null) return;
         var items = s.Items.Where(i => i.VaultId == vaultId && i.IsActive).ToList();
         var password = await AskPasswordAsync(s, T("Exporter « {0} » pour KeePass", vault.Name),
-            T("{0} éléments, passkeys et codes 2FA compris, dans une base KeePass (.kdbx) que KeePassXC, KeePass ou Strongbox savent ouvrir. Les pièces jointes ne sont pas incluses.", items.Count));
+            T("{0} éléments, clés d'accès et codes 2FA compris, dans une base KeePass (.kdbx) que KeePassXC, KeePass ou Strongbox savent ouvrir. Les pièces jointes ne sont pas incluses.", items.Count));
         if (password == null) return;
         var file = await Ui.PickSaveAsync($"{SafeName(vault.Name)}-{DateTime.Now:yyyy-MM-dd}", T("Base KeePass"), KeePassExport.Extension);
         if (file == null) return;
@@ -64,7 +64,7 @@ internal static class VaultExportFlow
             await File.WriteAllBytesAsync(file, r.File);
             s.Log("export", null, $"keepass : {name} ({items.Count})");
             await s.SaveAsync();
-            await Dialogs.InfoAsync(T("Export terminé"), T("{0} entrées et {1} passkeys exportées dans {2}.", r.Entries, r.Passkeys, Path.GetFileName(file))
+            await Dialogs.InfoAsync(T("Export terminé"), T("{0} entrées et {1} clés d'accès exportées dans {2}.", r.Entries, r.Passkeys, Path.GetFileName(file))
                 + (r.SkippedAttachments > 0 ? "\n\n" + T("{0} pièces jointes ne sont pas incluses : enregistre-les à part si tu en as besoin.", r.SkippedAttachments) : ""));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ImportException) { await Dialogs.ErrorAsync(e.Message); }
@@ -89,7 +89,7 @@ internal static class VaultExportFlow
         {
             await File.WriteAllTextAsync(f, Cxf.Export(items, s.Data.Profile?.FullName ?? "", vault.Name), new UTF8Encoding(false));
             s.Log("export", null, $"cxf : {vault.Name} ({items.Count})"); await s.SaveAsync();
-            await Dialogs.InfoAsync(T("Export terminé"), T("{0} éléments exportés au format CXF, passkeys comprises. Ce fichier n'est pas chiffré : importe-le, puis supprime-le.", items.Count));
+            await Dialogs.InfoAsync(T("Export terminé"), T("{0} éléments exportés au format CXF, clés d'accès comprises. Ce fichier n'est pas chiffré : importe-le, puis supprime-le.", items.Count));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await Dialogs.ErrorAsync(e.Message); }
     }

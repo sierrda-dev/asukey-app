@@ -180,7 +180,7 @@ public sealed class PasskeyProvider : IPluginHandler
             _ui.TryEnqueue(() =>
             {
                 _host.ShowWindow();
-                _host.Notify(T("{0} demande une passkey : déverrouille asukey.", rpId));
+                _host.Notify(T("{0} demande une clé d'accès : déverrouille asukey.", rpId));
             });
             if (_host.Session == null) unlocked.Task.WaitAsync(ct).GetAwaiter().GetResult();
             return true;
@@ -224,8 +224,8 @@ public sealed class PasskeyProvider : IPluginHandler
                 pick.SelectedIndex = 0;
                 var d = new ContentDialog
                 {
-                    Title = T("Enregistrer la passkey"),
-                    Content = Views.Ui.V(12, Views.Ui.Text(who.Length > 0 ? T("Passkey de {0} pour {1}.", who, ctap.RpId) : T("Passkey pour {0}.", ctap.RpId)), pick),
+                    Title = T("Enregistrer la clé d'accès"),
+                    Content = Views.Ui.V(12, Views.Ui.Text(who.Length > 0 ? T("Clé d'accès de {0} pour {1}.", who, ctap.RpId) : T("Clé d'accès pour {0}.", ctap.RpId)), pick),
                     PrimaryButtonText = T("Enregistrer"), CloseButtonText = T("Annuler"),
                 };
                 if (await ShowDialogAsync(d) != ContentDialogResult.Primary) throw Cancelled();
@@ -233,7 +233,7 @@ public sealed class PasskeyProvider : IPluginHandler
             }, cts.Token);
 
             // Déverrouillé à l'instant (mot de passe maître ou Windows Hello d'asukey) : l'utilisateur est déjà vérifié.
-            if (!unlockedNow) VerifyUser(shown ? Asukey.App.App.Window.Hwnd : request.Window, request.TransactionId, who, T("Enregistrer une passkey pour {0}", ctap.RpId));
+            if (!unlockedNow) VerifyUser(shown ? Asukey.App.App.Window.Hwnd : request.Window, request.TransactionId, who, T("Enregistrer une clé d'accès pour {0}", ctap.RpId));
             cts.Token.ThrowIfCancellationRequested();
             var cred = Ctap.MakeCredential(ctap, userVerified: true);
             var title = Task.Run(() =>
@@ -241,7 +241,7 @@ public sealed class PasskeyProvider : IPluginHandler
                 var s = _host.Session ?? throw Cancelled();
                 return PasskeyStore.Save(s, cred.Record, vaultId).Title;
             }, cts.Token).GetAwaiter().GetResult();
-            _host.Notify(T("Passkey enregistrée dans « {0} ».", title));
+            _host.Notify(T("Clé d'accès enregistrée dans « {0} ».", title));
             ScheduleCache();
             return cred;
         }
@@ -268,7 +268,7 @@ public sealed class PasskeyProvider : IPluginHandler
                 list.SelectedIndex = 0;
                 var d = new ContentDialog
                 {
-                    Title = T("Se connecter à {0}", ctap.RpId), Content = Views.Ui.V(10, Views.Ui.Text(T("Choisis la passkey à utiliser.")), list),
+                    Title = T("Se connecter à {0}", ctap.RpId), Content = Views.Ui.V(10, Views.Ui.Text(T("Choisis la clé d'accès à utiliser.")), list),
                     PrimaryButtonText = T("Continuer"), CloseButtonText = T("Annuler"),
                 };
                 if (await ShowDialogAsync(d) != ContentDialogResult.Primary) throw Cancelled();

@@ -279,6 +279,9 @@ internal static class Ui
         Grid.SetColumn(left, first); g.Children.Add(left);
         control.VerticalAlignment = VerticalAlignment.Center;
         if (control is not TextBlock) AutomationProperties.SetName(control, title);
+        // Le gabarit de l'interrupteur garde 12 px vides après lui, pour un texte qu'asukey n'affiche pas : sans ce retrait,
+        // il s'arrête avant le bord où finissent les boutons et les traits.
+        if (control is ToggleSwitch) control.Margin = new Thickness(0, 0, -12, 0);
         Grid.SetColumn(control, first + 1); g.Children.Add(control);
         // Ligne étroite (0.4.1) : le contrôle passe sous le texte au lieu de l'écraser (sauf les interrupteurs, petits).
         // Contrôle large (nuancier) : dès qu'il laisse moins de 200 px au texte.
@@ -485,6 +488,10 @@ internal static class Ui
         else if (action != null) bar.Content = action;
         return bar;
     }
+
+    public static string VaultCount(int n) => Plural(n, "{0} coffre", "{0} coffres");
+    public static string ItemCount(int n) => Plural(n, "{0} élément", "{0} éléments");
+    public static string AttachmentCount(int n) => Plural(n, "{0} pièce jointe", "{0} pièces jointes");
 
     public static string CategoryLabel(string c) => c switch
     {
