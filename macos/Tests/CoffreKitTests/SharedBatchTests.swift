@@ -306,4 +306,71 @@ final class SharedBatchTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: src.path))
         XCTAssertEqual(try v.readAttachment(itemId: it.id, attachmentId: att.id), Data("bonjour".utf8))
     }
+
+    func testFailedBatchKeepsEarlierUnsavedChanges() async throws {
+        let v = try await vault()
+        let s = try share(v)
+        let it = try note(v, s.id)
+        Vault.keepsUnsaved = true
+        failWrites(to: v.url)
+        let waiting = try note(v, nil, "En attente")
+        XCTAssertNotNil(v.unsaved)
+        // Le coffre principal s'écrit, puis le fichier partagé échoue : l'écriture du principal est défaite.
+        failWrites(to: s.file)
+        XCTAssertThrowsError(try v.batch { try move(v, it, to: v.defaultVaultId) })
+        XCTAssertNotNil(v.unsaved)
+        XCTAssertNotNil(v.item(waiting.id))
+        XCTAssertEqual(places(v, it.id), [s.id])
+        FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
+        try v.save()
+        XCTAssertNil(v.unsaved)
+        let again = try reopen(v)
+        XCTAssertNotNil(again.item(waiting.id))
+        XCTAssertEqual(places(again, it.id), [s.id])
+    }
+
+    func testUndoKeepsAnotherMembersChange() async throws {
+        let v = try await vault()
+        let a = try share(v, "A"), b = try share(v, "B")
+        let it = try note(v, a.id)
+        let other = try reopen(v)
+        nonisolated(unsafe) var theirs: String?
+        FileIO.write = { data, url in
+            if url.lastPathComponent == a.file.lastPathComponent, theirs == nil {
+                theirs = ""
+                var x = Item.new(category: .note, vaultId: b.id, by: ""); x.title = "Autre membre"; try other.upsert(x); theirs = x.id
+                throw NSError(domain: NSCocoaErrorDomain, code: 640)
+            }
+            try data.write(to: url, options: [.atomic])
+        }
+        XCTAssertThrowsError(try v.batch { try move(v, it, to: b.id) })
+        FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
+        let id = try XCTUnwrap(theirs)
+        XCTAssertNotNil(v.item(id))
+        XCTAssertNotNil(try reopen(v).item(id))
+        XCTAssertFalse(places(v, it.id).isEmpty)
+        XCTAssertEqual(places(v, it.id), places(try reopen(v), it.id))
+    }
+
+    func testUndoKeepsAnotherDevicesChange() async throws {
+        let v = try await vault()
+        let s = try share(v)
+        let it = try note(v, s.id)
+        let other = try reopen(v)
+        nonisolated(unsafe) var theirs: String?
+        FileIO.write = { data, url in
+            if url.lastPathComponent == s.file.lastPathComponent, theirs == nil {
+                theirs = ""
+                var x = Item.new(category: .note, vaultId: other.defaultVaultId, by: ""); x.title = "Autre appareil"; try other.upsert(x); theirs = x.id
+                throw NSError(domain: NSCocoaErrorDomain, code: 640)
+            }
+            try data.write(to: url, options: [.atomic])
+        }
+        XCTAssertThrowsError(try v.batch { try move(v, it, to: v.defaultVaultId) })
+        FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
+        let id = try XCTUnwrap(theirs)
+        XCTAssertNotNil(v.item(id))
+        XCTAssertNotNil(try reopen(v).item(id))
+        XCTAssertEqual(places(v, it.id), places(try reopen(v), it.id))
+    }
 }

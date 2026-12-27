@@ -554,11 +554,13 @@ public final class Vault: @unchecked Sendable {
         try write()
     }
 
-    private func write() throws {
+    @discardableResult
+    private func write() throws -> Data {
         let file = try VaultFile.encrypt(Data(data.serialized().utf8), dek: dek, kdf: kdfJSON, wrap: wrap, recovery: recovery)
         try Vault.writeAtomic(file, to: url, backup: true)
         unsaved = nil
         synced()
+        return file
     }
 
     /// À appeler régulièrement (toutes les 5 secondes) : fusionne les changements faits sur un autre appareil.
@@ -919,6 +921,7 @@ public final class Vault: @unchecked Sendable {
     /// retiré de l'ancien : un arrêt entre deux écritures le laisse au moins à un endroit. Si une écriture échoue, celles
     /// déjà faites sont défaites dans l'ordre inverse et la mémoire reprend ce que le disque contient.
     private func commitBatch(before: JSON, pending: [PendingShared], files: [BatchFile]) throws {
+        let mainBytes = try? FileIO.read(url)
         let mainBefore = (disk: disk, seenUpdated: seenUpdated, seenWrap: seenWrap, unsaved: unsaved, wrap: wrap, kdf: kdfJSON, recovery: recovery)
 
         // Fusion avec le disque et contrôle des droits, avant toute écriture.
@@ -958,18 +961,28 @@ public final class Vault: @unchecked Sendable {
         let copies = BatchFile.stage(files)
 
         var journal: [(url: URL, previous: Data?, written: Data)] = []
-        func record(_ u: URL, _ body: () throws -> Void) throws {
-            let previous = try? FileIO.read(u)
-            try body()
-            if let written = try? FileIO.read(u) { journal.append((u, previous, written)) }
-            else { journal.append((u, nil, Data())) }
+        // Le contenu d'avant est lu avant la fusion : s'il change avant l'écriture, on s'arrête au lieu de l'écraser.
+        func unchanged(_ u: URL, _ previous: Data?) throws {
+            guard (try? FileIO.read(u)) == previous else { throw VaultError("CHANGED", "Le fichier a été modifié ailleurs pendant l'enregistrement. Réessaie.") }
+        }
+        func putMain() throws {
+            let previous = try? FileIO.read(url)
+            _ = mergeIfChangedOnDisk()
+            let updated = data["updated"]?.int64 ?? 0
+            data["updated"] = .number(Double(max(Bytes.nowMs(), updated + 1)))
+            try unchanged(url, previous)
+            let written = try write()
+            journal.append((url, previous, written))
         }
         func put(_ t: BatchTarget, _ content: JSON) throws {
             if let p = t.shared, var st = states[p.sv.id], let u = p.sv.url {
+                let previous = try? FileIO.read(u)
                 st.payload = content
                 p.sv.state = st
                 let w = try prepareShared(p.sv)
-                try record(u) { try commitShared(p.sv, w) }
+                try unchanged(u, previous)
+                try commitShared(p.sv, w)
+                journal.append((u, previous, w.bytes))
                 states[p.sv.id] = w.state
             } else {
                 var d = content
@@ -985,7 +998,7 @@ public final class Vault: @unchecked Sendable {
                     d["tombs"] = .object(tombs)
                 }
                 data = d
-                try record(url) { try writeChanges() }
+                try putMain()
             }
         }
 
@@ -1002,7 +1015,7 @@ public final class Vault: @unchecked Sendable {
                 try put(t, t.final)
                 if t.shared == nil { mainWritten = data["vaults"] }
             }
-            if mainWritten != data["vaults"] { try record(url) { try writeChanges() } }
+            if mainWritten != data["vaults"] { try putMain() }
         } catch {
             var undone = true
             for j in journal.reversed() {
@@ -1014,7 +1027,7 @@ public final class Vault: @unchecked Sendable {
             disk = mainBefore.disk; seenUpdated = mainBefore.seenUpdated; seenWrap = mainBefore.seenWrap
             unsaved = mainBefore.unsaved; wrap = mainBefore.wrap; kdfJSON = mainBefore.kdf; recovery = mainBefore.recovery
             holdingSeen = false
-            reloadMainFromDisk()
+            reloadMainFromDisk(original: mainBytes)
             for p in pending { restoreShared(p) }
             throw error
         }
@@ -1024,11 +1037,16 @@ public final class Vault: @unchecked Sendable {
     }
 
     /// Reprend le contenu du coffre principal tel qu'il est sur le disque.
-    private func reloadMainFromDisk() {
-        guard unsaved == nil, let now = stamp() else { return }
-        if let d = disk, d.date == now.date, d.size == now.size { return }
-        guard let file = try? VaultFile.parse(try FileIO.read(url)), let plain = try? file.decrypt(dataKey: dek),
+    private func reloadMainFromDisk(original: Data?) {
+        guard let now = stamp(), let bytes = try? FileIO.read(url) else { return }
+        if bytes == original { if disk != nil { disk = now }; return }
+        guard let file = try? VaultFile.parse(bytes), let plain = try? file.decrypt(dataKey: dek),
               let remote = try? JSON.parse(plain) else { return }
+        if unsaved != nil {
+            // Des modifications attendaient déjà d'être enregistrées : on les garde.
+            _ = mergeIfChangedOnDisk()
+            return
+        }
         data = remote
         synced()
     }
