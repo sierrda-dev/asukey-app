@@ -1,4 +1,5 @@
 #if CAPTURES
+import AppIntents
 import AppKit
 import CoffreKit
 import SwiftUI
@@ -180,6 +181,45 @@ enum Captures {
         await logos(model, main, out)
         await reopen(model, main, vault, password)
         await closing(model, main)
+        await system(model, password)
+    }
+
+    /// Ce que macOS connaît du coffre, et les actions de Spotlight, Raccourcis et Siri, coffre ouvert puis verrouillé.
+    private static func system(_ model: AppModel, _ password: String) async {
+        func check(_ what: String, _ ok: Bool) { print("Spotlight et Siri, \(what) : \(ok ? "ok" : "raté")") }
+        let reach = SystemReach.shared, suki = SukiAnywhere.shared
+        guard let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) else { check("fiche d'exemple", false); return }
+        check("rien sans le réglage", reach.suggested.isEmpty)
+        UserDefaults.standard.set(true, forKey: SystemReach.key)
+        await reach.sync()
+        check("fiches confiées", reach.suggested.count == model.items.filter(\.isActive).count)
+        func query() async -> [ItemEntity] { (try? await ItemQuery().entities(matching: "nebula")) ?? [] }
+        let open = await query().contains { $0.id == item.id }
+        check("trouvée par son nom", open)
+        NSPasteboard.general.clearContents()
+        _ = try? await GeneratePasswordIntent().perform()
+        check("mot de passe copié", NSPasteboard.general.string(forType: .string)?.count ?? 0 > 7)
+        _ = try? await LockIntent().perform()
+        check("verrouillé", model.phase == .locked)
+        let locked = await query().contains { $0.id == item.id }
+        check("trouvée coffre verrouillé", locked)
+        // La fiche demandée attend le déverrouillage.
+        reach.open(item.id)
+        check("rien ne s'ouvre avant", model.openId == nil)
+        do { try await model.unlock(password: password, secretKey: nil) } catch { check("réouverture", false) }
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+        check("fiche ouverte après", model.openId == item.id)
+        let ask = AskSukiIntent()
+        ask.request = "code nébula"
+        _ = try? await ask.perform()
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        check("demande à Suki", suki.page == .ask && suki.query == "code nébula" && suki.answer.rows.first?.code != nil)
+        suki.close()
+        UserDefaults.standard.set(false, forKey: SystemReach.key)
+        reach.settingChanged()
+        check("tout s'efface", reach.suggested.isEmpty)
+        let gone = await query().isEmpty
+        check("recherche encore possible, coffre ouvert", !gone)
     }
 
     /// Suki au-dessus des autres apps : demande au clavier, copie, changement à côté du site, verrouillage.

@@ -77,22 +77,28 @@ jobs:
         working-directory: macos
         run: |
           set +e
-          xcrun appintentsmetadataprocessor --help
-          xcrun --find appintentsnltrainingprocessor && xcrun appintentsnltrainingprocessor --help
-          find dist/asukey.app -type f; cat dist/asukey.app/Contents/Resources/Metadata.appintents/extract.actionsdata | head -c 30000
+          find dist/asukey.app -type f; cat dist/asukey.app/Contents/Resources/fr.lproj/AppShortcuts.strings
+          mkdir -p dist/essai ~/coffre; cp -R Tests/Captures/. ~/coffre/
+          B=dev.sierrda.asukey
+          defaults write $B vaultPath "$HOME/coffre/asukey-demo.vault"; defaults write $B spotlightItems -bool true
+          defaults write $B updatesCheck -bool false; defaults write $B autoBackup -bool false; defaults write $B siteLogos -bool false
+          sudo mdutil -a -s; sudo mdutil -i on /
           cp -R dist/asukey.app /Applications/
           /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/asukey.app
-          open /Applications/asukey.app; sleep 25
-          mkdir -p dist/essai; screencapture -x dist/essai/1-app.png
-          log show --last 2m --predicate 'process == "linkd" OR (process == "asukey" AND subsystem CONTAINS "appintents")' --style compact | grep -i "asukey" | tail -60
-          osascript -e 'tell application "System Events" to keystroke space using command down'; sleep 3
-          osascript -e 'tell application "System Events" to keystroke "asukey"'; sleep 6; screencapture -x dist/essai/2-spotlight.png
-          osascript -e 'tell application "System Events" to key code 53'; osascript -e 'tell application "System Events" to key code 53'
-          osascript -e 'tell application "System Events" to keystroke space using command down'; sleep 2
-          osascript -e 'tell application "System Events" to keystroke "mot de passe"'; sleep 6; screencapture -x dist/essai/3-spotlight.png
-          osascript -e 'tell application "System Events" to key code 53'; osascript -e 'tell application "System Events" to key code 53'
-          open -a Shortcuts; sleep 15; screencapture -x dist/essai/4-raccourcis.png
-          defaults read -g AppleLanguages
+          key() { osascript -e "tell application \"System Events\" to $1"; }
+          pic() { screencapture -x "dist/essai/$1.png"; }
+          open /Applications/asukey.app; sleep 12
+          key 'keystroke "Lavande-Phare-Mistral-2026"'; sleep 1; key 'key code 36'; sleep 12; pic 1-ouvert
+          ls -la "$HOME/Library/Application Support/$B"; head -c 600 "$HOME/Library/Application Support/$B/spotlight.json"
+          spot() { key 'keystroke space using command down'; sleep 3; }
+          spot; key 'key code 36'; sleep 2; key 'key code 53'; key 'key code 53'; sleep 1
+          open -a Finder; sleep 1
+          spot; key 'keystroke "nebula mail"'; sleep 8; pic 2-spotlight-fiche; key 'key code 36'; sleep 5; pic 3-fiche-ouverte
+          open -a Finder; sleep 1
+          for q in "asukey" "verrouiller"; do spot; key "keystroke \"$q\""; sleep 8; pic "4-spotlight-$q"; key 'key code 53'; key 'key code 53'; sleep 1; done
+          spot; key 'keystroke "3" using command down'; sleep 3; key 'keystroke "asukey"'; sleep 6; pic 5-spotlight-actions; key 'key code 53'; key 'key code 53'; key 'key code 53'; sleep 1
+          open -a Shortcuts; sleep 10; key 'keystroke "n" using command down'; sleep 6; pic 6-raccourcis; key 'keystroke "f" using command down'; sleep 1; key 'keystroke "asukey"'; sleep 6; pic 7-raccourcis-actions
+          log show --last 5m --predicate 'process == "asukey"' --style compact | grep -i "spotlight\|appintents" | tail -40
           true
       - uses: actions/upload-artifact@v7
         if: always()

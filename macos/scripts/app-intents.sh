@@ -52,3 +52,18 @@ for action in $(sed -nE 's/^struct ([A-Za-z]+Intent): .*/\1/p' Sources/CoffreMac
   grep -q "\"$action\"" "$DATA" || { echo "Action absente de Metadata.appintents : $action" >&2; exit 1; }
   echo "  $action"
 done
+
+# Phrases de Siri : les mêmes, déclarées en français (langue unique de l'app Mac), puis préparées pour être reconnues hors ligne.
+RES="$APP/Contents/Resources"
+mkdir -p "$RES/fr.lproj"
+xcrun python3 -I - "$DATA" > "$RES/fr.lproj/AppShortcuts.strings" <<'PY'
+import json, sys
+for shortcut in json.load(open(sys.argv[1], encoding="utf-8"))["autoShortcuts"]:
+    for phrase in shortcut["phraseTemplates"]:
+        text = json.dumps(phrase["key"], ensure_ascii=False)
+        sys.stdout.buffer.write(f"{text} = {text};\n".encode())
+PY
+plutil -lint -s "$RES/fr.lproj/AppShortcuts.strings"
+xcrun appintentsnltrainingprocessor --infoplist-path "$APP/Contents/Info.plist" --bundle-id "$ID" --temp-dir-path "$WORK/ssu" \
+  --product-path "$RES" --extracted-metadata-path "$RES/Metadata.appintents" \
+  --source-file "$RES/fr.lproj/AppShortcuts.strings" --archive-ssu-assets
