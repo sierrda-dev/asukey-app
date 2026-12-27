@@ -9,6 +9,15 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 27 décembre 2026) : Suki partout sur le Mac
+
+- **Dans la barre des menus** : le visage de Suki remplace le cadenas. Sa pilule s'ouvre sous l'icône, au-dessus des autres apps, et rend le clavier en se refermant. Clic droit : ouvrir asukey, Réglages, verrouiller, quitter.
+- **⌥Espace** l'appelle depuis toutes les apps. Le raccourci se change ou se retire dans Réglages › Général. Aucune autorisation demandée.
+- **Demande à Suki** : « code nébula », « horizon », « ajoute une carte », « un mot de passe solide ». Elle propose, Entrée copie. ⌥↩ nom d'utilisateur, ⌃↩ code 2FA, ⌘↩ fiche, ⌘O site.
+- **Changer un mot de passe** : l'ancien et le nouveau restent au-dessus du site jusqu'à « C'est changé ».
+- **Coffre verrouillé** : elle dort, Touch ID la réveille.
+- **Fermer la fenêtre** ne quitte plus asukey. Le verrouillage automatique continue, ⌘Q quitte.
+
 ## Prévu (travail du 27 décembre 2026) : interface plus cohérente
 
 - **Suki** : ses conseils suivent l'écran affiché, proposent une action et donnent la date d'expiration. Le clavier entre dans sa bulle et Échap la replie.
@@ -17,7 +26,6 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 - **Envoi sécurisé** : choisis les champs envoyés. Les secrets 2FA ne partent pas, les notes sont décochées, et enregistrer la page garde les codes affichés.
 - **Fenêtre étroite** : une seule colonne, la liste ou la fiche.
 - **Réglages** : messages, erreurs, mise à jour et éditeur s'ouvrent sur la fenêtre des Réglages.
-- **Accès rapide** : copie le champ principal de chaque catégorie et se referme.
 - **Fiche** : « Dupliquer », suppression d'une clé d'accès, clé d'accès proposée avant la 2FA.
 - **Densité Compact** : deux lignes dans la liste, barre latérale et Réglages resserrés.
 - **Couleurs des coffres** : la même palette que sous Windows, sur Mac et sur iPhone.

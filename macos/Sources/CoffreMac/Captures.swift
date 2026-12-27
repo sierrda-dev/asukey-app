@@ -154,7 +154,7 @@ enum Captures {
             }
             await stability(model, main, out, theme, vault.deletingLastPathComponent())
             if theme == "light" { await details(model, main, out, theme, vault) }
-            await panel(QuickAccessView().environmentObject(model), out, "\(theme)-8-acces-rapide")
+            await anywhere(model, main, out, theme, password)
             for tab in SettingsView.groups.flatMap(\.panes).map(\.id) {
                 ProfileFooter.openSettings(tab: tab)
                 try? await Task.sleep(nanoseconds: 900_000_000)
@@ -179,6 +179,127 @@ enum Captures {
         }
         await logos(model, main, out)
         await reopen(model, main, vault, password)
+        await closing(model, main)
+    }
+
+    /// Suki au-dessus des autres apps : demande au clavier, copie, changement à côté du site, verrouillage.
+    private static func anywhere(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ password: String) async {
+        let suki = SukiAnywhere.shared
+        func check(_ what: String, _ ok: Bool) { print("Suki partout, \(what) : \(ok ? "ok" : "raté")") }
+        func pause(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
+        func picture(_ name: String) async { await pause(900); await take(suki.panel, out, "\(theme)-8-suki-\(name)") }
+        /// L'écran entier ou un morceau : l'icône appartient à la barre des menus, pas à asukey.
+        func screen(_ name: String, _ area: [String] = []) async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            p.arguments = ["-x"] + area + [out.appendingPathComponent("\(theme)-8-suki-\(name).png").path]
+            try? p.run()
+            while p.isRunning { await pause(50) }
+        }
+        func press(_ code: UInt16, _ letters: String, _ flags: NSEvent.ModifierFlags = []) {
+            guard let panel = suki.panel, let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: panel.windowNumber,
+                                                                      context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code) else { return }
+            panel.sendEvent(event)
+        }
+        func ask(_ text: String) async {
+            suki.query = ""
+            await pause(200)
+            (suki.panel?.firstResponder as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            await pause(200)
+            if suki.query != text { check("saisie de « \(text) »", false); suki.query = text }
+        }
+        await model.analysed()
+        check("icône dans la barre des menus", suki.statusWindow != nil)
+        check("raccourci accepté", !suki.shortcutRefused)
+        await screen("icone", ["-R1500,0,420,30"])
+        suki.call()
+        await picture("ouverte")
+        await screen("ecran")
+        check("clavier dans la pilule", suki.panel?.isKeyWindow == true)
+        let count = suki.answer.rows.count
+        press(125, "\u{F701}")
+        check("flèche bas", suki.pick == min(1, count - 1))
+        press(126, "\u{F700}"); press(126, "\u{F700}")
+        check("flèche haut", suki.pick == count - 1)
+        await ask("code nébula"); await picture("code")
+        await ask("horizon"); await picture("plusieurs")
+        await ask("solide"); await picture("generer")
+        await ask("zzzz"); await picture("rien")
+        await ask("nébula mail"); await picture("un")
+        NSPasteboard.general.clearContents()
+        let wanted = suki.answer.rows.first?.item?.field("password")
+        press(36, "\r")
+        await pause(100)
+        check("Entrée copie", wanted != nil && NSPasteboard.general.string(forType: .string) == wanted)
+        check("clavier rendu", suki.panel?.isKeyWindow == false)
+        await picture("copie")
+        await pause(2_400)
+        check("elle s'en va", suki.page == nil && suki.panel?.isVisible == false)
+        check("rien ne reste", suki.query.isEmpty && suki.password.isEmpty)
+        // Changement à côté du site. La fiche choisie perd son adresse le temps de l'essai : aucun navigateur ne s'ouvre.
+        if var item = model.report.reused.first ?? model.report.weak.first, let vault = model.vault {
+            let before = item
+            item.setField("url", "")
+            try? vault.upsert(item); model.refresh()
+            suki.call()
+            await pause(300)
+            if let now = model.items.first(where: { $0.id == item.id }) { suki.begin(now) }
+            await picture("mission-1")
+            check("la mission laisse le clavier", suki.panel?.isKeyWindow == false)
+            suki.missionCopy(.old)
+            check("ancien copié", NSPasteboard.general.string(forType: .string) == before.field("password"))
+            await picture("mission-2")
+            suki.missionCopy(.new)
+            let new = suki.mission?.proposed
+            check("nouveau gardé puis copié", new != nil && NSPasteboard.general.string(forType: .string) == new && suki.missionItem?.pendingPassword == new)
+            await picture("mission-3")
+            suki.close()
+            suki.call()
+            check("changement à reprendre", suki.answer.rows.first?.title == "Finir le changement")
+            await picture("reprendre")
+            suki.answer.rows.first?.run()
+            await pause(300)
+            check("même mot de passe repris", suki.mission?.proposed == new)
+            suki.missionDone()
+            check("fiche à jour", model.items.first { $0.id == item.id }?.field("password") == new)
+            await picture("mission-faite")
+            suki.close()
+            try? vault.upsert(before); model.refresh()
+        }
+        // Suki masquée : ni visage, ni première personne.
+        UserDefaults.standard.set(Suki.never, forKey: Suki.key)
+        suki.call()
+        await picture("sans-visage")
+        await screen("icone-sans-visage", ["-R1500,0,420,30"])
+        suki.close()
+        UserDefaults.standard.set(Suki.always, forKey: Suki.key)
+        suki.call()
+        await pause(300)
+        model.lock()
+        await pause(300)
+        check("verrouillée, elle s'endort", suki.page == .locked && suki.answer.rows.isEmpty)
+        await picture("verrou")
+        await screen("icone-verrou", ["-R1500,0,420,30"])
+        press(53, "\u{1B}")
+        check("Échap referme", suki.page == nil)
+        do { try await model.unlock(password: password, secretKey: nil) } catch { check("réouverture", false) }
+        while model.waking != nil { await pause(20) }
+        main?.makeKeyAndOrderFront(nil)
+        await pause(500)
+    }
+
+    /// Fermer la fenêtre ne quitte pas asukey, et « Ouvrir la fiche » en rouvre une.
+    private static func closing(_ model: AppModel, _ main: NSWindow?) async {
+        let suki = SukiAnywhere.shared
+        main?.close()
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        print("Fenêtre fermée, app ouverte : \(main?.isVisible == false && model.phase == .unlocked ? "ok" : "raté")")
+        guard let item = model.items.first(where: \.isActive) else { return }
+        suki.call()
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        suki.openItem(item)
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+        print("Fenêtre rouverte sur la fiche : \(suki.mainWindow?.isVisible == true && model.openId == item.id ? "ok" : "raté")")
     }
 
     /// Mauvais mot de passe, ouverture, défilement, verrouillage, de nombreuses fois de suite : un plantage rare se voit ici.

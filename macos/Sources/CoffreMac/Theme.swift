@@ -422,7 +422,7 @@ struct IconButton: View {
     }
 }
 
-/// Couleur d'accent d'asukey pour une fenêtre entière (chaque scène a la sienne : fenêtre, Réglages, accès rapide).
+/// Couleur d'accent d'asukey pour une fenêtre entière (chaque scène a la sienne : fenêtre, Réglages, pilule de Suki).
 struct AccentTint: ViewModifier {
     @AppStorage("accentColor") private var accent = ""
     func body(content: Content) -> some View { content.tint(accent.isEmpty ? Theme.asukeyBlue : Theme.hex(accent)) }
