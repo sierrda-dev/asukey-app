@@ -5,7 +5,7 @@ namespace Asukey.App.Services;
 /// <summary>Appels Win32 de Suki partout (1.0.1) : icône près de l'heure, son menu, fenêtre de la pilule.</summary>
 internal static partial class Native
 {
-    public const uint WM_APP = 0x8000, WM_SETTINGCHANGE = 0x1A, WM_QUERYENDSESSION = 0x11, WM_ENDSESSION = 0x16, WM_ERASEBKGND = 0x14, WM_CONTEXTMENU = 0x7B, NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401;
+    public const uint WM_APP = 0x8000, WM_SETTINGCHANGE = 0x1A, WM_QUERYENDSESSION = 0x11, WM_ENDSESSION = 0x16, WM_ERASEBKGND = 0x14, WM_NCCALCSIZE = 0x83, WM_NCPAINT = 0x85, WM_NCACTIVATE = 0x86, WM_CONTEXTMENU = 0x7B, NIN_SELECT = 0x400, NIN_KEYSELECT = 0x401;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Point { public int X, Y; }
@@ -108,6 +108,7 @@ internal static partial class Native
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool GetCursorPos(out Point p);
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static partial nint GetWindowLongPtr(nint hwnd, int index);
     [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static partial nint SetWindowLongPtr(nint hwnd, int index, nint value);
+    [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static partial bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
     [LibraryImport("dwmapi.dll")] private static partial int DwmSetWindowAttribute(nint hwnd, uint attribute, in uint value, int size);
     [LibraryImport("dwmapi.dll")] private static partial int DwmExtendFrameIntoClientArea(nint hwnd, in Rect margins);
     [LibraryImport("dwmapi.dll")] private static partial int DwmEnableBlurBehindWindow(nint hwnd, in BlurBehind blur);
@@ -138,6 +139,11 @@ internal static partial class Native
         var region = CreateRectRgn(-2, -2, -1, -1);
         _ = DwmEnableBlurBehindWindow(hwnd, new BlurBehind { Flags = 3, Enable = 1, Region = region });
         DeleteObject(region);
+        // Les bordures classiques restent même sans barre de titre ; le dernier appel fait recalculer le cadre.
+        const nint borders = 0xC00000 | 0x40000, edges = 0x1 | 0x100 | 0x200; // WS_CAPTION, WS_THICKFRAME ; bords étendus
+        SetWindowLongPtr(hwnd, -16, GetWindowLongPtr(hwnd, -16) & ~borders);
+        SetWindowLongPtr(hwnd, -20, GetWindowLongPtr(hwnd, -20) & ~edges);
+        SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x37); // sans bouger ni activer, SWP_FRAMECHANGED
     }
 
     /// <summary>Fond noir, que Windows rend transparent dans une fenêtre passée par <see cref="ClearWindow"/>.</summary>

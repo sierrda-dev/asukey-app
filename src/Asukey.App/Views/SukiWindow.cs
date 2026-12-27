@@ -114,7 +114,13 @@ internal sealed partial class SukiWindow : Window
 
     private nint WndProc(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
     {
-        if (msg == Native.WM_ERASEBKGND) { Native.EraseClear(hwnd, wParam); return 1; }
+        switch (msg)
+        {
+            case Native.WM_ERASEBKGND: Native.EraseClear(hwnd, wParam); return 1;
+            case Native.WM_NCCALCSIZE when wParam != 0: return 0; // la pilule occupe toute la fenêtre : Windows réserve sinon 3 pixels de cadre
+            case Native.WM_NCPAINT: return 0;
+            case Native.WM_NCACTIVATE: return 1;
+        }
         return Native.DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 

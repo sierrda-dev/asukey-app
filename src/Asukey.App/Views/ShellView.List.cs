@@ -77,14 +77,16 @@ public sealed partial class ShellView
     {
         if (Theme.HighContrast) return;
         var c = Theme.Layer.Color;
-        var solid = Windows.UI.Color.FromArgb(255, c.R, c.G, c.B);
+        // La couche est translucide : le fondu prend la couleur qu'elle a posée sur Mica, sinon une bande se verrait en sombre.
+        byte Over(byte v) => (byte)Math.Round((v * c.A + (Theme.Dark ? 0x20 : 0xF3) * (255 - c.A)) / 255.0);
+        c = Windows.UI.Color.FromArgb(255, Over(c.R), Over(c.G), Over(c.B));
         var fade = new Border
         {
             Height = 22, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Opacity = 0,
             Background = new LinearGradientBrush
             {
                 StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1),
-                GradientStops = { new GradientStop { Color = solid, Offset = 0 }, new GradientStop { Color = Windows.UI.Color.FromArgb(0, c.R, c.G, c.B), Offset = 1 } },
+                GradientStops = { new GradientStop { Color = c, Offset = 0 }, new GradientStop { Color = Windows.UI.Color.FromArgb(0, c.R, c.G, c.B), Offset = 1 } },
             },
         };
         rows.Children.Insert(1, fade); // sous la barre de défilement

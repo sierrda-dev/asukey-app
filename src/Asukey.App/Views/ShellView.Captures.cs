@@ -121,7 +121,7 @@ public sealed partial class ShellView
     {
         var pill = window.Pill;
         Navigate("all");
-        foreach (var (name, text) in new[] { ("demande", ""), ("code", "code nébula"), ("neuf", "mot de passe solide"), ("changer", "changer marché vert"), ("chercher", "voy"), ("expire", "qu'est-ce qui expire bientôt ?"), ("ajouter", "ajoute netflix"), ("rien", "zzzz") })
+        foreach (var (name, text) in new[] { ("demande", ""), ("code", "code banque"), ("neuf", "mot de passe solide"), ("changer", "changer marché vert"), ("chercher", "voy"), ("expire", "qu'est-ce qui expire bientôt ?"), ("ajouter", "ajoute une carte"), ("rien", "zzzz") })
         {
             await pill.CaptureAskAsync(text); await PillShotAsync(window, "pilule-" + name);
         }
