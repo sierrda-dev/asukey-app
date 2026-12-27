@@ -31,6 +31,11 @@ found = [d["udid"] for r, ds in sorted(json.load(sys.stdin)["devices"].items()) 
 sys.exit("Simulateur absent : " + sys.argv[1]) if not found else print(found[-1])' "$MODEL")
 xcrun simctl boot "$ID" 2>/dev/null || true
 xcrun simctl bootstatus "$ID" -b > /dev/null
+# iPad : une fenêtre libre refuse d'être tournée par l'app, d'où le plein écran.
+if [[ "$POSES" == *paysage* ]]; then
+  xcrun simctl spawn "$ID" defaults write com.apple.springboard SBChamoisWindowingEnabled -bool false
+  xcrun simctl shutdown "$ID" && xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b > /dev/null
+fi
 trap 'xcrun simctl shutdown "$ID" || true' EXIT
 xcrun simctl status_bar "$ID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 xcrun simctl install "$ID" "$APP"

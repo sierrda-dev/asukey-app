@@ -173,12 +173,31 @@ private struct DuoAwareAccountMenuLabel: View {
 /// « Nouvel élément » : le seul bouton bleu de l'écran, il ouvre la pilule des catégories (désactivé hors ligne).
 struct NewItemButton: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.column) private var column
+
     var body: some View {
-        Button("Nouvel élément", systemImage: "plus") { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } }
-            .buttonStyle(.glassProminent)
-            .tint(Theme.accentFill)
-            .disabled(!model.canCreate)
+        Group {
+            // iPadOS retire le fond des boutons au-dessus de la liste : il est dessiné ici.
+            if column == .list && UIDevice.current.userInterfaceIdiom == .pad {
+                Button(action: toggle) {
+                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Theme.accentFill))
+                        .opacity(model.canCreate ? 1 : 0.4)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Nouvel élément")
+            } else {
+                Button("Nouvel élément", systemImage: "plus", action: toggle)
+                    .buttonStyle(.glassProminent)
+                    .tint(Theme.accentFill)
+            }
+        }
+        .disabled(!model.canCreate)
     }
+
+    private func toggle() { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } }
 }
 
 // MARK: Onglet Éléments (barre latérale de Windows)
