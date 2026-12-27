@@ -10,6 +10,7 @@ struct QuickAccessView: View {
     @FocusState private var searchFocused: Bool
 
     var body: some View {
+        let results = self.results
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -86,6 +87,7 @@ struct QuickAccessView: View {
             searchFocused = true
         }
         .onChange(of: query) { _ in highlight = 0 }
+        .onChange(of: model.phase) { if $0 != .unlocked { query = "" } }
         .onExitCommand { NSApp.keyWindow?.close() }
     }
 
@@ -97,7 +99,7 @@ struct QuickAccessView: View {
             let rest = model.items.filter { $0.isActive && !$0.fav }
             return Array((favs + rest).prefix(8))
         }
-        return Array(model.list(for: .all, query: q).prefix(20))
+        return model.quickResults(q)
     }
 
     /// Raccourcis annoncés en bas du panneau (Entrée seule passe par le champ de recherche).

@@ -207,10 +207,11 @@ struct ListHeader: View {
     static let height: CGFloat = 54
 
     var body: some View {
+        let count = model.shownCount
         HStack(spacing: 8) {
             Text(model.filterTitle).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-                .help("\(model.filtered.count) élément\(model.filtered.count > 1 ? "s" : "")")
+                .help("\(count) élément\(count > 1 ? "s" : "")")
             Spacer(minLength: 0)
             Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } } label: {
                 Text(model.listCategory?.label ?? "Filtrer").font(.system(size: 14, weight: model.listCategory == nil ? .regular : .medium)).lineLimit(1)
@@ -227,7 +228,7 @@ struct ListHeader: View {
         .frame(height: Self.height)
         .onChange(of: model.filter) { _ in
             // La catégorie choisie ne survit pas à un changement de rubrique si elle n'y a plus d'éléments.
-            if let c = model.listCategory, !model.list(for: model.filter).contains(where: { $0.category == c }) { model.listCategory = nil }
+            if let c = model.listCategory, !model.matching(model.filter).contains(where: { $0.category == c }) { model.listCategory = nil }
         }
     }
 }

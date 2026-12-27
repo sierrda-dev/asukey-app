@@ -70,13 +70,23 @@ final class AppModel: ObservableObject {
     @Published var editing: Item?
     @Published var editingIsNew = false
     /// Éléments dont le mot de passe apparaît dans une fuite connue (nil : pas encore vérifié).
-    @Published var breached: Set<String>? { didSet { analyse() } }
+    @Published var breached: Set<String>? { didSet { publish(report) } }
     /// Analyse de la Sentinelle, refaite à chaque changement du coffre (pastilles, points de la liste, page Sentinelle).
     @Published private(set) var report = SentinelReport()
     /// Éléments à signaler d'un point dans la liste : mot de passe à changer, ou échéance proche.
     @Published private(set) var alertIds: Set<String> = []
     @Published private(set) var expiringIds: Set<String> = []
     @Published var breachStatus: String?
+    /// Change à chaque analyse terminée.
+    @Published private(set) var reportRevision = 0
+    private var analysis: Task<Void, Never>?
+    private var analysisGeneration = 0
+    /// Analyse en cours pour les éléments actuels.
+    private var analysing = false
+    private var breachTask: Task<Set<String>, Error>?
+    /// Change à chaque verrouillage : un travail lancé avant ne touche plus l'état.
+    private(set) var session = 0
+    private var cache = ListCache()
     /// Changement de mot de passe pas à pas affiché (Sentinelle, fiche).
     @Published var passwordChange: PasswordChangeRequest?
     /// Historique des versions affiché (fiche).
@@ -183,10 +193,15 @@ final class AppModel: ObservableObject {
         guard !scanning, let url = vaultURL else { return }
         scanning = true
         defer { scanning = false }
-        guard let key = await Keychain.dataKey(for: url), phase == .locked else { return }
-        do { opened(try Vault.open(url: url, dataKey: key)) }
+        guard let key = await Keychain.dataKey(for: url), phase == .locked, vaultURL == url else { return }
+        func still() -> Bool { phase == .locked && vaultURL == url }
+        do {
+            let v = try await Vault.openInBackground(url: url, dataKey: key)
+            if still() { opened(v) }
+        }
         catch let e as VaultRollbackError {
-            if confirmOlder(e), let v = try? Vault.open(url: url, dataKey: key, allowOlder: true) { opened(v) }
+            guard still(), confirmOlder(e), let v = try? await Vault.openInBackground(url: url, dataKey: key, allowOlder: true) else { return }
+            if still() { opened(v) }
         }
         catch where [NSCocoaErrorDomain, NSPOSIXErrorDomain].contains((error as NSError).domain) {
             // Disque débranché, fichier pas encore synchronisé : la clé reste bonne.
@@ -314,17 +329,26 @@ final class AppModel: ObservableObject {
             if let why = v.unsaved { error = "Les dernières modifications n'ont pas pu être enregistrées. \(why)" }
         }
         vault = nil
+        session += 1
         unsaved = nil
         justLocked = true
         items = []
+        cache = ListCache()
         selections = []
         forgetPlaces()
         editing = nil
+        analysis?.cancel(); analysis = nil
+        analysisGeneration += 1; analysing = false
+        breachTask?.cancel(); breachTask = nil
         Strength.clearCache()
         Pwned.clearCache()
+        SiteLogos.shared.suspend()
+        versionsFor = nil; managedVault = nil; secureSendItem = nil; openingSend = false
+        search = ""; filter = .all; listCategory = nil
         passwordChange = nil
         // Les phrases de Suki et les messages peuvent nommer un élément : rien n'en reste une fois verrouillé.
         openPill = nil; sukiOpen = nil; sukiLater = []; recentIds = []; dismissToast()
+        publish(SentinelReport())
         breached = nil; breachStatus = nil // vide aussi l'analyse
         phase = .locked
     }
@@ -422,7 +446,7 @@ final class AppModel: ObservableObject {
 
     func refresh() {
         spreadVaultColors()
-        items = vault?.items ?? []; unsaved = vault?.unsaved; revision += 1; analyse()
+        items = vault?.items ?? []; cache = ListCache(); unsaved = vault?.unsaved; revision += 1; analyse()
     }
 
     static let settledColorsKey = "vaultColorsSettled"
@@ -438,12 +462,39 @@ final class AppModel: ObservableObject {
         UserDefaults.standard.set(settled.union(ids).sorted(), forKey: Self.settledColorsKey)
     }
 
+    /// Analyse en arrière-plan sur une copie des éléments. Seule la dernière demandée est affichée.
     private func analyse() {
-        var r = Sentinel.analyse(items)
-        r.breached = items.filter { $0.isActive && breached?.contains($0.id) == true }
+        analysis?.cancel()
+        analysisGeneration += 1
+        let generation = analysisGeneration
+        guard vault != nil else { analysis = nil; analysing = false; publish(SentinelReport()); return }
+        analysing = true
+        let work = Sentinel.analyseInBackground(items)
+        analysis = Task { [weak self] in
+            let r = await work.value
+            guard let self, !Task.isCancelled, generation == self.analysisGeneration, self.vault != nil else { return }
+            self.analysing = false
+            self.analysis = nil
+            self.publish(r)
+        }
+    }
+
+    /// Vrai tant que `report` ne correspond pas encore aux éléments actuels.
+    var reportPending: Bool { analysing }
+
+    /// Attend la fin de l'analyse en cours.
+    func analysed() async {
+        while let task = analysis { await task.value }
+    }
+
+    private func publish(_ value: SentinelReport) {
+        var r = value
+        r.breached = breached.map { b in items.filter { $0.isActive && b.contains($0.id) } } ?? []
         report = r
         alertIds = Set((r.weak + r.reused + r.breached).map(\.id))
         expiringIds = Set(r.expiring.map(\.id))
+        cache.dropExpiring()
+        reportRevision += 1
     }
 
     /// Action sur le coffre ouvert, avec message de confirmation ou d'erreur.
@@ -454,35 +505,114 @@ final class AppModel: ObservableObject {
         catch { report(error); refresh(); return false }
     }
 
+    /// Dérivation d'un nouveau mot de passe maître ou d'une copie d'urgence en cours.
+    @Published private(set) var deriving = false
+
+    /// Change le mot de passe maître : la dérivation se fait en arrière-plan, puis s'applique ici au même coffre.
+    func changeMasterPassword(_ password: String, secretKey: String?) async {
+        guard !deriving, let v = vault else { return }
+        deriving = true
+        defer { deriving = false }
+        do {
+            let key = try await MasterKey.prepare(password)
+            guard vault === v else {
+                error = "Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé."
+                return
+            }
+            run("Mot de passe maître changé") { try $0.changeMasterPassword(key, secretKey: secretKey) }
+        } catch {
+            if vault === v { report(error) }
+        }
+    }
+
+    /// Écrit la copie d'un accès d'urgence, hors du fil principal.
+    func openEmergency(package: String, destination: URL, newPassword: String) async {
+        guard !deriving, let contact = vault else { return }
+        deriving = true
+        defer { deriving = false }
+        do {
+            _ = try await Vault.openEmergencyInBackground(package: package, contact: contact, destination: destination, newPassword: newPassword)
+            show("Copie enregistrée. Ouvre-la avec « Ouvrir un autre coffre ».")
+        } catch {
+            report(error)
+        }
+    }
+
     func report(_ error: Error) { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
 
     // MARK: Liste
 
-    var filtered: [Item] {
-        let l = list(for: filter, query: search)
+    private func shownKey(_ sort: String) -> ListCache.Shown {
+        ListCache.Shown(list: .init(filter: filter, query: search), category: listCategory, sort: sort)
+    }
+
+    private func unsorted() -> [Item] {
+        let l = matching(filter, query: search)
         guard let c = listCategory else { return l }
         return l.filter { $0.category == c }
     }
 
+    var filtered: [Item] {
+        let key = shownKey("title")
+        if let known = cache.filtered, known.key == key { return known.items }
+        let out = ListCache.byTitle(unsorted())
+        cache.filtered = (key, out)
+        return out
+    }
+
+    /// Nombre d'éléments de la liste affichée, sans la trier.
+    var shownCount: Int { unsorted().count }
+
+    /// Identifiants des éléments de la liste affichée.
+    var shownIds: Set<String> { Set(unsorted().map(\.id)) }
+
     /// La liste dans l'ordre affiché : tri choisi dans « Filtrer ».
     var displayed: [Item] {
-        switch UserDefaults.standard.string(forKey: "listSort") ?? "updated" {
-        case "title": return filtered
-        case "created": return filtered.sorted { $0.created > $1.created }
-        default: return filtered.sorted { $0.updated > $1.updated }
+        let sort = UserDefaults.standard.string(forKey: "listSort") ?? "updated"
+        let key = shownKey(sort)
+        if let known = cache.displayed, known.key == key { return known.items }
+        let out: [Item]
+        switch sort {
+        case "title": out = filtered
+        case "created": out = ListCache.newest(unsorted()) { $0.created }
+        default: out = ListCache.newest(unsorted()) { $0.updated }
         }
+        cache.displayed = (key, out)
+        return out
     }
 
     /// Filtres avancés présents dans le champ de recherche (`tag:`, `cat:`, `coffre:`).
     var searchQuery: SearchQuery { SearchText.parse(search) }
 
-    func list(for filter: Filter, query: String = "") -> [Item] {
+    /// Résultats de l'accès rapide : les 20 premiers par titre.
+    func quickResults(_ query: String) -> [Item] {
+        if let known = cache.quick, known.query == query { return known.items }
+        let out = Array(ListCache.byTitle(compute(.all, query: query)).prefix(20))
+        cache.quick = (query, out)
+        return out
+    }
+
+    /// Éléments d'une rubrique qui répondent à la recherche, sans tri.
+    func matching(_ filter: Filter, query: String = "") -> [Item] {
+        let key = ListCache.Key(filter: filter, query: query)
+        if let known = cache.list(key) { return known }
+        let out = compute(filter, query: query)
+        cache.keep(key, out)
+        return out
+    }
+
+    private func compute(_ filter: Filter, query: String) -> [Item] {
         let parsed = SearchText.parse(query)
         var list: [Item]
         switch filter {
         case .all, .sentinel: list = items.filter { $0.isActive }
         case .archive: list = items.filter { $0.archived && $0.deletedAt == nil }
-        case .expiring: list = report.expiring
+        case .expiring:
+            if analysing {
+                // Analyse en cours : les éléments signalés, dans leur état actuel.
+                let now = Dictionary(items.filter(\.isActive).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+                list = report.expiring.compactMap { now[$0.id] }
+            } else { list = report.expiring }
         case .favorites: list = items.filter { $0.isActive && $0.fav }
         case .trash: list = items.filter { $0.deletedAt != nil }
         case .category(let c): list = items.filter { $0.isActive && $0.category == c }
@@ -503,9 +633,9 @@ final class AppModel: ObservableObject {
         }
         // Sans tenir compte des accents ni de la casse, chaque mot cherché devant apparaître (0.4.1).
         if !parsed.text.trimmingCharacters(in: .whitespaces).isEmpty {
-            list = list.filter { SearchText.matches($0, parsed.text) }
+            list = cache.search(list, parsed.text, all: items, remember: filter != .expiring)
         }
-        return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        return list
     }
 
     /// Titre de la fenêtre : la rubrique affichée.
@@ -525,11 +655,17 @@ final class AppModel: ObservableObject {
 
     var tags: [String] { Array(Set(items.filter { $0.isActive }.flatMap { $0.tags })).sorted() }
 
-    func count(_ f: Filter) -> Int { list(for: f).count }
+    func count(_ f: Filter) -> Int {
+        if let n = cache.counts[f] { return n }
+        let n = compute(f, query: "").count
+        cache.counts[f] = n
+        return n
+    }
 
     /// Éléments sélectionnés encore visibles (après recherche / filtre).
     var selectedItems: [Item] {
-        let shown = Set(filtered.map(\.id))
+        guard !selections.isEmpty else { return [] }
+        let shown = shownIds
         return items.filter { selections.contains($0.id) && shown.contains($0.id) }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
@@ -611,7 +747,7 @@ final class AppModel: ObservableObject {
     private func forgetPlaces() { places = []; placeIndex = 0 }
 
     func selectAllVisible() {
-        let ids = filtered.map(\.id)
+        let ids = unsorted().map(\.id)
         guard !ids.isEmpty else { return }
         select(Set(ids))
     }
@@ -704,7 +840,16 @@ final class AppModel: ObservableObject {
 
     /// « Annuler » : l'élément revenu dans la liste s'ouvre de nouveau.
     private func reopen(_ id: String) {
-        if passwordChange == nil, !picking, filtered.contains(where: { $0.id == id }) { selections = [id] }
+        if filter == .expiring && analysing {
+            let started = session, before = selections
+            Task { [weak self] in
+                await self?.analysed()
+                guard let self, self.session == started, self.selections == before else { return }
+                self.reopen(id)
+            }
+            return
+        }
+        if passwordChange == nil, !picking, unsorted().contains(where: { $0.id == id }) { selections = [id] }
     }
     func archive(_ item: Item, _ on: Bool) {
         guard removing({ try $0.setArchived(item.id, on) }) else { return }
@@ -889,10 +1034,18 @@ final class AppModel: ObservableObject {
     func checkBreaches() async {
         guard breachCheck, phase == .unlocked else { return }
         breachStatus = "Vérification…"
-        do {
-            breached = try await Pwned.check(items)
+        let started = session
+        let task = Pwned.startCheck(items)
+        breachTask?.cancel()
+        breachTask = task
+        let result = await withTaskCancellationHandler { await task.result } onCancel: { task.cancel() }
+        guard started == session, breachTask == task else { return }
+        breachTask = nil
+        switch result {
+        case .success(let found):
+            breached = found
             breachStatus = nil
-        } catch {
+        case .failure(let error):
             breachStatus = "Service indisponible : \(error.localizedDescription)"
         }
     }

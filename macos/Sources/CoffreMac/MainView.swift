@@ -70,8 +70,9 @@ struct MainView: View {
             // Le champ annonce « tous les coffres » : une recherche commencée dans la Sentinelle ou la corbeille part de tout.
             if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all }
             if !q.isEmpty { model.passwordChange = nil; model.openPill = nil }
-            let keep = Set(model.filtered.map(\.id))
-            model.selections = model.selections.intersection(keep)
+            guard !model.selections.isEmpty else { return }
+            let kept = model.selections.intersection(model.shownIds)
+            if kept != model.selections { model.selections = kept }
         }
         // Fenêtre étroite (0.4.1, comme Windows) : sous 900 points, la barre latérale se range d'elle-même pour laisser
         // la place à la liste et à la fiche ; elle revient quand la fenêtre s'élargit.

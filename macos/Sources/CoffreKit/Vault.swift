@@ -73,6 +73,11 @@ public final class Vault: @unchecked Sendable {
         return v
     }
 
+    /// Même ouverture, hors du fil appelant.
+    public static func openInBackground(url: URL, dataKey: [UInt8], allowOlder: Bool = false) async throws -> Vault {
+        try await Task.detached(priority: .userInitiated) { try open(url: url, dataKey: dataKey, allowOlder: allowOlder) }.value
+    }
+
     private func checkRollback(allowOlder: Bool) throws {
         let updated = data["updated"]?.int64 ?? 0
         if !allowOlder, let store = Vault.seenStore, let key = seenKey {
@@ -605,11 +610,15 @@ public final class Vault: @unchecked Sendable {
     /// Nouveau mot de passe maître. La clé des données ne change pas : le fichier reste lisible par les autres appareils
     /// une fois le nouveau mot de passe saisi. `dropSecretKey` retire l'exigence de clé secrète (copie d'urgence).
     public func changeMasterPassword(_ password: String, secretKey: String? = nil, dropSecretKey: Bool = false) throws {
-        guard password.count >= 10 else { throw VaultError("PASSWORD_SHORT", "Choisis un mot de passe maître d'au moins 10 caractères") }
-        let salt = Bytes.random(16), saltB64 = Bytes.base64(salt)
-        let kdf = Kdf.target
-        var kek = try kdf.derive(password: password, salt: salt)
+        try changeMasterPassword(try MasterKey.derive(password), secretKey: secretKey, dropSecretKey: dropSecretKey)
+    }
+
+    /// Applique une clé déjà dérivée (MasterKey.prepare), sur le fil qui utilise ce coffre.
+    public func changeMasterPassword(_ key: MasterKey, secretKey: String? = nil, dropSecretKey: Bool = false) throws {
+        let saltB64 = key.saltB64, kdf = key.kdf
+        var kek = key.take()
         defer { Bytes.wipe(&kek) }
+        guard !kek.isEmpty else { throw VaultError("KEY", "Clé déjà utilisée") }
         var newWrap: JSON
         if !dropSecretKey, let skId = wrap["sk"]?.string {
             guard let sk = secretKey else { throw VaultError("SECRET_KEY", "Ce coffre demande aussi la clé secrète") }
@@ -699,14 +708,23 @@ public final class Vault: @unchecked Sendable {
         return out
     }
 
-    func loadShared() {
+    /// `searchAgain` : reparcourt les dossiers même pour un coffre cherché sans succès il y a peu.
+    func loadShared(searchAgain: Bool = false) {
+        let fm = FileManager.default
+        var refs: [SharedVault] = []
+        var missing: [SharedVault] = []
         for ref in data["vaults"]?.array ?? [] {
             guard let id = ref["id"]?.string, ref["share"] != nil, ref["share"] != .null else { continue }
             let sv = shared[id] ?? SharedVault(id: id)
             shared[id] = sv
-            if sv.url == nil || !FileManager.default.fileExists(atPath: sv.url!.path) { sv.url = locateShared(id) }
-            _ = loadOne(sv)
+            refs.append(sv)
+            if sv.url == nil || !fm.fileExists(atPath: sv.url!.path) {
+                sv.url = knownShared(id)
+                if sv.url == nil { missing.append(sv) }
+            }
         }
+        if !missing.isEmpty { locateShared(missing, searchAgain: searchAgain) }
+        for sv in refs { _ = loadOne(sv) }
     }
 
     /// Choisit à la main le fichier .coffre-partage d'un coffre partagé (introuvable automatiquement sur ce Mac).
@@ -725,41 +743,49 @@ public final class Vault: @unchecked Sendable {
         _ = loadOne(sv)
     }
 
-    /// Cherche le fichier partagé : emplacement retenu sur ce Mac, chemin enregistré, puis même nom de fichier
-    /// (ou même coffre) dans le dossier du coffre principal, iCloud Drive et les dossiers OneDrive, Dropbox,
-    /// Google Drive et pCloud (~/Library/CloudStorage).
-    private func locateShared(_ vaultId: String) -> URL? {
+    /// Emplacement retenu sur ce Mac, sinon chemin enregistré.
+    private func knownShared(_ vaultId: String) -> URL? {
         let fm = FileManager.default
         if let p = Vault.sharedLocations?.get(vaultId), fm.fileExists(atPath: p) { return URL(fileURLWithPath: p) }
         let stored = shareRef(vaultId)?["path"]?.string ?? ""
         if stored.hasPrefix("/"), fm.fileExists(atPath: stored) { return URL(fileURLWithPath: stored) }
-        let name = stored.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last.map(String.init) ?? ""
-        var roots = [url.deletingLastPathComponent(), url.deletingLastPathComponent().deletingLastPathComponent()]
+        return nil
+    }
+
+    /// Cherche les fichiers partagés : même nom de fichier (ou même coffre) dans le dossier du coffre principal,
+    /// iCloud Drive et les dossiers OneDrive, Dropbox, Google Drive et pCloud (~/Library/CloudStorage).
+    /// Sur Mac, le parcours est borné et un coffre introuvable n'est pas recherché à chaque ouverture.
+    private func locateShared(_ missing: [SharedVault], searchAgain: Bool) {
+        let fm = FileManager.default
+        let folder = url.deletingLastPathComponent()
+        var roots = [folder, folder.deletingLastPathComponent()]
         #if os(macOS)
+        let limit: SharedFileSearch.Limit? = SharedFileSearch.macLimit
+        let remember = Vault.sharedLocations != nil
+        let wanted = remember && !searchAgain
+            ? missing.filter { !SharedSearchMemory.shared.recentlyMissed(folder.path + "|" + $0.id) }
+            : missing
+        if wanted.isEmpty { return }
         let home = fm.homeDirectoryForCurrentUser
         roots.append(home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs"))
         let cloud = home.appendingPathComponent("Library/CloudStorage")
         roots += ((try? fm.contentsOfDirectory(at: cloud, includingPropertiesForKeys: nil)) ?? [])
+        #else
+        let limit: SharedFileSearch.Limit? = nil
+        let remember = false
+        let wanted = missing
         #endif
-        var candidates: [URL] = []
-        var seen = Set<String>()
-        for root in roots where fm.fileExists(atPath: root.path) {
-            guard let e = fm.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
-            for case let f as URL in e {
-                if e.level > 5 { e.skipDescendants(); continue }
-                guard f.pathExtension.lowercased() == ShareCrypto.fileExtension, seen.insert(f.path).inserted else { continue }
-                candidates.append(f)
-                if candidates.count > 200 { break }
+        var search = SharedFileSearch(roots: roots, limit: limit)
+        for sv in wanted {
+            let stored = shareRef(sv.id)?["path"]?.string ?? ""
+            let name = stored.split(whereSeparator: { $0 == "\\" || $0 == "/" }).last.map(String.init) ?? ""
+            let f = search.find(sv.id, name: name)
+            if let f {
+                Vault.sharedLocations?.set(sv.id, f.path)
+                sv.url = f
             }
+            if remember { SharedSearchMemory.shared.record(folder.path + "|" + sv.id, found: f != nil) }
         }
-        // Même nom d'abord, puis n'importe quel fichier du même coffre (vérifié par son identifiant).
-        let ordered = candidates.filter { $0.lastPathComponent == name } + candidates.filter { $0.lastPathComponent != name }
-        for f in ordered {
-            guard let text = try? String(contentsOf: f, encoding: .utf8), ShareCrypto.vaultId(ofFile: text) == vaultId else { continue }
-            Vault.sharedLocations?.set(vaultId, f.path)
-            return f
-        }
-        return nil
     }
 
     func fileStamp(_ u: URL) -> (date: Date, size: Int)? {

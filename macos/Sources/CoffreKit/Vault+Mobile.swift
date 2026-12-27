@@ -31,7 +31,7 @@ extension Vault {
     }
 
     /// Recherche de nouveau les fichiers des coffres partagés (après un accès accordé à un dossier sur iPhone).
-    public func reloadShared() { loadShared() }
+    public func reloadShared() { loadShared(searchAgain: true) }
 
     /// Alerte de la Sentinelle ignorée (ou de nouveau signalée) pour un élément : clé « ignore », comme sous Windows.
     public func setIgnored(_ itemId: String, kind: String, _ on: Bool) throws {
@@ -104,8 +104,9 @@ public enum ServiceCatalog {
         return (exact, site)
     }()
 
-    public static func forURL(_ url: String) -> CatalogEntry? {
-        let h = Sentinel.host(of: url)
+    public static func forURL(_ url: String) -> CatalogEntry? { forHost(Sentinel.host(of: url)) }
+
+    static func forHost(_ h: String) -> CatalogEntry? {
         guard !h.isEmpty else { return nil }
         var best = Int.max
         if let i = index.exact[h] { best = i }
@@ -155,9 +156,9 @@ extension Sentinel {
     /// Date d'expiration : carte (MM/AA), pièce d'identité, document, clé d'API (AAAA-MM-JJ ou JJ/MM/AAAA), ou champ
     /// personnalisé de type date / dont le libellé commence par « Expir ».
     public static func expiry(of it: Item) -> Date? {
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = .current
         if it.category == .card {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = .current
             let parts = it.field("expiry").split(separator: "/").map { $0.trimmingCharacters(in: .whitespaces) }
             guard parts.count == 2, let mo = Int(parts[0]), var y = Int(parts[1]), (1...12).contains(mo), parts[1].count == 2 || parts[1].count == 4 else { return nil }
             if y < 100 { y += 2000 }
@@ -175,15 +176,36 @@ extension Sentinel {
     public static func parseDate(_ raw: String) -> Date? {
         let t = raw.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = .current
-        f.isLenient = false
-        for format in ["yyyy-MM-dd", "yyyy-M-d", "dd/MM/yyyy", "d/M/yyyy", "dd.MM.yyyy", "yyyy/MM/dd"] {
-            f.dateFormat = format
+        for f in DateFormats.shared.current() {
             if let d = f.date(from: t) { return d }
         }
         return nil
+    }
+}
+
+/// Formateurs de date des échéances, créés une fois par fuseau horaire. DateFormatter peut servir depuis plusieurs fils
+/// tant qu'on ne le modifie plus.
+private final class DateFormats: @unchecked Sendable {
+    static let shared = DateFormats()
+    private let lock = NSLock()
+    private var zone: TimeZone?
+    private var formats: [DateFormatter] = []
+
+    func current() -> [DateFormatter] {
+        let now = TimeZone.current
+        lock.lock(); defer { lock.unlock() }
+        if zone != now {
+            formats = ["yyyy-MM-dd", "yyyy-M-d", "dd/MM/yyyy", "d/M/yyyy", "dd.MM.yyyy", "yyyy/MM/dd"].map { format in
+                let f = DateFormatter()
+                f.locale = Locale(identifier: "en_US_POSIX")
+                f.timeZone = now
+                f.isLenient = false
+                f.dateFormat = format
+                return f
+            }
+            zone = now
+        }
+        return formats
     }
 }
 

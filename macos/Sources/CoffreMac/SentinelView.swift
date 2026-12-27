@@ -104,12 +104,14 @@ struct SentinelView: View {
         .background(Theme.page)
         .task(id: model.items.count) { if model.breachCheck { await model.checkBreaches() } }
         // La liste ouverte se ferme d'elle-même quand son dernier élément est réglé.
-        .onChange(of: model.revision) { _ in if let k = kind, k.items(model.report).isEmpty { kind = nil } }
+        .onChange(of: model.reportRevision) { _ in if !model.reportPending, let k = kind, k.items(model.report).isEmpty { kind = nil } }
     }
 
     @ViewBuilder
     private func overview(_ r: SentinelReport) -> some View {
-        if r.total == 0 {
+        if r.total == 0 && model.reportPending {
+            ProgressView().controlSize(.small).accessibilityLabel("Analyse en cours")
+        } else if r.total == 0 {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Rien à surveiller pour l'instant").font(.system(size: 28, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Text("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer.").font(.system(size: 14)).foregroundStyle(.secondary)

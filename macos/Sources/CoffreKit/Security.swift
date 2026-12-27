@@ -135,15 +135,27 @@ public enum Strength {
                          "football", "iloveyou", "welcome", "dragon", "monkey", "letmein", "princesse", "nicolas", "jetaime", "coucou"]
     static let words = Set(WordList.words)
     nonisolated(unsafe) private static var cache: [String: StrengthResult] = [:]
+    /// Change à chaque vidage : un calcul commencé avant ne remplit plus le cache.
+    nonisolated(unsafe) private static var generation = 0
     private static let lock = NSLock()
 
-    public static func clearCache() { lock.lock(); cache.removeAll(); lock.unlock() }
+    public static func clearCache() { lock.lock(); cache.removeAll(); generation += 1; lock.unlock() }
 
-    public static func evaluate(_ pw: String) -> StrengthResult {
+    static var currentGeneration: Int { lock.lock(); defer { lock.unlock() }; return generation }
+    static var cachedCount: Int { lock.lock(); defer { lock.unlock() }; return cache.count }
+
+    public static func evaluate(_ pw: String) -> StrengthResult { evaluate(pw, generation: nil) }
+
+    static func evaluate(_ pw: String, generation expected: Int?) -> StrengthResult {
         if pw.isEmpty { return StrengthResult(score: 0, bits: 0) }
-        lock.lock(); if let r = cache[pw] { lock.unlock(); return r }; lock.unlock()
+        lock.lock()
+        let started = expected ?? generation
+        if started == generation, let r = cache[pw] { lock.unlock(); return r }
+        lock.unlock()
         let r = compute(pw)
-        lock.lock(); if cache.count > 20_000 { cache.removeAll() }; cache[pw] = r; lock.unlock()
+        lock.lock()
+        if started == generation { if cache.count > 20_000 { cache.removeAll() }; cache[pw] = r }
+        lock.unlock()
         return r
     }
 
@@ -169,16 +181,21 @@ public enum Strength {
         if scalars.allSatisfy(isDigit) { bits = Double(pw.utf16.count) * log2(10) }
         let low = pw.lowercased()
         if common.contains(where: { low.contains($0) }) { bits *= 0.45 }
-        if matches(pw, #"(.)\1{2,}"#) { bits -= 10 }
-        if matches(pw, "(0123|1234|2345|3456|4567|5678|6789|abcd|bcde|qwer|azer|asdf|wxcv)", caseInsensitive: true) { bits -= 12 }
-        if matches(pw, #"^[a-zA-Z]+\d{1,4}[!.?]?$"#) { bits *= 0.7 }
+        if matches(pw, repeated) { bits -= 10 }
+        if matches(pw, sequence) { bits -= 12 }
+        if matches(pw, wordThenDigits) { bits *= 0.7 }
         let b = Int(max(0, bits.rounded()))
         let score = b < 30 ? 0 : b < 45 ? 1 : b < 64 ? 2 : b < 85 ? 3 : 4
         return StrengthResult(score: score, bits: b)
     }
 
-    private static func matches(_ s: String, _ pattern: String, caseInsensitive: Bool = false) -> Bool {
-        guard let re = try? NSRegularExpression(pattern: pattern, options: caseInsensitive ? [.caseInsensitive] : []) else { return false }
+    // Compilées une fois ; NSRegularExpression peut servir depuis plusieurs fils.
+    private static let repeated = try? NSRegularExpression(pattern: #"(.)\1{2,}"#)
+    private static let sequence = try? NSRegularExpression(pattern: "(0123|1234|2345|3456|4567|5678|6789|abcd|bcde|qwer|azer|asdf|wxcv)", options: [.caseInsensitive])
+    private static let wordThenDigits = try? NSRegularExpression(pattern: #"^[a-zA-Z]+\d{1,4}[!.?]?$"#)
+
+    private static func matches(_ s: String, _ re: NSRegularExpression?) -> Bool {
+        guard let re else { return false }
         return re.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) != nil
     }
 }
@@ -186,7 +203,7 @@ public enum Strength {
 /// Sentinelle : mêmes alertes et même score que la Sentinelle de Windows (Watchtower, Security.cs) : mots de passe
 /// faibles, réutilisés, compromis, anciens ; 2FA ou passkey disponible ; adresses non sécurisées ; échéances ;
 /// doublons. Une alerte ignorée pour un élément (clé « ignore ») n'est plus signalée.
-public struct SentinelReport {
+public struct SentinelReport: Sendable {
     public var weak: [Item] = []
     public var reused: [Item] = []
     public var duplicates: [Item] = []
@@ -235,7 +252,18 @@ public enum Sentinel {
         return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
     }
 
+    /// Même analyse, hors du fil appelant. Si le cache de robustesse est vidé entre-temps (verrouillage), elle ne le remplit plus.
+    /// À appeler sur le fil qui verrouille : l'état du cache est relevé tout de suite.
+    public static func analyseInBackground(_ items: [Item], now: Date = Date()) -> Task<SentinelReport, Never> {
+        let generation = Strength.currentGeneration
+        return Task.detached(priority: .userInitiated) { analyse(items, now: now, generation: generation) }
+    }
+
     public static func analyse(_ items: [Item], now: Date = Date()) -> SentinelReport {
+        analyse(items, now: now, generation: Strength.currentGeneration)
+    }
+
+    static func analyse(_ items: [Item], now: Date, generation: Int) -> SentinelReport {
         var r = SentinelReport()
         // Alertes ignorées dans une variable à part : `add` reçoit déjà une liste de `r` en inout.
         var ignored: [(item: Item, kind: String)] = []
@@ -249,17 +277,24 @@ public enum Sentinel {
         let yearAgo = Int64(now.timeIntervalSince1970 * 1000) - 365 * 86_400_000
         for it in withPw {
             let pw = it.field("password")
-            if Strength.evaluate(pw).score < 2 { add(&r.weak, it, "weak") }
+            if Strength.evaluate(pw, generation: generation).score < 2 { add(&r.weak, it, "weak") }
             if (counts[pw] ?? 0) > 1 { add(&r.reused, it, "reused") }
             if (it.json["pwChanged"]?.int64 ?? it.created) < yearAgo && it.category != .wifi { add(&r.old, it, "old") }
+        }
+        var hosts: [String: String] = [:]
+        func cachedHost(_ url: String) -> String {
+            if let h = hosts[url] { return h }
+            let h = host(of: url)
+            hosts[url] = h
+            return h
         }
         for it in active {
             if it.category == .login {
                 let url = it.field("url")
-                let h = host(of: url)
+                let h = cachedHost(url)
                 let hasOtp = !it.field("totp").isEmpty || it.custom.contains { $0.type == "totp" && !$0.value.isEmpty }
                     || !(it.json["passkeys"]?.array ?? []).isEmpty
-                let known = ServiceCatalog.forURL(url)
+                let known = ServiceCatalog.forHost(h)
                 if !h.isEmpty && !hasOtp && (known?.twoFactor == true || ServiceCatalog.knownTwoFactor(h)) { add(&r.twoFactor, it, "twofa") }
                 if known?.passkey == true && (it.json["passkeys"]?.array ?? []).isEmpty { add(&r.passkeyAvailable, it, "passkey") }
                 if url.lowercased().hasPrefix("http://") { add(&r.insecure, it, "insecure") }
@@ -269,7 +304,7 @@ public enum Sentinel {
         // Doublons : même coffre, même catégorie, et soit même site + même identifiant, soit même titre + même mot de passe.
         let candidates = active.filter { $0.category == .login || $0.category == .password }
         let groups = Dictionary(grouping: candidates) { (i: Item) -> String in
-            let h = host(of: i.field("url"))
+            let h = cachedHost(i.field("url"))
             let key = !h.isEmpty && !i.field("username").isEmpty
                 ? "u|" + h + "|" + i.field("username").lowercased()
                 : "t|" + i.title.trimmingCharacters(in: .whitespaces).lowercased() + "|" + i.field("password")
@@ -289,13 +324,18 @@ public enum Sentinel {
 /// jusqu'au verrouillage.
 public enum Pwned {
     nonisolated(unsafe) private static var cache: [String: [String: Int]] = [:]   // préfixe → suffixe → nombre de fuites
+    /// Change à chaque vidage : une vérification commencée avant ne remplit plus le cache.
+    nonisolated(unsafe) private static var generation = 0
     private static let lock = NSLock()
 
-    public static func clearCache() { lock.lock(); cache.removeAll(); lock.unlock() }
+    public static func clearCache() { lock.lock(); cache.removeAll(); generation += 1; lock.unlock() }
 
     // Accès au cache hors du contexte async (NSLock y est interdit à partir de Swift 6).
+    private static func currentGeneration() -> Int { lock.lock(); defer { lock.unlock() }; return generation }
     private static func cached(_ prefix: String) -> [String: Int]? { lock.lock(); defer { lock.unlock() }; return cache[prefix] }
-    private static func store(_ prefix: String, _ value: [String: Int]) { lock.lock(); cache[prefix] = value; lock.unlock() }
+    private static func store(_ prefix: String, _ value: [String: Int], generation started: Int) {
+        lock.lock(); if started == generation { cache[prefix] = value }; lock.unlock()
+    }
 
     /// Empreinte SHA-1 en hexadécimal majuscule (format de l'API).
     public static func sha1(_ password: String) -> String {
@@ -315,12 +355,23 @@ public enum Pwned {
 
     /// Identifiants des éléments dont le mot de passe apparaît dans une fuite connue.
     public static func check(_ items: [Item], session: URLSession = .shared) async throws -> Set<String> {
+        try await check(items, session: session, started: currentGeneration())
+    }
+
+    /// Même vérification, lancée tout de suite et annulable. Si le cache est vidé entre-temps, elle ne le remplit plus.
+    public static func startCheck(_ items: [Item], session: URLSession = .shared) -> Task<Set<String>, Error> {
+        let started = currentGeneration()
+        return Task.detached(priority: .userInitiated) { try await check(items, session: session, started: started) }
+    }
+
+    private static func check(_ items: [Item], session: URLSession, started: Int) async throws -> Set<String> {
         var byHash: [String: [String]] = [:]
         for it in items where it.isActive && !it.field("password").isEmpty && !(it.json["ignore"]?.array ?? []).contains(.string("breached")) {
             byHash[sha1(it.field("password")), default: []].append(it.id)
         }
         var found = Set<String>()
         for prefix in Set(byHash.keys.map { String($0.prefix(5)) }) {
+            if Task.isCancelled && currentGeneration() != started { throw CancellationError() }
             var known = cached(prefix)
             if known == nil {
                 var req = URLRequest(url: URL(string: "https://api.pwnedpasswords.com/range/" + prefix)!)
@@ -330,7 +381,7 @@ public enum Pwned {
                 let (data, resp) = try await session.data(for: req)
                 guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
                 let parsed = parse(String(decoding: data, as: UTF8.self))
-                store(prefix, parsed)
+                store(prefix, parsed, generation: started)
                 known = parsed
             }
             for (hash, ids) in byHash where hash.hasPrefix(prefix) {

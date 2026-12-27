@@ -94,6 +94,7 @@ enum Captures {
             model.passwordChange = PasswordChangeRequest()
             await shot(main, out, "\(theme)-11-changer-1")
             model.passwordChange = nil
+            await model.analysed()
             if let first = model.report.reused.first ?? model.report.weak.first {
                 model.run { try $0.setPendingPassword(first.id, "Exemple-7#captures-Kp9") }
                 model.passwordChange = PasswordChangeRequest(itemId: first.id)
@@ -131,6 +132,7 @@ enum Captures {
             await shot(main, out, "\(theme)-12-selection")
             model.clearSelection()
             // Suki : conseil sur un élément à changer, fuite (simulée), copie d'un mot de passe.
+            await model.analysed()
             if let bad = model.report.reused.first {
                 model.selections = [bad.id]
                 try? await Task.sleep(nanoseconds: 300_000_000)
