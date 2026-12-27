@@ -83,27 +83,20 @@ extension Vault {
     /// Déplace les `.bin` quand un élément change de coffre (dossiers `.pj` différents).
     func moveAttachmentFiles(from fromVaultId: String, to toVaultId: String, attachments: [AttachmentRef]) {
         guard fromVaultId != toVaultId, !attachments.isEmpty else { return }
-        if afterBatch({ [unowned self] in self.moveAttachmentFiles(from: fromVaultId, to: toVaultId, attachments: attachments) }) { return }
         let src = attachmentDir(for: fromVaultId)
         let dst = attachmentDir(for: toVaultId)
         if src.standardizedFileURL == dst.standardizedFileURL { return }
-        let fm = FileManager.default
         for a in attachments {
             guard !a.id.contains("/"), !a.id.contains("..") else { continue }
-            let from = src.appendingPathComponent(a.id + ".bin")
-            guard fm.fileExists(atPath: from.path) else { continue }
-            try? fm.createDirectory(at: dst, withIntermediateDirectories: true)
-            let to = dst.appendingPathComponent(a.id + ".bin")
-            try? fm.removeItem(at: to)
-            if (try? fm.copyItem(at: from, to: to)) != nil { try? fm.removeItem(at: from) }
+            let f = BatchFile.move(from: src.appendingPathComponent(a.id + ".bin"), to: dst.appendingPathComponent(a.id + ".bin"))
+            if !afterBatch(f) { BatchFile.apply(f) }
         }
     }
 
     func deleteAttachmentFile(vaultId: String, attachmentId: String) {
         guard !attachmentId.contains("/"), !attachmentId.contains("..") else { return }
-        if afterBatch({ [unowned self] in self.deleteAttachmentFile(vaultId: vaultId, attachmentId: attachmentId) }) { return }
-        let f = attachmentDir(for: vaultId).appendingPathComponent(attachmentId + ".bin")
-        try? FileManager.default.removeItem(at: f)
+        let f = BatchFile.delete(attachmentDir(for: vaultId).appendingPathComponent(attachmentId + ".bin"))
+        if !afterBatch(f) { BatchFile.apply(f) }
     }
 
     /// Format disque : IV (12) + tag (16) + ciphertext ; AAD = UTF-8 de l'id (comme Windows).
@@ -119,5 +112,59 @@ extension Vault {
         let ct = all.dropFirst(28)
         let box = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: iv), ciphertext: ct, tag: tag)
         return try AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: Data(aad.utf8))
+    }
+}
+
+extension Vault.BatchFile {
+    static func apply(_ f: Vault.BatchFile) {
+        let fm = FileManager.default
+        switch f {
+        case .move(let from, let to):
+            guard fm.fileExists(atPath: from.path) else { return }
+            try? fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? fm.removeItem(at: to)
+            if (try? fm.copyItem(at: from, to: to)) != nil { try? fm.removeItem(at: from) }
+        case .delete(let file):
+            try? fm.removeItem(at: file)
+        }
+    }
+
+    /// Copie chaque pièce jointe déplacée à son nouvel emplacement, sans toucher l'ancien. Renvoie les copies créées.
+    static func stage(_ files: [Vault.BatchFile]) -> [URL] {
+        let fm = FileManager.default
+        var copies: [URL] = []
+        for case .move(let from, let to) in files where fm.fileExists(atPath: from.path) {
+            try? fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if fm.fileExists(atPath: to.path) {
+                if !fm.contentsEqual(atPath: from.path, andPath: to.path), let bytes = try? Data(contentsOf: from) { try? bytes.write(to: to, options: .atomic) }
+                continue
+            }
+            if (try? fm.copyItem(at: from, to: to)) != nil { copies.append(to) }
+        }
+        return copies
+    }
+
+    static func unstage(_ copies: [URL]) {
+        for c in copies { try? FileManager.default.removeItem(at: c) }
+    }
+
+    /// Après l'écriture du lot : efface les anciens emplacements et les pièces jointes supprimées.
+    static func finish(_ files: [Vault.BatchFile]) {
+        let fm = FileManager.default
+        var kept = Set<String>()
+        var dropped: [URL] = []
+        for f in files {
+            switch f {
+            case .move(let from, let to):
+                guard fm.fileExists(atPath: to.path) else { continue }
+                kept.remove(from.standardizedFileURL.path)
+                kept.insert(to.standardizedFileURL.path)
+                dropped.append(from)
+            case .delete(let file):
+                kept.remove(file.standardizedFileURL.path)
+                dropped.append(file)
+            }
+        }
+        for d in dropped where !kept.contains(d.standardizedFileURL.path) { try? fm.removeItem(at: d) }
     }
 }

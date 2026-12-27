@@ -9,11 +9,13 @@ final class SharedBatchTests: XCTestCase {
         Kdf.targetOverride = .default
         Vault.seenStore = nil
         Vault.sharedLocations = nil
+        Vault.keepsUnsaved = false
         folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     }
 
     override func tearDown() {
+        Vault.keepsUnsaved = false
         FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
         try? FileManager.default.removeItem(at: folder)
     }
@@ -177,5 +179,131 @@ final class SharedBatchTests: XCTestCase {
         XCTAssertEqual(items.map(\.title), ["Note"] + (0..<5).map { "Site \($0)" })
         XCTAssertTrue(items.allSatisfy { $0.vaultId == v.defaultVaultId })
         XCTAssertEqual(items.last?.json["by"]?.string, "essai")
+    }
+
+    // MARK: Déplacements entre plusieurs fichiers
+
+    private func places(_ v: Vault, _ id: String) -> [String] { v.items.filter { $0.id == id }.map(\.vaultId).sorted() }
+
+    /// Vérifie chaque façon de déplacer un élément d'un fichier à un autre.
+    private func eachMove(_ check: (Vault, Item, String) throws -> Void) async throws {
+        let v = try await vault()
+        let a = try share(v, "A"), b = try share(v, "B")
+        let home = v.defaultVaultId
+        for (from, to) in [(a.id, b.id), (a.id, home), (home, a.id)] {
+            let it = try note(v, from)
+            try check(v, it, to)
+            FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
+            for x in v.items where x.id == it.id { try v.purge(x.id) }
+        }
+    }
+
+    func testMoveSurvivesAStopBetweenWrites() async throws {
+        try await eachMove { v, it, to in
+            let files = [v.url] + v.shared.values.compactMap(\.url)
+            nonisolated(unsafe) var snapshots: [[URL: Data]] = []
+            FileIO.write = { data, url in
+                try data.write(to: url, options: [.atomic])
+                snapshots.append(Dictionary(uniqueKeysWithValues: files.map { ($0, try! Data(contentsOf: $0)) }))
+            }
+            try v.batch { try move(v, it, to: to) }
+            FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
+            XCTAssertEqual(places(try reopen(v), it.id), [to])
+            XCTAssertGreaterThanOrEqual(snapshots.count, 2)
+            for snap in snapshots {
+                for (u, d) in snap { try d.write(to: u) }
+                XCTAssertFalse(places(try reopen(v), it.id).isEmpty)
+            }
+            for (u, d) in snapshots.last! { try d.write(to: u) }
+        }
+    }
+
+    func testFailedLaterWriteLeavesMemoryLikeDisk() async throws {
+        try await eachMove { v, it, to in
+            Vault.keepsUnsaved = true
+            defer { Vault.keepsUnsaved = false }
+            nonisolated(unsafe) var writes = 0
+            FileIO.write = { data, url in
+                writes += 1
+                if writes == 2 { throw NSError(domain: NSCocoaErrorDomain, code: 640) }
+                try data.write(to: url, options: [.atomic])
+            }
+            XCTAssertThrowsError(try v.batch { try move(v, it, to: to) })
+            XCTAssertNil(v.unsaved)
+            XCTAssertEqual(places(v, it.id), [it.vaultId])
+            XCTAssertEqual(places(try reopen(v), it.id), [it.vaultId])
+        }
+    }
+
+    func testFailedUndoLeavesMemoryLikeDisk() async throws {
+        try await eachMove { v, it, to in
+            nonisolated(unsafe) var writes = 0
+            FileIO.write = { data, url in
+                writes += 1
+                if writes >= 2 { throw NSError(domain: NSCocoaErrorDomain, code: 640) }
+                try data.write(to: url, options: [.atomic])
+            }
+            XCTAssertThrowsError(try v.batch { try move(v, it, to: to) })
+            XCTAssertEqual(places(v, it.id), [it.vaultId, to].sorted())
+            XCTAssertEqual(places(try reopen(v), it.id), places(v, it.id))
+            FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
+            try v.save()
+            XCTAssertEqual(places(try reopen(v), it.id), places(v, it.id))
+        }
+    }
+
+    func testSwapBetweenFilesKeepsBothItems() async throws {
+        let v = try await vault()
+        let a = try share(v, "A"), b = try share(v, "B")
+        let home = v.defaultVaultId
+        for (x, y) in [(a.id, b.id), (a.id, home)] {
+            let one = try note(v, x), two = try note(v, y)
+            let files = [v.url] + v.shared.values.compactMap(\.url)
+            nonisolated(unsafe) var snapshots: [[URL: Data]] = []
+            FileIO.write = { data, url in
+                try data.write(to: url, options: [.atomic])
+                snapshots.append(Dictionary(uniqueKeysWithValues: files.map { ($0, try! Data(contentsOf: $0)) }))
+            }
+            try v.batch { try move(v, one, to: y); try move(v, two, to: x) }
+            FileIO.write = { data, url in try data.write(to: url, options: [.atomic]) }
+            let after = try reopen(v)
+            XCTAssertEqual(places(after, one.id), [y])
+            XCTAssertEqual(places(after, two.id), [x])
+            for snap in snapshots {
+                for (u, d) in snap { try d.write(to: u) }
+                let mid = try reopen(v)
+                XCTAssertFalse(places(mid, one.id).isEmpty)
+                XCTAssertFalse(places(mid, two.id).isEmpty)
+            }
+            for (u, d) in snapshots.last! { try d.write(to: u) }
+        }
+    }
+
+    func testArchivedSourceIsWrittenAfterDestination() async throws {
+        let v = try await vault()
+        let a = try share(v, "A"), b = try share(v, "B")
+        let stays = try note(v, a.id), goes = try note(v, a.id)
+        nonisolated(unsafe) var order: [String] = []
+        FileIO.write = { data, url in order.append(url.lastPathComponent); try data.write(to: url, options: [.atomic]) }
+        try v.batch { try v.setArchived(stays.id, true); try move(v, goes, to: b.id) }
+        XCTAssertEqual(order, [b.file.lastPathComponent, a.file.lastPathComponent, v.url.lastPathComponent])
+    }
+
+    func testAttachmentIsCopiedBeforeTheMoveIsWritten() async throws {
+        let v = try await vault()
+        let s = try share(v)
+        let it = try note(v, s.id)
+        let att = try v.addAttachment(itemId: it.id, name: "a.txt", content: Data("bonjour".utf8))
+        let src = v.attachmentDir(for: s.id).appendingPathComponent(att.id + ".bin")
+        let dst = v.attachmentDir(for: v.defaultVaultId).appendingPathComponent(att.id + ".bin")
+        nonisolated(unsafe) var both = true
+        FileIO.write = { data, url in
+            both = both && FileManager.default.fileExists(atPath: src.path) && FileManager.default.fileExists(atPath: dst.path)
+            try data.write(to: url, options: [.atomic])
+        }
+        try v.batch { try move(v, v.item(it.id)!, to: v.defaultVaultId) }
+        XCTAssertTrue(both)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: src.path))
+        XCTAssertEqual(try v.readAttachment(itemId: it.id, attachmentId: att.id), Data("bonjour".utf8))
     }
 }

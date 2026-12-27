@@ -490,7 +490,14 @@ public final class Vault: @unchecked Sendable {
     /// Coffres partagés modifiés pendant `batch`, avec leur état d'avant, dans l'ordre de leur première modification.
     private var batchShared: [PendingShared] = []
     /// Fichiers de pièces jointes à déplacer ou effacer une fois `batch` écrit.
-    private var batchFiles: [() -> Void] = []
+    private var batchFiles: [BatchFile] = []
+    /// Pendant l'écriture d'un lot, la dernière version vue n'est retenue qu'une fois tout écrit.
+    private var holdingSeen = false
+
+    enum BatchFile {
+        case move(from: URL, to: URL)
+        case delete(URL)
+    }
 
     public func save() throws {
         if batching { batchDirty = true; return }
@@ -502,7 +509,8 @@ public final class Vault: @unchecked Sendable {
     }
 
     /// Plusieurs modifications, une seule écriture du coffre et de chaque fichier partagé touché. Une erreur en route :
-    /// ce qui était fait avant est enregistré. Si un fichier partagé ne peut pas être écrit, rien de ce lot n'est gardé.
+    /// ce qui était fait avant est enregistré. Si un fichier partagé est touché et qu'une écriture échoue, le lot est
+    /// annulé et la mémoire reprend l'état du disque.
     public func batch(_ work: () throws -> Void) throws {
         guard !batching else { return try work() }
         let before = data
@@ -512,24 +520,19 @@ public final class Vault: @unchecked Sendable {
         batching = false
         let pending = batchShared, files = batchFiles
         batchShared = []; batchFiles = []
-        if !pending.isEmpty {
-            do { try writeSharedBatch(pending) }
-            catch {
-                data = before
-                for p in pending { if let st = p.sv.state, p.sv.status == "ok" { updatePin(p.sv.id, st) } }
-                throw error
-            }
-            batchDirty = true
+        if pending.isEmpty {
+            for f in files { BatchFile.apply(f) }
+            if batchDirty { try save() }
+        } else {
+            try commitBatch(before: before, pending: pending, files: files)
         }
-        for f in files { f() }
-        if batchDirty { try save() }
         if let failure { throw failure }
     }
 
     /// Action sur un fichier de pièce jointe : reportée à la fin de `batch`, abandonnée si le lot est annulé.
-    func afterBatch(_ action: @escaping () -> Void) -> Bool {
+    func afterBatch(_ file: BatchFile) -> Bool {
         guard batching else { return false }
-        batchFiles.append(action)
+        batchFiles.append(file)
         return true
     }
 
@@ -581,7 +584,7 @@ public final class Vault: @unchecked Sendable {
         disk = stamp()
         seenUpdated = data["updated"]?.int64 ?? 0
         seenWrap = wrap.canonical()
-        if seenChecked, let key = seenKey { Vault.seenStore?.put(key, seenUpdated) }
+        if seenChecked, !holdingSeen, let key = seenKey { Vault.seenStore?.put(key, seenUpdated) }
     }
 
     private func mergeIfChangedOnDisk() -> Bool {
@@ -858,7 +861,7 @@ public final class Vault: @unchecked Sendable {
         var items = st.payload["items"]?.array ?? []
         if let i = items.firstIndex(where: { $0["id"]?.string == item["id"]?.string }) { items[i] = item } else { items.append(item) }
         st.payload["items"] = .array(items)
-        try storeShared(sv, st, received: true)
+        try storeShared(sv, st)
     }
 
     private func removeShared(_ vaultId: String, _ itemId: String) throws {
@@ -867,51 +870,167 @@ public final class Vault: @unchecked Sendable {
         var tombs = st.payload["tombs"]?.object ?? [:]
         tombs[itemId] = .number(Double(Bytes.nowMs()))
         st.payload["tombs"] = .object(tombs)
-        try storeShared(sv, st, received: false)
+        try storeShared(sv, st)
     }
 
     /// Garde le nouvel état d'un coffre partagé et l'écrit, ou attend la fin de `batch`.
-    private func storeShared(_ sv: SharedVault, _ st: SharedState, received: Bool) throws {
+    private func storeShared(_ sv: SharedVault, _ st: SharedState) throws {
         guard batching, let before = sv.state else {
             sv.state = st
             try writeShared(sv)
             return
         }
         guard me != nil, sv.url != nil else { throw ShareError("READ_ONLY") }
-        if let i = batchShared.firstIndex(where: { $0.sv === sv }) { batchShared[i].received = batchShared[i].received || received }
-        else { batchShared.append((sv, before, sv.stamp, received)) }
+        if !batchShared.contains(where: { $0.sv === sv }) { batchShared.append((sv, before, sv.stamp)) }
         sv.state = st
     }
 
-    private typealias PendingShared = (sv: SharedVault, before: SharedState, stamp: (date: Date, size: Int)?, received: Bool)
+    private typealias PendingShared = (sv: SharedVault, before: SharedState, stamp: (date: Date, size: Int)?)
 
-    /// Écrit une fois chaque coffre partagé d'un lot. Tous sont d'abord fusionnés avec le disque et vérifiés ; si une
-    /// écriture échoue, ceux déjà écrits reprennent leur contenu d'avant et la mémoire revient à l'état du disque.
-    private func writeSharedBatch(_ pending: [PendingShared]) throws {
-        // Ceux qui reçoivent des éléments d'abord : un élément déplacé n'est jamais absent des deux fichiers.
-        let ordered = pending.filter(\.received) + pending.filter { !$0.received }
-        var ready: [(p: PendingShared, w: SharedWrite)] = []
+    /// Un fichier touché par un lot : le coffre principal (`shared` nil) ou un coffre partagé.
+    private struct BatchTarget {
+        var shared: PendingShared?
+        var final: JSON
+        var outgoing: [JSON] = []
+        var incoming = false
+        var beforeTombs: [String: JSON] = [:]
+
+        /// Contenu final qui garde encore les éléments partis ailleurs.
+        var holding: JSON {
+            var j = final
+            j["items"] = .array((j["items"]?.array ?? []) + outgoing)
+            var tombs = j["tombs"]?.object ?? [:]
+            for it in outgoing {
+                guard let id = it["id"]?.string else { continue }
+                tombs[id] = beforeTombs[id]
+            }
+            if j["tombs"] != nil || !tombs.isEmpty { j["tombs"] = .object(tombs) }
+            return j
+        }
+    }
+
+    private static func ids(_ j: JSON) -> [String: JSON] {
+        var out: [String: JSON] = [:]
+        for it in j["items"]?.array ?? [] { if let id = it["id"]?.string, out[id] == nil { out[id] = it } }
+        return out
+    }
+
+    /// Écrit un lot qui touche des coffres partagés. Un élément déplacé est d'abord écrit dans son nouveau fichier, puis
+    /// retiré de l'ancien : un arrêt entre deux écritures le laisse au moins à un endroit. Si une écriture échoue, celles
+    /// déjà faites sont défaites dans l'ordre inverse et la mémoire reprend ce que le disque contient.
+    private func commitBatch(before: JSON, pending: [PendingShared], files: [BatchFile]) throws {
+        let mainBefore = (disk: disk, seenUpdated: seenUpdated, seenWrap: seenWrap, unsaved: unsaved, wrap: wrap, kdf: kdfJSON, recovery: recovery)
+
+        // Fusion avec le disque et contrôle des droits, avant toute écriture.
+        var targets: [BatchTarget] = []
+        var states: [String: SharedState] = [:]
         do {
-            for p in ordered { ready.append((p, try prepareShared(p.sv))) }
+            guard let me else { throw ShareError("READ_ONLY") }
+            for p in pending {
+                let st = try mergeShared(p.sv)
+                guard let w = st.members.first(where: { $0["id"]?.string == me.id }), w["role"]?.string != "viewer" else { throw ShareError("READ_ONLY") }
+                states[p.sv.id] = st
+                targets.append(BatchTarget(shared: p, final: st.payload, beforeTombs: p.before.payload["tombs"]?.object ?? [:]))
+            }
         } catch {
+            data = before
             for p in pending { restoreShared(p) }
             throw error
         }
-        var done: [(p: PendingShared, w: SharedWrite, previous: Data?)] = []
-        for (p, w) in ready {
-            let previous = ordered.count > 1 ? try? Data(contentsOf: w.url) : nil
-            do { try commitShared(p.sv, w) }
-            catch {
-                var kept = Set<String>()
-                for d in done.reversed() {
-                    guard let previous = d.previous, (try? Data(contentsOf: d.w.url)) == d.w.bytes,
-                          (try? Vault.writeAtomic(previous, to: d.w.url, backup: false)) != nil else { kept.insert(d.p.sv.id); continue }
-                }
-                for p in pending where !kept.contains(p.sv.id) { restoreShared(p) }
-                throw error
+        // Changements venus d'un autre appareil, repris avant de calculer l'ordre des écritures.
+        _ = mergeIfChangedOnDisk()
+        // Le coffre principal en dernier : il retient la révision des fichiers partagés.
+        targets.append(BatchTarget(shared: nil, final: data, beforeTombs: before["tombs"]?.object ?? [:]))
+
+        let olds = pending.map { Vault.ids($0.before.payload) } + [Vault.ids(before)]
+        let news = targets.map { Vault.ids($0.final) }
+        var owner: [String: Int] = [:]
+        for (i, items) in news.enumerated() { for id in items.keys { owner[id] = i } }
+        for (i, items) in olds.enumerated() {
+            for (id, it) in items where news[i][id] == nil {
+                guard let to = owner[id], to != i else { continue }
+                targets[i].outgoing.append(it)
+                targets[to].incoming = true
             }
-            done.append((p, w, previous))
         }
+
+        // Pièces jointes copiées d'abord à leur nouvel emplacement ; l'ancien n'est effacé qu'à la fin.
+        let copies = BatchFile.stage(files)
+
+        var journal: [(url: URL, previous: Data?, written: Data)] = []
+        func record(_ u: URL, _ body: () throws -> Void) throws {
+            let previous = try? FileIO.read(u)
+            try body()
+            if let written = try? FileIO.read(u) { journal.append((u, previous, written)) }
+            else { journal.append((u, nil, Data())) }
+        }
+        func put(_ t: BatchTarget, _ content: JSON) throws {
+            if let p = t.shared, var st = states[p.sv.id], let u = p.sv.url {
+                st.payload = content
+                p.sv.state = st
+                let w = try prepareShared(p.sv)
+                try record(u) { try commitShared(p.sv, w) }
+                states[p.sv.id] = w.state
+            } else {
+                var d = content
+                d["vaults"] = data["vaults"]
+                if journal.contains(where: { $0.url == url }) {
+                    // Seconde écriture : on retire seulement les éléments gardés le temps du déplacement.
+                    _ = mergeIfChangedOnDisk()
+                    d = data
+                    let gone = Set(t.outgoing.compactMap { $0["id"]?.string })
+                    d["items"] = .array((d["items"]?.array ?? []).filter { !gone.contains($0["id"]?.string ?? "") })
+                    var tombs = d["tombs"]?.object ?? [:]
+                    for id in gone { tombs[id] = content["tombs"]?[id] }
+                    d["tombs"] = .object(tombs)
+                }
+                data = d
+                try record(url) { try writeChanges() }
+            }
+        }
+
+        holdingSeen = true
+        defer { holdingSeen = false }
+        do {
+            // D'abord les fichiers qui reçoivent des éléments, en gardant ceux qui les quittent.
+            var mainWritten: JSON?
+            for t in targets where t.incoming {
+                try put(t, t.outgoing.isEmpty ? t.final : t.holding)
+                if t.shared == nil { mainWritten = data["vaults"] }
+            }
+            for t in targets where !t.incoming || !t.outgoing.isEmpty {
+                try put(t, t.final)
+                if t.shared == nil { mainWritten = data["vaults"] }
+            }
+            if mainWritten != data["vaults"] { try record(url) { try writeChanges() } }
+        } catch {
+            var undone = true
+            for j in journal.reversed() {
+                guard let previous = j.previous, (try? FileIO.read(j.url)) == j.written,
+                      (try? Vault.writeAtomic(previous, to: j.url, backup: false)) != nil else { undone = false; break }
+            }
+            if undone { BatchFile.unstage(copies) }
+            data = before
+            disk = mainBefore.disk; seenUpdated = mainBefore.seenUpdated; seenWrap = mainBefore.seenWrap
+            unsaved = mainBefore.unsaved; wrap = mainBefore.wrap; kdfJSON = mainBefore.kdf; recovery = mainBefore.recovery
+            holdingSeen = false
+            reloadMainFromDisk()
+            for p in pending { restoreShared(p) }
+            throw error
+        }
+        holdingSeen = false
+        synced()
+        BatchFile.finish(files)
+    }
+
+    /// Reprend le contenu du coffre principal tel qu'il est sur le disque.
+    private func reloadMainFromDisk() {
+        guard unsaved == nil, let now = stamp() else { return }
+        if let d = disk, d.date == now.date, d.size == now.size { return }
+        guard let file = try? VaultFile.parse(try FileIO.read(url)), let plain = try? file.decrypt(dataKey: dek),
+              let remote = try? JSON.parse(plain) else { return }
+        data = remote
+        synced()
     }
 
     /// Abandonne les modifications d'un lot : l'état d'avant, fusionné avec ce que le disque contient.
@@ -927,6 +1046,8 @@ public final class Vault: @unchecked Sendable {
         if disk.rev >= st.rev { st.owner = disk.owner; st.access = disk.access; st.accessSig = disk.accessSig; st.key = disk.key }
         st.role = disk.role
         sv.state = st
+        sv.stamp = fileStamp(u)
+        updatePin(sv.id, st)
     }
 
     /// Écrit le fichier partagé après avoir fusionné ce qu'un autre membre y a écrit entre-temps (Write côté Windows).
@@ -940,7 +1061,7 @@ public final class Vault: @unchecked Sendable {
         let bytes: Data
     }
 
-    private func prepareShared(_ sv: SharedVault) throws -> SharedWrite {
+    private func mergeShared(_ sv: SharedVault) throws -> SharedState {
         guard let me, let u = sv.url, var st = sv.state else { throw ShareError("READ_ONLY") }
         if let text = try? String(contentsOf: u, encoding: .utf8) {
             do {
@@ -960,6 +1081,12 @@ public final class Vault: @unchecked Sendable {
         }
         sv.state = st
         if st.role == "viewer" { throw ShareError("READ_ONLY") }
+        return st
+    }
+
+    private func prepareShared(_ sv: SharedVault) throws -> SharedWrite {
+        let st = try mergeShared(sv)
+        guard let me, let u = sv.url else { throw ShareError("READ_ONLY") }
         return SharedWrite(url: u, state: st, bytes: Data(try ShareCrypto.encode(st, me: me).utf8))
     }
 

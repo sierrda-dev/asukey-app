@@ -789,7 +789,8 @@ final class AppModel: ObservableObject {
     func save(_ item: Item) throws {
         guard let v = vault else { return }
         defer { refresh() }
-        try v.upsert(item)
+        if let old = v.item(item.id), old.vaultId != item.vaultId { try v.batch { try v.upsert(item) } }
+        else { try v.upsert(item) }
         selections = [item.id]
         editing = nil
     }
@@ -826,7 +827,7 @@ final class AppModel: ObservableObject {
         guard item.vaultId != vaultId else { return }
         var moved = item
         moved.vaultId = vaultId
-        perform { try $0.upsert(moved) }
+        perform { v in try v.batch { try v.upsert(moved) } }
     }
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
