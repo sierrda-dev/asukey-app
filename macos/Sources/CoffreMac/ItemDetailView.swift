@@ -7,7 +7,7 @@ import SwiftUI
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
     let item: Item
-    @State private var confirmPurge = false
+    @State private var narrow = false
 
     var body: some View {
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
@@ -15,7 +15,7 @@ struct ItemDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 header(canEdit)
-                if !live { trashBanner(canEdit) } else { passwordNotice(canEdit) }
+                if !live { Text("Cet élément est dans la corbeille.").font(.system(size: 14)).foregroundStyle(.secondary) } else { passwordNotice(canEdit) }
                 VStack(alignment: .leading, spacing: 0) {
                     fields
                     if !item.notes.isEmpty { notes }
@@ -28,10 +28,13 @@ struct ItemDetailView: View {
                 access
                 ModifiedFooter(item: item)
             }
-            .padding(.horizontal, 40).padding(.top, 10).padding(.bottom, 92) // 92 : la fin de la fiche passe au-dessus de Suki
+            .padding(.horizontal, narrow ? 24 : 40).padding(.top, 10).padding(.bottom, 92) // 92 : la fin de la fiche passe au-dessus de Suki
             .frame(maxWidth: 580, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .background(GeometryReader { g in
+            Color.clear.onAppear { narrow = g.size.width < 480 }.onChange(of: g.size.width) { narrow = $0 < 480 }
+        })
     }
 
     // MARK: En-tête
@@ -43,7 +46,7 @@ struct ItemDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(item.title.isEmpty ? item.category.label : item.title)
                     .font(.system(size: 28, weight: .semibold)).textSelection(.enabled).lineLimit(2)
-                HStack(spacing: 12) {
+                FlowLayout(spacing: 12, lineSpacing: 4) {
                     vaultMenu(canEdit)
                     ForEach(item.tags, id: \.self) { t in
                         Button { model.go(.tag(t)) } label: { Text("#\(t)").font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(1) }
@@ -76,7 +79,8 @@ struct ItemDetailView: View {
                 .contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-            .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
+            .modifier(Capped(220))
             .allowsHitTesting(movable)
             .help(movable ? "Déplacer dans un autre coffre" : canEdit ? "Coffre de l'élément" : "Coffre partagé en lecture seule pour toi")
             .accessibilityLabel("Coffre : \(ref.name)")
@@ -112,27 +116,9 @@ struct ItemDetailView: View {
         return text.prefix(1).uppercased() + text.dropFirst() + "."
     }
 
-    private func trashBanner(_ canEdit: Bool) -> some View {
-        HStack(spacing: 8) {
-            Text("Cet élément est dans la corbeille.").foregroundStyle(.secondary)
-            Spacer()
-            Button("Supprimer", role: .destructive) { confirmPurge = true }.help("Supprimer définitivement")
-            Button("Restaurer") { model.restore(item) }
-        }
-        .font(.system(size: 14))
-        .buttonStyle(SoftPillButton(height: 32))
-        .disabled(!canEdit)
-        .confirmationDialog("Supprimer « \(item.title) » définitivement ?", isPresented: $confirmPurge) {
-            Button("Supprimer", role: .destructive) { model.purge(item) }
-            Button("Annuler", role: .cancel) {}
-        } message: {
-            Text("Il sera supprimé de ce coffre et de tes autres appareils. Action irréversible.")
-        }
-    }
-
     // MARK: Champs
 
-    private enum Line { case field(String, String, secret: Bool, url: Bool, strength: Bool), totp(String), passkey(rpId: String, userName: String, created: Int64) }
+    private enum Line { case field(String, String, secret: Bool, url: Bool, strength: Bool), totp(String), passkey(Int) }
 
     private var lines: [Line] {
         var out: [Line] = []
@@ -141,7 +127,7 @@ struct ItemDetailView: View {
             out.append(f.key == "totp" ? .totp(item.field("totp"))
                        : .field(f.label, item.field(f.key), secret: f.secret, url: false, strength: f.key == "password"))
         }
-        out += item.passkeys.map { .passkey(rpId: $0.rpId, userName: $0.userName, created: $0.created) }
+        out += item.passkeys.indices.map { .passkey($0) }
         for f in all where f.key == "url" { out.append(.field(f.label, item.field("url"), secret: false, url: true, strength: false)) }
         for c in item.custom where !c.value.isEmpty {
             out.append(c.type == "totp" ? .totp(c.value) : .field(c.label.isEmpty ? "champ" : c.label, c.value, secret: c.isSecret, url: c.type == "url", strength: false))
@@ -156,26 +142,44 @@ struct ItemDetailView: View {
             case let .field(label, value, secret, url, strength):
                 FieldRow(label: label, value: value, secret: secret, isURL: url, strength: strength)
             case let .totp(raw): TotpRow(raw: raw)
-            case let .passkey(rpId, userName, created): passkeyRow(rpId: rpId, userName: userName, created: created)
+            case let .passkey(i): passkeyRow(i)
             }
         }
     }
 
-    private func passkeyRow(rpId: String, userName: String, created: Int64) -> some View {
-        HStack(spacing: 12) {
+    /// Clé d'accès : sa date de création, et de quoi la supprimer.
+    private func passkeyRow(_ index: Int) -> some View {
+        let key = item.passkeys[index]
+        let owner = key.userName.isEmpty ? key.rpId : key.userName
+        let value = key.created > 0 ? "Créée le \(ModifiedFooter.when(key.created, "d MMMM yyyy"))" : owner
+        let other = !item.host.isEmpty && !item.host.lowercased().hasSuffix(key.rpId.lowercased())
+        let canEdit = item.deletedAt == nil && (model.vault?.canEdit(item.vaultId) ?? false)
+        return HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 3) {
                 FieldLabel("clé d'accès")
-                Text(userName.isEmpty ? rpId : userName).font(.system(size: 16)).lineLimit(1)
+                Text(other ? "\(value) · \(key.rpId)" : value).font(.system(size: 16)).fixedSize(horizontal: false, vertical: true)
             }
-            .layoutPriority(1)
-            Spacer()
-            if created > 0 {
-                Text("Créée le \(Date(timeIntervalSince1970: Double(created) / 1000).formatted(date: .abbreviated, time: .omitted))")
-                    .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+            Spacer(minLength: 8)
+            Image(systemName: "key").font(.system(size: 14)).foregroundStyle(Theme.link)
+                .padding(.trailing, canEdit ? 2 : 0).accessibilityHidden(true)
+            if canEdit {
+                IconButton("trash", "Supprimer la clé d'accès") {
+                    guard Panels.confirm("Supprimer la clé d'accès ?", "Tu ne pourras plus te connecter à \(key.rpId) avec cette clé. Retire-la aussi dans les réglages du site.",
+                                         "Supprimer", destructive: true) else { return }
+                    var copy = item
+                    var list = copy.json["passkeys"]?.array ?? []
+                    guard list.indices.contains(index) else { return }
+                    list.remove(at: index)
+                    copy.json["passkeys"] = .array(list)
+                    model.run("Clé d'accès supprimée") { try $0.upsert(copy) }
+                }
+                .padding(.trailing, -6)
             }
         }
         .frame(minHeight: 60)
-        .help(rpId)
+        .help(key.userName.isEmpty ? key.rpId : "Clé d'accès pour \(key.userName) sur \(key.rpId)")
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Clé d'accès : \(value), \(owner)")
     }
 
     // MARK: Notes, pièces jointes, accès
@@ -227,7 +231,7 @@ struct ItemDetailView: View {
 
     private func person(_ name: String, _ photo: String?, _ line: String) -> some View {
         HStack(spacing: 12) {
-            Avatar(name: name.replacingOccurrences(of: " (toi)", with: ""), photo: photo, size: 30).clipShape(Circle())
+            Avatar(name: name.replacingOccurrences(of: " (toi)", with: ""), photo: photo, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.system(size: 14))
                 Text(line).font(.callout).foregroundStyle(.secondary)
@@ -269,10 +273,14 @@ struct ModifiedFooter: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.easeOut(duration: 0.18)) { open.toggle() } } label: {
-                Text("Modifié le \(Self.when(item.updated, "d MMMM yyyy"))")
+                HStack(spacing: 5) {
+                    Text("Modifié le \(Self.when(item.updated, "d MMMM yyyy"))")
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).rotationEffect(.degrees(open ? 90 : 0))
+                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(open ? "déplié" : "replié")
             .help("Date exacte, création et historique")
             if open {
                 VStack(alignment: .leading, spacing: 6) {
@@ -343,11 +351,12 @@ struct SignInPath: View {
     private struct Step { let label: String; let on: Bool; let color: Color; let state: String }
 
     var body: some View {
-        let offer = canEdit ? security.offer(ignored: item.ignored) : .nothing
+        let site = CoffreMacApp.siteURL(item)
+        let offer = canEdit ? security.offer(ignored: item.ignored, passkeyFirst: site != nil) : .nothing
         let steps = [
             Step(label: "Mot de passe", on: security.hasPassword, color: Theme.stepPassword, state: security.hasPassword ? "Mot de passe : enregistré" : "Mot de passe : aucun"),
             Step(label: "2FA", on: security.hasTwoFactor, color: Theme.stepTwoFactor, state: tfaState(offer)),
-            Step(label: "Clé d'accès", on: security.hasPasskey, color: Theme.stepPasskey, state: security.hasPasskey ? "Clé d'accès : enregistrée" : "Clé d'accès : aucune"),
+            Step(label: "Clé d'accès", on: security.hasPasskey, color: Theme.stepPasskey, state: security.hasPasskey ? "Clé d'accès : enregistrée" : security.passkeyPossible ? "Clé d'accès : possible sur ce site" : "Clé d'accès : aucune"),
         ]
         let text = [security.line, "", tfaState(offer), steps[2].state].joined(separator: "\n")
         VStack(alignment: .leading, spacing: 10) {
@@ -359,17 +368,26 @@ struct SignInPath: View {
             .popover(isPresented: $detail, arrowEdge: .bottom) {
                 Text(text).fixedSize(horizontal: false, vertical: true).frame(width: 300, alignment: .leading).padding(14)
             }
-            HStack(spacing: 6) {
-                stepView(steps[0], action: false)
-                link
-                stepView(steps[1], action: offer == .twoFactor)
-                link
-                stepView(steps[2], action: false)
+            let actions: [SignInSecurity.Offer] = [.nothing, offer == .twoFactor ? .twoFactor : .nothing, offer == .passkey ? .passkey : .nothing]
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    stepView(steps[0], action: actions[0])
+                    link
+                    stepView(steps[1], action: actions[1])
+                    link
+                    stepView(steps[2], action: actions[2])
+                }
+                .padding(.leading, 15).padding(.trailing, 20)
+                .frame(height: Theme.dockHeight)
+                .background(Capsule().fill(Theme.idFill))
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(steps.indices, id: \.self) { stepView(steps[$0], action: actions[$0]) }
+                }
+                .padding(.horizontal, 16).padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Theme.idFill))
             }
-            .padding(.leading, 15).padding(.trailing, 20)
-            .frame(height: Theme.dockHeight)
             .foregroundStyle(Theme.idInk)
-            .background(Capsule().fill(Theme.idFill))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
@@ -386,7 +404,8 @@ struct SignInPath: View {
 
     /// Un cercle et son libellé.
     @ViewBuilder
-    private func stepView(_ s: Step, action: Bool) -> some View {
+    private func stepView(_ s: Step, action kind: SignInSecurity.Offer) -> some View {
+        let action = kind != .nothing
         let column = HStack(spacing: 6) {
             ZStack {
                 if s.on {
@@ -402,7 +421,13 @@ struct SignInPath: View {
                 .foregroundStyle(s.on || action ? Theme.idInk : Theme.idMuted).lineLimit(1).fixedSize()
         }
 
-        if action {
+        if kind == .passkey {
+            Button { if let u = CoffreMacApp.siteURL(item) { NSWorkspace.shared.open(u) } } label: { column.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .help("Ouvre le site et crée la clé d'accès dans ses réglages de sécurité.")
+                .accessibilityLabel("Ajouter une clé d'accès")
+                .contextMenu { Button("Ne plus proposer") { model.ignoreSuggestion(item, "passkey") } }
+        } else if action {
             Button { model.edit(item) } label: { column.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .help("Active la 2FA dans les réglages du site, puis ajoute son code dans cet élément.")
@@ -426,27 +451,36 @@ struct FieldRow: View {
     @State private var revealed = false
     @State private var hover = false
     @State private var copied = false
+    @State private var narrow = false
 
     var body: some View {
+        // Un mot de passe solide n'a pas besoin de le dire : la pastille ne paraît que s'il faut le changer.
+        let weak = strength && Strength.evaluate(value).score <= 2
         HStack(alignment: .center, spacing: 6) {
             VStack(alignment: .leading, spacing: 3) {
                 FieldLabel(label)
                 content.lineLimit(revealed || !secret ? nil : 1).textSelection(.enabled)
+                if weak && narrow { StrengthBadge(password: value).padding(.vertical, 4) }
             }
             Spacer(minLength: 8)
-            HStack(spacing: 2) {
-                if isURL, let u = URL(string: value.contains("://") ? value : "https://" + value) {
-                    IconButton("arrow.up.right", "Ouvrir le site") { NSWorkspace.shared.open(u) }
+            if !narrow || hover || copied {
+                HStack(spacing: 2) {
+                    if isURL, let u = URL(string: value.contains("://") ? value : "https://" + value) {
+                        IconButton("arrow.up.right", "Ouvrir le site") { NSWorkspace.shared.open(u) }
+                    }
+                    CopyLabel(copied: copied)
                 }
-                CopyLabel(copied: copied)
+                .opacity(hover || copied ? 1 : 0)
             }
-            .opacity(hover || copied ? 1 : 0)
-            // Un mot de passe solide n'a pas besoin de le dire : la pastille ne paraît que s'il faut le changer.
-            if strength && Strength.evaluate(value).score <= 2 { StrengthBadge(password: value).padding(.leading, 4) }
+            if weak && !narrow { StrengthBadge(password: value).padding(.leading, 4) }
             if secret {
-                IconButton(revealed ? "eye.slash" : "eye", revealed ? "Masquer" : "Afficher") { revealed.toggle() }
+                // Le dessin de l'œil finit sur le bord droit de la colonne.
+                IconButton(revealed ? "eye.slash" : "eye", revealed ? "Masquer" : "Afficher") { revealed.toggle() }.padding(.trailing, -6)
             }
         }
+        .background(GeometryReader { g in
+            Color.clear.onAppear { narrow = g.size.width < 380 }.onChange(of: g.size.width) { narrow = $0 < 380 }
+        })
         .modifier(RowSurface(hover: $hover, tap: copyNow))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(label) : \(secret && !revealed ? "masqué" : value)")
@@ -497,7 +531,7 @@ private struct CopyLabel: View {
     }
 }
 
-/// Teinte au survol et clic d'une ligne de la fiche.
+/// Teinte au survol et clic d'une ligne de la fiche. Un bouton posé dessous la rend accessible au clavier.
 private struct RowSurface: ViewModifier {
     @Binding var hover: Bool
     let tap: () -> Void
@@ -505,7 +539,13 @@ private struct RowSurface: ViewModifier {
         content
             .padding(.leading, 14).padding(.trailing, 8)
             .frame(minHeight: 60)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(hover ? 0.04 : 0)))
+            .background {
+                Button(action: tap) {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.primary.opacity(hover ? 0.04 : 0)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHidden(true)
+            }
             // La teinte déborde de la colonne : le texte, lui, reste aligné sur le titre.
             .padding(.leading, -14).padding(.trailing, -8)
             .contentShape(Rectangle())

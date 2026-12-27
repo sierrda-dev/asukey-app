@@ -31,7 +31,9 @@ final class AppModel: ObservableObject {
     @Published var filter: Filter = .all
     @Published var search = ""
     /// Catégorie choisie dans l'en-tête de la liste (« Toutes les catégories » quand nil), en plus de la rubrique.
-    @Published var listCategory: Category?
+    @Published var listCategory: Category? {
+        didSet { if listCategory != oldValue { pruneSelection() } }
+    }
     /// Sélection de la liste (⌘-clic / ⇧-clic pour plusieurs ; actions groupées dès 2).
     @Published var selections: Set<String> = [] {
         didSet {
@@ -56,17 +58,30 @@ final class AppModel: ObservableObject {
     var selection: String? {
         get { selections.count == 1 && !picking ? selections.first : nil }
         set {
+            picking = false
             if let newValue { selections = [newValue] }
             else { selections = [] }
         }
     }
-    @Published var error: String?
+    @Published var error: String? {
+        didSet { if error != nil && oldValue == nil { errorInSettings = settingsInFront } }
+    }
+    /// Les Réglages sont la fenêtre de devant : messages, erreurs et feuilles s'y ouvrent.
+    @Published var settingsInFront = false
+    @Published private(set) var errorInSettings = false
+    @Published private(set) var toastInSettings = false
+    @Published private(set) var updateInSettings = false
+    @Published private(set) var editingInSettings = false
+    /// La barre latérale s'est rangée d'elle-même dans une fenêtre étroite.
+    @Published var sidebarFolded = false
     @Published var toast: String?
     /// Action proposée avec le message (« Annuler »), le temps qu'il reste affiché.
     @Published var toastUndo: ToastAction?
     /// Le message annonce la copie d'un secret : Suki regarde ailleurs.
     @Published private(set) var toastSecret = false
-    @Published var update: UpdateInfo?
+    @Published var update: UpdateInfo? {
+        didSet { if update != nil && oldValue == nil { updateInSettings = settingsInFront } }
+    }
     @Published var editing: Item?
     @Published var editingIsNew = false
     /// Éléments dont le mot de passe apparaît dans une fuite connue (nil : pas encore vérifié).
@@ -95,8 +110,6 @@ final class AppModel: ObservableObject {
     @Published var managedVault: ManagedVault?
     /// Élément dont la feuille d'envoi sécurisé est ouverte.
     @Published var secureSendItem: Item?
-    /// Feuille « Ouvrir un envoi reçu ».
-    @Published var openingSend = false
     /// Change à chaque modification du coffre (rafraîchit les réglages ouverts).
     @Published private(set) var revision = 0
 
@@ -187,6 +200,33 @@ final class AppModel: ObservableObject {
         if let sk, !sk.isEmpty, let id = Vault.secretKeyId(of: url) { Keychain.storeSecretKey(sk, id: id) }
         if touchIDEnabled { Keychain.storeDataKey(v.dataKeyForKeychain, for: url) }
         opened(v)
+    }
+
+    /// Kit d'urgence : ouvre le coffre avec sa clé de récupération et pose le nouveau mot de passe maître.
+    /// `file` : le coffre choisi pendant l'accueil ; sinon celui de l'écran verrouillé.
+    func recover(_ file: URL? = nil, code: String, newPassword: String, secretKey: String?, dropSecretKey: Bool) async throws {
+        let start = phase
+        guard start != .unlocked, let url = file ?? vaultURL else { return }
+        let skId = Vault.secretKeyId(of: url)
+        var sk = secretKey?.trimmingCharacters(in: .whitespaces)
+        if sk?.isEmpty ?? true, let skId { sk = Keychain.secretKey(id: skId) }
+        func attempt(_ allowOlder: Bool) async throws -> Vault {
+            try await Vault.recover(url: url, code: code, newPassword: newPassword, secretKey: sk,
+                                    dropSecretKey: dropSecretKey, allowOlder: allowOlder)
+        }
+        let v: Vault
+        do { v = try await attempt(false) }
+        catch let e as VaultRollbackError {
+            guard confirmOlder(e) else { throw VaultError("ROLLBACK", "Ancienne version du coffre : non ouverte.") }
+            v = try await attempt(true)
+        }
+        if !dropSecretKey, let sk, let skId { Keychain.storeSecretKey(sk, id: skId) }
+        guard phase == start, file != nil || vaultURL == url else { return }
+        if file != nil { vaultPath = url.path; lockPhoto = ""; guiding = true }
+        if touchIDEnabled { Keychain.storeDataKey(v.dataKeyForKeychain, for: url) }
+        opened(v)
+        if file != nil { finishGuide() }
+        show("Accès rétabli. Ta clé de récupération reste valable.")
     }
 
     func unlockWithTouchID() async {
@@ -343,7 +383,7 @@ final class AppModel: ObservableObject {
         Strength.clearCache()
         Pwned.clearCache()
         SiteLogos.shared.suspend()
-        versionsFor = nil; managedVault = nil; secureSendItem = nil; openingSend = false
+        versionsFor = nil; managedVault = nil; secureSendItem = nil
         search = ""; filter = .all; listCategory = nil
         passwordChange = nil
         // Les phrases de Suki et les messages peuvent nommer un élément : rien n'en reste une fois verrouillé.
@@ -447,6 +487,15 @@ final class AppModel: ObservableObject {
     func refresh() {
         spreadVaultColors()
         items = vault?.items ?? []; cache = ListCache(); unsaved = vault?.unsaved; revision += 1; analyse()
+        pruneSelection()
+    }
+
+    /// Retire de la sélection groupée les éléments qui ne sont plus dans la liste.
+    private func pruneSelection() {
+        guard bulkActive else { return }
+        let kept = selections.intersection(shownIds)
+        guard kept != selections else { return }
+        if kept.isEmpty || (!picking && kept.count == 1) { clearSelection() } else { selections = kept }
     }
 
     static let settledColorsKey = "vaultColorsSettled"
@@ -508,34 +557,37 @@ final class AppModel: ObservableObject {
     /// Dérivation d'un nouveau mot de passe maître ou d'une copie d'urgence en cours.
     @Published private(set) var deriving = false
 
-    /// Change le mot de passe maître : la dérivation se fait en arrière-plan, puis s'applique ici au même coffre.
-    func changeMasterPassword(_ password: String, secretKey: String?) async {
+    /// Change le mot de passe maître après avoir vérifié l'actuel : les dérivations se font en arrière-plan, puis le
+    /// nouveau s'applique ici au même coffre. L'erreur revient à la feuille qui l'a demandé.
+    func changeMasterPassword(current: String, to password: String, secretKey: String?) async throws {
         guard !deriving, let v = vault else { return }
         deriving = true
         defer { deriving = false }
-        do {
-            let key = try await MasterKey.prepare(password)
-            guard vault === v else {
-                error = "Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé."
-                return
-            }
-            run("Mot de passe maître changé") { try $0.changeMasterPassword(key, secretKey: secretKey) }
-        } catch {
-            if vault === v { report(error) }
+        let check = v.passwordCheck
+        guard try await check.verify(current, secretKey: secretKey) else {
+            throw VaultError("PASSWORD", "Mot de passe actuel incorrect.")
         }
+        let key = try await MasterKey.prepare(password)
+        guard vault === v else {
+            error = "Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé."
+            return
+        }
+        if (try? v.syncFromDisk()) == true { refresh() }
+        guard v.passwordCheck == check else {
+            throw VaultError("CHANGED", "Le mot de passe maître vient de changer sur un autre appareil. Réessaie.")
+        }
+        do { try v.changeMasterPassword(key, secretKey: secretKey) } catch { refresh(); throw error }
+        refresh()
+        show("Mot de passe maître changé")
     }
 
     /// Écrit la copie d'un accès d'urgence, hors du fil principal.
-    func openEmergency(package: String, destination: URL, newPassword: String) async {
+    func openEmergency(package: String, destination: URL, newPassword: String) async throws {
         guard !deriving, let contact = vault else { return }
         deriving = true
         defer { deriving = false }
-        do {
-            _ = try await Vault.openEmergencyInBackground(package: package, contact: contact, destination: destination, newPassword: newPassword)
-            show("Copie enregistrée. Ouvre-la avec « Ouvrir un autre coffre ».")
-        } catch {
-            report(error)
-        }
+        _ = try await Vault.openEmergencyInBackground(package: package, contact: contact, destination: destination, newPassword: newPassword)
+        show("Copie enregistrée. Ouvre-la avec « Ouvrir un autre coffre ».")
     }
 
     func report(_ error: Error) { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
@@ -740,6 +792,8 @@ final class AppModel: ObservableObject {
     private func visit(_ index: Int) {
         guard places.indices.contains(index) else { return }
         placeIndex = index
+        passwordChange = nil; openPill = nil; sukiOpen = nil
+        picking = false
         filter = places[index].filter
         selections = places[index].selection.map { [$0] } ?? []
     }
@@ -761,6 +815,7 @@ final class AppModel: ObservableObject {
             let name = Self.suggestedUsername(in: v)
             if !name.isEmpty { item.setField("username", name) }
         }
+        editingInSettings = settingsInFront
         editing = item
         editingIsNew = true
     }
@@ -783,7 +838,7 @@ final class AppModel: ObservableObject {
         return v.data["profile"]?["email"]?.string ?? ""
     }
 
-    func edit(_ item: Item) { editing = item; editingIsNew = false }
+    func edit(_ item: Item) { editingInSettings = settingsInFront; editing = item; editingIsNew = false }
 
     /// Une erreur remonte à l'éditeur, qui reste ouvert : la saisie n'est pas perdue.
     func save(_ item: Item) throws {
@@ -791,6 +846,7 @@ final class AppModel: ObservableObject {
         defer { refresh() }
         if let old = v.item(item.id), old.vaultId != item.vaultId { try v.batch { try v.upsert(item) } }
         else { try v.upsert(item) }
+        picking = false
         selections = [item.id]
         editing = nil
     }
@@ -828,6 +884,13 @@ final class AppModel: ObservableObject {
         var moved = item
         moved.vaultId = vaultId
         perform { v in try v.batch { try v.upsert(moved) } }
+    }
+
+    func duplicate(_ item: Item) {
+        let copy = item.duplicate(title: "\(item.title) (copie)")
+        guard run("Copie créée", { try $0.upsert(copy) }) else { return }
+        picking = false
+        selections = [copy.id]
     }
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
@@ -972,6 +1035,7 @@ final class AppModel: ObservableObject {
     private func present(_ message: String, _ undo: ToastAction?, _ secret: Bool, _ seconds: Double) {
         withAnimation(Motion.pop) {
             toast = message
+            toastInSettings = settingsInFront
             toastUndo = undo
             toastSecret = secret
         }

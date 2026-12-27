@@ -9,6 +9,18 @@ Retirées du journal public le 18 novembre 2026 : la version Mac n'est pas encor
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (travail du 27 décembre 2026) : interface plus cohérente
+
+- **Mot de passe oublié ?** : sur l'écran verrouillé et à l'accueil, la clé de récupération du kit d'urgence rouvre le coffre et pose un nouveau mot de passe maître.
+- **Changer le mot de passe maître** demande l'actuel, puis le nouveau deux fois.
+- **Envoi sécurisé** : choisis les champs envoyés. Les secrets 2FA ne partent pas, les notes sont décochées, et enregistrer la page garde les codes affichés.
+- **Fenêtre étroite** : une seule colonne, la liste ou la fiche.
+- **Réglages** : messages, erreurs, mise à jour et éditeur s'ouvrent sur la fenêtre des Réglages.
+- **Accès rapide** : copie le champ principal de chaque catégorie et se referme.
+- **Fiche** : « Dupliquer », suppression d'une clé d'accès, clé d'accès proposée avant la 2FA.
+- **Densité Compact** : deux lignes dans la liste, barre latérale et Réglages resserrés.
+- **Couleurs des coffres** : la même palette que sous Windows, sur Mac et sur iPhone.
+
 ## Prévu (travail du 26 décembre 2026, 1.0.1) : mêmes corrections que Windows 1.0.1 et l'iPhone
 
 - **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, dossier absent, accès refusé), asukey le dit, garde la modification et réessaie toutes les 5 secondes. Il prévient aussi avant de quitter. Un mot de passe maître ou un kit d'urgence qui n'a pas pu être enregistré ne change rien au coffre.

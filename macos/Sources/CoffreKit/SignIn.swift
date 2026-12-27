@@ -5,13 +5,15 @@ import Foundation
 public struct SignInSecurity: Equatable {
     public enum Level: Int { case simple = 1, reinforced = 2, maximal = 3 }
     /// Étape à proposer, la plus utile d'abord.
-    public enum Offer: Equatable { case nothing, twoFactor }
+    public enum Offer: Equatable { case nothing, twoFactor, passkey }
 
     public let hasPassword: Bool
     public let hasTwoFactor: Bool
     public let hasPasskey: Bool
     /// Le site est connu pour proposer la double authentification.
     public let twoFactorPossible: Bool
+    /// Le site est connu pour accepter les clés d'accès.
+    public let passkeyPossible: Bool
 
     /// nil : pas un identifiant, ou rien pour se connecter (ni mot de passe ni clé d'accès).
     public init?(_ item: Item) {
@@ -21,14 +23,17 @@ public struct SignInSecurity: Equatable {
         hasTwoFactor = !item.field("totp").isEmpty || item.custom.contains { $0.type == "totp" && !$0.value.isEmpty }
         guard hasPassword || hasPasskey else { return nil }
         twoFactorPossible = TwoFactorSites.known(item.host)
+        passkeyPossible = ServiceCatalog.forHost(item.host)?.passkey == true
     }
 
     public var level: Level { hasPasskey ? .maximal : hasTwoFactor ? .reinforced : .simple }
 
     /// Une seule action, et seulement si elle a un sens : la 2FA d'un site qui la propose, au niveau simple,
     /// sauf si l'utilisateur a demandé de ne plus la proposer (même liste « ignore » que la Sentinelle Windows).
-    public func offer(ignored: [String]) -> Offer {
-        level == .simple && twoFactorPossible && !ignored.contains("twofa") ? .twoFactor : .nothing
+    /// `passkeyFirst` : comme sous Windows, la clé d'accès passe avant la 2FA.
+    public func offer(ignored: [String], passkeyFirst: Bool = false) -> Offer {
+        if passkeyFirst && level != .maximal && passkeyPossible && !ignored.contains("passkey") { return .passkey }
+        return level == .simple && twoFactorPossible && !ignored.contains("twofa") ? .twoFactor : .nothing
     }
 
     public var title: String {

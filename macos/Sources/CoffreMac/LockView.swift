@@ -22,6 +22,9 @@ struct LockView: View {
     /// Touch ID s'est déjà lancé de lui-même depuis ce verrouillage.
     @State private var offered = false
     @State private var left = false
+    @State private var capsLock = NSEvent.modifierFlags.contains(.capsLock)
+    @State private var capsMonitor: Any?
+    @State private var recovering = false
     @FocusState private var focused: Bool
 
     /// Où en est Suki ; `lift` : hauteur de son centre par rapport à celui de la photo.
@@ -75,14 +78,15 @@ struct LockView: View {
         ZStack {
             if suki != Suki.never { sleeper }
             Group {
-                RoundedRectangle(cornerRadius: Theme.tileRadius(96) + 5, style: .continuous).fill(Theme.page).frame(width: 106, height: 106)
-                WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.hex("#2A8BFF"), Theme.idFill])
+                let corner: CGFloat = photo == nil ? 96 * 14 / 64 : 48
+                RoundedRectangle(cornerRadius: corner + 5, style: photo == nil ? .continuous : .circular).fill(Theme.page).frame(width: 106, height: 106)
+                WaveRing(pulse: pulse, hold: busy, tint: failed ? [Theme.hex("#C42B1C"), Theme.hex("#E0604F")] : [Theme.hex("#2A8BFF"), Theme.idFill], circle: photo != nil)
                     .opacity(model.waking == nil && (busy || failed || !password.isEmpty) ? 1 : 0)
                     .scaleEffect(pose.up ? 1.3 : 1)
                     .animation(.easeOut(duration: 0.3), value: password.isEmpty)
                 if let photo {
                     Image(nsImage: photo).resizable().scaledToFill().frame(width: 96, height: 96)
-                        .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(96), style: .continuous))
+                        .clipShape(Circle())
                         .accessibilityLabel("Photo du profil")
                 } else {
                     LogoTile(size: 96).accessibilityLabel("asukey")
@@ -119,9 +123,12 @@ struct LockView: View {
                         .onSubmit { Task { if password.isEmpty && model.canUseTouchID { await touch() } else { await unlock() } } }
                     Divider().frame(height: 22)
                     Button { Task { await unlock() } } label: {
-                        if busy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.right").fontWeight(.semibold) }
+                        Group {
+                            if busy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.right").fontWeight(.semibold) }
+                        }
+                        .frame(width: 48, height: 42).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(Theme.link).frame(width: 48, height: 40)
+                    .buttonStyle(.plain).foregroundStyle(Theme.link).accessibilityLabel("Déverrouiller")
                     .disabled(busy || password.isEmpty)
                     .help("Déverrouiller (Entrée)")
                 }
@@ -132,16 +139,27 @@ struct LockView: View {
 
                 if model.needsSecretKey() {
                     TextField("Clé secrète (C7-…), depuis ton kit d'urgence", text: $secretKey)
-                        .modifier(PillField()).font(.system(.body, design: .monospaced))
+                        .modifier(PillField(height: 42)).font(.system(.body, design: .monospaced))
                 }
-                if let message {
-                    Text(message).font(.callout).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if NSEvent.modifierFlags.contains(.capsLock) && focused {
-                    Text("Verr. Maj est activée").font(.callout).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
-                }
+                Button("Mot de passe oublié ?") { recovering = true }
+                    .buttonStyle(.plain).foregroundStyle(Theme.link).padding(.top, 2)
             }
             .frame(width: 320)
+            // Sous le bloc, sans le déplacer : l'erreur ou Verr. Maj.
+            .overlay(alignment: .bottom) {
+                Group {
+                    if let message {
+                        Text(message).foregroundStyle(Theme.alert)
+                    } else if capsLock && focused {
+                        Text("Verr. Maj est activée").foregroundStyle(Theme.warn)
+                    }
+                }
+                .font(.callout).multilineTextAlignment(.center).lineLimit(2)
+                .frame(width: 320, alignment: .top)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+                .frame(height: 0, alignment: .top)
+            }
             .disabled(busy || bare)
             .opacity(bare ? 0 : 1).accessibilityHidden(bare)
             }
@@ -160,6 +178,7 @@ struct LockView: View {
         }
         .overlay(alignment: .topTrailing) {
             Menu {
+                Button("Mot de passe oublié…", systemImage: "key") { recovering = true }.disabled(busy)
                 Button("Ouvrir un autre coffre…", systemImage: "folder") { model.forgetVault() }
                 Button("Rechercher une mise à jour…", systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
             } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)) }
@@ -168,6 +187,22 @@ struct LockView: View {
             .opacity(bare ? 0 : 1).disabled(bare)
         }
         .allowsHitTesting(!gliding)
+        .sheet(isPresented: $recovering, onDismiss: { if model.phase == .locked { show() } }) {
+            RecoverySheet(secretKey: secretKey).environmentObject(model).modifier(AccentTint())
+        }
+        .onAppear {
+            capsLock = NSEvent.modifierFlags.contains(.capsLock)
+            guard capsMonitor == nil else { return }
+            capsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { event in
+                capsLock = event.modifierFlags.contains(.capsLock)
+                return event
+            }
+        }
+        .onDisappear {
+            if let capsMonitor { NSEvent.removeMonitor(capsMonitor) }
+            capsMonitor = nil
+        }
+        .onChange(of: focused) { _ in capsLock = NSEvent.modifierFlags.contains(.capsLock) }
         .onChange(of: password) { if !$0.isEmpty { pulse += 1; if pose == .peeking { pose = .asleep } } }
         .task(id: model.waking) { await wake() }
         .task(id: model.scanning) { await watch() }
@@ -177,7 +212,10 @@ struct LockView: View {
             if model.canUseTouchID && !model.justLocked { await touch() } else { show() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in left = true }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in if left { returned() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            capsLock = NSEvent.modifierFlags.contains(.capsLock)
+            if left { returned() }
+        }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.screensDidWakeNotification)) { _ in if NSApp.isActive { returned() } }
     }
 
@@ -198,7 +236,7 @@ struct LockView: View {
 
     /// Retour dans asukey après l'avoir quitté verrouillé (ou réveil de l'écran) : Touch ID se lance, une seule fois.
     private func returned() {
-        guard !offered, model.phase == .locked, model.canUseTouchID, password.isEmpty else { return }
+        guard !offered, !recovering, model.phase == .locked, model.canUseTouchID, password.isEmpty else { return }
         Task { await touch() }
     }
 
@@ -266,6 +304,7 @@ private struct WaveRing: View {
     /// Vérification en cours : la vague tient jusqu'au résultat.
     let hold: Bool
     let tint: [Color]
+    var circle = false
     @State private var from = 0.0
     @State private var start = Date.distantPast
     @State private var moving = false
@@ -280,14 +319,15 @@ private struct WaveRing: View {
         TimelineView(.animation(paused: !moving)) { timeline in
             let height = moving ? 4.2 * level(timeline.date) : 0
             let phase = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2 * .pi) * 5
+            let outline = circle ? WaveRing.round : WaveRing.outline
             Canvas { context, size in
                 let gradient = GraphicsContext.Shading.linearGradient(Gradient(colors: tint), startPoint: CGPoint(x: size.width * 0.27, y: size.height * 0.27),
                                                                       endPoint: CGPoint(x: size.width * 0.73, y: size.height * 0.73))
                 context.translateBy(x: size.width / 2, y: size.height / 2)
                 var behind = context
                 behind.opacity = 0.4
-                behind.stroke(Self.wave(height, .pi - phase), with: gradient, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
-                context.stroke(Self.wave(height, phase), with: gradient, style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
+                behind.stroke(Self.wave(outline, height, .pi - phase), with: gradient, style: StrokeStyle(lineWidth: 2, lineJoin: .round))
+                context.stroke(Self.wave(outline, height, phase), with: gradient, style: StrokeStyle(lineWidth: 3.5, lineJoin: .round))
             }
         }
         .frame(width: 132, height: 132)
@@ -313,9 +353,11 @@ private struct WaveRing: View {
         moving = true
     }
 
-    /// Contour d'un carré arrondi (demi-côté 57, rayon 30) : 240 points avec leur normale.
-    nonisolated private static let outline: [(point: CGPoint, normal: CGVector)] = {
-        let half = 57.0, radius = 30.0, flat = half - radius, arc = radius * .pi / 2, side = 2 * flat + arc
+    /// Contour (demi-côté 57) : 240 points avec leur normale. Carré arrondi autour du logo, cercle autour de la photo.
+    nonisolated private static let outline = shape(30)
+    nonisolated private static let round = shape(57)
+    nonisolated private static func shape(_ radius: Double) -> [(point: CGPoint, normal: CGVector)] {
+        let half = 57.0, flat = half - radius, arc = radius * .pi / 2, side = 2 * flat + arc
         return (0..<240).map { i in
             var d = Double(i) / 240 * 4 * side
             let quarter = (d / side).rounded(.down)
@@ -328,9 +370,9 @@ private struct WaveRing: View {
             let turn = quarter * .pi / 2
             return (CGPoint(x: x * cos(turn) - y * sin(turn), y: x * sin(turn) + y * cos(turn)), CGVector(dx: cos(angle + turn), dy: sin(angle + turn)))
         }
-    }()
+    }
 
-    nonisolated private static func wave(_ height: Double, _ phase: Double) -> Path {
+    nonisolated private static func wave(_ outline: [(point: CGPoint, normal: CGVector)], _ height: Double, _ phase: Double) -> Path {
         Path { p in
             for (i, o) in outline.enumerated() {
                 let h = height * sin(12 * Double(i) / 240 * 2 * .pi + phase)

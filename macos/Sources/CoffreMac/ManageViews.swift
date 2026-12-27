@@ -9,6 +9,8 @@ struct VersionsView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     let item: Item
+    @State private var restoring: Int?
+    @State private var room = Theme.sheetHeight(480)
 
     private struct Row: Identifiable {
         let id: Int
@@ -18,10 +20,9 @@ struct VersionsView: View {
     var body: some View {
         let rows = Array((item.json["versions"]?.array ?? []).enumerated().map { Row(id: $0.offset, json: $0.element) }.reversed())
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Historique de « \(item.title) »").font(.title2.bold())
-            Text("asukey garde les 20 dernières versions de chaque élément. Remettre une ancienne version garde la version actuelle dans l'historique.")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        SheetLayout(title: "Historique de « \(item.title) »",
+                    detail: "asukey garde les 20 dernières versions de chaque élément. Remettre une ancienne version garde la version actuelle dans l'historique.",
+                    width: Theme.sheetWide) {
             List(rows) { r in
                 let snap = Item(json: r.json["item"] ?? .object([:]))
                 HStack(alignment: .top) {
@@ -31,18 +32,21 @@ struct VersionsView: View {
                     }
                     Spacer()
                     if canEdit {
-                        Button("Remettre cette version") {
-                            if model.run("Version remise", { try $0.restoreVersion(item.id, index: r.id) }) { dismiss() }
-                        }
+                        Button("Remettre cette version") { restoring = r.id }.buttonStyle(SoftPillButton())
                     }
                 }
                 .padding(.vertical, 3)
             }
-            HStack { Spacer(); Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction) }
+        } actions: {
+            Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
         }
-        .buttonStyle(SoftPillButton())
-        .padding(20)
-        .frame(width: 560, height: 480)
+        .frame(height: room)
+        .confirmationDialog("Remettre cette version ?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { index in
+            Button("Remettre") { if model.run("Version remise", { try $0.restoreVersion(item.id, index: index) }) { dismiss() } }
+            Button("Annuler", role: .cancel) {}
+        } message: { _ in
+            Text("La version actuelle est conservée dans l'historique.")
+        }
     }
 
     private func details(_ snap: Item) -> String {
@@ -67,24 +71,31 @@ struct Swatches: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(presets, id: \.self) { p in
-                Circle()
-                    .fill(p.hex.isEmpty ? fallback : Theme.hex(p.hex))
-                    .frame(width: 22, height: 22)
-                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.15)))
-                    .overlay {
-                        if selection.lowercased() == p.hex.lowercased() {
-                            Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(p.hex.isEmpty ? fallbackMark : Theme.isDark(p.hex) ? Color.white : Color.black)
+                let on = selection.lowercased() == p.hex.lowercased()
+                Button { selection = p.hex } label: {
+                    Circle()
+                        .fill(p.hex.isEmpty ? fallback : Theme.hex(p.hex))
+                        .frame(width: 22, height: 22)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.15)))
+                        .overlay {
+                            if on {
+                                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(p.hex.isEmpty ? fallbackMark : Theme.isDark(p.hex) ? Color.white : Color.black)
+                            }
                         }
-                    }
-                    .onTapGesture { selection = p.hex }
-                    .help(p.name)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(p.name)
+                .accessibilityLabel(p.name)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
             if custom {
                 ColorPicker("", selection: Binding(get: { selection.isEmpty ? fallback : Theme.hex(selection) }, set: { selection = Theme.hexString($0) }),
                             supportsOpacity: false)
                     .labelsHidden()
                     .help("Couleur personnalisée")
+                    .accessibilityLabel("Couleur personnalisée")
             }
         }
     }
@@ -110,6 +121,7 @@ struct VaultSheet: View {
     @State private var color = "#1a6ef5"
     @State private var code = ""
     @State private var role = "editor"
+    @State private var room = Theme.sheetHeight(620)
 
     private var ref: Vault.VaultRef? { _ = model.revision; return model.vault?.vaults.first { $0.id == vaultId } }
 
@@ -119,7 +131,7 @@ struct VaultSheet: View {
                 Form {
                     Section("Coffre") {
                         TextField("Nom", text: $name)
-                        LabeledContent("Couleur") { Swatches(selection: $color, presets: Theme.vaultPresets, custom: false) }
+                        LabeledContent("Couleur") { Swatches(selection: $color, presets: Theme.vaultChoices(ref.color), custom: false) }
                         LabeledContent("Icône") { icons(ref) }
                         if !ref.shared || v.canEdit(ref.id) {
                             HStack {
@@ -140,11 +152,12 @@ struct VaultSheet: View {
                 Text("Ce coffre n'existe plus.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Divider()
-            HStack { Spacer(); Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction) }.padding(12)
+            SheetFooter { Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction) }
+                .padding(.horizontal, Theme.sheetPadding).padding(.vertical, 16)
         }
         .buttonStyle(SoftPillButton())
         .tint(Theme.control)
-        .frame(width: 560, height: 620)
+        .frame(width: Theme.sheetWide, height: room)
         .onAppear { if let ref { name = ref.name; color = ref.color } }
     }
 
@@ -193,7 +206,7 @@ struct VaultSheet: View {
                 Button("Afficher dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             }
             if ref.status == "missing" || ref.status == "invalid" {
-                Text(ref.status == "missing" ? "Fichier partagé introuvable sur ce Mac." : "Fichier partagé illisible.").foregroundStyle(.orange)
+                Text(ref.status == "missing" ? "Fichier partagé introuvable sur ce Mac." : "Fichier partagé illisible.").foregroundStyle(Theme.warn)
                 Button("Choisir le fichier partagé…") { model.chooseSharedFile(vaultId) }
             }
         }
@@ -228,7 +241,7 @@ struct VaultSheet: View {
                     Text("Lecteur : peut seulement voir et copier").tag("viewer")
                 }
                 HStack {
-                    Text("La personne t'envoie son code (Réglages › Coffres d'asukey), puis ouvre ce fichier partagé avec « Rejoindre un coffre partagé ».")
+                    Text("La personne t'envoie son code (Réglages › Coffres et partage), puis ouvre ce fichier partagé avec « Rejoindre un coffre partagé ».")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     Button("Inviter") {
@@ -417,7 +430,7 @@ struct AppearanceTab: View {
                     PillSegments(label: "Densité", selection: $density, options: [("comfortable", "Confortable"), ("compact", "Compact")])
                 } label: {
                     Text("Densité")
-                    Text("Compact : lignes plus basses dans la liste.")
+                    Text("Compact : lignes plus basses dans la liste, la barre latérale et les Réglages.")
                 }
                 LabeledContent {
                     PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, "Toujours"), (Suki.onClick, "Au clic"), (Suki.never, "Jamais")])
@@ -644,11 +657,11 @@ struct BackupsTab: View {
                     if let folder = model.backupURL {
                         ForEach(Backups.list(folder).prefix(8)) { b in
                             HStack {
-                                Text(b.date.formatted(date: .abbreviated, time: .shortened))
+                                Text(Theme.date(b.date))
                                 Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).foregroundStyle(.secondary)
                                 Spacer()
                                 Button("Restaurer…") {
-                                    if Panels.confirm("Restaurer cette sauvegarde ?", "Le coffre est verrouillé puis remplacé par la sauvegarde du \(b.date.formatted(date: .long, time: .shortened)). Le coffre actuel est gardé à côté (.avant-restauration).", "Restaurer", destructive: true) {
+                                    if Panels.confirm("Restaurer cette sauvegarde ?", "Le coffre est verrouillé puis remplacé par la sauvegarde du \(Theme.date(b.date)). Le coffre actuel est gardé à côté (.avant-restauration).", "Restaurer", destructive: true) {
                                         model.restoreBackup(b.url)
                                     }
                                 }

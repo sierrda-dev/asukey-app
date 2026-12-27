@@ -16,6 +16,18 @@ public enum SecureSend {
         }
     }
 
+    /// Champs d'un élément qu'on peut envoyer : ceux qui sont remplis, sans les secrets 2FA, libellés avec une majuscule.
+    public static func choices(for item: Item) -> [Field] {
+        let own = item.category.fields.compactMap { f -> Field? in
+            let value = item.field(f.key)
+            guard f.key != "totp", !value.isEmpty else { return nil }
+            return Field(label: f.label.prefix(1).uppercased() + f.label.dropFirst(), value: value, secret: f.secret)
+        }
+        let extra = item.custom.filter { !$0.value.isEmpty && $0.type != "totp" }
+            .map { Field(label: $0.label.isEmpty ? "Champ" : $0.label, value: $0.value, secret: $0.isSecret) }
+        return own + extra
+    }
+
     public struct Package: Sendable {
         public var html: String
         public var codes: [String: String]

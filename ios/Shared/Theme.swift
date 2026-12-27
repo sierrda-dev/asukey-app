@@ -115,11 +115,8 @@ enum Theme {
         ("card", "Carte bancaire"), ("code", "Code"), ("game", "Jeux"), ("plane", "Voyage"), ("school", "Études"), ("star", "Étoile"), ("shield", "Bouclier"),
     ]
 
-    /// Couleurs proposées pour un coffre, les mêmes que sur Mac : un coffre reçoit ainsi la même couleur partout.
-    static let vaultPresets: [(hex: String, name: String)] = [
-        ("#1a6ef5", "Bleu"), ("#7c3aed", "Violet"), ("#db2777", "Rose"), ("#dc2626", "Rouge"), ("#ea580c", "Orange"),
-        ("#ca8a04", "Ambre"), ("#16a34a", "Vert"), ("#0d9488", "Turquoise"), ("#475569", "Graphite"),
-    ]
+    /// Couleurs proposées pour un coffre, les mêmes que sur Mac et Windows : un coffre reçoit ainsi la même couleur partout.
+    static let vaultPresets: [(hex: String, name: String)] = Vault.vaultPalette
 
     static func hex(_ s: String) -> Color {
         let h = s.trimmingCharacters(in: CharacterSet(charactersIn: "#"))

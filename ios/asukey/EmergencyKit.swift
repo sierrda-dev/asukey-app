@@ -60,8 +60,8 @@ enum EmergencyKit {
             y += 4
             y += text("Comment l'utiliser", 48, y, font: bold) + 6
             var steps = [
-                "Installe asukey sur un ordinateur Windows, puis sur l'écran de déverrouillage choisis « J'ai oublié mon mot de passe ».",
-                "Ouvre le fichier du coffre (sauvegarde ou copie synchronisée), puis saisis la clé de récupération.",
+                "Installe asukey sur un ordinateur (Mac ou Windows) et choisis le fichier du coffre (sauvegarde ou copie synchronisée).",
+                "Là où asukey demande le mot de passe maître, choisis « Mot de passe oublié ? », puis saisis la clé de récupération.",
                 "Choisis un nouveau mot de passe maître. La clé de récupération reste valable ensuite.",
             ]
             if secretKey != nil { steps.append("Sur un nouvel appareil, asukey demande aussi la clé secrète : saisis-la une fois, elle est ensuite mémorisée.") }

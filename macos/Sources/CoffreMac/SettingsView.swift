@@ -8,6 +8,7 @@ struct SettingsView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("settingsTab") private var tab = "general"
     @FocusState private var focused: Bool
+    @AppStorage("density") private var density = "comfortable"
 
     struct Pane: Identifiable {
         let id: String
@@ -40,8 +41,8 @@ struct SettingsView: View {
         ("Avancé", [
             Pane(id: "developpeur", title: "Clés SSH et API", symbol: "terminal"),
             Pane(id: "journal", title: "Journal d'activité", symbol: "clock.arrow.circlepath"),
-            Pane(id: "apropos", title: "À propos", symbol: "info"),
         ]),
+        (nil, [Pane(id: "apropos", title: "À propos", symbol: "info")]),
     ]
 
     /// Anciens identifiants encore enregistrés dans les préférences.
@@ -59,8 +60,10 @@ struct SettingsView: View {
                     ForEach(Self.groups.indices, id: \.self) { i in
                         if let t = Self.groups[i].title {
                             Text(t).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
-                                .padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 2)
+                                .padding(.horizontal, 10).padding(.top, density == "compact" ? 8 : 12).padding(.bottom, 2)
                                 .accessibilityAddTraits(.isHeader)
+                        } else if i > 0 {
+                            CardDivider(inset: 0).padding(.horizontal, 10).padding(.vertical, 8)
                         }
                         ForEach(Self.groups[i].panes) { row($0) }
                     }
@@ -79,6 +82,7 @@ struct SettingsView: View {
             pane.formStyle(.grouped).buttonStyle(SoftPillButton()).tint(Theme.control).navigationTitle(current.title)
         }
         .frame(width: 900, height: 700)
+        .modifier(SettingsFeedback())
         .modifier(AccentTint())
         .onAppear { CapturePrivacy.apply() }
     }
@@ -91,7 +95,7 @@ struct SettingsView: View {
                 Text(p.title).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
             }
         }
-        .buttonStyle(SideRowStyle(selected: selected, height: 28))
+        .buttonStyle(SideRowStyle(selected: selected, height: density == "compact" ? 24 : 28))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -203,7 +207,7 @@ struct SecuritySettingsTab: View {
                 } label: {
                     Text("Kit d'urgence")
                     Text(model.vault?.hasRecovery == true
-                         ? "Une page à imprimer pour rouvrir ton coffre. En créer un nouveau rend l'ancien inutilisable."
+                         ? "Une page à imprimer pour rouvrir ton coffre avec « Mot de passe oublié ? ». En créer un nouveau rend l'ancien inutilisable."
                          : "Aucune clé de récupération : un mot de passe maître oublié serait irrécupérable.")
                 }
             }

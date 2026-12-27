@@ -7,7 +7,9 @@ struct QuickAccessView: View {
     @EnvironmentObject var model: AppModel
     @State private var query = ""
     @State private var highlight = 0
+    @State private var notice: String?
     @FocusState private var searchFocused: Bool
+    private static let row: CGFloat = 40
 
     var body: some View {
         let results = self.results
@@ -35,47 +37,55 @@ struct QuickAccessView: View {
                 case .unlocked:
                     if results.isEmpty {
                         placeholder(query.trimmingCharacters(in: .whitespaces).isEmpty
-                                    ? "Aucun favori récent."
+                                    ? "Aucun élément dans ce coffre."
                                     : "Aucun résultat.")
                     } else {
-                        List(selection: Binding(
-                            get: { results.indices.contains(highlight) ? results[highlight].id : nil },
-                            set: { id in if let i = results.firstIndex(where: { $0.id == id }) { highlight = i } }
-                        )) {
-                            ForEach(Array(results.enumerated()), id: \.element.id) { i, item in
-                                Button {
-                                    highlight = i
-                                    activate(.password)
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        ItemIcon(item: item, size: 28)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(item.title.isEmpty ? item.category.label : item.title)
-                                                .font(.body.weight(.semibold)).lineLimit(1)
-                                            Text(subtitle(item)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                VStack(spacing: 0) {
+                                    ForEach(Array(results.enumerated()), id: \.element.id) { i, item in
+                                        Button {
+                                            highlight = i
+                                            activate(.password)
+                                        } label: {
+                                            HStack(spacing: 10) {
+                                                ItemIcon(item: item, size: 28)
+                                                VStack(alignment: .leading, spacing: 1) {
+                                                    Text(item.title.isEmpty ? item.category.label : item.title)
+                                                        .font(.body.weight(.semibold)).lineLimit(1)
+                                                    Text(subtitle(item)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                                }
+                                                Spacer(minLength: 0)
+                                            }
+                                            .padding(.horizontal, 8)
+                                            .frame(height: Self.row)
+                                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Color.primary.opacity(i == highlight ? 0.1 : 0)))
+                                            .contentShape(Rectangle())
                                         }
-                                        Spacer(minLength: 0)
+                                        .buttonStyle(.plain)
+                                        .id(item.id)
+                                        .accessibilityLabel("\(item.title), \(subtitle(item))")
+                                        .accessibilityAddTraits(i == highlight ? .isSelected : [])
                                     }
-                                    .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
-                                .tag(item.id)
-                                .listRowSeparator(.hidden)
-                                .accessibilityLabel("\(item.title), \(subtitle(item))")
+                                .padding(.horizontal, 8).padding(.bottom, 8)
+                            }
+                            .onChange(of: highlight) { i in
+                                notice = nil
+                                if results.indices.contains(i) { proxy.scrollTo(results[i].id) }
                             }
                         }
-                        .listStyle(.inset)
-                        .scrollContentBackground(.hidden)
                         // Une liste n'a pas de hauteur à elle dans un panneau : on la donne d'après le nombre de lignes.
-                        .frame(height: min(320, CGFloat(results.count) * 44 + 12))
+                        .frame(height: min(320, CGFloat(results.count) * Self.row + 8))
                     }
                 }
             }
             .frame(maxHeight: 320)
             Divider()
-            Text(hint)
+            Text(notice ?? hint)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(notice == nil ? Color.secondary : Theme.warn)
+                .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14).padding(.vertical, 8)
         }
@@ -84,9 +94,11 @@ struct QuickAccessView: View {
         .onAppear {
             query = ""
             highlight = 0
+            notice = nil
             searchFocused = true
         }
-        .onChange(of: query) { _ in highlight = 0 }
+        .onDisappear { notice = nil }
+        .onChange(of: query) { _ in highlight = 0; notice = nil }
         .onChange(of: model.phase) { if $0 != .unlocked { query = "" } }
         .onExitCommand { NSApp.keyWindow?.close() }
     }
@@ -118,7 +130,7 @@ struct QuickAccessView: View {
     private var hint: String {
         switch model.phase {
         case .unlocked:
-            return "↩ mot de passe   ⌥↩ identifiant   ⌃↩ code 2FA   ⌘O site"
+            return "↩ copier   ⌥↩ identifiant   ⌃↩ code 2FA   ⌘O site"
         default:
             return "Accès rapide d'asukey"
         }
@@ -129,22 +141,39 @@ struct QuickAccessView: View {
     private func activate(_ kind: Act) {
         guard model.phase == .unlocked, results.indices.contains(highlight) else { return }
         let item = results[highlight]
+        let user = item.field("username").isEmpty ? item.field("email") : item.field("username")
+        let value: String, secret: Bool, what: String
         switch kind {
         case .password:
-            if !item.field("password").isEmpty {
-                model.copy(item.field("password"), secret: true, what: "Mot de passe copié")
-            } else if !item.field("username").isEmpty {
-                model.copy(item.field("username"), secret: false, what: "Nom d'utilisateur copié")
+            switch item.category {
+            case .card: (value, secret, what) = (item.field("number"), true, "Numéro de carte copié")
+            case .bank: (value, secret, what) = (item.field("iban"), true, "IBAN copié")
+            case .apikey: (value, secret, what) = (item.field("credential"), true, "Clé copiée")
+            case .sshkey: (value, secret, what) = (item.field("publicKey"), false, "Clé publique copiée")
+            case .note: (value, secret, what) = (item.notes, true, "Note copiée")
+            default:
+                if item.field("password").isEmpty { (value, secret, what) = (user, false, "Nom d'utilisateur copié") }
+                else { (value, secret, what) = (item.field("password"), true, "Mot de passe copié") }
             }
         case .username:
-            let v = item.field("username").isEmpty ? item.field("email") : item.field("username")
-            if !v.isEmpty { model.copy(v, secret: false, what: "Nom d'utilisateur copié") }
+            (value, secret, what) = (user, false, "Nom d'utilisateur copié")
         case .totp:
             let raw = item.field("totp").isEmpty ? (item.custom.first { $0.type == "totp" }?.value ?? "") : item.field("totp")
-            if let code = try? Totp.code(raw).code { model.copy(code, secret: true, what: "Code copié") }
+            (value, secret, what) = ((try? Totp.code(raw).code) ?? "", true, "Code copié")
         case .open:
-            if let u = CoffreMacApp.siteURL(item) { NSWorkspace.shared.open(u) }
+            guard let u = CoffreMacApp.siteURL(item) else { notice = "Aucun site pour « \(item.title) »."; return }
+            NSWorkspace.shared.open(u)
+            close()
+            return
         }
+        guard !value.isEmpty else { notice = "Ce champ est vide pour « \(item.title) »."; return }
+        model.copy(value, secret: secret, what: what)
+        close()
+    }
+
+    /// Referme le panneau de la barre de menus, jamais une fenêtre de l'app.
+    private func close() {
+        if let panel = NSApp.keyWindow, panel is NSPanel || !panel.canBecomeMain { panel.close() }
     }
 
     private func subtitle(_ item: Item) -> String {

@@ -12,6 +12,10 @@ struct Sidebar: View {
     @AppStorage("sidebarVaultsOpen") private var vaultsOpen = true
     @AppStorage("sidebarTagsOpen") private var tagsOpen = true
     @FocusState private var focused: Bool
+    @AppStorage("density") private var density = "comfortable"
+    private var compact: Bool { density == "compact" }
+    private var rowHeight: CGFloat { compact ? 28 : 34 }
+    private var rowFont: CGFloat { compact ? 13 : 14 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -87,7 +91,7 @@ struct Sidebar: View {
         return Button { open(f) } label: {
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: 14)).frame(width: 20)
-                Text(title).font(.system(size: 14, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
+                Text(title).font(.system(size: rowFont, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
                 Spacer(minLength: 4)
                 if alerts > 0 {
                     Text(alerts > 99 ? "99+" : "\(alerts)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
@@ -95,7 +99,7 @@ struct Sidebar: View {
                 } else { count(f) }
             }
         }
-        .buttonStyle(SideRowStyle(selected: model.filter == f))
+        .buttonStyle(SideRowStyle(selected: model.filter == f, height: rowHeight))
         .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
         .accessibilityAddTraits(model.filter == f ? .isSelected : [])
     }
@@ -112,20 +116,20 @@ struct Sidebar: View {
         return Button { open(f) } label: {
             HStack(spacing: 10) {
                 VaultPill(ref: ref).frame(width: 20)
-                Text(ref.name).font(.system(size: 14, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
+                Text(ref.name).font(.system(size: rowFont, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
                 if ref.shared { SharedBadge(status: ref.status).font(.system(size: 11)) }
                 Spacer(minLength: 4)
                 count(f)
             }
         }
-        .buttonStyle(SideRowStyle(selected: model.filter == f))
+        .buttonStyle(SideRowStyle(selected: model.filter == f, height: rowHeight))
         .help("Clic droit : couleur et icône du coffre")
         .accessibilityAddTraits(model.filter == f ? .isSelected : [])
         .contextMenu {
             Button(ref.shared ? "Gérer le coffre partagé…" : "Gérer le coffre…", systemImage: "slider.horizontal.3") { model.managedVault = ManagedVault(id: ref.id) }
             if model.vault?.canEdit(ref.id) == true {
                 Menu {
-                    ForEach(Theme.vaultPresets, id: \.self) { p in
+                    ForEach(Theme.vaultChoices(ref.color), id: \.self) { p in
                         Toggle(isOn: Binding(get: { ref.color.lowercased() == p.hex.lowercased() }, set: { _ in recolor(ref, p.hex) })) {
                             Label { Text(p.name) } icon: { Image(nsImage: Self.swatch(p.hex)) }
                         }
@@ -198,6 +202,7 @@ struct SidebarSection<Content: View>: View {
     var add: (() -> Void)?
     @ViewBuilder let content: Content
     @State private var hover = false
+    @AppStorage("density") private var density = "comfortable"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -219,8 +224,9 @@ struct SidebarSection<Content: View>: View {
                         .buttonStyle(.plain).help(addLabel).accessibilityLabel(addLabel).opacity(hover ? 1 : 0)
                 }
             }
+            .frame(height: 20)
             .foregroundStyle(.secondary)
-            .padding(.horizontal, 10).padding(.top, 16).padding(.bottom, 4)
+            .padding(.horizontal, 10).padding(.top, density == "compact" ? 10 : 16).padding(.bottom, 4)
             .contentShape(Rectangle())
             .onHover { hover = $0 }
             if open { content }
@@ -239,7 +245,7 @@ struct ProfileFooter: View {
         let open = model.openPill == .account
         Button { withAnimation(Motion.pop) { model.openPill = open ? nil : .account } } label: {
             HStack(spacing: 10) {
-                Avatar(name: name, photo: photo, size: 38).clipShape(Circle())
+                Avatar(name: name, photo: photo, size: 38)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 13.5, weight: .semibold))
                     Text(place).font(.system(size: 11.5)).foregroundStyle(Theme.idMuted)
@@ -291,8 +297,8 @@ struct SharedBadge: View {
         case "ok": Image(systemName: "person.2").foregroundStyle(.secondary).help("Coffre partagé")
         case "readonly": Image(systemName: "person.2").foregroundStyle(.secondary).help("Coffre partagé, en lecture seule pour toi")
         case "revoked": Image(systemName: "person.2.slash").foregroundStyle(.secondary).help("Tu ne fais plus partie de ce coffre partagé")
-        case "invalid": Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange).help("Fichier partagé illisible : clic droit › Choisir le fichier partagé…")
-        default: Image(systemName: "questionmark.folder").foregroundStyle(.orange).help("Fichier partagé introuvable sur ce Mac : clic droit › Choisir le fichier partagé…")
+        case "invalid": Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn).help("Fichier partagé illisible : clic droit › Choisir le fichier partagé…")
+        default: Image(systemName: "questionmark.folder").foregroundStyle(Theme.warn).help("Fichier partagé introuvable sur ce Mac : clic droit › Choisir le fichier partagé…")
         }
     }
 }

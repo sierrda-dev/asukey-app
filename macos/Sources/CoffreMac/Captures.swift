@@ -31,6 +31,11 @@ enum Captures {
             model.choose(existing: vault)
             model.lockPhoto = theme == "light" ? portrait() : ""
             await shot(main, out, "\(theme)-1-verrouillage")
+            if theme == "light" {
+                model.show("Sauvegarde restaurée")
+                await shot(main, out, "\(theme)-1-message")
+                model.dismissToast()
+            }
             model.scanning = true // comme pendant Touch ID, que cette machine n'a pas
             await shot(main, out, "\(theme)-1-touch-id")
             model.scanning = false
@@ -147,12 +152,27 @@ enum Captures {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
             }
             await stability(model, main, out, theme, vault.deletingLastPathComponent())
+            if theme == "light" { await details(model, main, out, theme, vault) }
             await panel(QuickAccessView().environmentObject(model), out, "\(theme)-8-acces-rapide")
             for tab in SettingsView.groups.flatMap(\.panes).map(\.id) {
                 ProfileFooter.openSettings(tab: tab)
                 try? await Task.sleep(nanoseconds: 900_000_000)
                 let settings = NSApp.windows.first { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }
                 await shot(settings, out, "\(theme)-6-reglages-\(tab)")
+            }
+            if theme == "light", let settings = NSApp.windows.first(where: { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }) {
+                ProfileFooter.openSettings(tab: "securite")
+                settings.makeKeyAndOrderFront(nil)
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                model.show("Mot de passe maître changé")
+                print("Message dans les Réglages : \(model.toastInSettings ? "ok" : "raté")")
+                await shot(settings, out, "\(theme)-6-reglages-message")
+                model.dismissToast()
+                model.newItem(.sshkey)
+                print("Éditeur dans les Réglages : \(model.editingInSettings ? "ok" : "raté")")
+                await shot(settings, out, "\(theme)-6-reglages-editeur", sheetOf: settings)
+                model.editing = nil
+                try? await Task.sleep(nanoseconds: 700_000_000)
             }
             NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() }
         }
@@ -210,6 +230,60 @@ enum Captures {
         model.selections = []
     }
 
+    /// Écrans plus rares : petite fenêtre, densité Compact, corbeille et feuilles.
+    private static func details(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ vault: URL) async {
+        guard let main, let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) else { return }
+        model.go(.all)
+        model.selections = []
+        let frame = main.frame
+        main.setFrame(NSRect(x: frame.minX, y: frame.minY, width: 640, height: 520), display: true)
+        await shot(main, out, "\(theme)-16-petite-liste")
+        model.selections = [item.id]
+        await shot(main, out, "\(theme)-16-petite-fiche")
+        model.selections = []
+        model.filter = .sentinel
+        await shot(main, out, "\(theme)-16-petite-sentinelle")
+        model.go(.all)
+        main.setFrame(frame, display: true)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+
+        UserDefaults.standard.set("compact", forKey: "density")
+        model.selections = [item.id]
+        await shot(main, out, "\(theme)-16-compact")
+        UserDefaults.standard.set("comfortable", forKey: "density")
+
+        model.trash(item)
+        model.dismissToast()
+        model.go(.trash)
+        model.selections = [item.id]
+        await shot(main, out, "\(theme)-16-corbeille")
+        if let gone = model.openItem { model.restore(gone) }
+        model.dismissToast()
+        model.go(.all)
+        model.selections = []
+
+        model.secureSendItem = item
+        await shot(main, out, "\(theme)-16-envoi", sheetOf: main)
+        model.secureSendItem = nil
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        var old = item
+        old.json["versions"] = .array([.object(["t": .number(Double(item.updated)), "item": item.json])])
+        model.versionsFor = old
+        await shot(main, out, "\(theme)-16-historique", sheetOf: main)
+        model.versionsFor = nil
+        try? await Task.sleep(nanoseconds: 700_000_000)
+
+        if model.vault?.hasRecovery == false { _ = try? model.vault?.setupRecovery() }
+        await panel(RecoverySheet(file: vault).environmentObject(model), out, "\(theme)-16-recuperation")
+        await panel(MasterPasswordSheet(title: "Changer le mot de passe maître", detail: "La clé de récupération reste valable.", action: "Changer",
+                                        asksCurrent: true) { _, _, _ in }, out, "\(theme)-16-mot-de-passe-maitre")
+        await panel(OpenSendSheet().environmentObject(model), out, "\(theme)-16-envoi-recu")
+        await panel(GeneratorView { _ in }.environmentObject(model), out, "\(theme)-16-generateur")
+        await model.analysed()
+        await panel(SentinelList(kind: .reused).padding(24).frame(width: 700).environmentObject(model), out, "\(theme)-16-sentinelle-liste")
+        main.makeKeyAndOrderFront(nil)
+    }
+
     /// Accueil : chaque question, avec un vrai coffre créé dans le dossier de travail.
     private static func guide(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ folder: URL) async {
         Motion.pace = 8
@@ -222,6 +296,10 @@ enum Captures {
         Motion.pace = 1
         await page("bonjour")
         g.go(.place); await page("autre-appareil")
+        if theme == "light" {
+            g.file = folder.appendingPathComponent("asukey-demo.vault"); g.go(.open); await page("ouvrir")
+            g.file = nil
+        }
         g.go(.name); g.firstName = "Camille"; await page("prenom")
         g.next(); await page("mot-de-passe")
         g.suggest(); await page("idee")

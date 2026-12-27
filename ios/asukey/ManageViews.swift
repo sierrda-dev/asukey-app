@@ -123,7 +123,7 @@ struct VaultEditSheet: View {
         }
     }
 
-    /// Les couleurs proposées, et celle du coffre si elle vient d'ailleurs (palette de Windows).
+    /// Les couleurs proposées, et celle du coffre si elle vient d'ailleurs (ancienne palette ou couleur personnalisée).
     private var colors: [(hex: String, name: String)] {
         guard let mine = ref?.color.lowercased(), !Theme.vaultPresets.contains(where: { $0.hex == mine }) else { return Theme.vaultPresets }
         return Theme.vaultPresets + [(mine, "Couleur actuelle")]
