@@ -179,6 +179,8 @@ struct LockView: View {
         // Pendant le départ de Suki, celle du coffre est déjà là.
         .toolbar {
             if !gliding {
+                // Pousse le menu à droite : sans titre ni autre élément, la barre d'outils le collerait aux boutons de la fenêtre.
+                if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Mot de passe oublié…", systemImage: "key") { recovering = true }.disabled(busy)
