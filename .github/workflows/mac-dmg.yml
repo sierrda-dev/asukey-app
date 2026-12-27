@@ -65,12 +65,27 @@ jobs:
         run: |
           KEYCHAIN="$RUNNER_TEMP/asukey.keychain-db"
           PASS=$(openssl rand -hex 24)
-          printf '%s' "$CERT" | base64 -D > "$RUNNER_TEMP/cert.p12"
+          P12="$RUNNER_TEMP/cert.p12"
+          fail() { rm -f "$P12"; echo "::error::$1"; exit 1; }
+          printf '%s' "$CERT" | tr -d '[:space:]' | base64 -D > "$P12" || fail "ASUKEY_MAC_CERT_P12 n'est pas du base64."
+          # Dire ce que contient le secret, sans rien en montrer : « security » répond « Unknown format » dans tous les cas.
+          echo "ASUKEY_MAC_CERT_P12 : $(wc -c < "$P12" | tr -d ' ') octets"
+          TYPE=$(openssl asn1parse -inform DER -in "$P12" 2>/dev/null | head -2 | tail -1 || true)
+          case "$TYPE" in
+            *INTEGER*:03*) ;;
+            *signedData*) fail "ASUKEY_MAC_CERT_P12 contient un profil (.provisionprofile), pas le certificat .p12." ;;
+            *SEQUENCE*) fail "ASUKEY_MAC_CERT_P12 contient un certificat .cer sans clé privée : il faut l'export .p12." ;;
+            *) fail "ASUKEY_MAC_CERT_P12 ne contient pas de fichier .p12." ;;
+          esac
+          if ! openssl pkcs12 -in "$P12" -noout -passin env:CERT_PASSWORD 2>/dev/null \
+            && ! openssl pkcs12 -legacy -in "$P12" -noout -passin env:CERT_PASSWORD 2>/dev/null; then
+            echo "::warning::Le fichier est bien un .p12, mais ASUKEY_MAC_CERT_PASSWORD ne semble pas être son mot de passe."
+          fi
           security create-keychain -p "$PASS" "$KEYCHAIN"
           security set-keychain-settings -lut 5400 "$KEYCHAIN"
           security unlock-keychain -p "$PASS" "$KEYCHAIN"
-          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
-          rm -f "$RUNNER_TEMP/cert.p12"
+          security import "$P12" -f pkcs12 -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$P12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$PASS" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
           if ! security find-identity -v -p codesigning "$KEYCHAIN" | grep -qF "$DEVELOPER_ID"; then
