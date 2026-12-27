@@ -64,50 +64,73 @@ public indirect enum JSON: Equatable, Sendable {
 
     /// JSON compact (ordre des clés libre : la version Windows ne dépend pas de l'ordre).
     public func serialized() -> String {
-        var s = ""
-        write(&s, sorted: false)
-        return s
+        var out = Writer()
+        write(&out, sorted: false)
+        return String(decoding: out.bytes, as: UTF8.self)
     }
 
     /// JSON canonique : clés triées (ordre ordinal UTF-16, comme C#), nombres entiers sans décimale.
     /// Sert de données authentifiées (AAD) à l'en-tête du fichier : doit être identique à Canon.cs.
     public func canonical() -> String {
-        var s = ""
-        write(&s, sorted: true)
-        return s
+        var out = Writer()
+        write(&out, sorted: true)
+        return String(decoding: out.bytes, as: UTF8.self)
     }
 
-    private func write(_ s: inout String, sorted: Bool) {
+    /// Tampon d'octets UTF-8 : recopier un texte d'un bloc coûte bien moins que caractère par caractère.
+    struct Writer {
+        var bytes: [UInt8] = []
+
+        @inline(__always) mutating func byte(_ b: UInt8) { bytes.append(b) }
+        mutating func text(_ s: String) { bytes.append(contentsOf: s.utf8) }
+        mutating func literal(_ s: StaticString) { s.withUTF8Buffer { bytes.append(contentsOf: $0) } }
+    }
+
+    private func write(_ out: inout Writer, sorted: Bool) {
         switch self {
-        case .null: s += "null"
-        case .bool(let b): s += b ? "true" : "false"
-        case .number(let n): s += JSON.number(n)
-        case .string(let str): JSON.quote(str, into: &s)
+        case .null: out.literal("null")
+        case .bool(let b): if b { out.literal("true") } else { out.literal("false") }
+        case .number(let n): out.text(JSON.number(n))
+        case .string(let str): JSON.quote(str, into: &out)
         case .array(let a):
-            s += "["
+            out.byte(0x5B)
             for (i, v) in a.enumerated() {
-                if i > 0 { s += "," }
-                v.write(&s, sorted: sorted)
+                if i > 0 { out.byte(0x2C) }
+                v.write(&out, sorted: sorted)
             }
-            s += "]"
+            out.byte(0x5D)
         case .object(let o):
-            s += "{"
-            let keys = sorted ? o.keys.sorted { JSON.ordinalLess($0, $1) } : Array(o.keys)
-            for (i, k) in keys.enumerated() {
-                if i > 0 { s += "," }
-                JSON.quote(k, into: &s)
-                s += ":"
-                o[k]!.write(&s, sorted: sorted)
+            out.byte(0x7B)
+            if sorted {
+                let keys = o.keys.sorted { JSON.ordinalLess($0, $1) }
+                for (i, k) in keys.enumerated() {
+                    if i > 0 { out.byte(0x2C) }
+                    JSON.quote(k, into: &out)
+                    out.byte(0x3A)
+                    o[k]!.write(&out, sorted: true)
+                }
+            } else {
+                var first = true
+                for (k, v) in o {
+                    if !first { out.byte(0x2C) }
+                    first = false
+                    JSON.quote(k, into: &out)
+                    out.byte(0x3A)
+                    v.write(&out, sorted: false)
+                }
             }
-            s += "}"
+            out.byte(0x7D)
         }
     }
 
     /// Comparaison ordinale sur les unités UTF-16 (StringComparer.Ordinal de .NET).
     static func ordinalLess(_ a: String, _ b: String) -> Bool {
-        let ua = Array(a.utf16), ub = Array(b.utf16)
-        for i in 0..<min(ua.count, ub.count) where ua[i] != ub[i] { return ua[i] < ub[i] }
-        return ua.count < ub.count
+        var ia = a.utf16.makeIterator(), ib = b.utf16.makeIterator()
+        while let x = ia.next() {
+            guard let y = ib.next() else { return false }
+            if x != y { return x < y }
+        }
+        return ib.next() != nil
     }
 
     static func number(_ d: Double) -> String {
@@ -116,22 +139,41 @@ public indirect enum JSON: Equatable, Sendable {
         return "\(d)"
     }
 
+    private static let hexDigits = Array("0123456789abcdef".utf8)
+
     static func quote(_ str: String, into s: inout String) {
-        s += "\""
-        for u in str.unicodeScalars {
-            switch u {
-            case "\"": s += "\\\""
-            case "\\": s += "\\\\"
-            case "\u{08}": s += "\\b"
-            case "\u{0C}": s += "\\f"
-            case "\n": s += "\\n"
-            case "\r": s += "\\r"
-            case "\t": s += "\\t"
-            default:
-                if u.value < 0x20 { s += String(format: "\\u%04x", u.value) }
-                else { s.unicodeScalars.append(u) }
+        var out = Writer()
+        quote(str, into: &out)
+        s += String(decoding: out.bytes, as: UTF8.self)
+    }
+
+    /// Les caractères à échapper sont tous ASCII : les autres octets UTF-8 sont recopiés tels quels, par tranches.
+    static func quote(_ str: String, into out: inout Writer) {
+        out.byte(0x22)
+        var str = str
+        str.withUTF8 { buf in
+            var start = 0
+            for i in buf.indices {
+                let b = buf[i]
+                guard b < 0x20 || b == 0x22 || b == 0x5C else { continue }
+                if i > start { out.bytes.append(contentsOf: UnsafeBufferPointer(rebasing: buf[start..<i])) }
+                start = i + 1
+                switch b {
+                case 0x22: out.literal("\\\"")
+                case 0x5C: out.literal("\\\\")
+                case 0x08: out.literal("\\b")
+                case 0x0C: out.literal("\\f")
+                case 0x0A: out.literal("\\n")
+                case 0x0D: out.literal("\\r")
+                case 0x09: out.literal("\\t")
+                default:
+                    out.literal("\\u00")
+                    out.byte(hexDigits[Int(b >> 4)])
+                    out.byte(hexDigits[Int(b & 0x0F)])
+                }
             }
+            if start < buf.count { out.bytes.append(contentsOf: UnsafeBufferPointer(rebasing: buf[start..<buf.count])) }
         }
-        s += "\""
+        out.byte(0x22)
     }
 }

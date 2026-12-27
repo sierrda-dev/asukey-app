@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// Identité de partage du coffre (clés X25519 et Ed25519 au format DER, comme Identity côté Windows).
-public struct ShareIdentity {
+public struct ShareIdentity: Sendable {
     public let id: String
     public let name: String
     public let xpub: String

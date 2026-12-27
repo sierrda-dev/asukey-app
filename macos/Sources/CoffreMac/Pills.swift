@@ -291,7 +291,7 @@ struct PillLayer: View {
 
     /// Les catégories présentes, les plus fournies d'abord dans la limite de cinq (le reste derrière « Autres »), puis le tri.
     private var filters: [PillPart] {
-        let counts = Dictionary(grouping: model.list(for: model.filter, query: model.search), by: \.category).mapValues(\.count)
+        let counts = Dictionary(grouping: model.matching(model.filter, query: model.search), by: \.category).mapValues(\.count)
         let present = Category.allCases.filter { counts[$0] != nil }
         let chosen = model.listCategory
         let ranked = present.sorted { a, b in

@@ -137,17 +137,28 @@ public enum ChangePasswordPage {
 /// Recherche sans tenir compte des accents ni de la casse (0.4.1 sur Mac, comme Windows 0.3.1) : « eleve » trouve
 /// « Élève ». Filtres avancés dans le champ (wave 2) : `tag:…`, `cat:` / `catégorie:…`, `coffre:…`.
 public enum SearchText {
+    private static let french = Locale(identifier: "fr_FR")
+
     public static func fold(_ s: String) -> String {
-        s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "fr_FR"))
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: french)
     }
 
     public static func matches(_ item: Item, _ query: String) -> Bool {
-        let words = fold(query).split(separator: " ").map(String.init)
+        let words = words(query)
         guard !words.isEmpty else { return true }
-        let hay = fold([item.title, item.field("username"), item.field("email"), item.host, item.notes, item.tags.joined(separator: " "),
-                        item.category.label].joined(separator: "\n"))
-        return words.allSatisfy { hay.contains($0) }
+        return matches(haystack(item), words: words)
     }
+
+    /// Mots cherchés, déjà normalisés : à préparer une fois pour toute une liste.
+    public static func words(_ query: String) -> [String] { fold(query).split(separator: " ").map(String.init) }
+
+    /// Texte normalisé d'un élément dans lequel on cherche.
+    public static func haystack(_ item: Item) -> String {
+        fold([item.title, item.field("username"), item.field("email"), item.host, item.notes, item.tags.joined(separator: " "),
+              item.category.label].joined(separator: "\n"))
+    }
+
+    public static func matches(_ haystack: String, words: [String]) -> Bool { words.allSatisfy { haystack.contains($0) } }
 
     /// Découpe la saisie : mots libres + filtres `tag:`, `cat:`/`catégorie:`, `coffre:`.
     public static func parse(_ raw: String) -> SearchQuery {

@@ -7,7 +7,7 @@ import Foundation
 public enum SecureSend {
     public static let iterations = 600_000
 
-    public struct Field {
+    public struct Field: Sendable {
         public var label: String
         public var value: String
         public var secret: Bool
@@ -16,7 +16,7 @@ public enum SecureSend {
         }
     }
 
-    public struct Package {
+    public struct Package: Sendable {
         public var html: String
         public var codes: [String: String]
         public var expires: Date

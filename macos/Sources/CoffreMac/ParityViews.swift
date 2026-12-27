@@ -13,6 +13,8 @@ struct SecureSendSheet: View {
     @State private var recipients = ""
     @State private var package: SecureSend.Package?
     @State private var problem: String?
+    @State private var busy = false
+    @State private var shown = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -36,35 +38,45 @@ struct SecureSendSheet: View {
             }
             if let problem { Text(problem).foregroundStyle(.red).font(.callout) }
             HStack {
+                if busy { ProgressView().controlSize(.small); Text("Chiffrement…").font(.callout).foregroundStyle(.secondary) }
                 Spacer()
                 Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(package == nil ? "Créer la page…" : "Enregistrer la page…") { create() }
-                    .keyboardShortcut(.defaultAction).buttonStyle(PillButton())
+                    .keyboardShortcut(.defaultAction).buttonStyle(PillButton()).disabled(busy)
             }
         }
         .buttonStyle(SoftPillButton(height: 32))
         .padding(22)
         .frame(width: 520)
+        .onAppear { shown = true }
+        .onDisappear { shown = false }
     }
 
     private func create() {
+        guard !busy else { return }
         problem = nil
-        do {
-            let fields = sendFields(item)
-            let names = recipients.split(separator: ",").map(String.init)
-            let made = try SecureSend.create(
-                title: item.title, fields: fields, note: item.notes,
-                validity: TimeInterval(days * 86_400),
-                sender: model.vault?.profileName.isEmpty == false ? model.vault!.profileName : "asukey",
-                recipients: names)
-            package = made
-            guard let url = Panels.save("\(item.title)-envoi.html", ext: "html", title: "Enregistrer l'envoi sécurisé") else { return }
-            try made.html.write(to: url, atomically: true, encoding: .utf8)
-            model.run("Envoi sécurisé enregistré") {
-                try $0.recordSend(itemId: item.id, title: item.title, recipients: names.map { $0.trimmingCharacters(in: .whitespaces) })
+        busy = true
+        let fields = sendFields(item)
+        let names = recipients.split(separator: ",").map(String.init)
+        let title = item.title, note = item.notes, validity = TimeInterval(days * 86_400)
+        let sender = model.vault?.profileName.isEmpty == false ? model.vault!.profileName : "asukey"
+        let session = model.session
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let made = try await Task.detached(priority: .userInitiated) {
+                    try SecureSend.create(title: title, fields: fields, note: note, validity: validity, sender: sender, recipients: names)
+                }.value
+                guard shown, model.session == session else { return }
+                package = made
+                guard let url = Panels.save("\(item.title)-envoi.html", ext: "html", title: "Enregistrer l'envoi sécurisé") else { return }
+                try made.html.write(to: url, atomically: true, encoding: .utf8)
+                model.run("Envoi sécurisé enregistré") {
+                    try $0.recordSend(itemId: item.id, title: item.title, recipients: names.map { $0.trimmingCharacters(in: .whitespaces) })
+                }
+            } catch {
+                problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
-        } catch {
-            problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 
@@ -86,6 +98,7 @@ struct OpenSendSheet: View {
     @State private var code = ""
     @State private var result: String?
     @State private var problem: String?
+    @State private var busy = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -95,9 +108,10 @@ struct OpenSendSheet: View {
             if let result { Text(result).textSelection(.enabled).font(.callout) }
             if let problem { Text(problem).foregroundStyle(.red) }
             HStack {
+                if busy { ProgressView().controlSize(.small); Text("Ouverture…").font(.callout).foregroundStyle(.secondary) }
                 Spacer()
                 Button("Fermer") { dismiss() }
-                Button("Choisir la page…") { open() }.keyboardShortcut(.defaultAction).buttonStyle(PillButton()).disabled(code.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Choisir la page…") { open() }.keyboardShortcut(.defaultAction).buttonStyle(PillButton()).disabled(busy || code.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
         .buttonStyle(SoftPillButton(height: 32))
@@ -106,19 +120,27 @@ struct OpenSendSheet: View {
     }
 
     private func open() {
+        guard !busy else { return }
         problem = nil
         guard let url = Panels.open(["html", "htm"], title: "Envoi sécurisé reçu") else { return }
-        do {
-            let html = try String(contentsOf: url, encoding: .utf8)
-            let opened = try SecureSend.open(html: html, code: code)
-            var lines = [opened["title"]?.string ?? "Envoi"]
-            for f in opened["fields"]?.array ?? [] {
-                lines.append("\(f["label"]?.string ?? "") : \(f["value"]?.string ?? "")")
+        busy = true
+        let code = self.code, session = model.session
+        Task { @MainActor in
+            defer { busy = false }
+            do {
+                let opened = try await Task.detached(priority: .userInitiated) {
+                    try SecureSend.open(html: try String(contentsOf: url, encoding: .utf8), code: code)
+                }.value
+                guard model.session == session else { return }
+                var lines = [opened["title"]?.string ?? "Envoi"]
+                for f in opened["fields"]?.array ?? [] {
+                    lines.append("\(f["label"]?.string ?? "") : \(f["value"]?.string ?? "")")
+                }
+                if let note = opened["note"]?.string, !note.isEmpty { lines.append(note) }
+                result = lines.joined(separator: "\n")
+            } catch {
+                problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             }
-            if let note = opened["note"]?.string, !note.isEmpty { lines.append(note) }
-            result = lines.joined(separator: "\n")
-        } catch {
-            problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 }
@@ -132,6 +154,8 @@ struct PasswordChangePage: View {
     @EnvironmentObject var model: AppModel
     let request: PasswordChangeRequest
     @State private var flow: PasswordChangeFlow?
+    /// Étape suivante en attente de l'analyse à jour.
+    @State private var waiting: PasswordChangeFlow?
 
     var body: some View {
         ScrollView {
@@ -152,19 +176,31 @@ struct PasswordChangePage: View {
             .frame(maxWidth: .infinity)
         }
         .background(Theme.page)
+        .disabled(waiting != nil)
         .onAppear {
             guard flow == nil else { return }
-            let first = request.itemId.flatMap { id in model.items.first { $0.id == id } }
-            update(PasswordChangeFlow(report: model.report, startingWith: first) { model.vault?.canEdit($0.vaultId) ?? false })
+            start()
         }
-        // Coffre mis à jour depuis un autre appareil : l'élément en cours est peut-être déjà réglé.
-        .onChange(of: model.revision) { _ in if let flow { update(flow) } }
+        // L'analyse est refaite en arrière-plan : on reprend quand elle correspond au coffre.
+        .onChange(of: model.reportRevision) { _ in
+            guard model.phase == .unlocked, !model.reportPending else { return }
+            if let next = waiting ?? flow { waiting = nil; update(next) } else { start() }
+        }
+    }
+
+    private func start() {
+        guard !model.reportPending else { return }
+        let first = request.itemId.flatMap { id in model.items.first { $0.id == id } }
+        update(PasswordChangeFlow(report: model.report, startingWith: first) { model.vault?.canEdit($0.vaultId) ?? false })
     }
 
     private var backTitle: String { model.filter == .sentinel ? "Sentinelle" : "Retour" }
     private func close() { model.passwordChange = nil }
 
     private func update(_ value: PasswordChangeFlow) {
+        // Coffre tout juste modifié : l'analyse précédente pourrait proposer un élément déjà réglé.
+        if model.reportPending { waiting = value; return }
+        waiting = nil
         var next = value
         next.settle(report: model.report, items: model.items) { Generator.generate(model.generator) }
         flow = next
@@ -511,7 +547,7 @@ struct EmergencyTab: View {
             Section("Ouvrir un accès reçu") {
                 Text("Ouvre le fichier .coffre-secours d'un proche. asukey crée une copie de son coffre, protégée par un mot de passe que tu choisis.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Ouvrir…") { openReceived() }.disabled(model.vault == nil)
+                Button(model.deriving ? "Ouverture…" : "Ouvrir…") { openReceived() }.disabled(model.vault == nil || model.deriving)
             }
         }
     }
@@ -528,7 +564,7 @@ struct EmergencyTab: View {
     }
 
     private func openReceived() {
-        guard let contact = model.vault, let url = Panels.open(["coffre-secours"], title: "Accès d'urgence reçu") else { return }
+        guard model.vault != nil, let url = Panels.open(["coffre-secours"], title: "Accès d'urgence reçu") else { return }
         do {
             let text = try String(contentsOf: url, encoding: .utf8)
             let peek = try Vault.peekEmergency(text)
@@ -542,8 +578,8 @@ struct EmergencyTab: View {
             alert.addButton(withTitle: "Ouvrir")
             alert.addButton(withTitle: "Annuler")
             guard alert.runModal() == .alertFirstButtonReturn else { return }
-            _ = try Vault.openEmergency(package: text, contact: contact, destination: dest, newPassword: field.stringValue)
-            model.show("Copie enregistrée. Ouvre-la avec « Ouvrir un autre coffre ».")
+            let password = field.stringValue
+            Task { await model.openEmergency(package: text, destination: dest, newPassword: password) }
         } catch { model.report(error) }
     }
 }
@@ -598,12 +634,12 @@ struct MasterPasswordRow: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        Button("Changer…") { change() }
-            .disabled(model.vault == nil)
+        Button(model.deriving ? "Changement…" : "Changer…") { change() }
+            .disabled(model.vault == nil || model.deriving)
     }
 
     private func change() {
-        guard let v = model.vault else { return }
+        guard model.vault != nil else { return }
         let alert = NSAlert()
         alert.messageText = "Nouveau mot de passe maître"
         alert.informativeText = "Au moins 10 caractères. La clé de récupération reste valable."
@@ -613,7 +649,7 @@ struct MasterPasswordRow: View {
         alert.addButton(withTitle: "Annuler")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let sk = model.vaultURL.flatMap { Vault.secretKeyId(of: $0) }.flatMap { Keychain.secretKey(id: $0) }
-        model.run("Mot de passe maître changé") { try $0.changeMasterPassword(field.stringValue, secretKey: sk) }
-        _ = v
+        let password = field.stringValue
+        Task { await model.changeMasterPassword(password, secretKey: sk) }
     }
 }

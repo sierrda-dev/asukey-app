@@ -158,9 +158,11 @@ public final class AutoFillModel: ObservableObject {
             return
         }
         vaultURL = url
-        guard let key = await KeychainBridge.dataKey(for: url) else { return }
+        guard let key = await KeychainBridge.dataKey(for: url), !unlocked else { return }
         do {
-            opened(try Vault.open(url: url, dataKey: key, allowOlder: true))
+            let v = try await Vault.openInBackground(url: url, dataKey: key, allowOlder: true)
+            guard !unlocked, vaultURL == url else { return }
+            opened(v)
         } catch {
             self.error = "Touch ID n'a pas pu ouvrir le coffre : saisis ton mot de passe maître."
         }

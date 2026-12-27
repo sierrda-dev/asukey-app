@@ -78,8 +78,22 @@ extension Vault {
 
     /// Ouvre l'accès avec l'identité du coffre du contact et écrit une copie protégée par `newPassword`.
     public static func openEmergency(package: String, contact: Vault, destination: URL, newPassword: String, liveVault: URL? = nil) throws -> Vault {
+        try openEmergency(package: package, identity: contact.me, destination: destination, newPassword: newPassword, liveVault: liveVault)
+    }
+
+    /// Même ouverture, hors du fil appelant. Seule l'identité du contact est lue sur le fil appelant ; le coffre du
+    /// contact n'est pas utilisé ensuite.
+    @MainActor
+    public static func openEmergencyInBackground(package: String, contact: Vault, destination: URL, newPassword: String, liveVault: URL? = nil) async throws -> Vault {
+        let identity = contact.me
+        return try await Task.detached(priority: .userInitiated) {
+            try openEmergency(package: package, identity: identity, destination: destination, newPassword: newPassword, liveVault: liveVault)
+        }.value
+    }
+
+    private static func openEmergency(package: String, identity: ShareIdentity?, destination: URL, newPassword: String, liveVault: URL?) throws -> Vault {
         let info = try peekEmergency(package)
-        guard let me = contact.me else { throw VaultError("IDENTITY", "Crée d'abord ton code de partage (Réglages › Partage)") }
+        guard let me = identity else { throw VaultError("IDENTITY", "Crée d'abord ton code de partage (Réglages › Partage)") }
         if info.contactId != me.id {
             throw VaultError("NOT_FOR_YOU", "Cet accès d'urgence a été créé pour « \(info.contactName) », pas pour toi")
         }

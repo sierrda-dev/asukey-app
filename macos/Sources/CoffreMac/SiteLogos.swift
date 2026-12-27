@@ -32,8 +32,9 @@ final class SiteLogos {
         let task = loading[host] ?? Task { [loader] in await loader.load(host) }
         loading[host] = task
         let data = await task.value
-        loading[host] = nil
-        guard enabled else { return nil }
+        if loading[host] == task { loading[host] = nil }
+        // Annulé au verrouillage : rien n'est retenu, le logo sera redemandé plus tard.
+        guard enabled, !task.isCancelled else { return nil }
         if let image = cached(host) { return image }
         guard let data, let image = NSImage(data: data) else {
             pause[host] = Date().addingTimeInterval(600)
@@ -41,6 +42,13 @@ final class SiteLogos {
         }
         images.setObject(image, forKey: host as NSString)
         return image
+    }
+
+    /// Coffre verrouillé : arrête les téléchargements en cours et libère les images en mémoire. Le dossier reste.
+    func suspend() {
+        loading.values.forEach { $0.cancel() }
+        loading = [:]
+        images.removeAllObjects()
     }
 
     /// Option désactivée : oublie tout et vide le dossier.
