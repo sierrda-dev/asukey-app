@@ -6,15 +6,10 @@ import SwiftUI
 struct CoffreMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
-    @AppStorage("menuBarIcon") private var menuBarIcon = true
     @AppStorage("sidebarShown") private var sidebarShown = true
 
-    private var menuBarInserted: Binding<Bool> {
-        Binding(get: { menuBarIcon }, set: { menuBarIcon = $0 })
-    }
-
     var body: some Scene {
-        WindowGroup("asukey") {
+        WindowGroup("asukey", id: MainWindowMark.id) {
             RootView()
                 .environmentObject(model)
                 .frame(minWidth: 640, minHeight: 520)
@@ -114,21 +109,11 @@ struct CoffreMacApp: App {
         Settings {
             SettingsView().environmentObject(model)
         }
-
-        // Accès rapide : icône dans la barre de menus (équivalent Windows).
-        MenuBarExtra(isInserted: menuBarInserted) {
-            QuickAccessView()
-                .environmentObject(model)
-                .modifier(AccentTint())
-        } label: {
-            Image(systemName: model.phase == .unlocked ? "lock.open.fill" : "lock.fill")
-                .accessibilityLabel("asukey — accès rapide")
-        }
-        .menuBarExtraStyle(.window)
     }
 }
 
-/// Application normale du Dock même lancée hors d'un paquet .app (swift run), et fermeture avec la dernière fenêtre.
+/// Application normale du Dock même lancée hors d'un paquet .app (swift run). Fermer la fenêtre ne la quitte pas : Suki reste
+/// dans la barre des menus, et le verrouillage automatique continue.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -151,7 +136,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return a.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Clic sur l'icône du Dock : la pilule de Suki ne compte pas comme une fenêtre ouverte.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        let suki = SukiAnywhere.shared
+        guard suki.openWindow != nil else { return true }
+        suki.showMain()
+        return false
+    }
 }
 
 extension Notification.Name {
@@ -186,6 +179,7 @@ struct RootView: View {
         }
         .modifier(AccentTint())
         .modifier(SettingsOpener())
+        .modifier(MainWindowMark())
         .onAppear {
             CapturePrivacy.apply()
             #if CAPTURES
