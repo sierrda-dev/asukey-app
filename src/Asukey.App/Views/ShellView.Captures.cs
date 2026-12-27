@@ -134,6 +134,12 @@ public sealed partial class ShellView
         await pill.CaptureMissionDoneAsync(); await PillShotAsync(window, "pilule-changement-fini");
         pill.Dismiss();
         pill.Clicked(null); await PillShotAsync(window, "pilule-depuis-l-icone"); pill.Dismiss();
+        // Rouvrir encore et encore, mémoire nettoyée entre deux : un panneau gardé d'une fois à l'autre plantait par moments.
+        for (var i = 0; i < 20; i++)
+        {
+            pill.Call(null); await Task.Delay(40); pill.Dismiss();
+            GC.Collect(); GC.WaitForPendingFinalizers(); await Task.Delay(20);
+        }
         // L'icône près de l'heure, si cette machine a une barre des tâches.
         var all = Microsoft.UI.Windowing.DisplayArea.Primary.OuterBounds;
         await SavePixelsAsync("ecran-barre-des-taches", new(all.X, all.Y + all.Height - 160, all.Width, 160));

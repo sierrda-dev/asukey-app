@@ -25,8 +25,9 @@ internal sealed partial class SukiWindow
 
     private List<Row> _rows = [];
     private readonly List<(Button Button, TextBlock Title, TextBlock Detail, TextBlock Action)> _lines = [];
-    private readonly StackPanel _list = new();
-    private readonly ScrollViewer _scroll = new() { MaxHeight = 6 * RowHeight, Margin = new Thickness(0, 2, 0, 0) };
+    // Refaits à chaque ouverture : garder un panneau d'une page à l'autre plante dans WinUI (0x800F1000).
+    private StackPanel _list = new();
+    private ScrollViewer _scroll = new();
     private TextBlock _lead = new(), _keys = new();
     private int _pick;
     private Native.Point _mouse;
@@ -62,8 +63,8 @@ internal sealed partial class SukiWindow
 
         _lead = Line("", 13, quiet: true); _lead.Margin = new Thickness(18, 0, 18, 4);
         _keys = Line("", 12, quiet: true); _keys.Margin = new Thickness(18, 8, 18, 4);
-        if (_list.Parent == null) _scroll.Content = _list;
-        (_scroll.Parent as Panel)?.Children.Remove(_scroll);
+        _list = new StackPanel();
+        _scroll = new ScrollViewer { MaxHeight = 6 * RowHeight, Margin = new Thickness(0, 2, 0, 0), Content = _list };
         Native.GetCursorPos(out _mouse); // une ligne qui arrive sous une souris immobile n'est pas choisie
         Refresh(keepPick: false);
         return new StackPanel { Padding = new Thickness(8, 2, 8, 10), Children = { head, _lead, _scroll, _keys } };
