@@ -41,7 +41,7 @@ macos/
     Sources/CoffreMac/     application SwiftUI
     Sources/CoffreAutoFill/ remplissage dans Safari et les apps (Sources/AutoFillHost/ : son programme)
     Tests/CoffreKitTests/  tests, dont l’ouverture de coffres créés par Windows
-    scripts/build-app.sh   asukey.app + asukey-<version>-mac.dmg
+    scripts/build-app.sh   asukey.app + dmg d’essai, ou dmg de publication avec --publication
 ```
 
 ### 1. Préparer le Mac (une seule fois)
@@ -55,7 +55,7 @@ Dans le Terminal, depuis le dossier `macos` :
 ```bash
 swift test                 # doit afficher « Executed … tests, with 0 failures »
 swift run asukey           # lance l’application directement, pour l’essayer
-scripts/build-app.sh       # tests + asukey.app + dist/asukey-<version>-mac.dmg
+scripts/build-app.sh       # tests + asukey.app + dist/asukey-<version>-mac-essai.dmg
 ```
 
 ### 3. Joindre un dmg à une publication Windows

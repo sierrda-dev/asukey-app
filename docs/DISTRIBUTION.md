@@ -57,10 +57,10 @@ perdue, les versions installées ne pourront plus se mettre à jour toutes seule
 `tools\signing-key.ps1 -Import <copie de secours>`.
 
 Publier une version :
-1. Change la version dans `Directory.Build.props` (seul endroit), puis écris sa section `## x.y.z — date` en tête de `docs/CHANGELOG.md`. Les points de premier niveau (« - … ») deviennent les nouveautés affichées dans asukey ; la section entière, sous-points compris, devient les notes de la version GitHub et le haut du README du dépôt. Le script refuse de publier sans cette section.
+1. Change la version dans `Directory.Build.props` (seul endroit), puis écris sa section `## x.y.z — date` en tête de `docs/CHANGELOG.md`. Les points de premier niveau (« - … », 12 au plus) deviennent les nouveautés affichées dans asukey ; la section entière, sous-points compris, devient les notes de la version GitHub et le haut du README du dépôt. Le script refuse de publier sans cette section.
 2. Sur ton PC : `powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish` (GitHub CLI connecté : `winget install GitHub.cli`, puis `gh auth login`).
    - Le script crée la version GitHub `v<version>` sur le dépôt **du site** (`sierrda-dev/asukey`) avec **l’installateur** `asukey-<version>-setup.exe`, et le dmg Mac s’il est fourni. Le zip n’est plus joint. Les fichiers internes de l’EXE restent « Installer asukey », LISEZ-MOI et le dossier `fichiers` (paquet signé, certificat, script d'installation) : pas de version portable, pas d'extensions à part (l'extension de navigateur est livrée dans l'application).
-   - puis il envoie sur la branche `main` le site : `version.json` (adresse de l’EXE, empreintes SHA-256), sa signature `version.sig`, `Coffre.cer`, le journal et le README. Les autres fichiers du dépôt (refonte du site) sont gardés ; dans `index.html`, seuls les liens de l’installateur passent à la nouvelle version, et `confidentialite.html` se modifie dans ce dépôt. `version.json` n’annonce plus l’ancien fichier zip ;
+   - puis il envoie sur la branche `main` le site : `version.json` (adresse de l’EXE, empreintes SHA-256), sa signature `version.sig`, `Coffre.cer`, le journal et le README. Les autres fichiers du dépôt (refonte du site) sont gardés ; dans `index.html`, seuls les liens de l’installateur et les liens Mac écrits en dur passent à la nouvelle version (le site lit le lien Mac dans `version.json`), et `confidentialite.html` se modifie dans ce dépôt. `version.json` n’annonce plus l’ancien fichier zip ;
    - avant tout, la version compilée est lancée cinq fois avec des réglages différents (dont les tiens) : si elle ne démarre pas, rien n'est publié (`-NoSmokeTest` pour sauter ce contrôle).
 3. Sans `-Publish` : crée la version GitHub à la main avec les fichiers de `release\github-release`, et dépose le contenu de `release\site` à la racine du dépôt (Add file › Upload files).
 
@@ -86,7 +86,7 @@ Voir **[docs/MAC-PUBLICATION.md](MAC-PUBLICATION.md)** : Developer ID, notarisat
 (`ASUKEY_MAC_*`), `macos/scripts/build-app.sh`, branchement du dmg dans `tools/release.ps1`
 (`mac` + SHA-256 dans `version.json`), alignement de version le jour J (`sync-version.sh`).
 
-Sans dmg, `-Publish` reste Windows-only. Jour de sortie Mac : `-RequireMac`.
+Sans dmg, `-Publish` reste Windows-only. Sortie Mac : `-RequireMac`, avec un dmg construit par `build-app.sh --publication`.
 
 ## Microsoft Store (0.1.5)
 

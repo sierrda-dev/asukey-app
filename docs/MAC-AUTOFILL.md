@@ -46,12 +46,12 @@ Avec le compte Apple Developer et le certificat de [MAC-PUBLICATION.md](MAC-PUBL
 Aucun « App Group » à créer : le groupe commence par l'identifiant d'équipe (`<équipe>.dev.sierrda.asukey.partage`), et
 macOS l'accepte sans déclaration. Recocher un droit ou renouveler le certificat invalide les profils : il faut les recréer.
 
-Le workflow « DMG macOS » embarque l'extension quand les deux secrets sont là. En local :
+Le workflow « DMG macOS » exige ces deux secrets pour un dmg de publication. En local :
 
 ```bash
 DEVELOPER_ID="Developer ID Application: Nom (TEAMID)" NOTARY_PROFILE=asukey \
 PROFILE_APP=~/app.provisionprofile PROFILE_AUTOFILL=~/remplissage.provisionprofile \
-scripts/build-app.sh
+scripts/build-app.sh --publication
 ```
 
 `build-app.sh` vérifie chaque profil avant de signer : avec un mauvais profil, macOS refuserait de lancer l'app.

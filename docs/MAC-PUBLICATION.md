@@ -54,9 +54,10 @@ crée (noms exacts) :
 | `ASUKEY_MAC_API_KEY_P8` | Contenu entier du fichier `AuthKey_….p8` (PEM) |
 | `ASUKEY_MAC_CERT_P12` | Certificat Developer ID exporté en `.p12`, encodé en base64 |
 | `ASUKEY_MAC_CERT_PASSWORD` | Mot de passe choisi à l’export du `.p12` |
+| `ASUKEY_MAC_PROFILE_APP` | Profil Developer ID de `dev.sierrda.asukey`, en base64 ([MAC-AUTOFILL.md](MAC-AUTOFILL.md)) |
+| `ASUKEY_MAC_PROFILE_AUTOFILL` | Profil Developer ID de `dev.sierrda.asukey.autofill`, en base64 |
 
-Le workflow importe le certificat dans un trousseau temporaire, effacé à la fin. Sans ces six secrets, le workflow `mac-dmg.yml` produit quand même un **dmg ad hoc**
-(artefact Actions) : utile pour tester le packaging, pas pour une sortie publique.
+Le workflow importe le certificat dans un trousseau temporaire, effacé à la fin. Par défaut, `mac-dmg.yml` construit un **dmg de publication** et échoue s’il manque un de ces huit secrets. Pour un **dmg d’essai** ad hoc, décoche `notarize` : il est rangé dans l’artefact `asukey-mac-dmg-essai` et ne peut pas être publié.
 
 Équivalents Cursor / cloud (si un jour un runner Mac y a accès) : mêmes noms, jamais collés
 dans le chat.
@@ -70,7 +71,9 @@ scripts/sync-version.sh
 
 DEVELOPER_ID="Developer ID Application: Ton Nom (TEAMID)" \
 NOTARY_PROFILE=asukey \
-scripts/build-app.sh
+PROFILE_APP=~/app.provisionprofile \
+PROFILE_AUTOFILL=~/remplissage.provisionprofile \
+scripts/build-app.sh --publication
 ```
 
 Ou avec la clé API (même schéma que la CI) :
@@ -80,48 +83,62 @@ DEVELOPER_ID="Developer ID Application: Ton Nom (TEAMID)" \
 APPLE_API_KEY_ID="…" \
 APPLE_API_ISSUER="…" \
 APPLE_API_KEY_PATH="$HOME/AuthKey_….p8" \
-scripts/build-app.sh
+PROFILE_APP=~/app.provisionprofile \
+PROFILE_AUTOFILL=~/remplissage.provisionprofile \
+scripts/build-app.sh --publication
 ```
 
 Résultat : `macos/dist/asukey-<version>-mac.dmg`, signé, notarié, **agrafé** (`stapler`).
-Vérifie : `spctl -a -t open --context context:primary-signature -v macos/dist/asukey-*-mac.dmg`.
 
-Sans `DEVELOPER_ID` : signature ad hoc (premier lancement → « Ouvrir quand même »).
+Le mode `--publication` s’arrête s’il manque Developer ID, un des deux profils de remplissage, la notarisation, le binaire universel (Apple Silicon et Intel) ou si les versions des `Info.plist` diffèrent de `Directory.Build.props`. Il vérifie ensuite l’agrafe et l’accord de `spctl`. Tant que tout n’est pas validé, le fichier s’appelle `asukey-<version>-mac-attente.dmg`.
+
+Sans `--publication`, le script produit `asukey-<version>-mac-essai.dmg`, qui ne peut pas être publié. Sans `DEVELOPER_ID`, cet essai est signé ad hoc (premier lancement → « Ouvrir quand même »).
 
 ## 4. Brancher le dmg dans la publication Windows
 
-Sur le PC de publication (après avoir copié le dmg dans `macos\dist\` ou Téléchargements) :
+Sur le PC de publication, copie `asukey-<version>-mac.dmg` dans `macos\dist\`, ou donne son chemin avec `-MacDmg` :
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish
-# Jour de sortie Mac (refuse sans dmg) :
+# Sortie avec le Mac (refuse sans dmg) :
 powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish -RequireMac
 # Ou chemin explicite :
-powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish -MacDmg C:\chemin\asukey-0.4.2-mac.dmg
+powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish -RequireMac -MacDmg C:\chemin\asukey-1.0.1-mac.dmg
 ```
 
-Le script :
+Le script contrôle le dmg avant de compiler. Il refuse :
+
+- tout autre nom que `asukey-<version>-mac.dmg`, où `<version>` est celle de `Directory.Build.props` ;
+- un dmg qui n’a pas été construit avec `--publication` pour cette version, ou qui n’est pas signé Developer ID et notarisé ;
+- des `Info.plist` Mac dont la version diffère.
+
+Il ne cherche plus dans Téléchargements. Les autres dmg de `macos\dist\` sont ignorés avec un avertissement.
+
+Ensuite, le script :
 
 - joint le dmg aux assets de la version GitHub ;
 - ajoute `mac` + empreinte dans `version.json` (signé comme l’installateur Windows) ;
-- affiche le bouton macOS sur le site (`packaging/index.html` → `{{MAC}}`).
+- ajoute `macNotes`, les nouveautés de `macos/NOTES-VERSION-MAC.md`, signées avec le reste ;
+- vérifie que `version.json` contient ce que le site attend pour afficher le Mac : `mac` égal à `https://github.com/sierrda-dev/asukey/releases/download/v<version>/asukey-<version>-mac.dmg` et l’empreinte SHA-256 de ce fichier ;
+- met à jour les éventuels liens `asukey-*-mac.dmg` écrits en dur dans les pages du site.
+
+Le site est géré dans le dépôt `sierrda-dev/asukey` : `release.ps1 -Publish` garde ses pages. La page d’accueil lit `version.json` et affiche d’elle-même le bouton Mac, la plateforme, la feuille de route et la FAQ quand le dmg de la version est annoncé. Ces textes se modifient dans ce dépôt. Le bouton `{{MAC}}` de `packaging/index.html` ne sert que si le dépôt du site n’a pas de page d’accueil. Si la page en ligne ne prévoit aucun lien Mac, le script l’indique par un avertissement.
 
 Le client Mac (`UpdateInfo`) n’offre une mise à jour que si `mac` est présent et que le SHA
-correspond.
+correspond. Il affiche `macNotes` quand ce champ existe, sinon les nouveautés communes.
 
 ## 5. Jour J : version + journal
 
-État actuel (préparation) : Info.plist Mac et produit Windows en **1.0.1**.
-Notes Mac en attente dans `macos/NOTES-VERSION-MAC.md` (retirées du journal public tant que
-non publié).
+Info.plist Mac et produit Windows sont en **1.0.1**. Les nouveautés Mac sont dans la section `## 1.0.1` de `macos/NOTES-VERSION-MAC.md`.
 
 Checklist sortie :
 
 1. `macos/scripts/sync-version.sh` → Info.plist = `Directory.Build.props`.
-2. Remets les notes Mac utiles dans `docs/CHANGELOG.md` (section de la version publiée).
-3. `scripts/build-app.sh` avec Developer ID + notarisation.
-4. `tools\release.ps1 -Publish -RequireMac`.
-5. Sur un Mac vierge : télécharge le dmg depuis le site, ouvre sans « Ouvrir quand même »,
+2. Écris la section `## <version>` de `macos/NOTES-VERSION-MAC.md` (12 points de premier niveau au plus).
+3. Construis le dmg depuis le commit final : workflow « DMG macOS » sur `main`, ou `scripts/build-app.sh --publication`.
+4. Vérifie que `index.html` du dépôt `sierrda-dev/asukey` prévoit le lien Mac (`data-mac-ready` et `data-mac-link`).
+5. `tools\release.ps1 -Publish -RequireMac`.
+6. `tools\verifier-publication.ps1`, qui contrôle aussi le nom du dmg annoncé.
+7. Sur un Mac vierge : télécharge le dmg depuis le site, ouvre sans « Ouvrir quand même »,
    smoke mise à jour depuis une build Mac précédente si tu en as une.
 
 ## 6. CI
@@ -129,7 +146,7 @@ Checklist sortie :
 | Workflow | Rôle |
 |---|---|
 | `ci.yml` → job `mac-core` | `swift test` + `swift build -c release` + extension de remplissage (chaque PR) |
-| `mac-dmg.yml` | Manuel : artefact `asukey-mac-dmg` ; notarise si secrets présents. Si Apple met plus de 25 min à répondre : relancer avec le numéro de la construction dans `reprendre`, le dmg est agrafé sans être reconstruit |
+| `mac-dmg.yml` | Manuel, tests lancés par défaut : artefact `asukey-mac-dmg` pour la publication, `asukey-mac-dmg-essai` sans `notarize`. Si Apple met plus de 25 min à répondre : relancer sur la même version avec le numéro de la construction dans `reprendre`. Le dmg en attente est contrôlé puis agrafé sans être reconstruit |
 
 La CI ne publie **pas** sur GitHub Releases : la signature de `version.json` reste sur le PC
 éditeur (`tools/signing-key.ps1`), comme pour Windows.

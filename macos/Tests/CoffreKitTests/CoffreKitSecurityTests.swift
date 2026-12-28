@@ -35,6 +35,7 @@ final class CoffreKitSecurityTests: XCTestCase {
         let m = try ReleaseManifest.verified(json, signature: sig, publicKey: pub)
         XCTAssertTrue(m.signed)
         XCTAssertEqual(m.version, "0.1.6")
+        XCTAssertEqual(m.notes, ["Sécurité"])
         XCTAssertEqual(m.macSha256, String(repeating: "b", count: 64))
 
         var tampered = json; tampered[14] ^= 1
@@ -43,6 +44,26 @@ final class CoffreKitSecurityTests: XCTestCase {
         let other = P256.Signing.PrivateKey().publicKey.x963Representation.base64EncodedString()
         XCTAssertThrowsError(try ReleaseManifest.verified(json, signature: sig, publicKey: other))
         XCTAssertEqual(ReleaseSignature.sha256(Data("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    }
+
+    /// 1.0.1 : « macNotes », facultatif et couvert par la signature, remplace « notes » sur Mac.
+    func testMacNotes() throws {
+        let key = P256.Signing.PrivateKey()
+        let pub = key.publicKey.x963Representation.base64EncodedString()
+        func read(_ text: String) throws -> ReleaseManifest {
+            let json = Data(text.utf8)
+            return try ReleaseManifest.verified(json, signature: try key.signature(for: json).rawRepresentation.base64EncodedString(), publicKey: pub)
+        }
+        XCTAssertEqual(try read(#"{"version":"1.0.1","notes":["Windows"],"macNotes":["Mac",""]}"#).notes, ["Mac"])
+        XCTAssertEqual(try read(#"{"version":"1.0.1","notes":["Windows"],"macNotes":[]}"#).notes, ["Windows"])
+        XCTAssertEqual(try read(#"{"version":"1.0.1","notes":["Windows"],"macNotes":"x"}"#).notes, ["Windows"])
+        let many = (1...15).map { "\"n\($0)\"" }.joined(separator: ",")
+        XCTAssertEqual(try read(#"{"version":"1.0.1","notes":[],"macNotes":[\#(many)]}"#).notes.count, 12)
+
+        let signed = Data(#"{"version":"1.0.1","notes":["Windows"],"macNotes":["Mac"]}"#.utf8)
+        let sig = try key.signature(for: signed).rawRepresentation.base64EncodedString()
+        let changed = Data(#"{"version":"1.0.1","notes":["Windows"],"macNotes":["Autre"]}"#.utf8)
+        XCTAssertThrowsError(try ReleaseManifest.verified(changed, signature: sig, publicKey: pub))
     }
 
     // MARK: Argon2id réglé selon l'appareil

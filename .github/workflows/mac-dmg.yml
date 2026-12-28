@@ -1,5 +1,6 @@
-# Construit le dmg Mac. Signature Developer ID + notarisation seulement si les secrets
-# du dépôt sont présents (jamais imprimés). Sans secrets : dmg ad hoc en artefact.
+# Construit le dmg Mac. Par défaut, un dmg de publication : signature Developer ID, remplissage et notarisation
+# avec les secrets du dépôt (jamais imprimés). S'il manque quelque chose, la construction échoue.
+# En décochant « notarize » : dmg d'essai ad hoc, rangé à part et refusé par tools/release.ps1.
 #
 # Déclenchement manuel : Actions › « DMG macOS » › Run workflow.
 # Voir docs/MAC-PUBLICATION.md pour les noms de secrets et le parcours local.
@@ -9,13 +10,13 @@ on:
   workflow_dispatch:
     inputs:
       notarize:
-        description: 'Notariser si les secrets Apple sont configurés'
+        description: 'dmg de publication (signé et notarisé). Décoché : dmg d’essai ad hoc'
         type: boolean
         default: true
       skip_tests:
         description: 'Sauter swift test (déjà couvert par CI mac-core)'
         type: boolean
-        default: true
+        default: false
       machine:
         description: 'Machine GitHub (même macOS et même Xcode, même app universelle)'
         type: choice
@@ -36,13 +37,14 @@ jobs:
     name: asukey-mac.dmg
     if: inputs.reprendre == ''
     runs-on: ${{ inputs.machine }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
 
       - name: Présence des secrets Apple (sans afficher de valeur)
         id: apple
         env:
+          RELEASE: ${{ inputs.notarize }}
           DEVELOPER_ID: ${{ secrets.ASUKEY_MAC_DEVELOPER_ID }}
           API_KEY_ID: ${{ secrets.ASUKEY_MAC_API_KEY_ID }}
           API_ISSUER: ${{ secrets.ASUKEY_MAC_API_ISSUER }}
@@ -67,6 +69,13 @@ jobs:
             echo "Noms attendus : ASUKEY_MAC_DEVELOPER_ID, ASUKEY_MAC_API_KEY_ID,"
             echo "ASUKEY_MAC_API_ISSUER, ASUKEY_MAC_API_KEY_P8, ASUKEY_MAC_CERT_P12,"
             echo "ASUKEY_MAC_CERT_PASSWORD (voir docs/MAC-PUBLICATION.md)."
+          fi
+          if [ "$RELEASE" = "true" ]; then
+            if [ -z "${DEVELOPER_ID}" ] || [ -z "${API_KEY_ID}" ] || [ -z "${API_ISSUER}" ] || [ -z "${API_KEY}" ] || [ -z "${CERT}" ] || [ -z "${CERT_PASSWORD}" ] \
+              || [ -z "${PROFILE_APP}" ] || [ -z "${PROFILE_AUTOFILL}" ]; then
+              echo "::error::dmg de publication impossible : un secret Apple ou un profil de remplissage manque. Pour un dmg d'essai, décoche « notarize »."
+              exit 1
+            fi
           fi
 
       # codesign cherche l'identité dans un trousseau : la machine de GitHub n'a pas le certificat.
@@ -128,9 +137,10 @@ jobs:
           echo "PROFILE_APP=$RUNNER_TEMP/app.provisionprofile" >> "$GITHUB_ENV"
           echo "PROFILE_AUTOFILL=$RUNNER_TEMP/remplissage.provisionprofile" >> "$GITHUB_ENV"
 
-      - name: Construire le dmg (ad hoc si pas de secrets / notarize=false)
+      - name: Construire le dmg (publication, ou essai ad hoc si notarize=false)
         working-directory: macos
         env:
+          PUBLICATION: ${{ inputs.notarize && '1' || '' }}
           # Apple répond d'habitude en quelques minutes, mais les premiers envois d'un compte peuvent attendre des heures.
           NOTARY_TIMEOUT: 25m
           SKIP_TESTS: ${{ inputs.skip_tests && '1' || '' }}
@@ -147,20 +157,28 @@ jobs:
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP"/*.provisionprofile
 
       - name: Empreinte SHA-256
-        run: shasum -a 256 macos/dist/asukey-*-mac.dmg
+        run: shasum -a 256 macos/dist/asukey-*.dmg
 
       - uses: actions/upload-artifact@v7
+        if: inputs.notarize
         with:
           name: asukey-mac-dmg
           path: macos/dist/asukey-*-mac.dmg
           if-no-files-found: error
 
-      # Notarisation refusée ou trop longue : le dmg signé reste disponible pour un essai, sous un autre nom.
       - uses: actions/upload-artifact@v7
-        if: failure()
+        if: ${{ !inputs.notarize }}
+        with:
+          name: asukey-mac-dmg-essai
+          path: macos/dist/asukey-*-mac-essai.dmg
+          if-no-files-found: error
+
+      # Notarisation refusée ou trop longue : le dmg signé reste disponible pour « reprendre », sous un autre nom.
+      - uses: actions/upload-artifact@v7
+        if: failure() && inputs.notarize
         with:
           name: asukey-mac-dmg-non-notarise
-          path: macos/dist/asukey-*-mac.dmg
+          path: macos/dist/asukey-*-mac-attente.dmg
           if-no-files-found: ignore
 
   # Suite d'une notarisation trop longue : Apple a gardé l'envoi, il ne manque que l'agrafe.
@@ -170,6 +188,7 @@ jobs:
     runs-on: ${{ inputs.machine }}
     timeout-minutes: 45
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: asukey-mac-dmg-non-notarise
@@ -189,14 +208,29 @@ jobs:
           (umask 077; printf '%s\n' "$API_KEY" > "$KEY")
           xcrun notarytool history --key "$KEY" --key-id "$API_KEY_ID" --issuer "$API_ISSUER" | head -40
 
+      - name: Contrôler le dmg en attente
+        run: |
+          set -euo pipefail
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" macos/Resources/Info.plist)
+          DMG="dist/asukey-$VERSION-mac-attente.dmg"
+          if [ ! -f "$DMG" ]; then
+            echo "::error::$DMG est absent de cette construction : reconstruis le dmg en mode publication."
+            exit 1
+          fi
+          macos/scripts/sync-version.sh --check
+          macos/scripts/check-publication.sh dmg "$DMG" "$VERSION"
+
       - name: Agrafer (30 minutes au plus)
         run: |
-          DMG=$(ls dist/asukey-*-mac.dmg)
+          set -euo pipefail
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" macos/Resources/Info.plist)
+          DMG="dist/asukey-$VERSION-mac-attente.dmg"
+          FINAL="dist/asukey-$VERSION-mac.dmg"
           for _ in $(seq 30); do
             if xcrun stapler staple "$DMG"; then
-              xcrun stapler validate "$DMG"
-              spctl -a -t open --context context:primary-signature -v "$DMG"
-              shasum -a 256 "$DMG"
+              macos/scripts/check-publication.sh notary "$DMG" "$VERSION"
+              mv "$DMG" "$FINAL"
+              shasum -a 256 "$FINAL"
               exit 0
             fi
             sleep 60

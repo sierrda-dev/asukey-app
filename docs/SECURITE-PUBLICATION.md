@@ -35,7 +35,7 @@ e-mail de récupération lui-même protégé par passkey.
 
 - Clé de signature des versions : `tools\signing-key.ps1 -Export`.
 - `src\Asukey.Core\Sync\CloudApps.Local.cs` (identifiants cloud).
-- `release\store-identite.json` et le certificat de signature des paquets (`.pfx`).
+- `%APPDATA%\Coffre-publication\store-identite.json` et le certificat de signature des paquets (`.pfx`).
 
 ## En cas de doute
 

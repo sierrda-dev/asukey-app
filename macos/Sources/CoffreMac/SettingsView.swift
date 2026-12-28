@@ -217,6 +217,8 @@ struct SecuritySettingsTab: View {
 
 /// Réglages › À propos : logo, version, licence.
 struct AboutSettingsTab: View {
+    @State private var showingLicense = false
+
     var body: some View {
         VStack(spacing: 12) {
             LogoTile(size: 88)
@@ -228,11 +230,35 @@ struct AboutSettingsTab: View {
             HStack(spacing: 16) {
                 Link("Code source (GPLv3)", destination: URL(string: "https://github.com/sierrda-dev/asukey-app")!)
                 Link("Notes de version", destination: UpdateInfo.releasesURL)
+                Link("Politique de confidentialité", destination: ThirdPartyNotices.privacyURL)
             }
             .tint(Theme.link)
             .padding(.top, 6)
+            Button(ThirdPartyNotices.appleResourcesTitle) { showingLicense = true }
+                .buttonStyle(.link)
+                .font(.callout)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
+                .tint(Theme.link)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(isPresented: $showingLicense) {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(ThirdPartyNotices.appleResourcesTitle).font(.headline)
+                ScrollView {
+                    Text(ThirdPartyNotices.appleResourcesLicense)
+                        .font(.callout).textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack {
+                    Link("Voir le projet", destination: ThirdPartyNotices.appleResourcesURL).tint(Theme.link)
+                    Spacer()
+                    Button("Fermer") { showingLicense = false }.keyboardShortcut(.defaultAction)
+                }
+            }
+            .padding(20)
+            .frame(width: 520, height: 400)
+        }
     }
 }
