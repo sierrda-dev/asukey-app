@@ -15,6 +15,34 @@ struct PillAction {
     var danger = false
     var disabled = false
     let run: @MainActor () -> Void
+
+    /// La même action, une fois la pilule refermée.
+    func after(_ close: @escaping @MainActor () -> Void) -> PillAction {
+        PillAction(label: label, symbol: symbol, spoken: spoken, on: on, danger: danger, disabled: disabled) { close(); run() }
+    }
+
+    @MainActor static func account(_ model: AppModel) -> [PillAction] {
+        [
+            PillAction(label: "Compte", symbol: "person.crop.circle") { model.showProfile = true },
+            PillAction(label: "Générateur", symbol: "wand.and.sparkles", spoken: "Générateur de mots de passe") { model.showGenerator = true },
+            PillAction(label: "Réglages", symbol: "gearshape") { model.showSettings = true },
+            PillAction(label: "Verrouiller", symbol: "lock") { model.lock(byHand: true) },
+        ]
+    }
+}
+
+extension AppModel {
+    /// Ouvre ou ferme une pilule de la barre du haut. Sur l'accueil, tant que la pilule de Suki est à l'écran, c'est elle qui
+    /// s'ouvre avec ces actions : une seconde pilule noire la recouvrirait.
+    func toggle(_ pill: OpenPill) {
+        if pill == .account || pill == .newItem, sukiInReach { sukiPage = pill == .account ? .account : .add; return }
+        withAnimation(Motion.pop) { openPill = openPill == pill ? nil : pill }
+    }
+
+    private var sukiInReach: Bool {
+        let path = paths[.home] ?? []
+        return tab == .home && (split ? ColumnPath.list(path) : path).isEmpty && sukiShown && sukiFrame.maxY > homeTop
+    }
 }
 
 /// Des icônes avec un mot dessous, sur une ou plusieurs lignes : noir en clair, blanc en sombre.
@@ -82,7 +110,7 @@ private struct PillLayer: ViewModifier {
             let open = visible
             ZStack {
                 if model.openPill != nil {   // ouverte dans l'autre colonne : un toucher ici la ferme aussi
-                    Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                    Theme.page.opacity(0.8).contentShape(Rectangle()).ignoresSafeArea()   // écarte ce qui est noir dessous (Sentinelle)
                         .onTapGesture { close() }
                         .accessibilityLabel("Fermer").accessibilityAddTraits(.isButton)
                 }
@@ -90,7 +118,7 @@ private struct PillLayer: ViewModifier {
                     // Sous son bouton : du côté de la barre quand iPhone Duo la dresse sur le côté.
                     let edge = column == .list ? nil : barEdge
                     let left = edge.map { $0 == .leading } ?? (open == .account)
-                    ActionPill(rows: actions(open).map { $0.map(closing) })
+                    ActionPill(rows: actions(open).map { $0.map { $0.after(close) } })
                         .transition(Motion.popping(from: left ? .topLeading : .topTrailing))
                         .padding(.horizontal, 12).padding(.top, 6)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .topLeading : .topTrailing)
@@ -109,20 +137,9 @@ private struct PillLayer: ViewModifier {
 
     private func close() { withAnimation(Motion.pop) { model.openPill = nil } }
 
-    /// La pilule se referme, puis l'action se fait.
-    private func closing(_ a: PillAction) -> PillAction {
-        PillAction(label: a.label, symbol: a.symbol, spoken: a.spoken, on: a.on, danger: a.danger, disabled: a.disabled) { close(); a.run() }
-    }
-
     private func actions(_ open: OpenPill) -> [[PillAction]] {
         switch open {
-        case .account:
-            return [[
-                PillAction(label: "Compte", symbol: "person.crop.circle") { model.showProfile = true },
-                PillAction(label: "Générateur", symbol: "wand.and.sparkles", spoken: "Générateur de mots de passe") { model.showGenerator = true },
-                PillAction(label: "Réglages", symbol: "gearshape") { model.showSettings = true },
-                PillAction(label: "Verrouiller", symbol: "lock") { model.lock(byHand: true) },
-            ]]
+        case .account: return [PillAction.account(model)]
         case .newItem:
             return Category.allCases.map { c in
                 PillAction(label: c.short, symbol: Theme.symbol(c), spoken: c.label) { model.newItem(c) }

@@ -18,6 +18,7 @@ Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 
 - **Compte** (en haut à gauche) : une pilule avec le compte, le générateur, les réglages et le verrouillage. Un verrouillage à la main ne relance pas Face ID tout seul.
 - **Nouvel élément** (en haut à droite) : une pilule avec les catégories.
+- Sur l'accueil, ces deux boutons ouvrent la pilule de Suki elle-même, avec leurs actions : jamais deux pilules noires l'une sur l'autre. Ailleurs, leur pilule se pose sous la barre et le reste de l'écran s'efface.
 - **Filtrer** et **options** d'une fiche : des pilules aussi. En sélection multiple, les actions sont dans une pilule en bas.
 - **Pilule de Suki**, sur l'accueil : le conseil du moment, les actions de base (ajouter, générateur, synchroniser, compte, réglages, verrouiller) et deux choses en plus. **Demande à Suki** : « code Netflix », « ajoute une carte », « qu'est-ce qui expire bientôt ? » ; elle comprend des mots-clés, sur l'iPhone (`SukiAsk.swift`), et rien ne se copie ni ne s'ouvre sans un bouton. **Réparer** : un mot de passe à changer à la fois, en trois étapes, avec la même logique que le changement pas à pas (`PasswordChangeFlow`).
 - **Sentinelle** : Suki dit combien de comptes sont en ordre, avec un bloc par compte, puis viennent les mots de passe à changer avec la raison de chacun. Le reste attend dans « Quand tu auras le temps ». Il n'y a plus de score sur 100.

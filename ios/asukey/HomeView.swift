@@ -99,6 +99,7 @@ struct HomeView: View {
             }
         }
         .quietList()
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { model.homeTop = $0 }
         .navigationTitle(first.isEmpty ? "Bonjour" : "Bonjour \(first)")
         .refreshable { await model.sync(quiet: false, fetch: true) }
         .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }

@@ -69,11 +69,12 @@ enum Captures {
             await turn(pose)
             func snap(_ name: String) async { await shot("\(name)-\(pose)") }
             await snap("04-accueil")
-            model.openPill = .newItem
+            model.toggle(.newItem)
             await snap("05-nouvel-element")
-            model.openPill = .account
+            model.toggle(.account)
             await snap("06-compte")
-            model.openPill = nil
+            model.sukiPage = nil; model.openPill = nil
+            await wait(0.6)
             model.sukiPage = .menu
             await snap("07-pilule")
             model.sukiPage = nil
@@ -98,6 +99,9 @@ enum Captures {
             await wait(1)
             model.tab = .sentinel
             await snap("15-sentinelle")
+            model.toggle(.newItem)
+            await snap("19-sentinelle-nouvel-element")
+            model.openPill = nil
             model.paths[.sentinel] = [.item(bad.id)]
             await snap("16-sentinelle-fiche")
             model.tab = .search
@@ -182,11 +186,12 @@ enum Captures {
     private static func screens(_ model: AppModel, _ theme: String) async {
         for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
         await shot("\(theme)-20-accueil")
-        model.openPill = .account
+        model.toggle(.account)
         await shot("\(theme)-21-compte")
-        model.openPill = .newItem
+        model.toggle(.newItem)
         await shot("\(theme)-22-nouvel-element")
-        model.openPill = nil
+        model.sukiPage = nil; model.openPill = nil
+        await wait(0.6)
         model.sukiPage = .menu
         await shot("\(theme)-50-pilule")
         model.sukiPage = .add
@@ -264,6 +269,11 @@ enum Captures {
         await wait(1.5)
         model.tab = .sentinel
         await shot("\(theme)-40-sentinelle", after: 2)
+        model.toggle(.account)
+        await shot("\(theme)-46-sentinelle-compte")
+        model.toggle(.newItem)
+        await shot("\(theme)-47-sentinelle-nouvel-element")
+        model.openPill = nil
         model.tab = .search
         await shot("\(theme)-41-recherche", after: 2)
         model.tab = .home

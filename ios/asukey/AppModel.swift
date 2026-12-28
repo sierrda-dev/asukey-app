@@ -53,6 +53,9 @@ final class AppModel: ObservableObject {
     @Published var sukiPage: SukiPage?
     @Published var sukiQuery = ""
     var sukiFrame = CGRect.zero
+    /// La pilule de l'accueil est dans la liste affichée, et le haut de cette liste, sous la barre.
+    var sukiShown = false
+    var homeTop: CGFloat = 0
     enum TabID: Hashable { case home, items, sentinel, search }
     @Published var tab = TabID.home
     /// Écrans ouverts dans chaque onglet ; vidés au verrouillage. Le même chemin sert à une ou deux colonnes (`Columns`).

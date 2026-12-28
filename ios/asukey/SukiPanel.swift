@@ -2,7 +2,7 @@ import CoffreKit
 import SwiftUI
 
 /// Ce que montre la pilule de Suki une fois ouverte.
-enum SukiPage: Equatable { case menu, ask, add, mission }
+enum SukiPage: Equatable { case menu, ask, add, account, mission }
 
 /// Suki éveillée : elle ne bouge pas, seuls ses yeux se promènent, lentement, avec un clignement de temps en temps.
 struct SukiWatcher: View {
@@ -92,6 +92,8 @@ struct SukiBar: View {
         .buttonStyle(.plain)
         .opacity(model.sukiPage == nil ? 1 : 0)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiFrame = $0 }
+        .onAppear { model.sukiShown = true }
+        .onDisappear { model.sukiShown = false }
         .accessibilityLabel(suki == Suki.never ? title : "Suki. \(title)")
         .accessibilityHint("Ouvre les actions et le champ pour demander quelque chose")
     }
@@ -164,6 +166,7 @@ struct SukiPanel: View {
                     case .menu: menu
                     case .ask: SukiAnswer(query: $model.sukiQuery, password: $password, mission: { begin($0) }, close: { close() })
                     case .add: add
+                    case .account: PillGrid(actions: PillAction.account(model).map { $0.after(close) }, columns: 2)
                     case .mission: mission
                     }
                 }
@@ -409,13 +412,14 @@ private struct CardButton: ButtonStyle {
     }
 }
 
-/// Actions en grandes cases, trois par ligne.
+/// Actions en grandes cases, trois par ligne par défaut.
 private struct PillGrid: View {
     let actions: [PillAction]
+    var columns = 3
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let columns = typeSize >= .accessibility3 ? 1 : typeSize.isAccessibilitySize ? 2 : 3
+        let columns = typeSize >= .accessibility3 ? 1 : typeSize.isAccessibilitySize ? 2 : self.columns
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: columns), spacing: 8) {
             ForEach(actions.indices, id: \.self) { i in
                 let a = actions[i]
