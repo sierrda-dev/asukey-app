@@ -403,7 +403,7 @@ extension AppModel {
     func endTravel(_ url: URL) {
         _ = url.startAccessingSecurityScopedResource()
         var n = 0
-        if perform(nil, { n = try $0.disableTravel(archive: url) }) { show("Mode voyage désactivé : \(n) élément(s) réintégré(s)") }
+        if perform(nil, { n = try $0.disableTravel(archive: url) }) { show("Mode voyage désactivé : \(n) élément\(n > 1 ? "s" : "") réintégré\(n > 1 ? "s" : "")") }
     }
 
     // MARK: Kit d'urgence

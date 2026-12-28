@@ -1,4 +1,4 @@
-# asukey pour iPhone, iPad et iPhone Duo — 1.0.0
+# asukey pour iPhone, iPad et iPhone Duo — 1.0.1
 
 Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le style de Windows et Mac 1.0.0. L'app tourne sur iPhone, iPad et iPhone Duo, en portrait et en paysage, et se redimensionne quand la fenêtre change ou quand iPhone Duo se plie. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
@@ -23,12 +23,22 @@ Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 - **Sentinelle** : Suki dit combien de comptes sont en ordre, avec un bloc par compte, puis viennent les mots de passe à changer avec la raison de chacun. Le reste attend dans « Quand tu auras le temps ». Il n'y a plus de score sur 100.
 - **Changer un mot de passe** : une étape à la fois. L'ancien reste dans la fiche jusqu'à la confirmation.
 - Pendant un enregistrement ou un partage d'écran, asukey masque tous les secrets. Il n'y a plus de mode présentation à activer.
-- Sur iPhone, la barre d'onglets se réduit au défilement. Sur iPad et sur l'écran intérieur d'iPhone Duo, elle devient une barre en haut ou une barre latérale.
+- Sur iPhone et sur l'écran extérieur d'iPhone Duo, un écran à la fois. Sur iPad et sur l'écran intérieur d'iPhone Duo, la liste reste à gauche et la fiche s'ouvre à droite. Plier, déplier ou redimensionner la fenêtre garde la rubrique et la fiche ouvertes (`Columns.swift`).
+- iPhone Duo à demi plié : l'écran verrouillé et l'accueil tiennent d'un seul côté de la pliure.
 - Les couleurs ont une variante sombre. Les icônes ont un libellé pour VoiceOver.
 
-Voir tous les écrans sans appareil : `scripts/captures.sh` (Mac avec Xcode), ou l'artefact « captures-iphone » du workflow « Captures iPhone ». Le coffre photographié est inventé.
+Voir tous les écrans sans appareil : `scripts/captures.sh` (Mac avec Xcode), ou les artefacts « captures-iphone » et « captures-ipad » du workflow « Captures iPhone » (« captures-iphone-duo » quand on le lance à la main). Le coffre photographié est inventé.
 
 Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone, ton iPad ou ton iPhone Duo. Pour que l'app occupe tout l'écran d'iPhone Duo, compile-la avec Xcode 27.1 ou plus récent.
+
+## Nouveautés de 1.0.1
+
+- **iPad et iPhone Duo** : la liste et la fiche côte à côte, barres verticales d'iPhone Duo, Touch ID.
+- **Spotlight, Raccourcis et Siri** : ouvrir une fiche, demander à Suki, générer un mot de passe, verrouiller. « Mes fiches dans Spotlight et Siri » (Réglages › Confidentialité) est coupé au départ, car le nom et le site des fiches sortent alors du coffre chiffré. Aucune action ne renvoie un secret.
+- **Mot de passe oublié ?** sur l'écran verrouillé et pendant l'accueil : la clé du kit d'urgence rouvre le coffre et pose un nouveau mot de passe maître. Réglages › Sécurité permet aussi de le changer.
+- **Remplissage** : clés d'accès, création comprise, et codes 2FA, en plus des mots de passe. Une clé créée dans Safari est déposée chiffrée, puis rangée dans le coffre à la prochaine ouverture d'asukey.
+- **60 icônes** de coffre par thème, **code 2FA en direct** sous la clé pendant la saisie, clé d'accès proposée quand le site l'accepte.
+- L'éditeur reste ouvert, avec la raison, quand un enregistrement échoue.
 
 ## Ce qu'il faut
 
@@ -73,7 +83,7 @@ Les modifications faites sur l'appareil sont écrites dans le même fichier : pC
 4. Sur l'appareil : **Réglages › Général › Remplissage automatique et mots de passe** › active **asukey**.
 5. Dans Safari ou une app, touche un champ de connexion : asukey propose les identifiants du site au-dessus du clavier, ou touche l'icône de clé › asukey.
 
-Le remplissage automatique lit le coffre en lecture seule, après Face ID. Il ne connaît que la liste des sites et des noms d'utilisateur fournie à iOS ; les mots de passe restent dans le coffre chiffré.
+Le remplissage automatique lit le coffre en lecture seule, après Face ID. Il ne connaît que la liste des sites et des noms d'utilisateur fournie à iOS ; les mots de passe et les clés d'accès restent dans le coffre chiffré.
 
 ## Nouveautés de 0.4.1 (au niveau de Windows 0.4.1)
 

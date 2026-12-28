@@ -7,7 +7,7 @@ import UIKit
 @main
 struct AsukeyApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @StateObject private var model = AppModel()
+    @StateObject private var model = AppModel.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -20,6 +20,7 @@ struct AsukeyApp: App {
                     Captures.start(model)
                     #endif
                     AppModel.installQuickActions()
+                    _ = SystemReach.shared   // Spotlight et Siri suivent le coffre
                     AppDelegate.handler = { [model] type in model.handleQuickAction(type) }
                     if let t = AppDelegate.pending { AppDelegate.pending = nil; model.handleQuickAction(t) }
                 }
@@ -111,6 +112,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         if let item = options.shortcutItem { AppDelegate.deliver(item.type) }
+        options.userActivities.forEach(SystemReach.shared.open)
         let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
         config.delegateClass = QuickActionSceneDelegate.self
         return config
@@ -119,6 +121,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 @MainActor
 final class QuickActionSceneDelegate: NSObject, UIWindowSceneDelegate {
+    /// Fiche choisie dans Spotlight, asukey déjà lancé.
+    func scene(_ scene: UIScene, continue userActivity: NSUserActivity) { SystemReach.shared.open(userActivity) }
+
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
                      completionHandler: @escaping (Bool) -> Void) {
         AppDelegate.deliver(shortcutItem.type)

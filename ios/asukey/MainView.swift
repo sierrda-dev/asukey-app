@@ -4,23 +4,25 @@ import UIKit
 
 /// Coffre ouvert : Accueil, Éléments, Sentinelle, et Recherche dans un bouton à part de la barre d'onglets.
 /// En haut, le compte (capsule violette) et « Nouvel élément » (bleu) ouvrent chacun leur pilule.
+/// Sur un écran large, chaque onglet montre sa liste et la fiche côte à côte (`Columns`).
 struct MainView: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         TabView(selection: $model.tab) {
             Tab("Accueil", systemImage: "house", value: AppModel.TabID.home) {
-                NavigationStack { HomeView().mainToolbar().itemDestinations() }
+                Columns(tab: .home) { HomeView().mainToolbar() }
             }
             Tab("Éléments", systemImage: "list.bullet", value: AppModel.TabID.items) {
-                NavigationStack(path: $model.itemsPath) { ItemsHomeView().mainToolbar().itemDestinations() }
+                Columns(tab: .items) { ItemsHomeView().mainToolbar() }
             }
             Tab("Sentinelle", systemImage: "shield", value: AppModel.TabID.sentinel) {
-                NavigationStack { SentinelView().mainToolbar().itemDestinations() }
+                Columns(tab: .sentinel) { SentinelView().mainToolbar() }
             }
             .badge(model.alertIds.count)
             Tab(value: AppModel.TabID.search, role: .search) {
-                NavigationStack { SearchView().itemDestinations() }
+                Columns(tab: .search) { SearchView() }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -62,7 +64,8 @@ struct MainView: View {
         .onChange(of: model.tab) { _, _ in model.openPill = nil; model.sukiOpen = nil; model.sukiPage = nil }
         .onAppear { if model.searchRequested { model.tab = .search; model.searchRequested = false } }
         .overlay { SukiPanel() }
-        .overlay { SukiDock() }
+        .overlay { SukiDock().readsBarEdge() }
+        .onChange(of: width, initial: true) { _, now in model.split = now == .regular }
     }
 }
 
@@ -75,14 +78,19 @@ enum Route: Hashable {
 }
 
 extension View {
-    func itemDestinations() -> some View {
-        navigationDestination(for: Route.self) { route in
-            switch route {
-            case .item(let id): ItemDetailView(itemId: id)
-            case .filter(let f): ItemListView(filter: f)
-            case .sentinel: SentinelView()
-            case .sentinelList(let k): SentinelListView(kind: k)
+    /// L'environnement ne passe pas de la pile à ses écrans : chacun reçoit sa colonne ici.
+    func itemDestinations(in column: Column) -> some View {
+        environment(\.column, column).navigationDestination(for: Route.self) { route in
+            Group {
+                switch route {
+                case .item(let id): ItemDetailView(itemId: id)
+                case .filter(let f): ItemListView(filter: f)
+                case .sentinel: SentinelView()
+                case .sentinelList(let k): SentinelListView(kind: k)
+                }
             }
+            .environment(\.column, column)
+            .toolbar(removing: column == .list ? .sidebarToggle : nil)
         }
     }
 
@@ -165,12 +173,31 @@ private struct DuoAwareAccountMenuLabel: View {
 /// « Nouvel élément » : le seul bouton bleu de l'écran, il ouvre la pilule des catégories (désactivé hors ligne).
 struct NewItemButton: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.column) private var column
+
     var body: some View {
-        Button("Nouvel élément", systemImage: "plus") { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } }
-            .buttonStyle(.glassProminent)
-            .tint(Theme.accentFill)
-            .disabled(!model.canCreate)
+        Group {
+            // iPadOS retire le fond des boutons au-dessus de la liste : il est dessiné ici.
+            if column == .list && UIDevice.current.userInterfaceIdiom == .pad {
+                Button(action: toggle) {
+                    Image(systemName: "plus").font(.body.weight(.semibold)).foregroundStyle(.white)
+                        .frame(width: 38, height: 38)
+                        .background(Circle().fill(Theme.accentFill))
+                        .opacity(model.canCreate ? 1 : 0.4)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Nouvel élément")
+            } else {
+                Button("Nouvel élément", systemImage: "plus", action: toggle)
+                    .buttonStyle(.glassProminent)
+                    .tint(Theme.accentFill)
+            }
+        }
+        .disabled(!model.canCreate)
     }
+
+    private func toggle() { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } }
 }
 
 // MARK: Onglet Éléments (barre latérale de Windows)
@@ -280,7 +307,8 @@ struct ItemListView: View {
 
     var body: some View {
         let list = visibleItems
-        List(selection: $selection) {
+        // Hors sélection multiple, la liste ne garde rien : la fiche ouverte à droite est teintée par `OpenRowTint`.
+        List(selection: Binding { model.selecting ? selection : [] } set: { if model.selecting { selection = $0 } }) {
             if sort == .title {
                 ForEach(list) { row($0) }
             } else {
@@ -306,7 +334,7 @@ struct ItemListView: View {
                 ToolbarItem(placement: .topBarTrailing) { Button("OK") { stopSelecting() }.fontWeight(.semibold) }
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(category?.short ?? "Filtrer") { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } }
+                    BarButton(title: category?.short ?? "Filtrer", symbol: "line.3.horizontal.decrease") { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } }
                         .fontWeight(category == nil ? .regular : .semibold)
                         .accessibilityLabel(category.map { "Filtrer, \(Theme.plural($0))" } ?? "Filtrer")
                 }
@@ -485,9 +513,9 @@ struct ItemLink: View {
     var note: String?
 
     var body: some View {
-        NavigationLink(value: Route.item(item.id)) { ItemRow(item: item, note: note) }
+        ItemOpener(id: item.id) { ItemRow(item: item, note: note) }
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+            .listRowBackground(OpenRowTint(id: item.id))
             .contextMenu { ItemMenu(item: item) }
             .swipeActions(edge: .leading) {
                 if !item.field("password").isEmpty {
@@ -546,13 +574,12 @@ struct ItemMenu: View {
 
 struct SearchView: View {
     @EnvironmentObject var model: AppModel
-    @State private var query = ""
     @FocusState private var searchFocused: Bool
     @State private var recentSearches: [String] = UserDefaults.standard.stringArray(forKey: "recentSearches") ?? []
 
     /// Recherche : éléments, catégories, coffres et tags. Sans texte, les éléments consultés récemment.
     var body: some View {
-        let q = query.trimmingCharacters(in: .whitespaces)
+        let q = model.searchQuery.trimmingCharacters(in: .whitespaces)
         let list = q.isEmpty ? [] : model.list(for: .all, query: q)
         let recents = model.recentItems
         // Sans accents ni casse : « eleve » trouve « Élève », « cles » trouve « Clés d'API ».
@@ -570,7 +597,7 @@ struct SearchView: View {
                 Section {
                     ForEach(recentSearches, id: \.self) { term in
                         Button {
-                            query = term
+                            model.searchQuery = term
                         } label: {
                             HStack(spacing: 12) {
                                 Image(systemName: "clock.arrow.circlepath").foregroundStyle(Theme.quiet)
@@ -628,11 +655,11 @@ struct SearchView: View {
         }
         .navigationTitle("Rechercher")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .toolbar, prompt: prompt)
+        .searchable(text: $model.searchQuery, placement: .toolbar, prompt: prompt)
         .searchFocused($searchFocused)
         .onAppear { searchFocused = true }
-        .onSubmit(of: .search) { remember(query) }
-        .onDisappear { remember(query) }
+        .onSubmit(of: .search) { remember(model.searchQuery) }
+        .onDisappear { remember(model.searchQuery) }
     }
 
     /// Titre d'une liste récente, avec « Effacer » pour cette liste seulement.

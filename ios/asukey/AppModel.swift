@@ -33,6 +33,9 @@ enum Filter: Hashable {
 /// asukey se reconnecte tout seul au fichier d'origine dès qu'il redevient lisible.
 @MainActor
 final class AppModel: ObservableObject {
+    /// Un seul modèle : Siri peut lancer asukey sans fenêtre.
+    static let shared = AppModel()
+
     enum Phase { case welcome, locked, unlocked }
     enum Waking { case rising, gliding }
 
@@ -50,13 +53,14 @@ final class AppModel: ObservableObject {
     @Published var sukiPage: SukiPage?
     @Published var sukiQuery = ""
     var sukiFrame = CGRect.zero
-    @Published var sukiItemId: String?
-    /// Onglet de cette fiche : Suki n'en parle pas depuis un autre.
-    var sukiItemTab = TabID.home
     enum TabID: Hashable { case home, items, sentinel, search }
     @Published var tab = TabID.home
-    /// Écrans ouverts dans l'onglet Éléments ; vidé au verrouillage.
-    @Published var itemsPath: [Route] = []
+    /// Écrans ouverts dans chaque onglet ; vidés au verrouillage. Le même chemin sert à une ou deux colonnes (`Columns`).
+    @Published var paths: [TabID: [Route]] = [:]
+    /// Assez de largeur pour la liste et la fiche côte à côte : iPad, iPhone Duo ouvert.
+    @Published var split = false
+    /// Gardée ici : plier l'appareil reconstruit l'écran de recherche.
+    @Published var searchQuery = ""
     /// Pilule ouverte sous la barre du haut : une seule à la fois.
     @Published var openPill: OpenPill?
     /// Sélection de plusieurs éléments : sa pilule prend la place de Suki.
@@ -221,6 +225,10 @@ final class AppModel: ObservableObject {
         return true
     }
 
+    #if CAPTURES
+    func showLockForCaptures() { phase = .locked }
+    #endif
+
     /// Nouveau coffre, rangé dans « Sur mon iPhone › asukey » (déplaçable ensuite vers OneDrive avec Fichiers).
     /// Il s'affiche à la fin des questions de l'accueil (`finishGuide`), qui propose aussi Face ID.
     func create(password: String, firstName: String, photo: String?) async throws {
@@ -306,6 +314,56 @@ final class AppModel: ObservableObject {
         opened(v, offline: fromCache)
     }
 
+    var hasRecovery: Bool {
+        guard let url = vaultURL else { return false }
+        return Vault.hasRecovery(at: url) || LocalCache.exists && Vault.hasRecovery(at: LocalCache.url)
+    }
+
+    /// Kit d'urgence : ouvre le coffre avec sa clé de récupération et pose le nouveau mot de passe maître. Il faut le vrai fichier,
+    /// pas la copie hors ligne : le nouveau mot de passe doit y être écrit.
+    func recover(code: String, newPassword: String, secretKey: String?, dropSecretKey: Bool, welcome: Bool) async throws {
+        guard phase != .unlocked, let url = vaultURL else { throw VaultError("MISSING", "Fichier du coffre introuvable : choisis-le de nouveau") }
+        let start = phase, skId = secretKeyId()
+        var sk = secretKey?.trimmingCharacters(in: .whitespaces)
+        if sk?.isEmpty ?? true, let skId { sk = Keychain.secretKey(id: skId) }
+        func attempt(_ allowOlder: Bool) async throws -> Vault {
+            try await Vault.recover(url: url, code: code, newPassword: newPassword, secretKey: sk, dropSecretKey: dropSecretKey, allowOlder: allowOlder)
+        }
+        let v: Vault
+        do { v = try await attempt(false) }
+        catch is VaultRollbackError {
+            // La question « ouvrir quand même ? » ne peut pas s'afficher au-dessus de la feuille.
+            throw VaultError("ROLLBACK", "Ce fichier est plus ancien que la dernière version vue ici. Remets la version récente depuis ton service (OneDrive, pCloud…), puis réessaie.")
+        } catch let e as VaultError { throw e }
+        catch { throw unreachable(error) }
+        guard phase == start, vaultURL == url else { return }
+        if !dropSecretKey, let sk, let skId { Keychain.storeSecretKey(sk, id: skId) }
+        if biometryEnabled && Keychain.biometryAvailable { Keychain.storeDataKey(v.dataKeyForKeychain) }
+        if welcome { guiding = true }
+        opened(v, offline: false)
+        if welcome { finishGuide() }
+        show("Accès rétabli. Ta clé de récupération reste valable.")
+    }
+
+    /// Vérifie l'actuel, puis pose le nouveau sur le même coffre ; les calculs se font en arrière-plan.
+    func changeMasterPassword(current: String, to password: String, typedSecretKey: String) async throws {
+        guard let v = vault else { return }
+        guard !offline else { throw VaultError("OFFLINE", "Hors ligne : réessaie quand le fichier du coffre sera de nouveau là.") }
+        let id = v.secretKeyId, kept = id.flatMap { Keychain.secretKey(id: $0) }
+        let typed = typedSecretKey.trimmingCharacters(in: .whitespaces)
+        let sk = kept ?? (typed.isEmpty ? nil : typed)
+        let check = v.passwordCheck
+        guard try await check.verify(current, secretKey: sk) else { throw VaultError("PASSWORD", "Mot de passe actuel incorrect.") }
+        let key = try await MasterKey.prepare(password)
+        guard vault === v else { throw VaultError("LOCKED", "Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé.") }
+        if (try? v.syncFromDisk()) == true { refresh() }
+        guard v.passwordCheck == check else { throw VaultError("CHANGED", "Le mot de passe maître vient de changer sur un autre appareil. Réessaie.") }
+        do { try v.changeMasterPassword(key, secretKey: sk) } catch { refresh(); throw error }
+        if kept == nil, let id, let sk { Keychain.storeSecretKey(sk, id: id) }
+        refresh(); updateCache()
+        show("Mot de passe maître changé")
+    }
+
     func unlockWithBiometry() async {
         guard !scanning, let url = vaultURL else { return }
         scanning = true
@@ -371,6 +429,7 @@ final class AppModel: ObservableObject {
             spreadVaultColors()
         }
         publishForAutoFill()
+        adoptPasskeys()
         if breachCheck { Task { await checkBreaches() } }
         backupIfDue()
         scheduleExpiryReminders()
@@ -396,7 +455,8 @@ final class AppModel: ObservableObject {
         openPill = nil
         selecting = false
         tab = .home
-        itemsPath = []
+        paths = [:]
+        searchQuery = ""
         breached = nil
         offline = false
         pendingSave = false
@@ -406,10 +466,16 @@ final class AppModel: ObservableObject {
         sukiQuery = ""
         sukiOpen = nil
         sukiLater = []
-        sukiItemId = nil
         dismissToast()
         Strength.clearCache()
         phase = .locked
+    }
+
+    /// Referme les feuilles et les pilules, pour montrer ce qui vient d'être demandé. Une saisie en cours reste ouverte.
+    func closeSheets() {
+        versionsFor = nil; passwordChange = nil; moving = nil; largeType = nil
+        showSettings = false; showGenerator = false; showProfile = false
+        openPill = nil; sukiPage = nil; selecting = false
     }
 
     /// Désactivation de Face ID dans les réglages : la clé est retirée du trousseau.
@@ -435,7 +501,7 @@ final class AppModel: ObservableObject {
         }
         backgroundSince = nil
         lastReconnect = .distantPast   // de retour dans l'app : nouvelle tentative tout de suite si hors ligne
-        if phase == .unlocked { Task { await sync(quiet: true, fetch: true) } }
+        if phase == .unlocked { adoptPasskeys(); Task { await sync(quiet: true, fetch: true) } }
     }
 
     private func startTimer() {
@@ -521,7 +587,8 @@ final class AppModel: ObservableObject {
         }
         if !q.isEmpty {
             // Sans tenir compte des accents ni de la casse, chaque mot cherché séparément (comme Windows 0.3.1).
-            list = list.filter { SearchText.matches($0, q) }
+            let words = SearchText.words(q)
+            list = list.filter { SearchText.matches(SearchText.haystack($0), words: words) }
         }
         return list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
@@ -552,14 +619,9 @@ final class AppModel: ObservableObject {
     /// Copie d'un élément (« … (copie) »), sans son historique ni ses pièces jointes et passkeys.
     func duplicate(_ item: Item) {
         guard canEdit(item) else { return }
-        var copy = item
-        let now = JSON.number(Double(Bytes.nowMs()))
-        copy.json["id"] = .string(Bytes.newId())
-        copy.json["title"] = .string("\(item.title) (copie)")
+        var copy = item.duplicate(title: "\(item.title) (copie)")
         copy.json["fav"] = .bool(false)
-        copy.json["created"] = now
-        copy.json["updated"] = now
-        for key in ["versions", "history", "pending", "passkeys", "attachments"] { copy.json[key] = nil }
+        copy.json["updated"] = copy.json["created"]
         perform("Élément dupliqué") { try $0.upsert(copy) }
     }
 
@@ -619,8 +681,6 @@ final class AppModel: ObservableObject {
     }
 
     func viewed(_ item: Item) {
-        sukiItemId = item.id
-        sukiItemTab = tab
         var r = recent.filter { $0 != item.id }
         r.insert(item.id, at: 0)
         recent = Array(r.prefix(12))
@@ -640,9 +700,12 @@ final class AppModel: ObservableObject {
     /// Efface les éléments consultés récemment, sur cet iPhone seulement.
     func clearRecentItems() { recent = [] }
 
-    func save(_ item: Item) {
-        perform(editingIsNew ? "Élément créé" : "Modifications enregistrées") { try $0.upsert(item) }
-        editing = nil
+    /// Enregistre et ferme l'éditeur. En cas d'échec, il reste ouvert avec la saisie, et la raison lui revient.
+    func save(_ item: Item) -> String? {
+        if perform(editingIsNew ? "Élément créé" : "Modifications enregistrées", { try $0.upsert(item) }) { editing = nil; return nil }
+        let why = error
+        error = nil   // l'alerte de l'app ne peut pas s'afficher sous la feuille
+        return why ?? "Cet élément n'a pas pu être enregistré."
     }
 
     func toggleFavorite(_ item: Item) { perform(nil) { try $0.setFavorite(item.id, !item.fav) } }
@@ -763,22 +826,54 @@ final class AppModel: ObservableObject {
     /// Version « asukey + remplissage » : liste des sites et noms d'utilisateur proposés au-dessus du clavier (jamais
     /// les mots de passe, qui restent dans le coffre chiffré). L'extension lit la copie locale (LocalCache), dans le
     /// groupe d'apps.
+    /// Range dans le coffre les clés d'accès créées dans Safari ou une app. Le dépôt n'est effacé qu'une fois le fichier écrit.
+    private func adoptPasskeys() {
+        guard let v = vault, !offline, let store = AppGroup.autoFill else { return }
+        let waiting = store.pending(dataKey: v.dataKeyForKeychain)
+        guard !waiting.isEmpty else { return }
+        let n = waiting.count
+        let done = perform(n > 1 ? "\(n) clés d'accès rangées dans ton coffre" : "Clé d'accès rangée dans ton coffre") { v in
+            for p in waiting { _ = try v.savePasskey(p.record) }
+        }
+        if done && !pendingSave { store.removePending(waiting.map(\.url)) }
+    }
+
     func publishForAutoFill() {
         #if AUTOFILL
-        let identities: [ASPasswordCredentialIdentity] = items.compactMap { it in
-            guard it.isActive, !it.field("password").isEmpty, !it.host.isEmpty else { return nil }
-            let user = it.field("username").isEmpty ? it.field("email") : it.field("username")
-            return ASPasswordCredentialIdentity(serviceIdentifier: ASCredentialServiceIdentifier(identifier: it.host, type: .domain), user: user, recordIdentifier: it.id)
-        }
+        let items = items.filter(\.isActive)
         Task.detached {
             let store = ASCredentialIdentityStore.shared
             guard await store.state().isEnabled else { return }
-            try? await store.replaceCredentialIdentities(identities.map { $0 as any ASCredentialIdentity })
+            try? await store.replaceCredentialIdentities(Self.identities(items))
         }
         #endif
     }
 
     #if AUTOFILL
+    /// Mots de passe, clés d'accès et codes 2FA à proposer : site, nom d'utilisateur et identifiant de l'élément.
+    private nonisolated static func identities(_ items: [Item]) -> [any ASCredentialIdentity] {
+        var all: [any ASCredentialIdentity] = []
+        for it in items {
+            let user = AutoFillMatch.user(of: it), site = ASCredentialServiceIdentifier(identifier: it.host, type: .domain)
+            if !it.host.isEmpty && !it.field("password").isEmpty { all.append(ASPasswordCredentialIdentity(serviceIdentifier: site, user: user, recordIdentifier: it.id)) }
+            if !it.host.isEmpty && !SukiAsk.totp(of: it).isEmpty {
+                all.append(ASOneTimeCodeCredentialIdentity(serviceIdentifier: site, label: user.isEmpty ? it.title : user, recordIdentifier: it.id))
+            }
+            for key in it.passkeyRecords {
+                guard let id = key.credentialID, !key.rpId.isEmpty else { continue }
+                all.append(ASPasskeyCredentialIdentity(relyingPartyIdentifier: key.rpId, userName: key.userName.isEmpty ? it.title : key.userName,
+                                                       credentialID: id, userHandle: key.userHandle, recordIdentifier: it.id))
+            }
+        }
+        return all
+    }
+
+    /// Demande à iOS d'activer asukey ; si la question a déjà été posée, ouvre la bonne page des Réglages.
+    func turnOnAutoFill() async {
+        if await ASSettingsHelper.requestToTurnOnCredentialProviderExtension() { publishForAutoFill() }
+        else { try? await ASSettingsHelper.openCredentialProviderAppSettings() }
+    }
+
     func autoFillEnabled() async -> Bool { await ASCredentialIdentityStore.shared.state().isEnabled }
     #endif
 }

@@ -1,5 +1,5 @@
-# Captures de l'app iPhone (clair et sombre) dans le simulateur, avec le coffre d'exemple : à regarder avant de fusionner un
-# changement d'interface. Artefact « captures-iphone ».
+# Captures de l'app dans le simulateur, avec le coffre d'exemple : iPhone en clair et en sombre, iPhone Duo dans ses trois
+# postures (lancement à la main), iPad. À regarder avant de fusionner un changement d'interface. Artefacts « captures-… ».
 name: Captures iPhone
 
 on:
@@ -29,4 +29,38 @@ jobs:
         with:
           name: captures-iphone
           path: ios/captures/
+          if-no-files-found: error
+
+  ipad:
+    name: Captures iPad
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compiler et capturer
+        run: ios/scripts/captures.sh captures-ipad iPad portrait
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures-ipad
+          path: ios/captures-ipad/
+          if-no-files-found: error
+
+  # À la demande seulement : iPhone Duo exige Xcode 27.1, et ces machines-là manquent souvent.
+  duo:
+    name: Captures iPhone Duo
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Appareils disponibles
+        run: xcodebuild -version && xcrun simctl list devices available
+      - name: Compiler et capturer
+        run: ios/scripts/captures.sh captures-iphone-duo "iPhone Duo" ferme,demi,ouvert
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: captures-iphone-duo
+          path: ios/captures-iphone-duo/
           if-no-files-found: error

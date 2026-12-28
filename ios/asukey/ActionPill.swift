@@ -72,6 +72,8 @@ extension Array {
 /// Un toucher ailleurs les ferme.
 private struct PillLayer: ViewModifier {
     @EnvironmentObject var model: AppModel
+    @Environment(\.column) private var column
+    @Environment(\.barEdge) private var barEdge
     let own: OpenPill?
     let rows: [[PillAction]]
 
@@ -79,13 +81,15 @@ private struct PillLayer: ViewModifier {
         content.overlay {
             let open = visible
             ZStack {
-                if open != nil {
+                if model.openPill != nil {   // ouverte dans l'autre colonne : un toucher ici la ferme aussi
                     Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                         .onTapGesture { close() }
                         .accessibilityLabel("Fermer").accessibilityAddTraits(.isButton)
                 }
                 if let open {
-                    let left = open == .account
+                    // Sous son bouton : du côté de la barre quand iPhone Duo la dresse sur le côté.
+                    let edge = column == .list ? nil : barEdge
+                    let left = edge.map { $0 == .leading } ?? (open == .account)
                     ActionPill(rows: actions(open).map { $0.map(closing) })
                         .transition(Motion.popping(from: left ? .topLeading : .topTrailing))
                         .padding(.horizontal, 12).padding(.top, 6)
@@ -99,7 +103,8 @@ private struct PillLayer: ViewModifier {
 
     private var visible: OpenPill? {
         guard let open = model.openPill else { return nil }
-        return open == .account || open == .newItem || open == own ? open : nil
+        // En deux colonnes, le compte et « Nouvel élément » sont au-dessus de la liste.
+        return open == own || column != .detail && (open == .account || open == .newItem) ? open : nil
     }
 
     private func close() { withAnimation(Motion.pop) { model.openPill = nil } }
@@ -129,7 +134,7 @@ private struct PillLayer: ViewModifier {
 
 extension View {
     /// Compte et « Nouvel élément », plus la pilule propre à l'écran s'il en a une.
-    func pills(_ own: OpenPill? = nil, _ rows: [[PillAction]] = []) -> some View { modifier(PillLayer(own: own, rows: rows)) }
+    func pills(_ own: OpenPill? = nil, _ rows: [[PillAction]] = []) -> some View { modifier(PillLayer(own: own, rows: rows)).readsBarEdge() }
 }
 
 extension Category {

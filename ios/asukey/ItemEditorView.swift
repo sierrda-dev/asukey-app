@@ -16,6 +16,8 @@ struct ItemEditorView: View {
     @State private var showGenerator = false
     @State private var confirmTrash = false
     @State private var confirmNoUser = false
+    /// L'enregistrement a échoué : la raison, et la saisie reste là.
+    @State private var failure: String?
     /// Confirmation avant d'abandonner une saisie (Windows 0.4.1).
     @State private var confirmDiscard = false
     /// Champ dont l'alias e-mail est en cours de création.
@@ -153,6 +155,9 @@ struct ItemEditorView: View {
                 Button("Enregistrer quand même") { save() }
                 Button("Ajouter un identifiant", role: .cancel) {}
             } message: { Text("Ni nom d'utilisateur, ni adresse e-mail, ni « se connecte avec » : le remplissage automatique ne saura pas quel compte proposer.") }
+            .alert("Pas enregistré", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: { Text(failure ?? "") }
             .onChange(of: fieldValues["url"] ?? "") { _, url in
                 // Titre d'après l'adresse quand il est encore vide, comme sous Windows.
                 if item.title.trimmingCharacters(in: .whitespaces).isEmpty { item.title = ServiceCatalog.title(for: url) }
@@ -220,7 +225,10 @@ struct ItemEditorView: View {
                 if let pw = fieldValues["password"], !pw.isEmpty { StrengthBadge(password: pw) }
             }
         } else if f.key == "totp" {
-            SecureOrPlainField(label: "code 2FA (clé ou lien otpauth://)", text: binding(f.key))
+            VStack(alignment: .leading, spacing: 8) {
+                SecureOrPlainField(label: "code 2FA (clé ou lien otpauth://)", text: binding(f.key))
+                TotpPreview(raw: fieldValues[f.key] ?? "")
+            }
         } else if f.secret {
             SecureOrPlainField(label: f.label, text: binding(f.key))
         } else if f.key == "address" || f.key == "publicKey" {
@@ -299,7 +307,7 @@ struct ItemEditorView: View {
         for (k, v) in fieldValues { it.setField(k, v.trimmingCharacters(in: k == "password" ? [] : .whitespacesAndNewlines)) }
         it.custom = custom
         it.tags = tagsText.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        model.save(it)
+        failure = model.save(it)
     }
 }
 
@@ -325,6 +333,28 @@ struct SecureOrPlainField: View {
                 Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(Theme.quiet) }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(visible ? "Masquer" : "Afficher")
+            }
+        }
+    }
+}
+
+/// Code en direct sous la clé 2FA : il doit être celui que le site attend.
+private struct TotpPreview: View {
+    @EnvironmentObject var model: AppModel
+    let raw: String
+
+    var body: some View {
+        if !raw.trimmingCharacters(in: .whitespaces).isEmpty {
+            TimelineView(.periodic(from: Date(timeIntervalSince1970: 0), by: 1)) { context in
+                if let now = try? Totp.code(raw, at: context.date) {
+                    HStack(spacing: 8) {
+                        Text(model.hidesSecrets ? "••• •••" : Theme.spaced(now.code)).font(.system(.body, design: .monospaced).weight(.semibold))
+                        Text("encore \(now.secondsLeft) s").font(.footnote).monospacedDigit().foregroundStyle(Theme.quiet)
+                    }
+                    .accessibilityElement(children: .combine)
+                } else {
+                    Text("Cette clé n'est pas lisible : recopie-la depuis le site.").font(.footnote).foregroundStyle(Theme.warn)
+                }
             }
         }
     }

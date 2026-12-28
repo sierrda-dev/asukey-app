@@ -94,12 +94,6 @@ enum Theme {
     /// Icône d'un coffre, en symbole SF : toutes celles du Mac sont dessinées.
     static func vaultSymbol(_ icon: String) -> String { Vault.vaultSymbol(icon) }
 
-    /// Icônes proposées pour un coffre, une partie de `Vault.vaultIconGroups` ; vide : la première lettre de son nom.
-    static let vaultIcons: [(key: String, name: String)] = [
-        ("", "Première lettre"), ("lock", "Cadenas"), ("home", "Maison"), ("briefcase", "Travail"), ("people", "Personnes"), ("heart", "Cœur"),
-        ("card", "Carte bancaire"), ("code", "Code"), ("game", "Jeux"), ("plane", "Voyage"), ("school", "Études"), ("star", "Étoile"), ("shield", "Bouclier"),
-    ]
-
     /// Couleurs proposées pour un coffre, les mêmes que sur Mac et Windows : un coffre reçoit ainsi la même couleur partout.
     static let vaultPresets: [(hex: String, name: String)] = Vault.vaultPalette
 

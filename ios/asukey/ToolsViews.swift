@@ -297,9 +297,8 @@ private struct AlertRow: View {
                     .fixedSize()
             }
         }
-        // Lien invisible sous la ligne : pas de flèche à côté du bouton.
-        .background { NavigationLink(value: Route.item(item.id)) { EmptyView() }.opacity(0) }
-        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+        .modifier(OpensItem(id: item.id))
+        .listRowSeparator(.hidden).listRowBackground(OpenRowTint(id: item.id))
         .contextMenu { ItemMenu(item: item) }
         .swipeActions {
             if editable { Button("Ignorer", systemImage: "bell.slash") { model.setIgnored(item, kind: kind.rawValue, true) }.tint(Theme.control) }

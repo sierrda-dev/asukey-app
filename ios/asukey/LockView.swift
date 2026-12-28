@@ -18,6 +18,7 @@ struct LockView: View {
     @State private var pose = Pose.asleep
     @State private var pulse = 0
     @State private var confirmForget = false
+    @State private var recovering = false
     @State private var needsSecretKey = false
     /// Face ID a été proposé, ou n'a pas à l'être : le mot de passe peut s'afficher.
     @State private var ready = false
@@ -31,7 +32,7 @@ struct LockView: View {
             switch self {
             case .asleep: return .asleep
             case .peeking: return .peeking
-            case .watching: return .lookingUp
+            case .watching: return LockView.touch ? .focused : .lookingUp
             case .drowsy: return .drowsy
             case .surprised: return .surprised
             case .happy: return .happy
@@ -42,8 +43,11 @@ struct LockView: View {
         var lift: CGFloat { up ? -65 : self == .asleep ? -48 : self == .watching ? -59 : -52 }
         var tilt: Double { up || self == .watching ? 0 : self == .asleep ? -4 : self == .peeking ? -1 : -2 }
         /// Endormie, ses yeux restent au-dessus de la photo.
-        var face: CGFloat { self == .home ? 0 : up ? -2 : self == .watching ? -9 : -19 }
+        var face: CGFloat { self == .home ? 0 : up ? -2 : self == .watching ? (LockView.touch ? -14 : -9) : -19 }
     }
+
+    /// Touch ID (iPhone Duo, certains iPad) : rien à regarder en haut de l'écran, Suki suit le doigt des yeux.
+    fileprivate static let touch = Keychain.biometrySymbol == "touchid"
 
     /// Côté de la photo ; Suki dépasse autour (`Suki.large`).
     private static let side: CGFloat = 80
@@ -55,10 +59,11 @@ struct LockView: View {
     private var bare: Bool { !ready || model.scanning || model.waking != nil }
 
     var body: some View {
-        GeometryReader { geo in
+        FoldAware { GeometryReader { geo in
+            let short = geo.size.height < 380   // iPhone Duo fermé, clavier ouvert
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: 16)
+                    Spacer(minLength: short ? 0 : 16)
                     portrait
                     Group {
                         VStack(spacing: 5) {
@@ -67,10 +72,10 @@ struct LockView: View {
                         }
                         .multilineTextAlignment(.center)
                         .padding(.top, 10)
-                        panel.padding(.top, 34).opacity(bare ? 0 : 1).accessibilityHidden(bare)
+                        panel.padding(.top, short ? 14 : 34).opacity(bare ? 0 : 1).accessibilityHidden(bare)
                     }
                     .opacity(gliding ? 0 : 1)
-                    Spacer(minLength: 16)
+                    Spacer(minLength: short ? 0 : 16)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 24)
@@ -81,7 +86,8 @@ struct LockView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollClipDisabled()
             .overlay(alignment: .topTrailing) { menu.opacity(bare ? 0 : 1).disabled(bare) }
-        }
+        } }
+        .sheet(isPresented: $recovering) { RecoverySheet().environmentObject(model) }
         .background(Theme.page.opacity(gliding ? 0 : 1).ignoresSafeArea())
         .allowsHitTesting(!gliding)
         .confirmationDialog("Ouvrir un autre coffre ?", isPresented: $confirmForget, titleVisibility: .visible) {
@@ -233,6 +239,8 @@ struct LockView: View {
                 Text(message).font(.callout).foregroundStyle(Theme.alert).multilineTextAlignment(.center)
                     .opacity(model.waking == nil ? 1 : 0)   // ouvert ensuite par Face ID : l'erreur n'a plus lieu d'être
             }
+            Button { recovering = true } label: { Text("Mot de passe oublié ?").foregroundStyle(Theme.accent).frame(minHeight: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
         }
         .disabled(busy || bare)
     }
