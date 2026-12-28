@@ -1,6 +1,6 @@
 # asukey
 
-Gestionnaire de mots de passe **local** pour Windows 11. Tes mots de passe restent sur ton ordinateur, dans un fichier chiffré. Tu n’as pas de compte en ligne à créer.
+Gestionnaire de mots de passe **local** pour Windows 11{{PLATFORMS}}. Tes mots de passe restent sur ton ordinateur, dans un fichier chiffré. Tu n’as pas de compte en ligne à créer.
 
 **Dernière version : {{VERSION}}** ({{DATE}})
 
@@ -15,7 +15,9 @@ Gestionnaire de mots de passe **local** pour Windows 11. Tes mots de passe reste
 
 {{NOTES}}
 
-## Installer avec l’installateur
+{{MACNOTES}}
+
+## Installer sous Windows avec l’installateur
 
 1. Télécharge `asukey-{{VERSION}}-setup.exe` depuis la [page de téléchargement]({{SITE}}), ou depuis la [dernière version](https://github.com/{{REPO}}/releases/latest).
 2. Double-clic sur ce fichier.
@@ -28,11 +30,17 @@ Si asukey **0.4.2** est déjà installé hors du Microsoft Store, cette copie ne
 
 Le plus simple reste le Microsoft Store, quand le bouton est proposé plus haut : pas d’avertissement, mises à jour automatiques.
 
+{{MACINSTALL}}
+
+## Et sur iPhone ?
+
+La version iPhone est en test et n’est pas encore publiée.
+
 ## Sécurité
 
-Les paquets sont signés par le certificat [asukey.cer]({{SITE}}/asukey.cer). Un **certificat** est une signature numérique : Windows s’en sert pour vérifier que la mise à jour vient bien du même éditeur. Windows refuse une mise à jour signée par un autre certificat.
+Les paquets Windows sont signés par le certificat [asukey.cer]({{SITE}}/asukey.cer). Un **certificat** est une signature numérique : Windows s’en sert pour vérifier que la mise à jour vient bien du même éditeur. Windows refuse une mise à jour signée par un autre certificat.
 
-Le site ne reçoit rien de ton coffre. L’application y lit seulement [version.json]({{SITE}}/version.json), un petit fichier qui indique s’il existe une version plus récente.
+{{MACSECURITY}}Le site ne reçoit rien de ton coffre. L’application y lit seulement [version.json]({{SITE}}/version.json), un petit fichier qui indique s’il existe une version plus récente.
 
 Politique de confidentialité : [confidentialite.html](confidentialite.html) · Conditions : [CONDITIONS.md](CONDITIONS.md).
 

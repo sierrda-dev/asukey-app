@@ -58,8 +58,8 @@ par un asukey officiel. C'est voulu.
   - `extension` — zips des boutiques (Chrome, Edge, Firefox).
 - Job CI `windows-setup-exe` : vérifie que `tools/setup/Make-SetupExe.ps1` enveloppe un dossier d’installation factice en `.exe`.
   L’archive reste à l’intérieur de l’EXE. Aucun installateur n’est publié. L’EXE officiel se fabrique sur le PC de l’éditeur avec `tools/release.ps1`.
-- Workflow manuel `.github/workflows/mac-dmg.yml` : artefact `asukey-mac-dmg` (ad hoc sans secrets Apple ;
-  notarié si `ASUKEY_MAC_*` sont configurés — `docs/MAC-PUBLICATION.md`). Ce workflow n’est pas lancé
+- Workflow manuel `.github/workflows/mac-dmg.yml` : artefact `asukey-mac-dmg` (notarié avec les secrets
+  `ASUKEY_MAC_*`), ou `asukey-mac-dmg-essai` en décochant `notarize` (`docs/MAC-PUBLICATION.md`). Ce workflow n’est pas lancé
   à chaque push : le DMG n’est donc pas un artefact automatique comme le MSIX ou l’APK.
 
 ### Vérifier une version publiée

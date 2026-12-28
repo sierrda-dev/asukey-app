@@ -319,7 +319,22 @@ private struct AboutSettings: View {
             Section {
                 LabeledContent("Éditeur", value: "sierrda-dev")
                 Link("Site d'asukey", destination: URL(string: "https://sierrda-dev.github.io/asukey/")!)
-                Link("Confidentialité", destination: URL(string: "https://sierrda-dev.github.io/asukey/confidentialite.html")!)
+                Link("Confidentialité", destination: ThirdPartyNotices.privacyURL)
+            }
+            Section("Composants tiers") {
+                NavigationLink(ThirdPartyNotices.appleResourcesTitle) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text(ThirdPartyNotices.appleResourcesLicense).font(.callout).textSelection(.enabled)
+                            Link("Voir le projet", destination: ThirdPartyNotices.appleResourcesURL)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(20)
+                    }
+                    .background(Theme.page)
+                    .navigationTitle("Licence MIT")
+                    .navigationBarTitleDisplayMode(.inline)
+                }
             }
         }
     }

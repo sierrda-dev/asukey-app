@@ -4,7 +4,7 @@
 # Identité du produit) :
 #   powershell -ExecutionPolicy Bypass -File tools\store.ps1 `
 #       -IdentityName "12345sierrda-dev.asukey" -Publisher "CN=XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" -PublisherDisplayName "sierrda-dev"
-# Elles sont alors retenues dans release\store-identite.json (jamais envoyé sur GitHub). Les fois suivantes :
+# Elles sont alors retenues dans %APPDATA%\Coffre-publication\store-identite.json (jamais envoyé sur GitHub). Les fois suivantes :
 #   powershell -ExecutionPolicy Bypass -File tools\store.ps1
 # Le script produit release\store\asukey_<version>_x64.msixupload et _arm64.msixupload, à déposer ensemble dans « Packages » de la soumission.
 # Différences avec la version distribuée par GitHub :
@@ -29,7 +29,8 @@ if (-not $SansCloud -and -not (Test-Path (Join-Path $root 'src\Asukey.Core\Sync\
 }
 
 # Identité du Store : donnée ici, ou retenue depuis la dernière fois (0.1.7).
-$identityFile = Join-Path $root 'release\store-identite.json'
+. "$PSScriptRoot\release-checks.ps1"
+$identityFile = Move-LegacyStoreIdentity $root
 $where = "Espace partenaires › ton application › Gestion des produits › Identité du produit"
 function Test-StoreIdentity($name, $publisher, $display) {
     # Valeurs réelles attendues, pas les exemples de la documentation (« … », « XXXX », « <…> »).
@@ -40,11 +41,11 @@ function Test-StoreIdentity($name, $publisher, $display) {
 if ($IdentityName -or $Publisher -or $PublisherDisplayName) {
     if (-not ($IdentityName -and $Publisher -and $PublisherDisplayName)) { throw "Donne les trois valeurs ensemble : -IdentityName, -Publisher et -PublisherDisplayName ($where)." }
     Test-StoreIdentity $IdentityName $Publisher $PublisherDisplayName
-    New-Item -ItemType Directory -Force (Split-Path $identityFile) | Out-Null
-    @{ IdentityName = $IdentityName; Publisher = $Publisher; PublisherDisplayName = $PublisherDisplayName } | ConvertTo-Json | Set-Content $identityFile -Encoding UTF8
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($identityFile))
+    @{ IdentityName = $IdentityName; Publisher = $Publisher; PublisherDisplayName = $PublisherDisplayName } | ConvertTo-Json | Set-Content -LiteralPath $identityFile -Encoding UTF8
 }
-elseif (Test-Path $identityFile) {
-    $saved = Get-Content $identityFile -Raw -Encoding UTF8 | ConvertFrom-Json
+elseif (Test-Path -LiteralPath $identityFile) {
+    $saved = Get-Content -LiteralPath $identityFile -Raw -Encoding UTF8 | ConvertFrom-Json
     if (-not $IdentityName) { $IdentityName = $saved.IdentityName }
     if (-not $Publisher) { $Publisher = $saved.Publisher }
     if (-not $PublisherDisplayName) { $PublisherDisplayName = $saved.PublisherDisplayName }

@@ -31,6 +31,9 @@ $setupName = [IO.Path]::GetFileName(([Uri]$info.setup).AbsolutePath)
 $setupHash = $info.sha256.PSObject.Properties | Where-Object { $_.Name -eq $setupName } | Select-Object -First 1
 if (-not $setupHash) { throw "ALERTE : version.json n'a pas l'empreinte de $setupName." }
 
+. "$PSScriptRoot\release-checks.ps1"
+Assert-MacManifest $info 'sierrda-dev/asukey'
+
 $base = "https://github.com/sierrda-dev/asukey/releases/download/v$($info.version)"
 $problems = 0
 foreach ($p in $info.sha256.PSObject.Properties) {

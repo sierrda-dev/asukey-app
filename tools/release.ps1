@@ -40,7 +40,7 @@ param(
     [switch]$NoSmokeTest,
     [switch]$NoPsl,
     [switch]$SansCloud,
-    # Chemin du dmg Mac (sinon cherche macos\dist\asukey-*-mac.dmg puis Téléchargements).
+    # Chemin du dmg Mac asukey-<version>-mac.dmg (sinon cherche ce seul fichier dans macos\dist).
     [string]$MacDmg = '',
     # Refuse de publier sans dmg Mac (jour de sortie Mac).
     [switch]$RequireMac
@@ -90,6 +90,13 @@ if (-not $SansCloud -and -not (Test-Path (Join-Path $root 'src\Asukey.Core\Sync\
     throw "src\Asukey.Core\Sync\CloudApps.Local.cs est absent : la synchro OneDrive et Google Drive serait désactivée. Remets ta copie de ce fichier (ou ajoute -SansCloud pour publier sans)."
 }
 Write-Host "Clé de signature des versions : prête"
+. "$PSScriptRoot\release-checks.ps1"
+# dmg Mac (facultatif) : contrôlé avant de compiler. Seul asukey-<version>-mac.dmg, construit en mode publication,
+# signé et notarisé, est accepté. Sans dmg, version.json n'a pas de champ « mac » : le client Mac n'offre pas de mise à jour.
+$macDmgPath = Find-MacDmg -Preferred $MacDmg -Root $root -Version $version
+if (-not $macDmgPath -and $RequireMac) {
+    throw "Aucun dmg Mac (macos\dist\asukey-$version-mac.dmg ou -MacDmg). Voir docs\MAC-PUBLICATION.md."
+}
 $publisher = $manifest.Package.Identity.Publisher
 $out = Join-Path $root "release"
 $payload = Join-Path $out "asukey-$version"
@@ -120,7 +127,12 @@ if (-not $cert) {
 Write-Host "Certificat : $($cert.Thumbprint) (expire le $($cert.NotAfter.ToString('d')))"
 
 # ---------- Paquets MSIX ----------
-if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+if ($macDmgPath -and $macDmgPath.StartsWith($out + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Le dmg Mac est dans le dossier release, qui va être vidé : range-le dans macos\dist."
+}
+# L'identité du Microsoft Store survit au nettoyage (1.0.1).
+[void](Move-LegacyStoreIdentity $root)
+Clear-ReleaseFolder $out
 New-Item -ItemType Directory -Force "$payload\fichiers" | Out-Null
 $platforms = @('x64'); if ($Arm64) { $platforms += 'ARM64' }
 foreach ($p in $platforms) {
@@ -231,51 +243,15 @@ $utf8 = New-Object System.Text.UTF8Encoding $false
 # Installateur Windows : seul fichier public, téléchargé par les versions qui lisent « setup ».
 Copy-Item "$out\asukey-$version-setup.exe" $assets
 
-# dmg Mac (facultatif) : produit sur un Mac (macos/scripts/build-app.sh), puis joint à la version GitHub.
-# Sans dmg, version.json n'a pas de champ « mac » : le client Mac n'offre pas de mise à jour.
-function Find-MacDmg {
-    param([string]$Preferred, [string]$Root, [string]$Version)
-    if ($Preferred) {
-        if (-not (Test-Path -LiteralPath $Preferred)) { throw "dmg Mac introuvable : $Preferred" }
-        return (Resolve-Path -LiteralPath $Preferred).Path
-    }
-    $dist = Join-Path $Root 'macos\dist'
-    $candidates = @()
-    if (Test-Path $dist) {
-        $candidates += Get-ChildItem -Path $dist -Filter 'asukey-*-mac.dmg' -ErrorAction SilentlyContinue
-    }
-    $downloads = [IO.Path]::Combine($env:USERPROFILE, 'Downloads')
-    if (Test-Path $downloads) {
-        $candidates += Get-ChildItem -Path $downloads -Filter 'asukey-*-mac.dmg' -ErrorAction SilentlyContinue
-    }
-    if (-not $candidates) { return $null }
-    $exact = $candidates | Where-Object { $_.Name -eq "asukey-$Version-mac.dmg" } | Select-Object -First 1
-    if ($exact) { return $exact.FullName }
-    return ($candidates | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
-}
-$macDmgPath = Find-MacDmg -Preferred $MacDmg -Root $root -Version $version
 $macAssetName = $null
 if ($macDmgPath) {
-    $macAssetName = [IO.Path]::GetFileName($macDmgPath)
-    if ($macAssetName -notmatch '^asukey-.+-mac\.dmg$') {
-        throw "Le dmg Mac doit s'appeler asukey-<version>-mac.dmg (reçu : $macAssetName)."
-    }
+    $macAssetName = Get-MacDmgName $version
     Copy-Item -LiteralPath $macDmgPath -Destination (Join-Path $assets $macAssetName) -Force
+    # Contrôle refait sur la copie publiée, au cas où le fichier aurait changé pendant la compilation.
+    Assert-MacDmgSigned (Join-Path $assets $macAssetName) $version
     Write-Host "dmg Mac joint : $macAssetName" -ForegroundColor Green
-    $macPlist = Join-Path $root 'macos\Resources\Info.plist'
-    if (Test-Path $macPlist) {
-        $plistText = [IO.File]::ReadAllText($macPlist)
-        if ($plistText -match '<key>CFBundleShortVersionString</key>\s*<string>([^<]+)</string>') {
-            $macVer = $Matches[1]
-            if ($macVer -ne $version) {
-                Write-Warning "Info.plist Mac = $macVer, Directory.Build.props = $version. Le jour de sortie Mac, aligne avec macos/scripts/sync-version.sh (voir docs/MAC-PUBLICATION.md)."
-            }
-        }
-    }
-} elseif ($RequireMac) {
-    throw "Aucun dmg Mac (macos\dist\asukey-$version-mac.dmg ou -MacDmg). Voir docs\MAC-PUBLICATION.md."
 } else {
-    Write-Warning "Pas de dmg Mac : version.json sans champ « mac » (site sans bouton macOS). Pour l'exiger : -RequireMac."
+    Write-Warning "Pas de dmg Mac : version.json sans champ « mac » (le site n'affiche pas de lien macOS pour cette version). Pour l'exiger : -RequireMac."
 }
 
 # Microsoft Store (0.1.9) : installation conseillée en premier, quand l'identifiant est renseigné.
@@ -327,8 +303,17 @@ $info = [ordered]@{
     version = $version; date = (Get-Date -Format 'yyyy-MM-dd'); notes = $notes
     setup = "$releaseUrl/asukey-$version-setup.exe"; download = "https://github.com/$repo/releases/latest"; minimum = ''
 }
+$macSectionMd = ''
 if ($macAssetName) {
     $info.mac = "$releaseUrl/$macAssetName"
+    # Nouveautés propres au Mac (1.0.1), signées avec le reste. Sans elles, le Mac affiche « notes ».
+    $macSection = Get-ReleaseSection "$root\macos\NOTES-VERSION-MAC.md" $version
+    $macNotes = Get-ReleaseNotes $macSection
+    if ($macNotes.Count) {
+        $info.macNotes = [string[]]$macNotes
+        $macSectionMd = ($macSection -join "`n").Trim()
+    }
+    else { Write-Warning "macos\NOTES-VERSION-MAC.md n'a pas de section « ## $version » : le Mac affichera les nouveautés de docs\CHANGELOG.md." }
 }
 # Empreinte SHA-256 de chaque fichier publié (0.1.5) : couverte par la signature.
 $hashes = [ordered]@{}
@@ -337,6 +322,8 @@ $info.sha256 = $hashes
 # Fins de ligne LF : Windows PowerShell écrit des CRLF, que Git convertirait en LF à l'envoi du site ; la signature
 # porterait alors sur d'autres octets que ceux servis par GitHub Pages (correctif 0.1.5.1).
 $versionBytes = $utf8.GetBytes((($info | ConvertTo-Json -Depth 3) -replace "`r`n", "`n"))
+# Le site n'affiche le lien Mac que si « mac » et son empreinte désignent asukey-<version>-mac.dmg.
+Assert-MacManifest ($utf8.GetString($versionBytes) | ConvertFrom-Json) $repo
 [IO.File]::WriteAllBytes("$site\version.json", $versionBytes)
 # Signature des octets exacts de version.json (0.1.5).
 $signature = New-CoffreSignature $signingKey $versionBytes
@@ -360,7 +347,11 @@ Copy-Item "$root\docs\CHANGELOG.md" "$site\CHANGELOG.md"
 Copy-Item "$root\packaging\confidentialite.html" "$site\confidentialite.html"   # adresse demandée par le Microsoft Store
 Copy-Item "$root\docs\TERMS.md" "$site\CONDITIONS.md"   # lien « Conditions d'utilisation » de Réglages › À propos (0.1.6)
 $readme = Get-Content "$root\packaging\README-depot.md" -Raw -Encoding UTF8
-$macReadme = if ($macAssetName) { "- **macOS** : [asukey $version pour Mac]($releaseUrl/$macAssetName) (`.dmg`, notarisé si disponible)" } else { '' }
+$macReadme = if ($macAssetName) { "- **macOS** : [asukey $version pour Mac]($releaseUrl/$macAssetName) (`.dmg` notarisé, macOS 13 ou plus récent)" } else { '' }
+$macNotesMd = if ($macSectionMd) { "## Nouveautés sur Mac`n`n$macSectionMd" } else { '' }
+$macInstall = if ($macAssetName) { "## Installer sur Mac`n`n1. Télécharge ``$macAssetName`` depuis la [page de téléchargement]($siteUrl), ou depuis la [dernière version](https://github.com/$repo/releases/latest).`n2. Ouvre ce fichier et glisse asukey dans Applications.`n3. Crée ton coffre, ou ouvre celui de ton PC.`n`nIl faut macOS 13 ou plus récent, sur Apple Silicon ou Intel. asukey te propose ensuite chaque nouvelle version." } else { '' }
+$macSecurity = if ($macAssetName) { "La version Mac est signée et notarisée par Apple.`n`n" } else { '' }
+$readme = $readme.Replace('{{MACNOTES}}', $macNotesMd).Replace('{{PLATFORMS}}', $(if ($macAssetName) { ' et macOS' } else { '' })).Replace('{{MACINSTALL}}', $macInstall).Replace('{{MACSECURITY}}', $macSecurity)
 $readme = $readme.Replace('{{VERSION}}', $version).Replace('{{DATE}}', (Get-Date -Format 'd MMMM yyyy')).Replace('{{SITE}}', $siteUrl).Replace('{{RELEASE}}', $releaseUrl).Replace('{{REPO}}', $repo).Replace('{{NOTES}}', $sectionMd).Replace('{{STORE}}', $(if ($storeUrl) { "- **Installer** : [Microsoft Store]($storeUrl) (conseillé : mises à jour automatiques)" } else { '' })).Replace('{{MAC}}', $macReadme)
 [IO.File]::WriteAllText("$site\README.md", $readme, $utf8)
 
@@ -372,7 +363,7 @@ if ($Publish) {
     $sums = (Get-ChildItem $assets | ForEach-Object { "| ``$($_.Name)`` | ``$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())`` |" }) -join "`n"
     $body = @"
 $sectionMd
-
+$(if ($macNotesMd) { "`n$macNotesMd`n" })
 ## Installer ou mettre à jour
 
 $(if ($storeUrl) { "- **Conseillé : [Microsoft Store]($storeUrl)**. Aucun avertissement de Windows, mises à jour automatiques.`n" })- **asukey déjà installé** (version qui lit l'installateur) : asukey te propose cette version tout seul (au déverrouillage, une fois par jour), ou Réglages › À propos › **Rechercher une mise à jour**. Il télécharge **asukey-$version-setup.exe** et vérifie l'empreinte signée.
@@ -420,6 +411,16 @@ Annonce de version signée (``version.sig``, ECDSA P-256) : asukey 0.1.5 et plus
     $html = [IO.File]::ReadAllText($homePage)
     $html = [regex]::Replace($html, "(github\.com/$([regex]::Escape($repo))/releases/download/)v[0-9.]+/asukey-[0-9.]+-setup\.exe", "`${1}v$version/asukey-$version-setup.exe")
     $html = [regex]::Replace($html, 'asukey-[0-9]+(?:\.[0-9]+)+-setup\.exe', "asukey-$version-setup.exe")
+    if ($macAssetName) {
+        $html = Update-MacLinks $html $repo $version
+        if (-not (Test-MacLink $html "$releaseUrl/$macAssetName")) { Write-Warning "La page d'accueil du site ne propose pas $macAssetName : vérifie index.html du dépôt $repo." }
+        foreach ($other in Get-ChildItem -LiteralPath $pages -Filter '*.html' -File | Where-Object { $_.Name -ne 'index.html' }) {
+            $before = [IO.File]::ReadAllText($other.FullName)
+            $after = Update-MacLinks $before $repo $version
+            if ($after -cne $before) { [IO.File]::WriteAllText($other.FullName, $after, $utf8) }
+        }
+    }
+    elseif ($html -match 'asukey-[0-9.]+-mac\.dmg') { Write-Warning "La page d'accueil du site garde son lien Mac précédent : cette version n'a pas de dmg Mac." }
     [IO.File]::WriteAllText($homePage, $html, $utf8)
     if (-not $html.Contains("$releaseUrl/asukey-$version-setup.exe")) { Write-Warning "La page d'accueil du site ne propose pas asukey-$version-setup.exe : vérifie ses liens de téléchargement." }
     Copy-Item "$site\.nojekyll" $pages -Force
