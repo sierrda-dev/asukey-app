@@ -91,25 +91,10 @@ enum Theme {
         }
     }
 
-    /// Icône d'un coffre : clés de VaultLook.Icons (Windows 0.2.0) traduites en symboles SF.
-    static func vaultSymbol(_ icon: String) -> String {
-        switch icon {
-        case "briefcase": return "briefcase.fill"
-        case "home": return "house.fill"
-        case "people": return "person.2.fill"
-        case "heart": return "heart.fill"
-        case "card": return "creditcard.fill"
-        case "code": return "chevron.left.forwardslash.chevron.right"
-        case "game": return "gamecontroller.fill"
-        case "plane": return "airplane"
-        case "school": return "graduationcap.fill"
-        case "star": return "star.fill"
-        case "shield": return "shield.fill"
-        default: return "lock.fill"
-        }
-    }
+    /// Icône d'un coffre, en symbole SF : toutes celles du Mac sont dessinées.
+    static func vaultSymbol(_ icon: String) -> String { Vault.vaultSymbol(icon) }
 
-    /// Icônes proposées pour un coffre, mêmes clés que `Vault.vaultIcons` ; vide : la première lettre de son nom.
+    /// Icônes proposées pour un coffre, une partie de `Vault.vaultIconGroups` ; vide : la première lettre de son nom.
     static let vaultIcons: [(key: String, name: String)] = [
         ("", "Première lettre"), ("lock", "Cadenas"), ("home", "Maison"), ("briefcase", "Travail"), ("people", "Personnes"), ("heart", "Cœur"),
         ("card", "Carte bancaire"), ("code", "Code"), ("game", "Jeux"), ("plane", "Voyage"), ("school", "Études"), ("star", "Étoile"), ("shield", "Bouclier"),

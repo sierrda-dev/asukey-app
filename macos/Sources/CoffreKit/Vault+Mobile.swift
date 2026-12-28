@@ -8,8 +8,6 @@ import Foundation
 // MARK: - Coffres et profil
 
 extension Vault {
-    /// Icônes des coffres, mêmes clés que VaultLook.Icons (Windows 0.2.0).
-    public static let vaultIcons = ["lock", "briefcase", "home", "people", "heart", "card", "code", "game", "plane", "school", "star", "shield"]
     /// Couleurs des coffres, mêmes valeurs que VaultLook.Colors.
     public static let vaultColors = ["#1a6ef5", "#7c4dff", "#e5484d", "#f5a623", "#1fa463", "#00a3bf", "#d6409f", "#596273"]
 

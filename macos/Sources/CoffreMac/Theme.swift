@@ -82,33 +82,10 @@ enum Theme {
         return Color(red: h.r, green: h.g, blue: h.b)
     }
 
-    /// Icône d'un coffre : clés de VaultLook.Icons (Windows 0.2.0) traduites en symboles SF.
+    /// Icône d'un coffre, ou celle de son type quand aucune n'est choisie.
     static func vaultSymbol(_ ref: Vault.VaultRef) -> String {
-        Vault.vaultIcons.contains(ref.icon) ? vaultSymbol(ref.icon) : ref.shared ? "person.2.fill" : "lock.fill"
+        Vault.vaultIcons.contains(ref.icon) ? Vault.vaultSymbol(ref.icon) : ref.shared ? "person.2.fill" : "lock.fill"
     }
-
-    static func vaultSymbol(_ icon: String) -> String {
-        switch icon {
-        case "briefcase": return "briefcase.fill"
-        case "home": return "house.fill"
-        case "people": return "person.2.fill"
-        case "heart": return "heart.fill"
-        case "card": return "creditcard.fill"
-        case "code": return "chevron.left.forwardslash.chevron.right"
-        case "game": return "gamecontroller.fill"
-        case "plane": return "airplane"
-        case "school": return "graduationcap.fill"
-        case "star": return "star.fill"
-        case "shield": return "shield.fill"
-        default: return "lock.fill"
-        }
-    }
-
-    /// Icônes proposées pour un coffre, mêmes clés que `Vault.vaultIcons` ; vide : la première lettre de son nom.
-    static let vaultIcons: [(key: String, name: String)] = [
-        ("", "Première lettre"), ("lock", "Cadenas"), ("home", "Maison"), ("briefcase", "Travail"), ("people", "Personnes"), ("heart", "Cœur"),
-        ("card", "Carte bancaire"), ("code", "Code"), ("game", "Jeux"), ("plane", "Voyage"), ("school", "Études"), ("star", "Étoile"), ("shield", "Bouclier"),
-    ]
 
     static func symbol(_ c: Category) -> String {
         switch c {
@@ -254,7 +231,7 @@ struct VaultPill: View {
             .overlay {
                 Group {
                     if Vault.vaultIcons.contains(icon) {
-                        Image(systemName: Theme.vaultSymbol(icon)).font(.system(size: height * 0.52, weight: .semibold))
+                        Image(systemName: Vault.vaultSymbol(icon)).font(.system(size: height * 0.52, weight: .semibold))
                     } else {
                         Text(name.first(where: \.isLetter).map { String($0).uppercased() } ?? "•").font(.system(size: height * 0.62, weight: .bold, design: .rounded))
                     }

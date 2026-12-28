@@ -54,6 +54,9 @@ enum Motion {
     static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * pace * 1_000_000_000)) }
     static var pop: Animation? { reduced ? nil : .spring(response: 0.32, dampingFraction: 0.86) }
 
+    /// Barre latérale qui se range ou revient : départ et arrivée en douceur.
+    static var slide: Animation? { reduced ? nil : .timingCurve(0.35, 0, 0.1, 1, duration: 0.42 * pace) }
+
     static func popping(from anchor: UnitPoint) -> AnyTransition {
         reduced ? .opacity : .scale(scale: 0.72, anchor: anchor).combined(with: .opacity)
     }
