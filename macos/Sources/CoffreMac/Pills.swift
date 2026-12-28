@@ -54,6 +54,9 @@ enum Motion {
     static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * pace * 1_000_000_000)) }
     static var pop: Animation? { reduced ? nil : .spring(response: 0.32, dampingFraction: 0.86) }
 
+    /// Suki revient des Réglages : elle dépasse un peu sa place, puis s'y pose.
+    static var comeBack: Animation? { reduced ? nil : .spring(response: 0.45 * pace, dampingFraction: 0.62) }
+
     /// Barre latérale qui se range ou revient : départ et arrivée en douceur.
     static var slide: Animation? { reduced ? nil : .timingCurve(0.35, 0, 0.1, 1, duration: 0.42 * pace) }
 
@@ -340,6 +343,7 @@ struct PillLayer: View {
 /// En tête de la Sentinelle et du changement pas à pas : le visage de Suki, ce qu'il faut faire, et le bouton.
 /// `step` : étape en cours sur trois.
 struct PillHero: View {
+    @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var suki = Suki.always
     let mood: Mood
     let title: String
@@ -351,7 +355,12 @@ struct PillHero: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            if suki != Suki.never { SukiFace(mood: mood, width: narrow ? 88 : 112) }
+            if suki != Suki.never {
+                SukiFace(mood: mood, width: narrow ? 88 : 112)
+                    // Pas de Suki pendant les Réglages ; sa place reste, la page ne bouge pas.
+                    .opacity(model.settingsInFront ? 0 : 1)
+                    .animation(model.settingsInFront ? Motion.pop : Motion.comeBack, value: model.settingsInFront)
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 19, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)

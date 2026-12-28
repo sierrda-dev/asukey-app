@@ -234,9 +234,12 @@ public sealed class MainWindow : Window
         CaptionOnDark(Theme.Dark);
         ApplyZoom();
         if (Shell == null) { ShowLock(); return; }
-        Shell = new ShellView(_host, this);
-        _content.Content = Shell;
-        if (settingsSection != null) Shell.ShowSettings(settingsSection);
+        Suki.Hold(() =>
+        {
+            Shell = new ShellView(_host, this);
+            _content.Content = Shell;
+            if (settingsSection != null) Shell.ShowSettings(settingsSection); // Suki n'apparaît pas entre les deux
+        });
     }
 
     /// <summary>Boutons de la barre de titre en blanc (écran de verrouillage « verre », thème sombre) ou en noir.</summary>

@@ -237,7 +237,7 @@ struct SettingsFeedback: ViewModifier {
     @AppStorage(Suki.key) private var mode = Suki.always
 
     func body(content: Content) -> some View {
-        let face = mode != Suki.never && model.ready
+        let corner = mode != Suki.never && model.ready // sans son visage : Suki n'est pas dans les Réglages
         content
             .background(SettingsWindowWatch { front in
                 if model.settingsInFront != front { model.settingsInFront = front }
@@ -248,19 +248,19 @@ struct SettingsFeedback: ViewModifier {
                 if model.editingInSettings { model.editing = nil }
                 if model.toastInSettings { model.dismissToast() }
             })
-            .overlay(alignment: face ? .bottomTrailing : .bottom) {
+            .overlay(alignment: corner ? .bottomTrailing : .bottom) {
                 if model.toastInSettings, let text = model.toast {
-                    PillBubble(mood: model.toastSecret ? .away : .calm, face: face, title: text,
+                    PillBubble(mood: .calm, face: false, title: text,
                                action: model.toastUndo?.label, run: {
                                    let action = model.toastUndo
                                    withAnimation(Motion.pop) { model.dismissToast() }
                                    action?.perform()
                                })
-                        .frame(maxWidth: 560, alignment: face ? .trailing : .center)
+                        .frame(maxWidth: 560, alignment: corner ? .trailing : .center)
                         .allowsHitTesting(model.toastUndo != nil)
                         .padding(Theme.dockBottom)
                         .id(text)
-                        .transition(Motion.popping(from: face ? .bottomTrailing : .bottom))
+                        .transition(Motion.popping(from: corner ? .bottomTrailing : .bottom))
                 }
             }
             .animation(Motion.pop, value: model.toastInSettings ? model.toast : nil)

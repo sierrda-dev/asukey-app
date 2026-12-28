@@ -120,6 +120,19 @@ public sealed partial class ShellView
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1600, 860)); Navigate("all"); Select(Id("Nébula Mail"));
         ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-large-options");
         await ((ItemDetail)_detail.Content).CaptureArchiveAsync(); await Shot("message-annuler");
+        // Suki s'en va en entrant dans les réglages, y laisse les messages sans visage, et remonte au retour.
+        await Task.Delay(10500); // « Annuler » est passé
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860)); Select(Id("Marché Vert")); await Task.Delay(900);
+        Motion.Force = true;
+        ShowSettings(T("Apparence")); await ScreenAsync(window, "suki-part", 60, 130, 190, 700);
+        window.Suki.Say(T("Mot de passe copié")); await Shot("suki-message-reglages"); await Task.Delay(2500);
+        window.ReloadAppearance(T("Apparence")); await ScreenAsync(window, "suki-reste-partie", 60, 150, 700);
+        var shell = window.Shell!; // l'apparence rechargée a refait la page
+        shell.Navigate("all"); await ScreenAsync(window, "suki-revient", 60, 120, 180, 260, 360, 500, 1800);
+        shell.ShowSettings(T("Apparence")); await Task.Delay(90); shell.Navigate("all"); await ScreenAsync(window, "suki-aller-retour", 60, 300, 1800);
+        window.Suki.CaptureAsk(); await Task.Delay(500); // un conseil ouvert s'en va avec elle
+        shell.ShowSettings(T("Apparence")); await ScreenAsync(window, "suki-conseil-part", 60, 130, 700); shell.Navigate("all");
+        Motion.Force = false;
     }
 
     /// <summary>Suki partout : la pilule au-dessus du bureau, page par page.</summary>

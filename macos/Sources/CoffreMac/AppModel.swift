@@ -71,7 +71,10 @@ final class AppModel: ObservableObject {
         didSet { if error != nil && oldValue == nil { errorInSettings = settingsInFront } }
     }
     /// Les Réglages sont la fenêtre de devant : messages, erreurs et feuilles s'y ouvrent.
-    @Published var settingsInFront = false
+    /// Suki leur laisse la place, et revient quand on retrouve la fenêtre du coffre.
+    @Published var settingsInFront = false {
+        didSet { if settingsInFront { sukiOpen = nil } }
+    }
     @Published private(set) var errorInSettings = false
     @Published private(set) var toastInSettings = false
     @Published private(set) var updateInSettings = false

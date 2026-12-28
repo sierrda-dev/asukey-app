@@ -40,6 +40,7 @@ Première version publique : **1.0.1**, comme Windows. Toutes les rubriques ci-d
 
 ## Prévu (travail du 27 décembre 2026) : interface plus cohérente
 
+- **Suki et les Réglages** : elle s'en va quand la fenêtre des Réglages s'ouvre, et remonte avec un sourire dès que tu reviens au coffre.
 - **Suki** : ses conseils suivent l'écran affiché, proposent une action et donnent la date d'expiration. Le clavier entre dans sa bulle et Échap la replie.
 - **Mot de passe oublié ?** : sur l'écran verrouillé et à l'accueil, la clé de récupération du kit d'urgence rouvre le coffre et pose un nouveau mot de passe maître.
 - **Changer le mot de passe maître** demande l'actuel, puis le nouveau deux fois.

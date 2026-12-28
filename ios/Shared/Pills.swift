@@ -21,6 +21,9 @@ enum Motion {
     static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * pace * 1_000_000_000)) }
     static var pop: Animation? { reduced ? nil : .spring(response: 0.32, dampingFraction: 0.86) }
 
+    /// Suki revient des Réglages : elle dépasse un peu sa place, puis s'y pose.
+    static var comeBack: Animation? { reduced ? nil : .spring(response: 0.45 * pace, dampingFraction: 0.62) }
+
     static func popping(from anchor: UnitPoint) -> AnyTransition {
         reduced ? .opacity : .scale(scale: 0.72, anchor: anchor).combined(with: .opacity)
     }

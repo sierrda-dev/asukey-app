@@ -158,6 +158,7 @@ enum Captures {
             await stability(model, main, out, theme, vault.deletingLastPathComponent())
             if theme == "light" { await details(model, main, out, theme, vault) }
             await anywhere(model, main, out, theme, password)
+            await settingsAway(model, main, out, theme)
             for tab in SettingsView.groups.flatMap(\.panes).map(\.id) {
                 ProfileFooter.openSettings(tab: tab)
                 try? await Task.sleep(nanoseconds: 900_000_000)
@@ -515,6 +516,30 @@ enum Captures {
     }
 
     /// Image prise pendant une animation, `ms` millisecondes plus tard.
+    /// Suki s'en va quand les Réglages s'ouvrent, et remonte quand on revient au coffre, qu'ils soient fermés ou restent derrière.
+    private static func settingsAway(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String) async {
+        model.selections = model.items.first { $0.title.hasPrefix("Nébula Mail") }.map { [$0.id] } ?? []
+        await shot(main, out, "\(theme)-14-suki-avant")
+        for (name, close) in [("ferme", true), ("derriere", false)] {
+            ProfileFooter.openSettings(tab: "general")
+            for _ in 0..<60 where !model.settingsInFront { try? await Task.sleep(nanoseconds: 50_000_000) }
+            print("Réglages devant, Suki partie : \(model.settingsInFront ? "ok" : "raté")")
+            await moment(main, out, "\(theme)-14-suki-partie-\(name)", 1_200)
+            Motion.pace = 10
+            if close { NSApp.windows.filter { $0 !== main && $0.isVisible && $0.styleMask.contains(.titled) }.forEach { $0.close() } }
+            main?.makeKeyAndOrderFront(nil)
+            for _ in 0..<60 where model.settingsInFront { try? await Task.sleep(nanoseconds: 50_000_000) }
+            print("Retour au coffre, Suki revient : \(model.settingsInFront ? "raté" : "ok")")
+            await moment(main, out, "\(theme)-14-suki-revient-\(name)-1", 300)
+            await moment(main, out, "\(theme)-14-suki-revient-\(name)-2", 900)
+            await moment(main, out, "\(theme)-14-suki-revient-\(name)-3", 3_500)
+            Motion.pace = 1
+            try? await Task.sleep(nanoseconds: 9_000_000_000)
+        }
+        await moment(main, out, "\(theme)-14-suki-revenue", 0)
+        model.selections = []
+    }
+
     private static func moment(_ window: NSWindow?, _ out: URL, _ name: String, _ ms: UInt64) async {
         try? await Task.sleep(nanoseconds: ms * 1_000_000)
         await take(window, out, name)

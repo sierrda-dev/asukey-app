@@ -99,18 +99,22 @@ struct SukiDock: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var mode = Suki.always
     @FocusState private var focused: Bool
+    /// Elle sourit en revenant des Réglages, puis reprend son expression.
+    @State private var smiling = false
 
     var body: some View {
+        // Réglages devant : elle glisse sous le bord de la fenêtre, et remonte quand on revient au coffre.
+        let away = model.settingsInFront
         let gliding = model.waking == .gliding
         let open = model.ready || gliding
         let shown = mode != Suki.never
         // Un seul visage à la fois : la Sentinelle et le changement pas à pas ont déjà le grand.
         let hero = model.filter == .sentinel || model.passwordChange != nil
         let home = open && shown && !hero && !model.bulkActive
-        let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
+        let advice = home && !away ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
         let corner: UnitPoint = .bottomTrailing
         let toast = model.toastInSettings ? nil : model.toast
-        let face = open && shown && !hero
+        let face = open && shown && !hero && !away
         ZStack(alignment: .bottomTrailing) {
             if let text = toast {
                 PillBubble(mood: model.toastSecret ? .away : .calm, face: face, title: text,
@@ -120,7 +124,7 @@ struct SukiDock: View {
                     .id(text)
                     .transition(Motion.popping(from: shown ? corner : .bottom))
             } else if let why = model.unsaved {
-                PillBubble(mood: .worried, face: open && shown && !hero, title: "Pas encore enregistré",
+                PillBubble(mood: .worried, face: face, title: "Pas encore enregistré",
                            detail: "\(why) asukey réessaie tout seul, ne le ferme pas.")
                     .frame(maxWidth: 620, alignment: shown ? .trailing : .center)
                     .allowsHitTesting(false)
@@ -142,7 +146,7 @@ struct SukiDock: View {
                     .transition(Motion.popping(from: corner))
             } else if home {
                 Button { withAnimation(Motion.pop) { model.openPill = nil; model.sukiOpen = model.sukiAdvice } } label: {
-                    SukiFace(mood: model.sukiRest, width: 80)
+                    SukiFace(mood: smiling ? .happy : model.sukiRest, width: 80)
                         .frame(width: 88, height: Theme.dockHeight)
                         .background(Capsule().fill(Theme.pillFill))
                         .contentShape(Capsule())
@@ -152,7 +156,11 @@ struct SukiDock: View {
                 .help("Demander un conseil à Suki")
                 .accessibilityLabel("Suki, demander un conseil")
                 // Elle arrive de l'écran verrouillé : celle-ci paraît d'un coup, exactement à sa place.
-                .opacity(gliding ? 0 : 1)
+                .opacity(gliding || away && Motion.reduced ? 0 : 1)
+                .offset(y: away ? Theme.dockHeight + Theme.dockBottom + 8 : 0)
+                .animation(away ? Motion.pop : Motion.comeBack, value: away)
+                .allowsHitTesting(!away)
+                .accessibilityHidden(away)
                 .transition(Motion.popping(from: corner))
             }
         }
@@ -167,6 +175,11 @@ struct SukiDock: View {
         // VoiceOver lit la phrase sans déplacer le focus.
         .onChange(of: model.toast) { if let t = $0 { Self.announce(t) } }
         .onChange(of: advice?.title) { if $0 != nil, let a = advice { Self.announce([a.title, a.detail].compactMap { $0 }.joined(separator: ". ")) } }
+        .onChange(of: away) { gone in
+            guard !gone, !Motion.reduced else { return }
+            smiling = true
+            Task { await Motion.wait(0.9); smiling = false }
+        }
         .onChange(of: model.unsaved) { if let why = $0 { Self.announce("Pas encore enregistré. \(why)") } }
     }
 
@@ -219,7 +232,7 @@ extension AppModel {
 
     /// Vrai tant que le conseil affiché peut être refermé par Échap.
     var sukiTalking: Bool {
-        guard ready, unsaved == nil, Suki.present, filter != .sentinel, passwordChange == nil, !bulkActive else { return false }
+        guard ready, !settingsInFront, unsaved == nil, Suki.present, filter != .sentinel, passwordChange == nil, !bulkActive else { return false }
         return sukiOpen != nil || (Suki.mode == Suki.always && sukiUrgent != nil)
     }
 

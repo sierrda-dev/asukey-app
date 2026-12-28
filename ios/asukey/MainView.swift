@@ -44,6 +44,9 @@ struct MainView: View {
                 SettingsView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { model.showSettings = false } } }
             }
+            // La fin de la fermeture, pas son début : sinon elle reviendrait cachée derrière les Réglages.
+            .onAppear { model.sukiAway = true }
+            .onDisappear { model.sukiAway = false }
             .toasts()
             .environmentObject(model)
         }

@@ -24,6 +24,7 @@ public sealed partial class ShellView
     private void UpdateSuki()
     {
         if (_host.Session == null) return;
+        if (_main.Child is SettingsView) { _window.Suki.Settle(false, away: true); return; }
         // La Sentinelle a déjà son grand visage en tête de page ; en fenêtre étroite, la pilule cacherait les lignes de la liste.
         if (_main.Child is WatchtowerView || _narrow && SukiItem() == null) { _window.Suki.Settle(false, hero: _main.Child is WatchtowerView); return; }
         var it = SukiItem();
@@ -113,11 +114,6 @@ public sealed partial class ShellView
     {
         switch (_filter)
         {
-            case "settings":
-                if (!S.HasRecovery) return KitAdvice();
-                return _host.Settings.AutoLockMinutes == 0
-                    ? new(Mood.Curious, T("asukey ne se verrouille pas tout seul"), T("Choisis un délai pour qu'il se ferme quand tu t'absentes."), T("Régler"), () => ShowSettings(T("Sécurité")))
-                    : new(Mood.Calm, T("Tes réglages"), T("Verrouillage, sauvegardes et apparence : tout se règle ici."));
             case "profile":
                 return new(Mood.Calm, T("Ton profil"), T("Ton nom et ta photo restent dans ton coffre chiffré."));
             case "sharing":

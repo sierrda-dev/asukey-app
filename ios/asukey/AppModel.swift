@@ -53,6 +53,10 @@ final class AppModel: ObservableObject {
     @Published var sukiPage: SukiPage?
     @Published var sukiQuery = ""
     var sukiFrame = CGRect.zero
+    /// Réglages à l'écran : Suki s'en va, et revient quand ils sont refermés.
+    @Published var sukiAway = false {
+        didSet { if sukiAway { sukiOpen = nil } }
+    }
     /// La pilule de l'accueil est dans la liste affichée, et le haut de cette liste, sous la barre.
     var sukiShown = false
     var homeTop: CGFloat = 0
@@ -466,6 +470,7 @@ final class AppModel: ObservableObject {
         showProfile = false
         cancelWake()
         sukiPage = nil
+        sukiAway = false
         sukiQuery = ""
         sukiOpen = nil
         sukiLater = []
