@@ -22,7 +22,11 @@ APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name '*.app')
 EXT=$(find "$APP/PlugIns" -maxdepth 1 -name '*.appex')
 for bundle in "$APP" "$EXT"; do
   echo "$(basename "$bundle") : $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' -c 'Print CFBundleVersion' "$bundle/Info.plist" | xargs)"
-  codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q 'group.dev.sierrda.asukey' || { echo "::error::Droits absents : $bundle"; exit 1; }
+  RIGHTS=$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null)
+  # Apple refuse l'envoi si l'app n'a pas, comme son extension, le droit de remplir les mots de passe.
+  for right in group.dev.sierrda.asukey autofill-credential-provider; do
+    [[ "$RIGHTS" == *"$right"* ]] || { echo "::error::Droit $right absent : $bundle"; exit 1; }
+  done
   [ -f "$bundle/PrivacyInfo.xcprivacy" ] || { echo "::error::Déclaration de confidentialité absente : $bundle"; exit 1; }
 done
 [ "${1:-}" = envoi ] || exit 0
