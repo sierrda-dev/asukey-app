@@ -122,8 +122,8 @@ struct SukiDock: View {
         let away = model.sukiAway
         let shown = mode != Suki.never
         let covered = model.sukiItem == nil
-        let home = shown && !covered && !model.selecting && model.openPill == nil
-        let advice = home && !away ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
+        let home = shown && !covered && !model.selecting && model.openPill == nil && !away // Réglages : elle se replie sur place, sans passer sur la barre d'onglets
+        let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
         let corner: UnitPoint = .bottomTrailing
         ZStack(alignment: .bottomTrailing) {
             if let text = model.toast {
@@ -149,18 +149,13 @@ struct SukiDock: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Suki, demander un conseil")
-                // Réglages : elle descend sous l'écran, et remonte quand ils sont refermés.
-                .opacity(away && Motion.reduced ? 0 : 1)
-                .offset(y: away ? 180 : 0)
-                .animation(away ? Motion.pop : Motion.comeBack, value: away)
-                .allowsHitTesting(!away)
-                .accessibilityHidden(away)
                 .transition(Motion.popping(from: corner))
             }
         }
         .padding(.leading, 16).padding(.trailing, Suki.dockTrailing)
         .padding(.bottom, Suki.dockBottom(hSize, vSize, bar) + (model.selecting ? 24 : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .animation(away ? Motion.pop : Motion.comeBack, value: away)
         .animation(Motion.pop, value: model.toast)
         .animation(Motion.pop, value: advice?.title)
         .animation(Motion.pop, value: home)
