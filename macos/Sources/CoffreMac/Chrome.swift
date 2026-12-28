@@ -49,15 +49,16 @@ struct TopBar: View {
     let windowWidth: CGFloat
 
     /// Place prise par les pastilles de fenêtre et le bouton de la barre latérale, puis par « Nouvel élément ».
-    private var lead: CGFloat { sidebarShown ? max(sidebarWidth - 112, 4) : 4 }
-    private var searchWidth: CGFloat { min(max(windowWidth - lead - 124 - 226, 150), 460) }
+    private func lead(_ shown: Bool) -> CGFloat { shown ? max(sidebarWidth - 112, 4) : 4 }
+    private func searchWidth(_ shown: Bool) -> CGFloat { min(max(windowWidth - lead(shown) - 124 - 226, 150), 460) }
+    /// Même largeur, barre latérale ouverte ou rangée : la barre d'outils ne se replace pas pendant que la recherche glisse.
+    private var room: CGFloat { max(lead(true) + searchWidth(true), lead(false) + searchWidth(false)) }
 
     var body: some View {
         HStack(spacing: 2) {
             IconButton("sidebar.left", sidebarShown ? "Masquer la barre latérale" : "Afficher la barre latérale") {
-                withAnimation(.easeOut(duration: 0.22)) { sidebarShown.toggle() }
+                sidebarShown.toggle()
             }
-            Color.clear.frame(width: lead, height: 1)
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                 SearchField(text: $model.search, focused: $searching, prompt: "Rechercher")
@@ -67,9 +68,12 @@ struct TopBar: View {
                 }
             }
                 .padding(.leading, 12).padding(.trailing, 10)
-                .frame(width: searchWidth, height: 32)
+                .frame(width: searchWidth(sidebarShown), height: 32)
                 .background(Capsule().fill(Color.primary.opacity(0.05)))
                 .overlay(Capsule().strokeBorder(Color.primary.opacity(searching ? 0.9 : 0.28), lineWidth: searching ? 1.5 : 1))
+                .padding(.leading, lead(sidebarShown) + 2)
+                .frame(width: room + 2, alignment: .leading)
+                .animation(Motion.slide, value: sidebarShown)
         }
     }
 }

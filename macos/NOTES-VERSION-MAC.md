@@ -10,6 +10,12 @@ Première version publique : **1.0.1**, comme Windows. Toutes les rubriques ci-d
 2. Coller ici les rubriques utiles sous la section `## <version>` du changelog public.
 3. Construire le dmg notarié, puis `tools\release.ps1 -Publish -RequireMac`.
 
+## Prévu (27 décembre 2026) : premiers retours d'essai
+
+- **Barre latérale** : elle se range et revient d'un seul mouvement, plus lent et plus doux. La recherche glisse avec elle.
+- **Copier** : un clic sur la valeur elle-même (e-mail, identifiant, mot de passe) copie, comme sur le reste de la ligne.
+- **Icône d'un coffre** : 60 icônes dessinées dans une grille, par thème. Clic droit sur le coffre › Icône…, ou Gérer le coffre. Windows et Android montrent la première lettre du nom pour celles qu'ils n'ont pas encore.
+
 ## Prévu (27 décembre 2026) : remplissage dans Safari et les apps
 
 - **Mots de passe** proposés par Safari et les autres apps, avec Touch ID ou le mot de passe maître à chaque fois. À activer dans Réglages › Navigateur.

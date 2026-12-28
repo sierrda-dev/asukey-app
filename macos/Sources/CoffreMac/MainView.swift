@@ -15,12 +15,16 @@ struct MainView: View {
     var body: some View {
         let visible = sidebarShown && !model.sidebarFolded
         HStack(spacing: 0) {
-            if visible {
-                Sidebar()
-                    .frame(width: sidebarWidth)
-                    .environment(\.colorScheme, chromeScheme)
-                    .transition(.move(edge: .leading))
-            }
+            // Toujours là, même rangée : sa place se referme pendant qu'elle glisse hors de la fenêtre, d'un seul mouvement.
+            Sidebar()
+                .frame(width: sidebarWidth)
+                .environment(\.colorScheme, chromeScheme)
+                .opacity(visible ? 1 : 0)
+                .frame(width: visible ? sidebarWidth : 0, alignment: .trailing)
+                .mask(Rectangle().padding(.vertical, -200))
+                .disabled(!visible)
+                .allowsHitTesting(visible)
+                .accessibilityHidden(!visible)
             Group {
                 if let request = model.passwordChange { PasswordChangePage(request: request).id(request.id) }
                 else if model.filter == .sentinel { SentinelView() }
@@ -33,6 +37,8 @@ struct MainView: View {
             }
         }
         .overlay { PillLayer(listLeading: visible ? sidebarWidth : 8) }
+        // Ici plutôt qu'au clic : un réglage enregistré (AppStorage) change hors de `withAnimation`.
+        .animation(Motion.slide, value: visible)
         .background(WindowChrome(hex: sidebarColor).ignoresSafeArea())
         .navigationTitle("")
         .toolbarBackground(.hidden, for: .windowToolbar)
@@ -91,7 +97,7 @@ struct MainView: View {
         let now = width < 900
         guard now != self.wasNarrow else { return }
         wasNarrow = now
-        withAnimation(.easeOut(duration: 0.22)) { model.sidebarFolded = now }
+        model.sidebarFolded = now
     }
 
     /// Dernière largeur vue : rouvrir la barre à la main dans une fenêtre étroite reste possible.

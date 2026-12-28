@@ -124,6 +124,7 @@ struct VaultSheet: View {
     @State private var code = ""
     @State private var role = "editor"
     @State private var room = Theme.sheetHeight(620)
+    @State private var pickingIcon = false
 
     private var ref: Vault.VaultRef? { _ = model.revision; return model.vault?.vaults.first { $0.id == vaultId } }
 
@@ -134,7 +135,7 @@ struct VaultSheet: View {
                     Section("Coffre") {
                         TextField("Nom", text: $name)
                         LabeledContent("Couleur") { Swatches(selection: $color, presets: Theme.vaultChoices(ref.color), custom: false) }
-                        LabeledContent("Icône") { icons(ref) }
+                        LabeledContent("Icône") { iconChoice(ref) }
                         if !ref.shared || v.canEdit(ref.id) {
                             HStack {
                                 Spacer()
@@ -163,23 +164,13 @@ struct VaultSheet: View {
         .onAppear { if let ref { name = ref.name; color = ref.color } }
     }
 
-    /// Icône du coffre, avec la couleur choisie au-dessus : appliquée au clic, et propre à chaque membre d'un coffre partagé.
-    private func icons(_ ref: Vault.VaultRef) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 6), count: 7), alignment: .trailing, spacing: 6) {
-            ForEach(Theme.vaultIcons, id: \.key) { icon in
-                Button { model.run { try $0.setVaultIcon(vaultId, icon: icon.key) } } label: {
-                    VaultPill(name: name, color: color, icon: icon.key, height: 22)
-                        .padding(3)
-                        .overlay(Capsule().strokeBorder(Color.primary, lineWidth: 1.5).opacity(ref.icon == icon.key ? 1 : 0))
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .help(icon.name)
-                .accessibilityLabel(icon.name)
-                .accessibilityAddTraits(ref.icon == icon.key ? .isSelected : [])
-            }
+    /// Icône du coffre, avec la couleur choisie au-dessus : la grille l'applique au clic.
+    private func iconChoice(_ ref: Vault.VaultRef) -> some View {
+        HStack(spacing: 10) {
+            VaultPill(name: name, color: color, icon: ref.icon, height: 22)
+            Button("Choisir…") { pickingIcon = true }
+                .popover(isPresented: $pickingIcon, arrowEdge: .bottom) { VaultIconPicker(vaultId: vaultId, name: name, color: color) }
         }
-        .fixedSize()
     }
 
     @ViewBuilder
