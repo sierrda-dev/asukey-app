@@ -88,13 +88,10 @@ final class AutoFill: ObservableObject {
     /// Range les clés d'accès créées dans Safari ou une app ; renvoie leur nombre.
     func adopt(into vault: Vault) -> Int {
         guard let store = AutoFillStore.shared else { return 0 }
-        var saved = 0
-        for p in store.pending(dataKey: vault.dataKeyForKeychain) where !adopted.contains(p.url) {
-            do { if try vault.savePasskey(p.record) != nil { saved += 1 } } catch { continue } // nouvel essai plus tard
-            // Le dépôt reste tant que le coffre n'est pas vraiment enregistré.
-            if vault.unsaved == nil { adopted.append(p.url) }
-        }
-        return saved
+        guard let r = try? vault.adoptPendingPasskeys(from: store, skipping: adopted) else { return 0 } // nouvel essai plus tard
+        adopted += r.written
+        if r.saved == 0 && !r.written.isEmpty { publish(vault) }
+        return r.saved
     }
 
     // MARK: Hors du fil principal

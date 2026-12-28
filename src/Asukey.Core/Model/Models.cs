@@ -29,6 +29,8 @@ public sealed class VaultData
     public List<EmergencyContact>? Emergency { get; set; }
     /// <summary>Invitations aux coffres partagés envoyées depuis ce coffre (0.1.5.2).</summary>
     public List<PendingInvite>? Invites { get; set; }
+    /// <summary>Clés de récupération remplacées (leur sel) : un appareil resté ouvert ne peut pas les faire revenir.</summary>
+    public List<string>? RetiredRecovery { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 }
 

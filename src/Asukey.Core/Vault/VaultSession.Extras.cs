@@ -17,6 +17,45 @@ public sealed partial class VaultSession
         return (v.Share?.Path ?? FilePath) + ".pj";
     }
 
+    /// <summary>Identifiant de pièce jointe utilisable comme nom de fichier : lettres, chiffres, « - » et « _ » (base64url).</summary>
+    public static bool IsAttachmentId(string? id) =>
+        id is { Length: > 0 and <= 128 } && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
+
+    /// <summary>Chemin du fichier chiffré d'une pièce jointe, ou null si son identifiant sortirait du dossier.</summary>
+    internal static string? AttachmentFile(string dir, string? id) => IsAttachmentId(id) ? Path.Combine(dir, id + ".bin") : null;
+
+    /// <summary>Copie des pièces jointes chiffrées ; les originaux ne partent qu'une fois la destination enregistrée.</summary>
+    internal sealed class AttachmentCopy
+    {
+        private readonly List<(string Src, string Dst, bool Created)> _files = [];
+
+        public void Add(string fromDir, string toDir, IEnumerable<AttachmentRef>? attachments)
+        {
+            if (attachments == null || string.Equals(Path.GetFullPath(fromDir), Path.GetFullPath(toDir), StringComparison.OrdinalIgnoreCase)) return;
+            foreach (var a in attachments)
+            {
+                if (AttachmentFile(fromDir, a.Id) is not { } src || AttachmentFile(toDir, a.Id) is not { } dst || !File.Exists(src)) continue;
+                var created = !File.Exists(dst);
+                if (created)
+                {
+                    Directory.CreateDirectory(toDir);
+                    try { File.Copy(src, dst); }
+                    catch { TryDelete(dst); throw; }
+                }
+                _files.Add((src, dst, created));
+            }
+        }
+
+        public void Commit() { foreach (var f in _files) TryDelete(f.Src); }
+        public void Undo() { foreach (var f in _files) if (f.Created) TryDelete(f.Dst); }
+    }
+
+    internal static void TryDelete(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (Exception e) when (SaveErrors.IsFileProblem(e)) { }
+    }
+
     public AttachmentRef AddAttachment(string itemId, string name, ReadOnlySpan<byte> content, string mime = "application/octet-stream")
     {
         if (content.Length > MaxAttachmentBytes) throw new VaultException("TOO_BIG", "Pièce jointe limitée à 50 Mo");
@@ -50,7 +89,7 @@ public sealed partial class VaultSession
     {
         var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
         var att = it.Attachments?.FirstOrDefault(a => a.Id == attId) ?? throw new VaultException("NOT_FOUND");
-        var file = Path.Combine(AttachmentDir(it.VaultId), att.Id + ".bin");
+        var file = AttachmentFile(AttachmentDir(it.VaultId), att.Id) ?? throw new VaultException("INVALID", "Pièce jointe altérée");
         if (!File.Exists(file)) throw new VaultException("MISSING", "Fichier de la pièce jointe introuvable");
         var all = File.ReadAllBytes(file);
         if (all.Length < 28) throw new VaultException("INVALID");
@@ -76,8 +115,7 @@ public sealed partial class VaultSession
 
     private void DeleteAttachmentFile(string vaultId, string attId)
     {
-        var f = Path.Combine(AttachmentDir(vaultId), attId + ".bin");
-        try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
+        if (AttachmentFile(AttachmentDir(vaultId), attId) is { } f) TryDelete(f);
     }
 
     /* ================= Journal d'audit ================= */
@@ -149,9 +187,16 @@ public sealed partial class VaultSession
     /// </summary>
     public void SetPendingPassword(string itemId, string? password) => WithWriteLock(() =>
     {
-        if (Get(itemId)?.Pending?.V == password) return;
-        Mutate(itemId, it => it.Pending = string.IsNullOrEmpty(password) ? null : new HistoryEntry { V = password, T = Clock.Now() },
+        var it = Get(itemId);
+        if (it?.Pending?.V == password)
+        {
+            // Déjà en mémoire après un échec : on réécrit avant de laisser copier ce mot de passe.
+            if (Unsaved || _batchDirty) { WriteNow(); Changed?.Invoke(); }
+            return;
+        }
+        Mutate(itemId, x => x.Pending = string.IsNullOrEmpty(password) ? null : new HistoryEntry { V = password, T = Clock.Now() },
             password == null ? "pw_change_cancel" : "pw_change_start");
+        if (_batchDirty) { WriteNow(); Changed?.Invoke(); }
     });
 
     /// <summary>Le mot de passe est changé sur le site : le nouveau remplace l'ancien, qui rejoint l'historique.</summary>

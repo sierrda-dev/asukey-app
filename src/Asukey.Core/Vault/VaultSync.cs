@@ -1,5 +1,6 @@
 ﻿using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Asukey.Core.Json;
 using Asukey.Core.Model;
@@ -19,11 +20,14 @@ public sealed partial class VaultSession
     private (DateTime Time, long Length) _disk;
     private long _seenUpdated;
     private string? _seenWrap;
+    private string? _seenRecovery;
 
     /// <summary>État du fichier tel que nous l'avons lu ou écrit en dernier.</summary>
     private void Synced()
     {
-        _disk = DiskStamp(); _seenUpdated = Data.Updated; _seenWrap = _wrap.ToJsonString();
+        _disk = DiskStamp(); _seenUpdated = Data.Updated; _seenWrap = _wrap.ToJsonString(); _seenRecovery = _recovery?.ToJsonString();
+        // Un conflit avec la copie cloud reste posé tant que l'utilisateur n'a pas choisi : une écriture locale ne le règle pas.
+        TravelConflict = _cloudConflict != null; _refusedSince = 0;
         if (_seenChecked && SeenKey is { } key) SeenStore?.Put(key, Data.Updated);
     }
 
@@ -73,18 +77,114 @@ public sealed partial class VaultSession
     /// </summary>
     public bool SyncFromDisk() => WithWriteLock(() =>
     {
-        var changed = MergeIfChangedOnDisk();
+        bool changed;
+        // Fichier illisible, étranger ou dans un autre état de Mode voyage : rien n'est écrit, on réessaiera.
+        try { changed = MergeIfChangedOnDisk(); }
+        catch (VaultWriteRefusedException) { return false; }
         if (MergeConflictCopies()) changed = true;
-        if (changed)
-        {
-            var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
-            try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
-            finally { CryptographicOperations.ZeroMemory(json); }
-            Synced();
-            Changed?.Invoke();
-        }
+        if (changed) WriteMerged();
         return changed;
     });
+
+    private void WriteMerged()
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
+        try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
+        catch { Unsaved = true; throw; }
+        finally { CryptographicOperations.ZeroMemory(json); }
+        Unsaved = false;
+        Synced();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Le fichier (ou sa copie cloud) et cette session ne sont pas dans le même état de Mode voyage : l'écriture est refusée.</summary>
+    public bool TravelConflict { get; private set; }
+    private string? _cloudConflict;
+
+    /// <summary>Choix de l'utilisateur après un <see cref="TravelConflict"/> : reprend l'état de l'autre appareil.</summary>
+    public void AdoptDisk() => WithWriteLock(() =>
+    {
+        var cloud = _cloudConflict;
+        var f = VaultFile.Parse(cloud ?? File.ReadAllText(FilePath));
+        if (f.Version != 3) throw new VaultException("FORMAT");
+        var pt = f.Decrypt(_dek);
+        VaultData remote;
+        try { remote = Deserialize(pt); }
+        finally { CryptographicOperations.ZeroMemory(pt); }
+        AdoptKeys(f, remote);
+        remote.RetiredRecovery = Data.RetiredRecovery ?? remote.RetiredRecovery;
+        Data = remote;
+        Shared.Reload();
+        if (cloud != null) { WriteResolved(); return; }
+        Unsaved = false;
+        Synced();
+        Changed?.Invoke();
+    });
+
+    /// <summary>Autre choix après un <see cref="TravelConflict"/> : garde l'état de cet appareil et l'écrit à la place de l'autre.</summary>
+    public void KeepOverTravelConflict() => WithWriteLock(() =>
+    {
+        if (!TravelConflict) return;
+        var cloud = _cloudConflict;
+        var f = VaultFile.Parse(cloud ?? File.ReadAllText(FilePath));
+        if (f.Version != 3) throw new VaultException("FORMAT");
+        var pt = f.Decrypt(_dek);
+        VaultData remote;
+        try { remote = Deserialize(pt); }
+        finally { CryptographicOperations.ZeroMemory(pt); }
+        AdoptKeys(f, remote);
+        Data.Updated = Math.Max(Data.Updated, remote.Updated);
+        if (cloud != null) { WriteResolved(); return; }
+        var previous = _disk;
+        _disk = DiskStamp();
+        try { WriteNow(); }
+        catch { _disk = previous; throw; }
+        Changed?.Invoke();
+    });
+
+    private void WriteResolved()
+    {
+        var cloud = _cloudConflict;
+        _cloudConflict = null;
+        try { WriteNow(); }
+        catch { _cloudConflict = cloud; TravelConflict = true; throw; }
+        Changed?.Invoke();
+    }
+
+    private void AdoptKeys(VaultFile f, VaultData remote)
+    {
+        if (remote.Updated <= _seenUpdated || f.Wrap == null) return;
+        if (f.Wrap.ToJsonString() != _seenWrap && _wrap.ToJsonString() == _seenWrap) AdoptWrap(f);
+        AdoptRecovery(f, remote);
+    }
+
+    private static string? RecoveryId(JsonObject? r) => r?["salt"] is JsonValue v && v.TryGetValue<string>(out var salt) && salt.Length > 0 ? salt : null;
+
+    private void RetireRecovery(JsonObject? r)
+    {
+        if (RecoveryId(r) is { } id) Data.RetiredRecovery = [.. (Data.RetiredRecovery ?? []).Where(x => x != id).Append(id).TakeLast(20)];
+    }
+
+    private static long LastRecoverySetup(VaultData d) => d.Audit.Where(a => a.A == "recovery_setup").Select(a => a.T).DefaultIfEmpty(0).Max();
+
+    /// <summary>
+    /// Nouveau kit d'urgence créé ailleurs : repris si cette session n'a pas changé le sien. Une clé déjà remplacée, ou
+    /// venue d'un appareil qui n'a pas vu la dernière création, est ignorée et la clé actuelle réécrite. Vrai s'il faut écrire.
+    /// </summary>
+    private bool AdoptRecovery(VaultFile f, VaultData remote)
+    {
+        if (_recovery?.ToJsonString() != _seenRecovery) return false;
+        var retired = (remote.RetiredRecovery ?? []).Concat(Data.RetiredRecovery ?? []).Where(x => !string.IsNullOrEmpty(x)).Distinct().TakeLast(20).ToList();
+        if (retired.Count > 0) Data.RetiredRecovery = retired;
+        if (f.Recovery is not { } r) return _recovery != null;
+        if (r.ToJsonString() == _seenRecovery) return false;
+        var mine = LastRecoverySetup(Data);
+        var trimmed = remote.Audit.Count >= 2000 && remote.Audit.Min(a => a.T) > mine;
+        if (RecoveryId(r) is not { } id || retired.Contains(id) || (!trimmed && LastRecoverySetup(remote) < mine)) return _recovery != null;
+        RetireRecovery(_recovery);
+        _recovery = r;
+        return true;
+    }
 
     /// <summary>
     /// Fusionne un autre exemplaire du même coffre (par exemple téléchargé d'un service cloud, 0.1.5.1) puis enregistre
@@ -92,12 +192,12 @@ public sealed partial class VaultSession
     /// </summary>
     public bool MergeFrom(string path) => WithWriteLock(() =>
     {
-        if (!MergeFile(path, adoptKeys: true)) return false;
-        var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
-        try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
-        finally { CryptographicOperations.ZeroMemory(json); }
-        Synced();
-        Changed?.Invoke();
+        var local = MergeIfChangedOnDisk();
+        bool remote;
+        try { remote = MergeFile(path, adoptKeys: true, disk: false); }
+        catch { if (local) Unsaved = true; throw; }
+        if (!local && !remote) return false;
+        WriteMerged();
         return true;
     });
 
@@ -123,44 +223,111 @@ public sealed partial class VaultSession
 
     internal void MergeDiskChanges() => MergeIfChangedOnDisk();
 
-    /// <summary>Le fichier a changé depuis notre dernière lecture/écriture : on le relit et on fusionne.</summary>
+    /// <summary>
+    /// Le fichier a changé depuis notre dernière lecture/écriture : on le relit et on fusionne. S'il ne peut pas être lu,
+    /// appartient à un autre coffre ou n'est pas dans le même état de Mode voyage, l'écriture est refusée.
+    /// </summary>
     private bool MergeIfChangedOnDisk()
     {
-        var now = DiskStamp();
-        if (now == default || now == _disk) return false;
-        try
+        for (var attempt = 1; ; attempt++)
         {
-            if (!MergeFile(FilePath, adoptKeys: true)) { _disk = now; return false; }
+            var now = DiskStamp();
+            if (now == default || now == _disk) { _refusedSince = 0; return false; }
+            bool changed;
+            try { changed = MergeFile(FilePath, adoptKeys: true, disk: true); }
+            catch (VaultWriteRefusedException) { _refusedSince = 0; throw; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or JsonException or CryptographicException or FormatException or NotSupportedException or InvalidOperationException or ArgumentException)
+            {
+                // Fichier en cours d'écriture par l'outil de synchronisation : quelques essais, puis on refuse de l'écraser.
+                if (attempt < 3) { Thread.Sleep(40 * attempt); continue; }
+                if (_refusedSince == 0) _refusedSince = Clock.Now();
+                if (e is VaultException { Code: "SYNC_OTHER" })
+                    throw new VaultWriteRefusedException("SYNC_OTHER", "Un autre coffre a pris la place de ce fichier : asukey ne l'écrase pas.", e);
+                throw new VaultWriteRefusedException("UNREADABLE", "Le fichier du coffre a changé et ne peut pas être lu : asukey ne l'écrase pas.", e);
+            }
             _disk = now;
-            return true;
-        }
-        catch (Exception e) when (e is IOException or VaultException or JsonException or CryptographicException or FormatException)
-        {
-            // Fichier en cours d'écriture par l'outil de synchronisation, ou d'un autre coffre : on réessaiera.
-            return false;
+            _refusedSince = 0;
+            return changed;
         }
     }
 
-    /// <summary>Fusionne un fichier de coffre (même clé des données) dans la session. Faux s'il n'apporte rien.</summary>
-    private bool MergeFile(string path, bool adoptKeys)
+    private long _refusedSince;
+
+    /// <summary>Vrai quand le fichier reste illisible ou étranger depuis au moins 30 secondes alors qu'une modification attend.</summary>
+    public bool WriteBlocked => Unsaved && _refusedSince != 0 && Clock.Now() - _refusedSince >= 30_000;
+
+    /// <summary>
+    /// Choix de l'utilisateur après un <see cref="WriteBlocked"/> : garde une copie du fichier illisible à côté, puis écrit
+    /// l'état de cet appareil. Si le fichier est redevenu lisible entre-temps, il est fusionné normalement.
+    /// </summary>
+    public string? SetAsideAndSave() => WithWriteLock(() =>
     {
-        var f = VaultFile.Parse(File.ReadAllText(path));
-        if (f.Version != 3) return false;
+        try { WriteNow(); Changed?.Invoke(); return null; }
+        catch (VaultWriteRefusedException e) when (e.Code is "UNREADABLE" or "SYNC_OTHER") { }
+        var stamp = DiskStamp();
+        var aside = FreePath(FilePath + ".mis-de-cote");
+        File.Copy(FilePath, aside);
+        var previous = _disk;
+        _disk = stamp;
+        try { WriteNow(); }
+        catch { _disk = previous; throw; }
+        Changed?.Invoke();
+        return aside;
+    });
+
+    private void AdoptWrap(VaultFile f)
+    {
+        _wrap = f.Wrap!; _salt = f.Salt; _kdf = f.Kdf;
+        // Clé secrète activée ou retirée sur l'autre appareil : la session suit. Après une récupération, elle reste retirée.
+        if (MustChangePassword) return;
+        var id = SecretKeyId;
+        if (id == null) _secretKey = null;
+        else if (_secretKey == null || SecretKey.IdOf(_secretKey) != id) _secretKey = SecretKeys.Get(id);
+    }
+
+    private static bool SameTravel(VaultData a, VaultData b) => (a.Travel?.ArchiveId) == (b.Travel?.ArchiveId) && (a.Travel == null) == (b.Travel == null);
+
+    /// <summary>Fusionne un fichier de coffre (même clé des données) dans la session. Faux s'il n'apporte rien.</summary>
+    private bool MergeFile(string path, bool adoptKeys, bool disk = false)
+    {
+        var text = File.ReadAllText(path);
+        var f = VaultFile.Parse(text);
+        if (f.Version != 3)
+        {
+            if (disk) throw new VaultException("FORMAT");
+            return false;
+        }
         byte[] pt;
         try { pt = f.Decrypt(_dek); }
         catch (VaultException) { throw new VaultException("SYNC_OTHER", "Le fichier synchronisé appartient à un autre coffre"); }
         VaultData remote;
         try { remote = Sanitize(JsonSerializer.Deserialize<VaultData>(pt, Canon.Options) ?? throw new VaultException("FORMAT")); }
         finally { CryptographicOperations.ZeroMemory(pt); }
+        var newer = remote.Updated > _seenUpdated;
+        // Mode voyage activé ou désactivé ailleurs : écrire écraserait l'un des deux états. Une copie plus ancienne
+        // venue du cloud est l'état d'avant le changement fait ici.
+        var cloudCopy = !disk && adoptKeys;
+        if (!SameTravel(Data, remote) && (disk || (cloudCopy && (newer || _cloudConflict != null))))
+        {
+            TravelConflict = true; _cloudConflict = disk ? null : text;
+            throw new VaultWriteRefusedException("TRAVEL_CONFLICT", "Le Mode voyage a changé sur un autre appareil : asukey n'écrase pas ce fichier.");
+        }
+        if (cloudCopy && _cloudConflict != null) { _cloudConflict = null; TravelConflict = false; }
         // Mot de passe changé sur l'autre appareil : sa clé enveloppée diffère de celle que nous avions lue.
         var keys = false;
         // Seulement si le fichier est plus récent que notre dernière lecture : une ancienne copie remise à sa place
         // (avec un ancien mot de passe) ne doit jamais remplacer l'enveloppe actuelle (0.1.5).
-        if (adoptKeys && f.Wrap != null && _seenWrap != null && remote.Updated > _seenUpdated && f.Wrap.ToJsonString() != _seenWrap && _wrap.ToJsonString() == _seenWrap)
+        if (adoptKeys && f.Wrap != null && _seenWrap != null && newer && f.Wrap.ToJsonString() != _seenWrap && _wrap.ToJsonString() == _seenWrap)
         {
-            _wrap = f.Wrap; _salt = f.Salt; _kdf = f.Kdf; _recovery = f.Recovery ?? _recovery; keys = true;
+            AdoptWrap(f); keys = true;
         }
-        var changed = Merge(Data, remote, remote.Updated > _seenUpdated) | keys;
+        if (adoptKeys && !newer && remote.RetiredRecovery is { Count: > 0 } seen)
+        {
+            var all = seen.Concat(Data.RetiredRecovery ?? []).Where(x => !string.IsNullOrEmpty(x)).Distinct().TakeLast(20).ToList();
+            if (all.Count > 0) Data.RetiredRecovery = all;
+        }
+        if (adoptKeys && newer && AdoptRecovery(f, remote)) keys = true;
+        var changed = Merge(Data, remote, newer) | keys;
         Shared.Rebind();
         return changed;
     }

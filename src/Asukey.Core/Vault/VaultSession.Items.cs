@@ -65,17 +65,75 @@ public sealed partial class VaultSession
         }
         item.Updated = now;
         item.By = Data.Identity?.Name;
-        // Déplacement entre coffres : migrer les pièces jointes, puis retirer de l'ancien emplacement.
-        if (old != null && old.VaultId != item.VaultId)
+        // Déplacement entre coffres : la destination est écrite avant que la source soit retirée.
+        if (old != null && old.VaultId != item.VaultId && (IsShared(old.VaultId) || IsShared(item.VaultId)))
         {
-            MoveAttachments(old.VaultId, item.VaultId, item.Attachments);
-            RemoveFromStore(old, tombstone: true);
+            MoveBetweenStores(old, item);
+            return;
         }
         PutInStore(item);
         Data.Drafts?.RemoveAll(d => d.Id == item.Id);
         if (Data.Drafts?.Count == 0) Data.Drafts = null;
         Log(old == null ? "create" : "update", item);
         SaveCore();
+    }
+
+    private void MoveBetweenStores(VaultItem old, VaultItem item)
+    {
+        var copy = new AttachmentCopy();
+        void DropDraft()
+        {
+            Data.Drafts?.RemoveAll(d => d.Id == item.Id);
+            if (Data.Drafts?.Count == 0) Data.Drafts = null;
+            Log("update", item);
+        }
+        try
+        {
+            copy.Add(AttachmentDir(old.VaultId), AttachmentDir(item.VaultId), item.Attachments);
+            if (IsShared(item.VaultId)) Shared.PutItem(item);
+            else SaveItemsOrRevert(() => { PutInStore(item); DropDraft(); });
+        }
+        catch { copy.Undo(); throw; }
+
+        if (IsShared(old.VaultId))
+        {
+            try { Shared.RemoveItem(old.VaultId, old.Id, tombstone: true); }
+            catch
+            {
+                // La source reste : on retire la copie de destination pour ne pas laisser deux éléments.
+                try
+                {
+                    if (IsShared(item.VaultId)) Shared.RemoveItem(item.VaultId, item.Id, tombstone: true);
+                    else SaveItemsOrRevert(() => RemoveFromStore(item, tombstone: true));
+                    copy.Undo();
+                }
+                catch (Exception e) when (SaveErrors.IsFileProblem(e) || e is VaultException or Sharing.ShareException) { }
+                throw;
+            }
+            if (IsShared(item.VaultId)) { DropDraft(); SaveCore(); }
+        }
+        else
+        {
+            RemoveFromStore(old, tombstone: true);
+            Data.Tombs![old.Id] = Math.Max(Data.Tombs[old.Id], old.Updated);
+            DropDraft();
+            // Destination déjà écrite : si le coffre principal ne l'est pas, la copie reste en attente et l'origine est gardée.
+            WriteNow();
+            Changed?.Invoke();
+        }
+        copy.Commit();
+    }
+
+    /// <summary><see cref="SaveOrRevert"/> qui remet les éléments, les coffres, les tombes et les brouillons en cas d'échec.</summary>
+    internal void SaveItemsOrRevert(Action change)
+    {
+        Action undo = () => { };
+        SaveOrRevert(() =>
+        {
+            var (items, vaults, tombs, drafts, travel) = (Data.Items.ToList(), Data.Vaults.ToList(), Data.Tombs?.ToDictionary(), Data.Drafts?.ToList(), Data.Travel);
+            undo = () => { Data.Items = items; Data.Vaults = vaults; Data.Tombs = tombs; Data.Drafts = drafts; Data.Travel = travel; };
+            change();
+        }, () => undo());
     }
 
     /* ---------- Brouillons (0.0.7) ---------- */
@@ -111,7 +169,10 @@ public sealed partial class VaultSession
     {
         var it = Get(itemId) ?? throw new VaultException("NOT_FOUND");
         var v = it.Versions?[index] ?? throw new VaultException("NOT_FOUND");
-        var restored = v.Item.Deserialize<VaultItem>(Canon.Options)!;
+        VaultItem restored;
+        try { restored = SanitizeItem(v.Item.Deserialize<VaultItem>(Canon.Options) ?? throw new VaultException("NOT_FOUND")); }
+        catch (JsonException) { throw new VaultException("INVALID"); }
+        restored.Id = it.Id;
         restored.Versions = it.Versions;
         restored.VaultId = it.VaultId;
         UpsertLocked(restored);
@@ -159,9 +220,10 @@ public sealed partial class VaultSession
     private void PutInStore(VaultItem item)
     {
         if (IsShared(item.VaultId)) { Shared.PutItem(item); if (Data.Items.RemoveAll(x => x.Id == item.Id) > 0) Tomb(item.Id); return; }
+        // Élément vivant dans un coffre personnel : daté après la tombe laissée par un déplacement, puis la tombe part (sinon Merge l'efface).
+        if (Data.Tombs?.TryGetValue(item.Id, out var tomb) == true && item.Updated <= tomb) item.Updated = tomb + 1;
         var i = Data.Items.FindIndex(x => x.Id == item.Id);
         if (i >= 0) Data.Items[i] = item; else Data.Items.Add(item);
-        // Élément vivant dans un coffre personnel : retire une tombe laissée par un déplacement (sinon Merge l'efface).
         Data.Tombs?.Remove(item.Id);
         if (Data.Tombs?.Count == 0) Data.Tombs = null;
     }
@@ -170,28 +232,6 @@ public sealed partial class VaultSession
     {
         if (IsShared(item.VaultId)) Shared.RemoveItem(item.VaultId, item.Id, tombstone);
         else { Data.Items.RemoveAll(x => x.Id == item.Id); if (tombstone) Tomb(item.Id); }
-    }
-
-    /// <summary>Déplace les fichiers .bin chiffrés quand l'élément change de coffre (dossier .pj différent).</summary>
-    private void MoveAttachments(string fromVaultId, string toVaultId, List<AttachmentRef>? attachments)
-    {
-        if (attachments is not { Count: > 0 }) return;
-        var from = AttachmentDir(fromVaultId);
-        var to = AttachmentDir(toVaultId);
-        if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase)) return;
-        Directory.CreateDirectory(to);
-        foreach (var a in attachments)
-        {
-            var src = Path.Combine(from, a.Id + ".bin");
-            var dst = Path.Combine(to, a.Id + ".bin");
-            if (!File.Exists(src) || File.Exists(dst)) continue;
-            try { File.Move(src, dst); }
-            catch (IOException)
-            {
-                try { File.Copy(src, dst); File.Delete(src); }
-                catch (IOException) { }
-            }
-        }
     }
 
     /// <summary>Clé des données, pour les archives du Mode voyage (interne au cœur).</summary>

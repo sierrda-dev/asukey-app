@@ -93,6 +93,15 @@ enum Keychain {
         return [UInt8](d)
     }
 
+    /// Touch ID seul, sans le mot de passe de la session : la clé du coffre gardée ici, si la personne est reconnue.
+    static func confirmedDataKey(for url: URL, reason: String) async -> [UInt8]? {
+        guard let d = get(kind: "dek", key: vaultKey(url)) else { return nil }
+        let ctx = LAContext()
+        ctx.localizedFallbackTitle = "Utiliser le mot de passe maître"
+        guard (try? await ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason)) == true else { return nil }
+        return [UInt8](d)
+    }
+
     // MARK: Clés secrètes
 
     static func secretKey(id: String) -> String? { get(kind: "sk", key: id).flatMap { String(data: $0, encoding: .utf8) } }
