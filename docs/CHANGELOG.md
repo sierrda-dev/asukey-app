@@ -7,11 +7,20 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, fichier pris par OneDrive ou un antivirus, accès refusé), asukey te le dit, garde ta modification et réessaie tout seul jusqu’à ce que ce soit enregistré.
   - Fermer asukey pendant une saisie : le brouillon est bien écrit avant la fermeture.
   - Une action qui échoue (corbeille, archives, déplacement, partage…) affiche maintenant pourquoi. En cas de problème imprévu, le message est clair, sans texte technique.
+  - Un mot de passe maître, une clé secrète ou un kit d’urgence qui n’a pas pu être enregistré ne change rien au coffre.
+  - Un fichier devenu illisible ou remplacé par un autre coffre n’est plus écrasé : ta modification attend.
+  - Déplacer un élément d’un coffre à l’autre ne peut plus le faire disparaître si l’enregistrement échoue.
 - **Synchronisation plus sûre** : chaque liaison cloud reste attachée à son coffre. Ouvrir un autre coffre ne peut plus l’envoyer à la place du précédent, et asukey vérifie l’identité du coffre avant de l’envoyer.
   - **Modifications simultanées** : une modification dans l’app, le navigateur ou une clé d’accès, et la synchronisation passent maintenant l’une après l’autre.
   - **Restaurer une sauvegarde ou déplacer le coffre** : asukey attend la fin du dernier enregistrement, qui pouvait remettre l’ancien contenu.
   - **Plusieurs éléments** : déplacer, taguer ou archiver une sélection s’enregistre en une seule fois.
+  - **Kit d’urgence et clé secrète** : un changement fait sur un autre appareil est repris au lieu d’être annulé.
+  - **Mode voyage** : s’il a été activé ou désactivé sur un autre appareil, asukey te demande quel état garder avant d’écrire.
 - **Partage corrigé** : les éléments qui reviennent quand tu arrêtes un partage ne disparaissent plus à la synchronisation suivante. Un coffre partagé garde aussi sa bonne référence après une fusion.
+  - Créer un coffre partagé n’écrase plus un fichier du même nom.
+  - Arrêter un partage enregistre d’abord ton coffre, puis supprime le fichier partagé.
+  - Si un coffre partagé ne peut pas être écrit, asukey te le dit et annule la modification.
+  - Les éléments et les pièces jointes venus d’un coffre partagé sont contrôlés avant d’être utilisés.
 - **Verrouillage plus sûr** : asukey se verrouille et efface la clé même si le dernier enregistrement échoue. Windows Hello ne se relance plus aussitôt après, la caméra pouvait rouvrir le coffre dans la seconde.
   - Appuie sur Entrée, ou reviens plus tard sur la fenêtre, pour relancer Windows Hello.
   - **Mot de passe maître refusé** : le curseur revient dans le champ, tu peux retaper sans cliquer.
@@ -23,11 +32,13 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Barre des tâches** : clic droit sur asukey pour appeler Suki, générer un mot de passe ou verrouiller (version installée).
   - **Messages de Suki** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
 - **Coffres** : chaque coffre a une pilule de couleur avec sa première lettre, ou une icône à choisir parmi 60, les mêmes que sur Mac et iPhone. Un nouveau coffre prend une couleur bien différente des autres, et ceux qui se ressemblaient sont séparés une fois.
+  - « Créer un nouveau coffre » fonctionne quand tu en as déjà un : le nouveau reçoit son propre fichier.
 - **Liste** : après une mise à la corbeille ou aux archives, l’élément voisin s’ouvre, plus le premier de la liste. Suppr met à la corbeille avec « Annuler », Début et Fin vont aux deux bouts.
   - Un identifiant sans nom d’utilisateur affiche « Sans identifiant » au lieu d’un tiret, et les archives vides ont leur message.
   - Les éléments s’effacent en douceur sous l’en-tête quand tu fais défiler.
 - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche, et le code affiché suit l’heure.
+  - Changer un mot de passe : le nouveau n’est copié qu’une fois enregistré dans le coffre.
 - **Réglages et barre latérale** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
   - Un trait sépare les tags d’Archives et Corbeille.
   - **Configurer un autre appareil** : les étapes reprennent les mots du premier démarrage.

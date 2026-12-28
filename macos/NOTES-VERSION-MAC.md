@@ -14,8 +14,11 @@
   - Dans l’éditeur, une saisie qui n’a pas pu être enregistrée reste ouverte avec la raison.
   - Déplacer un élément d’un coffre à l’autre, ou arrêter un partage, ne le fait plus disparaître à la synchronisation suivante.
   - Une sélection déplacée, taguée ou archivée s’enregistre en une seule fois.
+  - Un fichier devenu illisible ou remplacé par un autre coffre n’est pas écrasé : ta modification attend.
+  - Un kit d’urgence créé sur un autre appareil est repris au lieu d’être annulé.
+  - Si le Mode voyage a été activé ou désactivé sur un autre appareil, asukey te demande quel état garder avant d’écrire.
 - **Remplissage dans Safari et les apps** : tes mots de passe sont proposés au bon endroit, avec Touch ID ou le mot de passe maître à chaque fois. À activer dans Réglages › Navigateur.
-  - Clés d’accès (macOS 14 et plus) : connexion et création. Une clé créée dans Safari rejoint le coffre au déverrouillage suivant d’asukey.
+  - Clés d’accès (macOS 14 et plus) : connexion et création. Une clé créée dans Safari rejoint le coffre au déverrouillage suivant d’asukey, et attend tant que le coffre n’est pas vraiment enregistré.
   - Codes 2FA (macOS 15 et plus).
   - Site trompeur : une alerte si l’adresse imite celle d’un site du coffre, et une confirmation avant de remplir.
 - **Suki partout** : appelle Suki depuis toutes les apps avec ⌥Espace, ou d’un clic sur son icône dans la barre des menus. Elle retrouve un identifiant, un code ou un mot de passe neuf.
@@ -29,14 +32,18 @@
 - **Coffres et partage** : crée des coffres, partage-les avec tes proches et invite-les avec leur code de partage. Le Mac et Windows lisent et modifient les mêmes fichiers partagés.
   - Chaque coffre a une pilule de couleur avec sa première lettre, ou une icône à choisir parmi 60, les mêmes que sous Windows et sur iPhone. Clic droit sur le coffre › Icône….
   - Rôles Éditeur et Lecteur, empreinte de chaque membre à vérifier, arrêt du partage.
+  - Un nouveau coffre partagé n’écrase pas un fichier existant, et arrêter un partage enregistre d’abord ton coffre.
+  - Si un coffre partagé ne peut pas être écrit, asukey te le dit et annule la modification. Ses pièces jointes restent à côté du fichier partagé.
 - **Fiches complètes** : identifiants, codes 2FA, clés d’accès, cartes, identités, notes et pièces jointes. Un clic sur une valeur la copie.
   - Dupliquer, archiver, mettre à la corbeille avec « Annuler », et retrouver une version précédente dans l’historique.
+  - La copie temporaire d’une pièce jointe ouverte est effacée au verrouillage et quand tu quittes asukey.
   - Plusieurs éléments à la fois : déplacer, taguer, mettre en favoris, archiver ou mettre à la corbeille.
   - Recherche sans accents ni majuscules, avec les filtres `tag:`, `cat:` et `coffre:`.
 - **Sentinelle** : tes comptes en ordre, ce qu’il faut changer d’abord, et une vérification facultative des fuites de mots de passe.
-  - Changer un mot de passe en trois étapes. La fiche garde l’ancien jusqu’à ta confirmation, et « Reprendre » retrouve un changement commencé.
+  - Changer un mot de passe en trois étapes. Le nouveau est enregistré dans le coffre avant d’être copié, la fiche garde l’ancien jusqu’à ta confirmation, et « Reprendre » retrouve un changement commencé.
 - **Tes données** : import depuis un navigateur ou un autre gestionnaire, export, sauvegardes automatiques, Mode voyage, kit d’urgence et envoi sécurisé.
   - « Mot de passe oublié ? » rouvre le coffre avec la clé de récupération du kit d’urgence.
+  - Touch ID ou ton mot de passe maître est demandé avant un export en clair, le Mode voyage ou un nouveau kit d’urgence.
   - Les sauvegardes et les archives du Mode voyage sont compatibles avec la version Windows.
 - **Interface** : boutons et menus en pilules, thème clair ou sombre, densité Compact, et une seule colonne dans une fenêtre étroite.
   - Premier démarrage guidé par Suki. Les logos des sites se coupent dans Réglages › Confidentialité.

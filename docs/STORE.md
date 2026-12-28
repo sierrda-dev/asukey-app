@@ -192,10 +192,11 @@ Un texte court tiré de `docs/CHANGELOG.md`, 1 500 caractères au plus par langu
 FR :
 • Enregistrement plus sûr : si le coffre ne peut pas être écrit, asukey te prévient, garde ta modification et réessaie tout seul.
 • Synchronisation : chaque liaison cloud reste attachée à son coffre, et les modifications simultanées passent l’une après l’autre.
-• Partage : les éléments qui reviennent quand tu arrêtes un partage ne disparaissent plus.
+• Un fichier illisible ou remplacé n’est plus écrasé, et un nouveau kit d’urgence créé ailleurs est conservé.
+• Partage : les éléments qui reviennent quand tu arrêtes un partage ne disparaissent plus, et un échec d’enregistrement est signalé.
 • Verrouillage : la clé est effacée même si le dernier enregistrement échoue, et Windows Hello ne se relance plus aussitôt.
 • Suki partout : Ctrl+Maj+Espace ou l’icône près de l’heure l’appelle depuis n’importe quelle application. Demande un identifiant, un code ou un mot de passe neuf.
-• Coffres : une pilule de couleur pour chacun, et 60 icônes au choix.
+• Coffres : une pilule de couleur pour chacun, 60 icônes au choix, et « Créer un nouveau coffre » fonctionne de nouveau.
 • Liste et fiche : l’élément voisin s’ouvre après une mise à la corbeille, Suppr met à la corbeille avec « Annuler », et la fiche garde sa position.
 • 2FA : la clé est masquée dans l’éditeur et le code suit l’heure.
 • Réglages mieux alignés et textes plus clairs.
@@ -203,10 +204,11 @@ FR :
 EN :
 • Safer saving: if the vault can't be written, asukey tells you, keeps your change and retries on its own.
 • Sync: each cloud link stays tied to its vault, and simultaneous changes are applied one after another.
-• Sharing: items that come back when you stop sharing no longer disappear.
+• An unreadable or replaced file is no longer overwritten, and a new Emergency Kit created elsewhere is kept.
+• Sharing: items that come back when you stop sharing no longer disappear, and a failed save is reported.
 • Locking: the key is erased even if the last save fails, and Windows Hello no longer restarts right away.
 • Suki anywhere: Ctrl+Shift+Space or the icon near the clock calls her from any app. Ask for a login, a code or a new password.
-• Vaults: a colored pill for each one, and 60 icons to choose from.
+• Vaults: a colored pill for each one, 60 icons to choose from, and creating a second vault works again.
 • List and details: the next item opens after you move one to the trash, Delete moves an item to the trash with Undo, and details keep their scroll position.
 • 2FA: the key is hidden in the editor and the code follows the clock.
 • Better aligned settings and clearer wording.
