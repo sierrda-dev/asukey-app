@@ -48,13 +48,18 @@ enum LocalCache {
 
     /// Recopie le fichier d'origine (déjà chiffré), hors du fil principal : la lecture peut attendre le réseau.
     static func update(from source: URL) async {
+        let ticket = cache.ticket()
         await Task.detached(priority: .utility) {
             guard let data = try? CoordinatedIO.read(source), !data.isEmpty else { return }
-            store(data)
+            cache.store(data, ticket: ticket, write: write)
         }.value
     }
 
-    static func store(_ data: Data) {
+    private static let cache = VaultCache()
+
+    static func store(_ data: Data) { cache.store(data, write: write) }
+
+    private static func write(_ data: Data) {
         var dest = url
         try? FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard (try? data.write(to: dest, options: [.atomic, .completeFileProtection])) != nil else { return }
@@ -63,7 +68,7 @@ enum LocalCache {
         try? dest.setResourceValues(values)
     }
 
-    static func remove() { try? FileManager.default.removeItem(at: url) }
+    static func remove() { cache.remove { try? FileManager.default.removeItem(at: url) } }
 }
 
 /// Emplacement du coffre choisi dans l'app Fichiers (OneDrive, Dropbox, iCloud Drive, Sur mon iPhone) : un signet

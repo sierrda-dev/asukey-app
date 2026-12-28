@@ -105,7 +105,7 @@ public sealed class ItemDetail : Grid
                 if (!await Dialogs.ConfirmAsync(null, T("Supprimer définitivement ?"), T("« {0} » et ses pièces jointes seront supprimés définitivement.", it.Title), T("Supprimer"), destructive: true)) return;
                 if (_host.Session is not { } s) return;
                 var at = _shell.PlaceOf(it.Id);
-                await _host.VaultAsync(() => s.Purge(it.Id)); _shell.AfterRemoval(at);
+                _host.Run(Then(_host.VaultAsync(() => s.Purge(it.Id)), () => _shell.AfterRemoval(at)));
             }, glyph: "", danger: true));
         }
         actions.VerticalAlignment = VerticalAlignment.Center;
@@ -184,7 +184,7 @@ public sealed class ItemDetail : Grid
                     {
                         if (!await Dialogs.ConfirmAsync(null, T("Supprimer la clé d'accès ?"), T("Tu ne pourras plus te connecter à {0} avec cette clé. Retire-la aussi dans les réglages du site.", pk.RpId), T("Supprimer"), true)) return;
                         if (_host.Session is not { } s) return;
-                        var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); await _host.VaultAsync(() => s.Upsert(c));
+                        var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); _host.Run(_host.VaultAsync(() => s.Upsert(c)));
                     }),
                 ]);
                 fields.Children.Insert(at++, row);
@@ -236,7 +236,7 @@ public sealed class ItemDetail : Grid
                 {
                     if (!await Dialogs.ConfirmAsync(null, T("Retirer la pièce jointe ?"), a.Name, T("Retirer"), true)) return;
                     if (_host.Session is not { } s) return;
-                    await _host.VaultAsync(() => s.RemoveAttachment(it.Id, a.Id));
+                    _host.Run(_host.VaultAsync(() => s.RemoveAttachment(it.Id, a.Id)));
                 }));
                 AddRight(row, acts);
                 box.Children.Add(row);
@@ -304,7 +304,7 @@ public sealed class ItemDetail : Grid
                     AddRight(row, Ui.Subtle(T("Restaurer"), async () =>
                     {
                         if (!await Dialogs.ConfirmAsync(null, T("Restaurer cette version ?"), T("La version actuelle est conservée dans l'historique."), T("Restaurer"))) return;
-                        await _host.VaultAsync(() => S.RestoreVersion(it.Id, idx)); _host.Notify(T("Version restaurée."));
+                        _host.Run(Then(_host.VaultAsync(() => S.RestoreVersion(it.Id, idx)), () => _host.Notify(T("Version restaurée."))));
                     }));
                 }
                 list.Children.Add(row);
@@ -695,6 +695,8 @@ public sealed class ItemDetail : Grid
         if (_host.Session is not { } s2 || s2.Items.FirstOrDefault(x => x.Id == id) is not { } now || !s2.CanEdit(from)) return;
         var back = now.Clone(); back.VaultId = from; await _host.VaultAsync(() => s2.Upsert(back)); _shell.OpenItem(id);
     }
+
+    private static async Task Then(Task work, Action next) { await work; next(); }
 
     private async Task RestoreAsync(string id)
     {

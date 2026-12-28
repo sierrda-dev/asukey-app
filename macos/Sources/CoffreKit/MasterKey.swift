@@ -70,3 +70,17 @@ public struct PasswordCheck: Sendable, Equatable {
         }.value
     }
 }
+
+/// Confirmation demandée avant une action sensible (export en clair, Mode voyage, kit d'urgence).
+public enum OwnerCheck {
+    /// Vrai si la clé rendue par la biométrie est celle de ce coffre.
+    public static func matches(_ key: [UInt8]?, vaultKey: [UInt8]) -> Bool {
+        guard let key, key.count == vaultKey.count, !key.isEmpty else { return false }
+        var diff: UInt8 = 0
+        for i in key.indices { diff |= key[i] ^ vaultKey[i] }
+        return diff == 0
+    }
+
+    /// Le kit d'urgence proposé au premier démarrage, juste après le choix du mot de passe, n'est pas redemandé.
+    public static func kitNeedsCheck(firstLaunch: Bool, hasRecovery: Bool) -> Bool { !firstLaunch || hasRecovery }
+}

@@ -189,6 +189,7 @@ struct WelcomeView: View {
     @State private var showPicker = false
     @State private var picked: PhotosPickerItem?
     @State private var kit: SharedFile?
+    @State private var owner: OwnerRequest?
     @State private var recovering = false
 
     private enum Field { case name, password, again, open }
@@ -235,6 +236,7 @@ struct WelcomeView: View {
             case .failure(let e): guide.fail(e.readable)
             }
         }
+        .ownerCheck($owner)
         .sheet(item: $kit) { f in
             ActivitySheet(file: f) { sent in if sent { guide.note("Prêt") } }
                 .presentationDetents([.medium, .large])
@@ -345,7 +347,12 @@ struct WelcomeView: View {
                 }
             case .kit:
                 choices {
-                    main("Créer mon kit d'urgence…") { if let url = model.makeEmergencyKit() { kit = SharedFile(url: url) } }
+                    main("Créer mon kit d'urgence…") {
+                        let create: @MainActor () -> Void = { if let url = model.makeEmergencyKit() { kit = SharedFile(url: url) } }
+                        if OwnerCheck.kitNeedsCheck(firstLaunch: model.guiding, hasRecovery: model.vault?.hasRecovery == true) {
+                            owner = OwnerRequest(reason: "Créer un kit d'urgence", run: create)
+                        } else { create() }
+                    }
                     Button("Plus tard") { guide.next() }
                 }
             case .faceID:

@@ -71,6 +71,25 @@ public abstract class BaseActivity : AppCompatActivity
     {
         base.OnResume();
         ApplyScreenshotPolicy();
+        if (this is MainActivity && App.Cloud is { } cloud)
+        {
+            cloud.StatusChanged += AskConflict;
+            AskConflict();
+        }
+    }
+
+    protected override void OnPause()
+    {
+        if (this is MainActivity && App.Cloud is { } cloud) cloud.StatusChanged -= AskConflict;
+        base.OnPause();
+    }
+
+    /// <summary>La synchro automatique a trouvé un changement de Mode voyage : on demande quel état garder.</summary>
+    async void AskConflict()
+    {
+        var cloud = App.Cloud;
+        if (cloud.Busy || !cloud.ConflictPending || IsFinishing || App.Session is not { TravelConflict: true } s || ReferenceEquals(cloud.ConflictAsked, s)) return;
+        if (await Flows.ResolveTravelConflictAsync(this)) _ = cloud.SyncNowAsync(quiet: true);
     }
 
     /// <summary>Applique FLAG_SECURE selon les préférences (toutes les activités, pas seulement Réglages).</summary>

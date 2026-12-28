@@ -482,6 +482,11 @@ sealed class SettingsPage
                 Resource.Drawable.ms_cloud_sync_fill, Ui.Icon(c, Resource.Drawable.ms_sync, 22), async () =>
                 {
                     var msg = await App.Cloud.SyncNowAsync();
+                    if (App.Session?.TravelConflict == true)
+                    {
+                        if (!await Flows.ResolveTravelConflictAsync(c)) { Refresh(); return; }
+                        msg = await App.Cloud.SyncNowAsync();
+                    }
                     Ui.Snack(View, msg ?? T("Coffre synchronisé"));
                     Refresh();
                 }, Tint.Sync, tintedIcon: true));

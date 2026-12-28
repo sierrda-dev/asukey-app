@@ -148,7 +148,7 @@ struct PasswordChangeView: View {
     }
 
     private func openSite(_ flow: PasswordChangeFlow, _ item: Item) {
-        if item.pendingPassword != flow.proposed && !keep(flow, item) { return }
+        if (item.pendingPassword != flow.proposed || model.pendingSave) && !keep(flow, item) { return }
         var f = flow
         f.siteOpened = true
         update(f)

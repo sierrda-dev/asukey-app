@@ -98,6 +98,8 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         lock (_gate) foreach (var r in session.Data.Vaults.Where(v => v.Share != null)) LoadOne(r);
     });
 
+    internal void Reload() { lock (_gate) { _map.Clear(); InvalidateItems(); foreach (var r in session.Data.Vaults.Where(v => v.Share != null)) LoadOne(r); } }
+
     private (bool pinChanged, bool changedItems, string? writer) LoadOne(VaultRef r)
     {
         if (!_map.TryGetValue(r.Id, out var sv)) { sv = new SharedVault(session, r) { Role = r.Share!.Role }; _map[r.Id] = sv; }
@@ -122,7 +124,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             InvalidateItems();
             return (located, false, null);
         }
-        catch (IOException) { sv.Status = "missing"; InvalidateItems(); return (false, false, null); }
+        catch (Exception e) when (SaveErrors.IsFileProblem(e)) { sv.Status = "missing"; InvalidateItems(); return (false, false, null); }
         var before = sv.State?.Payload["items"]?.ToJsonString();
         if (sv.State != null)
         {
@@ -159,14 +161,24 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
             if (v.State!.Payload["items"] is not JsonArray items) continue;
             foreach (var n in items)
             {
-                var it = n.Deserialize<VaultItem>(Canon.Options);
-                if (it == null) continue;
-                it.VaultId = v.Ref.Id;
-                list.Add(it);
+                if (ReadItem(n, v.Ref.Id) is { } it) list.Add(it);
             }
         }
         return list;
     }
+
+    private static VaultItem? ReadItem(JsonNode? n, string vaultId)
+    {
+        VaultItem? it;
+        try { it = n.Deserialize<VaultItem>(Canon.Options); }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or NotSupportedException) { return null; }
+        if (it == null || string.IsNullOrEmpty(it.Id)) return null;
+        VaultSession.SanitizeItem(it);
+        it.VaultId = vaultId;
+        return it;
+    }
+
+    private static long Time(JsonNode? n) => n is JsonValue v ? (v.TryGetValue<long>(out var l) ? l : v.TryGetValue<double>(out var d) ? (long)d : 0) : 0;
 
     internal void PutItem(VaultItem item)
     {
@@ -174,15 +186,18 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         {
             var sv = _map[item.VaultId];
             if (sv.State == null || sv.Role is "viewer" or "pending") throw new VaultException("READ_ONLY");
+            // Retour dans un coffre partagé quitté auparavant : daté après la tombe, sinon la fusion l'efface.
+            var tomb = Time(sv.State.Payload["tombs"]?[item.Id]);
+            if (tomb > 0 && item.Updated <= tomb) item.Updated = tomb + 1;
             var node = JsonSerializer.SerializeToNode(item, Canon.Options)!.AsObject();
             node.Remove("fav");
-            var items = (JsonArray)sv.State.Payload["items"]!;
-            var idx = -1;
-            for (var i = 0; i < items.Count; i++) if (items[i]!["id"]!.GetValue<string>() == item.Id) { idx = i; break; }
-            if (idx >= 0) items[idx] = node; else items.Add(node);
-            sv.Dirty = true;
-            Write(sv);
-            InvalidateItems();
+            Edit(sv, st =>
+            {
+                var items = (JsonArray)st.Payload["items"]!;
+                var idx = -1;
+                for (var i = 0; i < items.Count; i++) if (items[i]!["id"]!.GetValue<string>() == item.Id) { idx = i; break; }
+                if (idx >= 0) items[idx] = node; else items.Add(node);
+            });
         }
     }
 
@@ -192,13 +207,13 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         {
             var sv = _map[vaultId];
             if (sv.State == null || sv.Role is "viewer" or "pending") throw new VaultException("READ_ONLY");
-            var items = (JsonArray)sv.State.Payload["items"]!;
-            var node = items.FirstOrDefault(n => n!["id"]!.GetValue<string>() == itemId);
-            if (node != null) items.Remove(node);
-            if (tombstone) ((JsonObject)sv.State.Payload["tombs"]!)[itemId] = Clock.Now();
-            sv.Dirty = true;
-            Write(sv);
-            InvalidateItems();
+            Edit(sv, st =>
+            {
+                var items = (JsonArray)st.Payload["items"]!;
+                var node = items.FirstOrDefault(n => n!["id"]!.GetValue<string>() == itemId);
+                if (node != null) items.Remove(node);
+                if (tombstone) ((JsonObject)st.Payload["tombs"]!)[itemId] = Math.Max(Clock.Now(), Time(node?["updated"]));
+            });
         }
     }
 
@@ -208,37 +223,73 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         {
             var sv = _map[vaultId];
             if (sv.State == null || sv.Role is "viewer" or "pending") throw new VaultException("READ_ONLY");
-            sv.State.Payload["meta"] = new JsonObject { ["name"] = name, ["color"] = color, ["updated"] = Clock.Now() };
-            sv.Dirty = true; Write(sv);
+            Edit(sv, st => st.Payload["meta"] = new JsonObject { ["name"] = name, ["color"] = color, ["updated"] = Clock.Now() });
         }
         session.Save();
     });
 
     /* ---------- Écriture ---------- */
 
+    /// <summary>Applique une modification et l'écrit ; si l'écriture échoue, l'état d'avant revient et l'erreur remonte.</summary>
+    private void Edit(SharedVault sv, Action<SharedState> change)
+    {
+        var st = sv.State!;
+        var before = new SharedState { VaultId = st.VaultId, Owner = st.Owner, Access = st.Access, AccessSig = st.AccessSig, Key = st.Key, Payload = (JsonObject)st.Payload.DeepClone(), Role = st.Role, WriterId = st.WriterId, WriterName = st.WriterName };
+        var (role, dirty) = (sv.Role, sv.Dirty);
+        try { change(st); Write(sv); }
+        catch (Exception e)
+        {
+            SaveErrors.MarkReverted(e);
+            if (sv.Status != "revoked") { sv.State = before; sv.Role = role; sv.Dirty = dirty; }
+            throw;
+        }
+        finally { InvalidateItems(); }
+    }
+
     private void Write(SharedVault sv)
     {
         var r = sv.Ref;
         if (sv.State == null) return;
-        if (!File.Exists(r.Share!.Path)) { sv.Status = "missing"; return; }
+        if (!File.Exists(r.Share!.Path))
+        {
+            sv.Status = "missing";
+            throw new VaultWriteRefusedException("SHARED_MISSING", "Le fichier du coffre partagé est introuvable : la modification n'est pas enregistrée.");
+        }
         try
         {
-            var disk = ShareCrypto.Decode(File.ReadAllText(r.Share.Path), Me, PinOf(r), guest: r.Share.Pending == true);
+            var disk = ReadForWrite(r);
+            if (disk.VaultId != r.Id) throw new ShareException("INVALID");
             sv.State.Payload = ShareCrypto.Merge(disk.Payload, sv.State.Payload);
             if (disk.Rev >= sv.State.Rev) { sv.State.Owner = disk.Owner; sv.State.Access = disk.Access; sv.State.AccessSig = disk.AccessSig; sv.State.Key = disk.Key; }
             sv.Role = disk.Role;
         }
         catch (ShareException e)
         {
-            if (e.Code == "REVOKED") { sv.Status = "revoked"; sv.State = null; sv.Dirty = false; return; }
-            if (e.Code != "ROLLBACK") { sv.Status = "invalid"; sv.Error = e.Code; }
+            if (e.Code == "REVOKED") { sv.Status = "revoked"; sv.State = null; sv.Dirty = false; throw new VaultException("READ_ONLY", "Ce coffre est en lecture seule"); }
+            if (e.Code != "ROLLBACK")
+            {
+                var bad = new FileInfo(r.Share.Path);
+                sv.Status = "invalid"; sv.Error = e.Code; sv.Mtime = bad.LastWriteTimeUtc; sv.Size = bad.Length;
+                throw new VaultWriteRefusedException("SHARED_INVALID", "Le fichier du coffre partagé ne peut pas être lu : asukey ne l'écrase pas.", e);
+            }
         }
-        if (sv.Role is "viewer" or "pending") { sv.Dirty = false; return; }
+        if (sv.Role is "viewer" or "pending") { sv.Dirty = false; throw new VaultException("READ_ONLY", "Ce coffre est en lecture seule"); }
         VaultFile.WriteAtomic(r.Share.Path, ShareCrypto.Encode(sv.State, Me), backup: false);
         var fi = new FileInfo(r.Share.Path);
         sv.Mtime = fi.LastWriteTimeUtc; sv.Size = fi.Length; sv.Dirty = false; sv.Status = "ok"; sv.Error = null; sv.LastSync = Clock.Now();
         UpdatePin(r, sv.State, sv.Role);
         InvalidateItems();
+    }
+
+    /// <summary>Relit le fichier partagé avant de l'écrire ; un fichier en cours de synchronisation a droit à quelques essais.</summary>
+    private SharedState ReadForWrite(VaultRef r)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return ShareCrypto.Decode(File.ReadAllText(r.Share!.Path), Me, PinOf(r), guest: r.Share.Pending == true); }
+            catch (ShareException e) when (attempt < 3 && e.Code == "FORMAT") { Thread.Sleep(40 * attempt); }
+            catch (Exception e) when (attempt < 3 && SaveErrors.IsFileProblem(e)) { Thread.Sleep(40 * attempt); }
+        }
     }
 
     /* ---------- Copies en conflit ---------- */
@@ -249,6 +300,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         var baseName = Path.GetFileNameWithoutExtension(file);
         if (!Directory.Exists(dir) || sv.State == null) return false;
         var merged = false;
+        var copies = new List<string>();
         foreach (var p in Directory.EnumerateFiles(dir, "*" + Extension))
         {
             var n = Path.GetFileName(p);
@@ -259,12 +311,19 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
                 if (ShareCrypto.PeekHeader(text)["vaultId"]!.GetValue<string>() != sv.Ref.Id) continue;
                 var other = ShareCrypto.Decode(text, Me, new ShareCrypto.Pin(sv.Ref.Share.OwnerSpub));
                 sv.State.Payload = ShareCrypto.Merge(sv.State.Payload, other.Payload);
-                if (sv.Role != "viewer") { sv.Dirty = true; File.Delete(p); }
+                if (sv.Role is not ("viewer" or "pending")) copies.Add(p);
                 merged = true;
             }
             catch (Exception e) when (e is ShareException or IOException or UnauthorizedAccessException) { }
         }
         if (merged) InvalidateItems();
+        if (copies.Count > 0)
+        {
+            // Les copies ne partent qu'une fois leur contenu écrit dans le fichier principal.
+            try { Write(sv); }
+            catch (Exception e) when (SaveErrors.IsFileProblem(e) || e is VaultException) { return merged; }
+            foreach (var p in copies) VaultSession.TryDelete(p);
+        }
         return merged;
     }
 
@@ -286,7 +345,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
                 }
                 var fi = new FileInfo(sv.Ref.Share!.Path);
                 if (!fi.Exists) { if (sv.Status != "missing") { sv.Status = "missing"; InvalidateItems(); any = true; } continue; }
-                if (force || (sv.Status != "ok" && sv.Status != "invalid") || fi.LastWriteTimeUtc != sv.Mtime || fi.Length != sv.Size)
+                var recheck = sv.Status == "invalid" && Clock.Now() - sv.LastLocate > 60_000;
+                if (recheck) sv.LastLocate = Clock.Now();
+                if (force || recheck || (sv.Status != "ok" && sv.Status != "invalid") || fi.LastWriteTimeUtc != sv.Mtime || fi.Length != sv.Size)
                 {
                     var was = sv.Status;
                     var (p, changed, writer) = LoadOne(sv.Ref);
@@ -294,8 +355,12 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
                     if (changed && writer != null) changes.Add(new SyncChange(sv.State?.Payload["meta"]?["name"]?.GetValue<string>() ?? sv.Ref.Name, writer));
                     if (was != sv.Status || changed || p) any = true;
                 }
-                if (sv.State != null && MergeConflictCopies(sv)) any = true;
-                if (sv.Dirty && sv.Status == "ok") { Write(sv); any = true; }
+                if (sv.State != null && sv.Status == "ok" && MergeConflictCopies(sv)) any = true;
+                if (sv.Dirty && sv.Status == "ok")
+                {
+                    try { Write(sv); any = true; }
+                    catch (Exception e) when (SaveErrors.IsFileProblem(e) || e is VaultException) { }
+                }
                 if (sv.State != null && sv.Status == "ok" && sv.State.OwnerId == Me.Id)
                     foreach (var who in ProcessRequests(sv)) { changes.Add(new SyncChange(sv.Ref.Name, who, Joined: true)); any = true; pin = true; }
             }
@@ -311,43 +376,50 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
     {
         if (!session.Policy.AllowSharing) throw new VaultException("POLICY", "Le partage est désactivé par la politique de l'organisation");
         if (!file.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) file += Extension;
+        session.MergeDiskChanges();
         var v = session.Data.Vaults.FirstOrDefault(x => x.Id == vaultId && x.Share == null) ?? throw new VaultException("NOT_FOUND");
+        if (File.Exists(file) || Directory.Exists(file)) throw new VaultException("EXISTS", "Un fichier porte déjà ce nom : choisis-en un autre.");
+        var moving = session.Data.Items.Where(i => i.VaultId == vaultId).ToList();
         var items = new JsonArray();
-        foreach (var it in session.Data.Items.Where(i => i.VaultId == vaultId))
+        foreach (var it in moving)
         {
-            if (it.Fav && !session.Data.SharedFavs.Contains(it.Id)) session.Data.SharedFavs.Add(it.Id);
-            it.By = Me.Name;
             var node = JsonSerializer.SerializeToNode(it, Canon.Options)!.AsObject(); node.Remove("fav");
+            node["by"] = Me.Name;
             items.Add(node);
         }
         var st = ShareCrypto.NewSharedVault(Me, vaultId, new JsonObject { ["meta"] = new JsonObject { ["name"] = v.Name, ["color"] = v.Color, ["updated"] = Clock.Now() }, ["items"] = items, ["tombs"] = new JsonObject() });
         VaultFile.WriteAtomic(file, ShareCrypto.Encode(st, Me), backup: false);
         // Les pièces jointes suivent le coffre dans le dossier partagé.
-        MoveAttachments(session.FilePath + ".pj", file + ".pj", session.Data.Items.Where(i => i.VaultId == vaultId).SelectMany(i => i.Attachments ?? []));
-        v.Share = new ShareRef { Path = Path.GetFullPath(file), OwnerId = Me.Id, OwnerSpub = Me.Spub, Rev = st.Rev, KeyId = st.KeyId, Key = Enc.B64(st.Key), Role = "owner", Hint = HintFor(file) };
-        // Tombes : sans elles, une fusion sync pourrait ramener les éléments dans le coffre personnel.
-        foreach (var id in session.Data.Items.Where(i => i.VaultId == vaultId).Select(i => i.Id).ToList())
+        var copy = new VaultSession.AttachmentCopy();
+        var favs = session.Data.SharedFavs.ToList();
+        try
         {
-            session.Data.Items.RemoveAll(i => i.Id == id);
-            session.Tomb(id);
+            copy.Add(session.FilePath + ".pj", file + ".pj", moving.SelectMany(i => i.Attachments ?? []));
+            session.SaveItemsOrRevert(() =>
+            {
+                foreach (var it in moving) if (it.Fav && !session.Data.SharedFavs.Contains(it.Id)) session.Data.SharedFavs.Add(it.Id);
+                v.Share = new ShareRef { Path = Path.GetFullPath(file), OwnerId = Me.Id, OwnerSpub = Me.Spub, Rev = st.Rev, KeyId = st.KeyId, Key = Enc.B64(st.Key), Role = "owner", Hint = HintFor(file) };
+                // Tombes : sans elles, une fusion sync pourrait ramener les éléments dans le coffre personnel.
+                foreach (var it in moving)
+                {
+                    session.Data.Items.RemoveAll(i => i.Id == it.Id);
+                    session.Tomb(it.Id);
+                }
+                session.Log("share_create", detail: v.Name);
+            });
+        }
+        catch
+        {
+            v.Share = null;
+            session.Data.SharedFavs = favs;
+            copy.Undo();
+            VaultSession.TryDelete(file);
+            throw;
         }
         var fi = new FileInfo(file);
         lock (_gate) { _map[vaultId] = new SharedVault(session, v) { State = st, Role = "owner", Status = "ok", LastSync = Clock.Now(), Mtime = fi.LastWriteTimeUtc, Size = fi.Length }; InvalidateItems(); }
-        session.Log("share_create", detail: v.Name);
-        session.Save();
+        copy.Commit();
         return file;
-    }
-
-    private static void MoveAttachments(string fromDir, string toDir, IEnumerable<AttachmentRef> atts)
-    {
-        foreach (var a in atts)
-        {
-            var src = Path.Combine(fromDir, a.Id + ".bin");
-            if (!File.Exists(src)) continue;
-            Directory.CreateDirectory(toDir);
-            File.Copy(src, Path.Combine(toDir, a.Id + ".bin"), true);
-            File.Delete(src);
-        }
     }
 
     private SharedVault OwnerVault(string vaultId)
@@ -364,9 +436,8 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         {
             var sv = OwnerVault(vaultId);
             LoadOne(sv.Ref);
-            ShareCrypto.ChangeMembers(sv.State!, Me, change, rekey);
-            sv.Dirty = true;
-            Write(sv);
+            if (sv.State == null) throw new VaultException("NOT_FOUND");
+            Edit(sv, st => ShareCrypto.ChangeMembers(st, Me, change, rekey));
         }
         session.Log(action, detail: detail);
         session.Save();
@@ -443,24 +514,45 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         session.MergeDiskChanges();
         SharedVault sv;
         lock (_gate) { sv = OwnerVault(vaultId); LoadOne(sv.Ref); }
+        if (sv.State == null) throw new VaultException("NOT_FOUND");
+        var file = sv.Ref.Share!.Path;
+        // Fichier présent mais illisible : s'arrêter avec l'état en mémoire perdrait les changements des autres membres.
+        if (sv.Status != "ok" && File.Exists(file))
+            throw new VaultWriteRefusedException("SHARED_INVALID", "Le fichier du coffre partagé ne peut pas être lu : asukey ne l'écrase pas.");
         var now = Clock.Now();
-        foreach (var n in (JsonArray)sv.State!.Payload["items"]!)
+        var back = new List<VaultItem>();
+        foreach (var n in (JsonArray)sv.State.Payload["items"]!)
         {
-            var it = n.Deserialize<VaultItem>(Canon.Options)!;
-            it.VaultId = vaultId; it.Fav = session.Data.SharedFavs.Contains(it.Id); it.By = null;
+            if (ReadItem(n, vaultId) is not { } it) continue;
+            it.Fav = session.Data.SharedFavs.Contains(it.Id); it.By = null;
             // Daté après la tombe laissée au début du partage : sinon la fusion suivante efface l'élément.
             var tomb = session.Data.Tombs?.GetValueOrDefault(it.Id) ?? 0;
             it.Updated = Math.Max(now, Math.Max(tomb, it.Updated) + 1);
-            session.Data.Items.Add(it);
+            back.Add(it);
         }
-        var file = sv.Ref.Share!.Path;
-        MoveAttachments(file + ".pj", session.FilePath + ".pj", session.Data.Items.Where(i => i.VaultId == vaultId).SelectMany(i => i.Attachments ?? []));
-        sv.Ref.Name = sv.State.Payload["meta"]?["name"]?.GetValue<string>() ?? sv.Ref.Name;
-        sv.Ref.Share = null;
+        var r = sv.Ref;
+        var (share, name) = (r.Share, r.Name);
+        var copy = new VaultSession.AttachmentCopy();
+        try
+        {
+            copy.Add(file + ".pj", session.FilePath + ".pj", back.SelectMany(i => i.Attachments ?? []));
+            session.SaveItemsOrRevert(() =>
+            {
+                session.Data.Items.AddRange(back);
+                r.Name = sv.State.Payload["meta"]?["name"]?.GetValue<string>() ?? r.Name;
+                r.Share = null;
+                session.Log("share_stop", detail: r.Name);
+            });
+        }
+        catch
+        {
+            r.Share = share; r.Name = name;
+            copy.Undo();
+            throw;
+        }
         lock (_gate) { _map.Remove(vaultId); InvalidateItems(); }
-        try { File.Delete(file); } catch (IOException) { }
-        session.Log("share_stop", detail: sv.Ref.Name);
-        session.Save();
+        VaultSession.TryDelete(file);
+        copy.Commit();
     });
 
     public void Relocate(string vaultId, string file) => session.WithWriteLock(() =>

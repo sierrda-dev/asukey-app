@@ -549,6 +549,11 @@ sealed class ItemsPage
     async Task SyncAsync()
     {
         var msg = await App.Cloud.SyncNowAsync();
+        if (App.Session?.TravelConflict == true)
+        {
+            if (!await Flows.ResolveTravelConflictAsync(a)) return;
+            msg = await App.Cloud.SyncNowAsync();
+        }
         Ui.Snack(View, msg ?? T("Coffre synchronisé avec {0}", Asukey.Core.Sync.CloudApps.Name(App.Settings.Cloud?.Provider ?? "")));
     }
 
