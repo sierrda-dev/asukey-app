@@ -505,11 +505,12 @@ public sealed partial class VaultSession : IDisposable
     /// Couleur et icône d'un coffre (0.2.0). La couleur d'un coffre partagé est commune (seul le propriétaire la
     /// change) ; l'icône est propre à chaque utilisateur.
     /// </summary>
-    public void SetVaultLook(string id, string color, string icon) => WithWriteLock(() =>
+    /// <summary>Couleur et icône. Sans icône (<c>null</c>), celle du coffre reste, même si cette version ne sait pas la dessiner.</summary>
+    public void SetVaultLook(string id, string color, string? icon) => WithWriteLock(() =>
     {
-        if (icon != VaultLook.Letter && !VaultLook.IsIcon(icon)) throw new VaultException("BAD_ICON", "Icône inconnue");
+        if (icon is not null and not VaultLook.Letter && !VaultLook.IsIcon(icon)) throw new VaultException("BAD_ICON", "Icône inconnue");
         var v = Data.Vaults.First(x => x.Id == id);
-        v.Icon = icon == VaultLook.Letter ? null : icon;
+        if (icon != null) v.Icon = icon == VaultLook.Letter ? null : icon;
         if (v.Share == null) v.Color = ValidColor(color);
         else if (v.Share.OwnerId == Data.Identity!.Id) Shared.SetMeta(id, Vaults.First(x => x.Id == id).Name, ValidColor(color));
         SaveCore();

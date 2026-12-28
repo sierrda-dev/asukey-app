@@ -13,7 +13,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Coffre verrouillé** : Suki dort. Windows Hello la réveille, sans ouvrir la grande fenêtre.
   - **Icône près de l’heure** : fermer la fenêtre laisse asukey ouverte, et le verrouillage automatique continue. Clic droit puis « Quitter asukey » pour la fermer. L’icône se retire dans Réglages › Apparence.
   - **Barre des tâches** : clic droit sur asukey pour appeler Suki, générer un mot de passe ou verrouiller (version installée).
-- **Coffres** : chaque coffre a une pilule de couleur avec sa première lettre, ou l’icône que tu choisis. Un nouveau coffre prend une couleur bien différente des autres, et ceux qui se ressemblaient sont séparés une fois.
+- **Coffres** : chaque coffre a une pilule de couleur avec sa première lettre, ou une icône à choisir parmi 60, les mêmes que sur Mac et iPhone. Un nouveau coffre prend une couleur bien différente des autres, et ceux qui se ressemblaient sont séparés une fois.
 - **Liste** : les éléments s’effacent en douceur sous l’en-tête quand tu fais défiler.
 - **Code 2FA** : dans « Modifier », le code affiché suit l’heure.
 - **Verrouillage plus sûr** : asukey se verrouille et efface la clé même si le dernier enregistrement échoue.

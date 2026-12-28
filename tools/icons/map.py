@@ -18,4 +18,10 @@ MAP = {
 0xE946:"info",0xE9D9:"activity",0xE9E9:"sliders-horizontal",0xE9F9:"file-spreadsheet",0xEA18:"shield",0xEA86:"puzzle",
 0xEA8F:"bell",0xEB51:"heart",0xEB68:"scan-face",0xEC1B:"badge",0xED1A:"eye-off",0xEDE1:"file-output",0xF0E2:"layout-grid",
 0xF2B7:"languages",
+# Icônes de coffre sans équivalent plus haut (1.0.1) : codes libres, à partir de 0xE000.
+0xE000:"flag",0xE001:"bookmark",0xE002:"flame",0xE003:"crown",0xE004:"users-round",0xE005:"paw-print",0xE006:"bed-double",
+0xE007:"utensils",0xE008:"coffee",0xE009:"leaf",0xE00A:"lightbulb",0xE00B:"wrench",0xE00C:"gift",0xE00D:"building-2",
+0xE00E:"banknote",0xE00F:"chart-column",0xE010:"shopping-cart",0xE011:"shopping-bag",0xE012:"phone",0xE013:"book-open",0xE014:"monitor",
+0xE015:"server",0xE016:"cpu",0xE017:"music",0xE018:"tv",0xE019:"film",0xE01A:"paintbrush",0xE01B:"ticket",
+0xE01C:"map",0xE01D:"car",0xE01E:"bike",0xE01F:"briefcase-medical",
 }

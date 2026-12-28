@@ -174,19 +174,22 @@ public static class V020Tests
         Assert.Equal(Path.Combine(fresh, "asukey"), AppSettings.ResolveFolder(fresh), "installation neuve : directement asukey");
     }
 
-    [Test("Coffres : palette de 8 couleurs (dont les 7 d'avant) et 12 icônes connues de l'application")]
+    [Test("Coffres : palette de 8 couleurs (dont les 7 d'avant) et 60 icônes connues de l'application, les mêmes que sur Mac")]
     public static void VaultLookPalette()
     {
         Assert.Equal(8, VaultLook.Colors.Length, "8 couleurs");
         foreach (var old in new[] { "#1a6ef5", "#7c4dff", "#e5484d", "#f5a623", "#1fa463", "#00a3bf", "#596273" })
             Assert.True(VaultLook.Colors.Contains(old), "ancienne couleur gardée : " + old);
-        Assert.Equal(12, VaultLook.Icons.Length, "12 icônes");
+        Assert.Equal(60, VaultLook.Icons.Distinct().Count(), "60 icônes");
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !File.Exists(Path.Combine(root.FullName, "asukey.sln"))) root = root.Parent;
         if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
         var ui = File.ReadAllText(Path.Combine(root.FullName, "src/Asukey.App/Views/Ui.cs"));
         var dialogs = File.ReadAllText(Path.Combine(root.FullName, "src/Asukey.App/Views/VaultDialogs.cs"));
-        foreach (var k in VaultLook.Icons.Where(k => k != "lock"))
+        var swift = File.ReadAllText(Path.Combine(root.FullName, "macos/Sources/CoffreKit/VaultIcons.swift"));
+        var mac = System.Text.RegularExpressions.Regex.Matches(swift, "VaultIcon\\(\"(\\w+)\"").Select(m => m.Groups[1].Value);
+        Assert.Equal(string.Join(",", mac), string.Join(",", VaultLook.Icons), "mêmes icônes, dans le même ordre, que sur Mac et iPhone");
+        foreach (var k in VaultLook.Icons)
         {
             Assert.True(ui.Contains($"\"{k}\" =>", StringComparison.Ordinal), "glyphe pour " + k);
             Assert.True(dialogs.Contains($"\"{k}\" =>", StringComparison.Ordinal), "nom lisible pour " + k);

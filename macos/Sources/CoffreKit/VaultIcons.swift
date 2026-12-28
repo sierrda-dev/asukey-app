@@ -11,8 +11,8 @@ public struct VaultIcon: Identifiable, Sendable {
 }
 
 extension Vault {
-    /// Toutes les icônes, par thème. Windows et Android n'en connaissent que douze (VaultLook.Icons) ; les autres y sont
-    /// remplacées par la première lettre du nom. Ne jamais changer une clé : elle est dans les coffres.
+    /// Toutes les icônes, par thème. Windows a les mêmes (VaultLook.IconGroups) ; Android n'en connaît que douze et affiche
+    /// un cadenas à la place des autres. Ne jamais changer une clé : elle est dans les coffres.
     public static let vaultIconGroups: [(title: String, icons: [VaultIcon])] = [
         ("Essentiels", [
             VaultIcon("lock", "Cadenas", "lock.fill"), VaultIcon("key", "Clé", "key.fill"), VaultIcon("shield", "Bouclier", "shield.fill"),
