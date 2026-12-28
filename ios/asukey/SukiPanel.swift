@@ -83,7 +83,8 @@ struct SukiBar: View {
                         .multilineTextAlignment(.center).padding(.horizontal, 20)
                 } else {
                     SukiWatcher()
-                        .overlay { if smiling { Theme.pillFill; SukiFace(mood: .happy, width: Suki.cardFace) } }
+                        .opacity(smiling ? 0 : 1)
+                        .overlay { if smiling { SukiFace(mood: .happy, width: Suki.cardFace) } }
                         .opacity(model.waking == nil ? 1 : 0)   // elle arrive de l'écran verrouillé, exactement à cette place
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiLanding = $0 }
                         .onDisappear { model.sukiLanding = nil }
@@ -93,7 +94,8 @@ struct SukiBar: View {
             .frame(maxWidth: .infinity).frame(height: Self.height)
             .background { Capsule().fill(Theme.pillFill).frame(maxWidth: away ? 96 : .infinity) }
             .contentShape(Capsule())
-            .scaleEffect(away && !Motion.reduced ? 0.4 : 1)
+            .compositingGroup()   // la pilule et son visage paraissent ensemble
+            .scaleEffect(away && !Motion.reduced ? 0.75 : 1)
             .opacity(away ? 0 : 1)
             .animation(away ? Motion.pop : Motion.comeBack, value: away)
         }
