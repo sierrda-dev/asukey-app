@@ -29,7 +29,7 @@ Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 
 Voir tous les écrans sans appareil : `scripts/captures.sh` (Mac avec Xcode), ou les artefacts « captures-iphone » et « captures-ipad » du workflow « Captures iPhone » (« captures-iphone-duo » quand on le lance à la main). Le coffre photographié est inventé.
 
-Cette version n'est pas publiée : elle s'installe depuis Xcode sur ton iPhone, ton iPad ou ton iPhone Duo. Pour que l'app occupe tout l'écran d'iPhone Duo, compile-la avec Xcode 27.1 ou plus récent.
+Cette version n'est pas publiée : elle s'installe sans Mac avec TestFlight ([marche à suivre](../docs/IOS-TESTFLIGHT.md)), ou depuis Xcode sur ton iPhone, ton iPad ou ton iPhone Duo. Pour que l'app occupe tout l'écran d'iPhone Duo, compile-la avec Xcode 27.1 ou plus récent.
 
 ## Nouveautés de 1.0.1
 

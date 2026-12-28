@@ -1,0 +1,48 @@
+# Envoie l'app iPhone et iPad à TestFlight, sans Mac : voir docs/IOS-TESTFLIGHT.md. Sur une PR, l'archive est faite et
+# vérifiée, mais rien n'est signé ni envoyé.
+name: TestFlight
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/testflight.yml', 'ios/scripts/testflight.sh', 'ios/Config/**', 'ios/**/*.xcprivacy']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  testflight:
+    name: ${{ github.event_name == 'workflow_dispatch' && 'Envoyer à TestFlight' || 'Archive iPhone (sans envoi)' }}
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    env:
+      BUILD: ${{ github.run_number }}.${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Archiver et vérifier
+        if: github.event_name == 'pull_request'
+        run: ios/scripts/testflight.sh
+      - name: Archiver, signer et envoyer
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          # La clé du Mac convient si elle a le rôle Admin ; sinon, celle de l'iPhone passe devant.
+          API_KEY_ID: ${{ secrets.ASUKEY_IOS_API_KEY_ID || secrets.ASUKEY_MAC_API_KEY_ID }}
+          API_KEY: ${{ secrets.ASUKEY_IOS_API_KEY_P8 || secrets.ASUKEY_MAC_API_KEY_P8 }}
+          API_ISSUER: ${{ secrets.ASUKEY_MAC_API_ISSUER }}
+          DEVELOPER_ID: ${{ secrets.ASUKEY_MAC_DEVELOPER_ID }}
+        run: |
+          for name in API_KEY_ID API_KEY API_ISSUER DEVELOPER_ID; do
+            [ -n "${!name}" ] || { echo "::error::Secret manquant pour $name : voir docs/IOS-TESTFLIGHT.md."; exit 1; }
+          done
+          # « Developer ID Application: Nom (ÉQUIPE) »
+          TEAM_ID=$(printf '%s' "$DEVELOPER_ID" | sed -nE 's/.*\(([A-Z0-9]{10})\).*/\1/p')
+          export TEAM_ID API_KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          (umask 077; printf '%s\n' "$API_KEY" > "$API_KEY_PATH")
+          ios/scripts/testflight.sh envoi
+      - name: Effacer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
