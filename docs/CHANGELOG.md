@@ -25,6 +25,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Messages de Suki** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
 - **Plusieurs éléments** : déplacer, taguer ou archiver une sélection s’enregistre en une seule fois.
+- **Synchronisation** : asukey reconnaît Google Drive même quand ses fichiers sont copiés sur le PC ou rangés dans un dossier au lieu d’un lecteur. S’il est installé sans être connecté, asukey propose de l’ouvrir, et la page se met à jour toute seule.
 - **Réglages** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
 - **Textes** : plus de « élément(s) », le singulier et le pluriel sont écrits. « Clé d’accès », « Notes », « Clé d’API » et « Carte bancaire » portent le même nom partout. Un guillemet ou un point d’interrogation ne passe plus seul à la ligne.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche.

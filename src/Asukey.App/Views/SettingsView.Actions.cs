@@ -120,7 +120,9 @@ public sealed partial class SettingsView : UserControl
         // Un seul bloc, une ligne par service (0.1.8) : connexion directe quand asukey la propose, sinon l'application
         // du service installée sur ce PC ; le reste dans le menu ⋯ de la ligne.
         SubTitle(T("Services"));
+        if (!_active) return;
         var roots = SyncFolders.Roots().ToList();
+        _syncSeen = SyncFolders.Snapshot(roots);
         string? DirectId(string name) => DirectServices.FirstOrDefault(id => CloudApps.Name(id) == name);
         foreach (var (name, install) in CloudServices)
         {
@@ -179,6 +181,13 @@ public sealed partial class SettingsView : UserControl
                 action = Ui.Button(T("Synchroniser"), () => _host.Run(MoveVaultAsync(target, svc)), accent: free);
                 MoreItem(T("Choisir le dossier…"), () => _host.Run(PickDesktopFolderAsync(svc, root)));
             }
+            else if (name == "Google Drive" && SyncFolders.GoogleDriveExe is { } exe)
+            {
+                // Installée, mais « Mon Drive » reste introuvable (1.0.1) : pas encore connectée, ou fermée.
+                text = T("{0} est installé, mais son dossier est introuvable. Ouvre {0} et connecte-toi : asukey le trouvera tout seul.", name);
+                action = Ui.Button(T("Ouvrir {0}", name), () => _host.Run(OpenProgramAsync(exe)), accent: free);
+                MoreItem(T("Choisir le dossier…"), () => _host.Run(MoveVaultAsync(null, svc)));
+            }
             else
             {
                 text = name == "iCloud Drive"
@@ -194,6 +203,39 @@ public sealed partial class SettingsView : UserControl
             Ui.Button(T("Choisir un dossier…"), () => _host.Run(MoveVaultAsync())));
         SubTitle(T("Fichier du coffre"));
         Row(T("Sur ce PC"), S.FilePath + (S.MergedConflicts > 0 ? " · " + Plural(S.MergedConflicts, "{0} copie en conflit fusionnée", "{0} copies en conflit fusionnées") : ""), new Border());
+    }
+
+    private string? _syncSeen;
+    private bool _syncChecking;
+
+    /// <summary>
+    /// Tant que la rubrique Synchronisation est affichée, un service installé ou connecté entre-temps apparaît tout seul (1.0.1).
+    /// La recherche se fait hors de l'interface : un lecteur réseau peut mettre du temps à répondre.
+    /// </summary>
+    private void WatchSyncFolders()
+    {
+        var timer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromSeconds(3);
+        timer.Tick += async (_, _) =>
+        {
+            if (_syncChecking || _current != T("Synchronisation") || _host.Session == null) return;
+            _syncChecking = true;
+            try
+            {
+                var now = await Task.Run(() => SyncFolders.Snapshot(SyncFolders.Roots()));
+                if (timer.IsRunning && now != _syncSeen && _current == T("Synchronisation") && _host.Session != null) Build();
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // lecteur débranché pendant la recherche
+            finally { _syncChecking = false; }
+        };
+        Loaded += (_, _) => timer.Start();
+        Unloaded += (_, _) => timer.Stop();
+    }
+
+    private static async Task OpenProgramAsync(string exe)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException) { await Dialogs.ErrorAsync(e.Message); }
     }
 
     /// <summary>Déconnexion du service (0.1.9) : jetons oubliés, coffre gardé sur ce PC et dans le cloud.</summary>
