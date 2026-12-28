@@ -14,7 +14,7 @@
   - Dans l’éditeur, une saisie qui n’a pas pu être enregistrée reste ouverte avec la raison.
   - Déplacer un élément d’un coffre à l’autre, ou arrêter un partage, ne le fait plus disparaître à la synchronisation suivante.
   - Une sélection déplacée, taguée ou archivée s’enregistre en une seule fois.
-  - Un fichier devenu illisible ou remplacé par un autre coffre n’est pas écrasé : ta modification attend.
+  - Un fichier devenu illisible ou remplacé par un autre coffre n’est pas écrasé : ta modification attend. S’il reste illisible, tu peux le mettre de côté et enregistrer.
   - Un kit d’urgence créé sur un autre appareil est repris au lieu d’être annulé.
   - Si le Mode voyage a été activé ou désactivé sur un autre appareil, asukey te demande quel état garder avant d’écrire.
 - **Remplissage dans Safari et les apps** : tes mots de passe sont proposés au bon endroit, avec Touch ID ou le mot de passe maître à chaque fois. À activer dans Réglages › Navigateur.

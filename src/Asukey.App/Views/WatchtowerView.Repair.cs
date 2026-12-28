@@ -293,7 +293,7 @@ public sealed partial class WatchtowerView
     {
         // Ouvrir le site sans avoir copié : on enregistre et on copie d'abord.
         var password = _proposed;
-        if (_host.Session?.Get(it.Id)?.Pending?.V != password)
+        if (_host.Session?.Get(it.Id)?.Pending?.V != password || _host.Session is { Unsaved: true })
         {
             if (!await WriteAsync(s => s.SetPendingPassword(it.Id, password))) return;
             _host.Copy(password, it, "password", T("Nouveau mot de passe"));

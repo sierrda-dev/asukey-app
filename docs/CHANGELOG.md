@@ -8,7 +8,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Fermer asukey pendant une saisie : le brouillon est bien écrit avant la fermeture.
   - Une action qui échoue (corbeille, archives, déplacement, partage…) affiche maintenant pourquoi. En cas de problème imprévu, le message est clair, sans texte technique.
   - Un mot de passe maître, une clé secrète ou un kit d’urgence qui n’a pas pu être enregistré ne change rien au coffre.
-  - Un fichier devenu illisible ou remplacé par un autre coffre n’est plus écrasé : ta modification attend.
+  - Un fichier devenu illisible ou remplacé par un autre coffre n’est plus écrasé : ta modification attend. S’il reste illisible, tu peux le mettre de côté et enregistrer.
   - Déplacer un élément d’un coffre à l’autre ne peut plus le faire disparaître si l’enregistrement échoue.
 - **Synchronisation plus sûre** : chaque liaison cloud reste attachée à son coffre. Ouvrir un autre coffre ne peut plus l’envoyer à la place du précédent, et asukey vérifie l’identité du coffre avant de l’envoyer.
   - **Modifications simultanées** : une modification dans l’app, le navigateur ou une clé d’accès, et la synchronisation passent maintenant l’une après l’autre.
@@ -16,6 +16,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Plusieurs éléments** : déplacer, taguer ou archiver une sélection s’enregistre en une seule fois.
   - **Kit d’urgence et clé secrète** : un changement fait sur un autre appareil est repris au lieu d’être annulé.
   - **Mode voyage** : s’il a été activé ou désactivé sur un autre appareil, asukey te demande quel état garder avant d’écrire.
+  - **Google Drive** : asukey le reconnaît même quand ses fichiers sont copiés sur le PC ou rangés dans un dossier au lieu d’un lecteur. S’il est installé sans être connecté, asukey propose de l’ouvrir, et la page se met à jour toute seule.
 - **Partage corrigé** : les éléments qui reviennent quand tu arrêtes un partage ne disparaissent plus à la synchronisation suivante. Un coffre partagé garde aussi sa bonne référence après une fusion.
   - Créer un coffre partagé n’écrase plus un fichier du même nom.
   - Arrêter un partage enregistre d’abord ton coffre, puis supprime le fichier partagé.

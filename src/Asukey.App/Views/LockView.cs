@@ -462,6 +462,7 @@ public sealed partial class LockView : Grid
                 if (again != next) { await Dialogs.ErrorAsync(T("Les deux mots de passe ne correspondent pas.")); continue; }
                 try { await s.ChangePasswordAsync(null, next); break; }
                 catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); }
+                catch (Exception e) when (SaveErrors.IsFileProblem(e)) { await Dialogs.ErrorAsync(SaveErrors.Explain(e)); }
             }
             opened = null;
             _host.Opened(s, viaPassword: true);

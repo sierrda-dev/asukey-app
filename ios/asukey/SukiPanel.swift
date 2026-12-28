@@ -315,7 +315,7 @@ struct SukiPanel: View {
     }
 
     private func openSite(_ item: Item) {
-        if item.pendingPassword != flow?.proposed && !keep(item) { return }
+        if (item.pendingPassword != flow?.proposed || model.pendingSave) && !keep(item) { return }
         flow?.siteOpened = true
         model.openChangePassword(item)
     }

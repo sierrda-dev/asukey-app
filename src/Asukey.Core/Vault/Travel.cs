@@ -33,8 +33,11 @@ public static class Travel
     }
 
     /// <summary>Crée l'archive, la vérifie, puis retire les coffres non sûrs de l'appareil.</summary>
-    public static TravelState Enable(VaultSession s, string archivePath)
+    public static TravelState Enable(VaultSession s, string archivePath) => s.WithWriteLock(() => EnableLocked(s, archivePath));
+
+    private static TravelState EnableLocked(VaultSession s, string archivePath)
     {
+        s.MergeDiskChanges();
         if (s.Data.Travel != null) throw new VaultException("TRAVEL_ON", "Le Mode voyage est déjà activé");
         var plan = Preview(s);
         if (plan.Leaving.Count == 0) throw new VaultException("TRAVEL_NOTHING", "Tous les coffres sont marqués sûrs pour le voyage : rien à retirer");
@@ -74,8 +77,8 @@ public static class Travel
             var pj = s.FilePath + ".pj";
             foreach (var a in items.SelectMany(i => i.Attachments ?? []))
             {
-                var f = Path.Combine(pj, a.Id + ".bin");
-                if (File.Exists(f)) zip.CreateEntryFromFile(f, "pj/" + a.Id + ".bin", CompressionLevel.NoCompression);
+                var f = VaultSession.AttachmentFile(pj, a.Id);
+                if (f != null && File.Exists(f)) zip.CreateEntryFromFile(f, "pj/" + a.Id + ".bin", CompressionLevel.NoCompression);
             }
         }
         // Vérification avant tout retrait : l'archive doit se relire entièrement.
@@ -84,25 +87,21 @@ public static class Travel
         File.Move(tmp, archivePath, true);
 
         // Retrait de l'appareil
-        var state = s.WithWriteLock(() =>
+        var st = new TravelState { ArchiveId = archiveId, Since = Clock.Now(), Items = plan.Items, Vaults = plan.Leaving.Select(v => v.Name).ToList() };
+        s.SaveItemsOrRevert(() =>
         {
-            foreach (var a in items.SelectMany(i => i.Attachments ?? []))
-            {
-                var f = Path.Combine(s.FilePath + ".pj", a.Id + ".bin");
-                try { if (File.Exists(f)) File.Delete(f); } catch (IOException) { }
-            }
             s.Data.Items.RemoveAll(i => ids.Contains(i.VaultId));
             s.Data.Drafts?.RemoveAll(d => ids.Contains(d.VaultId));
-            foreach (var v in plan.Leaving) { s.Data.Vaults.Remove(v); if (v.Share != null) s.Shared.Forget(v.Id); }
-            var st = new TravelState { ArchiveId = archiveId, Since = Clock.Now(), Items = plan.Items, Vaults = plan.Leaving.Select(v => v.Name).ToList() };
+            s.Data.Vaults.RemoveAll(v => ids.Contains(v.Id));
             s.Data.Travel = st;
             s.Log("travel_on", detail: $"{plan.Leaving.Count} coffres, {plan.Items} éléments");
-            s.Save();
-            return st;
         });
+        foreach (var v in plan.Leaving) if (v.Share != null) s.Shared.Forget(v.Id);
+        foreach (var a in items.SelectMany(i => i.Attachments ?? []))
+            if (VaultSession.AttachmentFile(s.FilePath + ".pj", a.Id) is { } f) VaultSession.TryDelete(f);
         // La copie de sécurité (.bak) contient encore les données retirées : elle est supprimée.
-        try { File.Delete(s.FilePath + ".bak"); } catch (IOException) { }
-        return state;
+        VaultSession.TryDelete(s.FilePath + ".bak");
+        return st;
     }
 
     private sealed record Content(List<VaultRef> Vaults, List<VaultItem> Items, List<string> Favs, string Id);
@@ -142,17 +141,23 @@ public static class Travel
         var pj = s.FilePath + ".pj";
         Directory.CreateDirectory(pj);
         using (var zip = ZipFile.OpenRead(archivePath))
-            foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith("pj/", StringComparison.Ordinal) && e.FullName.EndsWith(".bin", StringComparison.Ordinal) && !e.FullName.Contains("..", StringComparison.Ordinal)))
-                e.ExtractToFile(Path.Combine(pj, Path.GetFileName(e.FullName)), true);
+            foreach (var e in zip.Entries.Where(e => e.FullName.StartsWith("pj/", StringComparison.Ordinal) && e.FullName.EndsWith(".bin", StringComparison.Ordinal)))
+                if (VaultSession.AttachmentFile(pj, e.FullName[3..^4]) is { } f) e.ExtractToFile(f, true);
         return s.WithWriteLock(() =>
         {
-            foreach (var v in c.Vaults.Where(v => s.Data.Vaults.All(x => x.Id != v.Id))) s.Data.Vaults.Add(v);
-            var existing = s.Data.Items.Select(i => i.Id).ToHashSet();
-            s.Data.Items.AddRange(c.Items.Where(i => !existing.Contains(i.Id)));
-            s.Data.Travel = null;
-            s.Shared.LoadAll();
-            s.Log("travel_off", detail: $"{c.Items.Count} éléments réintégrés");
-            s.Save();
+            try
+            {
+                s.SaveItemsOrRevert(() =>
+                {
+                    foreach (var v in c.Vaults.Where(v => s.Data.Vaults.All(x => x.Id != v.Id))) s.Data.Vaults.Add(v);
+                    var existing = s.Data.Items.Select(i => i.Id).ToHashSet();
+                    s.Data.Items.AddRange(c.Items.Where(i => !existing.Contains(i.Id)));
+                    s.Data.Travel = null;
+                    s.Shared.LoadAll();
+                    s.Log("travel_off", detail: $"{c.Items.Count} éléments réintégrés");
+                });
+            }
+            catch { s.Shared.Reload(); throw; }
             return c.Items.Count;
         });
     }

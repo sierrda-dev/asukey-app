@@ -45,9 +45,63 @@ enum Panels {
         a.addButton(withTitle: "Annuler")
         return a.runModal() == .alertFirstButtonReturn
     }
+
+    /// Mot de passe maître demandé avant une action sensible ; nil si la personne annule.
+    @MainActor static func masterPassword(_ reason: String, secretKey: Bool) -> (password: String, secretKey: String)? {
+        let a = NSAlert()
+        a.messageText = "Confirme que c'est toi"
+        a.informativeText = reason
+        a.addButton(withTitle: "Confirmer")
+        a.addButton(withTitle: "Annuler")
+        let pw = NSSecureTextField(frame: NSRect(x: 0, y: secretKey ? 32 : 0, width: 280, height: 24))
+        pw.placeholderString = "Mot de passe maître"
+        let sk = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        sk.placeholderString = "Clé secrète"
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 280, height: secretKey ? 56 : 24))
+        box.addSubview(pw)
+        if secretKey { box.addSubview(sk); pw.nextKeyView = sk }
+        a.accessoryView = box
+        a.window.initialFirstResponder = pw
+        defer { pw.stringValue = ""; sk.stringValue = "" }
+        guard a.runModal() == .alertFirstButtonReturn else { return nil }
+        return (pw.stringValue, sk.stringValue.trimmingCharacters(in: .whitespaces))
+    }
 }
 
 extension AppModel {
+    // MARK: Confirmation du propriétaire
+
+    /// Touch ID ou mot de passe maître avant une action sensible, puis `action` sur le même coffre ouvert.
+    func withOwner(_ reason: String, _ action: @escaping @MainActor (Vault) -> Void) {
+        guard let v = vault else { return }
+        Task { @MainActor in
+            if canUseTouchID, Keychain.biometryAvailable, let url = vaultURL {
+                var key = await Keychain.confirmedDataKey(for: url, reason: reason)
+                let ok = OwnerCheck.matches(key, vaultKey: v.dataKeyForKeychain)
+                if key != nil { Bytes.wipe(&key!) }
+                guard vault === v else { return }
+                if ok { action(v); return }
+            }
+            let kept = v.secretKeyId.flatMap { Keychain.secretKey(id: $0) }
+            var text = reason
+            var askKey = v.secretKeyId != nil && kept == nil
+            while vault === v {
+                guard let typed = Panels.masterPassword(text, secretKey: askKey) else { return }
+                let sk = typed.secretKey.isEmpty ? kept : typed.secretKey
+                do {
+                    if try await v.passwordCheck.verify(typed.password, secretKey: sk) {
+                        if vault === v { action(v) }
+                        return
+                    }
+                    text = "Mot de passe maître incorrect."
+                } catch {
+                    text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    askKey = v.secretKeyId != nil
+                }
+            }
+        }
+    }
+
     // MARK: Profil
 
     /// Image choisie pour la photo de profil, au format des photos du coffre.
@@ -74,9 +128,11 @@ extension AppModel {
     // MARK: Partage
 
     func shareVault(_ vaultId: String, name: String) {
-        guard let url = Panels.save("\(name).coffre-partage", ext: "coffre-partage", title: "Partager « \(name) »",
+        let folder = vaultURL?.deletingLastPathComponent()
+        let suggested = Vault.freeSharedFile(in: folder ?? FileManager.default.homeDirectoryForCurrentUser, name: name).lastPathComponent
+        guard let url = Panels.save(suggested, ext: "coffre-partage", title: "Partager « \(name) »",
                                     message: "Enregistre le coffre partagé dans un dossier synchronisé que les autres membres voient aussi (iCloud Drive, OneDrive, Dropbox…).",
-                                    folder: vaultURL?.deletingLastPathComponent()) else { return }
+                                    folder: folder) else { return }
         run("« \(name) » est maintenant partagé : invite des membres avec leur code de partage") { try $0.makeShared(vaultId, file: url) }
     }
 
@@ -139,10 +195,12 @@ extension AppModel {
     }
 
     func exportCSV() {
-        guard let v = vault, Panels.confirm("Exporter en clair ?", "Le fichier CSV contiendra tes identifiants et mots de passe sans chiffrement. Supprime-le dès que tu n'en as plus besoin.", "Exporter"),
-              let url = Panels.save("asukey-export.csv", ext: "csv", title: "Exporter les identifiants") else { return }
-        do { try Data(("\u{FEFF}" + v.exportCSV()).utf8).write(to: url, options: [.atomic]); refresh(); show("Export enregistré") }
-        catch { report(error) }
+        guard vault != nil, Panels.confirm("Exporter en clair ?", "Le fichier CSV contiendra tes identifiants et mots de passe sans chiffrement. Supprime-le dès que tu n'en as plus besoin.", "Exporter") else { return }
+        withOwner("Exporter ton coffre en clair") { [weak self] v in
+            guard let self, let url = Panels.save("asukey-export.csv", ext: "csv", title: "Exporter les identifiants"), self.vault === v else { return }
+            do { try Data(("\u{FEFF}" + v.exportCSV()).utf8).write(to: url, options: [.atomic]); self.refresh(); self.show("Export enregistré") }
+            catch { self.report(error) }
+        }
     }
 
     func exportAudit() {
@@ -158,9 +216,11 @@ extension AppModel {
         let plan = v.travelPreview()
         let text = "\(plan.leaving.count) coffre\(plan.leaving.count > 1 ? "s" : "") et \(plan.items) élément\(plan.items > 1 ? "s" : "") seront retirés de ce Mac et placés dans une archive chiffrée : \(plan.leaving.map(\.name).joined(separator: ", ")).\n\nRange l'archive ailleurs que sur ce Mac (clé USB restée à la maison, cloud). Sans elle, ces données ne sont plus sur l'appareil ; au retour, réintègre-la."
         guard Panels.confirm("Activer le Mode voyage ?", text, "Créer l'archive…") else { return }
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        guard let url = Panels.save("asukey-voyage-\(f.string(from: Date())).coffre-voyage", ext: "coffre-voyage", title: "Archive de voyage") else { return }
-        run("Mode voyage activé") { try $0.enableTravel(archive: url) }
+        withOwner("Activer le Mode voyage") { [weak self] v in
+            let suggested = Vault.freeTravelArchive(in: FileManager.default.homeDirectoryForCurrentUser).lastPathComponent
+            guard let self, let url = Panels.save(suggested, ext: "coffre-voyage", title: "Archive de voyage"), self.vault === v else { return }
+            self.run("Mode voyage activé") { try $0.enableTravel(archive: url) }
+        }
     }
 
     func endTravel() {
@@ -173,10 +233,16 @@ extension AppModel {
 
     /// `explained` : Suki vient d'expliquer le kit (accueil), pas besoin de confirmer.
     func makeEmergencyKit(explained: Bool = false) {
-        guard let v = vault, let path = vaultURL?.path else { return }
+        guard let v = vault else { return }
         let replace = v.hasRecovery ? "\n\nUne clé de récupération existe déjà : elle sera remplacée et l'ancien kit ne fonctionnera plus." : ""
-        guard explained || Panels.confirm("Créer un kit d'urgence ?", "asukey crée une clé de récupération et l'enregistre dans un PDF à imprimer. Avec ce kit et une copie du coffre, on peut ouvrir ton coffre sans le mot de passe maître : range-le en lieu sûr." + replace, "Créer le kit…"),
-              let url = Panels.save("Kit d'urgence asukey.pdf", ext: "pdf", title: "Kit d'urgence") else { return }
+        guard explained || Panels.confirm("Créer un kit d'urgence ?", "asukey crée une clé de récupération et l'enregistre dans un PDF à imprimer. Avec ce kit et une copie du coffre, on peut ouvrir ton coffre sans le mot de passe maître : range-le en lieu sûr." + replace, "Créer le kit…") else { return }
+        if OwnerCheck.kitNeedsCheck(firstLaunch: explained && guiding, hasRecovery: v.hasRecovery) {
+            withOwner("Créer un kit d'urgence") { [weak self] v in self?.writeEmergencyKit(v) }
+        } else { writeEmergencyKit(v) }
+    }
+
+    private func writeEmergencyKit(_ v: Vault) {
+        guard let path = vaultURL?.path, let url = Panels.save("Kit d'urgence asukey.pdf", ext: "pdf", title: "Kit d'urgence"), vault === v else { return }
         do {
             let code = try v.setupRecovery()
             let sk = vaultURL.flatMap { Vault.secretKeyId(of: $0) }.flatMap { Keychain.secretKey(id: $0) }

@@ -116,13 +116,16 @@ public sealed partial class SharedVaults
     /// <summary>Emplacement proposé pour un nouveau coffre partagé dans un service : « …\asukey\Partagés\Famille.coffre-partage ».</summary>
     private static string SafeName(string s) => new(s.Trim().Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray());
 
-    public static string SuggestedFile(string root, string vaultName)
+    public static string SuggestedFile(string root, string vaultName) =>
+        FreeFile(Path.Combine(root, SharedFolder), vaultName);
+
+    /// <summary>Nom de fichier partagé libre dans <paramref name="dir"/>.</summary>
+    public static string FreeFile(string dir, string vaultName)
     {
-        var safe = SafeName(vaultName);
+        var safe = SafeName(vaultName).Trim('.', ' ');
         if (safe.Length == 0) safe = "Coffre partagé";
-        var dir = Path.Combine(root, SharedFolder);
         var file = Path.Combine(dir, safe + Extension);
-        for (var i = 2; File.Exists(file); i++) file = Path.Combine(dir, $"{safe} ({i}){Extension}");
+        for (var i = 2; File.Exists(file) || Directory.Exists(file); i++) file = Path.Combine(dir, $"{safe} ({i}){Extension}");
         return file;
     }
 
@@ -200,14 +203,16 @@ public sealed partial class SharedVaults
             if (inv.Expires < Clock.Now()) { DeleteQuietly(f); DeleteQuietly(inv.File); continue; }
             var person = ShareInvitation.Verify(text, inv);
             if (person == null) { DeleteQuietly(f); continue; }
-            ShareCrypto.ChangeMembers(sv.State!, Me, m =>
+            try
             {
-                m.RemoveAll(x => x["id"]!.GetValue<string>() == person.Id && x["role"]!.GetValue<string>() != "owner");
-                m.Add(new JsonObject { ["id"] = person.Id, ["name"] = person.Name, ["xpub"] = person.Xpub, ["spub"] = person.Spub, ["role"] = inv.Role });
-                return m;
-            });
-            sv.Dirty = true;
-            Write(sv);
+                Edit(sv, st => ShareCrypto.ChangeMembers(st, Me, m =>
+                {
+                    m.RemoveAll(x => x["id"]!.GetValue<string>() == person.Id && x["role"]!.GetValue<string>() != "owner");
+                    m.Add(new JsonObject { ["id"] = person.Id, ["name"] = person.Name, ["xpub"] = person.Xpub, ["spub"] = person.Spub, ["role"] = inv.Role });
+                    return m;
+                }));
+            }
+            catch (Exception e) when (SaveErrors.IsFileProblem(e) || e is VaultException) { break; }
             inv.AcceptedAt = Clock.Now(); inv.AcceptedBy = person.Name;
             DeleteQuietly(f); DeleteQuietly(inv.File);
             session.Log("share_join_accepted", detail: $"{person.Name} ({inv.Role})");

@@ -403,7 +403,7 @@ internal sealed partial class SukiWindow : Window
     {
         var (id, proposed) = (it.Id, _proposed);
         if (_host.Session is not { } s) return false;
-        if (it.Pending?.V == proposed && !s.Unsaved) return true;
+        if (s.Get(id)?.Pending?.V == proposed && !s.Unsaved) return true;
         return await WriteAsync(() => s.SetPendingPassword(id, proposed));
     }
 

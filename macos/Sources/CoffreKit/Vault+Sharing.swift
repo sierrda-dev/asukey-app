@@ -72,29 +72,40 @@ extension Vault {
         }
     }
 
-    private func moveAttachments(from: URL, to: URL, items: [JSON]) {
-        let fm = FileManager.default
-        for it in items {
-            for a in it["attachments"]?.array ?? [] {
-                guard let id = a["id"]?.string, !id.contains("/"), !id.contains("..") else { continue }
-                let src = from.appendingPathComponent(id + ".bin")
-                guard fm.fileExists(atPath: src.path) else { continue }
-                try? fm.createDirectory(at: to, withIntermediateDirectories: true)
-                let dst = to.appendingPathComponent(id + ".bin")
-                try? fm.removeItem(at: dst)
-                if (try? fm.copyItem(at: src, to: dst)) != nil { try? fm.removeItem(at: src) }
-            }
+    /// Nom de fichier libre dans `folder` pour un nouveau coffre partagé.
+    public static func freeSharedFile(in folder: URL, name: String) -> URL {
+        freeFile(in: folder, name: name, fallback: "Coffre partagé", ext: ShareCrypto.fileExtension)
+    }
+
+    /// Nom de fichier libre dans `folder` : le nom nettoyé, suivi d'un numéro s'il est déjà pris.
+    public static func freeFile(in folder: URL, name: String, fallback: String, ext: String) -> URL {
+        let bad = Set("/\\:*?\"<>|")
+        var safe = String(name.map { (c: Character) -> Character in bad.contains(c) || c.unicodeScalars.contains { $0.value < 32 } ? "-" : c })
+            .trimmingCharacters(in: CharacterSet(charactersIn: ". ").union(.whitespacesAndNewlines))
+        safe = String(safe.prefix(80))
+        if safe.isEmpty { safe = fallback }
+        func taken(_ u: URL) -> Bool { FileManager.default.fileExists(atPath: u.path) }
+        var file = folder.appendingPathComponent(safe + "." + ext)
+        var n = 2
+        while taken(file) {
+            file = folder.appendingPathComponent("\(safe) (\(n))." + ext)
+            n += 1
         }
+        return file
     }
 
     /// Transforme un coffre personnel en coffre partagé, enregistré dans `file` (un dossier synchronisé que les
     /// autres membres voient : iCloud Drive, OneDrive, Dropbox…). Tu en deviens le propriétaire.
     public func makeShared(_ vaultId: String, file: URL) throws {
         let me = try ensureIdentity()
+        try mergeDiskChanges()
         guard let ref = (data["vaults"]?.array ?? []).first(where: { $0["id"]?.string == vaultId }), !isShared(vaultId) else {
             throw VaultError("NOT_FOUND", "Coffre introuvable ou déjà partagé")
         }
         let url = file.pathExtension == ShareCrypto.fileExtension ? file : file.appendingPathExtension(ShareCrypto.fileExtension)
+        guard !FileManager.default.fileExists(atPath: url.path) else {
+            throw VaultError("EXISTS", "Un fichier porte déjà ce nom : choisis-en un autre.")
+        }
         let mine = (data["items"]?.array ?? []).filter { $0["vaultId"]?.string == vaultId }
         var favs = data["sharedFavs"]?.array ?? []
         var items: [JSON] = []
@@ -110,18 +121,29 @@ extension Vault {
         ])
         let st = try ShareCrypto.newSharedVault(me, vaultId: vaultId, payload: payload)
         try Vault.writeAtomic(Data(try ShareCrypto.encode(st, me: me).utf8), to: url, backup: false)
-        moveAttachments(from: self.url.appendingPathExtension("pj"), to: url.appendingPathExtension("pj"), items: mine)
-        editVaultRef(vaultId) {
-            $0["share"] = .object(["path": .string(url.path), "ownerId": .string(me.id), "ownerSpub": .string(me.spub), "rev": .number(Double(st.rev)),
-                                   "keyId": .string(st.keyId), "key": .string(Bytes.base64(st.key)), "role": .string("owner")])
-        }
-        edit { d in
-            d["items"] = .array((d["items"]?.array ?? []).filter { $0["vaultId"]?.string != vaultId })
-            d["sharedFavs"] = .array(favs)
+        var copy: AttachmentCopy?
+        do {
+            copy = try AttachmentCopy(from: self.url.appendingPathExtension("pj"), to: url.appendingPathExtension("pj"), items: mine)
+            try saveOrRevert {
+                editVaultRef(vaultId) {
+                    $0["share"] = .object(["path": .string(url.path), "ownerId": .string(me.id), "ownerSpub": .string(me.spub), "rev": .number(Double(st.rev)),
+                                           "keyId": .string(st.keyId), "key": .string(Bytes.base64(st.key)), "role": .string("owner")])
+                }
+                edit { d in
+                    d["items"] = .array((d["items"]?.array ?? []).filter { $0["vaultId"]?.string != vaultId })
+                    d["sharedFavs"] = .array(favs)
+                }
+                // Tombes : sans elles, une fusion pourrait ramener les éléments dans le coffre personnel.
+                for it in mine { if let id = it["id"]?.string { tomb(id, after: it["updated"]?.int64 ?? 0) } }
+                audit("share_create", detail: ref["name"]?.string)
+            }
+        } catch {
+            copy?.undo()
+            try? FileManager.default.removeItem(at: url)
+            throw error
         }
         registerShared(vaultId, url: url, state: st)
-        audit("share_create", detail: ref["name"]?.string)
-        try save()
+        copy?.commit()
     }
 
     private func editMembers(_ vaultId: String, action: String, detail: String, _ change: @escaping ([JSON]) throws -> [JSON]) throws {
@@ -168,7 +190,7 @@ extension Vault {
     /// Lit un fichier .coffre-partage reçu pour le rejoindre (après vérification de l'empreinte du propriétaire).
     public func previewJoin(_ url: URL) throws -> JoinPreview {
         let me = try ensureIdentity()
-        let text = try String(contentsOf: url, encoding: .utf8)
+        let text = try FileIO.text(url)
         guard let vid = ShareCrypto.vaultId(ofFile: text) else { throw ShareError("FORMAT") }
         if (data["vaults"]?.array ?? []).contains(where: { $0["id"]?.string == vid }) { throw ShareError("JOINED") }
         let st: SharedState
@@ -210,14 +232,16 @@ extension Vault {
 
     /// Arrête le partage (propriétaire) : les éléments reviennent dans ton coffre et le fichier partagé est supprimé.
     public func stopSharing(_ vaultId: String) throws {
-        guard isOwner(vaultId), let sv = shared[vaultId], let st = sv.state else { throw ShareError("NOT_OWNER") }
-        mergeDiskChanges()
+        guard isOwner(vaultId), let sv = shared[vaultId], sv.state != nil else { throw ShareError("NOT_OWNER") }
+        try mergeDiskChanges()
+        guard isShared(vaultId) else { throw VaultError("NOT_FOUND") }
+        let st = try refreshedShared(sv)
         let favs = Set((data["sharedFavs"]?.array ?? []).compactMap { $0.string })
         let tombs = data["tombs"]?.object ?? [:]
         let now = Bytes.nowMs()
         var back: [JSON] = []
         for var it in st.payload["items"]?.array ?? [] {
-            let id = it["id"]?.string ?? ""
+            guard let id = it["id"]?.string, !id.isEmpty else { continue }
             it["vaultId"] = .string(vaultId)
             it["fav"] = .bool(favs.contains(id))
             it["by"] = nil
@@ -227,19 +251,28 @@ extension Vault {
             back.append(it)
         }
         let file = sv.url
-        if let file { moveAttachments(from: file.appendingPathExtension("pj"), to: url.appendingPathExtension("pj"), items: back) }
+        adoptLegacyAttachments(vaultId, items: back)
+        let source = file?.appendingPathExtension("pj") ?? legacyAttachmentDir(for: vaultId)
+        let copy = try source.map { try AttachmentCopy(from: $0, to: url.appendingPathExtension("pj"), items: back) }
         let name = st.payload["meta"]?["name"]?.string
-        edit { d in
-            d["items"] = .array((d["items"]?.array ?? []) + back)
-        }
-        editVaultRef(vaultId) { r in
-            if let name { r["name"] = .string(name) }
-            r["share"] = nil
+        do {
+            try saveOrRevert {
+                edit { d in
+                    d["items"] = .array((d["items"]?.array ?? []) + back)
+                }
+                editVaultRef(vaultId) { r in
+                    if let name { r["name"] = .string(name) }
+                    r["share"] = nil
+                }
+                audit("share_stop", detail: name)
+            }
+        } catch {
+            copy?.undo()
+            throw error
         }
         forgetShared(vaultId)
         if let file { try? FileManager.default.removeItem(at: file) }
-        audit("share_stop", detail: name)
-        try save()
+        copy?.commit()
     }
 
     static func validColor(_ c: String?) -> String {

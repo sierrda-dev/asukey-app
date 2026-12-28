@@ -53,6 +53,7 @@ struct DataSettings: View {
     @State private var confirmKit = false
     @State private var share: SharedFile?
     @State private var confirmTravel = false
+    @State private var owner: OwnerRequest?
 
     var body: some View {
         SoftForm {
@@ -118,19 +119,20 @@ struct DataSettings: View {
             Button("OK", role: .cancel) {}
         } message: { Text(importReport ?? "") }
         .confirmationDialog("Exporter en clair ?", isPresented: $confirmCSV, titleVisibility: .visible) {
-            Button("Exporter") { if let u = model.exportCSV() { share = SharedFile(url: u) } }
+            Button("Exporter") { owner = OwnerRequest(reason: "Exporter ton coffre en clair") { if let u = model.exportCSV() { share = SharedFile(url: u) } } }
         } message: { Text("Le fichier CSV contiendra tes identifiants et mots de passe sans chiffrement.") }
         .confirmationDialog("Exporter en clair ?", isPresented: $confirmCXF, titleVisibility: .visible) {
-            Button("Exporter") { if let u = model.exportCXF() { share = SharedFile(url: u) } }
+            Button("Exporter") { owner = OwnerRequest(reason: "Exporter ton coffre en clair") { if let u = model.exportCXF() { share = SharedFile(url: u) } } }
         } message: { Text("Le fichier CXF contiendra tes mots de passe, clés d'accès et codes 2FA sans chiffrement.") }
         .confirmationDialog("Créer un kit d'urgence ?", isPresented: $confirmKit, titleVisibility: .visible) {
-            Button("Créer le kit") { if let u = model.makeEmergencyKit() { share = SharedFile(url: u) } }
+            Button("Créer le kit") { owner = OwnerRequest(reason: "Créer un kit d'urgence") { if let u = model.makeEmergencyKit() { share = SharedFile(url: u) } } }
         } message: {
             Text("asukey crée une clé de récupération et l'inscrit dans un PDF à imprimer. Range-le en lieu sûr." + (model.vault?.hasRecovery == true ? " L'ancien kit cessera de fonctionner." : ""))
         }
         .confirmationDialog("Activer le Mode voyage ?", isPresented: $confirmTravel, titleVisibility: .visible) {
-            Button("Choisir où ranger l'archive…") { pick(.travelFolder) }
+            Button("Choisir où ranger l'archive…") { owner = OwnerRequest(reason: "Activer le Mode voyage") { pick(.travelFolder) } }
         } message: { Text(travelText) }
+        .ownerCheck($owner)
         .shareSheet($share)
     }
 
@@ -245,5 +247,87 @@ struct AuditLogView: View {
             }
         }
         .shareSheet($share)
+    }
+}
+
+// MARK: Confirmation du propriétaire
+
+/// Action sensible en attente de la confirmation du propriétaire.
+struct OwnerRequest: Identifiable {
+    let id = UUID()
+    let reason: String
+    let run: @MainActor () -> Void
+}
+
+extension View {
+    /// Demande Face ID ou le mot de passe maître avant d'exécuter l'action.
+    func ownerCheck(_ request: Binding<OwnerRequest?>) -> some View { modifier(OwnerCheckModifier(request: request)) }
+}
+
+private struct OwnerCheckModifier: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    @Binding var request: OwnerRequest?
+    @State private var asking: OwnerRequest?
+    @State private var password = ""
+    @State private var secretKey = ""
+    @State private var failure: String?
+
+    private var needsSecretKey: Bool {
+        guard let id = model.vault?.secretKeyId else { return false }
+        return failure != nil || Keychain.secretKey(id: id) == nil
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: request?.id) { _, id in
+                guard id != nil, let r = request else { return }
+                request = nil
+                Task { await start(r) }
+            }
+            .alert("Confirme que c'est toi", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { r in
+                SecureField("Mot de passe maître", text: $password)
+                if needsSecretKey { TextField("Clé secrète", text: $secretKey).autocorrectionDisabled().textInputAutocapitalization(.characters) }
+                Button("Confirmer") { check(r) }
+                Button("Annuler", role: .cancel) { password = ""; secretKey = "" }
+            } message: { r in Text(failure ?? r.reason) }
+    }
+
+    private func start(_ r: OwnerRequest) async {
+        guard let v = model.vault else { return }
+        try? await Task.sleep(for: .milliseconds(350))
+        if model.canUseBiometry {
+            var key = await Keychain.dataKey(reason: r.reason)
+            let ok = OwnerCheck.matches(key, vaultKey: v.dataKeyForKeychain)
+            if key != nil { Bytes.wipe(&key!) }
+            guard model.vault === v else { return }
+            if ok { r.run(); return }
+        }
+        guard model.vault === v else { return }
+        password = ""; secretKey = ""; failure = nil
+        asking = r
+    }
+
+    private func check(_ r: OwnerRequest) {
+        let typed = password, sk = secretKey.trimmingCharacters(in: .whitespaces)
+        password = ""; secretKey = ""
+        asking = nil
+        guard let v = model.vault else { return }
+        let secret = sk.isEmpty ? v.secretKeyId.flatMap { Keychain.secretKey(id: $0) } : sk
+        let check = v.passwordCheck
+        Task {
+            let why: String
+            do {
+                if try await check.verify(typed, secretKey: secret) {
+                    try? await Task.sleep(for: .milliseconds(350))
+                    if model.vault === v { r.run() }
+                    return
+                }
+                why = "Mot de passe maître incorrect."
+            } catch { why = error.readable }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard model.vault === v else { return }
+            failure = why
+            asking = r
+        }
     }
 }

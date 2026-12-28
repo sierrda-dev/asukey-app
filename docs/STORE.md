@@ -193,6 +193,7 @@ FR :
 • Enregistrement plus sûr : si le coffre ne peut pas être écrit, asukey te prévient, garde ta modification et réessaie tout seul.
 • Synchronisation : chaque liaison cloud reste attachée à son coffre, et les modifications simultanées passent l’une après l’autre.
 • Un fichier illisible ou remplacé n’est plus écrasé, et un nouveau kit d’urgence créé ailleurs est conservé.
+• Google Drive est mieux détecté, même quand ses fichiers sont copiés sur le PC.
 • Partage : les éléments qui reviennent quand tu arrêtes un partage ne disparaissent plus, et un échec d’enregistrement est signalé.
 • Verrouillage : la clé est effacée même si le dernier enregistrement échoue, et Windows Hello ne se relance plus aussitôt.
 • Suki partout : Ctrl+Maj+Espace ou l’icône près de l’heure l’appelle depuis n’importe quelle application. Demande un identifiant, un code ou un mot de passe neuf.
@@ -205,6 +206,7 @@ EN :
 • Safer saving: if the vault can't be written, asukey tells you, keeps your change and retries on its own.
 • Sync: each cloud link stays tied to its vault, and simultaneous changes are applied one after another.
 • An unreadable or replaced file is no longer overwritten, and a new Emergency Kit created elsewhere is kept.
+• Google Drive is detected more reliably, even when its files are copied to the PC.
 • Sharing: items that come back when you stop sharing no longer disappear, and a failed save is reported.
 • Locking: the key is erased even if the last save fails, and Windows Hello no longer restarts right away.
 • Suki anywhere: Ctrl+Shift+Space or the icon near the clock calls her from any app. Ask for a login, a code or a new password.

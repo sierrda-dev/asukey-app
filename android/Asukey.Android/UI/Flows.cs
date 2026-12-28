@@ -69,6 +69,7 @@ static class Flows
             }
             catch (VaultException e) when (e.Code == "PASSWORD") { current.Error = T("Mot de passe incorrect"); }
             catch (VaultException e) { next.Error = e.Message; }
+            catch (Exception e) when (SaveErrors.IsFileProblem(e)) { next.Error = SaveErrors.Explain(e); }
         };
         if (await tcs.Task)
         {
@@ -157,6 +158,24 @@ static class Flows
     }
 
     /* ---------- Synchronisation ---------- */
+
+    /// <summary>Mode voyage changé sur un autre appareil : l'utilisateur choisit l'état à garder. Vrai si un choix a été appliqué.</summary>
+    public static async Task<bool> ResolveTravelConflictAsync(Context c)
+    {
+        if (App.Session is not { TravelConflict: true } s) return false;
+        App.Cloud.ConflictAsked = s;
+        var pick = await Ui.ChoiceAsync(c, T("Le Mode voyage a changé ailleurs"), [T("Reprendre l'autre appareil"), T("Garder cet appareil"), T("Plus tard")]);
+        if (pick is not (0 or 1) || !ReferenceEquals(App.Session, s)) return false;
+        try
+        {
+            await Task.Run(() => { if (pick == 0) s.AdoptDisk(); else s.KeepOverTravelConflict(); });
+            return true;
+        }
+        catch (Exception e) when (e is VaultException || SaveErrors.IsFileProblem(e)) { await Ui.InfoAsync(c, T("Le Mode voyage a changé ailleurs"), SaveErrors.Explain(e)); }
+        catch (ObjectDisposedException) { }
+        return false;
+    }
+
 
     /// <summary>
     /// Connexion à un service cloud. <paramref name="linkCurrent"/> : le coffre ouvert ici est envoyé (ou relié au coffre

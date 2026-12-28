@@ -168,6 +168,7 @@ final class AppModel: ObservableObject {
             Task { @MainActor in self?.tick() }
         })
         AutoFill.shared.current = { [weak self] in self?.vault }
+        Self.eraseOpenedAttachments()
         AppDelegate.beforeQuit = { [weak self] in
             guard let v = self?.vault, v.unsaved != nil else { return nil }
             try? v.save()
@@ -376,6 +377,9 @@ final class AppModel: ObservableObject {
             try? v.save()
             if let why = v.unsaved { error = "Les dernières modifications n'ont pas pu être enregistrées. \(why)" }
         }
+        Self.eraseOpenedAttachments()
+        travelAsked = false
+        refusalsSeen = 0
         vault = nil
         session += 1
         unsaved = nil
@@ -451,12 +455,20 @@ final class AppModel: ObservableObject {
             error = "Pièce jointe introuvable ou illisible."
             return
         }
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(att.name)
+        let dir = Self.openedAttachments.appendingPathComponent(UUID().uuidString)
+        let tmp = dir.appendingPathComponent(Vault.attachmentFileName(att.name))
         do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try data.write(to: tmp, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp.path)
             NSWorkspace.shared.open(tmp)
-        } catch { report(error) }
+        } catch { try? FileManager.default.removeItem(at: dir); report(error) }
     }
+
+    /// Copies en clair des pièces jointes ouvertes, effacées au verrouillage et en quittant asukey.
+    private static let openedAttachments = FileManager.default.temporaryDirectory.appendingPathComponent("asukey-pieces-jointes")
+
+    static func eraseOpenedAttachments() { try? FileManager.default.removeItem(at: openedAttachments) }
 
     func removeAttachment(_ item: Item, _ att: AttachmentRef) {
         let alert = NSAlert()
@@ -485,14 +497,58 @@ final class AppModel: ObservableObject {
     private func tick() {
         guard phase == .unlocked, let v = vault else { return }
         if autoLockMinutes > 0 && Date().timeIntervalSince(lastActivity) > Double(autoLockMinutes * 60) { lock(); return }
+        if v.refusedWrites != refusalsSeen { travelAsked = false }
         if v.unsaved != nil {
             try? v.save()
+            refusalsSeen = v.refusedWrites
             if v.unsaved == nil { refresh(); show("C'est enregistré") } else { unsaved = v.unsaved }
+            askTravel(v)
             return
         }
         if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
+        refusalsSeen = v.refusedWrites
+        askTravel(v)
+        guard vault === v else { return }
         let keys = AutoFill.shared.adopt(into: v)
         if keys > 0 { refresh(); show(keys == 1 ? "Clé d'accès ajoutée à ton coffre" : "\(keys) clés d'accès ajoutées à ton coffre") }
+    }
+
+    private var travelAsked = false
+    private var refusalsSeen = 0
+
+    /// Mode voyage changé sur un autre appareil : l'utilisateur choisit l'état à garder.
+    private func askTravel(_ v: Vault) {
+        guard v.travelConflict || v.writeBlocked else { travelAsked = false; return }
+        guard !travelAsked, NSApp.modalWindow == nil else { return }
+        travelAsked = true
+        defer { if vault === v { refusalsSeen = v.refusedWrites } }
+        if !v.travelConflict {
+            let b = NSAlert()
+            b.messageText = "Le fichier du coffre ne peut pas être lu"
+            b.informativeText = "Tes modifications attendent d'être enregistrées. Tu peux attendre que la synchronisation se termine, ou mettre ce fichier de côté et enregistrer l'état de cet appareil."
+            b.addButton(withTitle: "Attendre")
+            b.addButton(withTitle: "Mettre de côté et enregistrer").hasDestructiveAction = true
+            let pick = b.runModal()
+            guard vault === v, pick == .alertSecondButtonReturn else { return }
+            var aside: URL?
+            if run(nil, { aside = try $0.setAsideAndSave() }) {
+                show(aside.map { "L'ancien fichier est gardé sous « \($0.lastPathComponent) »" } ?? "C'est enregistré")
+            }
+            return
+        }
+        let a = NSAlert()
+        a.messageText = "Le Mode voyage a changé ailleurs"
+        a.informativeText = "Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder."
+        a.addButton(withTitle: "Reprendre l'autre appareil")
+        a.addButton(withTitle: "Garder cet appareil").hasDestructiveAction = true
+        a.addButton(withTitle: "Plus tard")
+        let answer = a.runModal()
+        guard vault === v else { return }
+        switch answer {
+        case .alertFirstButtonReturn: run("État de l'autre appareil repris") { try $0.adoptDisk() }
+        case .alertSecondButtonReturn: run("État de cet appareil gardé") { try $0.keepOverTravelConflict() }
+        default: break
+        }
     }
 
     func refresh() {
