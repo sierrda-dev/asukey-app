@@ -32,6 +32,7 @@ public enum ReleaseSignature {
 /// Annonce de version (version.json) dont la signature a été vérifiée.
 public struct ReleaseManifest: Sendable {
     public let version: String
+    /// Nouveautés pour le Mac : « macNotes » quand l'annonce en a (1.0.1), sinon « notes ».
     public let notes: [String]
     /// Lien https du dmg de la version Mac ; nil si cette version n'en a pas.
     public let mac: URL?
@@ -57,7 +58,9 @@ public struct ReleaseManifest: Sendable {
         guard let o = try JSONSerialization.jsonObject(with: data) as? [String: Any], let v = o["version"] as? String else {
             throw VaultError("FORMAT", "version.json illisible")
         }
-        let notes = (o["notes"] as? [String] ?? []).filter { !$0.isEmpty }
+        func list(_ key: String) -> [String] { (o[key] as? [String] ?? []).filter { !$0.isEmpty } }
+        let macNotes = list("macNotes")
+        let notes = macNotes.isEmpty ? list("notes") : macNotes
         var mac: URL?
         if let m = o["mac"] as? String, let u = URL(string: m), u.scheme == "https" { mac = u }
         var sums: [String: String] = [:]

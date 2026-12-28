@@ -22,7 +22,7 @@ powershell -ExecutionPolicy Bypass -File tools\store.ps1 `
     -IdentityName "<Package/Identity/Name>" -Publisher "<Package/Identity/Publisher>" -PublisherDisplayName "<PublisherDisplayName>"
 ```
 
-Les fois suivantes, `tools\store.ps1` suffit : l'identité est retenue dans `release\store-identite.json` (non envoyé sur GitHub).
+Les fois suivantes, `tools\store.ps1` suffit : l'identité est retenue dans `%APPDATA%\Coffre-publication\store-identite.json` (non envoyé sur GitHub). Un ancien `release\store-identite.json` y est repris tout seul, et `release.ps1` ne l'efface plus.
 Le script produit `release\store\asukey_<version>_x64.msixupload` et `asukey_<version>_arm64.msixupload` (un paquet par processeur, à déposer ensemble). Le Store exige un numéro à trois chiffres
 (0.1.7) : un correctif 0.1.7.1 se publie seulement sur GitHub.
 
@@ -90,7 +90,7 @@ Mots de passe, clés d’accès et codes 2FA rangés sur ton ordinateur, sans co
 asukey est un gestionnaire de mots de passe pour Windows 11. Il garde tout sur ton ordinateur, dans un fichier chiffré : un fichier brouillé que seul ton mot de passe peut lire. Pas de compte à créer, pas de serveur, pas d’abonnement.
 
 **Tout ton coffre, au même endroit**
-• Identifiants, cartes bancaires, identités, Wi-Fi, comptes bancaires, notes et clés d’accès à un service
+• Identifiants, cartes bancaires, identités, Wi-Fi, comptes bancaires, notes, clés d’API et clés SSH
 • Générateur de mots de passe, de phrases de passe et de noms d’utilisateur
 • Codes 2FA : un nombre qui change toutes les 30 secondes, rangé à côté de l’identifiant
 • Export chiffré d’un coffre, pour le ranger où tu veux
@@ -130,7 +130,7 @@ Synchronisation chiffrée entre tes PC
 
 **Mots-clés** : gestionnaire de mots de passe, mots de passe, passkeys, 2FA, coffre-fort, sécurité, Windows Hello
 
-**Nouveautés de cette version** : la section de la version dans `docs/CHANGELOG.md` (points de premier niveau).
+**Nouveautés de cette version** : le texte court de « Nouveautés à soumettre » ci-dessous.
 
 ### Listing in English
 
@@ -153,7 +153,7 @@ asukey is a password manager for Windows 11 that keeps everything on your comput
 **Effortless sign-in**
 • asukey becomes your Windows 11 passkey manager: your passkeys work in every browser and app, with Windows Hello
 • Autofill in Chrome, Edge, Brave and Firefox, including multi-step sign-ins and 2FA codes
-• Quick search (Ctrl+Shift+Space) to find a login and type it in any app
+• Suki anywhere (Ctrl+Shift+Space): ask for a login, a code or a new password from any app
 
 **Security without compromise**
 • Unlock with Windows Hello (face, fingerprint or PIN)
@@ -187,25 +187,33 @@ Encrypted sync between your PCs
 
 ### Nouveautés à soumettre (chaque mise à jour Store)
 
-Copier la section de la version dans `docs/CHANGELOG.md` (points de premier niveau), 1 500 caractères au plus par langue. Pour la **0.4.3** :
+Un texte court tiré de `docs/CHANGELOG.md`, 1 500 caractères au plus par langue. Pour la **1.0.1** :
 
 FR :
-• Sentinelle, « Réparer ma sécurité » : « Arrêter » ne fait plus planter asukey. Après « Ignorer », la liste se réaffiche sans l’élément ignoré.
-• Transitions plus douces : pages, fiches et rubriques des réglages en fondu court, sans rejouer les cartes à chaque clic.
-• Boîtes de dialogue : barre de défilement fine d’asukey, avec une marge.
-• Aide › À propos : bandeau aux couleurs du logo.
-• Aide › Guide de démarrage : Microsoft Store ou installateur asukey-setup.exe sur GitHub.
-• Un seul fichier Windows hors Store : l’installateur. Le zip n’est plus proposé.
-• Extension : version 0.4.3 (Chrome, Edge, Firefox), alignée sur l’app.
+• Enregistrement plus sûr : si le coffre ne peut pas être écrit, asukey te prévient, garde ta modification et réessaie tout seul.
+• Synchronisation : chaque liaison cloud reste attachée à son coffre, et les modifications simultanées passent l’une après l’autre.
+• Un fichier illisible ou remplacé n’est plus écrasé, et un nouveau kit d’urgence créé ailleurs est conservé.
+• Google Drive est mieux détecté, même quand ses fichiers sont copiés sur le PC.
+• Partage : les éléments qui reviennent quand tu arrêtes un partage ne disparaissent plus, et un échec d’enregistrement est signalé.
+• Verrouillage : la clé est effacée même si le dernier enregistrement échoue, et Windows Hello ne se relance plus aussitôt.
+• Suki partout : Ctrl+Maj+Espace ou l’icône près de l’heure l’appelle depuis n’importe quelle application. Demande un identifiant, un code ou un mot de passe neuf.
+• Coffres : une pilule de couleur pour chacun, 60 icônes au choix, et « Créer un nouveau coffre » fonctionne de nouveau.
+• Liste et fiche : l’élément voisin s’ouvre après une mise à la corbeille, Suppr met à la corbeille avec « Annuler », et la fiche garde sa position.
+• 2FA : la clé est masquée dans l’éditeur et le code suit l’heure.
+• Réglages mieux alignés et textes plus clairs.
 
 EN :
-• Sentinel, “Fix my security”: Stop no longer crashes asukey. After Ignore, the open list refreshes without the ignored item.
-• Softer transitions: pages, item cards and settings sections fade in briefly, and cards no longer replay on every click.
-• Dialogs: asukey’s thin scrollbar, with a margin.
-• Help › About: banner in the logo colours.
-• Help › Getting started guide: Microsoft Store or the asukey setup EXE on GitHub.
-• One Windows file outside the Store: the installer. The zip is no longer offered.
-• Extension: version 0.4.3 (Chrome, Edge, Firefox), aligned with the app.
+• Safer saving: if the vault can't be written, asukey tells you, keeps your change and retries on its own.
+• Sync: each cloud link stays tied to its vault, and simultaneous changes are applied one after another.
+• An unreadable or replaced file is no longer overwritten, and a new Emergency Kit created elsewhere is kept.
+• Google Drive is detected more reliably, even when its files are copied to the PC.
+• Sharing: items that come back when you stop sharing no longer disappear, and a failed save is reported.
+• Locking: the key is erased even if the last save fails, and Windows Hello no longer restarts right away.
+• Suki anywhere: Ctrl+Shift+Space or the icon near the clock calls her from any app. Ask for a login, a code or a new password.
+• Vaults: a colored pill for each one, 60 icons to choose from, and creating a second vault works again.
+• List and details: the next item opens after you move one to the trash, Delete moves an item to the trash with Undo, and details keep their scroll position.
+• 2FA: the key is hidden in the editor and the code follows the clock.
+• Better aligned settings and clearer wording.
 
 ## 5. Après la certification
 
@@ -217,13 +225,13 @@ EN :
 
 | Fonction | Règle du Store | État |
 |---|---|---|
-| Mises à jour par le site GitHub (`packageManagement`) | une application du Store se met à jour uniquement par le Store | retirées du paquet Store par `tools/store.ps1` ; asukey détecte la signature du Store et ne vérifie plus son site |
+| Mises à jour par le site GitHub (`packageManagement`) | une application du Store se met à jour uniquement par le Store | retirées du paquet Store par `tools/store.ps1` ; asukey détecte la signature du Store et ne vérifie plus son site ; les nouveautés affichées après une mise à jour viennent du journal livré avec l'application |
 | Liaison locale 127.0.0.1:47920 avec l'extension | autorisé (application de bureau) | n'écoute que la boucle locale, origine et Host vérifiés, association par code ; désactivable |
 | Extension de navigateur en mode développeur | toléré, mais à éviter | dès que l'extension est publiée, renseigner `src/Asukey.Core/Tools/ExtensionStores.cs` : « Installer l'extension » ouvre alors la boutique du navigateur |
 | Agent SSH (canal `openssh-ssh-agent`) | ne pas modifier le système | ne touche pas au service OpenSSH de Windows, désactivé par défaut |
 | Lancement au démarrage (`windows.startupTask`) | consentement de l'utilisateur | déclaré désactivé (`Enabled="false"`) |
 | Saisie automatique (SendInput) et raccourci global | fonction annoncée, déclenchée par l'utilisateur | uniquement sur action (Ctrl+Maj+Entrée dans la pilule de Suki) |
-| Données personnelles | politique de confidentialité exacte et accessible | `packaging/confidentialite.html` mise à jour (synchronisation directe, dossier des réglages) |
+| Données personnelles | politique de confidentialité exacte et accessible | `docs/PRIVACY.md` et `packaging/confidentialite.html` à jour (synchronisation directe, dossier des réglages, Mac et iPhone) ; la page en ligne se modifie dans le dépôt du site |
 | Gestionnaire de passkeys de Windows (0.1.8) | API publique de Windows (webauthn.dll) | désactivé par défaut ; serveur COM déclaré dans le manifeste (`com:ExeServer`, argument `-PluginActivated`), aucune modification du registre par asukey ; retiré de Windows quand l'option est désactivée |
 | Numéro de version | le Store exige un 4ᵉ chiffre à 0 | 0.1.8, trois chiffres ; les correctifs à quatre chiffres restent sur GitHub |
 | Identité du paquet | fournie par l'Espace partenaires | au premier lancement de la version du Store, les réglages de la version hors Store (`sierrda-dev.asukey`) sont repris (`PackageMigration`) ; Windows Hello est à réactiver |

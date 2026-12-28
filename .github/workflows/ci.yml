@@ -157,6 +157,10 @@ jobs:
         shell: pwsh
         # Fichiers factices : on vérifie que l'EXE se fabrique, pas une installation réelle. Aucun EXE n'est envoyé en artefact. Le zip n'est pas un fichier distribué.
         run: ./tools/setup/setup-selftest.ps1
+      - name: Contrôles de publication (dmg Mac, identité du Store)
+        # Windows PowerShell 5.1, celui qui lance tools/release.ps1.
+        shell: powershell
+        run: ./tools/release-checks-selftest.ps1
 
   android-apk:
     name: Android (APK Debug et bundle Release)

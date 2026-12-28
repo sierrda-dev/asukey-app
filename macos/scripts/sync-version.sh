@@ -17,9 +17,20 @@ if [ -z "$VERSION" ]; then
 fi
 
 CURRENT=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$PLIST" 2>/dev/null || true)
+# Les quatre numéros doivent suivre : tools/release.ps1 refuse un dmg sinon.
+ALIGNED=1
+for f in "$PLIST" "$AUTOFILL"; do
+  for key in CFBundleShortVersionString CFBundleVersion; do
+    value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$f" 2>/dev/null || true)
+    if [ "$value" != "$VERSION" ]; then
+      ALIGNED=0
+      echo "$(basename "$f") : $key = ${value:-?}" >&2
+    fi
+  done
+done
 if [ "${1:-}" = "--check" ]; then
-  if [ "$CURRENT" != "$VERSION" ]; then
-    echo "Info.plist Mac = ${CURRENT:-?} ; Directory.Build.props = $VERSION" >&2
+  if [ "$ALIGNED" != "1" ]; then
+    echo "Directory.Build.props = $VERSION" >&2
     echo "Lance macos/scripts/sync-version.sh avant la sortie Mac." >&2
     exit 1
   fi
@@ -27,7 +38,7 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 
-if [ "$CURRENT" = "$VERSION" ]; then
+if [ "$ALIGNED" = "1" ]; then
   echo "Déjà aligné : $VERSION"
   exit 0
 fi
@@ -38,4 +49,4 @@ for f in "$PLIST" "$AUTOFILL"; do
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $VERSION" "$f"
 done
 echo "Info.plist : $CURRENT → $VERSION"
-echo "Ensuite : mets à jour macos/NOTES-VERSION-MAC.md → docs/CHANGELOG.md (jour J), puis build-app.sh."
+echo "Ensuite : écris la section de macos/NOTES-VERSION-MAC.md, puis build-app.sh --publication."

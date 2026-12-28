@@ -61,6 +61,34 @@ public sealed record UpdateInfo(string Version, string Date, IReadOnlyList<strin
         };
     }
 
+    /// <summary>
+    /// Nouveautés d'une version lues dans le journal livré avec l'application (docs/CHANGELOG.md, 1.0.1) : mêmes points
+    /// et même mise en forme que ceux que tools/release.ps1 écrit dans version.json. Aucune connexion au site.
+    /// </summary>
+    public static IReadOnlyList<string> ChangelogNotes(string changelog, string version)
+    {
+        var notes = new List<string>();
+        var heading = "## " + version;
+        var inside = false;
+        foreach (var raw in changelog.TrimStart('\uFEFF').Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                if (inside) break;
+                inside = line.StartsWith(heading, StringComparison.Ordinal)
+                    && (line.Length == heading.Length || char.IsWhiteSpace(line[heading.Length]));
+                continue;
+            }
+            if (!inside || !line.StartsWith("- ", StringComparison.Ordinal)) continue;
+            var text = line[2..].Replace("**", "").Replace("`", "").Trim();
+            text = System.Text.RegularExpressions.Regex.Replace(text, @"\[([^\]]+)\]\((https://[^\s)]+)\)", "$1 ($2)");
+            if (text.Length > 0) notes.Add(text);
+            if (notes.Count == 12) break;
+        }
+        return notes;
+    }
+
     /// <summary>Vrai si <paramref name="candidate"/> est plus récente que <paramref name="current"/> (0.1.10 &gt; 0.1.9).</summary>
     public static bool IsNewer(string candidate, string current)
     {

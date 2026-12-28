@@ -65,7 +65,8 @@ internal static partial class Updates
 
     /// <summary>
     /// Premier déverrouillage après une mise à jour (0.1.3) : « Coffre a été mis à jour », avec les nouveautés
-    /// de la version installée (lues dans version.json si c'est elle, sinon un lien vers le journal des versions).
+    /// de la version installée, lues dans docs/CHANGELOG.md livré avec l'application (1.0.1). Aucune connexion au site,
+    /// que la copie vienne du Microsoft Store ou que la recherche de mises à jour soit coupée.
     /// </summary>
     public static async Task ShowWhatsNewAsync(AppHost host)
     {
@@ -78,8 +79,8 @@ internal static partial class Updates
         var upgraded = previous.Length > 0 ? UpdateInfo.IsNewer(Version, previous) : st.LastUpdateCheck != null || st.LastBackup != null;
         if (!upgraded) return;
         IReadOnlyList<string> notes = Array.Empty<string>();
-        try { var info = await UpdateInfo.FetchAsync(Http); if (info.Version == Version) notes = info.Notes; }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or FormatException) { }
+        try { notes = UpdateInfo.ChangelogNotes(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "docs", "CHANGELOG.md")), Version); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Diagnostics.Log("Nouveautés : " + e.Message); }
         var list = new StackPanel { Spacing = 6 };
         foreach (var n in notes) list.Children.Add(Ui.Text("•  " + n, 13.5));
         var d = new ContentDialog

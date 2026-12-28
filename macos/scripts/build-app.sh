@@ -1,8 +1,14 @@
 #!/bin/bash
-# Construit asukey.app (Apple Silicon + Intel) puis asukey-<version>-mac.dmg dans macos/dist.
+# Construit asukey.app (Apple Silicon + Intel) puis un dmg dans macos/dist.
 #
 #   scripts/build-app.sh
-#       signature « ad hoc » (sans compte Apple : Gatekeeper demandera « Ouvrir quand même »)
+#       essai : signature « ad hoc » (sans compte Apple : Gatekeeper demandera « Ouvrir quand même »)
+#
+#   DEVELOPER_ID="…" NOTARY_PROFILE=asukey PROFILE_APP=… PROFILE_AUTOFILL=… scripts/build-app.sh --publication
+#       publication : asukey-<version>-mac.dmg, le seul nom que tools/release.ps1 accepte. Échoue s'il manque
+#       Developer ID, un profil, la notarisation, l'architecture universelle, la bonne version ou l'accord de spctl.
+#
+# Sans --publication (ou PUBLICATION=1), le dmg s'appelle asukey-<version>-mac-essai.dmg et ne peut pas être publié.
 #
 #   DEVELOPER_ID="Developer ID Application: Nom (TEAMID)" NOTARY_PROFILE=asukey scripts/build-app.sh
 #       signature Developer ID + notarisation via profil keychain (local Mac)
@@ -25,16 +31,47 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+RELEASE="${PUBLICATION:-}"
+case "${1:-}" in
+  --publication) RELEASE=1 ;;
+  "") ;;
+  *) echo "Option inconnue : $1 (seule --publication existe)" >&2; exit 1 ;;
+esac
+refuse() { echo "Publication Mac refusée : $1" >&2; exit 1; }
+
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
 DIST=dist
 APP="$DIST/asukey.app"
-DMG="$DIST/asukey-$VERSION-mac.dmg"
+FINAL="$DIST/asukey-$VERSION-mac.dmg"
+DMG="$DIST/asukey-$VERSION-mac-essai.dmg"
+if [ "$RELEASE" = "1" ]; then
+  # Le nom publiable n'est donné qu'après la notarisation et spctl.
+  DMG="$DIST/asukey-$VERSION-mac-attente.dmg"
+  [ -n "${DEVELOPER_ID:-}" ] || refuse "DEVELOPER_ID manque."
+  [ -n "${PROFILE_APP:-}" ] && [ -f "$PROFILE_APP" ] || refuse "PROFILE_APP manque ou est introuvable."
+  [ -n "${PROFILE_AUTOFILL:-}" ] && [ -f "$PROFILE_AUTOFILL" ] || refuse "PROFILE_AUTOFILL manque ou est introuvable."
+  [ "${SKIP_NOTARY:-}" != "1" ] || refuse "SKIP_NOTARY=1 est incompatible avec --publication."
+  if [ -z "${NOTARY_PROFILE:-}" ]; then
+    [ -n "${APPLE_API_KEY_ID:-}" ] && [ -n "${APPLE_API_ISSUER:-}" ] && [ -f "${APPLE_API_KEY_PATH:-}" ] \
+      || refuse "notarisation impossible : ni NOTARY_PROFILE ni APPLE_API_KEY_ID, APPLE_API_ISSUER et APPLE_API_KEY_PATH."
+  fi
+  PRODUCT=$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' ../Directory.Build.props | head -1)
+  [ -n "$PRODUCT" ] || refuse "version introuvable dans Directory.Build.props."
+  for f in Resources/Info.plist Resources/AutoFill-Info.plist; do
+    for key in CFBundleShortVersionString CFBundleVersion; do
+      value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$f" 2>/dev/null || true)
+      [ "$value" = "$PRODUCT" ] || refuse "$f : $key vaut « $value », Directory.Build.props vaut $PRODUCT."
+    done
+  done
+fi
 
 if [ "${SKIP_TESTS:-}" = "1" ]; then
   echo "› Tests : sautés (SKIP_TESTS=1)"
 elif [ -d Tests/CoffreKitTests ]; then
   echo "› Tests"
   swift test
+elif [ "$RELEASE" = "1" ]; then
+  refuse "dossier Tests/CoffreKitTests absent."
 else
   echo "› Tests : dossier Tests/CoffreKitTests absent, tests sautés"
 fi
@@ -44,6 +81,8 @@ echo "› Compilation $VERSION (arm64 + x86_64)"
 # on compile pour l'architecture de ce Mac.
 if swift build -c release --arch arm64 --arch x86_64; then
   BINDIR=$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)
+elif [ "$RELEASE" = "1" ]; then
+  refuse "binaire universel (arm64 + x86_64) impossible. Installe Xcode."
 else
   echo "  (binaire universel impossible : compilation pour $(uname -m) seulement)"
   swift build -c release
@@ -109,6 +148,7 @@ else
   codesign --force --sign - "$APP"
 fi
 codesign --verify --deep --strict "$APP"
+if [ "$RELEASE" = "1" ]; then scripts/check-publication.sh app "$APP" "$VERSION"; fi
 
 echo "› Image disque"
 STAGE=$(mktemp -d)
@@ -116,7 +156,12 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 hdiutil create -volname "asukey $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
 rm -rf "$STAGE"
-[ -n "${DEVELOPER_ID:-}" ] && codesign --force --timestamp --sign "$DEVELOPER_ID" "$DMG"
+if [ -n "${DEVELOPER_ID:-}" ]; then
+  # tools/release.ps1 relit cet identifiant : seul le mode publication porte « asukey-<version>-mac-publication ».
+  ID="asukey-$VERSION-mac-essai"
+  if [ "$RELEASE" = "1" ]; then ID="asukey-$VERSION-mac-publication"; fi
+  codesign --force --timestamp --identifier "$ID" --sign "$DEVELOPER_ID" "$DMG"
+fi
 
 notarize_dmg() {
   if [ -n "${NOTARY_PROFILE:-}" ]; then
@@ -138,7 +183,11 @@ notarize_dmg() {
     return 0
   fi
   xcrun stapler staple "$DMG"
-  spctl -a -t open --context context:primary-signature -v "$DMG" || true
+  if [ "$RELEASE" = "1" ]; then
+    scripts/check-publication.sh notary "$DMG" "$VERSION"
+  else
+    spctl -a -t open --context context:primary-signature -v "$DMG" || echo "  (spctl refuse ce dmg d'essai)" >&2
+  fi
 }
 
 if [ -n "${DEVELOPER_ID:-}" ] && [ "${SKIP_NOTARY:-}" != "1" ]; then
@@ -147,5 +196,11 @@ elif [ -n "${DEVELOPER_ID:-}" ]; then
   echo "› Notarisation sautée (SKIP_NOTARY=1)"
 fi
 
+if [ "$RELEASE" = "1" ]; then
+  mv "$DMG" "$FINAL"
+  DMG="$FINAL"
+else
+  echo "› dmg d'essai : il ne peut pas être publié. Pour une sortie : scripts/build-app.sh --publication"
+fi
 shasum -a 256 "$DMG"
 echo "✓ $DMG"

@@ -14,6 +14,7 @@ function Run($name, [scriptblock]$block) {
 Push-Location $root
 try {
     Run "Cœur (.NET)" { dotnet run --project tests/Asukey.Tests -c Release }
+    Run "Contrôles de publication" { & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\release-checks-selftest.ps1" }
     Run "Liste des suffixes publics (extension)" { node extension/psl.test.js }
     Run "Syntaxe de l'extension" { node --check extension/background.js; node --check extension/autofill.js; node --check extension/content.js }
     if ($E2E) {
