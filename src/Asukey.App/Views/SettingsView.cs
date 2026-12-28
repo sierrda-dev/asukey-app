@@ -55,6 +55,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         // Plus d'entrée en cascade des cartes (0.4.2) : elle se rejouait à chaque action (bouton, interrupteur) qui
         // reconstruit la rubrique, et tout le contenu sautait. Seul le changement de rubrique fait un fondu (ShowSection).
         Build();
+        WatchSyncFolders();
     }
 
     private void Save()

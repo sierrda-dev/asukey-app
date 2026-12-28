@@ -1286,6 +1286,7 @@ public static partial class Strings
         ["Nécessite l'application {0}."] = "Requires the {0} app.",
         ["Installe l'application {0}, puis reviens ici."] = "Install the {0} app, then come back here.",
         ["Installer l'application…"] = "Install the app…",
+        ["{0} est installé, mais son dossier est introuvable. Ouvre {0} et connecte-toi : asukey le trouvera tout seul."] = "{0} is installed, but its folder can't be found. Open {0} and sign in: asukey will find it on its own.",
         // 0.1.8 : export d'un coffre, menu du compte
         ["Mot de passe de l'export ({0} caractères minimum)"] = "Export password ({0} characters minimum)",
         ["Confirme le mot de passe de l'export"] = "Confirm the export password",

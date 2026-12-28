@@ -38,6 +38,7 @@ Cocher chaque ligne ; noter la version et la date en bas.
 
 ## 5. Synchronisation et sauvegardes
 - [ ] OneDrive et Google Drive : connexion, synchronisation, déconnexion ; l'adresse e-mail n'apparaît nulle part.
+- [ ] Google Drive (1.0.1) : détecté en mode « diffuser » (lecteur G:) et en mode « dupliquer » (dossier du PC) ; installé mais déconnecté → « Ouvrir Google Drive », puis la ligne change toute seule après la connexion.
 - [ ] Deux appareils : modification sur l'un, visible sur l'autre ; modification simultanée fusionnée.
 - [ ] Sauvegarde puis restauration.
 - [ ] Export chiffré, puis import dans un autre coffre ; import CSV (navigateur).
