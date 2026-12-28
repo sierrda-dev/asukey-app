@@ -143,6 +143,11 @@ public static class V101SukiTests
         }
         using var again = await VaultSession.OpenAsync(path, Tmp.Pw);
         Assert.Equal("", again.Vaults[1].IconKey, "retour à la première lettre");
+        // Icône d'une version plus récente : la première lettre s'affiche, et changer la couleur ne l'efface pas.
+        again.Data.Vaults[1].Icon = "icone-du-futur";
+        again.SetVaultLook(again.Vaults[1].Id, "#e5484d", null);
+        Assert.Equal("", again.Vaults[1].IconKey);
+        Assert.Equal("icone-du-futur", again.Data.Vaults[1].Icon, "icône inconnue gardée");
         Assert.Equal("É", (again.Vaults[1] with { Name = "« école »" }).Initial);
     }
 }

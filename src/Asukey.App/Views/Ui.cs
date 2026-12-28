@@ -71,12 +71,20 @@ internal static class Ui
         Text = text, FontSize = Theme.Body, FontFamily = Theme.Text, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, Margin = new Thickness(0, 14, 0, 2),
     };
 
-    /// <summary>Glyphe d'une icône de coffre (0.2.0, clés de VaultLook.Icons).</summary>
+    /// <summary>Glyphe d'une icône de coffre (0.2.0, clés de VaultLook.Icons ; police faite par tools/icons).</summary>
     public static string VaultGlyph(string key) => key switch
     {
-        "briefcase" => "\uE821", "home" => "\uE80F", "people" => "\uE716", "heart" => "\uEB51", "card" => "\uE8C7",
-        "code" => "\uE943", "game" => "\uE7FC", "plane" => "\uE709", "school" => "\uE7BE", "star" => "\uE734",
-        "shield" => "\uEA18", _ => "\uE72E",
+        "lock" => "\uE72E", "key" => "\uE8D7", "shield" => "\uEA18", "star" => "\uE734", "heart" => "\uEB51", "flag" => "\uE000",
+        "bookmark" => "\uE001", "tag" => "\uE8EC", "bell" => "\uEA8F", "bolt" => "\uE945", "flame" => "\uE002", "crown" => "\uE003",
+        "home" => "\uE80F", "person" => "\uE77B", "people" => "\uE716", "group" => "\uE004", "pet" => "\uE005", "bed" => "\uE006",
+        "food" => "\uE007", "cup" => "\uE008", "leaf" => "\uE009", "light" => "\uE00A", "tools" => "\uE00B", "gift" => "\uE00C",
+        "briefcase" => "\uE821", "building" => "\uE00D", "card" => "\uE8C7", "bank" => "\uE825", "cash" => "\uE00E", "chart" => "\uE00F",
+        "cart" => "\uE010", "bag" => "\uE011", "folder" => "\uE8B7", "document" => "\uE8A5", "mail" => "\uE715", "phone" => "\uE012",
+        "school" => "\uE7BE", "book" => "\uE013", "pencil" => "\uE70F", "globe" => "\uE774", "code" => "\uE943", "terminal" => "\uE756",
+        "computer" => "\uE014", "laptop" => "\uE7F8", "server" => "\uE015", "cloud" => "\uE753", "wifi" => "\uE701", "chip" => "\uE016",
+        "game" => "\uE7FC", "music" => "\uE017", "tv" => "\uE018", "film" => "\uE019", "camera" => "\uE722", "paint" => "\uE01A",
+        "ticket" => "\uE01B", "plane" => "\uE709", "map" => "\uE01C", "car" => "\uE01D", "bike" => "\uE01E", "health" => "\uE01F",
+        _ => "\uE72E",
     };
 
     /// <summary>Un coffre (1.0.1, comme sur Mac) : une pilule de sa couleur, avec son icône ou la première lettre de son nom.</summary>

@@ -101,7 +101,13 @@ public sealed partial class ShellView
         await Dialog(() => AccountDialogs.OtherDeviceAsync(_host), "autre-appareil");
         await Dialog(() => ExtensionsDialog.ShowAsync(_host), "extension");
         await Dialog(() => ShareFlows.CreateAsync(_host, this), "nouveau-coffre-partage");
-        await Dialog(() => VaultDialogs.LookAsync(_host, S.Vaults[1].Id), "couleur-coffre");
+        var (looked, before) = (S.Vaults[1].Id, S.Vaults[1].Color);
+        await Dialog(() => VaultDialogs.LookAsync(_host, looked), "couleur-coffre");
+        foreach (var key in new[] { "chart", "wifi", "pet", "health" }) // la grille s'ouvre sur l'icône choisie : chaque thème y passe
+        {
+            await _host.VaultAsync(() => S.SetVaultLook(looked, before, key)); await Dialog(() => VaultDialogs.LookAsync(_host, looked), "couleur-coffre-" + key);
+        }
+        await _host.VaultAsync(() => S.SetVaultLook(looked, before, "pet"));
         Navigate("all"); Select(Id("Nébula Mail"));
         SetSidebarCollapsed(true); await Shot("sans-barre"); SetSidebarCollapsed(false); await Task.Delay(400);
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(900, 760)); await Shot("fenetre-moyenne");

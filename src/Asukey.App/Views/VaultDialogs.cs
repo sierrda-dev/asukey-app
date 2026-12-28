@@ -44,7 +44,7 @@ internal static class VaultDialogs
     }
 
     /// <summary>
-    /// Couleur et icône d'un coffre (0.2.0) : huit couleurs, douze icônes ou la première lettre du nom, avec un aperçu tels
+    /// Couleur et icône d'un coffre (0.2.0) : huit couleurs, soixante icônes ou la première lettre du nom, avec un aperçu tels
     /// qu'ils apparaissent dans la barre latérale. La couleur d'un coffre partagé ne peut être changée que par son
     /// propriétaire ; l'icône, chacun la choisit pour soi.
     /// </summary>
@@ -55,6 +55,7 @@ internal static class VaultDialogs
         var canColor = !v.Shared || v.IsOwner;
         var color = Array.IndexOf(Colors, v.Color.ToLowerInvariant()) >= 0 ? v.Color.ToLowerInvariant() : v.Color;
         var icon = v.IconKey;
+        string? picked = null; // icône touchée ici ; sinon celle du coffre reste, même venue d'une version plus récente
 
         var preview = new Grid { ColumnSpacing = 10 };
         preview.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -64,7 +65,7 @@ internal static class VaultDialogs
         var previewBox = new Border { Padding = new Thickness(12, 10, 12, 10), CornerRadius = Theme.RadiusControl, Child = preview };
 
         var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var iconGrid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 7, ItemWidth = 48, ItemHeight = 44 };
+        var icons = new StackPanel { Spacing = 6 };
         var colorButtons = new List<(Button B, string C)>();
         var iconButtons = new List<(Button B, string K)>();
 
@@ -85,6 +86,7 @@ internal static class VaultDialogs
             foreach (var (b, k) in iconButtons)
             {
                 var on = k == icon;
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(b, on ? T("Sélectionnée") : "");
                 if (on) Ui.Paint(b, Theme.Soft(c, 0x33), Theme.Soft(c, 0x4D), Theme.Ink);
                 else Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             }
@@ -103,32 +105,71 @@ internal static class VaultDialogs
             b.Click += (_, _) => { color = k; Refresh(); };
             colorRow.Children.Add(b); colorButtons.Add((b, k));
         }
-        foreach (var key in VaultLook.Icons.Prepend(VaultLook.Letter))
+        void AddIcon(Panel to, string key, Button b)
         {
-            var k = key;
-            var b = new Button { Width = 42, Height = 38, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), Content = key == VaultLook.Letter ? new TextBlock { Text = v.Initial.Length > 0 ? v.Initial : "•", FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.Bold } : Ui.Icon(Ui.VaultGlyph(key), 18) };
+            b.Padding = new Thickness(0); b.BorderThickness = new Thickness(0); b.CornerRadius = Theme.RadiusControl;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, VaultIconLabel(key));
-            ToolTipService.SetToolTip(b, VaultIconLabel(key));
-            b.Click += (_, _) => { icon = k; Refresh(); };
-            iconGrid.Children.Add(b); iconButtons.Add((b, k));
+            b.Click += (_, _) => { icon = key; picked = key; Refresh(); };
+            to.Children.Add(b); iconButtons.Add((b, key));
         }
+        AddIcon(icons, VaultLook.Letter, new Button
+        {
+            Height = 38, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Content = Ui.H(12, new TextBlock { Text = v.Initial.Length > 0 ? v.Initial : "•", Width = 42, TextAlignment = TextAlignment.Center, FontSize = 17, FontWeight = Microsoft.UI.Text.FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = VaultIconLabel(VaultLook.Letter), FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center }),
+        });
+        for (var i = 0; i < VaultLook.IconGroups.Length; i++)
+        {
+            var title = Ui.Text(IconGroupLabel(i), Theme.Caption, muted: true);
+            title.Margin = new Thickness(0, 8, 0, 0);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+            icons.Children.Add(title);
+            var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, MaximumRowsOrColumns = 6, ItemWidth = 54, ItemHeight = 44, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (var key in VaultLook.IconGroups[i])
+            {
+                var b = new Button { Width = 42, Height = 38, Content = Ui.Icon(Ui.VaultGlyph(key), 18) };
+                ToolTipService.SetToolTip(b, VaultIconLabel(key));
+                AddIcon(grid, key, b);
+            }
+            icons.Children.Add(grid);
+        }
+        var scroll = new ScrollViewer { Content = icons, MaxHeight = 280, Padding = new Thickness(0, 0, 14, 0) };
+        scroll.Loaded += (_, _) => iconButtons.Find(x => x.K == icon).B?.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0.5 });
         Refresh();
 
         var panel = Ui.V(14, previewBox, Ui.Subtitle(T("Couleur")), colorRow);
         if (!canColor) panel.Children.Add(Ui.Text(T("Seul le propriétaire de ce coffre partagé peut changer sa couleur."), 12, muted: true));
         panel.Children.Add(Ui.Subtitle(T("Icône")));
-        panel.Children.Add(iconGrid);
+        panel.Children.Add(scroll);
         var dialog = new ContentDialog { Title = T("Couleur et icône"), Content = panel, PrimaryButtonText = T("Enregistrer"), CloseButtonText = T("Annuler"), DefaultButton = ContentDialogButton.Primary };
         if (await Dialogs.ShowAsync(dialog) != ContentDialogResult.Primary) return;
-        try { await host.VaultAsync(() => s.SetVaultLook(v.Id, color, icon)); }
+        try { await host.VaultAsync(() => s.SetVaultLook(v.Id, color, picked)); }
         catch (Exception e) when (e is ShareException or VaultException or IOException) { await Dialogs.ErrorAsync(ShareError(e)); }
     }
 
+    private static string IconGroupLabel(int group) => group switch
+    {
+        0 => T("Essentiels"),
+        1 => T("Maison et proches"),
+        2 => T("Travail et argent"),
+        3 => T("Études et informatique"),
+        _ => T("Loisirs, voyage et santé"),
+    };
+
     private static string VaultIconLabel(string key) => key switch
     {
-        "briefcase" => T("Travail"), "home" => T("Maison"), "people" => T("Famille"), "heart" => T("Santé"), "card" => T("Finances"),
-        "code" => T("Développement"), "game" => T("Jeux"), "plane" => T("Voyage"), "school" => T("Études"), "star" => T("Important"),
-        "shield" => T("Sécurité"), VaultLook.Letter => T("Première lettre"), _ => T("Personnel"),
+        VaultLook.Letter => T("Première lettre du nom"),
+        "lock" => T("Cadenas"), "key" => T("Clé"), "shield" => T("Bouclier"), "star" => T("Étoile"), "heart" => T("Cœur"), "flag" => T("Drapeau"),
+        "bookmark" => T("Signet"), "tag" => T("Étiquette"), "bell" => T("Cloche"), "bolt" => T("Éclair"), "flame" => T("Flamme"), "crown" => T("Couronne"),
+        "home" => T("Maison"), "person" => T("Personne"), "people" => T("Personnes"), "group" => T("Groupe"), "pet" => T("Animal"), "bed" => T("Chambre"),
+        "food" => T("Repas"), "cup" => T("Café"), "leaf" => T("Nature"), "light" => T("Ampoule"), "tools" => T("Bricolage"), "gift" => T("Cadeau"),
+        "briefcase" => T("Travail"), "building" => T("Entreprise"), "card" => T("Carte bancaire"), "bank" => T("Banque"), "cash" => T("Argent"), "chart" => T("Graphique"),
+        "cart" => T("Courses"), "bag" => T("Achats"), "folder" => T("Dossier"), "document" => T("Document"), "mail" => T("Courrier"), "phone" => T("Téléphone"),
+        "school" => T("Études"), "book" => T("Livre"), "pencil" => T("Crayon"), "globe" => T("Web"), "code" => T("Code"), "terminal" => T("Terminal"),
+        "computer" => T("Ordinateur"), "laptop" => T("Portable"), "server" => T("Serveur"), "cloud" => T("Nuage"), "wifi" => T("Wi-Fi"), "chip" => T("Processeur"),
+        "game" => T("Jeux"), "music" => T("Musique"), "tv" => T("Télévision"), "film" => T("Cinéma"), "camera" => T("Photo"), "paint" => T("Dessin"),
+        "ticket" => T("Billet"), "plane" => T("Voyage"), "map" => T("Carte routière"), "car" => T("Voiture"), "bike" => T("Vélo"), "health" => T("Santé"),
+        _ => T("Cadenas"),
     };
 
     /// <summary>Mon code de partage : affiché en entier, à copier (sans effacement automatique), envoyer par e-mail ou enregistrer.</summary>
