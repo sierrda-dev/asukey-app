@@ -94,6 +94,10 @@ struct RootView: View {
             Button("Garder cet appareil", role: .destructive) { model.resolveTravel(adopt: false) }
             Button("Plus tard", role: .cancel) {}
         } message: { Text("Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder.") }
+        .alert("Le fichier du coffre ne peut pas être lu", isPresented: $model.blockedPrompt) {
+            Button("Mettre de côté et enregistrer", role: .destructive) { model.setAsideAndSave() }
+            Button("Attendre", role: .cancel) {}
+        } message: { Text("Tes modifications attendent d'être enregistrées. Tu peux attendre que la synchronisation se termine, ou mettre ce fichier de côté et enregistrer l'état de cet appareil.") }
     }
 
     private func answerOlder(_ yes: Bool) {

@@ -379,6 +379,7 @@ final class AppModel: ObservableObject {
         }
         Self.eraseOpenedAttachments()
         travelAsked = false
+        refusalsSeen = 0
         vault = nil
         session += 1
         unsaved = nil
@@ -496,13 +497,16 @@ final class AppModel: ObservableObject {
     private func tick() {
         guard phase == .unlocked, let v = vault else { return }
         if autoLockMinutes > 0 && Date().timeIntervalSince(lastActivity) > Double(autoLockMinutes * 60) { lock(); return }
+        if v.refusedWrites != refusalsSeen { travelAsked = false }
         if v.unsaved != nil {
             try? v.save()
+            refusalsSeen = v.refusedWrites
             if v.unsaved == nil { refresh(); show("C'est enregistré") } else { unsaved = v.unsaved }
             askTravel(v)
             return
         }
         if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
+        refusalsSeen = v.refusedWrites
         askTravel(v)
         guard vault === v else { return }
         let keys = AutoFill.shared.adopt(into: v)
@@ -510,12 +514,28 @@ final class AppModel: ObservableObject {
     }
 
     private var travelAsked = false
+    private var refusalsSeen = 0
 
     /// Mode voyage changé sur un autre appareil : l'utilisateur choisit l'état à garder.
     private func askTravel(_ v: Vault) {
-        guard v.travelConflict else { travelAsked = false; return }
+        guard v.travelConflict || v.writeBlocked else { travelAsked = false; return }
         guard !travelAsked, NSApp.modalWindow == nil else { return }
         travelAsked = true
+        defer { if vault === v { refusalsSeen = v.refusedWrites } }
+        if !v.travelConflict {
+            let b = NSAlert()
+            b.messageText = "Le fichier du coffre ne peut pas être lu"
+            b.informativeText = "Tes modifications attendent d'être enregistrées. Tu peux attendre que la synchronisation se termine, ou mettre ce fichier de côté et enregistrer l'état de cet appareil."
+            b.addButton(withTitle: "Attendre")
+            b.addButton(withTitle: "Mettre de côté et enregistrer").hasDestructiveAction = true
+            let pick = b.runModal()
+            guard vault === v, pick == .alertSecondButtonReturn else { return }
+            var aside: URL?
+            if run(nil, { aside = try $0.setAsideAndSave() }) {
+                show(aside.map { "L'ancien fichier est gardé sous « \($0.lastPathComponent) »" } ?? "C'est enregistré")
+            }
+            return
+        }
         let a = NSAlert()
         a.messageText = "Le Mode voyage a changé ailleurs"
         a.informativeText = "Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder."
@@ -603,12 +623,8 @@ final class AppModel: ObservableObject {
     @discardableResult
     func run(_ done: String? = nil, _ action: (Vault) throws -> Void) -> Bool {
         guard let v = vault else { return false }
-        defer { if v.travelConflict && v.unsaved != nil { travelAsked = false } }
         do { try action(v); refresh(); if let done { show(done) }; return true }
-        catch {
-            if v.travelConflict { travelAsked = false }
-            report(error); refresh(); return false
-        }
+        catch { report(error); refresh(); return false }
     }
 
     /// Dérivation d'un nouveau mot de passe maître ou d'une copie d'urgence en cours.

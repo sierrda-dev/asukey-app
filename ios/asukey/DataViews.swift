@@ -274,7 +274,7 @@ private struct OwnerCheckModifier: ViewModifier {
 
     private var needsSecretKey: Bool {
         guard let id = model.vault?.secretKeyId else { return false }
-        return Keychain.secretKey(id: id) == nil
+        return failure != nil || Keychain.secretKey(id: id) == nil
     }
 
     func body(content: Content) -> some View {
@@ -312,12 +312,13 @@ private struct OwnerCheckModifier: ViewModifier {
         password = ""; secretKey = ""
         asking = nil
         guard let v = model.vault else { return }
-        let secret = v.secretKeyId.flatMap { Keychain.secretKey(id: $0) } ?? (sk.isEmpty ? nil : sk)
+        let secret = sk.isEmpty ? v.secretKeyId.flatMap { Keychain.secretKey(id: $0) } : sk
         let check = v.passwordCheck
         Task {
             let why: String
             do {
                 if try await check.verify(typed, secretKey: secret) {
+                    try? await Task.sleep(for: .milliseconds(350))
                     if model.vault === v { r.run() }
                     return
                 }

@@ -229,6 +229,16 @@ extension Backups {
         public let attachments: [String: Data]
     }
 
+    /// Sauvegarde d'un contenu chiffré tenu en mémoire (modifications qui n'ont pas pu être écrites).
+    @discardableResult
+    public static func run(snapshot: Data, folder: URL, keep: Int = 30, attachments: URL? = nil) throws -> BackupInfo {
+        let dir = try Zip.tempFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("Coffre.vault")
+        try snapshot.write(to: file)
+        return try run(vault: file, folder: folder, keep: keep, attachments: attachments)
+    }
+
     public static func contents(_ zip: URL) throws -> Contents {
         let fm = FileManager.default
         let dir = try Zip.extract(zip)

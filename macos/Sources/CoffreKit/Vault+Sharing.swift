@@ -251,7 +251,9 @@ extension Vault {
             back.append(it)
         }
         let file = sv.url
-        let copy = try file.map { try AttachmentCopy(from: $0.appendingPathExtension("pj"), to: url.appendingPathExtension("pj"), items: back) }
+        adoptLegacyAttachments(vaultId, items: back)
+        let source = file?.appendingPathExtension("pj") ?? legacyAttachmentDir(for: vaultId)
+        let copy = try source.map { try AttachmentCopy(from: $0, to: url.appendingPathExtension("pj"), items: back) }
         let name = st.payload["meta"]?["name"]?.string
         do {
             try saveOrRevert {

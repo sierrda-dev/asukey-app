@@ -163,6 +163,7 @@ static class Flows
     public static async Task<bool> ResolveTravelConflictAsync(Context c)
     {
         if (App.Session is not { TravelConflict: true } s) return false;
+        App.Cloud.ConflictAsked = s;
         var pick = await Ui.ChoiceAsync(c, T("Le Mode voyage a changé ailleurs"), [T("Reprendre l'autre appareil"), T("Garder cet appareil"), T("Plus tard")]);
         if (pick is not (0 or 1) || !ReferenceEquals(App.Session, s)) return false;
         try

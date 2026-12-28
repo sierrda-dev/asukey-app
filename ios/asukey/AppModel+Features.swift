@@ -128,6 +128,7 @@ extension AppModel {
         guard perform(nil, { try $0.setPendingPassword(item.id, password) }) else { return false }
         // Copié seulement une fois écrit dans le fichier.
         if password != nil && pendingSave {
+            if travelPrompt || blockedPrompt { return false }
             error = "Le nouveau mot de passe n'a pas encore pu être enregistré. Réessaie dans un instant."
             return false
         }
@@ -392,8 +393,17 @@ extension AppModel {
         do {
             // Lue avant la sauvegarde de sécurité, dont la rotation peut retirer cette archive.
             let chosen = try Backups.contents(b.url)
-            if let v = vault, v.hasPendingWrite { try v.save() }
-            guard await backupNow(quiet: true) else {
+            var pending: Data?
+            if let v = vault, v.hasPendingWrite {
+                do { try v.save() }
+                catch is WriteRefused { pending = try v.snapshot() }
+            }
+            if let pending {
+                // Le fichier refuse l'écriture : l'état en mémoire est sauvegardé, puis la restauration peut le remplacer.
+                let attachments = FolderAccess.covers(url) || Self.isLocal(url) ? url.appendingPathExtension("pj") : nil
+                do { try Backups.run(snapshot: pending, folder: backupFolder, attachments: attachments) }
+                catch { throw VaultError("BACKUP", "Le coffre actuel n'a pas pu être sauvegardé : rien n'a été remplacé.") }
+            } else if !(await backupNow(quiet: true)) {
                 throw VaultError("BACKUP", "Le coffre actuel n'a pas pu être sauvegardé : rien n'a été remplacé.")
             }
             guard vaultURL == url else { return }
@@ -405,6 +415,7 @@ extension AppModel {
                 }
             }
             lock()
+            if pending != nil { error = nil }
             try CoordinatedIO.write(chosen.vault, url)
             LocalCache.store(chosen.vault)
             show("Sauvegarde restaurée : déverrouille le coffre")
@@ -447,7 +458,7 @@ extension AppModel {
             try pdf.write(to: url, options: [.atomic, .completeFileProtection])
             refresh(); updateCacheAfterImport()
             return url
-        } catch { self.error = error.readable; return nil }
+        } catch { self.error = error.readable; rearmConflict(v); return nil }
     }
 
     // MARK: Rappels d'échéance (notifications Windows de la Sentinelle)

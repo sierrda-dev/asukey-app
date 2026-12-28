@@ -550,11 +550,17 @@ public sealed partial class VaultSession : IDisposable
     public string SetupRecovery()
     {
         var code = Recovery.NewCode();
-        WithWriteLock(() => SaveKeysOrRevert(() =>
+        WithWriteLock(() =>
         {
-            _recovery = Recovery.Wrap(_dek, code);
-            Log("recovery_setup");
-        }));
+            List<string>? retired = null;
+            SaveOrRevert(() =>
+            {
+                retired = Data.RetiredRecovery;
+                RetireRecovery(_recovery);
+                _recovery = Recovery.Wrap(_dek, code);
+                Log("recovery_setup");
+            }, () => Data.RetiredRecovery = retired);
+        });
         return code;
     }
 

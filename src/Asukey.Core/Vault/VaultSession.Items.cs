@@ -115,9 +115,11 @@ public sealed partial class VaultSession
         else
         {
             RemoveFromStore(old, tombstone: true);
+            Data.Tombs![old.Id] = Math.Max(Data.Tombs[old.Id], old.Updated);
             DropDraft();
             // Destination déjà écrite : si le coffre principal ne l'est pas, la copie reste en attente et l'origine est gardée.
-            SaveCore();
+            WriteNow();
+            Changed?.Invoke();
         }
         copy.Commit();
     }

@@ -84,16 +84,20 @@ extension AppModel {
             }
             let kept = v.secretKeyId.flatMap { Keychain.secretKey(id: $0) }
             var text = reason
+            var askKey = v.secretKeyId != nil && kept == nil
             while vault === v {
-                guard let typed = Panels.masterPassword(text, secretKey: v.secretKeyId != nil && kept == nil) else { return }
-                let sk = kept ?? (typed.secretKey.isEmpty ? nil : typed.secretKey)
+                guard let typed = Panels.masterPassword(text, secretKey: askKey) else { return }
+                let sk = typed.secretKey.isEmpty ? kept : typed.secretKey
                 do {
                     if try await v.passwordCheck.verify(typed.password, secretKey: sk) {
                         if vault === v { action(v) }
                         return
                     }
                     text = "Mot de passe maître incorrect."
-                } catch { text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+                } catch {
+                    text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    askKey = v.secretKeyId != nil
+                }
             }
         }
     }

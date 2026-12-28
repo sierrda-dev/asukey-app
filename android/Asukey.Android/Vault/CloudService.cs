@@ -27,6 +27,10 @@ sealed class CloudService
     public CloudLink? Link => App.Settings.Cloud;
     public bool Busy { get; private set; }
     public event Action? StatusChanged;
+    /// <summary>Session à qui la question du Mode voyage a déjà été posée.</summary>
+    public VaultSession? ConflictAsked { get; set; }
+    /// <summary>Vrai quand la dernière synchro automatique a buté sur un changement de Mode voyage.</summary>
+    public bool ConflictPending { get; private set; }
 
     public ICloudStore StoreFor(CloudLink link)
     {
@@ -204,6 +208,8 @@ sealed class CloudService
     {
         if (Link == null) return;
         CancelPending();
+        // Une nouvelle modification repose la question du Mode voyage si l'utilisateur l'avait remise à plus tard.
+        ConflictAsked = null;
         pending = new Java.Lang.Runnable(() => { pending = null; _ = SyncNowAsync(quiet: true); });
         main.PostDelayed(pending, 4000);
     }
@@ -243,7 +249,7 @@ sealed class CloudService
     {
         if (Link is not { } link) return null;
         if (!await gate.WaitAsync(0)) return null;
-        Busy = true; lastRun = DateTime.UtcNow;
+        Busy = true; lastRun = DateTime.UtcNow; ConflictPending = false;
         main.Post(() => StatusChanged?.Invoke());
         try
         {
@@ -264,7 +270,9 @@ sealed class CloudService
             var msg = e is CloudException { Reconnect: true } ? T("Reconnecte ton compte {0} (Réglages › Synchronisation).", CloudApps.Name(link.Provider))
                 : e is VaultException { Code: "SYNC_OTHER" } ? T("Ce fichier sur {0} appartient à un autre coffre. Choisis un autre dossier.", CloudApps.Name(link.Provider))
                 : e is HttpRequestException or TaskCanceledException or OperationCanceledException ? T("{0} est injoignable. Nouvel essai dans une minute.", CloudApps.Name(link.Provider))
+                : e is VaultWriteRefusedException ? SaveErrors.Explain(e)
                 : e.Message;
+            ConflictPending = quiet && App.Session?.TravelConflict == true;
             link.LastError = msg;
             App.SaveSettings();
             return quiet ? null : msg;

@@ -397,5 +397,150 @@ final class DataSafetyTests: XCTestCase {
         XCTAssertFalse(OwnerCheck.kitNeedsCheck(firstLaunch: true, hasRecovery: false))
         XCTAssertTrue(OwnerCheck.kitNeedsCheck(firstLaunch: false, hasRecovery: false))
         XCTAssertTrue(OwnerCheck.kitNeedsCheck(firstLaunch: true, hasRecovery: true))
+        // Sans biométrie, le mot de passe maître confirme.
+        let ok = try await v.passwordCheck.verify(password)
+        let wrong = try await v.passwordCheck.verify(password + "x")
+        XCTAssertTrue(ok)
+        XCTAssertFalse(wrong)
+    }
+
+    /// Réécrit le fichier comme le ferait un appareil resté ouvert avec une ancienne clé de récupération.
+    private func rewrite(_ v: Vault, recovery: JSON?, _ change: (inout JSON) -> Void = { _ in }) throws {
+        let file = try VaultFile.parse(Data(contentsOf: v.url))
+        var j = try JSON.parse(file.decrypt(dataKey: v.dataKeyForKeychain))
+        j["updated"] = .number(Double((j["updated"]?.int64 ?? 0) + 1000))
+        change(&j)
+        let bytes = try VaultFile.encrypt(Data(j.serialized().utf8), dek: v.dataKeyForKeychain, kdf: file.raw["kdf"]!, wrap: file.wrap, recovery: recovery)
+        try bytes.write(to: v.url)
+        try touch(v.url)
+    }
+
+    func testRetiredRecoveryKeyStaysRetired() async throws {
+        let v = try await vault()
+        _ = try v.setupRecovery()
+        let old = try VaultFile.parse(Data(contentsOf: v.url)).recovery
+        _ = try v.setupRecovery()
+        let kit = try recovery(of: v)
+
+        try rewrite(v, recovery: old)
+        XCTAssertTrue(try v.syncFromDisk())
+        XCTAssertEqual(try recovery(of: v), kit)
+        try rewrite(v, recovery: nil)
+        XCTAssertTrue(try v.syncFromDisk())
+        XCTAssertEqual(try recovery(of: v), kit)
+
+        let again = try reopen(v)
+        try rewrite(again, recovery: old) { $0["retiredRecovery"] = nil }
+        _ = try again.syncFromDisk()
+        XCTAssertEqual(try recovery(of: again), kit)
+
+        // Kit créé par un appareil 1.0.0 : sans liste des anciennes clés, le journal suffit.
+        again.edit { $0["retiredRecovery"] = nil }
+        try rewrite(again, recovery: old) { j in
+            j["retiredRecovery"] = nil
+            j["audit"] = .array((j["audit"]?.array ?? []).filter { $0["a"]?.string != "recovery_setup" })
+        }
+        _ = try again.syncFromDisk()
+        XCTAssertEqual(try recovery(of: again), kit)
+
+        let other = try reopen(again)
+        _ = try other.setupRecovery()
+        let next = try recovery(of: other)
+        let nextBlock = try VaultFile.parse(Data(contentsOf: v.url)).recovery
+        try rewrite(again, recovery: nextBlock) { $0["retiredRecovery"] = nil }
+        XCTAssertTrue(try again.syncFromDisk())
+        XCTAssertEqual(try recovery(of: again), next)
+    }
+
+    func testBlockedWriteCanBeResolved() async throws {
+        let v = try await vault()
+        XCTAssertFalse(try v.syncFromDisk())
+        let good = try Data(contentsOf: v.url)
+        try Data().write(to: v.url)
+        try touch(v.url)
+        XCTAssertThrowsError(try note(v))
+        XCTAssertFalse(v.writeBlocked)
+        XCTAssertGreaterThan(v.refusedWrites, 0)
+
+        let snapshot = try v.snapshot()
+        let backup = try Backups.run(snapshot: snapshot, folder: folder.appendingPathComponent("sauvegardes"))
+        XCTAssertEqual(try Backups.contents(backup.url).vault, snapshot)
+
+        try good.write(to: v.url)
+        try touch(v.url)
+        try v.save()
+        XCTAssertFalse(v.hasPendingWrite)
+
+        let junk = Data("pas un coffre".utf8)
+        try junk.write(to: v.url)
+        try touch(v.url)
+        XCTAssertThrowsError(try v.save())
+        v.refusedSince -= 31_000
+        XCTAssertTrue(v.writeBlocked)
+        let aside = try XCTUnwrap(try v.setAsideAndSave())
+        XCTAssertEqual(try Data(contentsOf: aside), junk)
+        XCTAssertFalse(v.hasPendingWrite)
+        XCTAssertFalse(v.writeBlocked)
+        XCTAssertEqual(try reopen(v).items.count, 1)
+        XCTAssertNil(try v.setAsideAndSave())
+    }
+
+    func testSharedVaultRecoversByItself() async throws {
+        let v = try await vault()
+        let s = try share(v)
+        let it = try note(v, s.id)
+        let name = s.file.lastPathComponent
+        FileIO.read = { url in
+            if url.lastPathComponent == name { throw CocoaError(.fileReadUnknown) }
+            return try Data(contentsOf: url)
+        }
+        v.reloadShared()
+        XCTAssertFalse(v.canEdit(s.id))
+        FileIO.read = { try Data(contentsOf: $0) }
+        XCTAssertTrue(try v.syncFromDisk())
+        XCTAssertTrue(v.canEdit(s.id))
+
+        let good = try Data(contentsOf: s.file)
+        try Data().write(to: s.file)
+        try touch(s.file)
+        XCTAssertThrowsError(try v.setArchived(it.id, true))
+        XCTAssertFalse(v.canEdit(s.id))
+        try good.write(to: s.file)
+        try touch(s.file)
+        _ = try v.syncFromDisk()
+        XCTAssertTrue(v.canEdit(s.id))
+    }
+
+    func testLegacySharedAttachmentsAreStillFound() async throws {
+        let v = try await vault()
+        let s = try share(v)
+        let it = try note(v, s.id)
+        let att = try v.addAttachment(itemId: it.id, name: "a.txt", content: Data("bonjour".utf8))
+        let away = folder.appendingPathComponent("Ailleurs." + ShareCrypto.fileExtension)
+        try FileManager.default.moveItem(at: s.file, to: away)
+        v.shared[s.id]?.url = away
+        XCTAssertEqual(try v.readAttachment(itemId: it.id, attachmentId: att.id), Data("bonjour".utf8))
+
+        try v.setSharedFile(s.id, url: away)
+        XCTAssertTrue(exists(away.appendingPathExtension("pj").appendingPathComponent(att.id + ".bin")))
+        try v.stopSharing(s.id)
+        XCTAssertEqual(try v.readAttachment(itemId: it.id, attachmentId: att.id), Data("bonjour".utf8))
+    }
+
+    func testOneFailingPasskeyDoesNotHoldBackTheOthers() async throws {
+        let v = try await vault()
+        let s = try share(v)
+        var login = Item.new(category: .login, vaultId: s.id, by: "")
+        login.title = "Partagé"; login.setField("url", "https://autre.example"); login.setField("username", "bob")
+        try v.upsert(login)
+        let store = AutoFillStore(folder: folder.appendingPathComponent("remplissage"))
+        let shared = try PasskeyCrypto.create(rpId: "autre.example", userHandle: Data([2]), userName: "bob").record
+        let mine = try PasskeyCrypto.create(rpId: "example.com", userHandle: Data([1]), userName: "ada").record
+        try store.addPending(shared, dataKey: v.dataKeyForKeychain)
+        try store.addPending(mine, dataKey: v.dataKeyForKeychain)
+        failWrites(to: s.file)
+        let r = try v.adoptPendingPasskeys(from: store)
+        XCTAssertEqual(r.written.count, 1)
+        XCTAssertTrue(try reopen(v).items.contains { $0.passkeyRecords.contains { $0.id == mine.id } })
     }
 }

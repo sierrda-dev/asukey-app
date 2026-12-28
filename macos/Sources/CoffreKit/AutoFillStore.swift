@@ -139,8 +139,19 @@ public extension Vault {
         let waiting = store.pending(dataKey: dataKey).filter { !skipping.contains($0.url) }
         guard !waiting.isEmpty else { return (0, []) }
         var saved = 0
-        try batch {
-            for p in waiting { if try savePasskey(p.record) != nil { saved += 1 } }
+        var failure: Error?
+        do {
+            try batch {
+                for p in waiting { if try savePasskey(p.record) != nil { saved += 1 } }
+            }
+        } catch {
+            // Un dépôt qui échoue n'empêche pas les autres d'être rangés.
+            guard waiting.count > 1, !hasPendingWrite else { throw error }
+            saved = 0
+            for p in waiting {
+                do { try batch { if try savePasskey(p.record) != nil { saved += 1 } } }
+                catch { failure = failure ?? error }
+            }
         }
         if hasPendingWrite { try save() }
         guard !hasPendingWrite else { return (0, []) }
@@ -152,6 +163,7 @@ public extension Vault {
             if onDisk[key] == nil { onDisk[key] = passkeysOnDisk(holder.vaultId) }
             if onDisk[key]?.contains(p.record.id) == true { done.append(p.url) }
         }
+        if done.isEmpty, let failure { throw failure }
         return (saved, done)
     }
 

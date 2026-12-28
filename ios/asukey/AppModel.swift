@@ -358,7 +358,7 @@ final class AppModel: ObservableObject {
         guard vault === v else { throw VaultError("LOCKED", "Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé.") }
         if (try? v.syncFromDisk()) == true { refresh() }
         guard v.passwordCheck == check else { throw VaultError("CHANGED", "Le mot de passe maître vient de changer sur un autre appareil. Réessaie.") }
-        do { try v.changeMasterPassword(key, secretKey: sk) } catch { refresh(); throw error }
+        do { try v.changeMasterPassword(key, secretKey: sk) } catch { refresh(); rearmConflict(v); throw error }
         if kept == nil, let id, let sk { Keychain.storeSecretKey(sk, id: id) }
         refresh(); updateCache()
         show("Mot de passe maître changé")
@@ -445,6 +445,7 @@ final class AppModel: ObservableObject {
             catch { self.error = "Tes dernières modifications n'ont pas pu être enregistrées avant le verrouillage. " + SaveErrors.explain(error, url: v.url) }
         }
         travelPrompt = false
+        blockedPrompt = false
         travelAsked = false
         timer?.invalidate(); timer = nil
         vault = nil
@@ -535,11 +536,16 @@ final class AppModel: ObservableObject {
             }
         }
         guard phase == .unlocked, let v = vault else { return }   // verrouillé pendant le téléchargement
+        if !quiet { travelAsked = false }
         do {
             var changed = false
             if v.hasPendingWrite {
                 do { try v.save(); pendingSave = false; changed = true; adoptPasskeys() }
-                catch { pendingSave = v.hasPendingWrite; askTravel(v); throw error }
+                catch {
+                    pendingSave = v.hasPendingWrite
+                    if askTravel(v) { return }
+                    throw error
+                }
             }
             if try v.syncFromDisk() {
                 refresh(); publishForAutoFill()
@@ -556,12 +562,28 @@ final class AppModel: ObservableObject {
 
     /// Mode voyage changé sur un autre appareil : l'utilisateur choisit l'état à garder.
     @Published var travelPrompt = false
+    /// Fichier du coffre durablement illisible alors qu'une modification attend.
+    @Published var blockedPrompt = false
     private var travelAsked = false
 
-    private func askTravel(_ v: Vault) {
-        guard v.travelConflict, !travelAsked else { return }
+    @discardableResult
+    private func askTravel(_ v: Vault) -> Bool {
+        guard v.travelConflict || v.writeBlocked else { travelAsked = false; return false }
+        guard !travelAsked else { return false }
         travelAsked = true
-        travelPrompt = true
+        error = nil
+        if v.travelConflict { travelPrompt = true } else { blockedPrompt = true }
+        return true
+    }
+
+    /// Une écriture refusée hors de `perform` repose la question à la prochaine synchronisation.
+    func rearmConflict(_ v: Vault) { if v.travelConflict || v.writeBlocked { travelAsked = false } }
+
+    func setAsideAndSave() {
+        blockedPrompt = false
+        travelAsked = false
+        let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Mis de côté")
+        perform("C'est enregistré") { v in try v.setAsideAndSave(folder: folder) }
     }
 
     func resolveTravel(adopt: Bool) {
@@ -769,7 +791,7 @@ final class AppModel: ObservableObject {
                 // La modification est faite en mémoire mais le fichier n'a pas pu être écrit : nouvel essai à chaque
                 // synchronisation (5 secondes), et au verrouillage.
                 show("Pas encore enregistré : asukey réessaie…")
-                if v.travelConflict { travelAsked = false; askTravel(v) }
+                if v.travelConflict || v.writeBlocked { travelAsked = false; askTravel(v) }
                 return true
             }
             updateCache()
@@ -780,6 +802,7 @@ final class AppModel: ObservableObject {
             pendingSave = v.hasPendingWrite
             self.error = error.readable
             refresh()
+            if v.travelConflict { travelAsked = false }
             askTravel(v)
             return false
         }

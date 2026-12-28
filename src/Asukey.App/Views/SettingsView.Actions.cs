@@ -364,6 +364,7 @@ public sealed partial class SettingsView : UserControl
                 if (next == null) { copy.Dispose(); await Dialogs.InfoAsync(T("Copie non protégée"), T("Sans nouveau mot de passe, la copie s'ouvre uniquement avec celui du propriétaire. Supprime « {0} » si tu ne t'en sers pas.", dest)); return; }
                 try { await copy.ChangePasswordAsync(null, next); break; }
                 catch (VaultException e) { await Dialogs.ErrorAsync(e.Message); }
+                catch (Exception e) when (SaveErrors.IsFileProblem(e)) { await Dialogs.ErrorAsync(SaveErrors.Explain(e)); }
             }
             _host.Lock();
             await _host.WhenLockFinished;

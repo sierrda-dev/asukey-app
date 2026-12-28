@@ -257,7 +257,7 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         }
         try
         {
-            var disk = ShareCrypto.Decode(File.ReadAllText(r.Share.Path), Me, PinOf(r), guest: r.Share.Pending == true);
+            var disk = ReadForWrite(r);
             if (disk.VaultId != r.Id) throw new ShareException("INVALID");
             sv.State.Payload = ShareCrypto.Merge(disk.Payload, sv.State.Payload);
             if (disk.Rev >= sv.State.Rev) { sv.State.Owner = disk.Owner; sv.State.Access = disk.Access; sv.State.AccessSig = disk.AccessSig; sv.State.Key = disk.Key; }
@@ -279,6 +279,17 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
         sv.Mtime = fi.LastWriteTimeUtc; sv.Size = fi.Length; sv.Dirty = false; sv.Status = "ok"; sv.Error = null; sv.LastSync = Clock.Now();
         UpdatePin(r, sv.State, sv.Role);
         InvalidateItems();
+    }
+
+    /// <summary>Relit le fichier partagé avant de l'écrire ; un fichier en cours de synchronisation a droit à quelques essais.</summary>
+    private SharedState ReadForWrite(VaultRef r)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return ShareCrypto.Decode(File.ReadAllText(r.Share!.Path), Me, PinOf(r), guest: r.Share.Pending == true); }
+            catch (ShareException e) when (attempt < 3 && e.Code == "FORMAT") { Thread.Sleep(40 * attempt); }
+            catch (Exception e) when (attempt < 3 && SaveErrors.IsFileProblem(e)) { Thread.Sleep(40 * attempt); }
+        }
     }
 
     /* ---------- Copies en conflit ---------- */
@@ -334,7 +345,9 @@ public sealed partial class SharedVaults(VaultSession session) : IDisposable
                 }
                 var fi = new FileInfo(sv.Ref.Share!.Path);
                 if (!fi.Exists) { if (sv.Status != "missing") { sv.Status = "missing"; InvalidateItems(); any = true; } continue; }
-                if (force || (sv.Status != "ok" && sv.Status != "invalid") || fi.LastWriteTimeUtc != sv.Mtime || fi.Length != sv.Size)
+                var recheck = sv.Status == "invalid" && Clock.Now() - sv.LastLocate > 60_000;
+                if (recheck) sv.LastLocate = Clock.Now();
+                if (force || recheck || (sv.Status != "ok" && sv.Status != "invalid") || fi.LastWriteTimeUtc != sv.Mtime || fi.Length != sv.Size)
                 {
                     var was = sv.Status;
                     var (p, changed, writer) = LoadOne(sv.Ref);

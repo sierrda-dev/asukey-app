@@ -335,7 +335,8 @@ extension Vault {
             "tag": .string(box.tag.base64EncodedString()), "ct": .string(box.ciphertext.base64EncodedString()),
         ])
         // Pas écrite : l'ancien kit reste valable, celui-ci n'est pas donné.
-        try saveOrRevert { setRecovery(block); audit("recovery_setup") }
+        try mergeDiskChanges()
+        try saveOrRevert { retireRecovery(); setRecovery(block); audit("recovery_setup") }
         return code
     }
 

@@ -398,8 +398,9 @@ public static class V101DataSafetyTests
         {
             Assert.True(Body(f, "func backupNow", "func restoreBackup").Contains("attachments: attachments"), "pièces jointes d'origine");
             var restore = Body(f, "func restoreBackup", "func deleteBackup");
-            Assert.True(restore.IndexOf("Backups.contents", StringComparison.Ordinal) < restore.IndexOf("guard await backupNow", StringComparison.Ordinal), "archive lue avant la sauvegarde de sécurité");
-            Assert.True(restore.Contains("guard await backupNow"), "arrêt si la sauvegarde de sécurité échoue");
+            Assert.True(restore.IndexOf("Backups.contents", StringComparison.Ordinal) < restore.IndexOf("await backupNow", StringComparison.Ordinal), "archive lue avant la sauvegarde de sécurité");
+            Assert.True(restore.Contains("else if !(await backupNow(quiet: true))"), "arrêt si la sauvegarde de sécurité échoue");
+            Assert.True(restore.Contains("Backups.run(snapshot: pending"), "restauration possible malgré une écriture refusée");
         }
         if (Source("ios", "Shared", "Platform.swift") is { } p)
             Assert.True(p.Contains("cache.store(data, ticket: ticket"), "copie locale contrôlée et ordonnée");
@@ -480,5 +481,133 @@ public static class V101DataSafetyTests
             Assert.True(body.IndexOf("VaultSession.FreePath", StringComparison.Ordinal) >= 0, "chemin libre utilisé");
             Assert.True(body.IndexOf("_host.Settings.VaultPath = path", StringComparison.Ordinal) > body.IndexOf("VaultSession.Create", StringComparison.Ordinal), "réglage changé après la création");
         }
+    }
+
+    /// <summary>Réécrit le fichier comme le ferait un appareil resté ouvert avec une ancienne clé de récupération.</summary>
+    private static void RewriteWithRecovery(VaultSession s, JsonObject? recovery, Action<VaultData>? change = null)
+    {
+        var f = VaultFile.Parse(File.ReadAllText(s.FilePath));
+        var data = System.Text.Json.JsonSerializer.Deserialize<VaultData>(f.Decrypt(s.DataKey), Asukey.Core.Json.Canon.Options)!;
+        data.Updated += 1000;
+        change?.Invoke(data);
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(data, Asukey.Core.Json.Canon.Options);
+        var before = File.GetLastWriteTimeUtc(s.FilePath);
+        File.WriteAllText(s.FilePath, VaultFile.Encrypt(json, s.DataKey, f.Salt, f.Kdf, f.Wrap!, recovery));
+        File.SetLastWriteTimeUtc(s.FilePath, before.AddSeconds(5));
+    }
+
+    [Test("D1 : une ancienne clé de récupération réécrite par un appareil 1.0.0 ne revient pas")]
+    public static async Task RetiredRecoveryKeyStaysRetired()
+    {
+        var path = NewPath();
+        using var s = VaultSession.Create(path, Tmp.Pw, null);
+        var old = s.SetupRecovery();
+        var oldBlock = (JsonObject)VaultFile.Parse(File.ReadAllText(path)).Recovery!.DeepClone();
+        var code = s.SetupRecovery();
+
+        RewriteWithRecovery(s, oldBlock);
+        Assert.True(s.SyncFromDisk(), "clé actuelle réécrite");
+        RewriteWithRecovery(s, null);
+        Assert.True(s.SyncFromDisk(), "clé absente réécrite");
+        using (var again = await VaultSession.OpenAsync(path, Tmp.Pw))
+        {
+            RewriteWithRecovery(again, oldBlock, d => d.RetiredRecovery = null);
+            again.SyncFromDisk();
+        }
+        Assert.Equal("RECOVERY_CODE", (await Assert.ThrowsAsync<VaultException>(() => VaultSession.OpenWithRecoveryAsync(path, old))).Code, "ancien kit refusé");
+        using (var r = await VaultSession.OpenWithRecoveryAsync(path, code)) Assert.True(r.HasRecovery, "kit de cette session gardé");
+
+        // Kit créé par un appareil 1.0.0 : sans liste des anciennes clés, le journal suffit.
+        using var t = await VaultSession.OpenAsync(path, Tmp.Pw);
+        t.Data.RetiredRecovery = null;
+        var last = t.Data.Audit.Where(a => a.A == "recovery_setup").Max(a => a.T);
+        RewriteWithRecovery(t, oldBlock, d => { d.RetiredRecovery = null; d.Audit.RemoveAll(a => a.A == "recovery_setup" && a.T == last); });
+        t.SyncFromDisk();
+        using (var r = await VaultSession.OpenWithRecoveryAsync(path, code)) Assert.True(r.HasRecovery, "kit gardé grâce au journal");
+
+        t.SyncFromDisk();
+        var newer = Recovery.NewCode();
+        RewriteWithRecovery(t, Recovery.Wrap(t.DataKey, newer), d => d.Audit.Add(new AuditEntry { T = last + 10, A = "recovery_setup" }));
+        Assert.True(t.SyncFromDisk(), "nouveau kit d'un appareil 1.0.0 repris");
+        using (var r = await VaultSession.OpenWithRecoveryAsync(path, newer)) Assert.True(r.HasRecovery, "nouveau kit valable");
+    }
+
+    [Test("D3 : un fichier vide ou durablement illisible ne bloque pas l'enregistrement pour toujours")]
+    public static void BlockedWriteCanBeResolved()
+    {
+        var path = NewPath();
+        using var s = VaultSession.Create(path, Tmp.Pw, null);
+        Assert.False(s.SyncFromDisk(), "première synchronisation");
+        var good = File.ReadAllBytes(path);
+        File.WriteAllBytes(path, []);
+        Touch(path);
+        var it = s.NewItem(Categories.Note); it.Title = "En attente";
+        Assert.Throws<VaultWriteRefusedException>(() => s.Upsert(it));
+        Assert.False(s.WriteBlocked, "pas de question tout de suite");
+        File.WriteAllBytes(path, good);
+        s.Save();
+        Assert.False(s.Unsaved, "repris dès que le fichier revient");
+
+        File.WriteAllText(path, "{ abîmé");
+        Touch(path);
+        Assert.Throws<VaultWriteRefusedException>(s.Save);
+        var clock = Clock.Now;
+        Clock.Now = () => clock() + 31_000;
+        try { Assert.True(s.WriteBlocked, "blocage durable signalé"); }
+        finally { Clock.Now = clock; }
+        var aside = s.SetAsideAndSave();
+        Assert.Equal("{ abîmé", File.ReadAllText(aside!), "ancien fichier mis de côté");
+        Assert.False(s.Unsaved || s.WriteBlocked, "enregistré");
+        using var again = VaultSession.OpenAsync(path, Tmp.Pw).GetAwaiter().GetResult();
+        Assert.True(again.Get(it.Id) != null, "modification enregistrée");
+        Assert.True(s.SetAsideAndSave() == null, "rien à mettre de côté");
+    }
+
+    [Test("D7 : un coffre partagé revenu après une lecture ratée redevient modifiable tout seul")]
+    public static void SharedVaultRecoversByItself()
+    {
+        var path = NewPath();
+        using var s = VaultSession.Create(path, Tmp.Pw, null);
+        var (vid, file) = Share(s);
+        var good = File.ReadAllText(file);
+        File.WriteAllText(file, "");
+        s.Shared.Tick(force: true);
+        Assert.False(s.CanEdit(vid), "lecture seule");
+        File.WriteAllText(file, good);
+        s.Shared.Tick();
+        Assert.True(s.CanEdit(vid), "de nouveau modifiable");
+        File.Delete(file);
+        s.Shared.Tick();
+        Assert.False(s.CanEdit(vid), "absent");
+        File.WriteAllText(file, good);
+        s.Shared.Tick();
+        Assert.True(s.CanEdit(vid), "revenu");
+        Note(s, "Wifi", vid);
+    }
+
+    [Test("D14 : un conflit de Mode voyage venu du cloud reste posé après une modification locale")]
+    public static void CloudTravelConflictPersists()
+    {
+        var path = NewPath();
+        using var a = VaultSession.Create(path, Tmp.Pw, null);
+        a.SetSafeForTravel(a.Data.Vaults[0].Id, true);
+        var work = a.AddVault("Travail", "#7c4dff");
+        Note(a, "VPN", work.Id);
+        var cloud = NewPath();
+        File.Copy(path, cloud);
+        using (var b = VaultSession.OpenAsync(cloud, Tmp.Pw).GetAwaiter().GetResult())
+            Travel.Enable(b, Path.Combine(Path.GetDirectoryName(cloud)!, "v" + Travel.Extension));
+
+        Assert.Equal("TRAVEL_CONFLICT", Assert.Throws<VaultWriteRefusedException>(() => a.MergeFrom(cloud)).Code);
+        Thread.Sleep(5);
+        Note(a, "Local", a.Data.Vaults[0].Id);
+        Assert.True(a.TravelConflict, "conflit toujours posé");
+        Assert.Equal("TRAVEL_CONFLICT", Assert.Throws<VaultWriteRefusedException>(() => a.MergeFrom(cloud)).Code);
+        a.KeepOverTravelConflict();
+        Assert.False(a.TravelConflict, "conflit réglé");
+        a.MergeFrom(cloud);
+        Assert.True(a.Data.Travel == null, "état de cet appareil gardé");
+        if (Source("android", "Asukey.Android", "UI", "BaseActivity.cs") is { } android)
+            Assert.True(android.Contains("Flows.ResolveTravelConflictAsync(this)"), "Android pose la question après une synchro automatique");
     }
 }
