@@ -168,6 +168,7 @@ final class AppModel: ObservableObject {
             Task { @MainActor in self?.tick() }
         })
         AutoFill.shared.current = { [weak self] in self?.vault }
+        Self.eraseOpenedAttachments()
         AppDelegate.beforeQuit = { [weak self] in
             guard let v = self?.vault, v.unsaved != nil else { return nil }
             try? v.save()
@@ -376,6 +377,8 @@ final class AppModel: ObservableObject {
             try? v.save()
             if let why = v.unsaved { error = "Les dernières modifications n'ont pas pu être enregistrées. \(why)" }
         }
+        Self.eraseOpenedAttachments()
+        travelAsked = false
         vault = nil
         session += 1
         unsaved = nil
@@ -451,12 +454,20 @@ final class AppModel: ObservableObject {
             error = "Pièce jointe introuvable ou illisible."
             return
         }
-        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(att.name)
+        let dir = Self.openedAttachments.appendingPathComponent(UUID().uuidString)
+        let tmp = dir.appendingPathComponent(Vault.attachmentFileName(att.name))
         do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try data.write(to: tmp, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: tmp.path)
             NSWorkspace.shared.open(tmp)
-        } catch { report(error) }
+        } catch { try? FileManager.default.removeItem(at: dir); report(error) }
     }
+
+    /// Copies en clair des pièces jointes ouvertes, effacées au verrouillage et en quittant asukey.
+    private static let openedAttachments = FileManager.default.temporaryDirectory.appendingPathComponent("asukey-pieces-jointes")
+
+    static func eraseOpenedAttachments() { try? FileManager.default.removeItem(at: openedAttachments) }
 
     func removeAttachment(_ item: Item, _ att: AttachmentRef) {
         let alert = NSAlert()
@@ -488,11 +499,36 @@ final class AppModel: ObservableObject {
         if v.unsaved != nil {
             try? v.save()
             if v.unsaved == nil { refresh(); show("C'est enregistré") } else { unsaved = v.unsaved }
+            askTravel(v)
             return
         }
         if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
+        askTravel(v)
+        guard vault === v else { return }
         let keys = AutoFill.shared.adopt(into: v)
         if keys > 0 { refresh(); show(keys == 1 ? "Clé d'accès ajoutée à ton coffre" : "\(keys) clés d'accès ajoutées à ton coffre") }
+    }
+
+    private var travelAsked = false
+
+    /// Mode voyage changé sur un autre appareil : l'utilisateur choisit l'état à garder.
+    private func askTravel(_ v: Vault) {
+        guard v.travelConflict else { travelAsked = false; return }
+        guard !travelAsked, NSApp.modalWindow == nil else { return }
+        travelAsked = true
+        let a = NSAlert()
+        a.messageText = "Le Mode voyage a changé ailleurs"
+        a.informativeText = "Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder."
+        a.addButton(withTitle: "Reprendre l'autre appareil")
+        a.addButton(withTitle: "Garder cet appareil").hasDestructiveAction = true
+        a.addButton(withTitle: "Plus tard")
+        let answer = a.runModal()
+        guard vault === v else { return }
+        switch answer {
+        case .alertFirstButtonReturn: run("État de l'autre appareil repris") { try $0.adoptDisk() }
+        case .alertSecondButtonReturn: run("État de cet appareil gardé") { try $0.keepOverTravelConflict() }
+        default: break
+        }
     }
 
     func refresh() {
@@ -567,8 +603,12 @@ final class AppModel: ObservableObject {
     @discardableResult
     func run(_ done: String? = nil, _ action: (Vault) throws -> Void) -> Bool {
         guard let v = vault else { return false }
+        defer { if v.travelConflict && v.unsaved != nil { travelAsked = false } }
         do { try action(v); refresh(); if let done { show(done) }; return true }
-        catch { report(error); refresh(); return false }
+        catch {
+            if v.travelConflict { travelAsked = false }
+            report(error); refresh(); return false
+        }
     }
 
     /// Dérivation d'un nouveau mot de passe maître ou d'une copie d'urgence en cours.

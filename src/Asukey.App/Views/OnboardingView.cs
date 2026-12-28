@@ -394,9 +394,11 @@ public sealed partial class OnboardingView : Grid
                 _suki.Say(Mood.Focused, T("Je prépare ton coffre."), T("Je le chiffre sur cet ordinateur. Ça prend quelques secondes."));
                 try
                 {
-                    var path = _host.Settings.VaultPath;
+                    await _host.WhenLockFinished;
+                    var path = VaultSession.FreePath(_host.Settings.VaultPath);
                     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                     _session = await Task.Run(() => VaultSession.Create(path, password, _profile, _host.Policy));
+                    if (path != _host.Settings.VaultPath) { _host.Settings.VaultPath = path; _host.SaveSettings(); }
                     pw.Password = "";
                 }
                 catch (Exception e) when (e is VaultException or IOException or UnauthorizedAccessException)

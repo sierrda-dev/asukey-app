@@ -102,14 +102,23 @@ public sealed partial class VaultSession : IDisposable
         var pk = await Task.Run(() => kdf.Derive(password, salt));
         await Task.Run(() => WithWriteLock(() =>
         {
-            _secretKey = SecretKey.Normalize(sk);
-            var kek = Combine(pk, _secretKey);
-            _wrap = WrapWith(kek, Enc.B64(salt));
-            CryptographicOperations.ZeroMemory(kek);
-            _salt = salt; _kdf = kdf;
-            SecretKeys.Put(SecretKey.IdOf(sk), _secretKey);
-            Log("secret_key_enable");
-            SaveCore();
+            var id = SecretKey.IdOf(sk);
+            var key = SecretKey.Normalize(sk);
+            // Rangée avant l'écriture : le fichier ne doit jamais exiger une clé absente de cet appareil.
+            SecretKeys.Put(id, key);
+            try
+            {
+                SaveKeysOrRevert(() =>
+                {
+                    _secretKey = key;
+                    var kek = Combine(pk, _secretKey);
+                    _wrap = WrapWith(kek, Enc.B64(salt));
+                    CryptographicOperations.ZeroMemory(kek);
+                    _salt = salt; _kdf = kdf;
+                    Log("secret_key_enable");
+                });
+            }
+            catch { if (SecretKeyId != id) SecretKeys.Remove(id); throw; }
         })).ConfigureAwait(false);
         return SecretKey.Format(sk);
     }
@@ -117,19 +126,22 @@ public sealed partial class VaultSession : IDisposable
     public async Task DisableSecretKeyAsync(string password)
     {
         if (!await VerifyPasswordAsync(password)) throw new VaultException("PASSWORD");
-        var id = SecretKeyId;
         var salt = Enc.Random(16);
         var kdf = Kdf.Target;
         var pk = await Task.Run(() => kdf.Derive(password, salt));
         await Task.Run(() => WithWriteLock(() =>
         {
-            _secretKey = null;
-            _wrap = WrapWith(pk, Enc.B64(salt));
-            CryptographicOperations.ZeroMemory(pk);
-            _salt = salt; _kdf = kdf;
-            if (id != null) SecretKeys.Remove(id);
-            Log("secret_key_disable");
-            SaveCore();
+            string? id = null;
+            SaveKeysOrRevert(() =>
+            {
+                id = SecretKeyId;
+                _secretKey = null;
+                _wrap = WrapWith(pk, Enc.B64(salt));
+                CryptographicOperations.ZeroMemory(pk);
+                _salt = salt; _kdf = kdf;
+                Log("secret_key_disable");
+            });
+            if (id != null) SecretKeys.Remove(id); // seulement une fois le fichier écrit sans elle
         })).ConfigureAwait(false);
     }
     /// <summary>Copie de la clé des données, pour l'envelopper avec Windows Hello. À effacer après usage.</summary>
@@ -140,6 +152,21 @@ public sealed partial class VaultSession : IDisposable
     }
 
     /* ================= Ouverture et création ================= */
+    /// <summary>Emplacement d'un nouveau coffre : <paramref name="path"/> s'il est libre, sinon un nom voisin libre.</summary>
+    public static string FreePath(string path)
+    {
+        static bool Taken(string p) => File.Exists(p) || Directory.Exists(p) || File.Exists(p + ".bak") || Directory.Exists(p + ".pj");
+        if (!Taken(path)) return path;
+        var dir = Path.GetDirectoryName(path) ?? "";
+        var stem = Path.GetFileNameWithoutExtension(path);
+        var ext = Path.GetExtension(path);
+        for (var i = 2; ; i++)
+        {
+            var next = Path.Combine(dir, $"{stem} ({i}){ext}");
+            if (!Taken(next)) return next;
+        }
+    }
+
     public static VaultSession Create(string path, string password, Profile? profile, Policy? policy = null)
     {
         policy ??= Policy.Default;
@@ -298,35 +325,45 @@ public sealed partial class VaultSession : IDisposable
     {
 #pragma warning disable CS8601, CS8602 // contrôles volontaires de valeurs déclarées non nulles
         static List<T> Clean<T>(List<T>? l) where T : class { l ??= []; l.RemoveAll(x => x is null); return l; }
-        static void Item(VaultItem it)
-        {
-            it.VaultId ??= ""; it.Category ??= Categories.Login; it.Title ??= ""; it.Notes ??= "";
-            it.Tags = Clean(it.Tags);
-            it.Fields ??= [];
-            foreach (var k in it.Fields.Where(kv => kv.Value is null).Select(kv => kv.Key).ToList()) it.Fields.Remove(k);
-            it.Custom = Clean(it.Custom);
-            foreach (var c in it.Custom) { c.Id ??= Enc.Id(); c.Label ??= ""; c.Type ??= "text"; c.Value ??= ""; }
-            it.History = Clean(it.History);
-            foreach (var h in it.History) h.V ??= "";
-            if (it.Passkeys != null) Clean(it.Passkeys);
-            if (it.Attachments != null) Clean(it.Attachments);
-            if (it.Versions != null) { Clean(it.Versions); it.Versions.RemoveAll(v => v.Item is null); }
-            if (it.Ignore != null) Clean(it.Ignore);
-            if (string.IsNullOrEmpty(it.Pending?.V)) it.Pending = null;
-        }
         d.Vaults = Clean(d.Vaults);
         d.Vaults.RemoveAll(v => string.IsNullOrEmpty(v.Id));
         foreach (var v in d.Vaults) { v.Name ??= ""; v.Color ??= "#1a6ef5"; }
         d.Items = Clean(d.Items);
         d.Items.RemoveAll(i => string.IsNullOrEmpty(i.Id));
-        foreach (var it in d.Items) Item(it);
-        if (d.Drafts != null) { Clean(d.Drafts); d.Drafts.RemoveAll(i => string.IsNullOrEmpty(i.Id)); foreach (var it in d.Drafts) Item(it); }
+        foreach (var it in d.Items) SanitizeItem(it);
+        if (d.Drafts != null) { Clean(d.Drafts); d.Drafts.RemoveAll(i => string.IsNullOrEmpty(i.Id)); foreach (var it in d.Drafts) SanitizeItem(it); }
         d.SharedFavs = Clean(d.SharedFavs);
         d.Audit = Clean(d.Audit);
         if (d.Sends != null) Clean(d.Sends);
         if (d.Emergency != null) Clean(d.Emergency);
         if (d.Profile is { } p) { p.FirstName ??= ""; p.LastName ??= ""; p.Phone ??= ""; }
         return d;
+#pragma warning restore CS8601, CS8602
+    }
+
+    /// <summary>Même nettoyage pour un élément, venu du coffre principal, d'un coffre partagé ou d'une ancienne version.</summary>
+    internal static VaultItem SanitizeItem(VaultItem it)
+    {
+#pragma warning disable CS8601, CS8602 // contrôles volontaires de valeurs déclarées non nulles
+        static List<T> Clean<T>(List<T>? l) where T : class { l ??= []; l.RemoveAll(x => x is null); return l; }
+        it.VaultId ??= ""; it.Category ??= Categories.Login; it.Title ??= ""; it.Notes ??= "";
+        it.Tags = Clean(it.Tags);
+        it.Fields ??= [];
+        foreach (var k in it.Fields.Where(kv => kv.Value is null).Select(kv => kv.Key).ToList()) it.Fields.Remove(k);
+        it.Custom = Clean(it.Custom);
+        foreach (var c in it.Custom) { c.Id ??= Enc.Id(); c.Label ??= ""; c.Type ??= "text"; c.Value ??= ""; }
+        it.History = Clean(it.History);
+        foreach (var h in it.History) h.V ??= "";
+        if (it.Passkeys != null) Clean(it.Passkeys);
+        if (it.Attachments != null)
+        {
+            Clean(it.Attachments);
+            foreach (var a in it.Attachments) { a.Id ??= ""; a.Name ??= ""; a.Mime ??= "application/octet-stream"; a.Key ??= ""; }
+        }
+        if (it.Versions != null) { Clean(it.Versions); it.Versions.RemoveAll(v => v.Item is null); }
+        if (it.Ignore != null) Clean(it.Ignore);
+        if (string.IsNullOrEmpty(it.Pending?.V)) it.Pending = null;
+        return it;
 #pragma warning restore CS8601, CS8602
     }
 
@@ -420,6 +457,13 @@ public sealed partial class VaultSession : IDisposable
     private void SaveCore()
     {
         if (_batch > 0) { _batchDirty = true; return; }
+        WriteNow();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Écrit tout de suite le coffre principal, même pendant un <see cref="Batch"/>.</summary>
+    private void WriteNow()
+    {
         Unsaved = true;
         MergeIfChangedOnDisk(); // un autre appareil a écrit depuis notre dernière lecture (0.1.1)
         Data.Updated = Math.Max(Clock.Now(), Data.Updated + 1);
@@ -427,9 +471,38 @@ public sealed partial class VaultSession : IDisposable
         try { VaultFile.WriteAtomic(FilePath, VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)); }
         finally { CryptographicOperations.ZeroMemory(json); }
         Unsaved = false;
+        _batchDirty = false;
         Synced();
+    }
+
+    /// <summary>
+    /// Modification qui n'a de sens qu'une fois écrite : si l'écriture échoue, <paramref name="undo"/> remet l'état d'avant
+    /// et l'erreur remonte. À appeler sous le verrou d'écriture.
+    /// </summary>
+    internal void SaveOrRevert(Action change, Action undo)
+    {
+        try { MergeIfChangedOnDisk(); }
+        catch (Exception e) { SaveErrors.MarkReverted(e); throw; }
+        var (unsaved, disk, dirty) = (Unsaved, _disk, _batchDirty);
+        var keys = (_wrap, _salt, _kdf, _recovery, _secretKey, MustChangePassword);
+        var audit = Data.Audit.LastOrDefault();
+        try { change(); WriteNow(); }
+        catch (Exception e)
+        {
+            SaveErrors.MarkReverted(e);
+            undo();
+            (_wrap, _salt, _kdf, _recovery, _secretKey, MustChangePassword) = keys;
+            var last = audit == null ? -1 : Data.Audit.LastIndexOf(audit);
+            if (audit == null) Data.Audit.Clear();
+            else if (last >= 0) Data.Audit.RemoveRange(last + 1, Data.Audit.Count - last - 1);
+            (Unsaved, _disk, _batchDirty) = (unsaved, disk, dirty);
+            Shared.Rebind();
+            throw;
+        }
         Changed?.Invoke();
     }
+
+    private void SaveKeysOrRevert(Action change) => SaveOrRevert(change, () => { });
 
     public async Task ChangePasswordAsync(string? current, string next)
     {
@@ -441,15 +514,24 @@ public sealed partial class VaultSession : IDisposable
         // Après une récupération sans la clé secrète, celle-ci est retirée (le kit d'urgence en crée une nouvelle si besoin).
         var salt = Enc.Random(16);
         var kdf = Kdf.Target;
-        var nk = Combine(await Task.Run(() => kdf.Derive(next, salt)), _secretKey);
+        var secret = _secretKey;
+        var nk = Combine(await Task.Run(() => kdf.Derive(next, salt)), secret);
         await Task.Run(() => WithWriteLock(() =>
         {
-            _wrap = WrapWith(nk, Enc.B64(salt));
-            CryptographicOperations.ZeroMemory(nk);
-            _salt = salt; _kdf = kdf;
-            MustChangePassword = false;
-            Log("password_change");
-            SaveCore();
+            try
+            {
+                SaveKeysOrRevert(() =>
+                {
+                    if (_secretKey != secret) throw new VaultException("CHANGED", "La clé secrète de ce coffre vient de changer sur un autre appareil. Réessaie.");
+                    if (!MustChangePassword && SecretKeyId != null && _secretKey == null)
+                        throw new VaultException("SECRET_KEY", "La clé secrète de ce coffre n'est pas sur cet appareil : saisis-la depuis ton kit d'urgence");
+                    _wrap = WrapWith(nk, Enc.B64(salt));
+                    _salt = salt; _kdf = kdf;
+                    MustChangePassword = false;
+                    Log("password_change");
+                });
+            }
+            finally { CryptographicOperations.ZeroMemory(nk); }
         })).ConfigureAwait(false);
     }
 
@@ -468,12 +550,11 @@ public sealed partial class VaultSession : IDisposable
     public string SetupRecovery()
     {
         var code = Recovery.NewCode();
-        WithWriteLock(() =>
+        WithWriteLock(() => SaveKeysOrRevert(() =>
         {
             _recovery = Recovery.Wrap(_dek, code);
             Log("recovery_setup");
-            SaveCore();
-        });
+        }));
         return code;
     }
 
@@ -562,7 +643,7 @@ public sealed partial class VaultSession : IDisposable
         if (v == null) return false;
         if (v.Share == null) return true;
         var sv = Shared.Get(vaultId);
-        return sv != null && sv.Role is not ("viewer" or "pending") && sv.Status is not ("revoked" or "waiting") && sv.State != null;
+        return sv != null && sv.Role is not ("viewer" or "pending") && sv.Status is not ("revoked" or "waiting" or "missing" or "invalid") && sv.State != null;
     }
 
     public static string? CleanPhoto(string? photo)

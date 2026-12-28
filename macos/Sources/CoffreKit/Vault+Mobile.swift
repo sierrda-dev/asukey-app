@@ -223,13 +223,63 @@ private final class DateFormats: @unchecked Sendable {
 // MARK: - Sauvegardes : lecture du coffre d'une archive (restauration sur iPhone, écriture coordonnée par l'app)
 
 extension Backups {
-    /// Fichier « Coffre.vault » d'une sauvegarde, vérifié.
-    public static func vaultData(_ zip: URL) throws -> Data {
+    /// Contenu d'une sauvegarde lu en mémoire, avant toute rotation des archives.
+    public struct Contents: Sendable {
+        public let vault: Data
+        public let attachments: [String: Data]
+    }
+
+    public static func contents(_ zip: URL) throws -> Contents {
+        let fm = FileManager.default
         let dir = try Zip.extract(zip)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let data = try Data(contentsOf: dir.appendingPathComponent("Coffre.vault"))
+        defer { try? fm.removeItem(at: dir) }
+        guard let data = try? Data(contentsOf: dir.appendingPathComponent("Coffre.vault")) else {
+            throw VaultError("FORMAT", "Sauvegarde sans fichier de coffre")
+        }
         _ = try VaultFile.parse(data)
-        return data
+        let src = dir.appendingPathComponent("asukey.vault.pj")
+        var files: [String: Data] = [:]
+        for b in (try? fm.contentsOfDirectory(atPath: src.path)) ?? [] where b.hasSuffix(".bin") && Vault.isAttachmentId(String(b.dropLast(4))) {
+            files[b] = try Data(contentsOf: src.appendingPathComponent(b))
+        }
+        return Contents(vault: data, attachments: files)
+    }
+}
+
+/// Copie locale d'un coffre : seul un fichier de coffre valide y entre, et une mise à jour plus ancienne ne remplace
+/// jamais une plus récente.
+public final class VaultCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var issued = 0
+    private var applied = 0
+
+    public init() {}
+
+    /// À prendre avant de lire le fichier d'origine.
+    public func ticket() -> Int {
+        lock.lock(); defer { lock.unlock() }
+        issued += 1
+        return issued
+    }
+
+    /// Écrit `data` si c'est un coffre et si rien de plus récent n'a été écrit depuis `ticket`.
+    @discardableResult
+    public func store(_ data: Data, ticket: Int? = nil, write: (Data) -> Void) -> Bool {
+        guard (try? VaultFile.parse(data)) != nil else { return false }
+        lock.lock(); defer { lock.unlock() }
+        let t: Int
+        if let ticket { t = ticket } else { issued += 1; t = issued }
+        guard t > applied else { return false }
+        applied = t
+        write(data)
+        return true
+    }
+
+    public func remove(_ erase: () -> Void) {
+        lock.lock(); defer { lock.unlock() }
+        issued += 1
+        applied = issued
+        erase()
     }
 }
 

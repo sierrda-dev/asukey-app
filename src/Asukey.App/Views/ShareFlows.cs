@@ -40,6 +40,7 @@ internal static class ShareFlows
         ShareException { Code: "OTHER_VAULT" } => T("Ce fichier correspond à un autre coffre partagé."),
         ShareException { Code: "NOT_OWNER" } => T("Seul le propriétaire du coffre peut inviter."),
         UnauthorizedAccessException => T("Accès refusé au dossier partagé. Il doit être partagé avec l'autorisation de modifier."),
+        VaultWriteRefusedException => SaveErrors.Explain(e),
         _ => e.Message,
     };
 
@@ -119,6 +120,7 @@ internal static class ShareFlows
         {
             var deferral = e.GetDeferral();
             VaultRef? added = null;
+            string? from = null;
             var dialogHidden = false;
             try
             {
@@ -132,16 +134,14 @@ internal static class ShareFlows
                     d.Hide();
                     var folder = await Ui.PickFolderAsync();
                     if (folder == null) return;
-                    // Nom de fichier assaini (caractères interdits Windows).
-                    var safe = new string(n.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-                    if (safe.Length == 0) safe = "Coffre partagé";
-                    file = Path.Combine(folder, safe + SharedVaults.Extension);
+                    file = SharedVaults.FreeFile(folder, n);
                 }
                 else file = SharedVaults.SuggestedFile(root, n);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 added = await host.VaultAsync(() => s.AddVault(n, chosen.Color));
                 if (itemId != null && s.Items.FirstOrDefault(i => i.Id == itemId) is { } it && s.CanEdit(it.VaultId))
                 {
+                    from = it.VaultId;
                     var c = it.Clone(); c.VaultId = added.Id; await host.VaultAsync(() => s.Upsert(c));
                 }
                 await host.VaultAsync(() => s.Shared.MakeShared(added.Id, file), strict: true);
@@ -151,7 +151,15 @@ internal static class ShareFlows
             {
                 if (added != null)
                 {
-                    try { await host.VaultAsync(() => s.DeleteVault(added.Id)); } catch (VaultException) { }
+                    try
+                    {
+                        if (from != null && itemId != null && s.Get(itemId) is { } moved && moved.VaultId == added.Id)
+                        {
+                            var back = moved.Clone(); back.VaultId = from; await host.VaultAsync(() => s.Upsert(back));
+                        }
+                        await host.VaultAsync(() => s.DeleteVault(added.Id));
+                    }
+                    catch (Exception e2) when (e2 is VaultException || SaveErrors.IsFileProblem(e2)) { }
                 }
                 // Dialogue déjà masqué (choix de dossier) : erreur dans une boîte séparée.
                 if (dialogHidden) await Dialogs.ErrorAsync(Error(ex));
@@ -204,9 +212,7 @@ internal static class ShareFlows
                     d.Hide();
                     var folder = await Ui.PickFolderAsync();
                     if (folder == null) return;
-                    var safe = new string(v.Name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '-' : c).ToArray()).Trim();
-                    if (safe.Length == 0) safe = "Coffre partagé";
-                    file = Path.Combine(folder, safe + SharedVaults.Extension);
+                    file = SharedVaults.FreeFile(folder, v.Name);
                 }
                 else file = SharedVaults.SuggestedFile(root, v.Name);
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);

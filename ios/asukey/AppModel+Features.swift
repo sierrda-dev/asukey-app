@@ -94,19 +94,21 @@ extension AppModel {
         case .tag(let t): message = "Tag « \(t) » ajouté à \(n) élément\(s)"
         }
         perform(message) { v in
-            for it in targets {
-                switch action {
-                case .favorite(let on): try v.setFavorite(it.id, on)
-                case .archive(let on): try v.setArchived(it.id, on)
-                case .trash: try v.moveToTrash(it.id)
-                case .restore: try v.restore(it.id)
-                case .purge: try v.purge(it.id)
-                case .move(let id):
-                    guard it.vaultId != id else { continue }
-                    var x = it; x.vaultId = id; try v.upsert(x)
-                case .tag(let t):
-                    guard !it.tags.contains(t) else { continue }
-                    var x = it; x.tags.append(t); try v.upsert(x)
+            try v.batch {
+                for it in targets {
+                    switch action {
+                    case .favorite(let on): try v.setFavorite(it.id, on)
+                    case .archive(let on): try v.setArchived(it.id, on)
+                    case .trash: try v.moveToTrash(it.id)
+                    case .restore: try v.restore(it.id)
+                    case .purge: try v.purge(it.id)
+                    case .move(let id):
+                        guard it.vaultId != id else { continue }
+                        var x = it; x.vaultId = id; try v.upsert(x)
+                    case .tag(let t):
+                        guard !it.tags.contains(t) else { continue }
+                        var x = it; x.tags.append(t); try v.upsert(x)
+                    }
                 }
             }
         }
@@ -123,7 +125,13 @@ extension AppModel {
 
     /// Nouveau mot de passe gardé à côté de l'ancien jusqu'à la confirmation ; nil abandonne le changement.
     func setPendingPassword(_ item: Item, _ password: String?) -> Bool {
-        perform(nil) { try $0.setPendingPassword(item.id, password) }
+        guard perform(nil, { try $0.setPendingPassword(item.id, password) }) else { return false }
+        // Copié seulement une fois écrit dans le fichier.
+        if password != nil && pendingSave {
+            error = "Le nouveau mot de passe n'a pas encore pu être enregistré. Réessaie dans un instant."
+            return false
+        }
+        return true
     }
 
     /// Changé sur le site : le nouveau remplace l'ancien, qui rejoint l'historique.
@@ -179,8 +187,7 @@ extension AppModel {
             let data = try v.readAttachment(itemId: item.id, attachmentId: a.id)
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pj-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let name = (a.name as NSString).lastPathComponent
-            let file = dir.appendingPathComponent(name.isEmpty ? "piece-jointe" : name)
+            let file = dir.appendingPathComponent(Vault.attachmentFileName(a.name))
             try data.write(to: file, options: [.atomic, .completeFileProtection])
             return file
         } catch {
@@ -252,7 +259,7 @@ extension AppModel {
     func makeShared(_ vaultId: String, folder: URL) {
         guard let ref = vaultRef(vaultId) else { return }
         _ = folder.startAccessingSecurityScopedResource()
-        let file = folder.appendingPathComponent(ref.name.replacingOccurrences(of: "/", with: "-") + "." + ShareCrypto.fileExtension)
+        let file = Vault.freeSharedFile(in: folder, name: ref.name)
         if perform("« \(ref.name) » est partagé : invite des membres avec leur code de partage", { try $0.makeShared(vaultId, file: file) }) {
             (Vault.sharedLocations as? DefaultsSharedLocations)?.remember(vaultId, picked: file)
         }
@@ -260,8 +267,9 @@ extension AppModel {
 
     func chooseSharedFile(_ vaultId: String, _ url: URL) {
         _ = url.startAccessingSecurityScopedResource()
-        (Vault.sharedLocations as? DefaultsSharedLocations)?.remember(vaultId, picked: url)
-        perform("Fichier partagé retrouvé") { try $0.setSharedFile(vaultId, url: url) }
+        if perform("Fichier partagé retrouvé", { try $0.setSharedFile(vaultId, url: url) }) {
+            (Vault.sharedLocations as? DefaultsSharedLocations)?.remember(vaultId, picked: url)
+        }
     }
 
     @discardableResult
@@ -293,7 +301,7 @@ extension AppModel {
     /// Importe un export de 1Password (.1pux), Bitwarden ou Proton Pass, CXF (JSON, reconnu à son contenu) ou un CSV
     /// (Chrome, Safari, Firefox, LastPass…). L'extension du fichier passe avant `asked`, le gestionnaire annoncé.
     func readImport(_ url: URL, _ asked: Importers.Format, into vaultId: String) -> ImportDone? {
-        guard let v = vault, !offline else { error = "Hors ligne : le coffre est en lecture seule."; return nil }
+        guard vault != nil, !offline else { error = "Hors ligne : le coffre est en lecture seule."; return nil }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let ext = url.pathExtension.lowercased()
@@ -305,8 +313,8 @@ extension AppModel {
             defer { try? FileManager.default.removeItem(at: tmp) }
             let r = try Importers.read(format, file: tmp)
             guard !r.items.isEmpty else { error = "Aucun élément trouvé dans ce fichier."; return nil }
-            let n = try v.importItems(r, into: vaultId)
-            refresh(); publishForAutoFill(); updateCacheAfterImport()
+            var n = r.items.count
+            guard perform(nil, { v in n = try v.importItems(r, into: vaultId) }) else { return nil }
             return ImportDone(count: n, warnings: r.warnings)
         } catch {
             self.error = error.readable
@@ -354,32 +362,51 @@ extension AppModel {
         Task { await backupNow(quiet: true) }
     }
 
-    func backupNow(quiet: Bool = false) async {
-        guard let url = vaultURL else { return }
+    @discardableResult
+    func backupNow(quiet: Bool = false) async -> Bool {
+        guard let url = vaultURL else { return false }
         await LocalCache.update(from: url)
         let source = LocalCache.exists ? LocalCache.url : url
         let folder = backupFolder
-        let result = await Task.detached(priority: .utility) { Result { try Backups.run(vault: source, folder: folder) } }.value
+        let reachable = !offline && (FolderAccess.covers(url) || Self.isLocal(url))
+        let missing = !reachable && vault?.hasPersonalAttachments == true
+        let attachments = reachable ? url.appendingPathExtension("pj") : nil
+        let result = await Task.detached(priority: .utility) { Result { try Backups.run(vault: source, folder: folder, attachments: attachments) } }.value
         switch result {
         case .success:
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastBackup")
-            if !offline { perform(quiet ? nil : "Sauvegarde créée") { try $0.recordBackup() } }
+            let done = missing ? "Sauvegarde créée sans les pièces jointes : donne accès au dossier du coffre pour les inclure" : "Sauvegarde créée"
+            if !offline { perform(quiet ? nil : done) { try $0.recordBackup() } }
             refresh()
+            return true
         case .failure(let e):
             if !quiet { error = "Sauvegarde impossible : \(e.readable)" }
+            return false
         }
     }
 
     /// Remplace le coffre par une sauvegarde (le coffre actuel est d'abord sauvegardé), puis verrouille.
     func restoreBackup(_ b: BackupInfo) async {
         guard let url = vaultURL else { return }
-        await backupNow(quiet: true)
+        guard !offline else { error = "Hors ligne : réessaie quand le fichier du coffre sera de nouveau là."; return }
         do {
-            try Backups.verify(b.url)
-            let data = try Backups.vaultData(b.url)
+            // Lue avant la sauvegarde de sécurité, dont la rotation peut retirer cette archive.
+            let chosen = try Backups.contents(b.url)
+            if let v = vault, v.hasPendingWrite { try v.save() }
+            guard await backupNow(quiet: true) else {
+                throw VaultError("BACKUP", "Le coffre actuel n'a pas pu être sauvegardé : rien n'a été remplacé.")
+            }
+            guard vaultURL == url else { return }
+            if !chosen.attachments.isEmpty, FolderAccess.covers(url) || Self.isLocal(url) {
+                let pj = url.appendingPathExtension("pj")
+                try? FileManager.default.createDirectory(at: pj, withIntermediateDirectories: true)
+                for (name, bytes) in chosen.attachments where !FileManager.default.fileExists(atPath: pj.appendingPathComponent(name).path) {
+                    try CoordinatedIO.write(bytes, pj.appendingPathComponent(name))
+                }
+            }
             lock()
-            try CoordinatedIO.write(data, url)
-            LocalCache.store(data)
+            try CoordinatedIO.write(chosen.vault, url)
+            LocalCache.store(chosen.vault)
             show("Sauvegarde restaurée : déverrouille le coffre")
         } catch { self.error = "Restauration impossible : \(error.readable)" }
     }
@@ -395,8 +422,7 @@ extension AppModel {
     /// sûrs quittent le coffre.
     func startTravel(folder: URL) {
         _ = folder.startAccessingSecurityScopedResource()
-        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
-        let archive = folder.appendingPathComponent("asukey-voyage-\(f.string(from: Date())).coffre-voyage")
+        let archive = Vault.freeTravelArchive(in: folder)
         perform("Mode voyage activé") { try $0.enableTravel(archive: archive) }
     }
 

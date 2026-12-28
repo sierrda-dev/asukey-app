@@ -440,7 +440,12 @@ final class AppModel: ObservableObject {
         guard phase == .unlocked else { return }
         lockedByHand = byHand
         // Dernière tentative pour une modification restée en mémoire.
-        if pendingSave, let v = vault, !offline, (try? v.save()) != nil { pendingSave = false }
+        if let v = vault, !offline, v.hasPendingWrite {
+            do { try v.save(); updateCache() }
+            catch { self.error = "Tes dernières modifications n'ont pas pu être enregistrées avant le verrouillage. " + SaveErrors.explain(error, url: v.url) }
+        }
+        travelPrompt = false
+        travelAsked = false
         timer?.invalidate(); timer = nil
         vault = nil
         items = []
@@ -532,16 +537,38 @@ final class AppModel: ObservableObject {
         guard phase == .unlocked, let v = vault else { return }   // verrouillé pendant le téléchargement
         do {
             var changed = false
-            if pendingSave { try v.save(); pendingSave = false; changed = true }
+            if v.hasPendingWrite {
+                do { try v.save(); pendingSave = false; changed = true; adoptPasskeys() }
+                catch { pendingSave = v.hasPendingWrite; askTravel(v); throw error }
+            }
             if try v.syncFromDisk() {
                 refresh(); publishForAutoFill()
                 show("Coffre mis à jour depuis un autre appareil")
                 changed = true
             } else if !quiet { show("Coffre à jour") }
+            askTravel(v)
             lastSync = Date()
             if changed { updateCache(); spreadVaultColors() }
         } catch {
             if !quiet { self.error = "Synchronisation impossible : \(error.readable)" }
+        }
+    }
+
+    /// Mode voyage changé sur un autre appareil : l'utilisateur choisit l'état à garder.
+    @Published var travelPrompt = false
+    private var travelAsked = false
+
+    private func askTravel(_ v: Vault) {
+        guard v.travelConflict, !travelAsked else { return }
+        travelAsked = true
+        travelPrompt = true
+    }
+
+    func resolveTravel(adopt: Bool) {
+        travelPrompt = false
+        travelAsked = false
+        perform(adopt ? "État de l'autre appareil repris" : "État de cet appareil gardé") { v in
+            if adopt { try v.adoptDisk() } else { try v.keepOverTravelConflict() }
         }
     }
 
@@ -634,7 +661,7 @@ final class AppModel: ObservableObject {
     func move(_ item: Item, to vaultId: String) {
         var it = item
         it.vaultId = vaultId
-        perform("Élément déplacé vers « \(vaultRef(vaultId)?.name ?? "Coffre") »") { try $0.upsert(it) }
+        perform("Élément déplacé vers « \(vaultRef(vaultId)?.name ?? "Coffre") »") { v in try v.batch { try v.upsert(it) } }
     }
 
     // MARK: Accueil : champs épinglés et éléments récents
@@ -702,7 +729,7 @@ final class AppModel: ObservableObject {
 
     /// Enregistre et ferme l'éditeur. En cas d'échec, il reste ouvert avec la saisie, et la raison lui revient.
     func save(_ item: Item) -> String? {
-        if perform(editingIsNew ? "Élément créé" : "Modifications enregistrées", { try $0.upsert(item) }) { editing = nil; return nil }
+        if perform(editingIsNew ? "Élément créé" : "Modifications enregistrées", { v in try v.batch { try v.upsert(item) } }) { editing = nil; return nil }
         let why = error
         error = nil   // l'alerte de l'app ne peut pas s'afficher sous la feuille
         return why ?? "Cet élément n'a pas pu être enregistré."
@@ -735,21 +762,26 @@ final class AppModel: ObservableObject {
         guard let v = vault else { return false }
         guard !offline else { error = "Hors ligne : le coffre est en lecture seule jusqu'au retour du fichier d'origine."; return false }
         do {
-            try action(v)
-            pendingSave = false
-            refresh(); publishForAutoFill(); updateCache()
+            let waiting = try v.apply { try action(v) }
+            pendingSave = v.hasPendingWrite
+            refresh(); publishForAutoFill()
+            if waiting {
+                // La modification est faite en mémoire mais le fichier n'a pas pu être écrit : nouvel essai à chaque
+                // synchronisation (5 secondes), et au verrouillage.
+                show("Pas encore enregistré : asukey réessaie…")
+                if v.travelConflict { travelAsked = false; askTravel(v) }
+                return true
+            }
+            updateCache()
             lastSync = Date()
             if let message { show(message, undo: undo) }
             return true
-        } catch let e as VaultError {
-            error = e.readable; refresh(); return false
         } catch {
-            // La modification est faite en mémoire mais le fichier n'a pas pu être écrit : nouvel essai à chaque
-            // synchronisation (5 secondes), et au verrouillage.
-            pendingSave = true
-            refresh(); publishForAutoFill()
-            show("Pas encore enregistré : asukey réessaie…")
-            return true
+            pendingSave = v.hasPendingWrite
+            self.error = error.readable
+            refresh()
+            askTravel(v)
+            return false
         }
     }
 
@@ -829,13 +861,12 @@ final class AppModel: ObservableObject {
     /// Range dans le coffre les clés d'accès créées dans Safari ou une app. Le dépôt n'est effacé qu'une fois le fichier écrit.
     private func adoptPasskeys() {
         guard let v = vault, !offline, let store = AppGroup.autoFill else { return }
-        let waiting = store.pending(dataKey: v.dataKeyForKeychain)
-        guard !waiting.isEmpty else { return }
-        let n = waiting.count
-        let done = perform(n > 1 ? "\(n) clés d'accès rangées dans ton coffre" : "Clé d'accès rangée dans ton coffre") { v in
-            for p in waiting { _ = try v.savePasskey(p.record) }
-        }
-        if done && !pendingSave { store.removePending(waiting.map(\.url)) }
+        guard !store.pending(dataKey: v.dataKeyForKeychain).isEmpty else { return }
+        var result: (saved: Int, written: [URL]) = (0, [])
+        guard perform(nil, { v in result = try v.adoptPendingPasskeys(from: store) }) else { return }
+        store.removePending(result.written)
+        let n = result.saved
+        if n > 0 && !pendingSave { show(n > 1 ? "\(n) clés d'accès rangées dans ton coffre" : "Clé d'accès rangée dans ton coffre") }
     }
 
     func publishForAutoFill() {

@@ -199,10 +199,11 @@ public sealed partial class AppHost : IBridgeHost
     {
         var s = Session;
         try { await Task.Run(work); }
-        catch (Exception e) when (!strict && SaveErrors.IsFileProblem(e) && s is { Unsaved: true } && ReferenceEquals(s, Session))
+        catch (Exception e) when (!strict && SaveErrors.IsFileProblem(e) && !SaveErrors.WasReverted(e) && s is { Unsaved: true } && ReferenceEquals(s, Session))
         {
             Diagnostics.Log("Enregistrement : " + e.Message);
             _unsavedShown = true;
+            if (e is VaultWriteRefusedException { Code: "TRAVEL_CONFLICT" }) _travelAsked = null;
             _ui.TryEnqueue(() => DataChanged?.Invoke());
             var why = SaveErrors.Explain(e);
             _ui.TryEnqueue(() => { if (ReferenceEquals(s, Session)) Unsaved?.Invoke(why); });
@@ -437,6 +438,7 @@ public sealed partial class AppHost : IBridgeHost
             var disk = await Task.Run(() => s.SyncFromDisk());
             if (!ReferenceEquals(Session, s)) return;
             if (disk) Toast?.Invoke(T("Ton coffre a été mis à jour depuis un autre appareil"));
+            if (s.TravelConflict && !ReferenceEquals(_travelAsked, s)) { _travelAsked = s; Run(ResolveTravelConflictAsync(s)); }
             var (changes, any) = await Task.Run(() => s.Shared.Tick());
             if (!ReferenceEquals(Session, s)) return;
             if (any) DataChanged?.Invoke();
@@ -445,6 +447,30 @@ public sealed partial class AppHost : IBridgeHost
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException) { Diagnostics.Log("Synchronisation : " + e.Message); }
         finally { Interlocked.Exchange(ref _syncTick, 0); }
+    }
+
+    private VaultSession? _travelAsked;
+
+    /// <summary>Mode voyage changé sur un autre appareil : l'utilisateur choisit l'état à garder.</summary>
+    private async Task ResolveTravelConflictAsync(VaultSession s)
+    {
+        var d = new Microsoft.UI.Xaml.Controls.ContentDialog
+        {
+            XamlRoot = _window.Root.XamlRoot,
+            Title = T("Le Mode voyage a changé ailleurs"),
+            Content = Views.Ui.Text(T("Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder.")),
+            PrimaryButtonText = T("Reprendre l'autre appareil"),
+            SecondaryButtonText = T("Garder cet appareil"),
+            CloseButtonText = T("Plus tard"),
+            DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Close,
+        };
+        var choice = await Views.Dialogs.ShowAsync(d);
+        if (!ReferenceEquals(Session, s) || !s.TravelConflict) return;
+        if (choice == Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary) await VaultAsync(s.AdoptDisk, strict: true);
+        else if (choice == Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary) await VaultAsync(s.KeepOverTravelConflict, strict: true);
+        else return;
+        _travelAsked = null;
+        DataChanged?.Invoke();
     }
 
     /* ---------------- Sauvegardes ---------------- */

@@ -7,10 +7,66 @@ extension Vault {
 
     /// Dossier des fichiers `.bin` chiffrés pour un coffre (personnel → `fichier.vault.pj` ; partagé → `chemin.coffre-partage.pj`).
     public func attachmentDir(for vaultId: String) -> URL {
-        if let path = shareRef(vaultId)?["path"]?.string, !path.isEmpty {
-            return URL(fileURLWithPath: path).appendingPathExtension("pj")
+        if isShared(vaultId) {
+            // L'emplacement trouvé sur cet appareil : le chemin enregistré est souvent celui d'un autre appareil.
+            if let file = shared[vaultId]?.url { return file.appendingPathExtension("pj") }
+            return FileManager.default.temporaryDirectory.appendingPathComponent("asukey-introuvable.pj")
         }
         return url.appendingPathExtension("pj")
+    }
+
+    /// Vrai si un élément du coffre principal a une pièce jointe.
+    public var hasPersonalAttachments: Bool {
+        (data["items"]?.array ?? []).contains { !($0["attachments"]?.array ?? []).isEmpty }
+    }
+
+    private func hasAttachmentDir(_ vaultId: String) -> Bool { !isShared(vaultId) || shared[vaultId]?.url != nil }
+
+    /// Identifiant de pièce jointe utilisable comme nom de fichier : lettres, chiffres, « - » et « _ » (base64url).
+    public static func isAttachmentId(_ id: String) -> Bool {
+        let b = Array(id.utf8)
+        guard !b.isEmpty, b.count <= 128 else { return false }
+        return b.allSatisfy { ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) || $0 == 45 || $0 == 95 }
+    }
+
+    /// Nom réduit d'une pièce jointe, pour un fichier temporaire en clair.
+    public static func attachmentFileName(_ name: String) -> String {
+        let last = name.split(whereSeparator: { $0 == "/" || $0 == "\\" || $0 == ":" }).last.map(String.init) ?? ""
+        let clean = String(last.unicodeScalars.filter { $0.value >= 32 }.map(Character.init)).trimmingCharacters(in: .whitespaces)
+        guard !clean.isEmpty, clean != ".", clean != ".." else { return "piece-jointe" }
+        return String(clean.prefix(200))
+    }
+
+    /// Copie des pièces jointes chiffrées ; les originaux ne partent qu'une fois la destination enregistrée.
+    struct AttachmentCopy {
+        var files: [BatchFile] = []
+        var copies: [URL] = []
+
+        init(from: URL, to: URL, items: [JSON]) throws {
+            let fm = FileManager.default
+            guard from.standardizedFileURL != to.standardizedFileURL else { return }
+            do {
+                for it in items {
+                    for a in it["attachments"]?.array ?? [] {
+                        guard let id = a["id"]?.string, Vault.isAttachmentId(id) else { continue }
+                        let src = from.appendingPathComponent(id + ".bin"), dst = to.appendingPathComponent(id + ".bin")
+                        guard fm.fileExists(atPath: src.path) else { continue }
+                        if !fm.fileExists(atPath: dst.path) {
+                            try? fm.createDirectory(at: to, withIntermediateDirectories: true)
+                            try FileIO.write(try FileIO.read(src), dst)
+                            copies.append(dst)
+                        }
+                        files.append(.move(from: src, to: dst))
+                    }
+                }
+            } catch {
+                BatchFile.unstage(copies)
+                throw error
+            }
+        }
+
+        func commit() { BatchFile.finish(files) }
+        func undo() { BatchFile.unstage(copies) }
     }
 
     /// Ajoute une pièce jointe chiffrée (AES-256-GCM, AAD = id), octet pour octet comme Windows.
@@ -21,6 +77,11 @@ extension Vault {
         }
         guard var it = item(itemId) else { throw VaultError("NOT_FOUND") }
         if !canEdit(it.vaultId) { throw ShareError("READ_ONLY") }
+        if isShared(it.vaultId) {
+            guard let f = shared[it.vaultId]?.url, FileManager.default.fileExists(atPath: f.path) else {
+                throw VaultError("MISSING", "Le fichier du coffre partagé est introuvable")
+            }
+        }
         let id = Bytes.newId()
         let key = Bytes.random(32)
         defer { var k = key; Bytes.wipe(&k) }
@@ -53,8 +114,9 @@ extension Vault {
     public func readAttachment(itemId: String, attachmentId: String) throws -> Data {
         guard let it = item(itemId) else { throw VaultError("NOT_FOUND") }
         guard let att = it.attachments.first(where: { $0.id == attachmentId }) else { throw VaultError("NOT_FOUND") }
+        guard Vault.isAttachmentId(att.id) else { throw VaultError("INVALID", "Pièce jointe illisible") }
         let file = attachmentDir(for: it.vaultId).appendingPathComponent(att.id + ".bin")
-        guard FileManager.default.fileExists(atPath: file.path) else {
+        guard hasAttachmentDir(it.vaultId), FileManager.default.fileExists(atPath: file.path) else {
             throw VaultError("MISSING", "Fichier de la pièce jointe introuvable")
         }
         let all = try FileIO.read(file)
@@ -82,19 +144,19 @@ extension Vault {
 
     /// Déplace les `.bin` quand un élément change de coffre (dossiers `.pj` différents).
     func moveAttachmentFiles(from fromVaultId: String, to toVaultId: String, attachments: [AttachmentRef]) {
-        guard fromVaultId != toVaultId, !attachments.isEmpty else { return }
+        guard fromVaultId != toVaultId, !attachments.isEmpty, hasAttachmentDir(fromVaultId), hasAttachmentDir(toVaultId) else { return }
         let src = attachmentDir(for: fromVaultId)
         let dst = attachmentDir(for: toVaultId)
         if src.standardizedFileURL == dst.standardizedFileURL { return }
         for a in attachments {
-            guard !a.id.contains("/"), !a.id.contains("..") else { continue }
+            guard Vault.isAttachmentId(a.id) else { continue }
             let f = BatchFile.move(from: src.appendingPathComponent(a.id + ".bin"), to: dst.appendingPathComponent(a.id + ".bin"))
             if !afterBatch(f) { BatchFile.apply(f) }
         }
     }
 
     func deleteAttachmentFile(vaultId: String, attachmentId: String) {
-        guard !attachmentId.contains("/"), !attachmentId.contains("..") else { return }
+        guard Vault.isAttachmentId(attachmentId), hasAttachmentDir(vaultId) else { return }
         let f = BatchFile.delete(attachmentDir(for: vaultId).appendingPathComponent(attachmentId + ".bin"))
         if !afterBatch(f) { BatchFile.apply(f) }
     }

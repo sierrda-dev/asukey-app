@@ -183,6 +183,7 @@ extension Vault {
 
     /// Crée l'archive de voyage, la vérifie, puis retire de ce Mac les coffres non marqués « sûrs pour le voyage ».
     public func enableTravel(archive: URL) throws {
+        try mergeDiskChanges()
         if isTravelMode { throw VaultError("TRAVEL_ON", "Le Mode voyage est déjà activé") }
         let plan = travelPreview()
         if plan.leaving.isEmpty { throw VaultError("TRAVEL_NOTHING", "Tous les coffres sont marqués sûrs pour le voyage : rien à retirer") }
@@ -206,7 +207,7 @@ extension Vault {
         defer { try? FileManager.default.removeItem(at: stage) }
         try Data(header.serialized().utf8).write(to: stage.appendingPathComponent("voyage.json"))
         let pj = url.appendingPathExtension("pj")
-        let attachmentIds = mine.flatMap { $0["attachments"]?.array ?? [] }.compactMap { $0["id"]?.string }.filter { !$0.contains("/") && !$0.contains("..") }
+        let attachmentIds = mine.flatMap { $0["attachments"]?.array ?? [] }.compactMap { $0["id"]?.string }.filter { Vault.isAttachmentId($0) }
         for id in attachmentIds {
             let f = pj.appendingPathComponent(id + ".bin")
             guard FileManager.default.fileExists(atPath: f.path) else { continue }
@@ -222,17 +223,18 @@ extension Vault {
         try? FileManager.default.removeItem(at: archive)
         try FileManager.default.moveItem(at: tmp, to: archive)
 
-        for id in attachmentIds { try? FileManager.default.removeItem(at: pj.appendingPathComponent(id + ".bin")) }
-        edit { d in
-            d["items"] = .array((d["items"]?.array ?? []).filter { !ids.contains($0["vaultId"]?.string ?? "") })
-            d["drafts"] = .array((d["drafts"]?.array ?? []).filter { !ids.contains($0["vaultId"]?.string ?? "") })
-            d["vaults"] = .array((d["vaults"]?.array ?? []).filter { !ids.contains($0["id"]?.string ?? "") })
-            d["travel"] = .object(["archiveId": .string(archiveId), "since": .number(Double(Bytes.nowMs())), "items": .number(Double(plan.items)),
-                                   "vaults": .array(plan.leaving.map { .string($0.name) })])
+        try saveOrRevert {
+            edit { d in
+                d["items"] = .array((d["items"]?.array ?? []).filter { !ids.contains($0["vaultId"]?.string ?? "") })
+                d["drafts"] = .array((d["drafts"]?.array ?? []).filter { !ids.contains($0["vaultId"]?.string ?? "") })
+                d["vaults"] = .array((d["vaults"]?.array ?? []).filter { !ids.contains($0["id"]?.string ?? "") })
+                d["travel"] = .object(["archiveId": .string(archiveId), "since": .number(Double(Bytes.nowMs())), "items": .number(Double(plan.items)),
+                                       "vaults": .array(plan.leaving.map { .string($0.name) })])
+            }
+            audit("travel_on", detail: "\(plan.leaving.count) coffres, \(plan.items) éléments")
         }
         for v in plan.leaving where v.shared { forgetShared(v.id) }
-        audit("travel_on", detail: "\(plan.leaving.count) coffres, \(plan.items) éléments")
-        try save()
+        for id in attachmentIds { try? FileManager.default.removeItem(at: pj.appendingPathComponent(id + ".bin")) }
         // La copie de sécurité (.bak) contient encore les données retirées.
         try? FileManager.default.removeItem(at: url.appendingPathExtension("bak"))
     }
@@ -272,25 +274,38 @@ extension Vault {
         let fm = FileManager.default
         let src = c.folder.appendingPathComponent("pj")
         let pj = url.appendingPathExtension("pj")
-        for name in (try? fm.contentsOfDirectory(atPath: src.path)) ?? [] where name.hasSuffix(".bin") && !name.contains("..") && !name.contains("/") {
+        for name in (try? fm.contentsOfDirectory(atPath: src.path)) ?? [] where name.hasSuffix(".bin") && Vault.isAttachmentId(String(name.dropLast(4))) {
             try fm.createDirectory(at: pj, withIntermediateDirectories: true)
             try? fm.removeItem(at: pj.appendingPathComponent(name))
             try fm.copyItem(at: src.appendingPathComponent(name), to: pj.appendingPathComponent(name))
         }
-        edit { d in
-            var vaults = d["vaults"]?.array ?? []
-            for v in c.vaults where !vaults.contains(where: { $0["id"]?.string == v["id"]?.string }) { vaults.append(v) }
-            d["vaults"] = .array(vaults)
-            var list = d["items"]?.array ?? []
-            let existing = Set(list.compactMap { $0["id"]?.string })
-            list += c.items.filter { !existing.contains($0["id"]?.string ?? "") }
-            d["items"] = .array(list)
-            d["travel"] = nil
+        do {
+            try saveOrRevert {
+                edit { d in
+                    var vaults = d["vaults"]?.array ?? []
+                    for v in c.vaults where !vaults.contains(where: { $0["id"]?.string == v["id"]?.string }) { vaults.append(v) }
+                    d["vaults"] = .array(vaults)
+                    var list = d["items"]?.array ?? []
+                    let existing = Set(list.compactMap { $0["id"]?.string })
+                    list += c.items.filter { !existing.contains($0["id"]?.string ?? "") }
+                    d["items"] = .array(list)
+                    d["travel"] = nil
+                }
+                loadShared()
+                audit("travel_off", detail: "\(c.items.count) éléments réintégrés")
+            }
+        } catch {
+            for id in Array(shared.keys) where !isShared(id) { forgetShared(id) }
+            throw error
         }
-        loadShared()
-        audit("travel_off", detail: "\(c.items.count) éléments réintégrés")
-        try save()
         return c.items.count
+    }
+
+    /// Nom libre pour une nouvelle archive de voyage dans `folder`.
+    public static func freeTravelArchive(in folder: URL, date: Date = Date()) -> URL {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd-HHmmss"
+        return freeFile(in: folder, name: "asukey-voyage-" + f.string(from: date), fallback: "asukey-voyage", ext: "coffre-voyage")
     }
 }
 
@@ -348,7 +363,7 @@ public enum Backups {
 
     /// Archive zip du coffre (entrée « Coffre.vault ») et de ses pièces jointes, comme la version Windows.
     @discardableResult
-    public static func run(vault: URL, folder: URL, keep: Int = 30) throws -> BackupInfo {
+    public static func run(vault: URL, folder: URL, keep: Int = 30, attachments: URL? = nil) throws -> BackupInfo {
         let fm = FileManager.default
         guard fm.fileExists(atPath: vault.path) else { throw VaultError("MISSING", "Fichier du coffre introuvable") }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -358,12 +373,15 @@ public enum Backups {
         let stage = try Zip.tempFolder()
         defer { try? fm.removeItem(at: stage) }
         try fm.copyItem(at: vault, to: stage.appendingPathComponent("Coffre.vault"))
-        let pj = vault.appendingPathExtension("pj")
+        let pj = attachments ?? vault.appendingPathExtension("pj")
         let bins = ((try? fm.contentsOfDirectory(atPath: pj.path)) ?? []).filter { $0.hasSuffix(".bin") }
         if !bins.isEmpty {
             let dst = stage.appendingPathComponent("asukey.vault.pj")
             try fm.createDirectory(at: dst, withIntermediateDirectories: true)
-            for b in bins { try fm.copyItem(at: pj.appendingPathComponent(b), to: dst.appendingPathComponent(b)) }
+            for b in bins {
+                if attachments != nil { try FileIO.read(pj.appendingPathComponent(b)).write(to: dst.appendingPathComponent(b)) }
+                else { try fm.copyItem(at: pj.appendingPathComponent(b), to: dst.appendingPathComponent(b)) }
+            }
         }
         let tmp = zip.appendingPathExtension("tmp")
         try Zip.create(from: stage, to: tmp)

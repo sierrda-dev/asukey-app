@@ -167,6 +167,7 @@ struct SentinelView: View {
     @EnvironmentObject var model: AppModel
     @State private var showAll = false
     @State private var confirmKit = false
+    @State private var owner: OwnerRequest?
     @State private var kit: SharedFile?
     @AppStorage(Suki.key) private var suki = Suki.always
 
@@ -204,8 +205,9 @@ struct SentinelView: View {
         .navigationTitle("Sentinelle")
         .refreshable { await model.checkBreaches() }
         .confirmationDialog("Créer un kit d'urgence ?", isPresented: $confirmKit, titleVisibility: .visible) {
-            Button("Créer le kit") { if let u = model.makeEmergencyKit() { kit = SharedFile(url: u) } }
+            Button("Créer le kit") { owner = OwnerRequest(reason: "Créer un kit d'urgence") { if let u = model.makeEmergencyKit() { kit = SharedFile(url: u) } } }
         } message: { Text("asukey crée une clé de récupération et l'inscrit dans un PDF à imprimer. Range-le en lieu sûr.") }
+        .ownerCheck($owner)
         .shareSheet($kit)
     }
 

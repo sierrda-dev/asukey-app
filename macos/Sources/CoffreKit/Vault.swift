@@ -15,6 +15,7 @@ public final class Vault: @unchecked Sendable {
     private var disk: (date: Date, size: Int)?
     private var seenUpdated: Int64 = 0
     private var seenWrap = ""
+    private var seenRecovery = ""
     private var seenChecked = false
     /// Coffres partagés de ce fichier, par identifiant de coffre.
     public private(set) var shared: [String: SharedVault] = [:]
@@ -316,6 +317,10 @@ public final class Vault: @unchecked Sendable {
         var item = input
         let now = Bytes.nowMs()
         let old = self.item(item.id)
+        // Déplacement vers ou depuis un coffre partagé : la destination est écrite avant le retrait de l'origine.
+        if !batching, let old, old.vaultId != item.vaultId, isShared(old.vaultId) || isShared(item.vaultId) {
+            return try batch { try upsert(input) }
+        }
         if !canEdit(item.vaultId) || (old != nil && !canEdit(old!.vaultId)) { throw ShareError("READ_ONLY") }
         let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         item.title = title.isEmpty ? (item.host.isEmpty ? "Sans titre" : item.host) : String(title.prefix(300))
@@ -384,7 +389,7 @@ public final class Vault: @unchecked Sendable {
     private func removeFromStore(_ item: Item) throws {
         if isShared(item.vaultId) { try removeShared(item.vaultId, item.id); return }
         data["items"] = .array((data["items"]?.array ?? []).filter { $0["id"]?.string != item.id })
-        tomb(item.id)
+        tomb(item.id, after: item.updated)
     }
 
     /// Modifie un élément sans créer de version (favori, corbeille), en le datant pour la synchronisation.
@@ -439,7 +444,12 @@ public final class Vault: @unchecked Sendable {
     /// Changement de mot de passe commencé (SetPendingPassword sous Windows) : garde le nouveau à côté de l'ancien, qui
     /// continue de servir au remplissage. nil abandonne le changement. Sans nouvelle version de l'élément.
     public func setPendingPassword(_ id: String, _ password: String?) throws {
-        guard let it = item(id), it.pendingPassword != password else { return }
+        guard let it = item(id) else { return }
+        if it.pendingPassword == password {
+            // Déjà en mémoire après un échec : on réécrit avant de laisser copier ce mot de passe.
+            if hasPendingWrite { try save() }
+            return
+        }
         try mutate(id) { x in
             if let password, !password.isEmpty {
                 x.json["pending"] = .object(["v": .string(password), "t": .number(Double(Bytes.nowMs()))])
@@ -487,9 +497,9 @@ public final class Vault: @unchecked Sendable {
         try save()
     }
 
-    func tomb(_ id: String) {
+    func tomb(_ id: String, after: Int64 = 0) {
         var tombs = data["tombs"]?.object ?? [:]
-        tombs[id] = .number(Double(Bytes.nowMs()))
+        tombs[id] = .number(Double(max(Bytes.nowMs(), after)))
         data["tombs"] = .object(tombs)
     }
 
@@ -535,6 +545,10 @@ public final class Vault: @unchecked Sendable {
     nonisolated(unsafe) public static var keepsUnsaved = false
     /// Pourquoi les dernières modifications ne sont pas encore dans le fichier ; nil quand tout est enregistré.
     public private(set) var unsaved: String?
+    /// Vrai tant qu'une modification du coffre principal n'a pas pu être écrite, même quand `save` lance l'erreur.
+    public private(set) var hasPendingWrite = false
+    /// Le fichier sur le disque et ce coffre ouvert ne sont pas dans le même état de Mode voyage : l'écriture est refusée.
+    public private(set) var travelConflict = false
     private var batching = false
     private var batchDirty = false
     /// Coffres partagés modifiés pendant `batch`, avec leur état d'avant, dans l'ordre de leur première modification.
@@ -553,8 +567,24 @@ public final class Vault: @unchecked Sendable {
         if batching { batchDirty = true; return }
         do { try writeChanges() }
         catch {
+            hasPendingWrite = true
+            failedWrites += 1
             guard Vault.keepsUnsaved else { throw error }
             unsaved = SaveErrors.explain(error, url: url)
+        }
+    }
+
+    /// Nombre d'écritures du coffre principal qui ont échoué.
+    private var failedWrites = 0
+
+    /// Applique une modification. Renvoie vrai si elle reste en mémoire en attendant d'être écrite : seule une écriture
+    /// du coffre principal qui échoue pendant cette action est mise en attente, toute autre erreur remonte.
+    public func apply(_ action: () throws -> Void) throws -> Bool {
+        let before = failedWrites
+        do { try action(); return false }
+        catch {
+            guard failedWrites != before, hasPendingWrite else { throw error }
+            return true
         }
     }
 
@@ -598,7 +628,7 @@ public final class Vault: @unchecked Sendable {
     }
 
     private func writeChanges() throws {
-        _ = mergeIfChangedOnDisk()
+        _ = try mergeIfChangedOnDisk()
         let updated = data["updated"]?.int64 ?? 0
         data["updated"] = .number(Double(max(Bytes.nowMs(), updated + 1)))
         try write()
@@ -609,6 +639,7 @@ public final class Vault: @unchecked Sendable {
         let file = try VaultFile.encrypt(Data(data.serialized().utf8), dek: dek, kdf: kdfJSON, wrap: wrap, recovery: recovery)
         try Vault.writeAtomic(file, to: url, backup: true)
         unsaved = nil
+        hasPendingWrite = false
         synced()
         return file
     }
@@ -617,9 +648,11 @@ public final class Vault: @unchecked Sendable {
     @discardableResult
     public func syncFromDisk() throws -> Bool {
         let sharedChanged = syncShared()
-        guard mergeIfChangedOnDisk() else { return sharedChanged }
+        // Fichier illisible, étranger ou dans un autre état de Mode voyage : rien n'est écrit, on réessaiera.
+        guard (try? mergeIfChangedOnDisk()) == true else { return sharedChanged }
         do { try write() }
         catch {
+            hasPendingWrite = true
             guard Vault.keepsUnsaved else { throw error }
             unsaved = SaveErrors.explain(error, url: url)
         }
@@ -636,33 +669,82 @@ public final class Vault: @unchecked Sendable {
         disk = stamp()
         seenUpdated = data["updated"]?.int64 ?? 0
         seenWrap = wrap.canonical()
+        seenRecovery = recovery?.canonical() ?? ""
+        travelConflict = false
         if seenChecked, !holdingSeen, let key = seenKey { Vault.seenStore?.put(key, seenUpdated) }
     }
 
-    func mergeDiskChanges() { _ = mergeIfChangedOnDisk() }
+    func mergeDiskChanges() throws { _ = try mergeIfChangedOnDisk() }
 
-    private func mergeIfChangedOnDisk() -> Bool {
+    /// Relit le fichier s'il a changé et le fusionne. Lance une erreur s'il ne peut pas être lu, appartient à un autre
+    /// coffre ou n'est pas dans le même état de Mode voyage : l'écrire l'écraserait.
+    private func mergeIfChangedOnDisk() throws -> Bool {
         guard let now = stamp() else { return false }
         if let d = disk, d.date == now.date, d.size == now.size { return false }
-        do {
-            let file = try VaultFile.parse(try FileIO.read(url))
-            let plain: Data
-            do { plain = try file.decrypt(dataKey: dek) } catch { return false } // un autre coffre a pris sa place : on n'y touche pas
-            let remote = try JSON.parse(plain)
-            // Mot de passe changé sur l'autre appareil : on adopte sa nouvelle enveloppe au lieu de l'écraser.
-            // Seulement si le fichier est plus récent : une ancienne copie (ancien mot de passe) ne remplace jamais
-            // l'enveloppe actuelle (0.1.5).
-            var keysChanged = false
-            let remoteNewer = (remote["updated"]?.int64 ?? 0) > seenUpdated
-            if remoteNewer && file.wrap.canonical() != seenWrap && wrap.canonical() == seenWrap {
-                wrap = file.wrap; kdfJSON = file.raw["kdf"]!; recovery = file.recovery ?? recovery; keysChanged = true
-            }
-            let changed = Merge.merge(local: &data, remote: remote, remoteNewer: remoteNewer)
-            disk = now
-            return changed || keysChanged
-        } catch {
-            return false // fichier en cours d'écriture par l'outil de synchronisation : on réessaiera
+        let (file, remote) = try readDisk()
+        guard Vault.travelKey(data) == Vault.travelKey(remote) else {
+            travelConflict = true
+            throw WriteRefused("TRAVEL_CONFLICT", "Le Mode voyage a changé sur un autre appareil : asukey n'écrase pas ce fichier.")
         }
+        let remoteNewer = (remote["updated"]?.int64 ?? 0) > seenUpdated
+        let keysChanged = adoptKeys(file, remoteNewer: remoteNewer)
+        let changed = Merge.merge(local: &data, remote: remote, remoteNewer: remoteNewer)
+        disk = now
+        return changed || keysChanged
+    }
+
+    private func readDisk() throws -> (VaultFile, JSON) {
+        let unreadable = WriteRefused("UNREADABLE", "Le fichier du coffre a changé et ne peut pas être lu : asukey ne l'écrase pas.")
+        guard let bytes = try? FileIO.read(url), let file = try? VaultFile.parse(bytes) else { throw unreadable }
+        guard let plain = try? file.decrypt(dataKey: dek) else {
+            throw WriteRefused("SYNC_OTHER", "Un autre coffre a pris la place de ce fichier : asukey ne l'écrase pas.")
+        }
+        guard let remote = try? JSON.parse(plain), remote.object != nil else { throw unreadable }
+        return (file, remote)
+    }
+
+    private static func travelKey(_ j: JSON) -> String? {
+        guard let t = j["travel"], t != .null else { return nil }
+        return t["archiveId"]?.string ?? ""
+    }
+
+    /// Mot de passe ou kit d'urgence changé sur l'autre appareil : on adopte sa nouvelle enveloppe au lieu de l'écraser.
+    /// Seulement si le fichier est plus récent : une ancienne copie (ancien mot de passe) ne remplace jamais
+    /// l'enveloppe actuelle (0.1.5).
+    private func adoptKeys(_ file: VaultFile, remoteNewer: Bool) -> Bool {
+        guard remoteNewer else { return false }
+        var changed = false
+        if file.wrap.canonical() != seenWrap && wrap.canonical() == seenWrap {
+            wrap = file.wrap; kdfJSON = file.raw["kdf"]!; changed = true
+        }
+        if let r = file.recovery, r.object != nil, r.canonical() != seenRecovery, (recovery?.canonical() ?? "") == seenRecovery {
+            recovery = r; changed = true
+        }
+        return changed
+    }
+
+    /// Choix de l'utilisateur après un `travelConflict` : reprend l'état du fichier tel quel.
+    public func adoptDisk() throws {
+        let (file, remote) = try readDisk()
+        _ = adoptKeys(file, remoteNewer: (remote["updated"]?.int64 ?? 0) > seenUpdated)
+        data = remote
+        shared.removeAll()
+        loadShared()
+        unsaved = nil
+        hasPendingWrite = false
+        synced()
+    }
+
+    /// Autre choix après un `travelConflict` : garde l'état de cet appareil et l'écrit à la place du fichier.
+    public func keepOverTravelConflict() throws {
+        guard travelConflict else { return }
+        let (file, remote) = try readDisk()
+        let remoteUpdated = remote["updated"]?.int64 ?? 0
+        _ = adoptKeys(file, remoteNewer: remoteUpdated > seenUpdated)
+        data["updated"] = .number(Double(max(data["updated"]?.int64 ?? 0, remoteUpdated)))
+        let previous = disk
+        disk = stamp()
+        do { try writeChanges() } catch { disk = previous; throw error }
     }
 
     // MARK: Coffres partagés (SharedVaults.cs)
@@ -758,8 +840,7 @@ public final class Vault: @unchecked Sendable {
     func updateShared(_ vaultId: String, _ change: (inout SharedState) throws -> Void) throws {
         guard let sv = shared[vaultId], var st = sv.state, sv.status == "ok" else { throw ShareError("READ_ONLY") }
         try change(&st)
-        sv.state = st
-        try writeShared(sv)
+        try writeSharedOrRevert(sv, st)
         batchShared.removeAll { $0.sv === sv }
     }
 
@@ -813,7 +894,7 @@ public final class Vault: @unchecked Sendable {
     /// Choisit à la main le fichier .coffre-partage d'un coffre partagé (introuvable automatiquement sur ce Mac).
     public func setSharedFile(_ vaultId: String, url: URL) throws {
         guard let me else { throw ShareError("INVALID") }
-        let text = try String(contentsOf: url, encoding: .utf8)
+        let text = try FileIO.text(url)
         guard ShareCrypto.vaultId(ofFile: text) == vaultId else {
             throw VaultError("SHARE_FILE", "Ce fichier n'est pas celui de ce coffre partagé")
         }
@@ -877,13 +958,23 @@ public final class Vault: @unchecked Sendable {
         return (d, s.intValue)
     }
 
+    /// État à jour d'un coffre partagé avant d'arrêter le partage. Un fichier présent mais illisible est refusé.
+    func refreshedShared(_ sv: SharedVault) throws -> SharedState {
+        _ = loadOne(sv)
+        guard let st = sv.state else { throw ShareError("NOT_OWNER") }
+        if sv.status != "ok", let u = sv.url, FileManager.default.fileExists(atPath: u.path) {
+            throw WriteRefused("SHARED_INVALID", "Le fichier du coffre partagé ne peut pas être lu : asukey ne l'écrase pas.")
+        }
+        return st
+    }
+
     /// Relit un fichier partagé ; vrai si ses éléments ont changé.
     private func loadOne(_ sv: SharedVault) -> Bool {
         guard let u = sv.url, FileManager.default.fileExists(atPath: u.path) else { sv.status = "missing"; return false }
         guard let me else { sv.status = "invalid"; return false }
         let before = sv.state?.payload["items"]
         do {
-            var st = try ShareCrypto.decode(try String(contentsOf: u, encoding: .utf8), me: me, pin: pin(sv.id))
+            var st = try ShareCrypto.decode(try FileIO.text(u), me: me, pin: pin(sv.id))
             if let cur = sv.state { st.payload = ShareCrypto.merge(st.payload, cur.payload) }
             sv.state = st
             sv.status = "ok"
@@ -912,6 +1003,11 @@ public final class Vault: @unchecked Sendable {
 
     private func putShared(_ vaultId: String, _ item: JSON) throws {
         guard let sv = shared[vaultId], var st = sv.state, sv.status == "ok", st.role != "viewer" else { throw ShareError("READ_ONLY") }
+        var item = item
+        // Retour dans un coffre partagé quitté auparavant : daté après la tombe, sinon la fusion l'efface.
+        if let id = item["id"]?.string, let t = st.payload["tombs"]?[id]?.int64, t >= (item["updated"]?.int64 ?? 0) {
+            item["updated"] = .number(Double(t + 1))
+        }
         var items = st.payload["items"]?.array ?? []
         if let i = items.firstIndex(where: { $0["id"]?.string == item["id"]?.string }) { items[i] = item } else { items.append(item) }
         st.payload["items"] = .array(items)
@@ -920,9 +1016,11 @@ public final class Vault: @unchecked Sendable {
 
     private func removeShared(_ vaultId: String, _ itemId: String) throws {
         guard let sv = shared[vaultId], var st = sv.state, sv.status == "ok", st.role != "viewer" else { throw ShareError("READ_ONLY") }
-        st.payload["items"] = .array((st.payload["items"]?.array ?? []).filter { $0["id"]?.string != itemId })
+        let items = st.payload["items"]?.array ?? []
+        let was = items.first { $0["id"]?.string == itemId }?["updated"]?.int64 ?? 0
+        st.payload["items"] = .array(items.filter { $0["id"]?.string != itemId })
         var tombs = st.payload["tombs"]?.object ?? [:]
-        tombs[itemId] = .number(Double(Bytes.nowMs()))
+        tombs[itemId] = .number(Double(max(Bytes.nowMs(), was)))
         st.payload["tombs"] = .object(tombs)
         try storeShared(sv, st)
     }
@@ -930,13 +1028,23 @@ public final class Vault: @unchecked Sendable {
     /// Garde le nouvel état d'un coffre partagé et l'écrit, ou attend la fin de `batch`.
     private func storeShared(_ sv: SharedVault, _ st: SharedState) throws {
         guard batching, let before = sv.state else {
-            sv.state = st
-            try writeShared(sv)
+            try writeSharedOrRevert(sv, st)
             return
         }
         guard me != nil, sv.url != nil else { throw ShareError("READ_ONLY") }
         if !batchShared.contains(where: { $0.sv === sv }) { batchShared.append((sv, before, sv.stamp)) }
         sv.state = st
+    }
+
+    /// Écrit le nouvel état d'un coffre partagé ; en cas d'échec, l'état d'avant revient et l'erreur remonte.
+    private func writeSharedOrRevert(_ sv: SharedVault, _ st: SharedState) throws {
+        let before = sv.state, stampBefore = sv.stamp
+        sv.state = st
+        do { try writeShared(sv) }
+        catch {
+            if let before { restoreShared((sv, before, stampBefore)) }
+            throw error
+        }
     }
 
     private typealias PendingShared = (sv: SharedVault, before: SharedState, stamp: (date: Date, size: Int)?)
@@ -975,6 +1083,7 @@ public final class Vault: @unchecked Sendable {
     private func commitBatch(before: JSON, pending: [PendingShared], files: [BatchFile]) throws {
         let mainBytes = try? FileIO.read(url)
         let mainBefore = (disk: disk, seenUpdated: seenUpdated, seenWrap: seenWrap, unsaved: unsaved, wrap: wrap, kdf: kdfJSON, recovery: recovery)
+        let seenBefore = (recovery: seenRecovery, pending: hasPendingWrite)
 
         // Fusion avec le disque et contrôle des droits, avant toute écriture.
         var targets: [BatchTarget] = []
@@ -987,13 +1096,13 @@ public final class Vault: @unchecked Sendable {
                 states[p.sv.id] = st
                 targets.append(BatchTarget(shared: p, final: st.payload, beforeTombs: p.before.payload["tombs"]?.object ?? [:]))
             }
+            // Changements venus d'un autre appareil, repris avant de calculer l'ordre des écritures.
+            _ = try mergeIfChangedOnDisk()
         } catch {
             data = before
             for p in pending { restoreShared(p) }
             throw error
         }
-        // Changements venus d'un autre appareil, repris avant de calculer l'ordre des écritures.
-        _ = mergeIfChangedOnDisk()
         // Le coffre principal en dernier : il retient la révision des fichiers partagés.
         targets.append(BatchTarget(shared: nil, final: data, beforeTombs: before["tombs"]?.object ?? [:]))
 
@@ -1019,7 +1128,7 @@ public final class Vault: @unchecked Sendable {
         }
         func putMain() throws {
             let previous = try? FileIO.read(url)
-            _ = mergeIfChangedOnDisk()
+            _ = try mergeIfChangedOnDisk()
             let updated = data["updated"]?.int64 ?? 0
             data["updated"] = .number(Double(max(Bytes.nowMs(), updated + 1)))
             try unchanged(url, previous)
@@ -1041,7 +1150,7 @@ public final class Vault: @unchecked Sendable {
                 d["vaults"] = data["vaults"]
                 if journal.contains(where: { $0.url == url }) {
                     // Seconde écriture : on retire seulement les éléments gardés le temps du déplacement.
-                    _ = mergeIfChangedOnDisk()
+                    _ = try mergeIfChangedOnDisk()
                     d = data
                     let gone = Set(t.outgoing.compactMap { $0["id"]?.string })
                     d["items"] = .array((d["items"]?.array ?? []).filter { !gone.contains($0["id"]?.string ?? "") })
@@ -1078,6 +1187,7 @@ public final class Vault: @unchecked Sendable {
             data = before
             disk = mainBefore.disk; seenUpdated = mainBefore.seenUpdated; seenWrap = mainBefore.seenWrap
             unsaved = mainBefore.unsaved; wrap = mainBefore.wrap; kdfJSON = mainBefore.kdf; recovery = mainBefore.recovery
+            seenRecovery = seenBefore.recovery; hasPendingWrite = seenBefore.pending
             holdingSeen = false
             reloadMainFromDisk(original: mainBytes)
             for p in pending { restoreShared(p) }
@@ -1094,11 +1204,12 @@ public final class Vault: @unchecked Sendable {
         if bytes == original { if disk != nil { disk = now }; return }
         guard let file = try? VaultFile.parse(bytes), let plain = try? file.decrypt(dataKey: dek),
               let remote = try? JSON.parse(plain) else { return }
-        if unsaved != nil {
+        if hasPendingWrite || Vault.travelKey(data) != Vault.travelKey(remote) {
             // Des modifications attendaient déjà d'être enregistrées : on les garde.
-            _ = mergeIfChangedOnDisk()
+            _ = try? mergeIfChangedOnDisk()
             return
         }
+        _ = adoptKeys(file, remoteNewer: (remote["updated"]?.int64 ?? 0) > seenUpdated)
         data = remote
         synced()
     }
@@ -1109,7 +1220,7 @@ public final class Vault: @unchecked Sendable {
         sv.stamp = p.stamp
         guard sv.status != "revoked" else { return }
         sv.state = p.before
-        guard sv.status == "ok", let me, let u = sv.url, let text = try? String(contentsOf: u, encoding: .utf8),
+        guard sv.status == "ok", let me, let u = sv.url, let text = try? FileIO.text(u),
               let disk = try? ShareCrypto.decode(text, me: me, pin: pin(sv.id)) else { return }
         var st = p.before
         st.payload = ShareCrypto.merge(disk.payload, st.payload)
@@ -1133,21 +1244,21 @@ public final class Vault: @unchecked Sendable {
 
     private func mergeShared(_ sv: SharedVault) throws -> SharedState {
         guard let me, let u = sv.url, var st = sv.state else { throw ShareError("READ_ONLY") }
-        if let text = try? String(contentsOf: u, encoding: .utf8) {
-            do {
-                let disk = try ShareCrypto.decode(text, me: me, pin: pin(sv.id))
-                st.payload = ShareCrypto.merge(disk.payload, st.payload)
-                if disk.rev >= st.rev { st.owner = disk.owner; st.access = disk.access; st.accessSig = disk.accessSig; st.key = disk.key }
-                st.role = disk.role
-            } catch let e as ShareError where e.code == "REVOKED" {
-                sv.status = "revoked"; sv.state = nil
-                throw e
-            } catch let e as ShareError where e.code != "ROLLBACK" {
-                sv.status = "invalid"
-                throw e
-            } catch {
-                // ROLLBACK : le fichier sur le disque est plus ancien que la version déjà vue ; on le remplace.
-            }
+        let text = try FileIO.text(u)
+        do {
+            let disk = try ShareCrypto.decode(text, me: me, pin: pin(sv.id))
+            guard disk.vaultId == sv.id else { throw ShareError("INVALID") }
+            st.payload = ShareCrypto.merge(disk.payload, st.payload)
+            if disk.rev >= st.rev { st.owner = disk.owner; st.access = disk.access; st.accessSig = disk.accessSig; st.key = disk.key }
+            st.role = disk.role
+        } catch let e as ShareError where e.code == "REVOKED" {
+            sv.status = "revoked"; sv.state = nil
+            throw e
+        } catch let e as ShareError where e.code != "ROLLBACK" {
+            sv.status = "invalid"
+            throw e
+        } catch let e as ShareError where e.code == "ROLLBACK" {
+            // Le fichier sur le disque est plus ancien que la version déjà vue ; on le remplace.
         }
         sv.state = st
         if st.role == "viewer" { throw ShareError("READ_ONLY") }
@@ -1212,11 +1323,25 @@ public enum FileIO {
     nonisolated(unsafe) public static var write: (Data, URL) throws -> Void = { data, url in try data.write(to: url, options: [.atomic]) }
     /// Copie « .bak » à côté du coffre avant chaque écriture (désactivée sur iPhone : dossier d'un autre fournisseur).
     nonisolated(unsafe) public static var backups = true
+
+    static func text(_ url: URL) throws -> String {
+        guard let s = String(data: try read(url), encoding: .utf8) else { throw ShareError("FORMAT") }
+        return s
+    }
+}
+
+/// Écriture refusée pour ne pas écraser un fichier illisible, étranger ou dans un autre état de Mode voyage.
+public struct WriteRefused: Error, LocalizedError, Equatable {
+    public let code: String
+    public let message: String
+    init(_ code: String, _ message: String) { self.code = code; self.message = message }
+    public var errorDescription: String? { message }
 }
 
 /// Erreurs d'écriture dites en clair (1.0.1), comme SaveErrors.cs sous Windows.
 public enum SaveErrors {
     public static func explain(_ error: Error, url: URL) -> String {
+        if let r = error as? WriteRefused { return r.message }
         var codes: [(domain: String, code: Int)] = []
         var next: NSError? = error as NSError
         while let e = next, codes.count < 5 { codes.append((e.domain, e.code)); next = e.userInfo[NSUnderlyingErrorKey] as? NSError }

@@ -89,6 +89,11 @@ struct RootView: View {
             Button("Ne pas ouvrir", role: .cancel) { answerOlder(false) }
             Button("Ouvrir quand même", role: .destructive) { answerOlder(true) }
         } message: { Text(model.olderPrompt?.message ?? "") }
+        .alert("Le Mode voyage a changé ailleurs", isPresented: $model.travelPrompt) {
+            Button("Reprendre l'autre appareil") { model.resolveTravel(adopt: true) }
+            Button("Garder cet appareil", role: .destructive) { model.resolveTravel(adopt: false) }
+            Button("Plus tard", role: .cancel) {}
+        } message: { Text("Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder.") }
     }
 
     private func answerOlder(_ yes: Bool) {

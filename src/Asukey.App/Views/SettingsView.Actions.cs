@@ -291,6 +291,7 @@ public sealed partial class SettingsView : UserControl
                 _host.Settings.HelloPasswordCheckedAt = Asukey.Core.Model.Clock.Now(); _host.SaveSettings();
             }
             catch (VaultException ex) { err.Message = ex.Code == "PASSWORD" ? T("Mot de passe actuel incorrect.") : ex.Message; err.IsOpen = true; e.Cancel = true; }
+            catch (Exception ex) when (SaveErrors.IsFileProblem(ex)) { err.Message = SaveErrors.Explain(ex); err.IsOpen = true; e.Cancel = true; }
             finally { def.Complete(); }
         };
         if (await Dialogs.ShowAsync(d) == ContentDialogResult.Primary) { _host.Notify(T("Mot de passe maître changé.")); Build(); }
@@ -405,6 +406,7 @@ public sealed partial class SettingsView : UserControl
             Build();
         }
         catch (VaultException e) { await Dialogs.ErrorAsync(e.Code == "PASSWORD" ? T("Mot de passe incorrect.") : e.Message); }
+        catch (Exception e) when (SaveErrors.IsFileProblem(e)) { await Dialogs.ErrorAsync(SaveErrors.Explain(e)); }
     }
 
     /* ---------- Mode voyage (0.0.7) ---------- */

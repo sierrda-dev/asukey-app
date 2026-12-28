@@ -142,6 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return a.runModal() == .alertFirstButtonReturn ? .terminateCancel : .terminateNow
     }
 
+    func applicationWillTerminate(_ notification: Notification) { AppModel.eraseOpenedAttachments() }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// Clic sur l'icône du Dock : la pilule de Suki ne compte pas comme une fenêtre ouverte.
