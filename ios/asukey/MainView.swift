@@ -110,7 +110,7 @@ struct AccountButton: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .account ? nil : .account } } label: { AccountMenuLabel() }
+        Button { model.toggle(.account) } label: { AccountMenuLabel() }
             .buttonStyle(.plain)
             .accessibilityLabel("Compte, générateur et réglages")
     }
@@ -197,7 +197,7 @@ struct NewItemButton: View {
         .disabled(!model.canCreate)
     }
 
-    private func toggle() { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } }
+    private func toggle() { model.toggle(.newItem) }
 }
 
 // MARK: Onglet Éléments (barre latérale de Windows)

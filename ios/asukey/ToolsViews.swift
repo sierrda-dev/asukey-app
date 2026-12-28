@@ -186,6 +186,7 @@ struct SentinelView: View {
                     header(r, alerts)
                 }
             }
+            .opacity(model.openPill == nil ? 1 : 0)   // un menu ouvert prend sa place
             .listRowSeparator(.hidden).listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
             if !alerts.isEmpty {
