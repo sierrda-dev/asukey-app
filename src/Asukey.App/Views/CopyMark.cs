@@ -39,7 +39,7 @@ internal sealed partial class CopyMark : Grid
     {
         Rest();
         _on = true; Visibility = Visibility.Visible;
-        var check = Sign("\uE73E", 13, _done);
+        var check = Sign("\uE73E", 14, _done);
         Motion.Bump(check, 0.3f);
         _host.ClipboardOver += Rest;
         var seconds = _host.Settings.ClipboardSeconds;

@@ -294,9 +294,9 @@ internal sealed partial class Suki : Grid
             AutomationProperties.SetAccessibilityView(score, AccessibilityView.Raw);
             AutomationProperties.SetName(heading, title);
             heading.Text = title[number..].TrimStart();
-            var line = new Grid { ColumnSpacing = 6, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, Children = { score, heading } };
+            var line = new Grid { ColumnSpacing = 5, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, Children = { score, heading } };
             SetColumn(heading, 1);
-            line.Loaded += async (_, _) => { await Task.Delay(250); score.Text = title[..number]; };
+            line.Loaded += async (_, _) => { await Task.Delay(140); score.Text = title[..number]; };
             top = line;
         }
         var text = Ui.V(4, top, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = ink, TextWrapping = TextWrapping.Wrap });

@@ -71,10 +71,11 @@ public sealed partial class ShellView
         // Confort (1.0.1) : ranger en glissant, copier, trier, le score qui roule.
         Navigate("home"); await Task.Delay(500); Motion.Force = true;
         DragSort.Pins.CaptureHold(0, 330, 22); await ScreenAsync(window, "glisser", 60, 500); DragSort.Pins.CaptureDrop(); await ScreenAsync(window, "glisser-pose", 80, 600);
+        DragSort.Rows.CaptureHold(0, 340, 40); await ScreenAsync(window, "glisser-favori", 500); DragSort.Rows.CaptureDrop(); await Task.Delay(600);
         Press(_main.Child, T("Code 2FA")); await ScreenAsync(window, "copie-accueil", 80, 3000, 9000);
         Navigate("all"); Select(Id("Nébula Mail")); await Task.Delay(400); Press(_detail, T("Mot de passe")); await ScreenAsync(window, "copie-fiche", 80, 3000);
         ShowEmptyDetail(); _selected = null; var sort = _sort; _sort = "title"; RefreshList(); await ScreenAsync(window, "tri", 40, 110, 900); _sort = sort; RefreshList(); await Task.Delay(400);
-        SafeShown = 0; Navigate("watchtower"); await ScreenAsync(window, "score", 330, 480, 700, 1600); Motion.Force = false; Navigate("home"); await Task.Delay(400);
+        SafeShown = 0; Navigate("watchtower"); await ScreenAsync(window, "score", 330, 1000, 1070, 1140, 1210, 1280, 1900); Motion.Force = false; Navigate("home"); await Task.Delay(400);
         Find<ScrollViewer>(_main.Child)!.ChangeView(null, 4000, null, true); await Shot("accueil-bas");
         Navigate("home"); await Task.Delay(700); await Menu(_newItem, "accueil-nouvel-element"); await ScreenAsync(window, "accueil-menu-ferme", 600);
         await Dialog(((HomeView)_main.Child).CaptureCustomizeAsync, "accueil-personnaliser");

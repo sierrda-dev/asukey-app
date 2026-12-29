@@ -27,6 +27,7 @@ internal sealed class DragSort
     private Vector2[] _slots = [];
     private int _from, _to;
     private bool _moving;
+    private Border? _plate; // sous la tuile en main, pour la détacher des autres
 
     /// <summary>Une tuile est en main : le clic qui suit le relâchement ne compte pas.</summary>
     public static bool Busy { get; private set; }
@@ -80,9 +81,16 @@ internal sealed class DragSort
         _moving = Busy = true;
         _slots = _tiles.Select(t => new Vector2(t.ActualOffset.X, t.ActualOffset.Y)).ToArray();
         _from = _to = _tiles.IndexOf(_held!);
-        Canvas.SetZIndex(_held, 1);
+        if (_plate != null) _grid.Children.Remove(_plate);
+        var round = _held is Control c ? c.CornerRadius.TopLeft : 0;
+        _plate = new Border { Background = Theme.Surface, BorderBrush = Theme.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(round + 4), Margin = new Thickness(-4), IsHitTestVisible = false };
+        Under(_from); _grid.Children.Add(_plate);
+        Canvas.SetZIndex(_plate, 1); Canvas.SetZIndex(_held, 2);
+        Motion.Bump(_plate, 1, 1.04f);
         Motion.Bump(_held!, 1, 1.04f);
     }
+
+    private void Under(int slot) { Grid.SetColumn(_plate, slot % _columns); Grid.SetRow(_plate, slot / _columns); }
 
     private void Drag(Vector2 delta)
     {
@@ -90,7 +98,7 @@ internal sealed class DragSort
         // La tuile reste dans sa rubrique : elle n'a pas d'autre endroit où se poser.
         var (home, size) = (_slots[_from], tile.ActualSize);
         _delta = Vector2.Clamp(delta, -home - new Vector2(6), Vector2.Max(-home, new Vector2((float)_grid.ActualWidth, (float)_grid.ActualHeight) - size - home + new Vector2(6)));
-        Motion.Put(tile, new Vector3(_delta, 0));
+        Motion.Put(tile, new Vector3(_delta, 0)); Motion.Put(_plate!, new Vector3(_delta, 0));
         var near = home + _delta;
         var to = Enumerable.Range(0, _slots.Length).MinBy(i => Vector2.DistanceSquared(_slots[i], near));
         if (to == _to) return;
@@ -113,18 +121,28 @@ internal sealed class DragSort
         if (cancel)
         {
             foreach (var t in _tiles) if (!ReferenceEquals(t, tile)) Motion.SlideTo(t, Vector3.Zero);
-            Motion.Move(tile, new Vector3(_delta, 0));
+            Motion.Move(tile, new Vector3(_delta, 0)); Motion.Move(_plate!, new Vector3(_delta, 0));
         }
         else
         {
-            Place(_from, _to);
+            Under(_to); Place(_from, _to);
             foreach (var t in _tiles) if (!ReferenceEquals(t, tile)) Motion.Put(t, Vector3.Zero); // déjà à cet endroit à l'écran
-            Motion.Move(tile, new Vector3(seen - new Vector2(tile.ActualOffset.X, tile.ActualOffset.Y), 0));
+            var left = new Vector3(seen - new Vector2(tile.ActualOffset.X, tile.ActualOffset.Y), 0);
+            Motion.Move(tile, left); Motion.Move(_plate!, left);
             if (_from != _to) _sorted(_tiles);
         }
         Motion.Bump(tile, 1.04f);
-        Canvas.SetZIndex(tile, 0);
+        _ = SettleAsync(tile, _plate!);
         if (!tile.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Busy = false)) Busy = false;
+    }
+
+    /// <summary>Une fois la tuile posée, elle rentre dans le rang.</summary>
+    private async Task SettleAsync(FrameworkElement tile, Border plate)
+    {
+        await Task.Delay(Motion.MoveMs);
+        _grid.Children.Remove(plate);
+        if (ReferenceEquals(_plate, plate)) _plate = null;
+        if (!ReferenceEquals(_held, tile) || !_moving) Canvas.SetZIndex(tile, 0);
     }
 
     private void Place(int from, int to)
@@ -139,6 +157,7 @@ internal sealed class DragSort
 #if CAPTURES
     private static readonly List<DragSort> Made = [];
     internal static DragSort Pins => Made.Last(d => d._grid.Tag is "pins");
+    internal static DragSort Rows => Made.Last(d => d._grid.Tag is not "pins");
     internal void CaptureHold(int tile, float x, float y) { _held = _tiles[tile]; Lift(); Drag(new Vector2(x, y)); }
     internal void CaptureDrop() => Drop();
 #endif
