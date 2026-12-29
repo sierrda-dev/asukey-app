@@ -38,9 +38,9 @@ Le détail de chaque version est dans le [journal des versions](docs/CHANGELOG.m
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/captures/verrouillage-sombre.png">
-  <img src="docs/captures/verrouillage-clair.png" width="100%" alt="Écran verrouillé : Suki dort derrière la photo de profil, au-dessus du champ du mot de passe maître">
+  <img src="docs/captures/verrouillage-clair.png" width="100%" alt="Écran verrouillé : la photo de profil, au-dessus du champ du mot de passe maître">
 </picture>
-<br><b>Écran verrouillé</b> : Suki dort jusqu’à ce que tu ouvres ton coffre.
+<br><b>Écran verrouillé</b> : mot de passe maître ou Windows Hello.
 </td>
 </tr>
 <tr>

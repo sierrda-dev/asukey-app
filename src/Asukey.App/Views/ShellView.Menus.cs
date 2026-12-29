@@ -39,6 +39,7 @@ public sealed partial class ShellView
         menu.Opening += (_, _) =>
         {
             FrameworkElement place = ReferenceEquals(_main.Child, _browse) ? _detail : _main;
+            place.UpdateLayout(); // page à peine affichée : sa mise en page n'est pas encore faite
             if (menu.Target is not { } button || FindSuki(place) is not { ActualHeight: > 0 } suki) return;
             var below = button.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(0, button.ActualHeight)).Y + ActionPill.Outer + 14;
             var at = suki.TransformToVisual(this).TransformPoint(default).Y;
