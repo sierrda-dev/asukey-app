@@ -15,13 +15,13 @@ using Path = Microsoft.UI.Xaml.Shapes.Path;
 namespace Asukey.App.Views;
 
 /// <summary>Expressions de Suki.</summary>
-internal enum Mood { Calm, Curious, Worried, Focused, Away, Wink, Happy, Asleep, Peek, Waking, Surprised }
+internal enum Mood { Calm, Curious, Worried, Focused, Away, Wink, Happy, Asleep, Waking, Surprised }
 
 /// <summary>
 /// Suki (1.0.1, la même que sur iPhone et iPad) : deux gros yeux ronds et une bouche avec une dent, dans un dessin de 120 de
 /// large mis à l'échelle. Dans une pilule noire, la pilule est son corps et ses yeux dépassent du bord (<see cref="SukiPill"/>) ;
 /// <c>whole</c> : elle est là en entier, avec son corps et ses pieds. En sombre tout s'inverse, ses yeux sont cerclés de noir.
-/// Elle cligne une fois quand son expression change, et ses yeux suivent la souris (<see cref="FollowMouse"/>) : rien en boucle.
+/// Ses yeux ne bougent pas : ni regard qui suit la souris, ni clignement. Seule son expression change.
 /// </summary>
 internal sealed partial class SukiFace : Grid
 {
@@ -33,10 +33,7 @@ internal sealed partial class SukiFace : Grid
 
     private readonly bool _whole, _left;
     private readonly Canvas _canvas;
-    private readonly List<Canvas> _eyes = [];   // les deux yeux, pour cligner
-    private readonly List<Canvas> _pupils = []; // celles qui peuvent suivre la souris
     private Mood? _mood;
-    private Point _gaze;
 
     /// <param name="left">Curieuse, elle regarde vers la gauche : la page, quand elle est en bas à droite.</param>
     public SukiFace(double width, Mood mood, bool whole = false, bool left = false)
@@ -47,8 +44,6 @@ internal sealed partial class SukiFace : Grid
         Children.Add(new Viewbox { Child = _canvas }); IsHitTestVisible = false;
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw); // décor : le texte à côté dit tout
         Set(mood);
-        Loaded += (_, _) => { Mouse -= OnMouse; Mouse += OnMouse; };
-        Unloaded += (_, _) => Mouse -= OnMouse;
     }
 
     public void Resize(double width) { Width = width; Height = HeightOf(width, _whole); }
@@ -58,14 +53,12 @@ internal sealed partial class SukiFace : Grid
     public void Set(Mood mood)
     {
         if (mood == _mood) return;
-        var first = _mood == null;
         _mood = mood;
-        _canvas.Children.Clear(); _eyes.Clear(); _pupils.Clear();
+        _canvas.Children.Clear();
         if (_whole) Body(mood == Mood.Happy);
         foreach (var side in new[] { -1, 1 }) Disc(_canvas, 60 + 19 * side, 30, 20, Theme.PillFill);
         foreach (var side in new[] { -1, 1 }) Eye(mood, side);
         Mouth(mood);
-        if (!first) Blink();
     }
 
     /* ================= Corps ================= */
@@ -86,9 +79,8 @@ internal sealed partial class SukiFace : Grid
     {
         var eye = new Canvas { Width = 40, Height = 40 };
         Place(_canvas, eye, 40 + 19 * side, 9);
-        _eyes.Add(eye);
         var laughing = mood == Mood.Happy || (mood == Mood.Wink && side > 0);
-        var asleep = mood == Mood.Asleep || (mood == Mood.Peek && side < 0);
+        var asleep = mood == Mood.Asleep;
         if (laughing) Line(eye, Theme.PillInk, 4.2, new(8.4, 25.4), Quad(20, 7.6, 31.6, 25.4));
         else if (asleep) Line(eye, Theme.PillInk, 4.2, new(8.4, 20), Quad(20, 32.4, 31.6, 20));
         else Open(eye, mood, side);
@@ -110,12 +102,6 @@ internal sealed partial class SukiFace : Grid
         Disc(look, 20 + dx * r, 20 + dy * r, pupil, Theme.Black);
         Disc(look, 20 + dx * r + pupil * 0.35, 20 + dy * r - pupil * 0.38, pupil * 0.3, Theme.White);
         eye.Children.Add(look);
-        if (mood is Mood.Calm or Mood.Curious or Mood.Peek or Mood.Wink)
-        {
-            _pupils.Add(look);
-            if (Motion.Enabled) look.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(140) };
-            Turn(look);
-        }
         if (mood is Mood.Worried or Mood.Focused or Mood.Waking) Lid(eye, mood, side, r, ring);
     }
 
@@ -150,7 +136,7 @@ internal sealed partial class SukiFace : Grid
                 break;
             case Mood.Worried: Line(_canvas, ink, 3.6, new(42, 65), Quad(46.5, 60, 51, 65), Quad(55.5, 70, 60, 65), Quad(64.5, 60, 69, 65), Quad(73.5, 70, 78, 65)); break;
             case Mood.Surprised: Place(_canvas, new Ellipse { Width = 10, Height = 13, Fill = ink }, 55, 58.5); break;
-            case Mood.Asleep or Mood.Peek or Mood.Waking: Disc(_canvas, 60, 65, 3.4, ink); break;
+            case Mood.Asleep or Mood.Waking: Disc(_canvas, 60, 65, 3.4, ink); break;
             case Mood.Focused: Line(_canvas, ink, 3.6, new(49, 65), new LineSegment { Point = new(71, 65) }); break;
             default:
                 Line(_canvas, ink, 3.6, new(42, 61), Quad(60, 76, 78, 61));
@@ -161,56 +147,6 @@ internal sealed partial class SukiFace : Grid
 
     private static readonly Windows.UI.Color TonguePink = Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x7A, 0x9A);
     private static Brush Tongue => new SolidColorBrush(TonguePink);
-
-    /* ================= Regard ================= */
-
-    private static event Action<UIElement, Point?>? Mouse;
-
-    /// <summary>Dans la fenêtre dont <paramref name="root"/> est la racine, les Suki éveillées suivent la souris des yeux.</summary>
-    public static void FollowMouse(UIElement root)
-    {
-        root.AddHandler(PointerMovedEvent, new PointerEventHandler((_, e) => Mouse?.Invoke(root, e.GetCurrentPoint(null).Position)), handledEventsToo: true);
-        root.AddHandler(PointerExitedEvent, new PointerEventHandler((_, e) => { if (ReferenceEquals(e.OriginalSource, root)) Mouse?.Invoke(root, null); }), handledEventsToo: true);
-    }
-
-    private void OnMouse(UIElement root, Point? at) { if (_pupils.Count > 0 && ReferenceEquals(root.XamlRoot, XamlRoot)) LookAt(at); }
-
-    /// <summary>Ses yeux suivent ce point de la fenêtre ; null : ils reviennent à leur place.</summary>
-    private void LookAt(Point? window)
-    {
-        if (ActualWidth <= 0 || !IsLoaded) return;
-        var gaze = new Point(0, 0);
-        if (window is { } p && Motion.Enabled)
-        {
-            var at = TransformToVisual(null).TransformPoint(new Point(ActualWidth / 2, Edge(ActualWidth)));
-            double x = p.X - at.X, y = p.Y - at.Y, far = Math.Sqrt(x * x + y * y);
-            // À peine quand la souris est sur elle, à fond à partir de 260 px.
-            if (far > 1) { var pull = 4.6 * Math.Min(1, far / 260); gaze = new Point(Math.Round(x / far * pull, 1), Math.Round(y / far * pull, 1)); }
-        }
-        if (gaze == _gaze) return;
-        _gaze = gaze;
-        foreach (var look in _pupils) Turn(look);
-    }
-
-    private void Turn(Canvas look) => look.Translation = new Vector3((float)_gaze.X, (float)_gaze.Y, 0);
-
-    private void Blink()
-    {
-        if (!Motion.Enabled) return;
-        try
-        {
-            foreach (var eye in _eyes)
-            {
-                var visual = ElementCompositionPreview.GetElementVisual(eye);
-                visual.CenterPoint = new Vector3(20, 20, 0);
-                var open = visual.Compositor.CreateVector3KeyFrameAnimation();
-                open.InsertKeyFrame(0f, new Vector3(1, 0.1f, 1)); open.InsertKeyFrame(1f, Vector3.One);
-                open.Duration = TimeSpan.FromMilliseconds(180);
-                visual.StartAnimation("Scale", open);
-            }
-        }
-        catch (Exception e) { Diagnostics.Log("Suki : " + e.Message); }
-    }
 
     /* ================= Tracés ================= */
 

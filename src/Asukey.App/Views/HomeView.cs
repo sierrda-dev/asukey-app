@@ -40,8 +40,7 @@ internal sealed partial class HomeView : Grid
     public HomeView(AppHost host, ShellView shell, MainWindow window)
     {
         _host = host; _shell = shell; _window = window;
-        Background = Theme.HomeBg;
-        if (Theme.Glass) CornerRadius = Theme.RadiusLayer;
+        Background = Theme.Glass ? Theme.Transparent : Theme.Surface; // sur Mica : la couche de contenu de la fenêtre, comme les autres pages
 
         _title = Ui.Heading(T("Accueil"), Theme.TitleSize);
         _title.VerticalAlignment = VerticalAlignment.Center;
@@ -120,7 +119,7 @@ internal sealed partial class HomeView : Grid
 
     private string Shortcut() => _host.Settings.QuickAccessHotKey is { Length: > 0 } keys ? $" ({keys.Replace("Shift", T("Maj"), StringComparison.Ordinal).Replace("Space", T("Espace"), StringComparison.Ordinal)})" : "";
 
-    /// <summary>Elle arrive de l'écran de verrouillage, ou revient des réglages : elle sourit, puis se remet à surveiller.</summary>
+    /// <summary>Elle arrive du premier démarrage, ou revient des réglages : elle sourit, puis se remet à surveiller.</summary>
     private void Arrive()
     {
         if (_suki.Face is not { } face) { _window.Suki.TakeReturn(); return; }
@@ -167,11 +166,6 @@ internal sealed partial class HomeView : Grid
         if (IsLoaded) RunClock();
     }
 
-    private static Border Box(UIElement child, double radius = 20) => new()
-    {
-        Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(radius), Child = child,
-    };
-
     /// <summary>Des blocs de même largeur, sur autant de colonnes que la page en contient.</summary>
     private static Grid Tiles(IReadOnlyList<FrameworkElement> tiles, int columns, double gapX, double gapY)
     {
@@ -204,10 +198,10 @@ internal sealed partial class HomeView : Grid
         Motion.Turn(chevron, open, 12);
 
         var (title, glyph) = NameOf(section);
-        var (fill, ink) = Theme.HomeTint(section);
+        var hue = Theme.Hue(section);
         var head = new Grid { ColumnSpacing = 12 };
         foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) head.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-        head.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = Theme.Pill(32), Background = fill, Child = Ui.Icon(glyph, 16, ink) });
+        head.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = Theme.Pill(32), Background = Theme.Solid(hue), Child = Ui.Icon(glyph, 16, Theme.OnAccentFill) });
         var name = new TextBlock { Text = title, FontSize = Theme.Body + 1, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center };
         SetColumn(name, 1); head.Children.Add(name);
         SetColumn(chevron, 2); head.Children.Add(chevron);
@@ -226,7 +220,7 @@ internal sealed partial class HomeView : Grid
             HomeLayout.Flip(Layout.Folded, section);
             _host.SaveSettings();
         };
-        return Box(new StackPanel { Children = { b, panel } });
+        return new Border { Background = Theme.Wash(hue), BorderBrush = Theme.WashLine(hue), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Child = new StackPanel { Children = { b, panel } } };
     }
 
     private Button Row(VaultItem it)
@@ -305,7 +299,8 @@ internal sealed partial class HomeView : Grid
             Content = Ui.V(10, top, bottom), Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        Ui.Paint(b, Theme.CardBg, Theme.CardHover, Theme.Ink, Theme.LayerStroke);
+        var hue = Ui.TileHue(it.Category, it.Title);
+        Ui.Paint(b, Theme.Wash(hue, 1.7), Theme.Wash(hue, 2.6), Theme.Ink, Theme.WashLine(hue));
         AutomationProperties.SetName(b, T("Copier {0}", $"{label} · {it.Title}"));
         ToolTipService.SetToolTip(b, T("Copier"));
         Microsoft.UI.Dispatching.DispatcherQueueTimer? back = null;
@@ -315,7 +310,6 @@ internal sealed partial class HomeView : Grid
             var before = _host.CopyCount;
             _host.Copy(current, it, totp ? "totp" : custom != null ? "custom:" + label : field, label);
             if (_host.CopyCount == before) return;
-            if (secret) _ = FaceForAsync(Mood.Away, 2600); // elle regarde ailleurs
             copy.Glyph = "\uE73E"; copy.Foreground = Theme.Good;
             back?.Stop();
             back = b.DispatcherQueue.CreateTimer(); back.Interval = TimeSpan.FromMilliseconds(1500); back.IsRepeating = false;

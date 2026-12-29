@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Écran de verrouillage (0.1.4) : épuré, sans encadré. Au centre, la photo du profil ou le logo, avec Suki endormie derrière (LockScene.cs), puis Windows Hello
+/// Écran de verrouillage (0.1.4) : épuré, sans encadré. Au centre, la photo du profil ou le logo, entourée d'une vague pendant la saisie (LockScene.cs), puis Windows Hello
 /// en bouton principal quand il est autorisé, puis le mot de passe ;
 /// avertissement Verr. Maj, secousse en cas d'erreur, rappel du verrouillage automatique en bas.
 /// Rien de personnel n'est affiché : ni prénom, ni photo, ni compte Windows, ni nom du fichier du coffre.
@@ -24,7 +24,7 @@ public sealed partial class LockView : Grid
     private readonly PasswordBox _pw = new();
     private readonly TextBlock _caps = new() { Text = T("Verr. Maj est activée"), FontSize = Theme.Caption, Foreground = Theme.Warn, Visibility = Visibility.Collapsed };
     private readonly TranslateTransform _shake = new();
-    private readonly LockScene _scene; // photo, Suki endormie et vague (1.0.0)
+    private readonly LockScene _scene; // photo et vague (1.0.0)
     private TextBlock _title = null!;
     private readonly TextBlock _subtitle;
     private readonly Border _box;
@@ -57,7 +57,6 @@ public sealed partial class LockView : Grid
         // Photo du profil (copie gardée hors du coffre), sinon le logo de Coffre. Jamais le nom.
         FrameworkElement logo;
         double corner;
-        var framed = true;
         if (_host.Settings.LockShowPhoto && _host.Settings.LockPhoto is { } photo)
         {
             // Même carré arrondi que partout ailleurs (barre latérale, page Profil).
@@ -72,7 +71,7 @@ public sealed partial class LockView : Grid
             {
                 // L'image a une marge de 2 % : à 100 px, la tuile en fait 96, et ses coins 14/64 de sa taille.
                 logo = new Image { Width = 100, Height = 100, Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(file)) { DecodePixelWidth = 200 } };
-                corner = 21; framed = Theme.Dark; // en sombre, la tuile est blanche comme Suki
+                corner = 21;
             }
             else
             {
@@ -85,7 +84,7 @@ public sealed partial class LockView : Grid
             }
             AutomationProperties.SetName(logo, "asukey");
         }
-        _scene = new LockScene(logo, corner, suki: _host.Settings.Suki != Suki.Never, framed: framed && _host.Settings.Suki != Suki.Never);
+        _scene = new LockScene(logo, corner);
         _pw.PasswordChanged += (_, _) => _scene.Typing(_pw.Password.Length > 0);
         // Fenêtre basse : la scène rétrécit pour laisser la place aux boutons.
         var halo = new Viewbox { Child = _scene, Height = _scene.Height, HorizontalAlignment = HorizontalAlignment.Center };
@@ -264,12 +263,11 @@ public sealed partial class LockView : Grid
         if (_pw.IsEnabled) _pw.Focus(FocusState.Programmatic); else _refocus = true;
     }
 
-    /// <summary>Déverrouillé : Suki se réveille, puis part de là vers sa place quand le coffre s'affiche (Suki.Arrive.cs).</summary>
+    /// <summary>Déverrouillé : la vague s'élargit, puis le coffre s'affiche.</summary>
     private async Task CelebrateAsync()
     {
         _title.Text = T("asukey déverrouillé");
         await _scene.WakeAsync();
-        _window.Suki.ArriveFrom(_scene.SukiBounds);
     }
 
     private void Fail(string message)

@@ -152,8 +152,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 lastGroup = group;
             }
             var on = name == _current;
-            // Comme la barre latérale : icône grise, nom, rubrique ouverte dans une capsule grise.
-            var icon = Ui.Icon(NavIcon(name), 16, Theme.Ink2);
+            // Comme la barre latérale : icône en couleur, nom, rubrique ouverte dans une capsule grise.
+            var icon = Ui.Icon(NavIcon(name), 16, Theme.Glyph(Theme.Hue(Math.Max(0, Array.FindIndex(Sections(), s => s.Name == name)))));
             icon.HorizontalAlignment = HorizontalAlignment.Left; icon.VerticalAlignment = VerticalAlignment.Center;
             var label = new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             if (on) label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;

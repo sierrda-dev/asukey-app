@@ -68,6 +68,7 @@ public sealed partial class ShellView
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Field("username").Length > 0) is { } named) home.TogglePin(named.Id, "username");
         Navigate("home"); await Shot("accueil"); await ScreenAsync(window, "accueil", 1200);
         Find<ScrollViewer>(_main.Child)!.ChangeView(null, 4000, null, true); await Shot("accueil-bas");
+        Navigate("home"); await Menu(_newItem, "accueil-nouvel-element");
         await Dialog(((HomeView)_main.Child).CaptureCustomizeAsync, "accueil-personnaliser");
         home.Hidden.Remove("created"); home.Folded.Add("recent"); Navigate("home"); await Shot("accueil-replie"); home.Hidden.Add("created"); home.Folded.Clear();
         foreach (var (w, name) in new[] { (900, "moyen"), (560, "etroit"), (1900, "large") })
@@ -84,6 +85,8 @@ public sealed partial class ShellView
         Select(Id("Nébula Mail")); await Shot("fiche");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-alerte-options"); await Shot("fiche-alerte-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
+        await Menu(_newItem, "fiche-alerte-nouvel-element");
         Select(Id("Voyages Alizé")); window.Suki.CaptureAsk(); await ScreenAsync(window, "suki-conseil"); await Shot("suki-conseil");
         _host.Breaches = new Dictionary<string, int> { [S.Get(Id("Mutuelle Azur"))!.Field("password")] = 12 };
         InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite");
@@ -103,7 +106,7 @@ public sealed partial class ShellView
         Navigate("tag:" + AllTags()[0]); await Shot("tag");
         Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = "";
         Navigate("archived"); await Shot("archives");
-        Navigate("watchtower"); await Shot("sentinelle");
+        Navigate("watchtower"); await Shot("sentinelle"); await Menu(_newItem, "sentinelle-nouvel-element");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");
         ChangePasswordGuided(Id("Marché Vert")); await Shot("changer");
         await ((WatchtowerView)_main.Child).CaptureStepAsync(2); await Shot("changer-site");
@@ -216,17 +219,17 @@ public sealed partial class ShellView
         window.Pill.Call(null); await PillShotAsync(window, "pilule-verrouillee"); window.Pill.Dismiss();
         host.Settings.LockPhoto = "data:image/png;base64," + Portrait;
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage-photo");
-        Motion.Force = true; // la vague, le réveil et le trajet de Suki
+        Motion.Force = true; // la vague
         Find<PasswordBox>(window.Root)!.Password = "saisie"; await ScreenAsync(window, "verrouillage-saisie", 60, 120, 200, 1000, 3000);
         await ShotAsync(window, "verrouillage-saisie");
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync(); await ScreenAsync(window, "verrouillage-erreur", 700, 900, 1100, 1400, 1800, 4500);
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 540)); await ShotAsync(window, "verrouillage-fenetre-basse");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
-        // Le vrai déverrouillage, du réveil de Suki jusqu'à la pilule de l'accueil.
+        // Le vrai déverrouillage, jusqu'à l'accueil.
         window.ShowLockScreen(); await Task.Delay(900);
         Find<PasswordBox>(window.Root)!.Password = DemoVault.DefaultPassword;
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync();
-        await ScreenAsync(window, "reveil", [.. Enumerable.Range(1, 45).Select(i => i * 70), 4500]);
+        await ScreenAsync(window, "reveil", [.. Enumerable.Range(1, 12).Select(i => i * 200), 4500]);
         Motion.Force = false;
         host.Settings.LockPhoto = null;
         host.Lock();

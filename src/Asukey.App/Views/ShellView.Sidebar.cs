@@ -242,10 +242,10 @@ public sealed partial class ShellView
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        // 1.0.0 : icônes d'une seule couleur ; la couleur est réservée aux coffres. Leur pilule (1.0.1) est centrée sur les icônes.
+        // 1.0.1 : une couleur par rubrique et par tag. La pilule des coffres est centrée sur les icônes.
         FrameworkElement lead = vault != null
             ? new Grid { Width = 26, Margin = new Thickness(-4, 0, -4, 0), Children = { Ui.VaultPill(vault, 18) } }
-            : Ui.Icon(glyph!, 16, on ? Theme.SideText : Theme.SideIcon);
+            : Ui.Icon(glyph!, 16, Theme.SideGlyph(tag.StartsWith("tag:", StringComparison.Ordinal) ? Theme.FromText(tag[4..].ToLowerInvariant()) : Theme.Hue(tag), on));
         lead.VerticalAlignment = VerticalAlignment.Center; lead.HorizontalAlignment = HorizontalAlignment.Left;
         g.Children.Add(lead);
         var t = new TextBlock { Text = label, FontSize = Theme.NavText, Foreground = Theme.SideText, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };

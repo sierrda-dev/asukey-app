@@ -22,7 +22,7 @@ namespace Asukey.App.Views;
 /// <summary>
 /// Suki partout (1.0.1, remplace la recherche rapide) : sa pilule au-dessus des autres applications, appelée par le
 /// raccourci (Ctrl+Maj+Espace) ou son icône près de l'heure. « Demande à Suki » trouve, copie, ouvre ou propose ; coffre
-/// verrouillé, elle dort et se réveille avec Windows Hello ; pendant un changement de mot de passe, elle reste à côté du
+/// verrouillé, la pilule est sans visage et s'ouvre avec Windows Hello ; pendant un changement de mot de passe, elle reste à côté du
 /// site. Refermée ou verrouillée, elle ne garde rien : ni phrase, ni mot de passe. Ses réponses : SukiWindow.Answers.cs.
 /// </summary>
 internal sealed partial class SukiWindow : Window
@@ -84,7 +84,6 @@ internal sealed partial class SukiWindow : Window
 
         _root.Children.Add(_stage);
         Content = _root;
-        SukiFace.FollowMouse(_root);
         _stage.SizeChanged += (_, _) => Place();
         _root.Loaded += (_, _) => _root.XamlRoot.Changed += (_, _) => Place(); // autre échelle d'affichage
         _root.PreviewKeyDown += OnKey;
@@ -555,17 +554,16 @@ internal sealed partial class SukiWindow : Window
         // Ses yeux au-dessus du bord : leur taille et leur place selon la page.
         var (mood, size, left) = _page switch
         {
-            Page.Welcome or Page.Locked => (_waking ? Mood.Surprised : Mood.Asleep, 116.0, 18.0), Page.Copied => (Mood.Away, 80, 10),
+            Page.Welcome => (Mood.Asleep, 116.0, 18.0), Page.Copied => (Mood.Away, 80, 10),
             Page.Mission => (Mood.Curious, 88, 14), Page.Done => (Mood.Happy, 88, 14), _ => (Mood.Calm, 88, 12),
         };
-        _stage.Wear(HasFace ? mood : null, size, left);
+        _stage.Wear(HasFace && _page != Page.Locked ? mood : null, size, left); // pas d'elle au déverrouillage
         _pill.Child = _page switch
         {
             Page.Ask => BuildAsk(),
             Page.Welcome => Sleeping(T("Choisis d'abord ton coffre"), T("Ça se passe dans la fenêtre d'asukey."), T("Ouvrir asukey"), () => { Dismiss(); _host.ShowWindow(); }),
             Page.Locked => Sleeping(T("Ton coffre est verrouillé"),
-                _notice ?? (CanHello ? HasFace ? T("Réveille-moi avec Windows Hello.") : T("Ouvre-le avec Windows Hello.")
-                    : HasFace ? T("Réveille-moi avec ton mot de passe maître.") : T("Ouvre-le avec ton mot de passe maître.")),
+                _notice ?? (CanHello ? T("Ouvre-le avec Windows Hello.") : T("Ouvre-le avec ton mot de passe maître.")),
                 CanHello ? "Windows Hello" : T("Ouvrir asukey"), () => _ = WakeAsync()),
             Page.Copied => BuildCopied(),
             Page.Mission => BuildMission(),
@@ -591,7 +589,7 @@ internal sealed partial class SukiWindow : Window
     private Grid Sleeping(string title, string detail, string action, Action run)
     {
         var g = Columns(12, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto);
-        g.MinHeight = 92; g.Padding = new Thickness(HasFace ? _stage.Room - 6 : 16, 14, 20, 14);
+        g.MinHeight = 92; g.Padding = new Thickness(_stage.Face != null ? _stage.Room - 6 : 26, 14, 20, 14);
         var heading = Line(title, 16, strong: true);
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
         var text = Ui.V(2, heading, Line(detail, 14, quiet: true));

@@ -41,6 +41,7 @@ internal sealed partial class Suki : Grid
     private bool _hero;          // son grand visage est déjà en tête de la page : la bulle parle sans le répéter
     private bool _unlocked;      // coffre ouvert : avant, les messages restent sans visage
     private string? _unsaved;    // enregistrement en attente : elle le dit tant que ce n'est pas fait
+    private bool _ducked;        // le menu du compte s'ouvre là où elle est : elle lui laisse la place
     private bool _busy;          // sélection de plusieurs éléments : leur pilule prend le bas de la fenêtre
     private (string Text, Action? Undo, Mood Mood)? _message;
     private SukiAdvice? _open;
@@ -54,9 +55,6 @@ internal sealed partial class Suki : Grid
         _coin = new Button { Width = CoinWidth, Height = CoinHeight, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
         _bubble = _talk.Pill; _bubble.MinHeight = Theme.DockHeight; _bubble.CornerRadius = Theme.Pill(Theme.DockHeight);
         _coin.Click += (_, _) => { _open = Ask?.Invoke(); Refresh(); FocusLast(_bubble); };
-        // Sous la souris, elle sourit : c'est elle qu'on va toucher.
-        _coin.PointerEntered += (_, _) => (_coin.Content as SukiFace)?.Set(Mood.Happy);
-        _coin.PointerExited += (_, _) => { if (!_smiling) (_coin.Content as SukiFace)?.Set(_rest); };
         Children.Add(_coin); Children.Add(_talk);
         KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape && _message == null && _open != null) { e.Handled = true; Close(); } };
         _timer = DispatcherQueue.CreateTimer();
@@ -142,6 +140,9 @@ internal sealed partial class Suki : Grid
         _talk.Face?.Set(Mood.Away);
     }
 
+    /// <summary>Un menu s'ouvre en bas de la fenêtre : son conseil se referme, et elle s'efface si le menu arrive jusqu'à elle.</summary>
+    public void Duck(bool on, bool reached = false) { _ducked = on && reached; if (on) _open = null; Refresh(); }
+
     /// <summary>La pilule de sélection est là : Suki lui laisse la place, ses messages passent au-dessus.</summary>
     public void Lift(bool up)
     {
@@ -154,7 +155,7 @@ internal sealed partial class Suki : Grid
     public void Forget()
     {
         _timer.Stop(); _message = null; _undo = null; _open = null; _arrival = null;
-        _hasHome = false; _busy = false; _hero = false; _away = false; _back = false; _rest = Mood.Calm; _unlocked = false; _unsaved = null;
+        _hasHome = false; _busy = false; _ducked = false; _hero = false; _away = false; _back = false; _rest = Mood.Calm; _unlocked = false; _unsaved = null;
         Ask = null;
         Margin = new Thickness(16, 0, 22, Theme.DockBottom);
         Refresh();
@@ -186,7 +187,7 @@ internal sealed partial class Suki : Grid
     {
         if (_held) return;
         object? now = _message is { } m ? (m.Text, m.Undo, m.Mood == Mood.Worried, WithFace) : _unsaved != null ? (_unsaved, WithFace) : _busy ? null : _open;
-        var coin = now == null && Shown && _hasHome && !_busy;
+        var coin = now == null && Shown && _hasHome && !_busy && !_ducked;
         if (coin && !_smiling) (_coin.Content as SukiFace)?.Set(_rest);
         var there = _coin.Visibility == Visibility.Visible && !_leaving;
         // Réglages : la pilule, ou le conseil qu'elle donnait, s'en va d'un même mouvement.

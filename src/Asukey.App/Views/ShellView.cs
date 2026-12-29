@@ -170,6 +170,7 @@ public sealed partial class ShellView : Grid
         var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => { }, accent: true, glyph: "");
         Ui.AccentResources(newItem, blue: true); // le seul bouton bleu de la fenêtre
         newItem.Flyout = ActionPill.Floating(FillNewItemPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
+        ClearOfSuki((Flyout)newItem.Flyout);
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
         Grid.SetColumn(newItem, 5); top.Children.Add(newItem);
@@ -191,6 +192,7 @@ public sealed partial class ShellView : Grid
         _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
         _filterButton.Flyout = ActionPill.Floating(FillFilterPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
+        ClearOfSuki((Flyout)_filterButton.Flyout);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
         listPane.Children.Add(listHead);
         Grid.SetRow(_drafts, 1); listPane.Children.Add(_drafts);

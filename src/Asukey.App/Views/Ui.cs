@@ -1,4 +1,4 @@
-﻿using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -424,6 +424,14 @@ internal static class Ui
         return new Border { Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new SolidColorBrush(Theme.CategoryColor(category)), Child = icon };
     }
 
+    /// <summary>Couleur d'un élément sans logo : la sienne pour un site, celle de sa catégorie sinon.</summary>
+    public static Windows.UI.Color TileHue(string category, string title)
+    {
+        var name = title.Trim().ToLowerInvariant();
+        if (name.StartsWith("www.", StringComparison.Ordinal)) name = name[4..];
+        return category is "login" or "password" && name.Length > 0 ? Theme.FromText(name) : Theme.CategoryColor(category);
+    }
+
     /// <summary>
     /// Tuile neutre des listes (1.0.0) : fond gris très clair ; initiales dans la couleur propre au nom (blanches en
     /// sombre), ou icône de la catégorie. Les logos des sites restent ainsi la seule couleur forte de la liste.
@@ -431,7 +439,9 @@ internal static class Ui
     public static Border QuietTile(string category, string title, double size = 36)
     {
         if (Theme.HighContrast) return Tile(category, title, size);
-        var tile = new Border { Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = Theme.QuietTile };
+        var hue = TileHue(category, title);
+        var ink = new SolidColorBrush(Theme.Dark ? Theme.Mix(hue, Microsoft.UI.Colors.White, 0.6) : Theme.Mix(hue, Microsoft.UI.Colors.Black, 0.35));
+        var tile = new Border { Width = size, Height = size, CornerRadius = Theme.Tile(size), Background = new SolidColorBrush(Theme.Dark ? Theme.Mix(Theme.QuietTile.Color, hue, 0.35) : Theme.Mix(Microsoft.UI.Colors.White, hue, 0.17)) };
         var name = title.Trim();
         if (name.StartsWith("www.", StringComparison.OrdinalIgnoreCase)) name = name[4..];
         if (category is "login" or "password" && name.Length > 0)
@@ -442,11 +452,11 @@ internal static class Ui
             {
                 Text = char.ToUpper(letters[0], Culture) + letters[1..], FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 FontSize = size * (letters.Length > 1 ? 0.38 : 0.44), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Theme.Dark ? Theme.White : new SolidColorBrush(Theme.Mix(Theme.FromText(name.ToLowerInvariant()), Microsoft.UI.Colors.Black, 0.35)),
+                Foreground = ink,
             };
             return tile;
         }
-        var icon = Icon(CategoryGlyph(category), size * 0.5, Theme.Ink2);
+        var icon = Icon(CategoryGlyph(category), size * 0.5, ink);
         icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
         tile.Child = icon;
         return tile;

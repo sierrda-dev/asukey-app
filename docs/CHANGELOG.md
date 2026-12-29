@@ -28,12 +28,13 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Un accueil** : asukey s’ouvre sur une page qui rassemble ce que tu utilises, comme sur iPhone et iPad. Suki y dit une phrase utile, et « Demander » l’appelle.
   - **Champs épinglés** : passe la souris sur un champ d’une fiche et clique sur l’épingle. Il se copie ensuite d’un clic depuis l’accueil, code 2FA compris. Les mots de passe restent masqués.
   - **Favoris, Récents, Souvent utilisés** : des cartes à replier. « Personnaliser l’accueil » choisit lesquelles afficher et dans quel ordre. asukey ne retient que la référence des éléments ouverts, sur cet ordinateur, et tu peux l’effacer.
-- **Un nouveau visage pour Suki** : ses yeux dépassent de la pilule et suivent la souris. Un seul interrupteur la masque, dans Réglages › Apparence.
+- **Un nouveau visage pour Suki** : ses yeux dépassent de la pilule. Elle n’est plus sur l’écran de verrouillage : elle t’attend sur l’accueil. Un seul interrupteur la masque, dans Réglages › Apparence.
   - **Sur une fiche** : quand un mot de passe a fuité, est trop faible ou sert à plusieurs sites, Suki le dit en tête de la fiche, avec « Le changer » et « Ignorer ».
+  - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo, cartes de l’accueil, et menus en bleu et violet.
 - **Suki partout** : appelle Suki depuis n’importe quelle application avec **Ctrl+Maj+Espace**, ou d’un clic sur l’icône d’asukey près de l’heure. Sa pilule s’ouvre au-dessus de ce que tu fais, puis te rend le clavier. Elle remplace la recherche rapide.
   - **Demande à Suki** : « code » et le nom d’un site, « un mot de passe solide », « ajoute une carte », « qu’est-ce qui expire bientôt ? ». Elle propose, Entrée copie ou ouvre. Rien n’est copié avant.
   - **Changer un mot de passe** : l’ancien et le nouveau restent au-dessus du site, prêts à copier, jusqu’à « C’est changé ».
-  - **Coffre verrouillé** : Suki dort. Windows Hello la réveille, sans ouvrir la grande fenêtre.
+  - **Coffre verrouillé** : Windows Hello ouvre le coffre depuis la pilule, sans la grande fenêtre.
   - **Icône près de l’heure** : fermer la fenêtre laisse asukey ouverte, et le verrouillage automatique continue. Clic droit puis « Quitter asukey » pour la fermer. L’icône se retire dans Réglages › Apparence.
   - **Barre des tâches** : clic droit sur asukey pour appeler Suki, générer un mot de passe ou verrouiller (version installée).
   - **Suki et les Réglages** : elle s’en va quand tu ouvres les Réglages, et revient avec un sourire dès que tu retrouves ton coffre.

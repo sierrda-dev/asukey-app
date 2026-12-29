@@ -8,7 +8,7 @@ using Windows.Foundation;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Le coffre s'ouvre (1.0.1) : Suki quitte l'écran de verrouillage, ou le premier démarrage, et glisse jusqu'à la pilule de
+/// Le coffre s'ouvre (1.0.1) : à la fin du premier démarrage, Suki glisse jusqu'à la pilule de
 /// l'accueil. Son corps s'y fond, il ne reste que ses yeux au-dessus du bord.
 /// </summary>
 internal sealed partial class Suki

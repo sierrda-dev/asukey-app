@@ -14,7 +14,8 @@ namespace Asukey.App.Views;
 /// </summary>
 internal sealed partial class ActionPill : Grid
 {
-    private const double Inner = 52, Outer = 62;
+    private const double Inner = 52;
+    public const double Outer = 62;
 
     private readonly Grid _row = new() { Height = Inner, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled }; // flèches ← → entre les actions
     private readonly List<TextBlock> _labels = [];
@@ -31,8 +32,8 @@ internal sealed partial class ActionPill : Grid
 
     public ActionPill()
     {
-        Background = Theme.PillFill; BorderBrush = Theme.PillLine; BorderThickness = new Thickness(1); CornerRadius = Theme.Pill(Outer); Padding = new Thickness(8, 4, 8, 4);
-        RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark; // contour de focus lisible sur la pilule
+        Background = Theme.MenuFill; BorderBrush = Theme.PillLine; BorderThickness = new Thickness(1); CornerRadius = Theme.Pill(Outer); Padding = new Thickness(8, 4, 8, 4);
+        RequestedTheme = ElementTheme.Dark; // contour de focus lisible sur la pilule
         Children.Add(_row);
         SizeChanged += (_, e) => FitLabels(e.NewSize.Width);
     }
@@ -70,7 +71,7 @@ internal sealed partial class ActionPill : Grid
     /// </summary>
     public void Add(string label, string tip, string glyph, Action run, bool danger = false, MenuFlyout? menu = null, bool on = false, bool stay = false)
     {
-        var ink = danger ? Theme.PillDanger : Theme.PillInk;
+        var ink = Theme.MenuInk;
         var text = new TextBlock { Text = label, FontSize = Theme.Caption, FontWeight = on ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, Foreground = ink, HorizontalAlignment = HorizontalAlignment.Center };
         _labels.Add(text);
         var icon = Ui.Icon(glyph, 18, ink); icon.HorizontalAlignment = HorizontalAlignment.Center;
@@ -80,7 +81,7 @@ internal sealed partial class ActionPill : Grid
             Height = Inner, MinWidth = 0, Padding = new Thickness(0), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(0), // 16 : un arrondi plus grand coupait la première lettre
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
         };
-        Ui.Paint(b, on ? Theme.PillOn : Theme.Transparent, on ? Theme.PillOn : Theme.PillHover, ink);
+        Ui.Paint(b, on ? Theme.MenuOn : Theme.Transparent, on ? Theme.MenuOn : Theme.MenuHover, ink);
         AutomationProperties.SetName(b, on ? T("{0} (choisi)", tip) : tip); ToolTipService.SetToolTip(b, tip);
         if (menu != null) b.Flyout = menu;
         else b.Click += (_, _) => { if (!stay) Picked?.Invoke(); run(); };
@@ -94,8 +95,8 @@ internal sealed partial class ActionPill : Grid
     /// <summary>Texte à gauche des actions (« 3 éléments »), avec une précision facultative dessous.</summary>
     public void Caption(string text, string? detail = null)
     {
-        var s = Ui.V(0, new TextBlock { Text = text, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.PillInk });
-        if (detail != null) s.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = Theme.PillInk, Opacity = 0.75 });
+        var s = Ui.V(0, new TextBlock { Text = text, FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.MenuInk });
+        if (detail != null) s.Children.Add(new TextBlock { Text = detail, FontSize = 12, Foreground = Theme.MenuInk, Opacity = 0.75 });
         s.Margin = new Thickness(12, 0, 10, 0); s.VerticalAlignment = VerticalAlignment.Center;
         s.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         _wanted += Math.Max(s.DesiredSize.Width, 40);
@@ -117,7 +118,7 @@ internal sealed partial class ActionPill : Grid
     public void Separator()
     {
         _wanted += 9;
-        var line = new Border { Width = 1, Height = 32, Margin = new Thickness(4, 0, 4, 0), Background = Theme.PillRule, VerticalAlignment = VerticalAlignment.Center };
+        var line = new Border { Width = 1, Height = 32, Margin = new Thickness(4, 0, 4, 0), Background = Theme.MenuRule, VerticalAlignment = VerticalAlignment.Center };
         _row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         SetColumn(line, _row.ColumnDefinitions.Count - 1); _row.Children.Add(line);
     }
