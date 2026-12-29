@@ -124,16 +124,14 @@ private struct Sidebar: View {
                         section("Tags", open: $tagsOpen)
                         if tagsOpen { ForEach(model.tags, id: \.self) { row($0, "tag", .tag($0)) } }
                     }
+                    // Dans la partie qui défile : en paysage, elles cacheraient les tags.
+                    row("Archives", "archivebox", .archive).padding(.top, 14)
+                    row("Corbeille", "trash", .trash)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(alignment: .leading, spacing: 2) {
-                row("Archives", "archivebox", .archive)
-                row("Corbeille", "trash", .trash)
-                SideAccount().padding(.top, 8)
-            }
-            .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 12)
+            SideAccount().padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 12)
         }
         .overlay {
             ZStack(alignment: .bottomLeading) {
@@ -205,7 +203,7 @@ private struct Sidebar: View {
             HStack(spacing: 10) { label() }
                 .font(.body.weight(on ? .semibold : .regular)).lineLimit(1)
                 .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
                 .background(Capsule().fill(Color.primary.opacity(on ? 0.1 : 0)))
                 .contentShape(Capsule())
         }
