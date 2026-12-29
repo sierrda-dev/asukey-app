@@ -325,6 +325,7 @@ internal sealed partial class HomeView : Grid
         var b = new Button
         {
             Content = face, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
         Ui.Paint(b, Theme.PinFill, Theme.PinHover, Theme.PinInk, Theme.HighContrast ? Theme.PinInk : Theme.Transparent);
@@ -375,18 +376,13 @@ internal sealed partial class HomeView : Grid
     private Grid? Tip()
     {
         if (Layout.TipClosed || !_host.Settings.BrowserBridge || _host.Settings.Browsers.Count > 0) return null;
-        Brush blue = Theme.HighContrast ? Theme.PillFill : new LinearGradientBrush
-        {
-            StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
-            GradientStops = { new GradientStop { Color = Theme.Parse("#2563EB"), Offset = 0 }, new GradientStop { Color = Theme.IdFill.Color, Offset = 1 } },
-        };
         TextBlock Line(string text, double size, bool strong) => new() { Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Theme.IdInk, TextWrapping = TextWrapping.Wrap };
         var go = Suki.PillButton(T("Connecter…"), () => _host.Run(ConnectAsync()));
         if (!Theme.HighContrast) Ui.Paint(go, Theme.White, new SolidColorBrush(Theme.Parse("#E9E4FF")), new SolidColorBrush(Theme.Parse("#3A2AA8")));
         go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new Thickness(0, 10, 0, 0);
         var text = Ui.V(4, Line(HasFace ? T("Le conseil de Suki") : T("Conseil"), Theme.Caption, true), Line(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), Theme.BodyLarge, true), go);
         text.Margin = new Thickness(22, 18, HasFace ? 190 : 60, 20);
-        var g = new Grid { Background = blue, CornerRadius = new CornerRadius(20), Children = { text } };
+        var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = new CornerRadius(20), Children = { text } };
         if (HasFace) g.Children.Add(new SukiFace(120, Mood.Happy, whole: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 52, -10) });
         var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);

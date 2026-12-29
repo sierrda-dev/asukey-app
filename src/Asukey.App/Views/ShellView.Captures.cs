@@ -67,7 +67,7 @@ public sealed partial class ShellView
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Category == Categories.Card) is { } card) home.TogglePin(card.Id, "number");
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Field("username").Length > 0) is { } named) home.TogglePin(named.Id, "username");
         Navigate("home"); await Shot("accueil"); await ScreenAsync(window, "accueil", 1200);
-        Navigate("all"); await Task.Delay(500); HomeShown = false; Navigate("home"); await ScreenAsync(window, "accueil-entree", 140, 260, 420, 1400);
+        Navigate("all"); await Task.Delay(500); Motion.Force = true; HomeShown = false; Navigate("home"); await ScreenAsync(window, "accueil-entree", 140, 260, 420, 1400); Motion.Force = false;
         Find<ScrollViewer>(_main.Child)!.ChangeView(null, 4000, null, true); await Shot("accueil-bas");
         Navigate("home"); await Task.Delay(700); await Menu(_newItem, "accueil-nouvel-element"); await ScreenAsync(window, "accueil-menu-ferme", 600);
         await Dialog(((HomeView)_main.Child).CaptureCustomizeAsync, "accueil-personnaliser");
