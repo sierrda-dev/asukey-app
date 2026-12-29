@@ -302,7 +302,7 @@ internal sealed partial class Suki : Grid
         var hero = new SukiPill { Fold = fold };
         var pill = hero.Pill;
         if (folded) { pill.Background = Theme.Transparent; pill.BorderThickness = new Thickness(0); } // repliée : la page garde son titre et son bouton
-        pill.MinHeight = folded ? 0 : 116; pill.CornerRadius = Theme.Pill(116); pill.Child = g;
+        pill.MinHeight = folded ? 0 : 116; pill.CornerRadius = folded ? default : Theme.Pill(116); pill.Child = g;
         void Pad(bool narrow)
         {
             if (face) hero.Fit(narrow ? small : wide, narrow ? 24 : 34);
@@ -317,7 +317,7 @@ internal sealed partial class Suki : Grid
             if (narrow == stacked) return;
             stacked = narrow;
             Pad(narrow);
-            pill.CornerRadius = Theme.Pill(narrow ? 72 : 116);
+            pill.CornerRadius = folded ? default : Theme.Pill(narrow ? 72 : 116);
             if (action == null) return;
             SetColumn(action, narrow ? 0 : 1); SetRow(action, narrow ? 1 : 0);
             action.Margin = new Thickness(0, narrow ? 14 : 0, 0, 0);

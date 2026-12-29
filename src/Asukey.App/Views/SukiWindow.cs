@@ -556,7 +556,7 @@ internal sealed partial class SukiWindow : Window
         var (mood, size, left, top) = _page switch
         {
             Page.Welcome => (Mood.Asleep, 34.0, 28.0, (double?)null), Page.Copied => (Mood.Away, 22, 20, null),
-            Page.Mission => (Mood.Curious, 28, 26, 20), Page.Done => (Mood.Happy, 28, 26, 20), _ => (Mood.Calm, 22, 24, 15),
+            Page.Mission => (Mood.Curious, 28, 26, 20), Page.Done => (Mood.Happy, 28, 26, 20), _ => (Mood.Calm, 22, 24, 17.5),
         };
         _stage.Wear(HasFace && _page != Page.Locked ? mood : null, size, left, top); // pas d'elle au déverrouillage
         _pill.Child = _page switch
