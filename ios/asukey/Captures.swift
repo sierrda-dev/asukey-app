@@ -9,6 +9,8 @@ import UIKit
 enum Captures {
     /// Une touche tapée sur l'écran verrouillé, pour photographier la vague.
     static let typing = Notification.Name("captures.saisie")
+    /// Ouvre (true) ou ferme la barre latérale de l'iPad.
+    static let menu = Notification.Name("captures.menu")
     /// Fait comme si Face ID était configuré, ce que le simulateur ne propose pas.
     static var faceID = false
     /// Montre un coffre partagé dont le fichier ne s'ouvre pas.
@@ -81,7 +83,15 @@ enum Captures {
             model.tab = .items
             await snap("08-elements")
             model.paths[.items] = [.filter(.all)]
+            if model.sidebar, let ref = model.vault?.vaults.last { model.go(.vault(ref.id)) }
             await snap("09-liste")
+            if model.sidebar && pose == "portrait" {
+                NotificationCenter.default.post(name: menu, object: true)
+                await snap("09-menu")
+                NotificationCenter.default.post(name: menu, object: false)
+                await wait(0.6)
+            }
+            model.paths[.items] = [.filter(.all)]
             model.openPill = .filter
             await snap("10-filtrer")
             model.openPill = nil

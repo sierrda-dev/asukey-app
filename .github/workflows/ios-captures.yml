@@ -32,17 +32,21 @@ jobs:
           if-no-files-found: error
 
   ipad:
-    name: Captures iPad
+    name: Captures iPad (${{ matrix.pose }})
+    strategy:
+      fail-fast: false
+      matrix:
+        pose: [portrait, paysage]
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - name: Compiler et capturer
-        run: ios/scripts/captures.sh captures-ipad iPad portrait
+        run: ios/scripts/captures.sh captures-ipad iPad ${{ matrix.pose }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: captures-ipad
+          name: captures-ipad-${{ matrix.pose }}
           path: ios/captures-ipad/
           if-no-files-found: error
 

@@ -49,30 +49,38 @@ struct Columns<Root: View>: View {
     }
 
     private var split: some View {
-        let path = model.paths[tab] ?? []
-        let detail = ColumnPath.detail(path)
-        return NavigationSplitView(columnVisibility: .constant(.all)) {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
             NavigationStack(path: Binding { ColumnPath.list(model.paths[tab] ?? []) } set: {
                 model.paths[tab] = $0 + ColumnPath.detail(model.paths[tab] ?? [])
             }) { root().itemDestinations(in: .list) }
                 .toolbar(removing: .sidebarToggle)
                 .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 440)
         } detail: {
-            Group {
-                if case .item(let id)? = detail.first {
-                    NavigationStack(path: Binding { Array(ColumnPath.detail(model.paths[tab] ?? []).dropFirst()) } set: { rest in
-                        let now = model.paths[tab] ?? []
-                        guard ColumnPath.detail(now).first == .item(id) else { return }   // une autre fiche vient de s'ouvrir
-                        model.paths[tab] = ColumnPath.list(now) + [.item(id)] + rest
-                    }) { ItemDetailView(itemId: id).itemDestinations(in: .detail) }
-                        .id(id)
-                } else {
-                    NothingOpen()
-                }
-            }
-            .environment(\.column, .detail)
+            DetailColumn(tab: tab)
         }
         .navigationSplitViewStyle(.balanced)
+    }
+}
+
+/// La colonne de droite : la fiche ouverte dans l'onglet.
+struct DetailColumn: View {
+    @EnvironmentObject var model: AppModel
+    let tab: AppModel.TabID
+
+    var body: some View {
+        Group {
+            if case .item(let id)? = ColumnPath.detail(model.paths[tab] ?? []).first {
+                NavigationStack(path: Binding { Array(ColumnPath.detail(model.paths[tab] ?? []).dropFirst()) } set: { rest in
+                    let now = model.paths[tab] ?? []
+                    guard ColumnPath.detail(now).first == .item(id) else { return }   // une autre fiche vient de s'ouvrir
+                    model.paths[tab] = ColumnPath.list(now) + [.item(id)] + rest
+                }) { ItemDetailView(itemId: id).itemDestinations(in: .detail) }
+                    .id(id)
+            } else {
+                NothingOpen()
+            }
+        }
+        .environment(\.column, .detail)
     }
 }
 
@@ -158,6 +166,11 @@ extension AppModel {
     /// Ouvre une rubrique depuis une fiche : à gauche si la fiche reste à droite.
     func open(filter: Filter) {
         let now = paths[tab] ?? []
+        if sidebar {   // la rubrique est dans la barre latérale : on y va, sans fermer la fiche
+            paths[.items] = [.filter(filter)] + ColumnPath.detail(now)
+            tab = .items
+            return
+        }
         paths[tab] = split ? [.filter(filter)] + ColumnPath.detail(now) : now + [.filter(filter)]
     }
 

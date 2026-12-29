@@ -35,7 +35,7 @@ extension AppModel {
     /// Ouvre ou ferme une pilule de la barre du haut. Sur l'accueil, tant que la pilule de Suki est à l'écran, c'est elle qui
     /// s'ouvre avec ces actions : une seconde pilule noire la recouvrirait.
     func toggle(_ pill: OpenPill) {
-        if pill == .account || pill == .newItem, sukiInReach { sukiPage = pill == .account ? .account : .add; return }
+        if pill == .newItem || pill == .account && !sidebar, sukiInReach { sukiPage = pill == .account ? .account : .add; return }
         withAnimation(Motion.pop) { openPill = openPill == pill ? nil : pill }
     }
 
@@ -131,8 +131,8 @@ private struct PillLayer: ViewModifier {
 
     private var visible: OpenPill? {
         guard let open = model.openPill else { return nil }
-        // En deux colonnes, le compte et « Nouvel élément » sont au-dessus de la liste.
-        return open == own || column != .detail && (open == .account || open == .newItem) ? open : nil
+        // En deux colonnes, le compte et « Nouvel élément » sont au-dessus de la liste ; avec la barre latérale, le compte y est.
+        return open == own || column != .detail && (open == .account && !model.sidebar || open == .newItem) ? open : nil
     }
 
     private func close() { withAnimation(Motion.pop) { model.openPill = nil } }

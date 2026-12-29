@@ -4,6 +4,7 @@
 #   scripts/captures.sh [dossier] [modèle] [postures]     (par défaut : captures, « iPhone 17 »)
 #
 # Avec des postures, moins d'écrans mais chacun dans chaque posture, en clair : « portrait » pour un iPad,
+# « paysage » aussi, mais seul : le simulateur refuse de tourner, l'app est alors compilée pour cette orientation ;
 # « ferme,demi,ouvert » pour iPhone Duo (Xcode 27.1), que duo-hinge plie en cours de route.
 #
 # L'app est compilée avec -DCAPTURES : ce mode, qui ouvre le coffre d'exemple sans rien demander, n'existe pas dans l'app
@@ -20,14 +21,16 @@ OUT=$(cd "$OUT" && pwd)
 WORK=$(mktemp -d)
 mkdir "$WORK/demandes"
 
+TURNED=()
+if [ "$POSES" = paysage ]; then TURNED=(INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad=UIInterfaceOrientationLandscapeRight INFOPLIST_KEY_UIRequiresFullScreen=YES); fi
 xcodebuild -project asukey.xcodeproj -scheme asukey -configuration Release -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath "$WORK/build" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO ARCHS="$(uname -m)" \
-  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CAPTURES' -quiet build
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) CAPTURES' ${TURNED[@]+"${TURNED[@]}"} -quiet build
 APP=$(find "$WORK/build/Build/Products" -maxdepth 2 -name asukey.app | head -1)
 
 ID=$(xcrun simctl list devices available -j | python3 -I -c '
 import json, sys
-found = [d["udid"] for r, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in ds if d["name"] == sys.argv[1] or sys.argv[1] == "iPad" and d["name"].startswith("iPad Pro 1")]
+found = [d["udid"] for r, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in r for d in ds if d["name"] == sys.argv[1] or sys.argv[1] == "iPad" and d["name"].startswith("iPad Air 11")]
 sys.exit("Simulateur absent : " + sys.argv[1]) if not found else print(found[-1])' "$MODEL")
 xcrun simctl boot "$ID" 2>/dev/null || true
 xcrun simctl bootstatus "$ID" -b > /dev/null

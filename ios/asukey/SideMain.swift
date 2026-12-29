@@ -1,0 +1,270 @@
+import CoffreKit
+import SwiftUI
+import UIKit
+
+// iPad en grand : trois colonnes, comme l'app Mac. À gauche les rubriques, les coffres dans leur couleur, les tags, puis les archives,
+// la corbeille et le compte ; au milieu la liste ; à droite la fiche. Fenêtre étroite, iPhone et iPhone Duo gardent leurs onglets.
+// L'état reste dans `AppModel.tab` et `AppModel.paths` : changer la taille de la fenêtre ne perd ni la rubrique ni la fiche.
+
+extension AppModel {
+    /// Barre latérale à la place des onglets.
+    var sidebar: Bool { split && UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Rubrique affichée par l'onglet Éléments quand la barre latérale remplace sa première page.
+    var itemsFilter: Filter {
+        if case .filter(let f)? = paths[.items]?.first { return f }
+        return .all
+    }
+
+    func go(_ f: Filter) {
+        openPill = nil
+        paths[.items] = [.filter(f)]
+        tab = .items
+    }
+
+    func go(_ t: TabID) {
+        openPill = nil
+        if tab == t { paths[t] = [] }
+        tab = t
+    }
+
+    /// Coffre partagé qui ne s'ouvre pas : le toucher de l'avertissement mène au choix du fichier.
+    func fault(_ ref: Vault.VaultRef) -> String? {
+        #if CAPTURES
+        if Captures.brokenVault && ref.id != vault?.vaults.first?.id { return "Fichier partagé illisible" }
+        #endif
+        guard ref.shared else { return nil }
+        switch ref.status {
+        case "missing": return "Fichier partagé introuvable"
+        case "invalid": return "Fichier partagé illisible"
+        default: return nil
+        }
+    }
+}
+
+struct SideMain: View {
+    @EnvironmentObject var model: AppModel
+    @State private var columns = NavigationSplitViewVisibility.all
+    /// Assez large pour les trois colonnes ; sinon la barre latérale s'ouvre par-dessus et se referme au choix.
+    @State private var wide = true
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columns) {
+            Sidebar { if !wide { withAnimation { columns = .doubleColumn } } }
+                .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 320)
+        } content: {
+            ListColumn(tab: model.tab)
+                .navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 420)
+        } detail: {
+            DetailColumn(tab: model.tab)
+        }
+        .navigationSplitViewStyle(.balanced)
+        .onGeometryChange(for: Bool.self) { $0.size.width > 1000 } action: { wide = $0; columns = $0 ? .all : .doubleColumn }
+        #if CAPTURES
+        .onReceive(NotificationCenter.default.publisher(for: Captures.menu)) { columns = $0.object as? Bool == true ? .all : .doubleColumn }
+        #endif
+    }
+}
+
+/// La colonne du milieu : l'accueil, une rubrique, la Sentinelle ou la recherche.
+private struct ListColumn: View {
+    @EnvironmentObject var model: AppModel
+    let tab: AppModel.TabID
+
+    var body: some View {
+        switch tab {
+        case .home: stack { HomeView().mainToolbar() }
+        case .sentinel: stack { SentinelView().mainToolbar() }
+        case .search: stack { SearchView() }
+        case .items:
+            let f = model.itemsFilter
+            // La rubrique est la première page : pas de bouton Retour vers la liste des rubriques, déjà à gauche.
+            NavigationStack(path: Binding { rest(model.paths[.items] ?? []) } set: {
+                guard model.itemsFilter == f else { return }   // une autre rubrique vient de s'ouvrir
+                model.paths[.items] = [.filter(f)] + $0 + ColumnPath.detail(model.paths[.items] ?? [])
+            }) { ItemListView(filter: f).itemDestinations(in: .list) }
+                .id(f)
+        }
+    }
+
+    private func rest(_ path: [Route]) -> [Route] { Array(ColumnPath.list(path).dropFirst()) }
+
+    private func stack<Root: View>(@ViewBuilder _ root: () -> Root) -> some View {
+        NavigationStack(path: Binding { ColumnPath.list(model.paths[tab] ?? []) } set: {
+            model.paths[tab] = $0 + ColumnPath.detail(model.paths[tab] ?? [])
+        }) { root().itemDestinations(in: .list) }
+            .id(tab)
+    }
+}
+
+/// La même barre latérale que sur le Mac : la rubrique ouverte est une capsule grise, la couleur est réservée aux coffres et à la
+/// pastille de la Sentinelle.
+private struct Sidebar: View {
+    @EnvironmentObject var model: AppModel
+    @AppStorage("sidebarVaultsOpen") private var vaultsOpen = true
+    @AppStorage("sidebarTagsOpen") private var tagsOpen = true
+    @State private var managing: ManagedVault?
+    /// Une rubrique vient d'être choisie.
+    let chosen: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    tab("Accueil", "house", .home)
+                    tab("Rechercher", "magnifyingglass", .search)
+                    row("Tous les éléments", "square.grid.2x2", .all)
+                    row("Favoris", "star", .favorites)
+                    tab("Sentinelle", "shield", .sentinel)
+                    section("Coffres", open: $vaultsOpen, add: model.offline ? nil : { managing = ManagedVault(id: "") })
+                    if vaultsOpen, let all = model.vault?.vaults {
+                        ForEach(all.filter { !$0.shared } + all.filter(\.shared)) { vaultRow($0) }
+                    }
+                    if !model.tags.isEmpty {
+                        section("Tags", open: $tagsOpen)
+                        if tagsOpen { ForEach(model.tags, id: \.self) { row($0, "tag", .tag($0)) } }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(alignment: .leading, spacing: 2) {
+                row("Archives", "archivebox", .archive)
+                row("Corbeille", "trash", .trash)
+                SideAccount().padding(.top, 8)
+            }
+            .padding(.horizontal, 12).padding(.top, 6).padding(.bottom, 12)
+        }
+        .overlay {
+            ZStack(alignment: .bottomLeading) {
+                if model.openPill != nil {
+                    Color.clear.contentShape(Rectangle())
+                        .onTapGesture { withAnimation(Motion.pop) { model.openPill = nil } }
+                        .accessibilityLabel("Fermer").accessibilityAddTraits(.isButton)
+                }
+                if model.openPill == .account {
+                    ActionPill(rows: PillAction.account(model).map { a in a.after { withAnimation(Motion.pop) { model.openPill = nil } } }.rows(of: 2))
+                        .transition(Motion.popping(from: .bottomLeading))
+                        .padding(.leading, 12).padding(.bottom, 12 + SideAccount.height + 8)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+        .sheet(item: $managing) { m in VaultEditSheet(vaultId: m.id).environmentObject(model) }
+    }
+
+    // MARK: Lignes
+
+    private func tab(_ title: String, _ symbol: String, _ t: AppModel.TabID) -> some View {
+        let alerts = t == .sentinel ? model.alertIds.count : 0
+        return line(on: model.tab == t) { model.go(t) } label: {
+            Image(systemName: symbol).frame(width: 30)
+            Text(title)
+            Spacer(minLength: 4)
+            if alerts > 0 {
+                Text(alerts > 99 ? "99+" : "\(alerts)").font(.footnote.weight(.bold)).monospacedDigit().foregroundStyle(.white)
+                    .padding(.horizontal, 7).frame(minWidth: 23, minHeight: 23).background(Capsule().fill(Theme.alert))
+            }
+        }
+        .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
+    }
+
+    private func row(_ title: String, _ symbol: String, _ f: Filter) -> some View {
+        line(on: isOpen(f)) { model.go(f) } label: {
+            Image(systemName: symbol).frame(width: 30)
+            Text(title)
+            Spacer(minLength: 4)
+        }
+    }
+
+    private func vaultRow(_ ref: Vault.VaultRef) -> some View {
+        let fault = model.fault(ref)
+        return line(on: isOpen(.vault(ref.id))) { model.go(.vault(ref.id)) } label: {
+            VaultPill(ref: ref, height: 20).frame(width: 30)
+            Text(ref.name)
+            if ref.shared && fault == nil { Image(systemName: ref.status == "revoked" ? "person.2.slash" : "person.2").font(.footnote).foregroundStyle(Theme.quiet).accessibilityLabel("Coffre partagé") }
+            Spacer(minLength: fault == nil ? 4 : 40)
+        }
+        .overlay(alignment: .trailing) {
+            if let fault {
+                Button { managing = ManagedVault(id: ref.id) } label: {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.alert).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Réparer \(ref.name) : \(fault)")
+            }
+        }
+        .contextMenu { Button("Modifier le coffre…", systemImage: "slider.horizontal.3") { managing = ManagedVault(id: ref.id) } }
+    }
+
+    private func isOpen(_ f: Filter) -> Bool { model.tab == .items && model.itemsFilter == f }
+
+    private func line<L: View>(on: Bool, _ run: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+        Button { run(); chosen() } label: {
+            HStack(spacing: 10) { label() }
+                .font(.body.weight(on ? .semibold : .regular)).lineLimit(1)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(Capsule().fill(Color.primary.opacity(on ? 0.1 : 0)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Titre d'une section repliable, et son bouton d'ajout.
+    private func section(_ title: String, open: Binding<Bool>, add: (() -> Void)? = nil) -> some View {
+        HStack(spacing: 0) {
+            Button { withAnimation(.easeOut(duration: 0.18)) { open.wrappedValue.toggle() } } label: {
+                HStack(spacing: 7) {
+                    Text(title).font(.subheadline.weight(.medium))
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).rotationEffect(.degrees(open.wrappedValue ? 0 : -90))
+                }
+                .frame(minHeight: 40).contentShape(Rectangle())
+            }
+            .accessibilityLabel(title)
+            .accessibilityValue(open.wrappedValue ? "déplié" : "replié")
+            Spacer(minLength: 0)
+            if let add {
+                Button(action: add) { Image(systemName: "plus").font(.subheadline.weight(.semibold)).frame(width: 40, height: 40).contentShape(Rectangle()) }
+                    .accessibilityLabel("Nouveau coffre")
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.quiet)
+        .padding(.leading, 14).padding(.trailing, 2).padding(.top, 10)
+    }
+}
+
+/// Le compte, en bas de la barre latérale : photo et nom dans une pilule violette, qui ouvre ses actions au-dessus d'elle.
+private struct SideAccount: View {
+    @EnvironmentObject var model: AppModel
+    static let height: CGFloat = 54
+
+    var body: some View {
+        let name = model.vault?.profileName ?? "", open = model.openPill == .account
+        let state = model.offline ? "Hors ligne" : model.pendingSave ? "Enregistrement en attente" : nil
+        Button { model.toggle(.account) } label: {
+            HStack(spacing: 10) {
+                Avatar(name: name, photo: model.vault?.profilePhoto, size: 40)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(name.isEmpty ? "Mon compte" : name).font(.subheadline.weight(.semibold))
+                    if let state { Text(state).font(.caption).foregroundStyle(Theme.idMuted) }
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.up").font(.caption.weight(.bold)).foregroundStyle(Theme.idMuted).rotationEffect(.degrees(open ? 180 : 0))
+            }
+            .foregroundStyle(Theme.idInk)
+            .padding(.leading, 7).padding(.trailing, 16)
+            .frame(height: Self.height)
+            .background(Capsule().fill(Theme.idFill))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel("Compte, générateur et réglages")
+        .accessibilityValue(state ?? "")
+    }
+}
