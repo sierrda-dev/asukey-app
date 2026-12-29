@@ -1039,6 +1039,8 @@ public sealed class ItemDetail : Grid
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
         Grid.SetColumn(right, 1); row.Children.Add(right);
+        // Fiche étroite : les icônes et l'indicateur suffisent, « Copier » prendrait la place de la valeur (un clic copie toujours).
+        if (copy != null && always != null && more.Children.Count > 1) row.SizeChanged += (_, e) => copyText.Visibility = e.NewSize.Width < 520 ? Visibility.Collapsed : Visibility.Visible;
         // Indicateur (robustesse, œil, secondes, icône de clé d'accès), calé à droite et toujours visible.
         if (always != null) { Grid.SetColumn(always, 2); always.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(always); }
 
