@@ -90,7 +90,7 @@ public sealed partial class ShellView
         await Menu(_newItem, "fiche-alerte-nouvel-element");
         Select(Id("Voyages Alizé")); window.Suki.CaptureAsk(); await ScreenAsync(window, "suki-conseil"); await Shot("suki-conseil");
         _host.Breaches = new Dictionary<string, int> { [S.Get(Id("Mutuelle Azur"))!.Field("password")] = 12 };
-        InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite");
+        InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite"); FoldSuki(true); await Shot("suki-repliee"); await ScreenAsync(window, "suki-repliee", 500); Navigate("home"); await Shot("accueil-repliee"); Navigate("watchtower"); await Shot("sentinelle-repliee"); FoldSuki(false); Navigate("all"); Select(Id("Mutuelle Azur"));
         window.Suki.Say(T("Mot de passe copié")); window.Suki.LookAway(); await Shot("suki-copie"); await Task.Delay(2500);
         _host.Breaches = null; InvalidateReport(); CurrentReport(); Select(Id("Marché Vert"));
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");

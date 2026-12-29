@@ -108,12 +108,13 @@
   /* Suki : en bas à droite ; elle porte les conseils et les messages courts. */
   #suki { position: absolute; z-index: 9; right: 14px; bottom: 14px; left: 14px; display: flex; justify-content: flex-end; pointer-events: none; }
   #suki > * { position: static; pointer-events: auto; transform-origin: calc(100% - 34px) 100%; }
-  #suki .coin { width: 68px; height: 40px; padding: 0; border-radius: 20px; display: grid; place-items: center; }
-  #suki .coin:hover { background: color-mix(in srgb, var(--pill) 82%, var(--pillInk)); }
+  #suki .coin { width: 46px; height: 62px; padding: 0; border-radius: 16px; display: grid; place-items: center; background: none; box-shadow: none; }
+  #suki .coin:hover { background: var(--hover); }
+  #suki .suki { flex: none; width: 40px; height: 48px; padding: 0; border-radius: 14px; display: grid; place-items: center; }
   #suki .coin:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-  .say { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 8px 11px 8px 6px; border-radius: 30px; max-width: 100%; }
+  .say { display: flex; align-items: center; gap: 4px; min-height: 60px; padding: 8px 11px 8px 12px; border-radius: 30px; max-width: 100%; }
   .say.plain { padding-left: 20px; }
-  .say.short { padding-right: 24px; pointer-events: none !important; }
+  .say.short { padding-right: 24px; }
   .say.short.plain { min-height: 44px; }
   .say p { margin: 0; flex: 1; font-size: 13px; padding-right: 8px; }
   .say p b { display: block; font-size: 14px; font-weight: 600; }
@@ -124,7 +125,7 @@
   /* Association, verrouillé, hors ligne */
   .gate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 60px 40px; text-align: center; }
   .gate img { width: 64px; height: 64px; }
-  .gate .hello { width: 124px; height: 72px; border-radius: 36px; background: var(--pill); color: var(--pillInk); display: grid; place-items: center; margin-bottom: 6px; }
+  .gate .hello { margin-bottom: 8px; line-height: 0; }
   .gate h2 { margin: 0; font-size: 20px; font-weight: 600; }
   .gate p { margin: 0 0 6px; color: var(--muted); max-width: 400px; }
   .gate input { height: 42px; width: 230px; border-radius: 21px; border: 1px solid var(--edge); background: var(--layer); color: var(--ink); text-align: center;

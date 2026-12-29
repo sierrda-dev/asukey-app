@@ -1,27 +1,27 @@
-// asukey — Suki, la mascotte pilule (1.0.0), et les couleurs des pilules : mêmes dessins et mêmes valeurs que
-// l'application (Views/Suki.cs, Theme.Pill*). Chargé avant content.js, autofill.js et popup.js. Aucun accès au coffre.
+// asukey — Suki, la mascotte serrure (1.0.1), et les couleurs des pilules : mêmes dessins et mêmes valeurs que
+// l'application (Views/SukiFace.cs, Theme.Pill*). Chargé avant content.js, autofill.js et popup.js. Aucun accès au coffre.
 (() => {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
-  // Visage dans un dessin de 96 × 56 : [tracé, épaisseur]. Traits ronds, deux yeux et une bouche.
-  const eye = (x, y, half, thick) => [`M${x} ${y - half}V${y + half}`, thick];
-  const eyes = (dx, dy, half, thick) => [eye(36 + dx, 25 + dy, half, thick), eye(60 + dx, 25 + dy, half, thick)];
-  const curve = (x, y, half, ends, bend, thick) => [`M${x - half} ${y + ends}Q${x} ${y + bend} ${x + half} ${y + ends}`, thick];
-  const MOODS = {
-    calm: [...eyes(0, 0, 4.5, 8), curve(48, 38, 4, 0, 3.5, 2.8)],
-    curious: [...eyes(-8, 1, 4.5, 8), curve(40, 39, 4, 0, 3.5, 2.8)],
-    worried: [...eyes(0, -1, 6, 9), curve(48, 39, 3.5, 1.5, -2, 2.8)],
-    focused: [...eyes(5, 1, 1.8, 8), curve(53, 39, 3, 0, 0, 2.8)],
-    away: [...eyes(12, -5, 4.5, 8), ['M60 35h.01', 5.5]],
-    happy: [curve(36, 25, 5.5, 2.5, -6, 4), curve(60, 25, 5.5, 2.5, -6, 4), curve(48, 38, 5.5, -1, 5.5, 3)],
-    asleep: [curve(36, 28, 5, -1, 4, 3.6), curve(60, 28, 5, -1, 4, 3.6)],
+  // La serrure d'asukey avec deux yeux, dans un dessin de 34 × 47 : seule la forme des yeux change selon l'humeur.
+  const eyes = draw => [draw(11.6, -1), draw(22.4, 1)].join('');
+  const tall = (half, dx = 0) => eyes(x => `M${x + dx} ${15 - half}V${15 + half}`);
+  const SMILE = eyes(x => `M${x - 2.9} 16.3Q${x} 11.2 ${x + 2.9} 16.3`);
+  const MOODS = { // [tracé, épaisseur]
+    calm: [tall(1.32), 4.1], curious: [tall(2.15), 4.1], focused: [tall(0.01), 4.1], away: [tall(1.32, 3.6), 4.1],
+    worried: [eyes((x, side) => `M${x - 2.5} ${15 - 1.75 * side}L${x + 2.5} ${15 + 1.75 * side}`), 2.4],
+    happy: [SMILE, 2.4], asleep: [eyes(x => `M${x - 2.7} 15.5h5.4`), 2.4],
   };
-  /** Visage de Suki, dans la couleur du texte autour. Décor : le texte à côté dit tout. */
-  function face(mood = 'calm', width = 84) {
-    const svg = document.createElementNS(NS, 'svg');
-    const set = (n, a) => { for (const k in a) n.setAttribute(k, a[k]); return n; };
-    set(svg, { viewBox: '0 0 96 56', width, height: Math.round(width * 56 / 96), fill: 'none', stroke: 'currentColor', 'stroke-linecap': 'round', 'aria-hidden': 'true', 'data-mood': mood });
-    for (const [d, w] of MOODS[mood] || MOODS.calm) svg.appendChild(set(document.createElementNS(NS, 'path'), { d, 'stroke-width': w }));
+  /** Suki, à <width> px de large : couleur du texte dans une pilule, de la pilule quand elle est posée sur la page (bare). */
+  function face(mood = 'calm', width = 26, bare = false) {
+    const make = (n, a, ...kids) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
+    const [skin, ink] = bare ? ['var(--pill)', 'var(--pillInk)'] : ['var(--pillInk)', 'var(--pill)'];
+    const [d, thick] = MOODS[mood] || MOODS.calm;
+    const svg = make('svg', { viewBox: '0 0 34 47', width, height: Math.round(width * 47 / 34), 'aria-hidden': 'true', 'data-mood': mood },
+      make('path', { d: 'M10.17 30.35A16.8 16.8 0 0 0 26.02 29.17L32.05 44.58Q33 47 30.4 47H10.6Q8 47 8.34 44.42z' }),
+      make('circle', { cx: 17, cy: 15, r: 15 }), make('path', { d, 'stroke-width': thick, 'stroke-linecap': 'round' }));
+    // Par le style, pas par un attribut : les variables n'y sont pas lues.
+    svg.style.fill = skin; Object.assign(svg.lastChild.style, { fill: 'none', stroke: ink });
     return svg;
   }
   // Pilule noire en clair, blanche en sombre. Le filet la garde visible sur une page de la même couleur.

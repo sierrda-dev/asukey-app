@@ -19,7 +19,7 @@ namespace Asukey.App.Views;
 /// </summary>
 internal sealed partial class HomeView : Grid
 {
-    private const double Gap = 14, Side = 28, Widest = 1120, FaceSize = 92, PillHeight = 68;
+    private const double Gap = 14, Side = 28, Widest = 1120, FaceSize = 28, PillHeight = 68;
 
     private readonly AppHost _host;
     private readonly ShellView _shell;
@@ -49,8 +49,8 @@ internal sealed partial class HomeView : Grid
         _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _suki.Pill.MinHeight = PillHeight; _suki.Pill.CornerRadius = Theme.Pill(PillHeight);
-        _suki.Wear(HasFace ? Mood.Calm : null, FaceSize, 8);
-        _title.Margin = new Thickness(0, _suki.Pill.Margin.Top, 0, 0); // centré sur la pilule, pas sur les yeux
+        _suki.Fold = () => _shell.FoldSuki(true);
+        _suki.Wear(HasFace ? Mood.Calm : null, FaceSize, 22);
         SetColumn(_suki, 1);
         _head.Children.Add(_title); _head.Children.Add(_suki);
 
@@ -67,6 +67,7 @@ internal sealed partial class HomeView : Grid
     public void Refresh()
     {
         if (_host.Session == null) return;
+        _suki.Visibility = _shell.SukiFolded ? Visibility.Collapsed : Visibility.Visible;
         FillPill();
         BuildBody();
     }
@@ -82,7 +83,6 @@ internal sealed partial class HomeView : Grid
         {
             _stacked = stacked;
             SetRow(_suki, stacked ? 1 : 0); SetColumn(_suki, stacked ? 0 : 1); SetColumnSpan(_suki, stacked ? 2 : 1);
-            _title.Margin = new Thickness(0, stacked ? 0 : _suki.Pill.Margin.Top, 0, 0);
         }
         var columns = room < 560 ? 1 : room < 860 ? 2 : 3;
         if (columns == _columns) return;
@@ -113,7 +113,7 @@ internal sealed partial class HomeView : Grid
         buttons.Children.Add(ask);
         if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go));
         SetColumn(buttons, 1); g.Children.Add(buttons);
-        _suki.Pill.Padding = new Thickness(HasFace ? _suki.Room + 6 : 26, 8, 12, 8);
+        _suki.Pill.Padding = new Thickness(HasFace ? _suki.Room : 26, 8, 12, 8);
         _suki.Pill.Child = g;
     }
 
@@ -134,7 +134,7 @@ internal sealed partial class HomeView : Grid
     /// <summary>Elle arrive du premier démarrage, ou revient des réglages : elle sourit, puis se remet à surveiller.</summary>
     private void Arrive()
     {
-        if (_suki.Face is not { } face) { _window.Suki.TakeReturn(); return; }
+        if (_suki.Face is not { } face || _shell.SukiFolded) { _window.Suki.TakeReturn(); return; }
         UpdateLayout();
         if (_window.Suki.TakeReturn()) Motion.Pop(_suki, open: true, 60, fromLeft: true);
         else if (!_window.Suki.LandOn(face, _window.Root)) return;
@@ -383,7 +383,7 @@ internal sealed partial class HomeView : Grid
         var text = Ui.V(4, Line(HasFace ? T("Le conseil de Suki") : T("Conseil"), Theme.Caption, true), Line(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), Theme.BodyLarge, true), go);
         text.Margin = new Thickness(22, 18, HasFace ? 190 : 60, 20);
         var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = new CornerRadius(20), Children = { text } };
-        if (HasFace) g.Children.Add(new SukiFace(120, Mood.Happy, whole: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 52, -10) });
+        if (HasFace) g.Children.Add(new SukiFace(64, Mood.Happy, bare: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 64, 18) });
         var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);
         AutomationProperties.SetName(close, T("Ne plus afficher ce conseil")); ToolTipService.SetToolTip(close, T("Ne plus afficher ce conseil"));

@@ -1,7 +1,7 @@
 namespace Asukey.Core.Mascot;
 
 /// <summary>
-/// Suki en tout petit, pour la zone de notification de Windows (1.0.1) : son corps et ses deux gros yeux qui dépassent, en
+/// Suki en tout petit, pour la zone de notification de Windows (1.0.1) : la serrure et ses deux yeux en
 /// creux, ouverts quand le coffre l'est, fermés sinon. Dessinée point par point à la taille demandée (16 à 48 px), pour
 /// rester nette à toutes les échelles d'affichage.
 /// </summary>
@@ -14,7 +14,7 @@ public static class SukiMark
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(size, 8);
         var px = new byte[size * size * 4];
-        // Dessin sur une grille de 32, yeux plus grands que sur la vraie Suki pour se voir à 16 px.
+        // Dessin sur une grille de 32, yeux plus écartés que sur la vraie Suki pour se voir à 16 px.
         var unit = 32.0 / size;
         for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
@@ -32,10 +32,13 @@ public static class SukiMark
 
     private static bool Inside(double x, double y, bool awake)
     {
-        double left = Far(x, y, 9.3, 10.5), right = Far(x, y, 22.7, 10.5);
-        if (ToSegment(x, y, 9.5, 20.5, 22.5, 20.5) > 9.5 && left > 7.6 && right > 7.6) return false; // ni le corps, ni le tour des yeux
-        // Éveillée : le blanc de l'œil en creux, sa pupille pleine. Endormie : un trait courbe.
-        return awake ? (left > 5.4 || left < 2.5) && (right > 5.4 || right < 2.5) : ToLid(x, y, 9.3) > 1.3 && ToLid(x, y, 22.7) > 1.3;
+        // Tête ronde, puis le corps penché, séparé d'elle par un filet.
+        var head = Far(x, y, 16, 10.5);
+        var body = head >= 12.2 && y is >= 15 and <= 32 && x >= 11.5 - (y - 17) * 0.13 && x <= 20.5 + (y - 17) * 0.42;
+        if (head > 10.5 && !body) return false;
+        // Éveillée : deux pastilles debout en creux. Endormie : deux traits.
+        return awake ? ToSegment(x, y, 12, 9.1, 12, 11.9) > 1.6 && ToSegment(x, y, 20, 9.1, 20, 11.9) > 1.6
+            : ToSegment(x, y, 10.6, 11.4, 13, 11.4) > 1.1 && ToSegment(x, y, 19, 11.4, 21.4, 11.4) > 1.1;
     }
 
     private static double Far(double x, double y, double cx, double cy) => Math.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
@@ -46,8 +49,4 @@ public static class SukiMark
         var t = Math.Clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1);
         return Math.Sqrt(Math.Pow(x - ax - t * dx, 2) + Math.Pow(y - ay - t * dy, 2));
     }
-
-    /// <summary>Paupière baissée : deux petits traits en creux, comme un sourire.</summary>
-    private static double ToLid(double x, double y, double cx) =>
-        Math.Min(ToSegment(x, y, cx - 4, 9.8, cx, 12.4), ToSegment(x, y, cx, 12.4, cx + 4, 9.8));
 }

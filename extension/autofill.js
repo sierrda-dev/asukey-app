@@ -169,7 +169,7 @@
         @keyframes in{from{opacity:0;transform:scale(.5)}}
         .h{display:flex;align-items:center;gap:10px;padding:5px 14px 7px 12px;font-size:13px;color:var(--pillInk2)}
         .h .lg{width:12px;height:18px;flex:none;line-height:0}.h .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .h.talk{gap:4px;padding:2px 12px 8px 0;color:inherit}.h.talk .lg{width:84px;height:49px}.h.talk .tt{white-space:normal;font-weight:600;font-size:15px}
+        .h.talk{gap:12px;padding:4px 12px 8px 12px;color:inherit}.h.talk .lg{width:26px;height:36px;cursor:pointer}.h.talk .tt{white-space:normal;font-weight:600;font-size:15px}
         .h .tx{flex:1;white-space:normal}.d{margin:1px 0 0;font-size:13px;overflow-wrap:anywhere}.m>.d{margin:0 14px 8px}
         .o{display:flex;gap:12px;align-items:center;width:100%;min-height:50px;text-align:left;border:0;border-radius:25px;padding:5px 16px 5px 8px;margin:0;background:transparent;color:inherit;font:inherit;cursor:pointer;box-sizing:border-box}
         .o:hover,.o.sel{background:var(--pillHover)}
@@ -211,7 +211,7 @@
     // Suki ne se montre que lorsqu'elle a quelque chose à dire (verrouillé, site inconnu) ; sinon, l'en-tête reste discret.
     const talk = !!v.mood && sukiOn();
     const h = E('div', talk ? 'h talk' : 'h'), lg = E('span', 'lg');
-    if (talk) lg.appendChild(face(v.mood, 84)); else markup(lg, LOGO);
+    if (talk) { lg.appendChild(face(v.mood, 26)); lg.addEventListener('click', e => { if (e.isTrusted) { dismissed.add(menuFor); closeMenu(); } }); } else markup(lg, LOGO);
     const tx = E('span', 'tx'); tx.appendChild(E('span', 'tt', v.title));
     const text = withNote(v.note, v.text);
     if (text && talk) tx.appendChild(E('p', 'd', text));

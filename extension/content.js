@@ -52,7 +52,7 @@
         @media (max-width: 600px) { .p { right: 12px; flex-wrap: wrap; } .m { flex: 1 1 190px; } }
         @keyframes pop { from { opacity: 0; transform: scale(.3); } }
         @media (prefers-reduced-motion: reduce) { .p { animation: none; } }
-        .face { flex: none; line-height: 0; }
+        .face { flex: none; line-height: 0; padding: 6px 8px 6px 14px; cursor: pointer; }
         .face.logo { padding: 8px 8px 8px 18px; }
         .m { flex: 0 1 auto; min-width: 0; padding-right: 12px; }
         .say { flex-wrap: nowrap; } .say .m { flex: 0 1 auto; }
@@ -68,7 +68,7 @@
         .b { height: 38px; padding: 0 14px 1px; border-radius: 19px; background: transparent; white-space: nowrap; }
         .b.primary { background: var(--pillInk); color: var(--pill); font-weight: 600; padding: 0 18px 1px; } .b.primary:hover { background: var(--pillMain); }
         .b.link { height: auto; padding: 2px 0; margin-top: 2px; font-size: 13px; color: var(--pillLink); border-radius: 4px; } .b.link:hover { background: transparent; text-decoration: underline; }
-        .many { width: 400px; flex-wrap: wrap; border-radius: 28px; padding: 9px; } .many .m { flex: 1 1 190px; } .many .face { margin-left: -9px; }
+        .many { width: 400px; flex-wrap: wrap; border-radius: 28px; padding: 9px; } .many .m { flex: 1 1 190px; } .many .face { margin-left: -4px; }
         .l { display: flex; flex-direction: column; gap: 2px; flex: 1 0 100%; min-width: 0; }
         .o { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 50px; border-radius: 25px; padding: 5px 16px 5px 8px; background: transparent; box-sizing: border-box; }
         .o:hover, .o:focus-visible { background: var(--pillHover); } .o:focus-visible { outline-offset: -2px; }
@@ -80,7 +80,7 @@
       <div class="p" role="dialog" aria-label="asukey"><span class="face"></span><div class="m"><div class="t"></div><p class="d"></p></div><button class="x" data-v="cancel">×</button><div class="l"></div><div class="a"></div></div>`);
       const $ = s => root.querySelector(s);
       $('.p').classList.toggle('many', !!list.length); $('.p').classList.toggle('say', say);
-      if (withSuki) $('.face').replaceChildren(face(mood, 84)); else { $('.face').classList.add('logo'); markup($('.face'), LOGO); }
+      if (withSuki) $('.face').replaceChildren(face(mood, 26)); else { $('.face').classList.add('logo'); markup($('.face'), LOGO); }
       $('.t').textContent = title;
       // La page n'est pas asukey : le nom est toujours écrit quelque part dans la pilule.
       if (!/asukey/i.test(title + ' ' + (text || ''))) { const from = document.createElement('span'); from.className = 'from'; from.textContent = 'asukey'; $('.m').prepend(from); }
@@ -105,6 +105,8 @@
       if (say || actions.some(a => a.value === 'cancel' || a.value === 'drop')) $('.x').remove();
       else { $('.x').setAttribute('aria-label', t('popupClose', 'Fermer')); if (!list.length) $('.p').appendChild($('.x')); }
       const finish = v => { if (current && current.host === host) current = null; host.remove(); resolve(v); };
+      // Un clic sur Suki la replie : même réponse que la croix.
+      if (withSuki) $('.face').dataset.v = 'cancel'; else $('.face').style.cursor = 'auto';
       root.addEventListener('click', e => {
         const b = e.target.closest('[data-v]'); if (!b || !e.isTrusted) return; // ignore les clics simulés par la page
         finish(b.dataset.v);

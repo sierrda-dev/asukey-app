@@ -360,7 +360,7 @@ public sealed class ItemDetail : Grid
     {
         var problems = _shell.ProblemsOf(_it);
         var pending = _it.Pending != null;
-        if (!pending && problems.Count == 0) return null;
+        if (!pending && problems.Count == 0 || _shell.SukiFolded) return null; // repliée : elle le signale en bas à droite
         var advice = pending ? _shell.PendingAdvice(_it) : _shell.ProblemAdvice(_it, problems[0]);
         var face = _host.Settings.Suki != Suki.Never;
 
@@ -368,20 +368,31 @@ public sealed class ItemDetail : Grid
         {
             Text = text, FontSize = size, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
         };
-        var text = Ui.V(3, Line(advice.Title, 17, true), Line(advice.Detail, Theme.Body, false));
+        // Un seul problème : son titre et quoi faire. Plusieurs : une liste, du plus grave au moins grave.
+        var several = !pending && problems.Count > 1;
+        var password = problems.Count > 0 && problems[0] is "breached" or "reused" or "weak" or "old";
+        var text = Ui.V(3, Line(several ? password ? T("Mot de passe à changer") : T("À corriger dans cette fiche") : advice.Title, 17, true));
+        if (!several || !canEdit) text.Children.Add(Line(advice.Detail, Theme.Body, false));
         AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        if (problems.Skip(pending ? 0 : 1).Select(IssueLabel).ToList() is { Count: > 0 } others)
-            text.Children.Add(Line(T("Aussi : {0}.", string.Join(", ", others)), Theme.Body, false));
+        if (several || pending)
+            foreach (var problem in problems)
+            {
+                var row = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+                var dot = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Theme.PillInk, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8.5, 0, 0) };
+                var line = Line(problem == "reused" ? _shell.ProblemAdvice(_it, problem).Title : Sentence(IssueLabel(problem)), Theme.Body, false);
+                Grid.SetColumn(line, 1); row.Children.Add(dot); row.Children.Add(line);
+                text.Children.Add(row);
+            }
         var buttons = Ui.H(4);
         buttons.Margin = new Thickness(0, 11, 0, 1);
         if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go, height: 36));
         if (canEdit && !pending) buttons.Children.Add(IgnoreButton(problems));
         if (buttons.Children.Count > 0) text.Children.Add(buttons);
 
-        var block = new SukiPill { Margin = new Thickness(0, 0, 0, 22) };
-        if (face) block.Wear(advice.Mood, 104, 14);
+        var block = new SukiPill { Margin = new Thickness(0, 0, 0, 22), Fold = () => _shell.FoldSuki(true) };
+        if (face) block.Wear(advice.Mood, 40, 26, top: 22);
         block.Pill.CornerRadius = new CornerRadius(30);
-        block.Pill.Padding = new Thickness(face ? block.Room + 10 : 26, 18, 24, 18);
+        block.Pill.Padding = new Thickness(face ? block.Room + 4 : 26, 18, 24, 18);
         block.Pill.Child = text;
         block.Loaded += (_, _) => { if (App.Window.Suki.TakeReturn() && face) Motion.Pop(block, open: true, 60, fromLeft: true); };
         return block;

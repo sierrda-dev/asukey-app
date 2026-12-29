@@ -13,7 +13,7 @@ Tes données restent **sur ton ordinateur**. Tu n’as pas de compte en ligne à
 
 ## Nouveautés de la 1.0
 
-- **Suki, la mascotte.** Ses yeux dépassent d’une pilule, sur l’accueil et en tête d’une fiche qui a un problème. Ailleurs, elle est en bas à droite : clique sur elle et elle te donne le conseil du moment. Tout est calculé sur ton ordinateur, et tu peux la masquer dans **Réglages › Apparence**.
+- **Suki, la mascotte.** La serrure d’asukey avec deux petits yeux, dans une pilule sur l’accueil et en tête d’une fiche qui a un problème. Ailleurs, elle est en bas à droite : clique sur elle et elle te donne le conseil du moment. Tout est calculé sur ton ordinateur, et tu peux la masquer dans **Réglages › Apparence**.
 - **Un nouveau style partout.** Boutons, menus et champs deviennent des capsules, avec moins de cadres. L’app existe en clair et en sombre.
 - **Un premier démarrage guidé.** Suki pose une question par écran, du mot de passe maître à l’import, puis montre ce qui est prêt.
 - **Changer un mot de passe pas à pas.** Copie le nouveau, change-le sur le site, puis confirme. asukey garde l’ancien jusque-là, et tu peux reprendre plus tard.

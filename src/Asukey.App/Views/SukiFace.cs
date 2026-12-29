@@ -18,139 +18,67 @@ namespace Asukey.App.Views;
 internal enum Mood { Calm, Curious, Worried, Focused, Away, Wink, Happy, Asleep, Waking, Surprised }
 
 /// <summary>
-/// Suki (1.0.1, la même que sur iPhone et iPad) : deux gros yeux ronds et une bouche avec une dent, dans un dessin de 120 de
-/// large mis à l'échelle. Dans une pilule noire, la pilule est son corps et ses yeux dépassent du bord (<see cref="SukiPill"/>) ;
-/// <c>whole</c> : elle est là en entier, avec son corps et ses pieds. En sombre tout s'inverse, ses yeux sont cerclés de noir.
-/// Ses yeux ne bougent pas : ni regard qui suit la souris, ni clignement. Seule son expression change.
+/// Suki (1.0.1) : la serrure d'asukey en noir et blanc, deux petits yeux et un corps penché, séparé de la tête d'un filet. Ni bouche ni mouvement : seule la forme des
+/// yeux change selon son humeur. Dessin de 34 × 47 mis à l'échelle. Dans une pilule
+/// elle a la couleur du texte ; <c>bare</c>, posée sur la page, celle de la pilule. Le logo, lui, n'a jamais d'yeux.
 /// </summary>
 internal sealed partial class SukiFace : Grid
 {
-    private const double Wide = 120, Tall = 104, Short = 88;
+    private const double Wide = 34, Tall = 47;
 
-    /// <summary>Du haut du dessin au bord de la pilule d'où elle regarde ; ce qui en dépasse vraiment.</summary>
-    public static double Edge(double width) => width * 24.7 / Wide;
-    public static double Overhang(double width) => width * 14.7 / Wide;
-
-    private readonly bool _whole, _left;
-    private readonly Canvas _canvas;
+    private readonly Canvas _canvas = new() { Width = Wide, Height = Tall };
+    private readonly bool _bare;
     private Mood? _mood;
 
-    /// <param name="left">Curieuse, elle regarde vers la gauche : la page, quand elle est en bas à droite.</param>
-    public SukiFace(double width, Mood mood, bool whole = false, bool left = false)
+    public SukiFace(double width, Mood mood, bool bare = false)
     {
-        _whole = whole; _left = left;
-        _canvas = new Canvas { Width = Wide, Height = whole ? Tall : Short };
+        _bare = bare;
         Resize(width);
         Children.Add(new Viewbox { Child = _canvas }); IsHitTestVisible = false;
         AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw); // décor : le texte à côté dit tout
         Set(mood);
     }
 
-    public void Resize(double width) { Width = width; Height = HeightOf(width, _whole); }
+    public void Resize(double width) { Width = width; Height = HeightOf(width); }
 
-    public static double HeightOf(double width, bool whole) => width * (whole ? Tall : Short) / Wide;
+    public static double HeightOf(double width) => width * Tall / Wide;
 
     public void Set(Mood mood)
     {
         if (mood == _mood) return;
         _mood = mood;
         _canvas.Children.Clear();
-        if (_whole) Body(mood == Mood.Happy);
-        foreach (var side in new[] { -1, 1 }) Disc(_canvas, 60 + 19 * side, 30, 20, Theme.PillFill);
-        foreach (var side in new[] { -1, 1 }) Eye(mood, side);
-        Mouth(mood);
+        var (skin, ink) = _bare && !Theme.HighContrast ? (Theme.PillFill, Theme.PillInk) : (Theme.PillInk, Theme.PillFill);
+        _canvas.Children.Add(new Path { Fill = skin, Data = Body() });
+        Place(new Ellipse { Width = 30, Height = 30, Fill = skin }, 2, 0);
+        foreach (var side in new[] { -1, 1 }) Eye(mood, side, ink);
     }
 
-    /* ================= Corps ================= */
-
-    private void Body(bool raised)
+    /// <summary>Un œil, à gauche (-1) ou à droite (1) : une pastille debout, un trait ou un arc.</summary>
+    private void Eye(Mood mood, int side, Brush ink)
     {
-        var body = new Rectangle { Width = 104, Height = 58, RadiusX = 29, RadiusY = 29, Fill = Theme.PillFill };
-        Place(_canvas, body, 8, 34);
-        foreach (var x in new[] { 30, 66 }) Place(_canvas, new Ellipse { Width = 24, Height = 12, Fill = Theme.PillFill }, x, 87);
-        if (!raised) return;
-        Line(_canvas, Theme.PillFill, 8, new(12, 58), Quad(2, 50, 4, 36));
-        Line(_canvas, Theme.PillFill, 8, new(108, 58), Quad(118, 50, 116, 36));
-    }
-
-    /* ================= Yeux ================= */
-
-    private void Eye(Mood mood, int side)
-    {
-        var eye = new Canvas { Width = 40, Height = 40 };
-        Place(_canvas, eye, 40 + 19 * side, 9);
-        var laughing = mood == Mood.Happy || (mood == Mood.Wink && side > 0);
-        var asleep = mood == Mood.Asleep;
-        if (laughing) Line(eye, Theme.PillInk, 4.2, new(8.4, 25.4), Quad(20, 7.6, 31.6, 25.4));
-        else if (asleep) Line(eye, Theme.PillInk, 4.2, new(8.4, 20), Quad(20, 32.4, 31.6, 20));
-        else Open(eye, mood, side);
-    }
-
-    /// <summary>Un œil ouvert : le blanc, la pupille et son reflet, et la paupière de certaines expressions.</summary>
-    private void Open(Canvas eye, Mood mood, int side)
-    {
-        double r = mood == Mood.Surprised ? 17 : 15.5, pupil = r * mood switch { Mood.Surprised => 0.3, Mood.Worried => 0.42, _ => 0.54 };
-        double ring = Theme.Dark || Theme.HighContrast ? 3 : 0;
-        var (dx, dy) = mood switch
+        const double cy = 15;
+        // Un secret vient d'être copié : elle regarde de côté.
+        var cx = 17 + 5.4 * side + (mood == Mood.Away ? 3.6 : 0);
+        if (mood == Mood.Happy || mood == Mood.Wink && side > 0) Line(ink, new(cx - 2.9, cy + 1.3), new(cx, cy - 3.8), new(cx + 2.9, cy + 1.3));
+        else if (mood == Mood.Worried) Line(ink, new(cx - 2.5, cy - 1.75 * side), new(cx, cy), new(cx + 2.5, cy + 1.75 * side));
+        else if (mood == Mood.Asleep) Line(ink, new(cx - 2.7, cy + 0.5), new(cx, cy + 0.5), new(cx + 2.7, cy + 0.5));
+        else
         {
-            Mood.Curious => (_left ? -0.28 : 0.28, -0.36),
-            Mood.Away => (_left ? 0.42 : -0.42, -0.12), // loin de ce qu'elle a à côté d'elle
-            Mood.Worried => (0, 0.2), Mood.Focused or Mood.Waking => (0, 0.3), Mood.Surprised => (0, 0), _ => (-0.12 * side, 0.1),
-        };
-        Disc(eye, 20, 20, r + ring / 2, Theme.White, ring);
-        var look = new Canvas { Width = 40, Height = 40 };
-        Disc(look, 20 + dx * r, 20 + dy * r, pupil, Theme.Black);
-        Disc(look, 20 + dx * r + pupil * 0.35, 20 + dy * r - pupil * 0.38, pupil * 0.3, Theme.White);
-        eye.Children.Add(look);
-        if (mood is Mood.Worried or Mood.Focused or Mood.Waking) Lid(eye, mood, side, r, ring);
-    }
-
-    /// <summary>Paupière : à plat quand elle se concentre ou s'éveille, tombante vers l'extérieur quand elle s'inquiète.</summary>
-    private static void Lid(Canvas eye, Mood mood, int side, double r, double ring)
-    {
-        double low = 20 - r * 0.05, high = 20 - r * 0.85, big = r + 1.6;
-        var (left, right) = mood switch { Mood.Focused => (20 - r * 0.25, 20 - r * 0.25), Mood.Waking => (22.0, 22.0), _ => side < 0 ? (low, high) : (high, low) };
-        // Le morceau du rond au-dessus de la ligne qui va du bord gauche (left) au bord droit (right).
-        double slope = (right - left) / 42, at0 = left + 21 * slope - 20;           // hauteur de la ligne au centre de l'œil
-        double a = 1 + slope * slope, b = slope * at0, c = at0 * at0 - big * big, d = Math.Sqrt(Math.Max(0, b * b - a * c));
-        Point On(double x) => new(20 + x, 20 + at0 + slope * x);
-        Point from = On((-b - d) / a), to = On((-b + d) / a);
-        eye.Children.Add(new Path
-        {
-            Fill = Theme.PillFill, Stroke = ring > 0 ? Theme.Black : null, StrokeThickness = ring, StrokeLineJoin = PenLineJoin.Round,
-            Data = Figure(from, closed: true, new ArcSegment { Point = to, Size = new Size(big, big), SweepDirection = SweepDirection.Clockwise, IsLargeArc = at0 > 0 }),
-        });
-    }
-
-    /* ================= Bouche ================= */
-
-    private void Mouth(Mood mood)
-    {
-        var ink = Theme.PillInk;
-        switch (mood)
-        {
-            case Mood.Happy:
-                Fill(ink, new(42, 61), new LineSegment { Point = new(78, 61) }, Quad(76, 77, 60, 77), Quad(44, 77, 42, 61));
-                // La langue suit le bas de la bouche.
-                Fill(Tongue, new(49.4, 74.4), new ArcSegment { Point = new(70.6, 74.4), Size = new Size(12.6, 6.5), SweepDirection = SweepDirection.Clockwise }, Quad(66.4, 77, 60, 77), Quad(53.6, 77, 49.4, 74.4));
-                break;
-            case Mood.Worried: Line(_canvas, ink, 3.6, new(42, 65), Quad(46.5, 60, 51, 65), Quad(55.5, 70, 60, 65), Quad(64.5, 60, 69, 65), Quad(73.5, 70, 78, 65)); break;
-            case Mood.Surprised: Place(_canvas, new Ellipse { Width = 10, Height = 13, Fill = ink }, 55, 58.5); break;
-            case Mood.Asleep or Mood.Waking: Disc(_canvas, 60, 65, 3.4, ink); break;
-            case Mood.Focused: Line(_canvas, ink, 3.6, new(49, 65), new LineSegment { Point = new(71, 65) }); break;
-            default:
-                Line(_canvas, ink, 3.6, new(42, 61), Quad(60, 76, 78, 61));
-                Place(_canvas, new Border { Width = 8, Height = 8, Background = ink, CornerRadius = new CornerRadius(0, 0, 2.5, 2.5) }, 62.9, 67.7); // sa dent
-                break;
+            var tall = mood switch { Mood.Curious or Mood.Surprised => 8.4, Mood.Focused or Mood.Waking => 4.1, _ => 6.75 };
+            Place(new Rectangle { Width = 4.1, Height = tall, RadiusX = 2.05, RadiusY = 2.05, Fill = ink }, cx - 2.05, cy - tall / 2);
         }
     }
 
-    private static readonly Windows.UI.Color TonguePink = Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x7A, 0x9A);
-    private static Brush Tongue => new SolidColorBrush(TonguePink);
-
     /* ================= Tracés ================= */
 
-    private static QuadraticBezierSegment Quad(double cx, double cy, double x, double y) => new() { Point1 = new Point(cx, cy), Point2 = new Point(x, y) };
+    /// <summary>Le bas de la serrure, penché vers la droite : son haut suit la tête, à 1,8 d'elle.</summary>
+    private static PathGeometry Body()
+    {
+        static QuadraticBezierSegment Corner(double cx, double cy, double x, double y) => new() { Point1 = new(cx, cy), Point2 = new(x, y) };
+        return Figure(new(10.17, 30.35), closed: true, new ArcSegment { Point = new(26.02, 29.17), Size = new Size(16.8, 16.8), SweepDirection = SweepDirection.Counterclockwise },
+            new LineSegment { Point = new(32.05, 44.58) }, Corner(33, 47, 30.4, 47), new LineSegment { Point = new(10.6, 47) }, Corner(8, 47, 8.34, 44.42));
+    }
 
     private static PathGeometry Figure(Point from, bool closed, params PathSegment[] parts)
     {
@@ -159,27 +87,27 @@ internal sealed partial class SukiFace : Grid
         return new PathGeometry { Figures = { figure } };
     }
 
-    private static void Line(Canvas on, Brush ink, double thick, Point from, params PathSegment[] parts) => on.Children.Add(new Path
+    private void Line(Brush ink, Point from, Point bend, Point to) => _canvas.Children.Add(new Path
     {
-        Stroke = ink, StrokeThickness = thick, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round, Data = Figure(from, closed: false, parts),
+        Stroke = ink, StrokeThickness = 2.4, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Data = Figure(from, closed: false, new QuadraticBezierSegment { Point1 = bend, Point2 = to }),
     });
 
-    private void Fill(Brush brush, Point from, params PathSegment[] parts) => _canvas.Children.Add(new Path { Fill = brush, Data = Figure(from, closed: true, parts) });
-
-    private static void Disc(Canvas on, double x, double y, double r, Brush fill, double ring = 0) =>
-        Place(on, new Ellipse { Width = 2 * r, Height = 2 * r, Fill = fill, Stroke = ring > 0 ? Theme.Black : null, StrokeThickness = ring }, x - r, y - r);
-
-    private static void Place(Canvas on, FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); on.Children.Add(e); }
+    private void Place(FrameworkElement e, double x, double y) { Canvas.SetLeft(e, x); Canvas.SetTop(e, y); _canvas.Children.Add(e); }
 }
 
 /// <summary>
-/// Pilule d'où Suki regarde (1.0.1) : la pilule est son corps, ses yeux dépassent du bord du haut. Sans elle
-/// (<see cref="Wear"/> avec null), c'est une pilule simple, sans place perdue au-dessus.
+/// Pilule que Suki porte (1.0.1) : elle est dedans, à gauche. Un clic sur elle la replie (<see cref="Fold"/>). Sans elle
+/// (<see cref="Wear"/> avec null), c'est une pilule simple.
 /// </summary>
 internal sealed partial class SukiPill : Grid
 {
+    private const double Reach = 8; // la zone à cliquer dépasse un peu son dessin
+
     public Border Pill { get; } = new() { BorderThickness = new Thickness(1) };
     public SukiFace? Face { get; private set; }
+    /// <summary>Ce que fait un clic sur elle. À donner avant <see cref="Wear"/>.</summary>
+    public Action? Fold { get; set; }
+    private FrameworkElement? _holder;
     private double _left;
 
     public SukiPill() { Tint(); Children.Add(Pill); }
@@ -187,27 +115,40 @@ internal sealed partial class SukiPill : Grid
     /// <summary>Couleurs du thème ; à rappeler quand l'apparence change.</summary>
     public void Tint() { Pill.Background = Theme.PillFill; Pill.BorderBrush = Theme.PillLine; }
 
-    /// <summary>Place à laisser à gauche dans la pilule pour que le texte commence après son visage.</summary>
-    public double Room => Face == null ? 0 : _left + Face.Width * 0.92;
+    /// <summary>Place à laisser à gauche dans la pilule pour que le texte commence après elle.</summary>
+    public double Room => Face == null ? 0 : _left + Face.Width + 16;
 
-    /// <summary>Lui met un visage à <paramref name="left"/> px du bord gauche, ou le retire.</summary>
-    public SukiFace? Wear(Mood? mood, double width, double left = 8)
+    /// <summary>La pose à <paramref name="left"/> px du bord gauche, ou la retire. <paramref name="top"/> : du haut ; sinon au milieu.</summary>
+    public SukiFace? Wear(Mood? mood, double width, double left = 20, double? top = null)
     {
-        if (Face != null) Children.Remove(Face);
-        Face = null; Pill.Margin = default;
+        if (_holder != null) Children.Remove(_holder);
+        Face = null; _holder = null;
         if (mood is not { } m) return null;
-        Face = new SukiFace(width, m) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-        Children.Add(Face);
+        Face = new SukiFace(width, m);
+        if (Fold is { } fold)
+        {
+            var b = new Button { Content = Face, Padding = new Thickness(Reach), MinWidth = 0, MinHeight = 0, BorderThickness = new Thickness(0), CornerRadius = Theme.RadiusControl, RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark };
+            Ui.Paint(b, Theme.Transparent, Theme.PillHover, Theme.PillInk);
+            AutomationProperties.SetName(b, Asukey.Core.L10n.Strings.T("Replier Suki")); ToolTipService.SetToolTip(b, Asukey.Core.L10n.Strings.T("Replier Suki"));
+            b.Click += (_, _) => fold();
+            _holder = b;
+        }
+        else _holder = new Grid { Padding = new Thickness(Reach), Children = { Face }, IsHitTestVisible = false };
+        _holder.HorizontalAlignment = HorizontalAlignment.Left;
+        _holder.VerticalAlignment = top == null ? VerticalAlignment.Center : VerticalAlignment.Top;
+        Children.Add(_holder);
+        _top = top ?? 0;
         Fit(width, left);
         return Face;
     }
 
+    private double _top;
+
     public void Fit(double width, double left)
     {
-        if (Face == null) return;
+        if (Face == null || _holder == null) return;
         _left = left;
         Face.Resize(width);
-        Face.Margin = new Thickness(left, SukiFace.Overhang(width) - SukiFace.Edge(width), 0, 0);
-        Pill.Margin = new Thickness(0, SukiFace.Overhang(width), 0, 0);
+        _holder.Margin = new Thickness(left - Reach, _holder.VerticalAlignment == VerticalAlignment.Top ? _top - Reach : 0, 0, 0);
     }
 }

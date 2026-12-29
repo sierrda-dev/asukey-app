@@ -26,6 +26,7 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Accueil (1.0.1) : au déverrouillage, les champs épinglés se posent un à un, une seule fois ; le trait jaune d’un code 2FA se vide en 30 s ; titres en lettres rondes, en clair et en sombre.
 - [ ] Fiche avec un problème : « Le changer », « Ignorer » puis « Annuler ».
 - [ ] « Nouvel élément », « Filtrer » et « Options » ouverts sur l'accueil, la Sentinelle et une fiche à problème : le menu ne recouvre jamais Suki.
+- [ ] Suki se replie d’un clic (1.0.1) sur l’accueil, la Sentinelle, une fiche à problème, un conseil et un message, puis revient d’un clic en bas à droite ; après un verrouillage, elle est toujours à droite.
 - [ ] Suki partout (1.0.1) : Ctrl+Maj+Espace depuis un navigateur, une application en plein écran et un deuxième écran ; « code … » puis Entrée copie, la pilule s'en va et le clavier revient à l'application d'avant.
 - [ ] Icône près de l'heure : clic (pilule), clic droit (ouvrir, réglages, verrouiller, quitter) ; fermer la fenêtre garde asukey ouverte, le verrouillage automatique continue ; Quitter ferme vraiment.
 - [ ] Coffre verrouillé : la pilule est sans Suki, Windows Hello ouvre le coffre ; sans Hello, elle ouvre la fenêtre d'asukey.

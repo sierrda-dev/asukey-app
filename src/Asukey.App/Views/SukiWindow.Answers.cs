@@ -38,7 +38,7 @@ internal sealed partial class SukiWindow
     {
         var head = Columns(2, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto);
         head.Height = 60;
-        FrameworkElement lead = HasFace ? new Border { Width = _stage.Room - 4 } : Ui.Icon("\uE721", 18, Theme.PillInk);
+        FrameworkElement lead = HasFace ? new Border { Width = _stage.Room - 12 } : Ui.Icon("\uE721", 18, Theme.PillInk);
         lead.VerticalAlignment = VerticalAlignment.Center;
         if (!HasFace) lead.Margin = new Thickness(16, 0, 12, 0);
         head.Children.Add(lead);
@@ -214,10 +214,10 @@ internal sealed partial class SukiWindow
                         () => Copy(_generated, null, "generated", T("Mot de passe copié")), Mono: true),
                     new Row("other", null, "\uE72C", T("Un autre"), T("Selon les réglages du générateur"), "", () => { _generated = Generator.Generate(_host.Settings.Generator); Refresh(keepPick: true); }),
                 ]);
-            case SukiIntent.Change when one != null: return (HasFace ? T("On le fait ensemble ?") : T("Changer un mot de passe"), [ChangeRow(s, one)]);
+            case SukiIntent.Change when one != null: return (T("Changer un mot de passe"), [ChangeRow(s, one)]);
             case SukiIntent.Change:
                 var change = ToChange(s).ToList();
-                return (change.Count == 0 ? T("Aucun mot de passe à changer") : HasFace ? T("On le fait ensemble ?") : T("À changer"), [.. change.Select(it => ChangeRow(s, it))]);
+                return (change.Count == 0 ? T("Aucun mot de passe à changer") : T("À changer"), [.. change.Select(it => ChangeRow(s, it))]);
             case SukiIntent.Lock:
                 return (HasFace ? T("Je peux le faire tout de suite") : T("Verrouiller"), [new Row("lock", null, "\uE72E", T("Verrouiller asukey"),
                     HasFace ? T("Je me rendors jusqu'à ton retour") : T("Le coffre se referme"), T("Verrouiller"), () => { Dismiss(); _host.Lock(); })]);
@@ -277,7 +277,7 @@ internal sealed partial class SukiWindow
             : report?.Reused.Contains(it.Id) == true ? T("{0} : il sert aussi sur un autre site", name)
             : report?.Weak.Contains(it.Id) == true ? T("{0} : il est facile à deviner", name)
             : T("{0} : en quelques clics", name);
-        return new Row(id, it, "", started ? T("Finir le changement") : T("Changer le mot de passe"), why, started ? T("Reprendre") : HasFace ? T("On y va") : T("Commencer"), () => _host.Run(BeginAsync(it)), it);
+        return new Row(id, it, "", started ? T("Finir le changement") : T("Changer le mot de passe"), why, started ? T("Reprendre") : T("Commencer"), () => _host.Run(BeginAsync(it)), it);
     }
 
     private List<Row> Examples(VaultSession s)

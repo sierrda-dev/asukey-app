@@ -9,18 +9,18 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Suki au premier démarrage : elle dort en petite pilule, ouvre ses gros yeux, puis s'étire pour poser ses questions. À la
+/// Suki au premier démarrage : elle dort en petite pilule, ouvre les yeux, puis s'étire pour poser ses questions. À la
 /// fin elle rejoint la pilule de l'accueil (<see cref="FaceBounds"/>). Tout est immédiat quand Windows coupe les animations.
 /// </summary>
 internal sealed partial class SukiHero : Grid
 {
-    private const double Tall = 124, WideMax = 640, NapWidth = 196, NapHeight = 112, NapFace = 176, Face = 150, FaceNarrow = 96;
-    private static readonly double Above = Math.Ceiling(SukiFace.Overhang(NapFace)); // place de ses yeux au-dessus de la pilule
+    private const double Tall = 124, WideMax = 640, NapWidth = 196, NapHeight = 112, NapFace = 46, Face = 56, FaceNarrow = 40;
+    private static double Middle(double pill, double face) => (pill - SukiFace.HeightOf(face)) / 2;
 
-    private readonly Grid _stage; // la pilule, et ses yeux qui en dépassent
+    private readonly Grid _stage; // la pilule, et elle dedans
     private readonly Border _pill;
     private readonly SukiFace _face = new(NapFace, Mood.Asleep) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-    private readonly TranslateTransform _at = new() { X = (NapWidth - NapFace) / 2, Y = Above - SukiFace.Edge(NapFace) };
+    private readonly TranslateTransform _at = new() { X = (NapWidth - NapFace) / 2, Y = Middle(NapHeight, NapFace) };
     private readonly TextBlock _title = Ui.Heading("", 22), _detail = Ui.Styled("", TextKind.Body);
     private readonly StackPanel _text;
     private bool _awake;
@@ -36,12 +36,12 @@ internal sealed partial class SukiHero : Grid
         _text.VerticalAlignment = VerticalAlignment.Center; _text.Visibility = Visibility.Collapsed;
         _pill = new Border
         {
-            Height = NapHeight, Margin = new Thickness(0, Above, 0, 0), VerticalAlignment = VerticalAlignment.Top,
+            Height = NapHeight, VerticalAlignment = VerticalAlignment.Top,
             Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), CornerRadius = Theme.Pill(NapHeight), Child = _text,
         };
         _pill.SizeChanged += (_, e) => _pill.CornerRadius = Theme.Pill(Math.Min(e.NewSize.Height, Tall));
         _stage = new Grid { Width = NapWidth, MaxWidth = WideMax, HorizontalAlignment = HorizontalAlignment.Center, Children = { _pill, _face } };
-        MinHeight = Tall + Above;
+        MinHeight = Tall;
         Children.Add(_stage);
         SizeChanged += (_, _) => { if (_awake) FitFace(); };
     }
@@ -71,11 +71,11 @@ internal sealed partial class SukiHero : Grid
         var narrow = ActualWidth is > 0 and < 560;
         var size = narrow ? FaceNarrow : Face;
         _face.Resize(size);
-        _at.X = narrow ? 8 : FaceLeft; _at.Y = Above - SukiFace.Edge(size);
-        _text.Margin = narrow ? new Thickness(8 + size * 0.95, 14, 26, 14) : new Thickness(FaceLeft + size * 0.97, 10, 36, 10);
+        _at.X = narrow ? 24 : FaceLeft; _at.Y = Middle(Tall, size);
+        _text.Margin = narrow ? new Thickness(24 + size + 18, 14, 26, 14) : new Thickness(FaceLeft + size + 24, 10, 36, 10);
     }
 
-    private const double FaceLeft = 18;
+    private const double FaceLeft = 38;
 
     private Task StretchAsync()
     {
@@ -83,11 +83,11 @@ internal sealed partial class SukiHero : Grid
         var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
         var wide = Math.Min(WideMax, Math.Max(NapWidth, ActualWidth));
         var sb = Board(480, ease, (_stage, "Width", NapWidth, wide), (_pill, "Height", NapHeight, Tall),
-            (_face, "Width", NapFace, Face), (_face, "Height", SukiFace.HeightOf(NapFace, false), SukiFace.HeightOf(Face, false)), (_at, "X", _at.X, FaceLeft), (_at, "Y", _at.Y, Above - SukiFace.Edge(Face)));
+            (_face, "Width", NapFace, Face), (_face, "Height", SukiFace.HeightOf(NapFace), SukiFace.HeightOf(Face)), (_at, "X", _at.X, FaceLeft), (_at, "Y", _at.Y, Middle(Tall, Face)));
         sb.Completed += (_, _) =>
         {
             // Tailles finales posées avant l'arrêt : sinon la petite pilule reviendrait le temps d'une image.
-            _stage.Width = wide; _pill.Height = Tall; _face.Resize(Face); _at.X = FaceLeft; _at.Y = Above - SukiFace.Edge(Face);
+            _stage.Width = wide; _pill.Height = Tall; _face.Resize(Face); _at.X = FaceLeft; _at.Y = Middle(Tall, Face);
             sb.Stop(); done.TrySetResult();
         };
         // La fenêtre peut se fermer pendant l'étirement : l'animation ne finirait jamais.

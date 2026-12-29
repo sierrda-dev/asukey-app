@@ -10,7 +10,23 @@ public sealed partial class ShellView
 {
     private void InitSuki()
     {
-        _window.Suki.Ask = SukiAdviceNow;
+        _window.Suki.Ask = SukiAdviceNow; _window.Suki.Unfold = () => FoldSuki(false);
+        UpdateSuki();
+    }
+
+    /// <summary>Repliée d'un clic (1.0.1) : ses pilules quittent les pages et elle attend en bas à droite, jusqu'au clic suivant.</summary>
+    internal bool SukiFolded => _host.Settings.Suki != Suki.Never && _host.Settings.SukiFolded;
+
+    internal void FoldSuki(bool on)
+    {
+        _host.Settings.SukiFolded = on;
+        _host.SaveSettings();
+        switch (_main.Child)
+        {
+            case HomeView home: home.Refresh(); break;
+            case WatchtowerView watch: watch.Redraw(); break;
+            default: RefreshDetail(); break;
+        }
         UpdateSuki();
     }
 
@@ -24,12 +40,22 @@ public sealed partial class ShellView
         if (_host.Session == null) return;
         if (_main.Child is SettingsView) { _window.Suki.Settle(false, away: true); return; }
         // L'accueil et la Sentinelle ont déjà son visage en tête de page.
-        if (_main.Child is HomeView or WatchtowerView) { _window.Suki.Settle(false, hero: true); return; }
+        if (_main.Child is HomeView or WatchtowerView) 
+        {
+            if (!SukiFolded) { _window.Suki.Settle(false, hero: true); return; }
+            _window.Suki.Settle(true, _main.Child is HomeView ? HomeAdvice().Mood : CurrentReport()?.Alerts > 0 ? Mood.Curious : Mood.Calm, folded: true);
+            return;
+        }
         // En fenêtre étroite, elle cacherait les lignes de la liste.
         var it = SukiItem();
         if (_narrow && it == null) { _window.Suki.Settle(false); return; }
         // Un problème à montrer : elle est en tête de la fiche.
-        if (it != null && (it.Pending != null && it.DeletedAt == null || ProblemsOf(it).Count > 0)) { _window.Suki.Settle(false, hero: true); return; }
+        if (it != null && (it.Pending != null && it.DeletedAt == null || ProblemsOf(it).Count > 0))
+        {
+            if (!SukiFolded) { _window.Suki.Settle(false, hero: true); return; }
+            _window.Suki.Settle(true, it.Pending != null ? Mood.Focused : ProblemAdvice(it, ProblemsOf(it)[0]).Mood, folded: true);
+            return;
+        }
         var toSay = it is { IsActive: true } && (_report?.PasskeyAvailable.Contains(it.Id) == true || _report?.TwoFactor.Contains(it.Id) == true);
         _window.Suki.Settle(true, toSay ? Mood.Curious : Mood.Calm);
     }
@@ -69,7 +95,7 @@ public sealed partial class ShellView
             : new(Mood.Curious, title, detail, Key: id);
         switch (problem)
         {
-            case "breached": return Change(Mood.Worried, T("Ce mot de passe a fuité"), T("On le change ensemble ? Une minute suffit."));
+            case "breached": return Change(Mood.Worried, T("Ce mot de passe a fuité"), T("Change-le dès maintenant."));
             case "reused":
                 var same = Watchtower.SamePassword(S.Items, it);
                 return Change(Mood.Curious, same.Count == 1 ? T("Même mot de passe que {0}", same[0].Title) : T("Mot de passe utilisé sur plusieurs sites"), T("Si l'un des sites fuit, les autres tombent avec."));
