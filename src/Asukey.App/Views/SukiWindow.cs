@@ -33,7 +33,8 @@ internal sealed partial class SukiWindow : Window
     private readonly AppHost _host;
     private readonly nint _hwnd;
     private readonly Canvas _root = new();
-    private readonly Border _pill = new();
+    private readonly SukiPill _stage = new(); // la pilule, et les yeux de Suki qui en dépassent
+    private readonly Border _pill;
     private readonly Native.SubclassProc _proc;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _leave, _clock;
 
@@ -65,6 +66,7 @@ internal sealed partial class SukiWindow : Window
     public SukiWindow(AppHost host)
     {
         _host = host;
+        _pill = _stage.Pill;
         Title = "Suki";
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         AppWindow.IsShownInSwitchers = false;
@@ -80,9 +82,10 @@ internal sealed partial class SukiWindow : Window
         catch (Exception e) { Diagnostics.Log("Pilule, fond transparent : " + e.Message); }
         ApplyCaptureProtection();
 
-        _root.Children.Add(_pill);
+        _root.Children.Add(_stage);
         Content = _root;
-        _pill.SizeChanged += (_, _) => Place();
+        SukiFace.FollowMouse(_root);
+        _stage.SizeChanged += (_, _) => Place();
         _root.Loaded += (_, _) => _root.XamlRoot.Changed += (_, _) => Place(); // autre échelle d'affichage
         _root.PreviewKeyDown += OnKey;
         InitDrag();
@@ -173,7 +176,7 @@ internal sealed partial class SukiWindow : Window
         _leave.Stop(); _clock.Stop();
         _page = Page.None;
         Forget();
-        _pill.Child = null;
+        _pill.Child = null; _stage.Wear(null, 0);
         if (HasKeyboard) GiveBack();
         AppWindow.Hide();
     }
@@ -206,7 +209,7 @@ internal sealed partial class SukiWindow : Window
         _page = next;
         if (fresh) _moved = false;
         Build();
-        if (fresh) Motion.Pop(_pill, open: true, (float)_pill.Width / 2, fromBottom: _corner);
+        if (fresh) Motion.Pop(_stage, open: true, (float)_pill.Width / 2, fromBottom: _corner);
         Native.KeepKeyboardElsewhere(_hwnd, !keyed);
         Place();
         if (keyed)
@@ -494,13 +497,13 @@ internal sealed partial class SukiWindow : Window
         AppWindow.Move(new PointInt32(_area.X + _area.Width / 2, _area.Y + _area.Height / 2)); // prend l'échelle de cet écran
     }
 
-    /// <summary>La fenêtre a exactement la taille de la pilule : autour, les clics vont aux autres applications.</summary>
+    /// <summary>La fenêtre a exactement la taille de la pilule et de ses yeux : autour, les clics vont aux autres applications.</summary>
     private void Place()
     {
         if (_page == Page.None) return;
         var scale = Scale;
-        var w = (int)Math.Ceiling((_pill.ActualWidth > 0 ? _pill.ActualWidth : _pill.Width) * scale);
-        var h = (int)Math.Ceiling((_pill.ActualHeight > 0 ? _pill.ActualHeight : 92) * scale);
+        var w = (int)Math.Ceiling((_stage.ActualWidth > 0 ? _stage.ActualWidth : _pill.Width) * scale);
+        var h = (int)Math.Ceiling((_stage.ActualHeight > 0 ? _stage.ActualHeight : 104) * scale);
         var gap = (int)(12 * scale);
         int x, y;
         if (_moved)
@@ -519,12 +522,12 @@ internal sealed partial class SukiWindow : Window
     private void InitDrag()
     {
         Native.Point from = default; PointInt32 start = default; var dragging = false;
-        _pill.PointerPressed += (_, e) =>
+        _stage.PointerPressed += (_, e) =>
         {
-            if (!e.GetCurrentPoint(_pill).Properties.IsLeftButtonPressed || !Native.GetCursorPos(out from) || !_pill.CapturePointer(e.Pointer)) return;
+            if (!e.GetCurrentPoint(_stage).Properties.IsLeftButtonPressed || !Native.GetCursorPos(out from) || !_stage.CapturePointer(e.Pointer)) return;
             start = AppWindow.Position; dragging = true;
         };
-        _pill.PointerMoved += (_, _) =>
+        _stage.PointerMoved += (_, _) =>
         {
             if (!dragging || !Native.GetCursorPos(out var now) || (!_moved && Math.Abs(now.X - from.X) + Math.Abs(now.Y - from.Y) < 6)) return;
             _moved = true;
@@ -532,8 +535,8 @@ internal sealed partial class SukiWindow : Window
             AppWindow.Move(to);
             if (DisplayArea.GetFromPoint(new PointInt32(now.X, now.Y), DisplayAreaFallback.Nearest) is { } display) _area = display.WorkArea;
         };
-        _pill.PointerReleased += (_, e) => { dragging = false; _pill.ReleasePointerCapture(e.Pointer); };
-        _pill.PointerCaptureLost += (_, _) => dragging = false;
+        _stage.PointerReleased += (_, e) => { dragging = false; _stage.ReleasePointerCapture(e.Pointer); };
+        _stage.PointerCaptureLost += (_, _) => dragging = false;
     }
 
     /* ================= Pages ================= */
@@ -549,6 +552,13 @@ internal sealed partial class SukiWindow : Window
         _pill.CornerRadius = new CornerRadius(_page switch { Page.Copied => 28, Page.Mission or Page.Done => 36, Page.Ask => 32, _ => 46 });
         AutomationProperties.SetName(_pill, HasFace ? "Suki" : "asukey");
         if (_page != Page.Ask) { _box = null; _rows = []; _lines.Clear(); }
+        // Ses yeux au-dessus du bord : leur taille et leur place selon la page.
+        var (mood, size, left) = _page switch
+        {
+            Page.Welcome or Page.Locked => (_waking ? Mood.Surprised : Mood.Asleep, 116.0, 18.0), Page.Copied => (Mood.Away, 80, 10),
+            Page.Mission => (Mood.Curious, 88, 14), Page.Done => (Mood.Happy, 88, 14), _ => (Mood.Calm, 88, 12),
+        };
+        _stage.Wear(HasFace ? mood : null, size, left);
         _pill.Child = _page switch
         {
             Page.Ask => BuildAsk(),
@@ -581,8 +591,7 @@ internal sealed partial class SukiWindow : Window
     private Grid Sleeping(string title, string detail, string action, Action run)
     {
         var g = Columns(12, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto);
-        g.MinHeight = 90; g.Padding = new Thickness(HasFace ? 10 : 28, 14, 20, 14);
-        if (HasFace) g.Children.Add(new SukiFace(98, _waking ? Mood.Surprised : Mood.Asleep) { VerticalAlignment = VerticalAlignment.Center });
+        g.MinHeight = 92; g.Padding = new Thickness(HasFace ? _stage.Room - 6 : 16, 14, 20, 14);
         var heading = Line(title, 16, strong: true);
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
         var text = Ui.V(2, heading, Line(detail, 14, quiet: true));
@@ -597,8 +606,7 @@ internal sealed partial class SukiWindow : Window
     private Grid BuildCopied()
     {
         var g = Columns(6, GridLength.Auto, new GridLength(1, GridUnitType.Star));
-        g.Height = 54; g.Padding = new Thickness(HasFace ? 8 : 24, 0, 20, 0);
-        if (HasFace) g.Children.Add(new SukiFace(70, Mood.Away) { VerticalAlignment = VerticalAlignment.Center });
+        g.Height = 54; g.Padding = new Thickness(HasFace ? _stage.Room - 2 : 18, 0, 20, 0);
         var text = Line(_notice ?? "", 15); text.FontWeight = FontWeights.Medium; text.VerticalAlignment = VerticalAlignment.Center;
         text.TextWrapping = TextWrapping.NoWrap; text.TextTrimming = TextTrimming.CharacterEllipsis;
         Put(g, text, 1);
@@ -637,7 +645,7 @@ internal sealed partial class SukiWindow : Window
             Padding = new Thickness(18, 16, 18, 16),
             Children =
             {
-                MissionHead(HasFace ? T("On le change ensemble") : T("Changer le mot de passe"), Mood.Curious, reopen), help,
+                MissionHead(HasFace ? T("On le change ensemble") : T("Changer le mot de passe"), reopen), help,
                 Secret(T("Ancien mot de passe"), "••••••••••", Field.Old, main: _copied == Field.None),
                 Secret(T("Nouveau mot de passe"), _proposed, Field.New, main: _copied == Field.Old), foot,
             },
@@ -651,20 +659,19 @@ internal sealed partial class SukiWindow : Window
         return new StackPanel
         {
             Padding = new Thickness(18, 16, 18, 16),
-            Children = { MissionHead(HasFace ? T("C'est fait, bravo !") : T("Mot de passe changé"), Mood.Happy, null), help, Wide(T("Terminer"), Dismiss, main: true) },
+            Children = { MissionHead(HasFace ? T("C'est fait, bravo !") : T("Mot de passe changé"), null), help, Wide(T("Terminer"), Dismiss, main: true) },
         };
     }
 
-    private Grid MissionHead(string title, Mood mood, Button? action)
+    private Grid MissionHead(string title, Button? action)
     {
         var g = Columns(4, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto);
         g.MinHeight = 50;
-        if (HasFace) g.Children.Add(new SukiFace(78, mood) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-6, 0, 0, 0) });
         var heading = Line(title, 17, strong: true);
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
         var name = Line(_missionTitle, 13, quiet: true); name.TextWrapping = TextWrapping.NoWrap; name.TextTrimming = TextTrimming.CharacterEllipsis;
         var text = Ui.V(1, heading, name);
-        text.VerticalAlignment = VerticalAlignment.Center; text.Margin = new Thickness(HasFace ? 0 : 6, 0, 0, 0);
+        text.VerticalAlignment = VerticalAlignment.Center; text.Margin = new Thickness(HasFace ? _stage.Room - 18 : 2, 0, 0, 0);
         Put(g, text, 1);
         if (action != null) Put(g, action, 2);
         return g;

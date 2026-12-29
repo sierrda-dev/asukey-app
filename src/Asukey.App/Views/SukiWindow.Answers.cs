@@ -38,7 +38,7 @@ internal sealed partial class SukiWindow
     {
         var head = Columns(2, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto);
         head.Height = 60;
-        FrameworkElement lead = HasFace ? new SukiFace(78, Mood.Calm) : Ui.Icon("\uE721", 18, Theme.PillInk);
+        FrameworkElement lead = HasFace ? new Border { Width = _stage.Room - 4 } : Ui.Icon("\uE721", 18, Theme.PillInk);
         lead.VerticalAlignment = VerticalAlignment.Center;
         if (!HasFace) lead.Margin = new Thickness(16, 0, 12, 0);
         head.Children.Add(lead);

@@ -12,7 +12,7 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Barre latérale du coffre ouvert : trois rubriques, les coffres, les tags, puis Archives, Corbeille et le profil en bas. Épurée en 1.0.0 : le reste est dans le menu du profil.</summary>
+/// <summary>Barre latérale du coffre ouvert : les rubriques, les coffres, les tags, puis Archives, Corbeille et le profil en bas. Épurée en 1.0.0 : le reste est dans le menu du profil.</summary>
 public sealed partial class ShellView
 {
     /* ======================= Barre latérale ======================= */
@@ -45,6 +45,7 @@ public sealed partial class ShellView
         UpdateListTitle();
 
         // 0.1.6 (Fluent) : plus d'en-tête de compte en haut ; le profil est en bas de la barre (ProfileButton).
+        Side(_side, T("Accueil"), "\uE80F", "home");
         Side(_side, T("Tous les éléments"), "", "all", count: S.Items.Count(i => i.IsActive));
         Side(_side, T("Favoris"), "", "fav", count: S.Items.Count(i => i.IsActive && i.Fav));
         Side(_side, T("Sentinelle"), "", "watchtower", alerts: CurrentReport()?.Alerts ?? 0);

@@ -11,8 +11,6 @@ public sealed partial class ShellView
     private void InitSuki()
     {
         _window.Suki.Ask = SukiAdviceNow;
-        // « Plus tard » : la fiche retrouve son bouton « Changer ».
-        _window.Suki.Dismissed = () => { if (_host.Session != null && ReferenceEquals(_main.Child, _browse)) RefreshDetail(); };
         UpdateSuki();
     }
 
@@ -20,25 +18,30 @@ public sealed partial class ShellView
     private VaultItem? SukiItem() =>
         _selected != null && ReferenceEquals(_main.Child, _browse) && (!_narrow || _narrowDetail) ? S.Get(_selected) : null;
 
-    /// <summary>À chaque page, élément ou rapport nouveau : l'expression au repos, et le conseil urgent s'il y en a un.</summary>
+    /// <summary>À chaque page, élément ou rapport nouveau : la place de Suki et son expression au repos. Un seul visage à la fois.</summary>
     private void UpdateSuki()
     {
         if (_host.Session == null) return;
         if (_main.Child is SettingsView) { _window.Suki.Settle(false, away: true); return; }
-        // La Sentinelle a déjà son grand visage en tête de page ; en fenêtre étroite, la pilule cacherait les lignes de la liste.
-        if (_main.Child is WatchtowerView || _narrow && SukiItem() == null) { _window.Suki.Settle(false, hero: _main.Child is WatchtowerView); return; }
+        // L'accueil et la Sentinelle ont déjà son visage en tête de page.
+        if (_main.Child is HomeView or WatchtowerView) { _window.Suki.Settle(false, hero: true); return; }
+        // En fenêtre étroite, elle cacherait les lignes de la liste.
         var it = SukiItem();
-        var toSay = it is { IsActive: true } && (it.Pending != null || _report?.PasskeyAvailable.Contains(it.Id) == true
-            || _report?.IssuesFor(it.Id).Any(i => i != "duplicate") == true);
-        _window.Suki.Settle(true, toSay ? Mood.Curious : Mood.Calm, it != null && LeakToSay(it) ? ItemAdvice(it) : null);
+        if (_narrow && it == null) { _window.Suki.Settle(false); return; }
+        // Un problème à montrer : elle est en tête de la fiche.
+        if (it != null && (it.Pending != null && it.DeletedAt == null || ProblemsOf(it).Count > 0)) { _window.Suki.Settle(false, hero: true); return; }
+        var toSay = it is { IsActive: true } && (_report?.PasskeyAvailable.Contains(it.Id) == true || _report?.TwoFactor.Contains(it.Id) == true);
+        _window.Suki.Settle(true, toSay ? Mood.Curious : Mood.Calm);
     }
 
-    /// <summary>Mot de passe trouvé dans une fuite, que l'on peut changer : le seul cas où Suki parle sans qu'on lui demande.</summary>
-    private bool LeakToSay(VaultItem it) =>
-        it.IsActive && it.Pending == null && S.CanEdit(it.VaultId) && _report?.Breached.Contains(it.Id) == true;
+    private static readonly string[] BySeverity = ["breached", "reused", "weak", "expiring", "insecure", "old", "duplicate"];
 
-    /// <summary>Suki propose déjà « Le changer » pour cet élément : la fiche garde la raison, sans répéter le bouton.</summary>
-    internal bool SukiSpeaksFor(VaultItem it) => LeakToSay(it) && _window.Suki.Speaks(it.Id);
+    /// <summary>Problèmes d'un élément, du plus grave au moins grave. La 2FA et la clé d'accès sont dans « Sécurité de connexion ».</summary>
+    internal List<string> ProblemsOf(VaultItem it)
+    {
+        var issues = CurrentReport()?.IssuesFor(it.Id).ToHashSet() ?? [];
+        return BySeverity.Where(issues.Contains).ToList();
+    }
 
     private SukiAdvice? SukiAdviceNow()
     {
@@ -53,7 +56,8 @@ public sealed partial class ShellView
 
     private static SukiAdvice WaitingAdvice() => new(Mood.Focused, T("Je regarde ton coffre"), T("Un instant, l'analyse se termine."), Key: Suki.Waiting);
 
-    private SukiAdvice ItemAdvice(VaultItem it)
+    /// <summary>Ce que Suki dit d'un problème, en tête de la fiche.</summary>
+    internal SukiAdvice ProblemAdvice(VaultItem it, string problem)
     {
         var id = it.Id;
         var canEdit = S.CanEdit(it.VaultId);
@@ -61,35 +65,52 @@ public sealed partial class ShellView
             ? new(mood, title, detail, T("Le changer"), () => ChangePasswordGuided(id), id)
             : new(mood, title, T("Ce coffre est en lecture seule : son propriétaire peut le changer."), Key: id);
         SukiAdvice Edit(string title, string detail, string action) => canEdit
-            ? new(Mood.Curious, title, detail, action, () => { if (_host.Session?.Get(id) is { } now) _host.Run(EditAsync(now)); }, id)
+            ? new(Mood.Curious, title, detail, action, () => EditNow(id), id)
             : new(Mood.Curious, title, detail, Key: id);
+        switch (problem)
+        {
+            case "breached": return Change(Mood.Worried, T("Ce mot de passe a fuité"), T("On le change ensemble ? Une minute suffit."));
+            case "reused":
+                var same = Watchtower.SamePassword(S.Items, it);
+                return Change(Mood.Curious, same.Count == 1 ? T("Même mot de passe que {0}", same[0].Title) : T("Mot de passe utilisé sur plusieurs sites"), T("Si l'un des sites fuit, les autres tombent avec."));
+            case "weak": return Change(Mood.Curious, T("Ce mot de passe est facile à deviner"), T("asukey peut t'en proposer un solide."));
+            case "expiring" when Watchtower.ExpiryOf(it) is { } when:
+                return Edit(when < DateTime.Today ? T("Expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("Expire le {0}", when.ToString("d MMMM yyyy", Culture)), T("Mets la fiche à jour quand tu auras le nouveau."), T("Mettre à jour"));
+            case "insecure": return Edit(T("L'adresse de ce site n'est pas sécurisée"), T("En http://, ce que tu saisis circule en clair."), T("Modifier l'adresse"));
+            case "old": return Change(Mood.Calm, T("Ce mot de passe a plus d'un an"), T("À renouveler pour tes comptes importants."));
+            default: return new(Mood.Curious, T("Cette fiche existe peut-être en double"), T("Une autre a le même site et le même identifiant."), Key: id);
+        }
+    }
 
+    private void EditNow(string id) { if (_host.Session?.Get(id) is { } now) _host.Run(EditAsync(now)); }
+
+    internal SukiAdvice PendingAdvice(VaultItem it, bool named = false)
+    {
+        var id = it.Id;
+        return new(Mood.Focused, named ? T("{0} : changement commencé", it.Title) : T("Changement commencé, à confirmer"), T("Ta fiche garde l'ancien mot de passe en attendant."),
+            S.CanEdit(it.VaultId) ? T("Reprendre") : null, () => ChangePasswordGuided(id), id);
+    }
+
+    /// <summary>Phrase de l'accueil : un changement resté en plan, puis l'état du coffre.</summary>
+    internal SukiAdvice HomeAdvice() =>
+        S.Items.FirstOrDefault(i => i.IsActive && i.Pending != null && S.CanEdit(i.VaultId)) is { } begun ? PendingAdvice(begun, named: true) : VaultAdvice();
+
+    private SukiAdvice ItemAdvice(VaultItem it)
+    {
+        var id = it.Id;
+        var canEdit = S.CanEdit(it.VaultId);
         if (it.Archived == true)
             return new(Mood.Calm, T("Cet élément est dans les archives"), T("La Sentinelle ne le surveille plus."),
                 canEdit ? T("Le sortir") : null, () => _host.Run(LeaveAsync(id, s => s.Archive(id, false))), id);
-        if (it.Pending != null)
-            return new(Mood.Focused, T("Changement commencé, à confirmer"), T("Ta fiche garde l'ancien mot de passe en attendant."),
-                canEdit ? T("Reprendre") : null, () => ChangePasswordGuided(id), id);
         if (CurrentReport() is not { } report) return WaitingAdvice();
-        var issues = report.IssuesFor(id).ToHashSet();
-        if (issues.Contains("breached")) return Change(Mood.Worried, T("Ce mot de passe a fuité"), T("On le change ensemble ? Une minute suffit."));
-        if (issues.Contains("reused"))
-        {
-            var same = Watchtower.SamePassword(S.Items, it);
-            return Change(Mood.Curious, same.Count == 1 ? T("Même mot de passe que {0}", same[0].Title) : T("Mot de passe utilisé sur plusieurs sites"), T("Si l'un des sites fuit, les autres tombent avec."));
-        }
-        if (issues.Contains("weak")) return Change(Mood.Curious, T("Ce mot de passe est facile à deviner"), T("asukey peut t'en proposer un solide."));
-        if (issues.Contains("expiring") && Watchtower.ExpiryOf(it) is { } when)
-            return Edit(when < DateTime.Today ? T("Expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("Expire le {0}", when.ToString("d MMMM yyyy", Culture)), T("Mets la fiche à jour quand tu auras le nouveau."), T("Mettre à jour"));
         if (report.PasskeyAvailable.Contains(id))
         {
             var go = ItemDetail.PasskeyOffer(it).Go;
             return new(Mood.Curious, T("Ce site accepte les clés d'accès"), T("Rien à retenir, et rien à voler. Crée-la dans les réglages du site."),
                 go != null ? T("Ouvrir le site") : null, () => { if (go != null) _ = Windows.System.Launcher.LaunchUriAsync(go); }, id);
         }
-        if (issues.Contains("twofa")) return Edit(T("Ajoute une deuxième étape ici"), T("Même volé, ton mot de passe ne suffira plus."), T("Ajouter la 2FA"));
-        if (issues.Contains("insecure")) return Edit(T("L'adresse de ce site n'est pas sécurisée"), T("En http://, ce que tu saisis circule en clair."), T("Modifier l'adresse"));
-        if (issues.Contains("old")) return Change(Mood.Calm, T("Ce mot de passe a plus d'un an"), T("À renouveler pour tes comptes importants."));
+        if (report.TwoFactor.Contains(id))
+            return new(Mood.Curious, T("Ajoute une deuxième étape ici"), T("Même volé, ton mot de passe ne suffira plus."), canEdit ? T("Ajouter la 2FA") : null, () => EditNow(id), id);
         return VaultAdvice(T("Rien à signaler ici"));
     }
 

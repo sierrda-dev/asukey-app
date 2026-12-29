@@ -57,6 +57,7 @@ public sealed class MainWindow : Window
         // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
         _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
         Ui.AccentResources(Root); // boutons principaux dans la couleur des pilules
+        SukiFace.FollowMouse(Root);
         Root.Children.Add(_content);
         _sukiLayer.Children.Add(Suki);
         Root.Children.Add(_sukiLayer);

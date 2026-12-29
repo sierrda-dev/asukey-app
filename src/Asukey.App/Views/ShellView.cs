@@ -61,8 +61,6 @@ public sealed partial class ShellView : Grid
     private readonly List<(string Filter, string? Selected)> _history = [];
     private int _historyIndex = -1;
     private bool _navigating;
-    /// <summary>« Plus tard » sur le bandeau d'association navigateur : masqué jusqu'au prochain déverrouillage.</summary>
-    private bool _browserHintDismissed;
 
     private VaultSession S => _host.Session!;
     private string Query => Search.Text.Trim();
@@ -254,14 +252,9 @@ public sealed partial class ShellView : Grid
                 try { await _host.EnableHelloAsync(); }
                 catch (Exception e) when (e is OperationCanceledException or NotSupportedException or InvalidOperationException) { await Dialogs.ErrorAsync(e.Message); }
             }
-            if (!S.MustChangePassword && !_host.Settings.NavTipsShown)
-            {
-                await Task.Delay(800); // la barre latérale et la liste ont leur taille
-                ShowNavTips();
-            }
         };
 
-        Navigate("all");
+        Navigate("home");
         InitSuki();
     }
 
@@ -283,6 +276,7 @@ public sealed partial class ShellView : Grid
             if (BulkActive) { HighlightSelection(); ShowBulk(); } // actions groupées en cours (0.1.9)
             RefreshDetail();
         }
+        else if (_main.Child is HomeView home) home.Refresh();
         else if (_main.Child is SharingView sharing) sharing.Refresh();
         else if (_main.Child is WatchtowerView watchtower) watchtower.OnDataChanged();
     }
@@ -339,6 +333,7 @@ public sealed partial class ShellView : Grid
                 _report = r; _reportDirty = false;
                 foreach (var row in _factory.Realized.Values) row.SetIssues(r);
                 BuildSidebar();
+                (_main.Child as HomeView)?.Refresh();
                 if (_selected != null && ReferenceEquals(_main.Child, _browse) && before != string.Join(",", r.IssuesFor(_selected))) RefreshDetail();
                 else UpdateSuki();
             });
@@ -366,8 +361,29 @@ public sealed partial class ShellView : Grid
         _selected = id;
         HighlightSelection();
         ShowDetail(it);
+        NoteViewed(id);
         if (other) Motion.Enter(_detail.Content as UIElement, Motion.SwapMs, 4);
         Record(record);
+    }
+
+    private string? _viewing;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _viewTimer;
+
+    /// <summary>Pour « Récents » et « Souvent utilisés » sur l'accueil : une fiche restée ouverte un instant, pas celles qu'on traverse aux flèches.</summary>
+    private void NoteViewed(string id)
+    {
+        if (_viewing == id || !ReferenceEquals(_main.Child, _browse)) return;
+        _viewing = id;
+        _viewTimer?.Stop();
+        var timer = _viewTimer = DispatcherQueue.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(1200); timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            if (_host.Session == null || _viewing != id || _selected != id) return;
+            _host.Settings.Home.Viewed(id);
+            _host.SaveSettings();
+        };
+        timer.Start();
     }
 
     private void ShowDetail(VaultItem it)
@@ -418,6 +434,7 @@ public sealed partial class ShellView : Grid
     public void AfterRemoval(int at = 0)
     {
         if (_host.Session == null) return;
+        if (_main.Child is HomeView) { _selected = null; InvalidateReport(); return; } // depuis l'accueil : pas de voisin à ouvrir
         MarkReportDirty(); BuildSidebar(); RefreshList();
         if (_selected != null && _itemIds.Contains(_selected)) { Select(_selected, record: false); return; }
         _selected = null;

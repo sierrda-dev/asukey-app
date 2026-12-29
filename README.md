@@ -13,7 +13,7 @@ Tes données restent **sur ton ordinateur**. Tu n’as pas de compte en ligne à
 
 ## Nouveautés de la 1.0
 
-- **Suki, la mascotte.** Une petite pilule avec un visage, en bas à droite. Clique sur elle et elle te donne le conseil du moment. Tout est calculé sur ton ordinateur, et tu peux la masquer dans **Réglages › Apparence**.
+- **Suki, la mascotte.** Ses yeux dépassent d’une pilule, sur l’accueil et en tête d’une fiche qui a un problème. Ailleurs, elle est en bas à droite : clique sur elle et elle te donne le conseil du moment. Tout est calculé sur ton ordinateur, et tu peux la masquer dans **Réglages › Apparence**.
 - **Un nouveau style partout.** Boutons, menus et champs deviennent des capsules, avec moins de cadres et moins de couleurs. L’app existe en clair et en sombre.
 - **Un premier démarrage guidé.** Suki pose une question par écran, du mot de passe maître à l’import, puis montre ce qui est prêt.
 - **Changer un mot de passe pas à pas.** Copie le nouveau, change-le sur le site, puis confirme. asukey garde l’ancien jusque-là, et tu peux reprendre plus tard.
@@ -134,6 +134,7 @@ L’extension fonctionne seulement si asukey est ouvert.
 - **Remplir** une page dans Chrome, Edge, Brave ou Firefox : l’icône asukey apparaît dans le champ, tu cliques, tes identifiants s’insèrent. Rien n’est rempli sans ton clic.
 - **Utiliser une passkey** : une passkey (aussi appelée clé d’accès) permet de se connecter sans taper de mot de passe. Le site garde un cadenas ; asukey garde la clé qui va avec. Sur Windows 11 à jour, tu peux aussi faire d’asukey le gestionnaire de passkeys de Windows (**Réglages › Clés d’accès**).
 - **Lire un code 2FA** : un code 2FA est un nombre à 6 chiffres (parfois 10) qui change toutes les 30 secondes. Il s’ajoute au mot de passe pour prouver que c’est bien toi.
+- **Retrouver l’essentiel sur l’accueil** : tes favoris, ce que tu as ouvert récemment, et les champs que tu épingles, à copier d’un clic. **Personnaliser l’accueil** choisit ce qui s’affiche.
 - **Appeler Suki depuis n’importe quelle application** : **Ctrl+Maj+Espace**, ou un clic sur l’icône d’asukey près de l’heure. Écris « code » et le nom d’un site, « un mot de passe solide » ou « ajoute une carte » : Entrée copie ou ouvre. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application où tu étais.
 - **Déverrouiller plus vite** avec Windows Hello (visage, empreinte ou code PIN), ou avec une clé de sécurité USB. Le mot de passe maître reste demandé de temps en temps.
 - **Vérifier ta sécurité** avec la **Sentinelle** : elle montre combien de comptes sont en ordre, et signale les mots de passe faibles, réutilisés, anciens, ou déjà vus dans une fuite publique. Elle t’accompagne ensuite pour les changer, une étape à la fois. La vérification des fuites est facultative et désactivée au départ.

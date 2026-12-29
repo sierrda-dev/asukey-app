@@ -161,10 +161,12 @@ public sealed partial class ShellView
         StopOtpTimers();
         Search.PlaceholderText = tag.StartsWith("vault:", StringComparison.Ordinal) ? T("Rechercher dans {0}", S.Vaults.FirstOrDefault(v => v.Id == tag[6..])?.Name ?? "")
             : T("Rechercher");
+        if (tag == "home") { _viewing = null; ShowMain(new HomeView(_host, this, _window)); Record(record); return; }
         if (tag == "watchtower") { ShowMain(new WatchtowerView(_host, this, Report())); Record(record); return; }
         if (tag == "profile") { ShowMain(new ProfileView(_host, this)); Record(record); return; }
         if (tag == "sharing") { ShowMain(new SharingView(_host, this)); Record(record); return; } // page Partage (0.1.5.2) // page Profil (0.0.9), plus une rubrique des réglages
         ShowMain(_browse);
+        if (!_host.Settings.NavTipsShown) _host.Run(TipsSoonAsync());
         UpdateFilterButton();
         RefreshList();
         if (_selected == null || !_entryIndex.ContainsKey(_selected)) ShowEmptyDetail(); // rien d'ouvert d'office

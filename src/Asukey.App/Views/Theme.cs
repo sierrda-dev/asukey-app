@@ -135,6 +135,15 @@ internal static class Theme
     public static SolidColorBrush LayerStroke => Hc(HcText, B(0x14000000, 0x19000000));
     /// <summary>Carte posée sur la couche : blanc pur en clair (0.3.1, se détache du blanc cassé de la couche), voile clair en sombre.</summary>
     public static SolidColorBrush CardBg => Hc(HcWindow, Glass ? B(0xFFFFFFFF, 0x0FFFFFFF) : Surface);
+    /// <summary>Accueil (1.0.1) : fond gris clair, ses cartes blanches se détachent. En sombre, la couche suffit.</summary>
+    public static SolidColorBrush HomeBg => Hc(HcWindow, Dark ? (Glass ? Transparent : Bg) : B(0xFFF2F3F6, 0));
+    public static SolidColorBrush CardHover => Hc(HcWindow, B(0xFFF9FAFC, 0x1AFFFFFF));
+    /// <summary>Pastille de chaque rubrique de l'accueil : le fond, puis le dessin.</summary>
+    public static (SolidColorBrush Fill, SolidColorBrush Ink) HomeTint(string section) => HighContrast ? (Tonal, Ink) : section switch
+    {
+        "favorites" => (B(0xFFFFE9B0, 0xFF4A3A10), B(0xFF8A5A00, 0xFFFFD15C)), "recent" => (B(0xFFE6E0FF, 0xFF332A5C), B(0xFF5B3BE0, 0xFFB7A7FF)),
+        "frequent" => (B(0xFFD3F3DF, 0xFF153E27), B(0xFF14703A, 0xFF74DB9C)), _ => (B(0xFFDCEBFF, 0xFF17335A), B(0xFF0565D6, 0xFF7DB8FF)),
+    };
     public static SolidColorBrush Surface => Hc(HcWindow, B(0xFFFFFFFF, 0xFF19191C));
     public static SolidColorBrush Surface2 => Hc(HcWindow, B(0xFFF4F4F6, 0xFF212125));
     /// <summary>Tuile neutre des éléments sans logo (1.0.0).</summary>
@@ -228,6 +237,7 @@ internal static class Theme
 
     public static SolidColorBrush Tag => B(0xFF2FA866, 0xFF46C27F);
     public static SolidColorBrush White => new(Colors.White);
+    public static SolidColorBrush Black => new(Colors.Black);
     public static SolidColorBrush Transparent => new(Colors.Transparent);
 
     public static SolidColorBrush Soft(SolidColorBrush b, byte alpha = 0x22) => new(Color.FromArgb(alpha, b.Color.R, b.Color.G, b.Color.B));
