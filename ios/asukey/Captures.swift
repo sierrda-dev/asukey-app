@@ -183,6 +183,21 @@ enum Captures {
         Motion.pace = 1
     }
 
+    /// Réglages refermés : Suki revient une fois l'écran dégagé.
+    private static func settingsAway(_ model: AppModel, _ theme: String, _ name: String) async {
+        print("Réglages ouverts, Suki partie : \(model.sukiAway ? "ok" : "raté")")
+        Motion.pace = 12
+        model.showSettings = false
+        for _ in 0..<100 where model.sukiAway { await wait(0.05) }
+        print("Réglages refermés, Suki revient : \(model.sukiAway ? "raté" : "ok")")
+        await take("\(theme)-48-suki-revient-\(name)-1")
+        await shot("\(theme)-48-suki-revient-\(name)-2", after: 1)
+        await shot("\(theme)-48-suki-revient-\(name)-3", after: 4)
+        await wait(8)
+        Motion.pace = 1
+        await take("\(theme)-48-suki-revient-\(name)-4")
+    }
+
     private static func screens(_ model: AppModel, _ theme: String) async {
         for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
         await shot("\(theme)-20-accueil")
@@ -280,8 +295,16 @@ enum Captures {
         await wait(0.6)
         model.showSettings = true
         await shot("\(theme)-42-reglages", after: 2)
-        model.showSettings = false
-        await wait(0.8)
+        await settingsAway(model, theme, "accueil")
+        if let it = model.items.first(where: { $0.isActive && $0.category == .login }) {
+            model.paths[.home] = [.item(it.id)]
+            await wait(1.5)
+            model.showSettings = true
+            await wait(2)
+            await settingsAway(model, theme, "fiche")
+            model.paths[.home] = []
+            await wait(1)
+        }
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         if let ref = model.vault?.vaults.first, let root = scenes.first?.windows.first?.rootViewController {
             root.present(UIHostingController(rootView: VaultEditSheet(vaultId: ref.id).environmentObject(model)), animated: false)

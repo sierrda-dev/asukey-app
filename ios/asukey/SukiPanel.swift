@@ -60,6 +60,8 @@ struct SukiBar: View {
     @AppStorage(Suki.key) private var suki = Suki.always
 
     static let height: CGFloat = 56
+    /// Elle sourit en revenant des Réglages, puis se remet à surveiller.
+    @State private var smiling = false
 
     /// Ce que dit le menu ouvert : un changement commencé passe avant le conseil du coffre.
     @MainActor static func headline(_ model: AppModel) -> String {
@@ -72,6 +74,8 @@ struct SukiBar: View {
 
     var body: some View {
         let title = Self.headline(model)
+        // Réglages : la pilule se replie sur son visage et disparaît, puis se rouvre d'un petit rebond.
+        let away = model.sukiAway && suki != Suki.never
         Button { model.sukiPage = .menu } label: {
             Group {
                 if suki == Suki.never {
@@ -79,6 +83,8 @@ struct SukiBar: View {
                         .multilineTextAlignment(.center).padding(.horizontal, 20)
                 } else {
                     SukiWatcher()
+                        .opacity(smiling ? 0 : 1)
+                        .overlay { if smiling { SukiFace(mood: .happy, width: Suki.cardFace) } }
                         .opacity(model.waking == nil ? 1 : 0)   // elle arrive de l'écran verrouillé, exactement à cette place
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiLanding = $0 }
                         .onDisappear { model.sukiLanding = nil }
@@ -86,10 +92,21 @@ struct SukiBar: View {
             }
             .foregroundStyle(Theme.pillInk)
             .frame(maxWidth: .infinity).frame(height: Self.height)
-            .background(Capsule().fill(Theme.pillFill))
+            .background { Capsule().fill(Theme.pillFill).frame(maxWidth: away ? 96 : .infinity) }
             .contentShape(Capsule())
+            .compositingGroup()   // la pilule et son visage paraissent ensemble
+            .scaleEffect(away && !Motion.reduced ? 0.75 : 1)
+            .opacity(away ? 0 : 1)
+            .animation(away ? Motion.pop : Motion.comeBack, value: away)
         }
         .buttonStyle(.plain)
+        .allowsHitTesting(!away)
+        .accessibilityHidden(away)
+        .onChange(of: away) { _, gone in
+            guard !gone, !Motion.reduced else { return }
+            smiling = true
+            Task { await Motion.wait(0.9); smiling = false }
+        }
         .opacity(model.sukiPage == nil ? 1 : 0)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiFrame = $0 }
         .onAppear { model.sukiShown = true }

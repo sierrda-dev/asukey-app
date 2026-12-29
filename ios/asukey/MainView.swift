@@ -44,6 +44,12 @@ struct MainView: View {
                 SettingsView()
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { model.showSettings = false } } }
             }
+            // La fin de la fermeture, pas son début : sinon elle reviendrait cachée derrière les Réglages.
+            .onAppear { model.sukiAway = true }
+            // Au tour suivant : iOS retire la feuille sans animation, et Suki apparaîtrait d'un coup avec elle.
+            .onDisappear {
+                Task { if !model.showSettings { withAnimation(Motion.comeBack) { model.sukiAway = false } } }
+            }
             .toasts()
             .environmentObject(model)
         }

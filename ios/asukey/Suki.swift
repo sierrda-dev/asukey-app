@@ -115,17 +115,20 @@ struct SukiDock: View {
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
     @Environment(\.barEdge) private var bar
+    /// Elle sourit en revenant des Réglages, puis reprend son expression.
+    @State private var smiling = false
 
     var body: some View {
+        let away = model.sukiAway
         let shown = mode != Suki.never
         let covered = model.sukiItem == nil
-        let home = shown && !covered && !model.selecting && model.openPill == nil
+        let home = shown && !covered && !model.selecting && model.openPill == nil && !away // Réglages : elle se replie sur place, sans passer sur la barre d'onglets
         let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
         let corner: UnitPoint = .bottomTrailing
         ZStack(alignment: .bottomTrailing) {
             if let text = model.toast {
                 let undo = model.toastUndo != nil
-                PillBubble(mood: model.toastSecret ? .away : .calm, face: shown && !covered, title: text,
+                PillBubble(mood: model.toastSecret ? .away : .calm, face: shown && !covered && !away, title: text,
                            action: undo ? "Annuler" : nil, run: { model.undoToast() })
                     .allowsHitTesting(undo)
                     .id(text)
@@ -139,7 +142,7 @@ struct SukiDock: View {
                     .transition(Motion.popping(from: corner))
             } else if home {
                 Button { withAnimation(Motion.pop) { model.sukiOpen = model.sukiAdvice } } label: {
-                    SukiFace(mood: model.sukiRest, width: Suki.dockFace)
+                    SukiFace(mood: smiling ? .happy : model.sukiRest, width: Suki.dockFace)
                         .frame(width: Suki.dock.width, height: Suki.dock.height)
                         .background(Capsule().fill(Theme.pillFill))
                         .contentShape(Rectangle().inset(by: -6))
@@ -152,9 +155,15 @@ struct SukiDock: View {
         .padding(.leading, 16).padding(.trailing, Suki.dockTrailing)
         .padding(.bottom, Suki.dockBottom(hSize, vSize, bar) + (model.selecting ? 24 : 0))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+        .animation(away ? Motion.pop : Motion.comeBack, value: away)
         .animation(Motion.pop, value: model.toast)
         .animation(Motion.pop, value: advice?.title)
         .animation(Motion.pop, value: home)
+        .onChange(of: away) { _, gone in
+            guard !gone, !Motion.reduced else { return }
+            smiling = true
+            Task { await Motion.wait(0.9); smiling = false }
+        }
         // VoiceOver lit la phrase sans déplacer le focus.
         .onChange(of: advice?.title) { _, title in if title != nil, let a = advice { Suki.say([a.title, a.detail].compactMap { $0 }.joined(separator: ". ")) } }
     }

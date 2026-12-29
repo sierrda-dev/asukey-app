@@ -148,7 +148,7 @@ internal sealed partial class Suki : Grid
     }
 
     private bool Shown => _mode != Never;
-    private bool WithFace => Shown && _unlocked && !_hero;
+    private bool WithFace => Shown && _unlocked && !_hero && !_away;
     private bool Docked => Shown && _unlocked;
 
     /// <summary>Couleurs du thème et réglage ; à rappeler quand l'apparence change.</summary>
@@ -172,10 +172,11 @@ internal sealed partial class Suki : Grid
     /// <summary>
     /// Place de Suki sur la page affichée. <paramref name="home"/> : visible au repos. <paramref name="rest"/> : son
     /// expression. <paramref name="urgent"/> : conseil qu'elle donne sans attendre un clic. <paramref name="hero"/> : son
-    /// grand visage est déjà sur la page.
+    /// grand visage est déjà sur la page. <paramref name="away"/> : réglages, elle s'en va jusqu'au retour.
     /// </summary>
-    public void Settle(bool home, Mood rest = Mood.Calm, SukiAdvice? urgent = null, bool hero = false)
+    public void Settle(bool home, Mood rest = Mood.Calm, SukiAdvice? urgent = null, bool hero = false, bool away = false)
     {
+        _back = away || _back && home; _away = away;
         _unlocked = true; _hasHome = home; _rest = rest; _hero = hero;
         // Conseil demandé pendant la première analyse : il se met à jour quand elle finit.
         var waiting = home && _open?.Key == Waiting ? Ask?.Invoke() : null;
@@ -241,7 +242,7 @@ internal sealed partial class Suki : Grid
     public void Forget()
     {
         _timer.Stop(); _message = null; _undo = null; _open = null; _arrival = null; _later.Clear();
-        _hasHome = false; _busy = false; _hero = false; _rest = Mood.Calm; _unlocked = false; _unsaved = null;
+        _hasHome = false; _busy = false; _hero = false; _away = false; _back = false; _rest = Mood.Calm; _unlocked = false; _unsaved = null;
         Ask = null; Dismissed = null;
         Margin = new Thickness(16, 0, 22, Theme.DockBottom);
         Refresh();
@@ -273,12 +274,17 @@ internal sealed partial class Suki : Grid
 
     private void Refresh()
     {
+        if (_held) return;
         object? now = _message is { } m ? (m.Text, m.Undo, m.Mood == Mood.Worried, WithFace) : _unsaved != null ? (_unsaved, WithFace) : _busy ? null : _open;
         var coin = now == null && Shown && _hasHome && !_busy;
         if (coin && !_arriving) (_coin.Content as SukiFace)?.Set(_rest);
-        var coinBack = coin && _coin.Visibility == Visibility.Collapsed;
-        _coin.Visibility = coin ? Visibility.Visible : Visibility.Collapsed;
-        if (coinBack && !Arrive()) Motion.Pop(_coin, open: true, 38, fromBottom: true);
+        var there = _coin.Visibility == Visibility.Visible && !_leaving;
+        // Réglages : la pilule, ou le conseil qu'elle donnait, s'en va d'un même mouvement.
+        if (_away && now == null && (there || _bubbleFace != null)) Leave();
+        else if (_leaving && (!_away || now != null)) Gone();
+        if (!_leaving) _coin.Visibility = coin ? Visibility.Visible : Visibility.Collapsed;
+        if (coin && !there && !Arrive() && !Return()) Motion.Pop(_coin, open: true, 38, fromBottom: true);
+        if (coin) _back = false;
 
         if (Equals(now, _shown)) return;
         _shown = now;
@@ -293,6 +299,7 @@ internal sealed partial class Suki : Grid
                 Later, postpones: advice.Key != null && advice.Action != null);
         _bubble.IsHitTestVisible = message is { } shown ? shown.Undo != null : _unsaved == null; // un simple message ne gêne pas les clics
         _bubble.Visibility = Visibility.Visible;
+        if (WithFace) _back = false; // la bulle l'a déjà ramenée
         if (Docked) Motion.Pop(_bubble, open: true, 38, fromBottom: true); else Motion.Enter(_bubble, 250, 8);
     }
 

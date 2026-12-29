@@ -26,6 +26,7 @@
   - Changer un mot de passe : l’ancien et le nouveau restent au-dessus du site jusqu’à « C’est changé ».
   - Coffre verrouillé : elle dort, Touch ID la réveille.
   - Le raccourci se change ou se retire dans Réglages › Général. Fermer la fenêtre laisse asukey ouverte, ⌘Q la quitte.
+  - Elle s’en va quand les Réglages s’ouvrent, et remonte avec un sourire dès que tu reviens au coffre.
   - Dans la fenêtre, Suki donne le conseil du moment. Réglages › Apparence › Suki : toujours, sur demande, ou jamais.
 - **Spotlight, Raccourcis et Siri** : ouvre une fiche, demande à Suki, génère un mot de passe ou verrouille asukey.
   - Réglages › Confidentialité › Mes fiches dans Spotlight et Siri (coupé au départ) : macOS garde alors leur titre et leur site, jamais un identifiant, un mot de passe ni une note.

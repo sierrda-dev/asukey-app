@@ -41,18 +41,18 @@ internal sealed partial class Suki
             var shrink = c.CreateVector3KeyFrameAnimation();
             shrink.InsertKeyFrame(0f, new Vector3(big, big, 1)); shrink.InsertKeyFrame(1f, Vector3.One, ease); shrink.Duration = slide.Duration;
             visual.StartAnimation("Translation", slide); visual.StartAnimation("Scale", shrink);
-            _ = SettleFaceAsync();
+            _ = SettleFaceAsync(ArriveMs + 60);
             return true;
         }
         catch (Exception e) { Diagnostics.Log("Suki : " + e.Message); return false; }
     }
 
     /// <summary>Elle sourit pendant le trajet, puis reprend son expression au repos.</summary>
-    private async Task SettleFaceAsync()
+    private async Task SettleFaceAsync(int ms)
     {
         var face = new SukiFace(84, Mood.Happy); // neuf : pas de clignement au départ
         _coin.Content = face; _arriving = true;
-        await Task.Delay(ArriveMs + 60);
+        await Task.Delay(ms);
         _arriving = false;
         if (ReferenceEquals(_coin.Content, face)) face.Set(_rest);
     }

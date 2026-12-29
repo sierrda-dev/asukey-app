@@ -189,6 +189,7 @@ struct OnPillButton: ButtonStyle {
 /// En tête de la Sentinelle et du changement pas à pas : le visage de Suki, ce qu'il faut faire, et le bouton.
 /// `step` : étape en cours sur trois.
 struct PillHero: View {
+    @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var suki = Suki.always
     let mood: Mood
     let title: String
@@ -200,7 +201,12 @@ struct PillHero: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 14) {
-                if suki != Suki.never { SukiFace(mood: mood, width: 66) }
+                if suki != Suki.never {
+                    SukiFace(mood: mood, width: 66)
+                        // Pas de Suki pendant les Réglages ; sa place reste, la page ne bouge pas.
+                        .opacity(model.sukiAway ? 0 : 1)
+                        .animation(model.sukiAway ? Motion.pop : Motion.comeBack, value: model.sukiAway)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title).font(.title3.weight(.semibold))
                         .accessibilityAddTraits(.isHeader)
