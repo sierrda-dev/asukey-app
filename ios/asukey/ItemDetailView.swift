@@ -6,10 +6,12 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Fiche d'un élément, sans cartes : tuile et titre, sécurité de connexion en violet, puis les champs. Un toucher copie la
-/// valeur (ou ouvre le site), un appui long propose le reste. « Modifier », l'étoile et « Options » sont en haut à droite.
+/// Fiche d'un élément : tuile et titre, ce qui ne va pas dans un bloc noir, les champs dans une carte, puis la sécurité de
+/// connexion. Un toucher copie la valeur (ou ouvre le site), un appui long propose le reste. « Modifier », l'étoile et
+/// « Options » sont en haut à droite.
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
+    @AppStorage(Suki.key) private var suki = Suki.always
     let itemId: String
     @State private var preview: URL?
     @State private var opening: String?
@@ -34,16 +36,16 @@ struct ItemDetailView: View {
     private func content(_ item: Item) -> some View {
         let live = item.deletedAt == nil, canEdit = live && model.canEdit(item)
         return ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 16) {
                 header(item)
                 notices(item)
-                if let sec = SignInSecurity(item) { SignInPath(item: item, security: sec, canEdit: canEdit) }
                 fields(item)
+                if let sec = SignInSecurity(item) { SignInPath(item: item, security: sec, canEdit: canEdit) }
                 attachments(item, editable: canEdit)
                 tags(item)
                 ModifiedFooter(item: item)
             }
-            .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 84)
+            .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 96)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
@@ -119,9 +121,9 @@ struct ItemDetailView: View {
 
     private func header(_ item: Item) -> some View {
         HStack(spacing: 16) {
-            ItemIcon(item: item, size: 60)
+            ItemIcon(item: item, size: 64)
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).font(.title2.weight(.semibold)).textSelection(.enabled).lineLimit(3).accessibilityAddTraits(.isHeader)
+                Text(item.title).font(.title.weight(.bold)).textSelection(.enabled).lineLimit(3).accessibilityAddTraits(.isHeader)
                 place(item)
             }
         }
@@ -153,58 +155,65 @@ struct ItemDetailView: View {
 
     // MARK: Ce qui ne va pas
 
-    /// Le problème le plus grave d'abord, les autres en dessous, et une seule fois les boutons. La 2FA et la clé d'accès possibles sont dans la pilule violette.
+    /// Un seul bloc noir, d'où dépassent les yeux de Suki : le problème le plus grave d'abord, les autres en dessous, et ce qu'on
+    /// peut y faire. Un changement de mot de passe commencé passe devant.
     @ViewBuilder
     private func notices(_ item: Item) -> some View {
-        let r = model.sentinel, editable = model.canEdit(item)
-        let kinds = SentinelKind.allCases.filter { k in ![.twofa, .passkey, .ignored].contains(k) && k.items(r).contains { $0.id == item.id } }
-        if item.deletedAt == nil {
-            if item.pendingPassword != nil && editable {
-                notice("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation.", Color.primary) {
-                    Button("Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
-                }
-            }
-            if let first = kinds.first {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(first.reason(item, r)).font(.subheadline.weight(.semibold)).foregroundStyle(tint(first))
-                    ForEach(kinds.dropFirst()) { Text($0.reason(item, r)).font(.subheadline).foregroundStyle(Theme.quiet) }
-                    if editable {
-                        HStack(spacing: 8) {
-                            if kinds.contains(where: \.changesPassword) && item.pendingPassword == nil && !model.sukiSpeaks(for: item) {
-                                Button("Changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
-                            }
-                            if kinds.count == 1 {
-                                Button("Ignorer") { model.setIgnored(item, kind: first.rawValue, true) }
-                            } else {
-                                Menu("Ignorer") { ForEach(kinds) { k in Button(k.reason(item, r)) { model.setIgnored(item, kind: k.rawValue, true) } } }
-                            }
-                        }
-                        .buttonStyle(SoftPillButton())
-                    }
+        let r = model.sentinel, editable = model.canEdit(item), kinds = model.troubles(item)
+        if model.sukiInBlock(item) {
+            // Sa tête est déjà dans la colonne de gauche : un seul visage à la fois.
+            let face = suki != Suki.never && !model.sukiInList
+            let resume = item.pendingPassword != nil && editable
+            let title = resume ? "Changement de mot de passe commencé" : kinds.first?.reason(item, r) ?? ""
+            let details = resume ? ["Cette fiche garde l'ancien jusqu'à ta confirmation."] : kinds.dropFirst().map { $0.reason(item, r) }
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.body.weight(.semibold))
+                    ForEach(details, id: \.self) { Text($0).font(.subheadline).opacity(0.8) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+                .padding(.leading, face ? 86 : 8)
+                .accessibilityElement(children: .combine)
+                if editable {
+                    HStack(spacing: 8) {
+                        if resume {
+                            Button("Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }.buttonStyle(CardButton(main: true))
+                        } else {
+                            if kinds.contains(where: \.changesPassword) {
+                                Button("Changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }.buttonStyle(CardButton(main: true))
+                            }
+                            if let only = kinds.first, kinds.count == 1 {
+                                Button("Ignorer") { model.setIgnored(item, kind: only.rawValue, true) }.buttonStyle(CardButton())
+                            } else {
+                                Menu("Ignorer") { ForEach(kinds) { k in Button(k.reason(item, r)) { model.setIgnored(item, kind: k.rawValue, true) } } }
+                                    .menuStyle(.button).buttonStyle(CardButton())
+                            }
+                        }
+                    }
+                }
             }
-        }
-    }
-
-    private func tint(_ k: SentinelKind) -> Color {
-        k.urgent ? Theme.alert : k == .expiring || k == .insecure ? Theme.warn : Theme.quiet
-    }
-
-    private func notice<Actions: View>(_ text: String, _ tint: Color, @ViewBuilder _ actions: () -> Actions) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(text).font(.subheadline.weight(.medium)).foregroundStyle(tint).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) { actions() }.buttonStyle(SoftPillButton())
+            .foregroundStyle(Theme.pillInk)
+            .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 14)
+            .background(RoundedRectangle(cornerRadius: 30, style: .continuous).fill(Theme.pillFill))
+            .sukiPeeks(resume ? .focused : kinds.first?.urgent == true ? .worried : .curious, shown: face)
         }
     }
 
     // MARK: Champs
 
+    @ViewBuilder
     private func fields(_ item: Item) -> some View {
         let main = item.category.fields.filter { !item.field($0.key).isEmpty && $0.key != "url" }
         let custom = item.custom.filter { !$0.value.isEmpty }
         let passkeys = item.json["passkeys"]?.array ?? []
-        return VStack(alignment: .leading, spacing: 0) {
+        if !(main.isEmpty && custom.isEmpty && passkeys.isEmpty && item.field("url").isEmpty && item.notes.isEmpty) {
+            fieldCard(item, main, custom, passkeys.count)
+        }
+    }
+
+    private func fieldCard(_ item: Item, _ main: [(key: String, label: String, secret: Bool)], _ custom: [CustomField], _ passkeys: Int) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(main, id: \.key) { f in
                 if f.key == "totp" {
                     TotpRow(item: item, field: "totp", label: "code 2FA", raw: item.field("totp"))
@@ -212,7 +221,7 @@ struct ItemDetailView: View {
                     FieldRow(item: item, field: f.key, label: f.label, value: item.field(f.key), secret: f.secret, strength: f.key == "password")
                 }
             }
-            ForEach(passkeys.indices, id: \.self) { PasskeyRow(item: item, index: $0) }
+            ForEach(0..<passkeys, id: \.self) { PasskeyRow(item: item, index: $0) }
             if !item.field("url").isEmpty { FieldRow(item: item, field: "url", label: "site web", value: item.field("url"), isURL: true) }
             ForEach(custom) { c in
                 if c.type == "totp" {
@@ -224,12 +233,15 @@ struct ItemDetailView: View {
             }
             if !item.notes.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Notes").font(.footnote).foregroundStyle(Theme.quiet)
+                    Text("Notes").font(.footnote.weight(.medium)).foregroundStyle(Theme.label)
                     Text(item.notes).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 12)
             }
         }
+        .padding(.leading, 16).padding(.trailing, 10)
+        .padding(.bottom, -1).clipped()   // pas de trait sous le dernier champ
+        .card()
     }
 
     @ViewBuilder
@@ -237,7 +249,7 @@ struct ItemDetailView: View {
         let list = item.attachments
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                GroupTitle("Pièces jointes")
+                Text("Pièces jointes").font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 ForEach(list) { a in
                     Button {
                         guard opening == nil else { return }
@@ -261,6 +273,8 @@ struct ItemDetailView: View {
                     }
                 }
             }
+            .padding(16)
+            .card()
         }
     }
 
@@ -272,7 +286,7 @@ struct ItemDetailView: View {
                     ForEach(item.tags, id: \.self) { t in
                         Button { model.open(filter: .tag(t)) } label: {
                             Text(t).font(.subheadline).padding(.horizontal, 14).frame(minHeight: 34)
-                                .background(Capsule().fill(Color.primary.opacity(0.07)))
+                                .background(Capsule().fill(Theme.tile))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Tag \(t)")
@@ -318,8 +332,8 @@ private struct ModifiedFooter: View {
     }
 }
 
-/// Sécurité de connexion d'un identifiant, dans une pilule violette comme le compte : mot de passe, 2FA, clé d'accès. Une étape
-/// faite est une pastille pleine avec une coche ; la 2FA possible sur le site est un « + », qui ouvre l'éditeur.
+/// Sécurité de connexion d'un identifiant, dans une carte : mot de passe, 2FA, clé d'accès. Une étape faite est une pastille
+/// violette avec une coche ; ce que le site permet d'ajouter est un « + », et le reste un rond en pointillé.
 struct SignInPath: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -328,22 +342,26 @@ struct SignInPath: View {
     @State private var detail = false
     @Environment(\.openURL) private var openURL
 
-    private struct Step { let label: String; let on: Bool; let color: Color; let state: String }
+    private struct Step { let label: String; let on: Bool; let state: String }
 
     var body: some View {
         let offer = canEdit ? security.offer(ignored: item.ignored, passkeyFirst: true) : .nothing
         let steps = [
-            Step(label: "Mot de passe", on: security.hasPassword, color: Theme.stepPassword,
+            Step(label: "Mot de passe", on: security.hasPassword,
                  state: security.hasPassword ? "Mot de passe enregistré" : "Pas de mot de passe"),
-            Step(label: "2FA", on: security.hasTwoFactor, color: Theme.stepTwoFactor,
+            Step(label: "2FA", on: security.hasTwoFactor,
                  state: security.hasTwoFactor ? "2FA activée" : offer == .twoFactor ? "2FA possible sur ce site" : "2FA non configurée"),
-            Step(label: "Clé d'accès", on: security.hasPasskey, color: Theme.stepPasskey,
+            Step(label: "Clé d'accès", on: security.hasPasskey,
                  state: security.hasPasskey ? "Clé d'accès enregistrée" : offer == .passkey ? "Clé d'accès possible sur ce site" : "Pas de clé d'accès"),
         ]
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             Button { withAnimation(.snappy) { detail.toggle() } } label: {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(security.title).font(.subheadline.weight(.semibold))
+                    HStack {
+                        Text(security.title).font(.body.weight(.semibold))
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Theme.quiet).rotationEffect(.degrees(detail ? 180 : 0))
+                    }
                     if detail {
                         Text(offer == .twoFactor ? "Ce site propose un code à usage unique : ajoute-le pour renforcer la connexion."
                              : offer == .passkey ? "Ce site accepte les clés d'accès : crée-la dans ses réglages, rien à retenir ni à voler." : security.line)
@@ -354,19 +372,15 @@ struct SignInPath: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            HStack(spacing: 6) {
-                step(steps[0], action: false).layoutPriority(1)
-                link
-                step(steps[1], action: offer == .twoFactor).layoutPriority(1)
-                link
-                step(steps[2], action: offer == .passkey, passkey: true).layoutPriority(1)
+            HStack(alignment: .top, spacing: 6) {
+                step(steps[0], action: false)
+                step(steps[1], action: offer == .twoFactor)
+                step(steps[2], action: offer == .passkey, passkey: true)
             }
-            .padding(.leading, 13).padding(.trailing, 18)
-            .frame(minHeight: 52)
-            .foregroundStyle(Theme.idInk)
-            .background(Capsule().fill(Theme.idFill))
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
+        .padding(16)
+        .card()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sécurité de connexion : \(security.title)")
     }
@@ -376,25 +390,23 @@ struct SignInPath: View {
         if ChangePasswordPage.canOpen(raw), let url = URL(string: raw.contains("://") ? raw : "https://" + raw) { openURL(url) }
     }
 
-    private var link: some View { Capsule().fill(Color.white.opacity(0.4)).frame(maxWidth: .infinity).frame(height: 2).accessibilityHidden(true) }
-
     @ViewBuilder
     private func step(_ s: Step, action: Bool, passkey: Bool = false) -> some View {
-        let column = HStack(spacing: 6) {
+        let column = VStack(spacing: 7) {
             ZStack {
                 if s.on {
-                    Circle().fill(s.color)
-                    Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.stepInk)
+                    Circle().fill(Theme.idFill)
+                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
                 } else {
-                    Circle().strokeBorder(action ? Theme.idInk : Theme.idMuted, style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2.5]))
-                    if action { Image(systemName: "plus").font(.system(size: 10, weight: .bold)) }
+                    Circle().strokeBorder(action ? Theme.accent : Theme.quiet.opacity(0.7), style: StrokeStyle(lineWidth: 1.8, dash: [4, 3.5]))
+                    if action { Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent) }
                 }
             }
-            .frame(width: 22, height: 22)
-            Text(s.label).font(.footnote.weight(s.on || action ? .semibold : .regular))
-                .foregroundStyle(s.on || action ? Theme.idInk : Theme.idMuted).lineLimit(1).minimumScaleFactor(0.8)
-                .layoutPriority(1)
+            .frame(width: 30, height: 30)
+            Text(s.label).font(.footnote.weight(s.on || action ? .medium : .regular))
+                .foregroundStyle(s.on ? Color.primary : action ? Theme.accent : Theme.quiet).lineLimit(1).minimumScaleFactor(0.8)
         }
+        .frame(maxWidth: .infinity)
 
         if action && passkey {
             Button(action: openSite) { column.frame(minHeight: 44).contentShape(Rectangle()) }
@@ -420,7 +432,7 @@ struct SignInPath: View {
     }
 }
 
-/// Un champ : libellé gris, valeur dessous, un trait à peine visible entre deux champs.
+/// Un champ : libellé violet, valeur dessous, un trait à peine visible entre deux champs.
 private struct FieldFrame<Value: View, Trailing: View>: View {
     let label: String
     var copied = false
@@ -431,7 +443,7 @@ private struct FieldFrame<Value: View, Trailing: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(copied ? "Copié" : Theme.capitalized(label)).font(.footnote).foregroundStyle(copied ? Theme.good : Theme.quiet)
+                    Text(copied ? "Copié" : Theme.capitalized(label)).font(.footnote.weight(.medium)).foregroundStyle(copied ? Theme.good : Theme.label)
                         .contentTransition(.opacity)
                     value()
                 }
@@ -466,12 +478,13 @@ struct FieldRow: View {
 
     var body: some View {
         FieldFrame(label: label, copied: copied) { text } trailing: {
-            if strength { StrengthBadge(password: value) }
+            if strength && hidden { StrengthBadge(password: value) }   // affiché, le mot de passe a besoin de la place
             if secret && !model.hidesSecrets {
                 Button(revealed ? "Masquer" : "Afficher", systemImage: revealed ? "eye.slash" : "eye") { withAnimation(.snappy) { revealed.toggle() } }
                     .labelStyle(.iconOnly).foregroundStyle(Theme.quiet).buttonStyle(.plain)
-                    .frame(width: 40, height: 44).contentShape(Rectangle())
+                    .frame(width: 36, height: 44).contentShape(Rectangle())
             }
+            if url == nil { Image(systemName: "square.on.square").foregroundStyle(Theme.accent).frame(width: 32, height: 44).accessibilityHidden(true) }
         }
         .onTapGesture(perform: act)
         .contextMenu {

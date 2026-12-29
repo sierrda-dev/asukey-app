@@ -32,9 +32,13 @@ enum Theme {
     /// Interrupteurs et curseurs : neutres. Pas blancs en sombre, le bouton blanc de l'interrupteur s'y perdrait.
     static let control = dynamic(light: 0x1A1B1F, dark: 0x8A8D96)
 
-    // Surfaces : la page et les listes partagent un même fond, les tuiles sont neutres, un filet à peine visible.
-    static let page = dynamic(light: 0xFFFFFF, dark: 0x1B1C21)
-    static let tile = dynamic(light: 0xF1F2F5, dark: 0x2B2D34)
+    // Surfaces (1.0.1) : une page gris clair, des cartes blanches posées dessus, un filet à peine visible.
+    static let page = dynamic(light: 0xF3F4F7, dark: 0x101114)
+    static let tile = dynamic(light: 0xFFFFFF, dark: 0x1D1E23)
+    /// Tuile d'une icône posée sur une carte (`onCard`) ; sur la page, elle est de la couleur des cartes.
+    static let inset = dynamic(light: 0xF1F2F5, dark: 0x2B2D34)
+    /// Libellé d'un champ dans une carte : le violet du logo, assez foncé pour se lire en petit.
+    static let label = dynamic(light: 0x5B3BE0, dark: 0xA794FF)
     /// Textes secondaires : plus foncés que le gris d'iOS, qui passe sous le contraste conseillé (4,5:1) sur fond blanc.
     static let quiet = dynamic(light: 0x5F626B, dark: 0xA6A9B2)
     static let hairline = Color.primary.opacity(0.09)
@@ -42,11 +46,8 @@ enum Theme {
     static let warn = dynamic(light: 0xA86400, dark: 0xF0A72E)
     static let good = dynamic(light: 0x1A8A2E, dark: 0x3CC56E)
 
-    /// Étapes de la sécurité de connexion : pastilles pleines avec une coche foncée, les mêmes en clair et en sombre.
-    static let stepPassword = hex("#F08C1A")
-    static let stepTwoFactor = hex("#F2C230")
-    static let stepPasskey = hex("#2FAE62")
-    static let stepInk = hex("#1C1500")
+    /// Pastille posée sur le compte : hors ligne, ou enregistrement en attente.
+    static let waiting = hex("#F08C1A")
 
     /// Couleur qui suit le thème clair ou sombre.
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -103,6 +104,14 @@ enum Theme {
         return Color(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
     }
 
+    /// Texte et icône posés sur la couleur d'un coffre : blancs, ou foncés si la couleur est claire (orange, jaune).
+    static func ink(on color: String) -> Color {
+        guard let v = UInt32(color.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) else { return .white }
+        func linear(_ byte: UInt32) -> Double { pow(Double(byte & 0xff) / 255, 2.2) }
+        let light = 0.2126 * linear(v >> 16) + 0.7152 * linear(v >> 8) + 0.0722 * linear(v)
+        return light > 0.36 ? hex("#2A1A00") : .white
+    }
+
     static func date(_ ms: Int64) -> String {
         Date(timeIntervalSince1970: Double(ms) / 1000).formatted(date: .long, time: .shortened)
     }
@@ -134,12 +143,18 @@ enum Theme {
     }
 }
 
+extension EnvironmentValues {
+    /// Dans une carte blanche : les tuiles des icônes y sont grises.
+    @Entry var onCard = false
+}
+
 /// Tuile d'un élément : logo du site quand il est connu (téléchargé depuis le site lui-même), sinon deux lettres ou
 /// l'icône de la catégorie sur une tuile neutre. La couleur vient des logos.
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 40
     @State private var logo: UIImage?
+    @Environment(\.onCard) private var onCard
     @AppStorage(SiteLogos.settingKey) private var logosOn = true
 
     var body: some View {
@@ -151,7 +166,7 @@ struct ItemIcon: View {
                     .overlay(RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.5))
             } else if item.category == .login || item.category == .password {
                 RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-                    .fill(Theme.tile)
+                    .fill(onCard ? Theme.inset : Theme.tile)
                     .frame(width: size, height: size)
                     .overlay {
                         Text(Theme.initials(item.title))
@@ -211,7 +226,7 @@ struct VaultPill: View {
                         Text(name.first(where: \.isLetter).map { String($0).uppercased() } ?? "•").font(.system(size: height * 0.62, weight: .bold, design: .rounded))
                     }
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.ink(on: color))
             }
             .accessibilityHidden(true)
     }
@@ -250,9 +265,10 @@ struct StrengthBadge: View {
 struct CategoryIcon: View {
     let category: Category
     var size: CGFloat = 30
+    @Environment(\.onCard) private var onCard
     var body: some View {
         RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(Theme.tile)
+            .fill(onCard ? Theme.inset : Theme.tile)
             .frame(width: size, height: size)
             .overlay(Image(systemName: Theme.symbol(category)).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(Color.primary))
     }
@@ -308,6 +324,7 @@ struct Avatar: View {
     let name: String
     let photo: String?
     var size: CGFloat = 44
+    var tint = Theme.hex("#3B4BC8")
 
     var body: some View {
         Group {
@@ -315,7 +332,7 @@ struct Avatar: View {
                 Image(uiImage: img).resizable().scaledToFill()
             } else {
                 ZStack {
-                    Theme.hex("#3B4BC8")
+                    tint
                     Text(initials).font(.system(size: size * 0.4, weight: .semibold)).foregroundStyle(.white)
                 }
             }
@@ -337,10 +354,11 @@ struct Avatar: View {
     }
 }
 
-/// Carte de contenu (générateur) : surface à peine teintée, sans filet.
+/// Carte de contenu : blanche sur la page grise, sans filet.
 extension View {
-    func card(cornerRadius: CGFloat = 26) -> some View {
-        background(Color.primary.opacity(0.05), in: .rect(cornerRadius: cornerRadius))
+    func card(cornerRadius: CGFloat = 24) -> some View {
+        environment(\.onCard, true)
+            .background(Theme.tile, in: .rect(cornerRadius: cornerRadius, style: .continuous))
     }
 }
 

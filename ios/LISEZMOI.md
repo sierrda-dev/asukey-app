@@ -5,17 +5,18 @@ Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKi
 
 ## Interface
 
-Le même style que Windows et Mac 1.0.0. Les formes sont des pilules, les pages sont blanches (presque noires en sombre), sans cartes ni traits superflus. Chaque couleur a un seul rôle :
+Le même style que Windows et Mac 1.0.0. Les formes sont des pilules ; sur iPhone et iPad, les pages sont gris clair (presque noires en sombre) et le contenu est dans des cartes blanches. Chaque couleur a un seul rôle :
 
 - **Noir en clair, blanc en sombre** : Suki et les pilules d'actions.
-- **Violet du logo** (#6A45F5) : le compte et la sécurité de connexion (mot de passe, 2FA, clé d'accès).
+- **Violet du logo** (#6A45F5) : le compte, les libellés des champs et la sécurité de connexion (mot de passe, 2FA, clé d'accès).
 - **Bleu d'asukey** (#0570EB) : « Nouvel élément », la réponse conseillée et les liens.
 - **Rouge et orange** : seulement ce qui demande d'agir.
 
 Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 
-**Suki** est la même que sur Windows et sur Mac. Au premier lancement, elle pose les questions une à une : prénom et photo, mot de passe maître, kit d'urgence, Face ID, import, logos des sites. Elle dort derrière la photo de l'écran verrouillé, une vague accompagne la saisie du mot de passe, puis elle se réveille à l'ouverture et se pose au milieu de la pilule de l'accueil, d'où elle surveille : seuls ses yeux bougent. Un toucher ouvre cette pilule. Sur une fiche, elle est en bas à droite ; ailleurs, elle ne couvre rien. Pendant Face ID, elle ouvre un œil et regarde vers le haut de l'écran, où iOS montre sa demande ; le bouton et le mot de passe ne s'affichent que si Face ID échoue. Un toucher, et elle donne le conseil du moment. Elle ne parle d'elle-même que pour un mot de passe trouvé dans une fuite. Réglages › Apparence › Suki : toujours, seulement si tu la touches, ou jamais. Elle disparaît pendant que les Réglages sont ouverts, et revient quand tu les refermes. Quand iOS réduit les animations, elle ne bouge plus.
+**Suki** a un nouveau visage : deux gros yeux ronds qui dépassent du bord de sa pilule, et une dent. Au premier lancement, elle est là en entier et pose les questions une à une : prénom et photo, mot de passe maître, kit d'urgence, Face ID, import, logos des sites. À la fin, elle se pose dans la pilule de l'accueil, d'où elle surveille : seuls ses yeux bougent. Un toucher ouvre cette pilule. Sur une fiche, elle est en bas à droite et donne un conseil si tu la touches ; si quelque chose ne va pas, elle passe dans un bloc noir qui dit quoi, avec « Changer » et « Ignorer ». **Elle n'est pas sur l'écran verrouillé** : iOS anime déjà Face ID juste au-dessus. Le mot de passe et le bouton n'y apparaissent que si Face ID échoue. Réglages › Apparence › Suki la cache partout. Elle disparaît pendant que les Réglages sont ouverts, et revient quand tu les refermes. Quand iOS réduit les animations, elle ne bouge plus.
 
+- **Accueil** : la pilule de Suki, les champs épinglés à copier, puis une carte par rubrique (favoris, récents, souvent utilisés, coffres), à replier d'un toucher. Tant que le remplissage n'est pas activé dans iOS, une carte propose de le faire. Sur iPad, il prend toute la largeur à côté de la barre latérale, où sont déjà les coffres.
 - **Compte** (en haut à gauche) : une pilule avec le compte, le générateur, les réglages et le verrouillage. Un verrouillage à la main ne relance pas Face ID tout seul.
 - **Nouvel élément** (en haut à droite) : une pilule avec les catégories.
 - Sur l'accueil, ces deux boutons ouvrent la pilule de Suki elle-même, avec leurs actions : jamais deux pilules noires l'une sur l'autre. Ailleurs, leur pilule se pose sous la barre, le reste de l'écran s'efface, et le bloc de Suki en tête de la Sentinelle lui laisse la place.
@@ -165,7 +166,7 @@ La version iPhone passe directement à 0.3.0 pour suivre la numérotation de Win
 
 **Interface organisée comme 1Password pour iPhone**
 - Barre d'onglets en verre : **Accueil**, **Éléments**, **Sentinelle** (pastille du nombre de mots de passe à revoir) et **Recherche** à part, comme les apps d'iOS 26.
-- **Accueil personnalisable** (Réglages › Apparence) : champs épinglés, « À portée de main » (favoris puis derniers éléments ouverts, chacun une seule fois), créés récemment, souvent utilisés ; afficher, masquer, réordonner. La pilule de Suki puis la recherche sont juste sous « Bonjour ».
+- **Accueil personnalisable** (Réglages › Apparence) : champs épinglés, favoris, récents, souvent utilisés, coffres, créés récemment ; afficher, masquer, réordonner, replier.
 - **Champs épinglés** : maintiens le doigt sur un champ d'une fiche › « Épingler à l'accueil » ; un toucher sur l'accueil le copie (code 2FA toujours à jour).
 - **Compte en haut à gauche** (ta photo) : réglages, générateur, synchronisation, verrouillage ; **« + »** en haut à droite ouvre le choix de la catégorie.
 - **Fiche** en liste groupée : un toucher copie un champ ; maintenir le doigt : Copier, Afficher, **Afficher en grand** (caractères numérotés), Épingler à l'accueil, Ouvrir le site. « Modifier » en haut à droite ; menu ⋯ : favoris, **Dupliquer**, **Déplacer…**, historique, archiver, supprimer.

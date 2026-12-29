@@ -3,84 +3,223 @@ import CoffreKit
 import SwiftUI
 import UIKit
 
-/// Expressions de Suki. Mêmes traits que Windows et le Mac (dessin 96 × 56).
-enum Mood: Equatable, Sendable {
-    case calm, curious, worried, focused, away, wink, happy, asleep
-    case peeking, drowsy, surprised, lookingUp
+/// Expressions de Suki.
+enum Mood: Equatable, Sendable { case calm, curious, worried, focused, away, wink, happy, asleep, surprised }
 
-    typealias Stroke = (path: Path, width: CGFloat)
-
-    var strokes: [Stroke] {
-        func eye(_ x: CGFloat, _ y: CGFloat, _ half: CGFloat, _ width: CGFloat) -> Stroke {
-            (Path { $0.move(to: CGPoint(x: x, y: y - half)); $0.addLine(to: CGPoint(x: x, y: y + half)) }, width)
-        }
-        func eyes(_ dx: CGFloat, _ dy: CGFloat, _ half: CGFloat, _ width: CGFloat) -> [Stroke] {
-            [eye(36 + dx, 25 + dy, half, width), eye(60 + dx, 25 + dy, half, width)]
-        }
-        func curve(_ x: CGFloat, _ y: CGFloat, _ half: CGFloat, _ ends: CGFloat, _ bend: CGFloat, _ width: CGFloat) -> Stroke {
-            (Path {
-                $0.move(to: CGPoint(x: x - half, y: y + ends))
-                $0.addQuadCurve(to: CGPoint(x: x + half, y: y + ends), control: CGPoint(x: x, y: y + bend))
-            }, width)
-        }
-        let smile = curve(48, 38, 5.5, -1, 5.5, 3)
-        func laugh(_ x: CGFloat) -> Stroke { curve(x, 25, 5.5, 2.5, -6, 4) }
-        switch self {
-        case .calm: return eyes(0, 0, 4.5, 8) + [curve(48, 38, 4, 0, 3.5, 2.8)]
-        case .curious: return eyes(-8, 1, 4.5, 8) + [curve(40, 39, 4, 0, 3.5, 2.8)]
-        case .worried: return eyes(0, -1, 6, 9) + [curve(48, 39, 3.5, 1.5, -2, 2.8)]
-        case .focused: return eyes(5, 1, 1.8, 8) + [curve(53, 39, 3, 0, 0, 2.8)]
-        case .away: return eyes(12, -5, 4.5, 8) + [eye(60, 35, 0.05, 5.5)]
-        case .wink: return [eye(36, 25, 4.5, 8), laugh(60), smile]
-        case .happy: return [laugh(36), laugh(60), smile]
-        case .asleep: return [curve(36, 28, 5, -1, 4, 3.6), curve(60, 28, 5, -1, 4, 3.6)]
-        case .peeking: return [curve(36, 26, 5, -1, 4, 3.6), eye(60, 26, 4.5, 8)]
-        case .lookingUp: return eyes(0, -5, 4.5, 8)
-        case .drowsy: return eyes(0, 1, 1.5, 8)
-        case .surprised: return eyes(0, 0, 6, 9) + [eye(48, 38, 0.05, 5.5)]
-        }
-    }
-}
-
-/// Visage de Suki. Elle cligne une fois quand son expression change.
+/// Suki (1.0.1) : deux gros yeux ronds qui dépassent, une bouche avec une dent. Dessin sur une grille de 120.
+/// Sur une surface noire, la surface est son corps : seuls les yeux dépassent du bord (`sukiPeeks`). `whole` : elle est là en
+/// entier, avec son corps et ses pieds. En sombre, tout s'inverse et ses yeux sont cerclés de noir.
 struct SukiFace: View {
     let mood: Mood
     let width: CGFloat
-    @State private var closed = false
+    var whole = false
+    /// Où elle regarde, en plus de son expression, en part du rayon de l'œil.
+    var gaze = CGSize.zero
+    var closed = false
+    /// Elle cligne une fois quand son expression change.
+    @State private var blinking = false
 
     var body: some View {
-        Canvas { context, size in
-            context.scaleBy(x: size.width / 96, y: size.width / 96)
-            for s in mood.strokes {
-                context.stroke(s.path, with: .color(Theme.pillInk), style: StrokeStyle(lineWidth: s.width, lineCap: .round))
+        let k = width / 120
+        ZStack(alignment: .topLeading) {
+            if whole { SukiBody(raised: mood == .happy).frame(width: width, height: 104 * k) }
+            ForEach([CGFloat(-1), 1], id: \.self) { side in
+                Circle().fill(Theme.pillFill).frame(width: 40 * k, height: 40 * k)
+                    .position(x: (60 + 19 * side) * k, y: 30 * k)
             }
+            ForEach([CGFloat(-1), 1], id: \.self) { side in
+                SukiEye(mood: mood, side: side, k: k, gaze: gaze)
+                    .scaleEffect(x: 1, y: closed || blinking ? 0.1 : 1)
+                    .position(x: (60 + 19 * side) * k, y: 29 * k)
+            }
+            SukiMouth(mood: mood)
         }
-        .frame(width: width, height: width * 56 / 96)
-        .scaleEffect(x: 1, y: closed ? 0.1 : 1)
+        .frame(width: width, height: (whole ? 104 : 88) * k)
         .onChange(of: mood) { _, _ in
             guard !Motion.reduced else { return }
-            closed = true
-            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.18)) { closed = false } }
+            blinking = true
+            DispatchQueue.main.async { withAnimation(.easeOut(duration: 0.18)) { blinking = false } }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-/// Réglages › Apparence › Suki : toujours, seulement au toucher, ou jamais.
+private extension Path {
+    /// Un tracé de la grille de 120, à la taille du dessin.
+    static func suki(_ width: CGFloat, _ draw: (inout Path) -> Void) -> Path {
+        Path(draw).applying(CGAffineTransform(scaleX: width / 120, y: width / 120))
+    }
+}
+
+/// Le corps, les pieds, et les bras quand elle fait la fête.
+private struct SukiBody: View {
+    let raised: Bool
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            Path.suki(w) {
+                $0.addRoundedRect(in: CGRect(x: 8, y: 34, width: 104, height: 58), cornerSize: CGSize(width: 29, height: 29))
+                $0.addEllipse(in: CGRect(x: 30, y: 87, width: 24, height: 12))
+                $0.addEllipse(in: CGRect(x: 66, y: 87, width: 24, height: 12))
+            }
+            .fill(Theme.pillFill)
+            if raised {
+                Path.suki(w) {
+                    $0.move(to: CGPoint(x: 12, y: 58))
+                    $0.addQuadCurve(to: CGPoint(x: 4, y: 36), control: CGPoint(x: 2, y: 50))
+                    $0.move(to: CGPoint(x: 108, y: 58))
+                    $0.addQuadCurve(to: CGPoint(x: 116, y: 36), control: CGPoint(x: 118, y: 50))
+                }
+                .stroke(Theme.pillFill, style: StrokeStyle(lineWidth: 8 * w / 120, lineCap: .round))
+                .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// Un œil : rond, avec sa pupille et sa paupière selon l'expression, ou un simple trait quand il est fermé.
+private struct SukiEye: View {
+    let mood: Mood
+    let side: CGFloat
+    let k: CGFloat
+    let gaze: CGSize
+    @Environment(\.colorScheme) private var scheme
+
+    private enum Look { case round, laughing, sleeping }
+
+    private var look: Look {
+        switch mood {
+        case .happy: return .laughing
+        case .wink: return side > 0 ? .laughing : .round
+        case .asleep: return .sleeping
+        default: return .round
+        }
+    }
+
+    /// Décalage de la pupille, en part du rayon.
+    private var aim: CGSize {
+        switch mood {
+        case .curious: return CGSize(width: 0.28, height: -0.36)
+        case .away: return CGSize(width: 0.42, height: -0.12)
+        case .worried: return CGSize(width: 0, height: 0.2)
+        case .focused: return CGSize(width: 0, height: 0.22)
+        case .surprised: return .zero
+        default: return CGSize(width: -0.12 * side + gaze.width, height: 0.1 + gaze.height)
+        }
+    }
+
+    var body: some View {
+        let box = 40 * k
+        Group {
+            if look == .round { round } else {
+                Path { p in
+                    let r = 15.5 * k, mid = box / 2, up = look == .laughing
+                    let y = up ? mid + r * 0.35 : mid
+                    p.move(to: CGPoint(x: mid - r * 0.75, y: y))
+                    p.addQuadCurve(to: CGPoint(x: mid + r * 0.75, y: y), control: CGPoint(x: mid, y: y + r * (up ? -1.15 : 0.8)))
+                }
+                .stroke(Theme.pillInk, style: StrokeStyle(lineWidth: 4.2 * k, lineCap: .round))
+            }
+        }
+        .frame(width: box, height: box)
+    }
+
+    private var round: some View {
+        let r = (mood == .surprised ? 17 : 15.5) * k
+        let pupil = r * (mood == .surprised ? 0.3 : mood == .worried ? 0.42 : 0.54)
+        let ring = scheme == .dark ? 3 * k : 0
+        return ZStack {
+            Circle().fill(.white).frame(width: 2 * r, height: 2 * r)
+                .overlay { if ring > 0 { Circle().stroke(.black, lineWidth: ring) } }
+            Circle().fill(.black).frame(width: 2 * pupil, height: 2 * pupil)
+                .overlay { Circle().fill(.white).frame(width: 0.6 * pupil, height: 0.6 * pupil).offset(x: pupil * 0.35, y: -pupil * 0.38) }
+                .offset(x: aim.width * r, y: aim.height * r)
+            if mood == .worried || mood == .focused {
+                lid(r).fill(Theme.pillFill)
+                    .overlay { if ring > 0 { lid(r).stroke(.black, lineWidth: ring) } }
+                    .clipShape(Circle().inset(by: 20 * k - r - 1.6 * k))
+            }
+        }
+    }
+
+    /// Paupière : à plat quand elle se concentre, tombante vers l'extérieur quand elle s'inquiète.
+    private func lid(_ r: CGFloat) -> Path {
+        let mid = 20 * k, low = mid - r * 0.05, high = mid - r * 0.85
+        let left = mood == .focused ? mid - r * 0.25 : side < 0 ? low : high
+        let right = mood == .focused ? left : side < 0 ? high : low
+        return Path {
+            $0.move(to: CGPoint(x: -k, y: left))
+            $0.addLine(to: CGPoint(x: 41 * k, y: right))
+            $0.addLine(to: CGPoint(x: 41 * k, y: -2 * k))
+            $0.addLine(to: CGPoint(x: -k, y: -2 * k))
+            $0.closeSubpath()
+        }
+    }
+}
+
+private struct SukiMouth: View {
+    let mood: Mood
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, k = w / 120
+            let pen = StrokeStyle(lineWidth: 3.6 * k, lineCap: .round, lineJoin: .round)
+            switch mood {
+            case .happy:
+                let lips = Path.suki(w) {
+                    $0.move(to: CGPoint(x: 42, y: 61))
+                    $0.addLine(to: CGPoint(x: 78, y: 61))
+                    $0.addQuadCurve(to: CGPoint(x: 60, y: 77), control: CGPoint(x: 76, y: 77))
+                    $0.addQuadCurve(to: CGPoint(x: 42, y: 61), control: CGPoint(x: 44, y: 77))
+                }
+                lips.fill(Theme.pillInk)
+                Path.suki(w) { $0.addEllipse(in: CGRect(x: 49.2, y: 69.5, width: 21.6, height: 13)) }
+                    .fill(Theme.hex("#FF7A9A")).clipShape(lips)
+            case .worried:
+                Path.suki(w) { p in
+                    p.move(to: CGPoint(x: 42, y: 65))
+                    for i in 0..<4 {
+                        let x = 42 + CGFloat(i) * 9
+                        p.addQuadCurve(to: CGPoint(x: x + 9, y: 65), control: CGPoint(x: x + 4.5, y: i % 2 == 0 ? 60 : 70))
+                    }
+                }
+                .stroke(Theme.pillInk, style: pen)
+            case .surprised: Path.suki(w) { $0.addEllipse(in: CGRect(x: 55, y: 58.5, width: 10, height: 13)) }.fill(Theme.pillInk)
+            case .asleep: Path.suki(w) { $0.addEllipse(in: CGRect(x: 56.6, y: 61.6, width: 6.8, height: 6.8)) }.fill(Theme.pillInk)
+            case .focused:
+                Path.suki(w) { $0.move(to: CGPoint(x: 49, y: 65)); $0.addLine(to: CGPoint(x: 71, y: 65)) }.stroke(Theme.pillInk, style: pen)
+            case .calm, .curious, .away, .wink:
+                Path.suki(w) {
+                    $0.move(to: CGPoint(x: 42, y: 61))
+                    $0.addQuadCurve(to: CGPoint(x: 78, y: 61), control: CGPoint(x: 60, y: 76))
+                }
+                .stroke(Theme.pillInk, style: pen)
+                UnevenRoundedRectangle(bottomLeadingRadius: 2.5 * k, bottomTrailingRadius: 2.5 * k).fill(Theme.pillInk)
+                    .frame(width: 8 * k, height: 8 * k).offset(x: 62.9 * k, y: 67.7 * k)
+            }
+        }
+    }
+}
+
+/// Réglages › Apparence › Suki : là, ou jamais.
 enum Suki {
     static let key = "suki"
-    static let always = "always", onClick = "click", never = "never"
+    /// Avant la 1.0.1, il y avait aussi « click » (sur demande) : elle est là, comme avec « always ».
+    static let always = "always", never = "never"
 
     /// Sur une fiche, en bas à droite, au-dessus de la barre d'onglets.
-    static let dock = CGSize(width: 60, height: 38)
-    static let dockFace: CGFloat = 54
-    /// Sa taille sur l'écran verrouillé et au réveil de l'accueil.
-    static let large = CGSize(width: 132, height: 80)
-    static let largeFace: CGFloat = 120
-    /// Dans la pilule de l'accueil, où elle se pose après le réveil.
-    static let cardFace: CGFloat = 76
+    static let dock: CGFloat = 66
+    /// À l'accueil du premier démarrage.
+    static let large: CGFloat = 150
+    /// Dans une pilule noire, où ses yeux dépassent du bord.
+    static let cardFace: CGFloat = 90
     static let dockTrailing: CGFloat = 16
+
+    /// Distance entre le haut du dessin et le bord de la pilule d'où elle regarde ; ce qui en dépasse vraiment.
+    static func edge(_ width: CGFloat) -> CGFloat { width * 24.7 / 120 }
+    static func overhang(_ width: CGFloat) -> CGFloat { width * 14.7 / 120 }
 
     /// Réglage en vigueur.
     static var mode: String { UserDefaults.standard.string(forKey: key) ?? always }
@@ -93,7 +232,33 @@ enum Suki {
     }
 }
 
-/// Ce que Suki a à dire. `key` : l'élément que « Plus tard » met de côté.
+/// Suki dans une pilule noire : la pilule est son corps, ses yeux dépassent du bord du haut. Pendant les Réglages, elle s'en va
+/// sans que la page bouge.
+private struct SukiPeeks: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    let mood: Mood
+    let shown: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topLeading) {
+                if shown {
+                    SukiFace(mood: mood, width: Suki.cardFace)
+                        .opacity(model.sukiAway ? 0 : 1)
+                        .animation(model.sukiAway ? Motion.pop : Motion.comeBack, value: model.sukiAway)
+                        .offset(x: 8, y: -Suki.edge(Suki.cardFace))
+                }
+            }
+            .padding(.top, shown ? Suki.overhang(Suki.cardFace) : 0)
+    }
+}
+
+extension View {
+    /// À poser après le fond noir ; le texte commence à 100 points du bord gauche.
+    func sukiPeeks(_ mood: Mood, shown: Bool = true) -> some View { modifier(SukiPeeks(mood: mood, shown: shown)) }
+}
+
+/// Ce que Suki a à dire. `key` : l'élément dont elle parle, s'il y a quelque chose à y faire.
 struct SukiAdvice: Equatable {
     let mood: Mood
     let title: String
@@ -107,8 +272,9 @@ struct SukiAdvice: Equatable {
     }
 }
 
-/// Suki en bas à droite d'une fiche ; ailleurs, elle est dans la pilule de l'accueil ou en tête de la Sentinelle. Un toucher, et elle donne le conseil du moment ; elle porte aussi les messages courts, qui restent
-/// sans visage quand elle n'est pas là. Un seul visage à la fois.
+/// Suki en bas à droite d'une fiche ; ailleurs, elle est dans la pilule de l'accueil, en tête de la Sentinelle, ou dans le bloc
+/// qui dit ce qui ne va pas sur la fiche. Un toucher, et elle donne le conseil du moment ; elle porte aussi les messages courts,
+/// qui restent sans visage quand elle n'est pas là. Un seul visage à la fois.
 struct SukiDock: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var mode = Suki.always
@@ -121,9 +287,9 @@ struct SukiDock: View {
     var body: some View {
         let away = model.sukiAway
         let shown = mode != Suki.never
-        let covered = model.sukiItem == nil
+        let covered = model.sukiItem.map { model.sukiInBlock($0) } ?? true
         let home = shown && !covered && !model.selecting && model.openPill == nil && !away // Réglages : elle se replie sur place, sans passer sur la barre d'onglets
-        let advice = home ? model.sukiOpen ?? (mode == Suki.always ? model.sukiUrgent : nil) : nil
+        let advice = home ? model.sukiOpen : nil
         let corner: UnitPoint = .bottomTrailing
         ZStack(alignment: .bottomTrailing) {
             if let text = model.toast {
@@ -136,16 +302,14 @@ struct SukiDock: View {
             } else if let a = advice {
                 PillBubble(mood: a.mood, title: a.title, detail: a.detail,
                            action: a.action, run: { withAnimation(Motion.pop) { model.sukiOpen = nil }; a.go?() },
-                           later: a.key != nil && a.action != nil ? "Plus tard" : "Fermer", postpone: { later(a) })
+                           later: "Fermer", postpone: { withAnimation(Motion.pop) { model.sukiOpen = nil } })
                     .frame(maxWidth: 360, alignment: .trailing)
                     .id(a.title)
                     .transition(Motion.popping(from: corner))
             } else if home {
                 Button { withAnimation(Motion.pop) { model.sukiOpen = model.sukiAdvice } } label: {
-                    SukiFace(mood: smiling ? .happy : model.sukiRest, width: Suki.dockFace)
-                        .frame(width: Suki.dock.width, height: Suki.dock.height)
-                        .background(Capsule().fill(Theme.pillFill))
-                        .contentShape(Rectangle().inset(by: -6))
+                    SukiFace(mood: smiling ? .happy : model.sukiRest, width: Suki.dock, whole: true)
+                        .contentShape(Rectangle().inset(by: -4))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Suki, demander un conseil")
@@ -167,14 +331,6 @@ struct SukiDock: View {
         // VoiceOver lit la phrase sans déplacer le focus.
         .onChange(of: advice?.title) { _, title in if title != nil, let a = advice { Suki.say([a.title, a.detail].compactMap { $0 }.joined(separator: ". ")) } }
     }
-
-    /// Elle se replie et ne reparle plus d'elle-même de cet élément jusqu'au verrouillage.
-    private func later(_ a: SukiAdvice) {
-        withAnimation(Motion.pop) {
-            if let key = a.key { model.sukiLater.insert(key) }
-            model.sukiOpen = nil
-        }
-    }
 }
 
 extension Suki {
@@ -195,16 +351,16 @@ extension AppModel {
         return !it.archived && advice(for: it).key != nil ? .curious : .calm
     }
 
-    /// Mot de passe trouvé dans une fuite et que l'on peut changer : le seul cas où elle parle sans qu'on lui demande.
-    var sukiUrgent: SukiAdvice? {
-        guard let it = sukiItem, it.isActive, it.pendingPassword == nil, !sukiLater.contains(it.id), canEdit(it),
-              sentinel.breached.contains(where: { $0.id == it.id }) else { return nil }
-        return advice(for: it)
+    /// Ce qui ne va pas sur une fiche, le plus grave d'abord. La 2FA et la clé d'accès possibles sont dans la sécurité de connexion.
+    func troubles(_ item: Item) -> [SentinelKind] {
+        guard item.deletedAt == nil else { return [] }
+        let r = sentinel
+        return SentinelKind.allCases.filter { k in ![.twofa, .passkey, .ignored].contains(k) && k.items(r).contains { $0.id == item.id } }
     }
 
-    /// Suki propose déjà « Le changer » pour cet élément : la fiche ne répète pas le bouton.
-    func sukiSpeaks(for item: Item) -> Bool {
-        Suki.mode == Suki.always && sukiItem?.id == item.id && sukiUrgent != nil
+    /// La fiche a un bloc noir qui dit quoi faire : Suki y est déjà.
+    func sukiInBlock(_ item: Item) -> Bool {
+        item.deletedAt == nil && (item.pendingPassword != nil && canEdit(item) || !troubles(item).isEmpty)
     }
 
     var sukiAdvice: SukiAdvice {
@@ -218,41 +374,16 @@ extension AppModel {
             : "Ce coffre est en lecture seule : son propriétaire peut le changer."
     }
 
+    /// Ce qui ne va pas est déjà dit sur la fiche (`troubles`) : il reste ce qu'elle peut proposer.
     private func advice(for it: Item) -> SukiAdvice {
         let report = sentinel
         let id = it.id
         func has(_ list: [Item]) -> Bool { list.contains { $0.id == id } }
-        func change(_ mood: Mood, _ title: String, _ detail: String) -> SukiAdvice {
-            canEdit(it)
-                ? SukiAdvice(mood: mood, title: title, detail: detail, action: "Le changer", go: { [weak self] in
-                    self?.passwordChange = PasswordChangeRequest(itemId: id)
-                }, key: id)
-                : SukiAdvice(mood: mood, title: title, detail: readOnlyText, key: id)
-        }
-        func edit(_ title: String, _ detail: String, _ action: String) -> SukiAdvice {
-            SukiAdvice(mood: .curious, title: title, detail: detail, action: canEdit(it) ? action : nil, go: { [weak self] in
-                if let now = self?.item(id) { self?.edit(now) }
-            }, key: id)
-        }
         if it.archived {
             return SukiAdvice(mood: .calm, title: "Cet élément est dans les archives", detail: "La Sentinelle ne le surveille plus.",
                               action: canEdit(it) ? "Le sortir" : nil, go: { [weak self] in
                                   if let now = self?.item(id) { self?.archive(now, false) }
                               }, key: id)
-        }
-        if it.pendingPassword != nil {
-            return SukiAdvice(mood: .focused, title: "Changement commencé, à confirmer", detail: "Ta fiche garde l'ancien mot de passe en attendant.",
-                              action: canEdit(it) ? "Reprendre" : nil, go: { [weak self] in self?.passwordChange = PasswordChangeRequest(itemId: id) }, key: id)
-        }
-        if has(report.breached) { return change(.worried, "Ce mot de passe a fuité", "On le change ensemble ? Une minute suffit.") }
-        if has(report.reused) {
-            let same = Sentinel.samePassword(items, as: it)
-            return change(.curious, same.count == 1 ? "Même mot de passe que \(same[0].title)" : "Mot de passe utilisé sur plusieurs sites",
-                          "Si l'un des sites fuit, les autres tombent avec.")
-        }
-        if has(report.weak) { return change(.curious, "Ce mot de passe est facile à deviner", "asukey peut t'en proposer un solide.") }
-        if has(report.expiring) {
-            return edit(Sentinel.expiryText(of: it) ?? "Cet élément expire bientôt", "Mets la fiche à jour quand tu auras le nouveau.", "Mettre à jour")
         }
         if has(report.passkeyAvailable) {
             let raw = it.field("url")
@@ -262,9 +393,12 @@ extension AppModel {
                                   if let url { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
                               }, key: id)
         }
-        if has(report.twoFactor) { return edit("Ajoute une deuxième étape ici", "Même volé, ton mot de passe ne suffira plus.", "Ajouter la 2FA") }
-        if has(report.insecure) { return edit("L'adresse de ce site n'est pas sécurisée", "En http://, ce que tu saisis circule en clair.", "Modifier l'adresse") }
-        if has(report.old) { return change(.calm, "Ce mot de passe a plus d'un an", "À renouveler pour tes comptes importants.") }
+        if has(report.twoFactor) {
+            return SukiAdvice(mood: .curious, title: "Ajoute une deuxième étape ici", detail: "Même volé, ton mot de passe ne suffira plus.",
+                              action: canEdit(it) ? "Ajouter la 2FA" : nil, go: { [weak self] in
+                                  if let now = self?.item(id) { self?.edit(now) }
+                              }, key: id)
+        }
         return vaultAdvice(here: "Rien à signaler ici")
     }
 
@@ -288,30 +422,19 @@ extension AppModel {
                           detail: Suki.present ? "Aucun mot de passe à changer. Je te préviens si ça change." : "Aucun mot de passe à changer.")
     }
 
-    // MARK: Réveil et arrivée à sa place
+    // MARK: Fin du premier démarrage
 
-    private var sukiMoves: Bool { UserDefaults.standard.string(forKey: Suki.key) != Suki.never && !Motion.reduced }
+    private var sukiMoves: Bool { Suki.present && !Motion.reduced }
 
-    /// Coffre ouvert : elle se réveille, puis rejoint sa place pendant que le coffre s'affiche.
-    func beginWake() {
-        guard sukiMoves else { return }
-        waking = .rising
-        glide(after: 1.15)
-    }
-
-    /// Fin de l'accueil : Suki rejoint sa place.
+    /// Suki rejoint sa place dans la pilule de l'accueil pendant que le coffre s'affiche.
     func finishGuide() {
         guard guiding, waking == nil else { return }
-        if sukiMoves { waking = .rising }   // le coffre se met en place dessous
-        glide(after: 0.2)
-    }
-
-    private func glide(after delay: Double) {
         wakeTask?.cancel()
         wakeTask = Task {
-            if delay > 0 { await Motion.wait(delay) }
-            guard !Task.isCancelled else { return }
             if sukiMoves {
+                waking = .rising   // le coffre se met en place dessous
+                await Motion.wait(0.2)
+                guard !Task.isCancelled else { return }
                 withAnimation(.timingCurve(0.45, 0, 0.15, 1, duration: 0.6 * Motion.pace)) { waking = .gliding }
                 await Motion.wait(0.68)
                 guard !Task.isCancelled else { return }

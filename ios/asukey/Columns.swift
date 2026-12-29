@@ -175,8 +175,9 @@ extension AppModel {
     }
 
     /// La colonne de gauche montre déjà le visage de Suki (accueil ou Sentinelle) : la fiche de droite n'en ajoute pas un.
+    /// Sur iPad, l'accueil prend toute la largeur et la fiche s'ouvre à sa place.
     var sukiInList: Bool {
-        guard split else { return false }
+        guard split, !(sidebar && tab == .home) else { return false }
         let last = ColumnPath.list(paths[tab] ?? []).last
         return last == .sentinel || last == nil && (tab == .home || tab == .sentinel)
     }
