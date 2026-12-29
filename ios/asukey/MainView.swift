@@ -4,29 +4,16 @@ import UIKit
 
 /// Coffre ouvert : Accueil, Éléments, Sentinelle, et Recherche dans un bouton à part de la barre d'onglets.
 /// En haut, le compte (capsule violette) et « Nouvel élément » (bleu) ouvrent chacun leur pilule.
-/// Sur un écran large, chaque onglet montre sa liste et la fiche côte à côte (`Columns`).
+/// Sur iPhone Duo ouvert, chaque onglet montre sa liste et la fiche côte à côte (`Columns`). Sur iPad, une barre latérale comme
+/// celle du Mac remplace les onglets (`SideMain`).
 struct MainView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
-        TabView(selection: $model.tab) {
-            Tab("Accueil", systemImage: "house", value: AppModel.TabID.home) {
-                Columns(tab: .home) { HomeView().mainToolbar() }
-            }
-            Tab("Éléments", systemImage: "list.bullet", value: AppModel.TabID.items) {
-                Columns(tab: .items) { ItemsHomeView().mainToolbar() }
-            }
-            Tab("Sentinelle", systemImage: "shield", value: AppModel.TabID.sentinel) {
-                Columns(tab: .sentinel) { SentinelView().mainToolbar() }
-            }
-            .badge(model.alertIds.count)
-            Tab(value: AppModel.TabID.search, role: .search) {
-                Columns(tab: .search) { SearchView() }
-            }
+        Group {
+            if width == .regular && UIDevice.current.userInterfaceIdiom == .pad { SideMain() } else { tabs }
         }
-        .tabViewStyle(.sidebarAdaptable)
-        .tabBarMinimizeBehavior(.onScrollDown)
         .sheet(item: $model.editing) { item in
             ItemEditorView(original: item, isNew: model.editingIsNew).toasts().environmentObject(model)
         }
@@ -73,6 +60,26 @@ struct MainView: View {
         .overlay { SukiDock().readsBarEdge() }
         .onChange(of: width, initial: true) { _, now in model.split = now == .regular }
     }
+
+    private var tabs: some View {
+        TabView(selection: $model.tab) {
+            Tab("Accueil", systemImage: "house", value: AppModel.TabID.home) {
+                Columns(tab: .home) { HomeView().mainToolbar() }
+            }
+            Tab("Éléments", systemImage: "list.bullet", value: AppModel.TabID.items) {
+                Columns(tab: .items) { ItemsHomeView().mainToolbar() }
+            }
+            Tab("Sentinelle", systemImage: "shield", value: AppModel.TabID.sentinel) {
+                Columns(tab: .sentinel) { SentinelView().mainToolbar() }
+            }
+            .badge(model.alertIds.count)
+            Tab(value: AppModel.TabID.search, role: .search) {
+                Columns(tab: .search) { SearchView() }
+            }
+        }
+        .tabViewStyle(.sidebarAdaptable)
+        .tabBarMinimizeBehavior(.onScrollDown)
+    }
 }
 
 /// Destination de navigation : un élément (par son identifiant) ou une rubrique.
@@ -101,11 +108,19 @@ extension View {
     }
 
     /// Barre du haut commune aux onglets : le compte à gauche, « Nouvel élément » à droite.
-    func mainToolbar() -> some View {
-        pills()
+    func mainToolbar() -> some View { modifier(MainToolbar()) }
+}
+
+private struct MainToolbar: ViewModifier {
+    @EnvironmentObject var model: AppModel
+
+    func body(content: Content) -> some View {
+        content.pills()
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { AccountButton() }
-                    .sharedBackgroundVisibility(.hidden)
+                if !model.sidebar {   // sur iPad, le compte est en bas de la barre latérale
+                    ToolbarItem(placement: .topBarLeading) { AccountButton() }
+                        .sharedBackgroundVisibility(.hidden)
+                }
                 ToolbarItem(placement: .topBarTrailing) { NewItemButton() }
             }
     }
@@ -225,12 +240,12 @@ struct ItemsHomeView: View {
                             VaultPill(ref: ref)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ref.name)
-                                if let fault = problem(ref) {
+                                if let fault = model.fault(ref) {
                                     Label(fault, systemImage: "exclamationmark.triangle.fill").labelStyle(TightLabel())
                                         .font(.footnote.weight(.medium)).foregroundStyle(Theme.alert)
                                 } else if let s = statusText(ref) { Text(s).font(.footnote).foregroundStyle(Theme.quiet) }
                             }
-                            if problem(ref) != nil {
+                            if model.fault(ref) != nil {
                                 Spacer(minLength: 8)
                                 Button("Réparer") { managing = ManagedVault(id: ref.id) }.buttonStyle(SoftPillButton()).fixedSize()
                                     .accessibilityLabel("Réparer \(ref.name)")
@@ -264,19 +279,6 @@ struct ItemsHomeView: View {
 
     private func row(_ f: Filter, _ title: String, _ symbol: String) -> some View {
         line(f) { SoftIcon(symbol: symbol); Text(title) }
-    }
-
-    /// Coffre partagé qui ne s'ouvre pas : « Réparer » mène au choix du fichier.
-    private func problem(_ ref: Vault.VaultRef) -> String? {
-        #if CAPTURES
-        if Captures.brokenVault && ref.id != model.vault?.vaults.first?.id { return "Fichier partagé illisible" }
-        #endif
-        guard ref.shared else { return nil }
-        switch ref.status {
-        case "missing": return "Fichier partagé introuvable"
-        case "invalid": return "Fichier partagé illisible"
-        default: return nil
-        }
     }
 
     private func statusText(_ ref: Vault.VaultRef) -> String? {

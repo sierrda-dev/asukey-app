@@ -24,7 +24,7 @@ Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 - **Sentinelle** : Suki dit combien de comptes sont en ordre, avec un bloc par compte, puis viennent les mots de passe à changer avec la raison de chacun. Le reste attend dans « Quand tu auras le temps ». Il n'y a plus de score sur 100.
 - **Changer un mot de passe** : une étape à la fois. L'ancien reste dans la fiche jusqu'à la confirmation.
 - Pendant un enregistrement ou un partage d'écran, asukey masque tous les secrets. Il n'y a plus de mode présentation à activer.
-- Sur iPhone et sur l'écran extérieur d'iPhone Duo, un écran à la fois. Sur iPad et sur l'écran intérieur d'iPhone Duo, la liste reste à gauche et la fiche s'ouvre à droite. Plier, déplier ou redimensionner la fenêtre garde la rubrique et la fiche ouvertes (`Columns.swift`).
+- Sur iPhone et sur l'écran extérieur d'iPhone Duo, un écran à la fois. Sur l'écran intérieur d'iPhone Duo, la liste reste à gauche et la fiche s'ouvre à droite. Sur iPad, trois colonnes comme sur le Mac : une barre latérale avec les rubriques, les coffres dans leur couleur, les tags, les archives, la corbeille et le compte, puis la liste, puis la fiche (`SideMain.swift`) ; en portrait, la barre latérale s'ouvre d'un bouton. Une fenêtre étroite reprend les onglets de l'iPhone. Plier, déplier ou redimensionner la fenêtre garde la rubrique et la fiche ouvertes (`Columns.swift`).
 - iPhone Duo à demi plié : l'écran verrouillé et l'accueil tiennent d'un seul côté de la pliure.
 - Les couleurs ont une variante sombre. Les icônes ont un libellé pour VoiceOver.
 
