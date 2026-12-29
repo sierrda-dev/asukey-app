@@ -29,21 +29,23 @@ enum Motion {
     }
 }
 
-/// Bouton d'écran, en capsule sur toute la largeur : bleu pour la réponse conseillée, gris sinon.
+/// Bouton d'écran, en capsule sur toute la largeur : bleu pour la réponse conseillée, de la couleur des cartes sinon.
 struct AnswerButton: ButtonStyle {
     var main = false
+    /// Noir en clair, blanc en sombre : l'autre façon d'entrer.
+    var dark = false
     var wide = true
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(main ? .semibold : .medium))
-            .foregroundStyle(main ? Color.white : configuration.role == .destructive ? Theme.alert : Color.primary)
+            .font(.body.weight(main || dark ? .semibold : .medium))
+            .foregroundStyle(main ? Color.white : dark ? Theme.pillInk : configuration.role == .destructive ? Theme.alert : Color.primary)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 22).padding(.vertical, 8)
             .frame(maxWidth: wide ? .infinity : nil, minHeight: 52)
-            .background(Capsule().fill(main ? Theme.accentFill : Color.primary.opacity(configuration.isPressed ? 0.13 : 0.07)))
-            .opacity(!enabled ? 0.45 : main && configuration.isPressed ? 0.8 : 1)
+            .background(Capsule().fill(main ? Theme.accentFill : dark ? Theme.pillFill : Theme.tile))
+            .opacity(!enabled ? 0.45 : configuration.isPressed ? (main ? 0.8 : 0.6) : 1)
             .contentShape(Capsule())
     }
 }
@@ -71,23 +73,24 @@ struct PillField: ViewModifier {
 
     func body(content: Content) -> some View {
         content.padding(.horizontal, 20).frame(minHeight: 52)
-            .overlay(Capsule().strokeBorder(failed ? Theme.alert : Color.primary.opacity(on ? 0.9 : 0.25), lineWidth: on || failed ? 1.5 : 1))
+            .background(Capsule().fill(Theme.tile))
+            .overlay(Capsule().strokeBorder(failed ? Theme.alert : Color.primary.opacity(on ? 0.9 : 0.14), lineWidth: on || failed ? 1.5 : 1))
             .contentShape(Capsule())
     }
 }
 
-/// Formulaire sur le fond de la page, avec des cartes à peine teintées (réglages, éditeur).
+/// Formulaire sur le fond de la page, avec des cartes blanches (réglages, éditeur).
 struct SoftForm<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        Form { Group { content() }.listRowBackground(Theme.tile) }
+        Form { Group { content() }.listRowBackground(Theme.tile).environment(\.onCard, true) }
             .scrollContentBackground(.hidden)
             .background(Theme.page)
     }
 }
 
-/// Liste sans cartes ni traits, sur le fond de la page. La marge du bas laisse la place à Suki.
+/// Liste sans carte ni trait, sur le fond de la page. La marge du bas laisse la place à Suki.
 extension View {
     func quietList() -> some View {
         listStyle(.plain)

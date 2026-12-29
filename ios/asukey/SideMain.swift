@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 // iPad en grand : trois colonnes, comme l'app Mac. À gauche les rubriques, les coffres dans leur couleur, les tags, puis les archives,
-// la corbeille et le compte ; au milieu la liste ; à droite la fiche. Fenêtre étroite, iPhone et iPhone Duo gardent leurs onglets.
+// la corbeille et le compte ; au milieu la liste ; à droite la fiche. L'accueil prend la place des deux dernières. Fenêtre étroite, iPhone et iPhone Duo gardent leurs onglets.
 // L'état reste dans `AppModel.tab` et `AppModel.paths` : changer la taille de la fenêtre ne perd ni la rubrique ni la fiche.
 
 extension AppModel {
@@ -45,35 +45,56 @@ extension AppModel {
 struct SideMain: View {
     @EnvironmentObject var model: AppModel
     @State private var columns = NavigationSplitViewVisibility.all
+    /// À côté de l'accueil, la barre latérale est là ou cachée : pas de colonne du milieu.
+    @State private var homeColumns = NavigationSplitViewVisibility.all
     /// Assez large pour les trois colonnes ; sinon la barre latérale s'ouvre par-dessus et se referme au choix.
     @State private var wide = true
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns) {
-            Sidebar { if !wide { withAnimation { columns = .doubleColumn } } }
-                .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 320)
-        } content: {
+        Group { if model.tab == .home { home } else { three } }
+            .navigationSplitViewStyle(.balanced)
+            .onGeometryChange(for: Bool.self) { $0.size.width > 1000 } action: { wide = $0; show($0) }
+            #if CAPTURES
+            .onReceive(NotificationCenter.default.publisher(for: Captures.menu)) { show($0.object as? Bool == true) }
+            #endif
+    }
+
+    private func show(_ side: Bool) {
+        columns = side ? .all : .doubleColumn
+        homeColumns = side ? .all : .detailOnly
+    }
+
+    private var side: some View {
+        Sidebar { if !wide { withAnimation { show(false) } } }
+            .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 320)
+    }
+
+    private var home: some View {
+        NavigationSplitView(columnVisibility: $homeColumns) { side } detail: {
+            NavigationStack(path: Binding { model.paths[.home] ?? [] } set: { model.paths[.home] = $0 }) {
+                HomeView().mainToolbar().itemDestinations(in: .single)
+            }
+        }
+    }
+
+    private var three: some View {
+        NavigationSplitView(columnVisibility: $columns) { side } content: {
             ListColumn(tab: model.tab)
                 .navigationSplitViewColumnWidth(min: 370, ideal: 380, max: 420)   // « Tous les éléments » en entier
         } detail: {
             DetailColumn(tab: model.tab)
         }
-        .navigationSplitViewStyle(.balanced)
-        .onGeometryChange(for: Bool.self) { $0.size.width > 1000 } action: { wide = $0; columns = $0 ? .all : .doubleColumn }
-        #if CAPTURES
-        .onReceive(NotificationCenter.default.publisher(for: Captures.menu)) { columns = $0.object as? Bool == true ? .all : .doubleColumn }
-        #endif
     }
 }
 
-/// La colonne du milieu : l'accueil, une rubrique, la Sentinelle ou la recherche.
+/// La colonne du milieu : une rubrique, la Sentinelle ou la recherche.
 private struct ListColumn: View {
     @EnvironmentObject var model: AppModel
     let tab: AppModel.TabID
 
     var body: some View {
         switch tab {
-        case .home: stack { HomeView().mainToolbar() }
+        case .home: EmptyView()   // à part : `SideMain.home`
         case .sentinel: stack { SentinelView().mainToolbar() }
         case .search: stack { SearchView() }
         case .items:

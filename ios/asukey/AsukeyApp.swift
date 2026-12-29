@@ -39,12 +39,16 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
 
-    /// Suki fait le lien entre les écrans : le coffre s'affiche dessous pendant qu'elle rejoint sa place.
-    private var showWelcome: Bool { model.phase == .welcome || model.guiding }
-    private var showLock: Bool { !showWelcome && (model.phase == .locked || model.waking != nil) }
-    private var showMain: Bool { model.phase == .unlocked && (model.waking == .gliding || (model.waking == nil && !model.guiding)) }
+    /// Coffre ouvert et app au premier plan. Face ID la rend inactive un instant : jusque-là, l'écran verrouillé reste.
+    @State private var settled = false
+    private var ready: Bool { model.phase == .unlocked && scenePhase == .active }
 
-    /// Déjà en place sous l'écran verrouillé pendant le réveil : Suki sait où se poser.
+    /// Fin du premier démarrage : le coffre s'affiche dessous pendant que Suki rejoint sa place.
+    private var showWelcome: Bool { model.phase == .welcome || model.guiding }
+    private var showLock: Bool { !showWelcome && (model.phase == .locked || !settled) }
+    private var showMain: Bool { model.phase == .unlocked && settled && (model.waking == .gliding || (model.waking == nil && !model.guiding)) }
+
+    /// Déjà en place sous le premier démarrage : Suki sait où se poser.
     private var mountMain: Bool { showMain || (model.phase == .unlocked && model.waking == .rising) }
 
     var body: some View {
@@ -54,16 +58,19 @@ struct RootView: View {
             if showWelcome { WelcomeView() }
         }
         .background(Theme.page.ignoresSafeArea())
+        .onChange(of: ready, initial: true) { _, on in
+            if on { withAnimation(Motion.reduced ? nil : .easeOut(duration: 0.25)) { settled = true } }
+        }
+        .onChange(of: model.phase) { _, phase in if phase != .unlocked { settled = false } }
         .toggleStyle(SwitchToggleStyle(tint: Theme.control))
         // Cache le contenu dans le sélecteur d'apps (aperçu de l'app en arrière-plan).
         .overlay {
-            // Face ID rend la scène inactive un instant : pendant le réveil, l'écran verrouillé couvre déjà le coffre.
-            if scenePhase != .active && model.phase == .unlocked && model.waking != .rising {
+            if scenePhase != .active && model.phase == .unlocked && settled {
                 ZStack { Theme.page.ignoresSafeArea(); LogoMark(size: 110) }.transition(.opacity)
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if model.hidesSecrets && model.phase == .unlocked && model.waking == nil {
+            if model.hidesSecrets && showMain && model.waking == nil {
                 Label("Écran partagé : secrets masqués", systemImage: "eye.slash")
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 8)

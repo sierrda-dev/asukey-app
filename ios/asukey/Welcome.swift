@@ -14,7 +14,7 @@ final class Guide: ObservableObject {
 
     @Published private(set) var step = Step.hello
     @Published var remark: Remark?
-    /// Endormie à l'ouverture, elle se réveille, puis sa pilule s'élargit pour parler.
+    /// Endormie au milieu de l'écran, elle se réveille, puis monte pour laisser la place à sa question.
     @Published var awake = false
     @Published var wide = false
     @Published var firstName = ""
@@ -176,15 +176,13 @@ final class Guide: ObservableObject {
     }
 }
 
-/// Premier démarrage : Suki pose ses questions une à une, les réponses sont dessous. À la fin, elle se pose dans la
-/// pilule de l'accueil. La réponse conseillée est en bleu ; le noir et le blanc restent à Suki.
+/// Premier démarrage : Suki, en entier, pose ses questions une à une ; les réponses sont dessous. À la fin, elle se pose dans la
+/// pilule de l'accueil. La réponse conseillée est en bleu.
 struct WelcomeView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(SiteLogos.settingKey) private var siteLogos = true
     @StateObject private var guide = Guide()
     @FocusState private var focus: Field?
-    /// Hauteur du texte de Suki : sa pilule s'y ajuste.
-    @State private var spoken: CGFloat = 90
     @State private var picking = Picking.vault
     @State private var showPicker = false
     @State private var picked: PhotosPickerItem?
@@ -200,16 +198,20 @@ struct WelcomeView: View {
 
     var body: some View {
         FoldAware { GeometryReader { g in
-            let top = max(8, (g.size.height - 540) * 0.32), tall = max(112, spoken + 40)
+            let short = g.size.height < 520   // clavier ouvert, iPhone Duo fermé
+            let width: CGFloat = short ? 84 : Suki.large, top = short ? 4 : max(16, (g.size.height - 620) * 0.4)
             ZStack(alignment: .top) {
                 if guide.wide {
                     VStack(spacing: 0) {
-                        Color.clear.frame(height: top + tall)
+                        Color.clear.frame(height: top + width * 104 / 120)
                         ScrollView {
-                            answers
-                                .frame(maxWidth: 440)
-                                .padding(.horizontal, 20).padding(.vertical, g.size.height < 380 ? 10 : 24)
-                                .frame(maxWidth: .infinity)
+                            VStack(spacing: short ? 14 : 26) {
+                                speech(short)
+                                answers
+                            }
+                            .frame(maxWidth: 440)
+                            .padding(.horizontal, 20).padding(.top, short ? 8 : 22).padding(.bottom, short ? 10 : 24)
+                            .frame(maxWidth: .infinity)
                         }
                         .scrollBounceBehavior(.basedOnSize)
                         .scrollDismissesKeyboard(.interactively)
@@ -219,12 +221,12 @@ struct WelcomeView: View {
                     }
                     .opacity(gliding ? 0 : 1)
                 }
-                bubble(g.frame(in: .global), top: top, tall: tall)
+                walker(g.frame(in: .global), top: top, width: width)
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.step)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.remark)
-            .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: spoken)
+            .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: short)
         } }
         .sheet(isPresented: $recovering) { RecoverySheet(welcome: true).environmentObject(model) }
         .disabled(guide.busy)
@@ -290,40 +292,31 @@ struct WelcomeView: View {
 
     // MARK: Suki
 
-    /// Ronde au réveil, large pour parler, puis dans la pilule de l'accueil.
-    private func bubble(_ screen: CGRect, top: CGFloat, tall: CGFloat) -> some View {
-        let landing = gliding ? model.sukiLanding : nil, open = guide.wide && !gliding
-        let small = CGSize(width: Suki.cardFace + 6, height: 44)
-        let full = min(520, screen.width - 32)
-        let size = gliding ? small : guide.wide ? CGSize(width: full, height: tall) : Suki.large
-        let center = landing.map { CGPoint(x: $0.midX - screen.minX, y: $0.midY - screen.minY) }
-            ?? CGPoint(x: screen.width / 2, y: top + tall / 2)
-        let face: CGFloat = gliding ? Suki.cardFace : guide.wide ? 84 : Suki.largeFace
+    private func speech(_ short: Bool) -> some View {
         let says = guide.says
-        return ZStack(alignment: .leading) {
-            if open {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(says.title).font(.title3.weight(.semibold))
-                    Text(says.detail).font(.subheadline)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { spoken = $0 }
-                .frame(width: full - 106 - 22, alignment: .leading)
-                .padding(.leading, 106)
-                .id(says.title)
-                .transition(.opacity)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-            }
-            SukiFace(mood: gliding ? .calm : says.mood, width: face)
-                .padding(.leading, open ? 12 : (size.width - face) / 2)
+        return VStack(spacing: 8) {
+            Text(says.title).font(short ? .title3.weight(.bold) : .title.weight(.bold))
+            Text(says.detail).font(short ? .subheadline : .body).foregroundStyle(Theme.quiet)
         }
-        .foregroundStyle(Theme.pillInk)
-        .frame(width: size.width, height: size.height, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: min(56, size.height / 2), style: .continuous).fill(Theme.pillFill))
-        .clipShape(RoundedRectangle(cornerRadius: min(56, size.height / 2), style: .continuous))
-        .opacity(gliding && landing == nil ? 0 : 1)   // pas de pilule où se poser
-        .position(center)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 360)
+        .id(says.title)
+        .transition(.opacity)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Au milieu de l'écran au réveil, en haut pour poser ses questions, puis dans la pilule de l'accueil, où son corps se fond.
+    private func walker(_ screen: CGRect, top: CGFloat, width: CGFloat) -> some View {
+        let landing = gliding ? model.sukiLanding : nil
+        let to = landing?.width ?? width
+        let center = landing.map { CGPoint(x: $0.midX - screen.minX, y: $0.minY - screen.minY + to * 52 / 120) }
+            ?? CGPoint(x: screen.width / 2, y: guide.wide ? top + to * 52 / 120 : screen.height * 0.42)
+        return SukiFace(mood: gliding ? .calm : guide.says.mood, width: Suki.large, whole: true)
+            .scaleEffect(to / Suki.large)
+            .opacity(gliding && landing == nil ? 0 : 1)   // pas de pilule où se poser
+            .position(center)
     }
 
     // MARK: Réponses
@@ -407,7 +400,7 @@ struct WelcomeView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 20).padding(.vertical, 14)
-                .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.primary.opacity(0.06)))
+                .card()
             }
             main("Continuer") { guide.checkPassword() }
             Button("Une idée ?") { guide.suggest(); focus = .password }
@@ -460,7 +453,7 @@ struct WelcomeView: View {
                 }
             }
             .padding(.horizontal, 22).padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.primary.opacity(0.05)))
+            .card()
             .padding(.bottom, 10)
             main("Ouvrir asukey") { model.finishGuide() }
         }
