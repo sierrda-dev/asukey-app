@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
-  // La serrure d'asukey avec deux yeux, dans un dessin de 34 × 47 : seule la forme des yeux change selon l'humeur.
+  // La serrure d'asukey avec deux yeux, dans un dessin de 34 × 46,5 : seule la forme des yeux change selon l'humeur.
   const eyes = draw => [draw(11.6, -1), draw(22.4, 1)].join('');
   const tall = (half, dx = 0) => eyes(x => `M${x + dx} ${15 - half}V${15 + half}`);
   const SMILE = eyes(x => `M${x - 2.9} 16.3Q${x} 11.2 ${x + 2.9} 16.3`);
@@ -17,8 +17,8 @@
     const make = (n, a, ...kids) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); e.append(...kids); return e; };
     const [skin, ink] = bare ? ['var(--pill)', 'var(--pillInk)'] : ['var(--pillInk)', 'var(--pill)'];
     const [d, thick] = MOODS[mood] || MOODS.calm;
-    const svg = make('svg', { viewBox: '0 0 34 47', width, height: Math.round(width * 47 / 34), 'aria-hidden': 'true', 'data-mood': mood },
-      make('path', { d: 'M10.17 30.35A16.8 16.8 0 0 0 26.02 29.17L32.05 44.58Q33 47 30.4 47H10.6Q8 47 8.34 44.42z' }),
+    const svg = make('svg', { viewBox: '0 0 34 46.5', width, height: Math.round(width * 46.5 / 34), 'aria-hidden': 'true', 'data-mood': mood },
+      make('path', { d: 'M8.69 29.6A16.8 16.8 0 0 0 25.31 29.6L28.6 43.6a2.4 2.4 0 0 1-2.4 2.9H7.8a2.4 2.4 0 0 1-2.4-2.9z' }),
       make('circle', { cx: 17, cy: 15, r: 15 }), make('path', { d, 'stroke-width': thick, 'stroke-linecap': 'round' }));
     // Par le style, pas par un attribut : les variables n'y sont pas lues.
     svg.style.fill = skin; Object.assign(svg.lastChild.style, { fill: 'none', stroke: ink });

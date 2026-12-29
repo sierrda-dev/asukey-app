@@ -18,13 +18,13 @@ namespace Asukey.App.Views;
 internal enum Mood { Calm, Curious, Worried, Focused, Away, Wink, Happy, Asleep, Waking, Surprised }
 
 /// <summary>
-/// Suki (1.0.1) : la serrure d'asukey en noir et blanc, deux petits yeux et un corps penché, séparé de la tête d'un filet. Ni bouche ni mouvement : seule la forme des
-/// yeux change selon son humeur. Dessin de 34 × 47 mis à l'échelle. Dans une pilule
+/// Suki (1.0.1) : la serrure d'asukey en noir et blanc, deux petits yeux et un filet entre la tête et le corps. Ni bouche ni mouvement : seule la forme des
+/// yeux change selon son humeur. Dessin de 34 × 46,5 mis à l'échelle. Dans une pilule
 /// elle a la couleur du texte ; <c>bare</c>, posée sur la page, celle de la pilule. Le logo, lui, n'a jamais d'yeux.
 /// </summary>
 internal sealed partial class SukiFace : Grid
 {
-    private const double Wide = 34, Tall = 47;
+    private const double Wide = 34, Tall = 46.5;
 
     private readonly Canvas _canvas = new() { Width = Wide, Height = Tall };
     private readonly bool _bare;
@@ -72,12 +72,13 @@ internal sealed partial class SukiFace : Grid
 
     /* ================= Tracés ================= */
 
-    /// <summary>Le bas de la serrure, penché vers la droite : son haut suit la tête, à 1,8 d'elle.</summary>
+    /// <summary>Le bas de la serrure, mêmes mesures que le logo ; son haut suit la tête, à 1,8 d'elle.</summary>
     private static PathGeometry Body()
     {
-        static QuadraticBezierSegment Corner(double cx, double cy, double x, double y) => new() { Point1 = new(cx, cy), Point2 = new(x, y) };
-        return Figure(new(10.17, 30.35), closed: true, new ArcSegment { Point = new(26.02, 29.17), Size = new Size(16.8, 16.8), SweepDirection = SweepDirection.Counterclockwise },
-            new LineSegment { Point = new(32.05, 44.58) }, Corner(33, 47, 30.4, 47), new LineSegment { Point = new(10.6, 47) }, Corner(8, 47, 8.34, 44.42));
+        var round = new Size(2.4, 2.4);
+        return Figure(new(8.69, 29.6), closed: true, new ArcSegment { Point = new(25.31, 29.6), Size = new Size(16.8, 16.8), SweepDirection = SweepDirection.Counterclockwise },
+            new LineSegment { Point = new(28.6, 43.6) }, new ArcSegment { Point = new(26.2, 46.5), Size = round, SweepDirection = SweepDirection.Clockwise },
+            new LineSegment { Point = new(7.8, 46.5) }, new ArcSegment { Point = new(5.4, 43.6), Size = round, SweepDirection = SweepDirection.Clockwise });
     }
 
     private static PathGeometry Figure(Point from, bool closed, params PathSegment[] parts)

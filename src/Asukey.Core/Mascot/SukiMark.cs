@@ -32,9 +32,9 @@ public static class SukiMark
 
     private static bool Inside(double x, double y, bool awake)
     {
-        // Tête ronde, puis le corps penché, séparé d'elle par un filet.
+        // Tête ronde, puis le corps, séparé d'elle par un filet.
         var head = Far(x, y, 16, 10.5);
-        var body = head >= 12.2 && y is >= 15 and <= 32 && x >= 11.5 - (y - 17) * 0.13 && x <= 20.5 + (y - 17) * 0.42;
+        var body = head >= 12.2 && y is >= 15 and <= 32 && Math.Abs(x - 16) <= 5 + (y - 17) * 0.235;
         if (head > 10.5 && !body) return false;
         // Éveillée : deux pastilles debout en creux. Endormie : deux traits.
         return awake ? ToSegment(x, y, 12, 9.1, 12, 11.9) > 1.6 && ToSegment(x, y, 20, 9.1, 20, 11.9) > 1.6
