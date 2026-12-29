@@ -131,39 +131,24 @@ public sealed class ItemDetail : Grid
         Grid.SetColumn(titles, 1); hero.Children.Add(titles);
         body.Children.Add(hero);
 
-        // Alertes Watchtower
-        // « 2FA disponible » n'est plus une alerte ici (0.3.1) : le bloc « Sécurité de connexion » le montre.
-        var issues = _shell.CurrentReport()?.IssuesFor(it.Id).Where(x => x != "twofa").ToList() ?? [];
-        if (issues.Count > 0)
-            body.Children.Add(Notice(Sentence(string.Join(" · ", issues.Select(x => x == "expiring" && Watchtower.ExpiryOf(it) is { } when
-                    ? (when < DateTime.Today ? T("expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("expire le {0}", when.ToString("d MMMM yyyy", Culture)))
-                    : IssueLabel(x)))) + ".", issues.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn,
-                canEdit && it.Pending == null && it.Field("password").Length > 0 && !_shell.SukiSpeaksFor(it) ? Ui.Tonal(T("Changer"), () =>
-                {
-                    if (issues.Any(x => x is "breached" or "weak" or "reused" or "old")) _shell.ChangePasswordGuided(it.Id);
-                    else _host.Run(_shell.EditAsync(it));
-                }) : null));
-
-        // Changement de mot de passe commencé (1.0.0) : la fiche a encore l'ancien, on le dit tant que ce n'est pas confirmé.
-        if (it.Pending != null && it.DeletedAt == null)
-            body.Children.Add(Notice(T("Changement de mot de passe commencé. Cette fiche garde l'ancien jusqu'à ta confirmation."), Theme.Ink2,
-                canEdit ? Ui.Tonal(T("Reprendre"), () => _shell.ChangePasswordGuided(it.Id)) : null));
+        // Le problème de la fiche, dit par Suki (1.0.1, comme sur iPhone).
+        if (it.DeletedAt == null && ProblemBlock(canEdit) is { } problem) body.Children.Add(problem);
 
         // Champs, puis adresses web : une seule suite de lignes séparées par un trait fin, sans carte (1.0.0).
         var fields = new StackPanel();
         var defs = FieldDefs.For(it.Category).ToList();
         foreach (var (k, _) in it.Fields.Where(kv => defs.All(d => d.Key != kv.Key))) defs.Add(new FieldDef(k, k));
-        var websites = new List<(string Label, string Value)>();
+        var websites = new List<(string Label, string Value, string Pin)>();
         foreach (var d in defs)
         {
             var v = it.Field(d.Key);
             if (v.Length == 0) continue;
-            if (d.Kind == FieldKind.Url) { websites.Add((d.Label, v)); continue; }
-            if (d.Kind == FieldKind.Totp) fields.Children.Add(TotpRow(T("Code à usage unique"), v, registerTimer));
+            if (d.Kind == FieldKind.Url) { websites.Add((d.Label, v, d.Key)); continue; }
+            if (d.Kind == FieldKind.Totp) fields.Children.Add(TotpRow(T("Code à usage unique"), v, registerTimer, d.Key));
             else fields.Children.Add(Row(d.Label, v, FieldDefs.IsSecret(d), false, d.Key,
-                monospace: d.Key is "privateKey" or "publicKey" or "iban" or "number" or "credential" or "secret", strength: d.Key == "password"));
+                monospace: d.Key is "privateKey" or "publicKey" or "iban" or "number" or "credential" or "secret", strength: d.Key == "password", pin: d.Key));
         }
-        foreach (var c in it.Custom.Where(c => c.Type == "url" && c.Value.Length > 0)) websites.Add((c.Label, c.Value));
+        foreach (var c in it.Custom.Where(c => c.Type == "url" && c.Value.Length > 0)) websites.Add((c.Label, c.Value, c.Id));
         // Passkeys (0.2.0) : sous l'identifiant, avec leur date de création, comme un champ.
         if (it.Passkeys is { Count: > 0 } pks)
         {
@@ -190,7 +175,7 @@ public sealed class ItemDetail : Grid
                 fields.Children.Insert(at++, row);
             }
         }
-        foreach (var (label, value) in websites) fields.Children.Add(WebsiteRow(label.Trim().Length > 0 ? label : T("Site web"), value));
+        foreach (var (label, value, pin) in websites) fields.Children.Add(WebsiteRow(label.Trim().Length > 0 ? label : T("Site web"), value, pin));
         if (fields.Children.Count > 0) body.Children.Add(Lines(fields, first: true));
 
         // Sécurité de connexion : un seul bloc pour le mot de passe, la 2FA et la clé d'accès, sous les champs (1.0.0).
@@ -201,7 +186,7 @@ public sealed class ItemDetail : Grid
         {
             var box = new StackPanel();
             foreach (var c in custom)
-                box.Children.Add(c.Type == "totp" ? TotpRow(c.Label, c.Value, registerTimer) : Row(c.Label, c.Value, c.Type == "secret", false, "custom:" + c.Label));
+                box.Children.Add(c.Type == "totp" ? TotpRow(c.Label, c.Value, registerTimer, c.Id) : Row(c.Label, c.Value, c.Type == "secret", false, "custom:" + c.Label, pin: c.Id));
             body.Children.Add(Section(T("Détails"), Lines(box)));
         }
 
@@ -367,15 +352,60 @@ public sealed class ItemDetail : Grid
         return new StackPanel { Children = { Ui.Rule(), b, panel } };
     }
 
-    /// <summary>Alerte de la fiche : le texte dans sa couleur, l'action à droite, sans bandeau.</summary>
-    private static Grid Notice(string text, Brush color, Button? action)
+    /// <summary>
+    /// Bloc noir de Suki en tête de la fiche : un changement commencé, sinon le problème le plus grave, les autres dessous,
+    /// et de quoi agir. « Ignorer » se défait depuis la Sentinelle ou « Annuler ».
+    /// </summary>
+    private SukiPill? ProblemBlock(bool canEdit)
     {
-        var g = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 18) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(new TextBlock { Text = text, FontSize = Theme.Body, Foreground = color, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center });
-        if (action != null) { action.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(action, 1); g.Children.Add(action); }
-        return g;
+        var problems = _shell.ProblemsOf(_it);
+        var pending = _it.Pending != null;
+        if (!pending && problems.Count == 0) return null;
+        var advice = pending ? _shell.PendingAdvice(_it) : _shell.ProblemAdvice(_it, problems[0]);
+        var face = _host.Settings.Suki != Suki.Never;
+
+        TextBlock Line(string text, double size, bool strong) => new()
+        {
+            Text = text, FontSize = size, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+        };
+        var text = Ui.V(3, Line(advice.Title, 17, true), Line(advice.Detail, Theme.Body, false));
+        AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        if (problems.Skip(pending ? 0 : 1).Select(IssueLabel).ToList() is { Count: > 0 } others)
+            text.Children.Add(Line(T("Aussi : {0}.", string.Join(", ", others)), Theme.Body, false));
+        var buttons = Ui.H(4);
+        buttons.Margin = new Thickness(0, 11, 0, 1);
+        if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go, height: 36));
+        if (canEdit && !pending) buttons.Children.Add(IgnoreButton(problems));
+        if (buttons.Children.Count > 0) text.Children.Add(buttons);
+
+        var block = new SukiPill { Margin = new Thickness(0, 0, 0, 22) };
+        if (face) block.Wear(advice.Mood, 104, 14);
+        block.Pill.CornerRadius = new CornerRadius(30);
+        block.Pill.Padding = new Thickness(face ? block.Room + 10 : 26, 18, 24, 18);
+        block.Pill.Child = text;
+        block.Loaded += (_, _) => { if (App.Window.Suki.TakeReturn() && face) Motion.Pop(block, open: true, 60, fromLeft: true); };
+        return block;
+    }
+
+    private Button IgnoreButton(List<string> problems)
+    {
+        var id = _it.Id;
+        void Ignore(string kind)
+        {
+            _host.Run(IgnoreAlertAsync(id, kind, true));
+            _host.NotifyUndo(T("Alerte ignorée."), () => _host.Run(IgnoreAlertAsync(id, kind, false)));
+        }
+        if (problems.Count == 1) return Suki.PillButton(T("Ignorer"), () => Ignore(problems[0]), main: false, height: 36);
+        var menu = new MenuFlyout();
+        foreach (var kind in problems)
+        {
+            var one = new MenuFlyoutItem { Text = Sentence(IssueLabel(kind)) };
+            one.Click += (_, _) => Ignore(kind);
+            menu.Items.Add(one);
+        }
+        var b = Suki.PillButton(T("Ignorer"), () => { }, main: false, height: 36);
+        b.Flyout = menu;
+        return b;
     }
 
     /// <summary>Étoile des favoris : pleine et jaune quand l'élément en fait partie.</summary>
@@ -955,7 +985,7 @@ public sealed class ItemDetail : Grid
     /// aux icônes. Sans <paramref name="copy"/> (passkey), la ligne ne garde que les icônes.
     /// <paramref name="always"/> (robustesse, œil, secondes du code) reste affiché à droite (1.0.0).
     /// </summary>
-    private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, (string Label, string Glyph, Action Run)[] extras)
+    private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, (string Label, string Glyph, Action Run)[] extras, string? pin = null)
     {
         var copyText = new TextBlock { Text = T("Copier"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         if (copy == null) copyText.Visibility = Visibility.Collapsed;
@@ -967,6 +997,27 @@ public sealed class ItemDetail : Grid
             icon.Tapped += (_, e) => e.Handled = true; // jamais de copie depuis une icône
             AutomationProperties.SetName(icon, $"{label} · {name}");
             more.Children.Add(icon);
+        }
+        // Épingler à l'accueil (1.0.1) : le champ s'y copie d'un clic.
+        if (pin != null && _it.IsActive)
+        {
+            Button toggle = null!;
+            void Draw()
+            {
+                var on = _host.Settings.Home.IsPinned(_it.Id, pin);
+                var label = on ? T("Retirer de l'accueil") : T("Épingler à l'accueil");
+                toggle.Content = Ui.Icon(on ? "\uE020" : "\uE718", 16);
+                AutomationProperties.SetName(toggle, $"{label} · {name}"); ToolTipService.SetToolTip(toggle, label);
+            }
+            toggle = Ui.IconButton("\uE718", "", () =>
+            {
+                var on = _host.Settings.Home.TogglePin(_it.Id, pin);
+                _host.SaveSettings(); Draw();
+                _host.Notify(on ? T("Épinglé à l'accueil.") : T("Retiré de l'accueil."));
+            }, Theme.Ink2);
+            toggle.Tapped += (_, e) => e.Handled = true;
+            Draw();
+            more.Children.Insert(0, toggle);
         }
 
         // Accès clavier : un bouton sans apparence sous toute la ligne. Il ne reçoit pas la souris (le clic sur la
@@ -988,6 +1039,8 @@ public sealed class ItemDetail : Grid
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
         Grid.SetColumn(right, 1); row.Children.Add(right);
+        // Fiche étroite : les icônes et l'indicateur suffisent, « Copier » prendrait la place de la valeur (un clic copie toujours).
+        if (copy != null && always != null && more.Children.Count > 1) row.SizeChanged += (_, e) => copyText.Visibility = e.NewSize.Width < 520 ? Visibility.Collapsed : Visibility.Visible;
         // Indicateur (robustesse, œil, secondes, icône de clé d'accès), calé à droite et toujours visible.
         if (always != null) { Grid.SetColumn(always, 2); always.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(always); }
 
@@ -1098,7 +1151,7 @@ public sealed class ItemDetail : Grid
         }
     }
 
-    private Grid Row(string label, string value, bool secret, bool url, string what, bool monospace = false, bool strength = false)
+    private Grid Row(string label, string value, bool secret, bool url, string what, bool monospace = false, bool strength = false, string? pin = null)
     {
         const string Mask = "●●●●●●●●●●";
         var val = new TextBlock { Text = secret ? Mask : value, TextWrapping = TextWrapping.Wrap, FontSize = secret ? 10 : 16, CharacterSpacing = secret ? 160 : 0, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
@@ -1133,12 +1186,12 @@ public sealed class ItemDetail : Grid
         }
         // Révéler est déjà l'œil : pas de deuxième entrée.
         HoverCopy(row, label, Copy, end.Children.Count > 0 ? end : null, value.Length > 64 || what is "privateKey" or "history" ? [] :
-            [(T("Afficher en gros caractères"), "\uE8A3", () => { S.LogAccess("large_type", _it, what); LargeTypeWindow.Show(_host, $"{_it.Title} · {label}", value); })]);
+            [(T("Afficher en gros caractères"), "\uE8A3", () => { S.LogAccess("large_type", _it, what); LargeTypeWindow.Show(_host, $"{_it.Title} · {label}", value); })], pin);
         return row;
     }
 
     /// <summary>Adresse web : adresse avec le nom de domaine mis en valeur, ouverture d'un clic.</summary>
-    private Grid WebsiteRow(string label, string value)
+    private Grid WebsiteRow(string label, string value, string pin)
     {
         var full = value.Contains("://", StringComparison.Ordinal) ? value : "https://" + value;
         var tb = new TextBlock { FontSize = 16, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
@@ -1157,11 +1210,11 @@ public sealed class ItemDetail : Grid
         var fieldLabel = FieldLabel(label);
         var row = RowShell(Ui.V(0, fieldLabel, tb));
         void Copy() => _host.Copy(value, _it, "url", label);
-        HoverCopy(row, label, Copy, null, u?.Scheme is "https" or "http" ? [(T("Ouvrir le site"), "\uE8A7", () => _ = Windows.System.Launcher.LaunchUriAsync(u))] : []);
+        HoverCopy(row, label, Copy, null, u?.Scheme is "https" or "http" ? [(T("Ouvrir le site"), "\uE8A7", () => _ = Windows.System.Launcher.LaunchUriAsync(u))] : [], pin);
         return row;
     }
 
-    private Grid TotpRow(string label, string raw, Action<DispatcherTimerSlim> register)
+    private Grid TotpRow(string label, string raw, Action<DispatcherTimerSlim> register, string pin)
     {
         var code = new TextBlock { FontSize = 16, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
         Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(code, FontNumeralAlignment.Tabular);
@@ -1184,7 +1237,7 @@ public sealed class ItemDetail : Grid
         }
         Update();
         register(new DispatcherTimerSlim(DispatcherQueue, TimeSpan.FromSeconds(1), Update));
-        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, seconds, []);
+        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, seconds, [], pin);
         return row;
     }
 

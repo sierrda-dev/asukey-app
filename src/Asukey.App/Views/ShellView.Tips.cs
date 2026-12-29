@@ -4,14 +4,20 @@ using static Asukey.Core.L10n.Strings;
 
 namespace Asukey.App.Views;
 
-/// <summary>Astuces de première ouverture (0.4.2) : deux bulles au plus, une seule fois, qu'on peut passer.</summary>
+/// <summary>Astuces de la première liste ouverte (0.4.2) : deux bulles au plus, une seule fois, qu'on peut passer.</summary>
 public sealed partial class ShellView
 {
     private static bool OnScreen(FrameworkElement e) => e.XamlRoot != null && e.ActualWidth > 0 && e.Visibility == Visibility.Visible;
 
+    private async Task TipsSoonAsync()
+    {
+        await Task.Delay(900); // la liste a sa taille
+        ShowNavTips();
+    }
+
     private void ShowNavTips()
     {
-        if (_host.Settings.NavTipsShown || _host.Session == null) return;
+        if (_host.Settings.NavTipsShown || _host.Session == null || S.MustChangePassword || Query.Length > 0 || !ReferenceEquals(_main.Child, _browse)) return;
         _host.Settings.NavTipsShown = true;
         _host.SaveSettings();
 

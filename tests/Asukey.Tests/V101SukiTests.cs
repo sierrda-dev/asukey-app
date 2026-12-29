@@ -1,5 +1,6 @@
 using Asukey.Core.Mascot;
 using Asukey.Core.Model;
+using Asukey.Core.Settings;
 using Asukey.Core.Vault;
 
 namespace Asukey.Tests;
@@ -20,6 +21,41 @@ public static class V101SukiTests
 
     private static string Show(SukiAsk a) => $"{a.Intent}:{string.Join(',', a.Ids)}{a.Category}";
     private static string Ask(string q, List<VaultItem>? items = null, bool english = false) => Show(SukiAsk.Understand(q, items ?? Items(), english));
+
+    [Test("Accueil : rubriques, éléments ouverts et champs épinglés")]
+    public static void Home()
+    {
+        var home = new HomeLayout { Order = ["recent", "inconnue", "recent"], Hidden = null!, Pins = ["a|x", "sans barre"] }.Clean();
+        Assert.Equal("recent,pinned,favorites,frequent,created", string.Join(',', home.Order));
+        Assert.Equal(0, home.Hidden.Count);
+        Assert.Equal("a|x", string.Join(',', home.Pins));
+        Assert.False(HomeLayout.Move(home.Order, "recent", -1));
+        Assert.True(HomeLayout.Move(home.Order, "recent", 1));
+        Assert.Equal("pinned", home.Order[0]);
+
+        var items = Items();
+        items[1].Fav = true; items[3].Archived = true;
+        home = new HomeLayout();
+        foreach (var id in new[] { "Banque Horizon", "Nébula Mail", "Ciné+ Streaming", "Banque Horizon", "disparu" }) home.Viewed(id);
+        string Of(string section) => string.Join(',', home.Items(section, items, 6).Select(i => i.Id));
+        Assert.Equal("Banque Horizon,Nébula Mail", Of(HomeLayout.Recent)); // ni les archives, ni un élément supprimé
+        Assert.Equal("Banque Horizon", Of(HomeLayout.Frequent)); // ouvert deux fois
+        Assert.Equal("Banque Horizon", Of(HomeLayout.Favorites));
+        for (var i = 0; i < 20; i++) home.Viewed("n" + i);
+        Assert.Equal(12, home.RecentItems.Count);
+
+        items[0].Custom.Add(new CustomField { Id = "c1", Label = "PIN", Value = "0000" });
+        Assert.True(home.TogglePin("Nébula Mail", "password"));
+        home.TogglePin("Nébula Mail", "c1"); home.TogglePin("Banque Horizon", "username"); home.TogglePin("Ciné+ Streaming", "password");
+        Assert.Equal("password=a,c1=0000", string.Join(',', home.PinnedFields(items).Select(p => p.Field + "=" + p.Value))); // champ vide et archive écartés
+        Assert.False(home.TogglePin("Nébula Mail", "password"));
+        Assert.False(home.IsPinned("Nébula Mail", "password"));
+
+        // Le fichier des réglages ne reçoit que des identifiants.
+        var saved = System.Text.Json.JsonSerializer.Deserialize<HomeLayout>(System.Text.Json.JsonSerializer.Serialize(home))!.Clean();
+        Assert.Equal(string.Join(',', home.Pins), string.Join(',', saved.Pins));
+        Assert.Equal(1, saved.Hidden.Count);
+    }
 
     [Test("Suki : trouve le bon élément, ou demande de choisir")]
     public static void Finds()

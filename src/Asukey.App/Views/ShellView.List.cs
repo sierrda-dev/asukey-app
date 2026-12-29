@@ -45,17 +45,15 @@ public sealed partial class ShellView
         }).ToList();
     }
 
-    /// <summary>Brouillons laissés par un verrouillage pendant une saisie (0.0.6), et bandeau d'association navigateur.</summary>
     private void BuildDrafts()
     {
         _drafts.Children.Clear();
-        // Association navigateur : visible tant qu'aucun navigateur n'est lié (remplissage = parcours critique).
-        if (!_browserHintDismissed && _host.Settings.BrowserBridge && _host.Settings.Browsers.Count == 0)
-        {
-            var connect = Ui.Button(T("Connecter…"), () => _host.Run(ConnectBrowserAsync()), accent: true);
-            var later = Ui.Subtle(T("Plus tard"), () => { _browserHintDismissed = true; BuildDrafts(); });
-            _drafts.Children.Add(Ui.Banner(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), "info", Ui.H(8, connect, later)));
-        }
+        foreach (var draft in DraftBanners()) _drafts.Children.Add(draft);
+    }
+
+    /// <summary>Brouillons laissés par un verrouillage pendant une saisie (0.0.6), en haut de la liste et de l'accueil.</summary>
+    internal IEnumerable<InfoBar> DraftBanners()
+    {
         foreach (var d in S.Drafts.ToList())
         {
             var draft = d;
@@ -68,7 +66,7 @@ public sealed partial class ShellView
                 }, accent: true),
                 Ui.Subtle(T("Supprimer"), () => _host.Run(DiscardDraftAsync(draft.Id))));
 
-            _drafts.Children.Add(Ui.Banner(T("Brouillon non enregistré : {0}", name), "info", actions));
+            yield return Ui.Banner(T("Brouillon non enregistré : {0}", name), "info", actions);
         }
     }
 
@@ -98,12 +96,7 @@ public sealed partial class ShellView
         if (_host.Session is not { } s) return;
         await _host.VaultAsync(() => s.DiscardDraft(id));
         BuildDrafts();
-    }
-
-    private async Task ConnectBrowserAsync()
-    {
-        await ExtensionsDialog.ShowAsync(_host);
-        BuildDrafts();
+        (_main.Child as HomeView)?.Refresh();
     }
 
     private void RefreshList()

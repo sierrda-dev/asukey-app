@@ -57,14 +57,34 @@ public sealed partial class ShellView
             await Shot(name); b.Flyout.Hide(); await Task.Delay(300);
         }
 
-        await Shot("liste");
+        // Accueil : au premier jour, puis avec des champs épinglés et des éléments ouverts.
+        _host.Settings.BrowserBridge = true; Navigate("home"); // le conseil « Connecte ton navigateur » ; aucune liaison n'est ouverte
+        await Shot("accueil-neuf");
+        var home = _host.Settings.Home;
+        foreach (var (title, times) in new[] { ("Mutuelle Azur", 1), ("Voyages Alizé", 3), ("Marché Vert", 2), ("Nébula Mail", 5) }) for (var i = 0; i < times; i++) home.Viewed(Id(title));
+        home.TogglePin(Id("Nébula Mail"), "password");
+        if (S.Items.FirstOrDefault(i => i.IsActive && i.Field("totp").Length > 0) is { } coded) home.TogglePin(coded.Id, "totp");
+        if (S.Items.FirstOrDefault(i => i.IsActive && i.Category == Categories.Card) is { } card) home.TogglePin(card.Id, "number");
+        if (S.Items.FirstOrDefault(i => i.IsActive && i.Field("username").Length > 0) is { } named) home.TogglePin(named.Id, "username");
+        Navigate("home"); await Shot("accueil"); await ScreenAsync(window, "accueil", 1200);
+        Find<ScrollViewer>(_main.Child)!.ChangeView(null, 4000, null, true); await Shot("accueil-bas");
+        await Dialog(((HomeView)_main.Child).CaptureCustomizeAsync, "accueil-personnaliser");
+        home.Hidden.Remove("created"); home.Folded.Add("recent"); Navigate("home"); await Shot("accueil-replie"); home.Hidden.Add("created"); home.Folded.Clear();
+        foreach (var (w, name) in new[] { (900, "moyen"), (560, "etroit"), (1900, "large") })
+        {
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32(w, 860)); await Task.Delay(300); Navigate("home"); await Shot("accueil-" + name);
+        }
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
+        _host.Settings.Suki = Suki.Never; window.Suki.Configure(Suki.Never); Navigate("home"); await Shot("accueil-sans-suki");
+        Navigate("all"); Select(Id("Marché Vert")); await Shot("fiche-alerte-sans-suki"); _host.Settings.Suki = Suki.Always; window.Suki.Configure(Suki.Always);
+        _host.Settings.BrowserBridge = false;
+        ShowEmptyDetail(); _selected = null; Navigate("all"); await Shot("liste");
         _rowsScroll.ChangeView(null, 90, null, true); await Shot("liste-defilee"); _rowsScroll.ChangeView(null, 0, null, true);
         Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
         Select(Id("Nébula Mail")); await Shot("fiche");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
-        window.Suki.CaptureAsk(); await ScreenAsync(window, "suki-conseil"); await Shot("suki-conseil");
-        Select(Id("Voyages Alizé")); window.Suki.CaptureAsk(); await Shot("suki-en-ordre");
+        Select(Id("Voyages Alizé")); window.Suki.CaptureAsk(); await ScreenAsync(window, "suki-conseil"); await Shot("suki-conseil");
         _host.Breaches = new Dictionary<string, int> { [S.Get(Id("Mutuelle Azur"))!.Field("password")] = 12 };
         InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite");
         window.Suki.Say(T("Mot de passe copié")); window.Suki.LookAway(); await Shot("suki-copie"); await Task.Delay(2500);
@@ -129,6 +149,8 @@ public sealed partial class ShellView
         window.ReloadAppearance(T("Apparence")); await ScreenAsync(window, "suki-reste-partie", 60, 150, 700);
         var shell = window.Shell!; // l'apparence rechargée a refait la page
         shell.Navigate("all"); await ScreenAsync(window, "suki-revient", 60, 120, 180, 260, 360, 500, 1800);
+        shell.ShowSettings(T("Apparence")); await Task.Delay(700); shell.Navigate("home"); await ScreenAsync(window, "suki-revient-accueil", 60, 120, 180, 260, 360, 1800);
+        shell.Navigate("all"); shell.Select(shell._host.Session!.Items.First(i => i.Title == "Nébula Mail").Id); await Task.Delay(500);
         shell.ShowSettings(T("Apparence")); await Task.Delay(90); shell.Navigate("all"); await ScreenAsync(window, "suki-aller-retour", 60, 300, 1800);
         window.Suki.CaptureAsk(); await Task.Delay(500); // un conseil ouvert s'en va avec elle
         shell.ShowSettings(T("Apparence")); await ScreenAsync(window, "suki-conseil-part", 60, 130, 700); shell.Navigate("all");
@@ -200,7 +222,7 @@ public sealed partial class ShellView
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync(); await ScreenAsync(window, "verrouillage-erreur", 700, 900, 1100, 1400, 1800, 4500);
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 540)); await ShotAsync(window, "verrouillage-fenetre-basse");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
-        // Le vrai déverrouillage, du réveil de Suki jusqu'à sa place en bas à droite.
+        // Le vrai déverrouillage, du réveil de Suki jusqu'à la pilule de l'accueil.
         window.ShowLockScreen(); await Task.Delay(900);
         Find<PasswordBox>(window.Root)!.Password = DemoVault.DefaultPassword;
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync();

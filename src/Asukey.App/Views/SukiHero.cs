@@ -9,17 +9,18 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Suki au premier démarrage (1.0.0) : elle dort en petite pilule, se réveille, puis s'étire pour poser ses questions.
-/// À la fin, <see cref="Fly"/> l'emmène à sa place, en bas à droite du coffre. Tout est immédiat quand Windows coupe
-/// les animations.
+/// Suki au premier démarrage : elle dort en petite pilule, ouvre ses gros yeux, puis s'étire pour poser ses questions. À la
+/// fin elle rejoint la pilule de l'accueil (<see cref="FaceBounds"/>). Tout est immédiat quand Windows coupe les animations.
 /// </summary>
 internal sealed partial class SukiHero : Grid
 {
-    private const double Tall = 124, WideMax = 640, NapWidth = 196, NapHeight = 119, NapFace = 179, Face = 124, FaceNarrow = 88;
+    private const double Tall = 124, WideMax = 640, NapWidth = 196, NapHeight = 112, NapFace = 176, Face = 150, FaceNarrow = 96;
+    private static readonly double Above = Math.Ceiling(SukiFace.Overhang(NapFace)); // place de ses yeux au-dessus de la pilule
 
+    private readonly Grid _stage; // la pilule, et ses yeux qui en dépassent
     private readonly Border _pill;
-    private readonly SukiFace _face = new(NapFace, Mood.Asleep) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center };
-    private readonly ScaleTransform _look = new(); // « Curieuse » regarde à gauche dans l'app ; ici, elle regarde son texte
+    private readonly SukiFace _face = new(NapFace, Mood.Asleep) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+    private readonly TranslateTransform _at = new() { X = (NapWidth - NapFace) / 2, Y = Above - SukiFace.Edge(NapFace) };
     private readonly TextBlock _title = Ui.Heading("", 22), _detail = Ui.Styled("", TextKind.Body);
     private readonly StackPanel _text;
     private bool _awake;
@@ -30,23 +31,18 @@ internal sealed partial class SukiHero : Grid
         _title.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         AutomationProperties.SetLiveSetting(_title, AutomationLiveSetting.Polite);
-        _face.RenderTransform = _look; _face.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        _face.Margin = new Thickness(8, 0, 0, 0);
+        _face.RenderTransform = _at;
         _text = Ui.V(5, _title, _detail);
-        _text.VerticalAlignment = VerticalAlignment.Center; _text.Margin = new Thickness(12, 10, 36, 10); _text.Visibility = Visibility.Collapsed;
-        var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        SetColumn(_text, 1);
-        row.Children.Add(_face); row.Children.Add(_text);
+        _text.VerticalAlignment = VerticalAlignment.Center; _text.Visibility = Visibility.Collapsed;
         _pill = new Border
         {
-            Width = NapWidth, Height = NapHeight, MaxWidth = WideMax, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), CornerRadius = Theme.Pill(NapHeight), Child = row,
+            Height = NapHeight, Margin = new Thickness(0, Above, 0, 0), VerticalAlignment = VerticalAlignment.Top,
+            Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), CornerRadius = Theme.Pill(NapHeight), Child = _text,
         };
         _pill.SizeChanged += (_, e) => _pill.CornerRadius = Theme.Pill(Math.Min(e.NewSize.Height, Tall));
-        MinHeight = Tall;
-        Children.Add(_pill);
+        _stage = new Grid { Width = NapWidth, MaxWidth = WideMax, HorizontalAlignment = HorizontalAlignment.Center, Children = { _pill, _face } };
+        MinHeight = Tall + Above;
+        Children.Add(_stage);
         SizeChanged += (_, _) => { if (_awake) FitFace(); };
     }
 
@@ -62,7 +58,8 @@ internal sealed partial class SukiHero : Grid
         }
         _face.Set(Mood.Calm);
         _awake = true;
-        _pill.Width = _pill.Height = double.NaN; _pill.MinHeight = Tall; _pill.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _stage.Width = double.NaN; _stage.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _pill.Height = double.NaN; _pill.MinHeight = Tall;
         FitFace();
         _text.Visibility = Visibility.Visible;
         ready();
@@ -72,21 +69,25 @@ internal sealed partial class SukiHero : Grid
     private void FitFace()
     {
         var narrow = ActualWidth is > 0 and < 560;
-        _face.Width = narrow ? FaceNarrow : Face; _face.Height = _face.Width * 56 / 96;
-        _face.Margin = new Thickness(narrow ? 10 : 16, 0, 0, 0);
-        _text.Margin = narrow ? new Thickness(4, 14, 26, 14) : new Thickness(12, 10, 36, 10);
+        var size = narrow ? FaceNarrow : Face;
+        _face.Resize(size);
+        _at.X = narrow ? 8 : FaceLeft; _at.Y = Above - SukiFace.Edge(size);
+        _text.Margin = narrow ? new Thickness(8 + size * 0.95, 14, 26, 14) : new Thickness(FaceLeft + size * 0.97, 10, 36, 10);
     }
+
+    private const double FaceLeft = 18;
 
     private Task StretchAsync()
     {
         var done = new TaskCompletionSource();
         var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
         var wide = Math.Min(WideMax, Math.Max(NapWidth, ActualWidth));
-        var sb = Board(480, ease, (_pill, "Width", NapWidth, wide), (_pill, "Height", NapHeight, Tall), (_face, "Width", NapFace, Face), (_face, "Height", NapFace * 56 / 96, Face * 56 / 96));
+        var sb = Board(480, ease, (_stage, "Width", NapWidth, wide), (_pill, "Height", NapHeight, Tall),
+            (_face, "Width", NapFace, Face), (_face, "Height", SukiFace.HeightOf(NapFace, false), SukiFace.HeightOf(Face, false)), (_at, "X", _at.X, FaceLeft), (_at, "Y", _at.Y, Above - SukiFace.Edge(Face)));
         sb.Completed += (_, _) =>
         {
             // Tailles finales posées avant l'arrêt : sinon la petite pilule reviendrait le temps d'une image.
-            _pill.Width = wide; _pill.Height = Tall; _face.Width = Face; _face.Height = Face * 56 / 96;
+            _stage.Width = wide; _pill.Height = Tall; _face.Resize(Face); _at.X = FaceLeft; _at.Y = Above - SukiFace.Edge(Face);
             sb.Stop(); done.TrySetResult();
         };
         // La fenêtre peut se fermer pendant l'étirement : l'animation ne finirait jamais.
@@ -122,44 +123,9 @@ internal sealed partial class SukiHero : Grid
     /// <summary>Change d'expression sans rien dire (elle regarde ailleurs pendant la saisie).</summary>
     public void Look(Mood mood)
     {
-        _look.ScaleX = mood == Mood.Curious ? -1 : 1;
         if (_awake) _face.Set(mood);
     }
 
-    /// <summary>
-    /// Ouvre le coffre (<paramref name="open"/>) et fait glisser la grande pilule jusqu'à la place de Suki, en bas à
-    /// droite, en rétrécissant. La vraie Suki attend la fin du trajet pour se montrer.
-    /// </summary>
-    public void Fly(MainWindow window, bool hasHome, Action open)
-    {
-        if (!Motion.Enabled || !hasHome || !_awake || !IsLoaded) { open(); return; }
-        var root = window.Root;
-        Windows.Foundation.Rect Place(FrameworkElement e) => e.TransformToVisual(root).TransformBounds(new Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
-        var from = Place(_pill); var eyes = Place(_face);
-        var z = Theme.Zoom;
-        double coin = 92 * z, coinFace = 84 * z, tall = Theme.DockHeight * z;
-        var move = new TranslateTransform { X = from.X, Y = from.Y };
-        var slide = new TranslateTransform { X = eyes.X - from.X };
-        var face = new SukiFace(eyes.Width, Mood.Happy) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = slide };
-        var traveller = new Border
-        {
-            Width = from.Width, Height = from.Height, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
-            Background = Theme.PillFill, CornerRadius = Theme.Pill(Math.Min(from.Height, Tall)), RenderTransform = move, Child = face,
-        };
-        traveller.SizeChanged += (_, e) => traveller.CornerRadius = Theme.Pill(Math.Min(e.NewSize.Height, Tall));
-        void Land() { root.Children.Remove(traveller); window.Suki.Opacity = 1; }
-        window.Suki.Opacity = 0;
-        root.Children.Add(traveller);
-        try
-        {
-            open();
-            var sb = Board(560, new CubicEase { EasingMode = EasingMode.EaseInOut },
-                (move, "X", from.X, root.ActualWidth - 22 * z - coin), (move, "Y", from.Y, root.ActualHeight - Theme.DockBottom * z - tall),
-                (traveller, "Width", from.Width, coin), (traveller, "Height", from.Height, tall),
-                (face, "Width", eyes.Width, coinFace), (face, "Height", eyes.Height, coinFace * 56 / 96), (slide, "X", slide.X, (coin - coinFace) / 2));
-            sb.Completed += (_, _) => Land();
-            sb.Begin();
-        }
-        catch (Exception e) { Diagnostics.Log("Suki, trajet : " + e.Message); Land(); throw; }
-    }
+    /// <summary>Son visage tel qu'il est à l'écran : elle part de là pour rejoindre l'accueil.</summary>
+    public Windows.Foundation.Rect? FaceBounds => _awake && _face.IsLoaded ? _face.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, _face.ActualWidth, _face.ActualHeight)) : null;
 }

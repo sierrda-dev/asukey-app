@@ -34,7 +34,8 @@ public sealed class AppSettings
     /// <summary>Astuces de navigation (recherche unique, épinglés, filtres) déjà montrées (0.4.2).</summary>
     public bool NavTipsShown { get; set; }
     public bool SidebarCounts { get; set; }                     // nombre d'éléments à côté de chaque rubrique
-    public string Suki { get; set; } = "always";                // mascotte (1.0.0) : always | click | never
+    public string Suki { get; set; } = "always";                // mascotte (1.0.0) : always | never ; « click » (1.0.0) vaut always
+    public HomeLayout Home { get; set; } = new();               // page d'accueil (1.0.1)
     public string SidebarColor { get; set; } = "";              // "" (selon le thème) ou couleur #RRGGBB
     public string AccentColor { get; set; } = "";               // "" (bleu de Coffre) ou couleur #RRGGBB
     /// <summary>Comptes (coffres) déjà ouverts sur cet ordinateur (0.1.6, « Gérer les comptes »), le plus récent d'abord.</summary>
@@ -265,6 +266,7 @@ public sealed class AppSettings
         s.BackupKeep = Math.Clamp(s.BackupKeep, 1, 365);
         // Apparence (0.1.5.2) : une valeur inattendue (fichier modifié à la main, version future) revient à la valeur par défaut.
         s.Zoom = Math.Clamp(s.Zoom, 80, 150);
+        s.Home = (s.Home ?? new()).Clean();
         if (s.Theme is not ("system" or "light" or "dark")) s.Theme = "system";
         if (s.Density is not ("comfortable" or "compact")) s.Density = "comfortable";
         s.Backdrop = "mica"; // 0.3.0 : Mica, le fond des fenêtres principales de Windows 11 (Acrylique avant) ; Windows passe seul à un fond uni si la transparence est coupée
