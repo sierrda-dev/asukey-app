@@ -11,6 +11,8 @@ enum Captures {
     static let typing = Notification.Name("captures.saisie")
     /// Ouvre (true) ou ferme la barre latérale de l'iPad.
     static let menu = Notification.Name("captures.menu")
+    /// Montre le bas de l'accueil (true), ou revient en haut.
+    static let bottom = Notification.Name("captures.bas")
     /// Fait comme si Face ID était configuré, ce que le simulateur ne propose pas.
     static var faceID = false
     /// Montre un coffre partagé dont le fichier ne s'ouvre pas.
@@ -64,13 +66,17 @@ enum Captures {
         await all("03-verrouille")
         do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
         while model.waking != nil { await wait(0.1) }
-        for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
+        await fill(model)
         guard let coded = model.items.first(where: { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }),
               let bad = model.sentinel.weak.first ?? model.sentinel.reused.first else { print("Coffre d'exemple incomplet"); return }
         for pose in poses {
             await turn(pose)
             func snap(_ name: String) async { await shot("\(name)-\(pose)") }
             await snap("04-accueil")
+            NotificationCenter.default.post(name: bottom, object: true)
+            await snap("04-accueil-bas")
+            NotificationCenter.default.post(name: bottom, object: false)
+            await wait(0.6)
             model.toggle(.newItem)
             await snap("05-nouvel-element")
             model.sukiPage = nil
@@ -186,13 +192,22 @@ enum Captures {
         Motion.pace = 12
         for _ in 0..<5 { NotificationCenter.default.post(name: typing, object: nil); await wait(0.15) }
         await take("\(theme)-13-verrouillage-saisie")
-        do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
-        await shot("\(theme)-14-reveil", after: 7)
-        Motion.pace = 40
-        while model.waking == .rising { await wait(0.05) }
-        await shot("\(theme)-15-trajet", after: 8)
-        while model.waking != nil { await wait(0.1) }
         Motion.pace = 1
+        do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); return }
+        await wait(1)
+    }
+
+    /// De quoi remplir l'accueil : éléments ouverts, champs épinglés, favoris.
+    private static func fill(_ model: AppModel) async {
+        let live = model.items.filter(\.isActive)
+        for it in live.prefix(4) { model.viewed(it) }
+        for it in live.suffix(3) { model.viewed(it); model.viewed(it) }
+        let pins = [live.first { !$0.field("totp").isEmpty }.map { ($0, "totp") }, live.first { $0.category == .card }.map { ($0, "number") },
+                    live.first { $0.category == .wifi }.map { ($0, "password") }].compactMap { $0 }
+        for (item, field) in pins where !model.isPinned(item.id, field) { model.togglePin(item.id, field) }
+        for it in live.prefix(5) where !it.fav { model.toggleFavorite(it) }
+        model.dismissToast()
+        await wait(1)
     }
 
     /// Réglages refermés : Suki revient une fois l'écran dégagé.
@@ -211,8 +226,12 @@ enum Captures {
     }
 
     private static func screens(_ model: AppModel, _ theme: String) async {
-        for it in model.items.filter({ $0.isActive }).prefix(3) { model.viewed(it) }
+        await fill(model)
         await shot("\(theme)-20-accueil")
+        NotificationCenter.default.post(name: bottom, object: true)
+        await shot("\(theme)-20-accueil-bas")
+        NotificationCenter.default.post(name: bottom, object: false)
+        await wait(0.6)
         model.toggle(.account)
         await shot("\(theme)-21-compte")
         model.toggle(.newItem)

@@ -64,13 +64,9 @@ private struct AppearanceSettings: View {
                 Text("Choisis les rubriques de l'accueil et leur ordre.")
             }
             Section {
-                Picker("Suki", selection: $suki) {
-                    Text("Toujours").tag(Suki.always)
-                    Text("Sur demande").tag(Suki.onClick)
-                    Text("Jamais").tag(Suki.never)
-                }
+                Toggle("Suki", isOn: Binding { suki != Suki.never } set: { suki = $0 ? Suki.always : Suki.never })
             } footer: {
-                Text("Suki donne le conseil du moment. Elle ne parle d'elle-même que pour un mot de passe trouvé dans une fuite. Ses conseils restent sur cet appareil.")
+                Text("Suki surveille depuis l'accueil, et te dit ce qui ne va pas sur une fiche. Ses conseils restent sur cet appareil.")
             }
             Section {
                 Toggle("Logos des sites", isOn: $logos)

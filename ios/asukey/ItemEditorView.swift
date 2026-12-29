@@ -127,9 +127,9 @@ struct ItemEditorView: View {
                     Button("Annuler", role: .cancel) { if hasChanges { confirmDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer", role: .confirm) {
+                    Button(role: .confirm) {
                         if missingUser { confirmNoUser = true } else { save() }
-                    }
+                    } label: { Text("Enregistrer").foregroundStyle(.white) }
                     .buttonStyle(.glassProminent).tint(Theme.accentFill).foregroundStyle(.white)
                 }
             }

@@ -40,13 +40,12 @@ final class AppModel: ObservableObject {
     enum Waking { case rising, gliding }
 
     @Published private(set) var phase: Phase = .welcome
-    /// Réveil de Suki après le déverrouillage : elle ouvre les yeux, puis rejoint sa place.
+    /// Fin du premier démarrage : Suki rejoint la pilule de l'accueil.
     @Published var waking: Waking?
     /// Premier démarrage : le coffre est créé, Suki pose encore ses questions.
     @Published var guiding = false
     var wakeTask: Task<Void, Never>?
     @Published var sukiOpen: SukiAdvice?
-    @Published var sukiLater: Set<String> = []
     /// Le visage de la pilule de l'accueil, à l'écran : c'est là que Suki arrive. Pas publié : seul le départ du trajet le lit.
     var sukiLanding: CGRect?
     /// Pilule de Suki ouverte (`SukiPanel`), ce qu'on lui demande, et sa place sur l'accueil.
@@ -287,7 +286,7 @@ final class AppModel: ObservableObject {
         return Keychain.secretKey(id: id) == nil
     }
 
-    /// Face ID (ou Touch ID) en cours, jusqu'à l'ouverture du coffre : Suki regarde, et l'écran verrouillé ne montre rien d'autre.
+    /// Face ID (ou Touch ID) en cours, jusqu'à l'ouverture du coffre : iOS montre déjà sa demande, l'écran verrouillé ne la double pas.
     @Published var scanning = false
 
     var canUseBiometry: Bool {
@@ -425,7 +424,6 @@ final class AppModel: ObservableObject {
         lockPhoto = v.profilePhoto ?? ""
         refresh()
         lockedByHand = false
-        if !guiding && !reopened { beginWake() }
         phase = .unlocked
         startTimer()
         if offline {
@@ -479,7 +477,6 @@ final class AppModel: ObservableObject {
         sukiAway = false
         sukiQuery = ""
         sukiOpen = nil
-        sukiLater = []
         dismissToast()
         Strength.clearCache()
         phase = .locked

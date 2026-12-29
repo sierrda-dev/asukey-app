@@ -6,33 +6,16 @@ enum SukiPage: Equatable { case menu, ask, add, account, mission }
 
 /// Suki éveillée : elle ne bouge pas, seuls ses yeux se promènent, lentement, avec un clignement de temps en temps.
 struct SukiWatcher: View {
-    var width: CGFloat = Suki.cardFace
+    var mood = Mood.calm
     @State private var gaze = CGSize.zero
     @State private var closed = false
 
-    private static let path = [CGSize(width: -4, height: -3), CGSize(width: -3, height: 1), .zero, CGSize(width: 4, height: -2),
-                               CGSize(width: 3, height: 1), CGSize(width: 0, height: -4), CGSize(width: 0, height: 1), .zero]
+    private static let path = [CGSize(width: -0.24, height: -0.2), CGSize(width: -0.18, height: 0.06), .zero, CGSize(width: 0.26, height: -0.14),
+                               CGSize(width: 0.2, height: 0.08), CGSize(width: 0, height: -0.34), CGSize(width: 0, height: 0.08), .zero]
 
     var body: some View {
-        let k = width / 96
-        ZStack {
-            HStack(spacing: 16 * k) {
-                Capsule().frame(width: 8 * k, height: 17 * k)
-                Capsule().frame(width: 8 * k, height: 17 * k)
-            }
-            .scaleEffect(x: 1, y: closed ? 0.12 : 1)
-            .offset(x: gaze.width * k, y: (gaze.height - 3) * k)
-            Path {
-                $0.move(to: CGPoint(x: 44 * k, y: 38 * k))
-                $0.addQuadCurve(to: CGPoint(x: 52 * k, y: 38 * k), control: CGPoint(x: 48 * k, y: 41.5 * k))
-            }
-            .stroke(style: StrokeStyle(lineWidth: 2.8 * k, lineCap: .round))
-        }
-        .foregroundStyle(Theme.pillInk)
-        .frame(width: width, height: width * 56 / 96)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .task { await watch() }
+        SukiFace(mood: mood, width: Suki.cardFace, gaze: gaze, closed: closed)
+            .task { await watch() }
     }
 
     /// S'arrête quand l'accueil n'est plus à l'écran, et ne commence pas si iOS demande de réduire les animations.
@@ -53,19 +36,23 @@ struct SukiWatcher: View {
     }
 }
 
-/// Sur l'accueil : une pilule fine sur toute la largeur, d'où Suki surveille. Un toucher l'ouvre (`SukiPanel`).
-/// Suki s'y pose après le réveil (`AppModel.sukiLanding`).
+/// Sur l'accueil : une pilule noire d'où Suki surveille, les yeux au-dessus du bord. Un toucher l'ouvre (`SukiPanel`).
+/// Suki s'y pose à la fin du premier démarrage (`AppModel.sukiLanding`).
 struct SukiBar: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var suki = Suki.always
 
-    static let height: CGFloat = 56
+    static let height: CGFloat = 64
     /// Elle sourit en revenant des Réglages, puis se remet à surveiller.
     @State private var smiling = false
 
-    /// Ce que dit le menu ouvert : un changement commencé passe avant le conseil du coffre.
-    @MainActor static func headline(_ model: AppModel) -> String {
-        resume(model).map { "Changement commencé : \($0.title)" } ?? model.vaultAdvice().title
+    /// Ce que dit la pilule : un changement commencé passe avant le conseil du coffre.
+    @MainActor static func words(_ model: AppModel) -> (title: String, detail: String?) {
+        if let item = resume(model) { return ("Changement commencé", item.title) }
+        let n = model.alertIds.count
+        if n > 0 { return ("\(n) mot\(n > 1 ? "s" : "") de passe à changer", model.offline || !Suki.present ? nil : "On s'en occupe ?") }
+        let advice = model.vaultAdvice()
+        return (advice.title, advice.mood == .happy ? "Aucun mot de passe à changer" : nil)
     }
 
     @MainActor static func resume(_ model: AppModel) -> Item? {
@@ -73,31 +60,28 @@ struct SukiBar: View {
     }
 
     var body: some View {
-        let title = Self.headline(model)
+        let words = Self.words(model), here = suki != Suki.never
         // Réglages : la pilule se replie sur son visage et disparaît, puis se rouvre d'un petit rebond.
-        let away = model.sukiAway && suki != Suki.never
+        let away = model.sukiAway && here
         Button { model.sukiPage = .menu } label: {
-            Group {
-                if suki == Suki.never {
-                    Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.7)
-                        .multilineTextAlignment(.center).padding(.horizontal, 20)
-                } else {
-                    SukiWatcher()
-                        .opacity(smiling ? 0 : 1)
-                        .overlay { if smiling { SukiFace(mood: .happy, width: Suki.cardFace) } }
-                        .opacity(model.waking == nil ? 1 : 0)   // elle arrive de l'écran verrouillé, exactement à cette place
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiLanding = $0 }
-                        .onDisappear { model.sukiLanding = nil }
+            SukiBarLabel(title: words.title, detail: words.detail, symbol: "chevron.down", face: here)
+                .background(alignment: .leading) { Capsule().fill(Theme.pillFill).frame(maxWidth: away ? 106 : .infinity) }
+                .contentShape(Capsule())
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiFrame = $0 }
+                .overlay(alignment: .topLeading) {
+                    if here {
+                        SukiWatcher(mood: smiling ? .happy : .calm)
+                            .opacity(model.waking == nil ? 1 : 0)   // elle arrive du premier démarrage, exactement à cette place
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiLanding = $0 }
+                            .onDisappear { model.sukiLanding = nil }
+                            .offset(x: 8, y: -Suki.edge(Suki.cardFace))
+                    }
                 }
-            }
-            .foregroundStyle(Theme.pillInk)
-            .frame(maxWidth: .infinity).frame(height: Self.height)
-            .background { Capsule().fill(Theme.pillFill).frame(maxWidth: away ? 96 : .infinity) }
-            .contentShape(Capsule())
-            .compositingGroup()   // la pilule et son visage paraissent ensemble
-            .scaleEffect(away && !Motion.reduced ? 0.75 : 1)
-            .opacity(away ? 0 : 1)
-            .animation(away ? Motion.pop : Motion.comeBack, value: away)
+                .padding(.top, here ? Suki.overhang(Suki.cardFace) : 0)
+                .compositingGroup()   // la pilule et son visage paraissent ensemble
+                .scaleEffect(away && !Motion.reduced ? 0.75 : 1, anchor: .leading)
+                .opacity(away ? 0 : 1)
+                .animation(away ? Motion.pop : Motion.comeBack, value: away)
         }
         .buttonStyle(.plain)
         .allowsHitTesting(!away)
@@ -108,11 +92,34 @@ struct SukiBar: View {
             Task { await Motion.wait(0.9); smiling = false }
         }
         .opacity(model.sukiPage == nil ? 1 : 0)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.sukiFrame = $0 }
         .onAppear { model.sukiShown = true }
         .onDisappear { model.sukiShown = false }
-        .accessibilityLabel(suki == Suki.never ? title : "Suki. \(title)")
+        .accessibilityLabel(here ? "Suki. \(words.title)" : words.title)
         .accessibilityHint("Ouvre les actions et le champ pour demander quelque chose")
+    }
+}
+
+/// Une ligne ou deux et une flèche, à droite de Suki : la pilule fermée, et le haut de la pilule ouverte.
+private struct SukiBarLabel: View {
+    let title: String
+    var detail: String?
+    let symbol: String
+    let face: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.semibold)).lineLimit(detail == nil ? 2 : 1).minimumScaleFactor(0.7)
+                if let detail { Text(detail).font(.footnote).opacity(0.75).lineLimit(1) }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: symbol).font(.subheadline.weight(.bold))
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .foregroundStyle(Theme.pillInk)
+        .padding(.leading, face ? 100 : 24).padding(.trailing, 22)
+        .frame(maxWidth: .infinity).frame(height: SukiBar.height)
     }
 }
 
@@ -137,7 +144,8 @@ struct SukiPanel: View {
                 let room = max(120, area.height - SukiBar.height - 20)
                 let height = SukiBar.height + (open ? min(tall, room) : 0)
                 // Près de sa place si tout tient, sinon plus haut ; en haut de l'écran quand le clavier est là.
-                let y = !open ? from.minY - area.minY : page == .ask ? 6 : min(max(6, from.minY - area.minY), max(6, area.height - height - 14))
+                let top = suki == Suki.never ? 6 : 6 + Suki.overhang(Suki.cardFace)
+                let y = !open ? from.minY - area.minY : page == .ask ? top : min(max(top, from.minY - area.minY), max(top, area.height - height - 14))
                 ZStack(alignment: .topLeading) {
                     Theme.page.opacity(open ? 0.72 : 0).ignoresSafeArea()
                         .contentShape(Rectangle()).onTapGesture { close() }
@@ -147,6 +155,11 @@ struct SukiPanel: View {
                         .background(RoundedRectangle(cornerRadius: open ? 40 : SukiBar.height / 2, style: .continuous).fill(Theme.pillFill))
                         .clipShape(RoundedRectangle(cornerRadius: open ? 40 : SukiBar.height / 2, style: .continuous))
                         .shadow(color: .black.opacity(open ? 0.24 : 0), radius: 22, y: 10)
+                        .overlay(alignment: .topLeading) {
+                            if suki != Suki.never {
+                                SukiWatcher(mood: finished != nil ? .happy : .calm).offset(x: 8, y: -Suki.edge(Suki.cardFace))
+                            }
+                        }
                         .offset(x: from.midX - area.minX - width / 2, y: y)
                         .animation(Motion.pop, value: tall)
                         .animation(Motion.pop, value: page)
@@ -167,15 +180,12 @@ struct SukiPanel: View {
     private func pill(_ page: SukiPage) -> some View {
         VStack(spacing: 0) {
             Button(action: close) {
-                Group {
-                    if suki == Suki.never { Image(systemName: "chevron.up").font(.body.weight(.semibold)) }
-                    else if finished != nil { SukiFace(mood: .happy, width: Suki.cardFace) }
-                    else { SukiWatcher() }
-                }
-                .frame(maxWidth: .infinity).frame(height: SukiBar.height).contentShape(Rectangle())
+                let words = heading(page)
+                SukiBarLabel(title: words.title, detail: words.detail, symbol: "chevron.up", face: suki != Suki.never)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(suki == Suki.never ? "Refermer" : "Refermer la pilule de Suki")
+            .accessibilityLabel("\(heading(page).title). Refermer")
             ScrollView {
                 VStack(spacing: 10) {
                     if page == .menu || page == .ask { field(page) }
@@ -195,6 +205,18 @@ struct SukiPanel: View {
             .opacity(open ? 1 : 0)
         }
         .foregroundStyle(Theme.pillInk)
+    }
+
+    /// En haut de la pilule ouverte, à la même place que fermée.
+    private func heading(_ page: SukiPage) -> (title: String, detail: String?) {
+        let here = suki != Suki.never
+        switch page {
+        case .menu: return SukiBar.words(model)
+        case .ask: return (here ? "Je t'écoute" : "Demander", nil)
+        case .add: return ("Nouvel élément", nil)
+        case .account: return ("Ton compte", nil)
+        case .mission: return (finished != nil ? "Et un de moins" : here ? "On s'en occupe" : "Mots de passe à changer", nil)
+        }
     }
 
     // MARK: Pages
@@ -221,16 +243,12 @@ struct SukiPanel: View {
     private var menu: some View {
         let resume = SukiBar.resume(model)
         let advice = model.vaultAdvice()
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        layout {
-            Text(SukiBar.headline(model))
-                .font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 8).frame(maxWidth: .infinity, alignment: .leading)
-            if let resume { Button("Reprendre") { begin(resume.id) }.buttonStyle(OnPillButton()) }
-            else if !model.alertIds.isEmpty && canRepair { Button("Réparer") { begin(nil) }.buttonStyle(OnPillButton()) }
-            else if let action = advice.action { Button(action) { close(); advice.go?() }.buttonStyle(OnPillButton()) }
+        Group {
+            if let resume { Button("Reprendre") { begin(resume.id) } }
+            else if !model.alertIds.isEmpty && canRepair { Button("Réparer") { begin(nil) } }
+            else if let action = advice.action { Button(action) { close(); advice.go?() } }
         }
-        .frame(minHeight: 44)
+        .buttonStyle(CardButton(main: true))
         PillGrid(actions: [
             PillAction(label: "Ajouter", symbol: "plus", spoken: "Nouvel élément", disabled: !model.canCreate) { model.sukiPage = .add },
             PillAction(label: "Générateur", symbol: "wand.and.sparkles") { close(); model.showGenerator = true },
@@ -246,7 +264,7 @@ struct SukiPanel: View {
         HStack(spacing: 0) {
             Button { model.sukiPage = .menu } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain).accessibilityLabel("Retour")
-            Text("Nouvel élément").font(.body.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text("Que veux-tu ranger ?").font(.body.weight(.semibold))
             Spacer(minLength: 0)
         }
         PillGrid(actions: Category.allCases.map { c in
@@ -415,7 +433,7 @@ struct SukiCard: View {
     }
 }
 
-private struct CardButton: ButtonStyle {
+struct CardButton: ButtonStyle {
     var main = false
 
     func makeBody(configuration: Configuration) -> some View {

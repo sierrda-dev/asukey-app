@@ -1,38 +1,64 @@
 import CoffreKit
 import SwiftUI
 
-/// Rubriques de l'accueil, à afficher, masquer et réordonner. Un élément n'y apparaît qu'une fois.
+/// Rubriques de l'accueil, à afficher, masquer et réordonner.
 enum HomeSection: String, CaseIterable, Identifiable {
-    case pinned, handy, created, frequent
+    case pinned, favorites, recent, frequent, vaults, created
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .pinned: return "Champs épinglés"
-        case .handy: return "À portée de main"
-        case .created: return "Créés récemment"
+        case .favorites: return "Favoris"
+        case .recent: return "Récents"
         case .frequent: return "Souvent utilisés"
+        case .vaults: return "Coffres"
+        case .created: return "Créés récemment"
         }
     }
 
     var symbol: String {
         switch self {
         case .pinned: return "pin"
-        case .handy: return "star"
-        case .created: return "plus.circle"
-        case .frequent: return "repeat"
+        case .favorites: return "star.fill"
+        case .recent: return "clock"
+        case .frequent: return "arrow.right"
+        case .vaults: return "lock"
+        case .created: return "plus"
+        }
+    }
+
+    /// Couleurs de sa pastille : le fond, puis le dessin.
+    var tint: (fill: Color, ink: Color) {
+        switch self {
+        case .pinned, .created: return (Theme.inset, Theme.quiet)
+        case .favorites: return (Theme.dynamic(light: 0xFFE9B0, dark: 0x4A3A10), Theme.dynamic(light: 0x8A5A00, dark: 0xFFD15C))
+        case .recent: return (Theme.dynamic(light: 0xE6E0FF, dark: 0x332A5C), Theme.dynamic(light: 0x5B3BE0, dark: 0xB7A7FF))
+        case .frequent: return (Theme.dynamic(light: 0xD3F3DF, dark: 0x153E27), Theme.dynamic(light: 0x14703A, dark: 0x74DB9C))
+        case .vaults: return (Theme.dynamic(light: 0xDCEBFF, dark: 0x17335A), Theme.dynamic(light: 0x0565D6, dark: 0x7DB8FF))
+        }
+    }
+
+    /// Rubriques écrites en toutes lettres. « handy » (avant la 1.0.1) réunissait les favoris et les récents.
+    static func read(_ raw: String) -> [HomeSection] {
+        raw.split(separator: ",").flatMap { word -> [HomeSection] in
+            word == "handy" ? [.favorites, .recent] : HomeSection(rawValue: String(word)).map { [$0] } ?? []
         }
     }
 }
 
-/// Ordre et rubriques masquées de l'accueil, gardés sur cet iPhone.
+/// Ordre des rubriques de l'accueil, celles qui sont masquées et celles qui sont repliées, gardés sur cet appareil.
 struct HomeLayout: DynamicProperty {
-    @AppStorage("homeOrder4") private var orderRaw = "pinned,handy,created,frequent"
-    @AppStorage("homeHidden4") private var hiddenRaw = "created,frequent"
+    private static let unset = "?"
+    @AppStorage("homeOrder4") private var oldOrder = ""
+    @AppStorage("homeHidden4") private var oldHidden = "created"
+    @AppStorage("homeOrder5") private var orderRaw = HomeLayout.unset
+    @AppStorage("homeHidden5") private var hiddenRaw = HomeLayout.unset
+    @AppStorage("homeFolded") private var foldedRaw = "frequent"
 
     var order: [HomeSection] {
         get {
-            var list = orderRaw.split(separator: ",").compactMap { HomeSection(rawValue: String($0)) }
+            var list = HomeSection.read(orderRaw == Self.unset ? oldOrder : orderRaw)
             for s in HomeSection.allCases where !list.contains(s) { list.append(s) }   // rubrique ajoutée plus tard
             return list
         }
@@ -40,8 +66,13 @@ struct HomeLayout: DynamicProperty {
     }
 
     var hidden: Set<HomeSection> {
-        get { Set(hiddenRaw.split(separator: ",").compactMap { HomeSection(rawValue: String($0)) }) }
+        get { Set(HomeSection.read(hiddenRaw == Self.unset ? oldHidden : hiddenRaw)) }
         nonmutating set { hiddenRaw = newValue.map(\.rawValue).sorted().joined(separator: ",") }
+    }
+
+    var folded: Set<HomeSection> {
+        get { Set(HomeSection.read(foldedRaw)) }
+        nonmutating set { foldedRaw = newValue.map(\.rawValue).sorted().joined(separator: ",") }
     }
 
     var visible: [HomeSection] { order.filter { !hidden.contains($0) } }
@@ -49,101 +80,241 @@ struct HomeLayout: DynamicProperty {
 
 // MARK: Accueil
 
-/// Accueil : la pilule de Suki, la recherche, puis les favoris et les derniers éléments ouverts dans une seule liste.
+/// Accueil : la pilule de Suki, les champs épinglés, puis une carte par rubrique, à replier d'un toucher. Sur iPad, il prend toute la
+/// largeur à côté de la barre latérale, où sont déjà les coffres.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
     private var layout = HomeLayout()
     @State private var customize = false
+    @State private var width: CGFloat = 0
+    /// Le remplissage n'est pas activé dans iOS.
+    @State private var tip = false
+    @AppStorage(AutoFillTip.closedKey) private var tipClosed = false
+    @Environment(\.scenePhase) private var scenePhase
+    #if CAPTURES
+    @State private var position = ScrollPosition()
+    #endif
 
-    private struct Shelf: Identifiable { let section: HomeSection; let items: [Item]; var id: String { section.id } }
+    /// Éléments par ligne.
+    private var columns: Int { width < 600 ? 1 : width < 860 ? 2 : 3 }
 
     var body: some View {
         let empty = model.count(.all) == 0 && model.count(.archive) == 0
-        let shelves = self.shelves
-        let first = model.vault?.profileFirstName ?? ""
-        List {
-            if model.offline || model.pendingSave { SyncBanner() }
-            Group {
-                SukiBar()
-                if !empty { searchField }
-            }
-            .listRowSeparator(.hidden).listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 8, trailing: 16))
-            if empty {
-                ContentUnavailableView {
-                    Label("Ton coffre est vide", systemImage: "tray")
-                } description: {
-                    Text("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +.")
-                }
-                .padding(.top, 40)
-                .listRowSeparator(.hidden).listRowBackground(Color.clear)
-            } else {
-                ForEach(shelves) { shelf in
-                    Section {
-                        if shelf.section == .pinned {
-                            ForEach(model.pinnedFields) { PinnedFieldRow(item: $0.item, field: $0.field, label: $0.label, secret: $0.secret) }
-                                .listRowSeparator(.hidden).listRowBackground(Color.clear)
-                        } else {
-                            ForEach(shelf.items) { ItemLink(item: $0) }
-                        }
-                    } header: { GroupTitle(shelf.section.title) }
-                }
-                if shelves.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Tes favoris et les éléments que tu ouvres apparaîtront ici.").font(.subheadline).foregroundStyle(Theme.quiet)
-                        Button("Personnaliser l'accueil") { customize = true }.buttonStyle(SoftPillButton())
+        let sections = empty ? [] : layout.visible.filter(hasContent)
+        ScrollView {
+            VStack(spacing: 14) {
+                if model.offline || model.pendingSave { SyncBanner() }
+                if model.sidebar { title } else { SukiBar() }
+                if empty {
+                    ContentUnavailableView {
+                        Label("Ton coffre est vide", systemImage: "tray")
+                    } description: {
+                        Text("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +.")
                     }
-                    .padding(.top, 8)
-                    .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                    .padding(.top, 40)
+                } else {
+                    ForEach(sections) { section in
+                        if section == .pinned { PinnedCards(width: width) } else { card(section) }
+                    }
+                    if sections.isEmpty {
+                        Text("Tes favoris et les éléments que tu ouvres apparaîtront ici.").font(.subheadline).foregroundStyle(Theme.quiet)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    let bottom = columns > 1 ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(spacing: 14))
+                    bottom {
+                        if tip && !tipClosed { AutoFillTip { Task { await checkAutoFill() } } }
+                        Button { customize = true } label: { Label("Personnaliser l'accueil", systemImage: "pencil").foregroundStyle(Theme.accent) }
+                            .buttonStyle(AnswerButton())
+                            .frame(maxWidth: columns > 1 ? 340 : .infinity)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            .padding(.horizontal, 20).padding(.top, 4)
         }
-        .quietList()
+        .contentMargins(.bottom, 32, for: .scrollContent)
+        #if CAPTURES
+        .scrollPosition($position)
+        .onReceive(NotificationCenter.default.publisher(for: Captures.bottom)) { if $0.object as? Bool == true { position.scrollTo(edge: .bottom) } else { position.scrollTo(edge: .top) } }
+        #endif
+        .background(Theme.page)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { model.homeTop = $0 }
-        .navigationTitle(first.isEmpty ? "Bonjour" : "Bonjour \(first)")
+        .navigationTitle("Accueil")
+        .toolbar(removing: model.sidebar ? .title : nil)   // sur iPad, il est à gauche de Suki
+        .toolbarTitleDisplayMode(model.sidebar ? .inline : .large)
         .refreshable { await model.sync(quiet: false, fetch: true) }
         .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }
+        // Au retour des Réglages d'iOS aussi : activé là-bas, le conseil n'a plus lieu d'être.
+        .task(id: scenePhase) { await checkAutoFill() }
     }
 
-    /// Ouvre la recherche, clavier prêt.
-    private var searchField: some View {
-        Button { model.tab = .search } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").font(.body.weight(.medium))
-                Text("Rechercher un élément")
-                Spacer(minLength: 0)
+    private func checkAutoFill() async {
+        #if AUTOFILL
+        tip = await !model.autoFillEnabled()
+        #endif
+    }
+
+    /// Sur iPad : le titre et la pilule sur une même ligne, si elle est assez large.
+    private var title: some View {
+        let line = width > 620 ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
+        return line {
+            Text("Accueil").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, minHeight: SukiBar.height, alignment: .leading)
+            SukiBar().frame(maxWidth: width > 620 ? 400 : .infinity)
+        }
+    }
+
+    // MARK: Rubriques
+
+    private func hasContent(_ section: HomeSection) -> Bool {
+        switch section {
+        case .pinned: return !model.pinnedFields.isEmpty
+        case .vaults: return !model.sidebar && (model.vault?.vaults.count ?? 0) > 1
+        default: return !items(section).isEmpty
+        }
+    }
+
+    private func items(_ section: HomeSection) -> [Item] {
+        let list: [Item]
+        switch section {
+        case .favorites: list = model.list(for: .favorites)
+        case .recent: list = model.recentItems
+        case .frequent: list = model.frequentItems
+        case .created: list = model.list(for: .all).sorted { $0.created > $1.created }
+        case .pinned, .vaults: list = []
+        }
+        return Array(list.prefix(columns > 1 ? 6 : section == .favorites ? 6 : 4))
+    }
+
+    private func card(_ section: HomeSection) -> some View {
+        let open = !layout.folded.contains(section)
+        return VStack(spacing: 0) {
+            header(section, open: open)
+            if open {
+                Group { if section == .vaults { vaults } else { grid(items(section)) } }
+                    .transition(.opacity)
             }
-            .foregroundStyle(Theme.quiet)
-            .padding(.horizontal, 16).frame(minHeight: 48)
-            .background(Capsule().fill(Theme.tile))
-            .contentShape(Capsule())
+        }
+        .card()
+        .clipped()
+    }
+
+    private func header(_ section: HomeSection, open: Bool) -> some View {
+        HStack(spacing: 0) {
+            Button { fold(section) } label: {
+                HStack(spacing: 12) {
+                    Circle().fill(section.tint.fill).frame(width: 32, height: 32)
+                        .overlay { Image(systemName: section.symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(section.tint.ink) }
+                    Text(section.title).font(.headline)
+                    Spacer(minLength: 8)
+                }
+                .padding(.leading, 16).frame(minHeight: 56).contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityValue(open ? "déplié" : "replié")
+            if section == .favorites {
+                Menu {
+                    Button("Voir tous les favoris", systemImage: "star") { model.open(filter: .favorites) }
+                    Button("Personnaliser l'accueil", systemImage: "pencil") { customize = true }
+                } label: {
+                    Image(systemName: "ellipsis").font(.footnote.weight(.bold)).foregroundStyle(Theme.quiet)
+                        .frame(width: 28, height: 28).background(Circle().fill(Theme.inset))
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Options des favoris")
+            }
+            Button { fold(section) } label: {
+                Image(systemName: "chevron.down").font(.subheadline.weight(.bold)).foregroundStyle(Theme.accent)
+                    .rotationEffect(.degrees(open ? 0 : -90))
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityHidden(true)
         }
         .buttonStyle(.plain)
+        .padding(.trailing, 6)
     }
 
-    /// Rubriques affichées qui ont quelque chose à montrer ; un élément reste dans la première où il apparaît.
-    private var shelves: [Shelf] {
-        var seen = Set<String>()
-        func fresh(_ list: [Item], _ limit: Int) -> [Item] { Array(list.filter { !seen.contains($0.id) }.prefix(limit)) }
-        return layout.visible.compactMap { section in
-            var items: [Item] = []
-            switch section {
-            case .pinned: return model.pinnedFields.isEmpty ? nil : Shelf(section: section, items: [])
-            case .handy:
-                items = fresh(model.list(for: .favorites), 6)
-                let favorites = Set(items.map(\.id))
-                items += fresh(model.recentItems.filter { !favorites.contains($0.id) }, 4)
-            case .created: items = fresh(model.list(for: .all).sorted { $0.created > $1.created }, 6)
-            case .frequent: items = fresh(model.frequentItems, 6)
+    private func fold(_ section: HomeSection) {
+        withAnimation(Motion.pop) { layout.folded.formSymmetricDifference([section]) }
+    }
+
+    private func grid(_ items: [Item]) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 0) {
+            ForEach(items) { item in
+                ItemOpener(id: item.id) {
+                    HStack(spacing: 8) {
+                        ItemRow(item: item)
+                        Spacer(minLength: 0)
+                        if columns == 1 { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.quiet.opacity(0.7)) }
+                    }
+                    .frame(minHeight: 60).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .overlay(alignment: .bottom) {
+                    if columns == 1 && item.id != items.last?.id { Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, 54) }
+                }
+                .background { OpenRowTint(id: item.id).padding(.horizontal, -16) }
+                .contextMenu { ItemMenu(item: item) }
             }
-            seen.formUnion(items.map(\.id))
-            return items.isEmpty ? nil : Shelf(section: section, items: items)
         }
+        .padding(.horizontal, 16).padding(.bottom, 6)
+    }
+
+    private var vaults: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: max(2, columns + 1)), spacing: 8) {
+            ForEach(model.vault?.vaults ?? []) { ref in
+                NavigationLink(value: Route.filter(.vault(ref.id))) {
+                    HStack(spacing: 11) {
+                        Group {
+                            if Vault.vaultIcons.contains(ref.icon) { Image(systemName: Theme.vaultSymbol(ref.icon)) }
+                            else { Text(ref.name.first(where: \.isLetter).map { String($0).uppercased() } ?? "•").font(.system(.title3, design: .rounded, weight: .bold)) }
+                        }
+                        .frame(width: 24)
+                        .accessibilityHidden(true)
+                        Text(ref.name).lineLimit(2).multilineTextAlignment(.leading).minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                        if let fault = model.fault(ref) { Image(systemName: "exclamationmark.triangle.fill").accessibilityLabel(fault) }
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.ink(on: ref.color))
+                    .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 64)
+                    .background(Theme.hex(ref.color), in: .rect(cornerRadius: 18, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12).padding(.bottom, 12)
+    }
+}
+
+// MARK: Champs épinglés
+
+/// Les champs épinglés, côte à côte : ils défilent s'ils ne tiennent pas.
+private struct PinnedCards: View {
+    @EnvironmentObject var model: AppModel
+    let width: CGFloat
+
+    var body: some View {
+        let fields = model.pinnedFields, n = CGFloat(fields.count)
+        let share = (width - 10 * (n - 1)) / max(1, n)
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                ForEach(fields) { f in
+                    PinnedFieldCard(item: f.item, field: f.field, label: f.label, secret: f.secret)
+                        .frame(width: max(158, min(share, 300)))
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .contentMargins(.horizontal, 20, for: .scrollContent)
+        .padding(.horizontal, -20)   // les cartes glissent jusqu'au bord de l'écran
     }
 }
 
 /// Champ épinglé : un toucher copie la valeur (code 2FA à jour pour un champ TOTP).
-struct PinnedFieldRow: View {
+private struct PinnedFieldCard: View {
     @EnvironmentObject var model: AppModel
     let item: Item
     let field: String
@@ -156,23 +327,33 @@ struct PinnedFieldRow: View {
         TimelineView(.periodic(from: .now, by: isTotp ? 1 : 3600)) { ctx in
             let code = isTotp ? (try? Totp.code(raw, at: ctx.date))?.code : nil
             Button { copy(code ?? raw) } label: {
-                HStack(spacing: 14) {
-                    ItemIcon(item: item, size: 40)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(Theme.capitalized(label)) · \(item.title)").font(.footnote).foregroundStyle(Theme.quiet).lineLimit(1)
-                        Group {
-                            if let code { Text(model.hidesSecrets ? "••• •••" : Theme.spaced(code)).contentTransition(.numericText()) }
-                            else if secret { Text("••••••••••") }
-                            else { Text(raw) }
-                        }
-                        .font(secret || code != nil ? .system(.body, design: .monospaced) : .body)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 8) {
+                        ItemIcon(item: item, size: 24)
+                        Text(item.title).font(.subheadline.weight(.semibold))
                     }
-                    Spacer()
-                    Image(systemName: "doc.on.doc").foregroundStyle(Theme.quiet).accessibilityHidden(true)
+                    HStack(alignment: .bottom, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(Theme.capitalized(label)).font(.caption.weight(.medium)).foregroundStyle(Theme.label)
+                            Group {
+                                if let code { Text(model.hidesSecrets ? "••• •••" : Theme.spaced(code)).contentTransition(.numericText()) }
+                                else if item.category == .card && field == "number" { Text(item.subtitle) }   // les quatre derniers chiffres
+                                else if secret { Text("••••••••••") }
+                                else { Text(raw) }
+                            }
+                            .font(code != nil ? .body.monospacedDigit() : .body)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "square.on.square").font(.footnote).foregroundStyle(Theme.quiet).accessibilityHidden(true)
+                    }
                 }
+                .lineLimit(1)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(cornerRadius: 20)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Copier \(label) de \(item.title)")
             .contextMenu {
                 Button("Copier", systemImage: "doc.on.doc") { copy(code ?? raw) }
@@ -187,6 +368,58 @@ struct PinnedFieldRow: View {
     }
 
     private func copy(_ v: String) { model.copy(v, secret: secret, what: "\(Theme.capitalized(label)) copié") }
+}
+
+// MARK: Conseil
+
+/// Le seul conseil de l'accueil : activer le remplissage dans Safari et les apps, tant que ce n'est pas fait. Fermé, il ne revient pas.
+private struct AutoFillTip: View {
+    @EnvironmentObject var model: AppModel
+    static let closedKey = "autoFillTipClosed"
+    @AppStorage(Suki.key) private var suki = Suki.always
+    @AppStorage(AutoFillTip.closedKey) private var closed = false
+    /// La demande d'iOS vient d'avoir sa réponse.
+    let answered: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(suki == Suki.never ? "Conseil" : "Le conseil de Suki").font(.footnote.weight(.semibold))
+            Text("Remplis tes mots de passe dans Safari").font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true).padding(.trailing, 34)
+            Button { turnOn() } label: {
+                Text("Activer").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.hex("#3A2AA8"))
+                    .padding(.horizontal, 20).frame(minHeight: 44).background(Capsule().fill(.white)).contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 8)
+        }
+        .foregroundStyle(.white)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .bottomTrailing) {
+            if suki != Suki.never {
+                SukiFace(mood: .happy, width: 116, whole: true)
+                    .environment(\.colorScheme, .light)   // noire sur ce fond, en sombre aussi
+                    .opacity(model.sukiAway ? 0 : 1)
+                    .offset(x: -14, y: 14)
+            }
+        }
+        .background(LinearGradient(colors: [Theme.hex("#2563EB"), Theme.idFill], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .clipShape(.rect(cornerRadius: 24, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+            Button { withAnimation(Motion.pop) { closed = true } } label: {
+                Image(systemName: "xmark").font(.subheadline.weight(.bold)).foregroundStyle(.white).frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(4)
+            .accessibilityLabel("Ne plus afficher ce conseil")
+        }
+    }
+
+    private func turnOn() {
+        #if AUTOFILL
+        Task { await model.turnOnAutoFill(); answered() }
+        #endif
+    }
 }
 
 // MARK: Personnaliser l'accueil
@@ -237,12 +470,14 @@ struct CustomizeHomeView: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
+            .environment(\.onCard, true)
             .navigationTitle("Personnaliser l'accueil")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("OK", role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() }.buttonStyle(.glassProminent).tint(Theme.accentFill).foregroundStyle(.white)
+                    Button(role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() } label: { Text("OK").foregroundStyle(.white) }
+                        .buttonStyle(.glassProminent).tint(Theme.accentFill)
                 }
             }
             .onAppear { order = layout.order; hidden = layout.hidden }

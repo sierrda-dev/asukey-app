@@ -41,7 +41,7 @@ extension AppModel {
 
     private var sukiInReach: Bool {
         let path = paths[.home] ?? []
-        return tab == .home && (split ? ColumnPath.list(path) : path).isEmpty && sukiShown && sukiFrame.maxY > homeTop
+        return tab == .home && (split && !sidebar ? ColumnPath.list(path) : path).isEmpty && sukiShown && sukiFrame.maxY > homeTop
     }
 }
 
@@ -186,10 +186,9 @@ struct OnPillButton: ButtonStyle {
     }
 }
 
-/// En tête de la Sentinelle et du changement pas à pas : le visage de Suki, ce qu'il faut faire, et le bouton.
+/// En tête de la Sentinelle et du changement pas à pas : les yeux de Suki, ce qu'il faut faire, et le bouton.
 /// `step` : étape en cours sur trois.
 struct PillHero: View {
-    @EnvironmentObject var model: AppModel
     @AppStorage(Suki.key) private var suki = Suki.always
     let mood: Mood
     let title: String
@@ -200,22 +199,15 @@ struct PillHero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 14) {
-                if suki != Suki.never {
-                    SukiFace(mood: mood, width: 66)
-                        // Pas de Suki pendant les Réglages ; sa place reste, la page ne bouge pas.
-                        .opacity(model.sukiAway ? 0 : 1)
-                        .animation(model.sukiAway ? Motion.pop : Motion.comeBack, value: model.sukiAway)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.title3.weight(.semibold))
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityLabel(step > 0 ? "Étape \(step) sur 3, en cours : \(title)" : title)
-                    Text(detail).font(.subheadline)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.title3.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityLabel(step > 0 ? "Étape \(step) sur 3, en cours : \(title)" : title)
+                Text(detail).font(.subheadline)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+            .padding(.leading, suki == Suki.never ? 0 : 76)
             if step > 0 || action != nil {
                 HStack {
                     if step > 0 {
@@ -232,8 +224,9 @@ struct PillHero: View {
             }
         }
         .foregroundStyle(Theme.pillInk)
-        .padding(.leading, suki == Suki.never ? 24 : 14).padding(.trailing, 18).padding(.top, 20).padding(.bottom, action == nil ? 20 : 14)
-        .background(RoundedRectangle(cornerRadius: 40, style: .continuous).fill(Theme.pillFill))
+        .padding(.leading, 24).padding(.trailing, 18).padding(.top, 18).padding(.bottom, action == nil ? 20 : 14)
+        .background(RoundedRectangle(cornerRadius: 34, style: .continuous).fill(Theme.pillFill))
+        .sukiPeeks(mood, shown: suki != Suki.never)
     }
 }
 

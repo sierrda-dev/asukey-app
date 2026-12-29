@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Coffre ouvert : Accueil, Éléments, Sentinelle, et Recherche dans un bouton à part de la barre d'onglets.
-/// En haut, le compte (capsule violette) et « Nouvel élément » (bleu) ouvrent chacun leur pilule.
+/// En haut, le compte et « Nouvel élément » (bleu) ouvrent chacun leur pilule.
 /// Sur iPhone Duo ouvert, chaque onglet montre sa liste et la fiche côte à côte (`Columns`). Sur iPad, une barre latérale comme
 /// celle du Mac remplace les onglets (`SideMain`).
 struct MainView: View {
@@ -126,7 +126,7 @@ private struct MainToolbar: ViewModifier {
     }
 }
 
-/// Le compte, en capsule violette : photo et prénom. Ouvre la pilule Compte, Générateur, Réglages, Verrouiller.
+/// Le compte : photo et prénom. Ouvre la pilule Compte, Générateur, Réglages, Verrouiller.
 struct AccountButton: View {
     @EnvironmentObject var model: AppModel
 
@@ -137,7 +137,7 @@ struct AccountButton: View {
     }
 }
 
-/// Capsule du compte dans une barre horizontale. Sur iPhone Duo, une barre verticale ignore les vues
+/// Photo et prénom dans une barre horizontale. Sur iPhone Duo, une barre verticale ignore les vues
 /// personnalisées : l'icône et le titre gardent le bouton visible. `toolbarVerticalEdge` n'existe qu'à partir du SDK 27.1.
 private struct AccountMenuLabel: View {
     var body: some View {
@@ -159,23 +159,21 @@ private struct AccountCapsule: View {
     var body: some View {
         let first = model.vault?.profileFirstName ?? ""
         HStack(spacing: 8) {
-            Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 32)
+            Avatar(name: model.vault?.profileName ?? "", photo: model.vault?.profilePhoto, size: 36, tint: Theme.idFill)
                 .overlay(alignment: .bottomTrailing) {
                     if model.offline || model.pendingSave {
-                        Circle().fill(Theme.stepPassword).frame(width: 11, height: 11)
-                            .overlay(Circle().stroke(Theme.idFill, lineWidth: 2))
+                        Circle().fill(Theme.waiting).frame(width: 11, height: 11)
+                            .overlay(Circle().stroke(Theme.page, lineWidth: 2))
                             .offset(x: 2, y: 2)
                             .accessibilityLabel(model.offline ? "Hors ligne" : "Enregistrement en attente")
                     }
                 }
-            if !first.isEmpty { Text(first).font(.subheadline.weight(.semibold)).lineLimit(1).frame(maxWidth: 120).fixedSize() }
-            Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.idMuted)
+            if !first.isEmpty { Text(first).font(.body.weight(.semibold)).lineLimit(1).frame(maxWidth: 120).fixedSize() }
+            Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(Theme.quiet)
         }
-        .foregroundStyle(Theme.idInk)
-        .padding(.leading, 5).padding(.trailing, 13)
+        .foregroundStyle(Color.primary)
         .frame(height: 42)
-        .background(Capsule().fill(Theme.idFill))
-        .contentShape(Capsule())
+        .contentShape(Rectangle())
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 }
