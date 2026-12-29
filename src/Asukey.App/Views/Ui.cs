@@ -63,6 +63,12 @@ internal static class Ui
         Text = text, FontSize = Theme.Ramp(size), FontFamily = Theme.Display, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap,
     };
 
+    /// <summary>Titre d'une page (1.0.1), dans la voix d'asukey : lettres larges, donc un peu plus petites que <see cref="Heading"/>.</summary>
+    public static TextBlock PageTitle(string text, double size = 24) => new()
+    {
+        Text = text, FontSize = size, FontFamily = Theme.Brand, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap,
+    };
+
     public static TextBlock Title(string text) => Heading(text, Theme.TitleSize);
 
     /// <summary>Titre de section (1.0.0 : corps en gras, comme dans la fiche et la Sentinelle).</summary>

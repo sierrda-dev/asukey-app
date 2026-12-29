@@ -342,6 +342,9 @@ public sealed partial class ShellView : Grid
         });
     }
 
+    /// <summary>L'accueil a déjà fait son entrée depuis l'ouverture du coffre.</summary>
+    internal bool HomeShown { get; set; }
+
     /// <summary>Affiche une page dans la zone principale, avec un fondu court si elle change.</summary>
     private void ShowMain(UIElement page)
     {

@@ -7,6 +7,7 @@ leurs propres licences, toutes compatibles avec la GPLv3.
 |---|---|---|
 | Windows App SDK (WinUI 3) | `src/Asukey.App` (paquet NuGet) | MIT |
 | Icônes Lucide (police `asukey-icons.ttf`) | `src/Asukey.App/Assets/Fonts` | ISC ([LICENSE-lucide.txt](src/Asukey.App/Assets/Fonts/LICENSE-lucide.txt)) |
+| Police Unbounded (titres, `asukey-titres.ttf`) | `src/Asukey.App/Assets/Fonts` | SIL OFL 1.1 ([licence](src/Asukey.App/Assets/Fonts/LICENSE-unbounded.txt)) |
 | Apple Password Manager Resources (règles des mots de passe, adresses de changement) | `src/Asukey.Core/Security/password-rules.json`, `src/Asukey.Core/Tools/change-password-urls.json`, `macos/Sources/CoffreKit/ChangePasswordURLs.swift` | MIT ([licence](tools/apple/LICENSE-apple-password-manager-resources.md)) |
 | Public Suffix List | `src/Asukey.Core/Bridge/public_suffix_list.dat`, `extension/psl.js` | MPL 2.0 |
 | Vecteurs Wycheproof (tests seulement) | `tests/Asukey.Tests/Vectors/wycheproof_*.json` | Apache 2.0 |

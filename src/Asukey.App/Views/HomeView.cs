@@ -42,7 +42,7 @@ internal sealed partial class HomeView : Grid
         _host = host; _shell = shell; _window = window;
         Background = Theme.Glass ? Theme.Transparent : Theme.Surface; // sur Mica : la couche de contenu de la fenêtre, comme les autres pages
 
-        _title = Ui.Heading(T("Accueil"), Theme.TitleSize);
+        _title = Ui.PageTitle(T("Accueil"));
         _title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         _head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -57,7 +57,7 @@ internal sealed partial class HomeView : Grid
         var page = new StackPanel { Spacing = 20, MaxWidth = Widest, Padding = new Thickness(Side, 14, Side, 44), Children = { _head, _body } };
         Children.Add(SlimScroll.Wrap(new ScrollViewer { Content = page }));
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
-        Loaded += (_, _) => { Arrive(); RunClock(); };
+        Loaded += (_, _) => { if (!_shell.HomeShown) { _shell.HomeShown = true; Unfold(); } Arrive(); RunClock(); };
         Unloaded += (_, _) => { _clock?.Stop(); _clock = null; };
         Fit(1000);
         Refresh();
@@ -118,6 +118,18 @@ internal sealed partial class HomeView : Grid
     }
 
     private string Shortcut() => _host.Settings.QuickAccessHotKey is { Length: > 0 } keys ? $" ({keys.Replace("Shift", T("Maj"), StringComparison.Ordinal).Replace("Space", T("Espace"), StringComparison.Ordinal)})" : "";
+
+    /// <summary>À l'ouverture du coffre, une seule fois : les champs épinglés se posent un à un, puis les cartes.</summary>
+    private void Unfold()
+    {
+        var delay = 60;
+        foreach (var block in _body.Children.OfType<FrameworkElement>())
+        {
+            if (block.Tag is "pins" && block is Grid pins)
+                foreach (var pin in pins.Children) { Motion.Enter(pin, 360, 26, delay); delay += 55; }
+            else { Motion.Enter(block, 360, 18, delay); delay += 70; }
+        }
+    }
 
     /// <summary>Elle arrive du premier démarrage, ou revient des réglages : elle sourit, puis se remet à surveiller.</summary>
     private void Arrive()
@@ -198,10 +210,11 @@ internal sealed partial class HomeView : Grid
         Motion.Turn(chevron, open, 12);
 
         var (title, glyph) = NameOf(section);
-        var hue = Theme.Hue(section);
+        var star = section == HomeLayout.Favorites; // un seul éclat jaune ; le reste de la page est bleu
+        var hue = Theme.AccentHue;
         var head = new Grid { ColumnSpacing = 12 };
         foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) head.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-        head.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = Theme.Pill(32), Background = Theme.Solid(hue), Child = Ui.Icon(glyph, 16, Theme.OnAccentFill) });
+        head.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = Theme.Pill(32), Background = star ? Theme.Spark : Theme.Solid(hue), Child = Ui.Icon(glyph, 16, star ? Theme.OnSpark : Theme.OnAccentFill) });
         var name = new TextBlock { Text = title, FontSize = Theme.Body + 1, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center };
         SetColumn(name, 1); head.Children.Add(name);
         SetColumn(chevron, 2); head.Children.Add(chevron);
@@ -260,7 +273,9 @@ internal sealed partial class HomeView : Grid
         if (pins.Count == 0) return null;
         // Quelques champs : ils se partagent la largeur, sans devenir démesurés.
         var columns = _columns == 1 ? 2 : Math.Max(_columns, Math.Min(4, pins.Count));
-        return Tiles(pins.Select(p => Pin(p.Item, p.Field, p.Value, p.Custom)).ToList(), columns, Gap, Gap);
+        var tiles = Tiles(pins.Select(p => Pin(p.Item, p.Field, p.Value, p.Custom)).ToList(), columns, Gap, Gap);
+        tiles.Tag = "pins";
+        return tiles;
     }
 
     /// <summary>Un champ épinglé : un clic copie la valeur, ou le code 2FA du moment.</summary>
@@ -274,33 +289,45 @@ internal sealed partial class HomeView : Grid
         var icon = ShellView.ItemIcon(it, 24); icon.VerticalAlignment = VerticalAlignment.Center;
         var top = new Grid { ColumnSpacing = 9 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var name = One(it.Title, Theme.Caption + 1, Theme.Ink, FontWeights.SemiBold); name.VerticalAlignment = VerticalAlignment.Center;
+        var name = One(it.Title, Theme.Caption + 1, Theme.PinInk, FontWeights.SemiBold); name.VerticalAlignment = VerticalAlignment.Center;
         SetColumn(name, 1); top.Children.Add(icon); top.Children.Add(name);
 
-        var shown = One(it.Category == Categories.Card && field == "number" && value.Length >= 4 ? "•••• " + value[^4..] : secret ? "••••••••••" : value, 16, Theme.Ink, FontWeights.Normal);
+        var shown = One(it.Category == Categories.Card && field == "number" && value.Length >= 4 ? "•••• " + value[^4..] : secret ? "••••••••••" : value, 16, Theme.PinInk, FontWeights.Normal);
         var current = value;
+        Grid? time = null;
         if (totp)
         {
             Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(shown, FontNumeralAlignment.Tabular);
+            shown.FontFamily = Theme.Brand; shown.FontWeight = FontWeights.SemiBold;
+            // Le temps qui reste au code, en jaune : il se vide vers la gauche.
+            var rest = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }; var gone = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
+            time = new Grid { Height = 4, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, ColumnDefinitions = { rest, gone }, Children = { new Border { Background = Theme.Spark, CornerRadius = new CornerRadius(2) } } };
             _codes.Add(() =>
             {
-                try { current = Totp.Generate(value).Code; shown.Text = current.Length == 6 ? current[..3] + " " + current[3..] : current; }
-                catch (FormatException) { current = ""; shown.Text = T("Clé 2FA invalide"); }
+                try
+                {
+                    (current, var left) = Totp.Generate(value);
+                    shown.Text = current.Length == 6 ? current[..3] + " " + current[3..] : current;
+                    var part = Math.Clamp(left / 30.0, 0, 1);
+                    rest.Width = new GridLength(part, GridUnitType.Star); gone.Width = new GridLength(1 - part, GridUnitType.Star);
+                }
+                catch (FormatException) { current = ""; shown.FontFamily = Theme.Text; shown.Text = T("Clé 2FA invalide"); time.Visibility = Visibility.Collapsed; }
             });
         }
         var bottom = new Grid { ColumnSpacing = 6 };
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bottom.Children.Add(Ui.V(2, One(label, Theme.Caption, Theme.Muted, FontWeights.Normal), shown));
-        var copy = Ui.Icon("\uE8C8", 16, Theme.Muted); copy.VerticalAlignment = VerticalAlignment.Bottom; copy.Margin = new Thickness(0, 0, 0, 3);
+        bottom.Children.Add(Ui.V(2, One(label, Theme.Caption, Theme.PinInk, FontWeights.Normal), shown));
+        var copy = Ui.Icon("\uE8C8", 16, Theme.PinInk); copy.VerticalAlignment = VerticalAlignment.Bottom; copy.Margin = new Thickness(0, 0, 0, 3);
         SetColumn(copy, 1); bottom.Children.Add(copy);
 
+        var face = new Grid { Children = { Ui.V(10, top, bottom) } };
+        if (time != null) { time.Margin = new Thickness(0, 0, 0, -9); face.Children.Add(time); }
         var b = new Button
         {
-            Content = Ui.V(10, top, bottom), Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1),
+            Content = face, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        var hue = Ui.TileHue(it.Category, it.Title);
-        Ui.Paint(b, Theme.Wash(hue, 1.7), Theme.Wash(hue, 2.6), Theme.Ink, Theme.WashLine(hue));
+        Ui.Paint(b, Theme.PinFill, Theme.PinHover, Theme.PinInk, Theme.HighContrast ? Theme.PinInk : Theme.Transparent);
         AutomationProperties.SetName(b, T("Copier {0}", $"{label} · {it.Title}"));
         ToolTipService.SetToolTip(b, T("Copier"));
         Microsoft.UI.Dispatching.DispatcherQueueTimer? back = null;
@@ -310,10 +337,10 @@ internal sealed partial class HomeView : Grid
             var before = _host.CopyCount;
             _host.Copy(current, it, totp ? "totp" : custom != null ? "custom:" + label : field, label);
             if (_host.CopyCount == before) return;
-            copy.Glyph = "\uE73E"; copy.Foreground = Theme.Good;
+            copy.Glyph = "\uE73E"; copy.Foreground = Theme.Spark;
             back?.Stop();
             back = b.DispatcherQueue.CreateTimer(); back.Interval = TimeSpan.FromMilliseconds(1500); back.IsRepeating = false;
-            back.Tick += (_, _) => { copy.Glyph = "\uE8C8"; copy.Foreground = Theme.Muted; };
+            back.Tick += (_, _) => { copy.Glyph = "\uE8C8"; copy.Foreground = Theme.PinInk; };
             back.Start();
         };
         var menu = new MenuFlyout();
@@ -336,7 +363,7 @@ internal sealed partial class HomeView : Grid
 
     private StackPanel Empty()
     {
-        var panel = Ui.V(8, Ui.Heading(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
+        var panel = Ui.V(8, Ui.PageTitle(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
             Ui.H(8, Ui.Button(T("Nouvel élément"), () => _host.Run(_shell.NewItemPickerAsync()), accent: true, glyph: "\uE710"), Ui.Button(T("Importer"), () => _shell.ShowSettings(T("Importer et exporter")), glyph: "\uE896")));
         foreach (var c in panel.Children.OfType<FrameworkElement>()) c.HorizontalAlignment = HorizontalAlignment.Center;
         panel.Children.OfType<StackPanel>().Last().Margin = new Thickness(0, 10, 0, 0);

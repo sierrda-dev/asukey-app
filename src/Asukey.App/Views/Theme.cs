@@ -152,14 +152,17 @@ internal static class Theme
     /// <summary>Icônes de la barre latérale : en couleur, sauf si sa couleur de fond a été choisie.</summary>
     public static SolidColorBrush SideGlyph(Color hue, bool on) => _side is null ? Glyph(hue) : on ? SideText : SideIcon;
     /// <summary>
-    /// Menus en pilule (options, nouvel élément, filtres, compte, sélection) : du bleu d'accent au violet (1.0.1). Le noir et le
+    /// Menus en pilule (options, nouvel élément, filtres, compte, sélection) : bleu profond tiré de l'accent (1.0.1). Le noir et le
     /// blanc restent à Suki : un menu ouvert près d'elle ne se confond plus avec elle.
     /// </summary>
-    public static Brush MenuFill => HighContrast ? PillFill : new LinearGradientBrush
-    {
-        StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 0),
-        GradientStops = { new GradientStop { Color = Mix(AccentBase, BlackC, 0.06), Offset = 0 }, new GradientStop { Color = C(0xFF6A45F5), Offset = 1 } },
-    };
+    public static SolidColorBrush MenuFill => Hc(HcWindow, new(Mix(AccentBase, BlackC, 0.38)));
+    /// <summary>Champs épinglés de l'accueil : la couleur forte de la page, et son éclat jaune (temps restant, copié, favoris).</summary>
+    public static SolidColorBrush PinFill => Hc(HcWindow, new(Mix(AccentBase, BlackC, 0.08)));
+    public static SolidColorBrush PinHover => Hc(HcGray, new(Mix(AccentBase, BlackC, 0.24)));
+    public static SolidColorBrush PinInk => Hc(HcText, new(WhiteC));
+    public static SolidColorBrush Spark => Hc(HcText, new(C(0xFFFFD21F)));
+    public static SolidColorBrush OnSpark => Hc(HcWindow, new(C(0xFF1A1B1F)));
+    public static Color AccentHue => AccentBase;
     public static SolidColorBrush MenuInk => Hc(HcText, new(WhiteC));
     public static SolidColorBrush MenuHover => Hc(HcGray, new(C(0x2EFFFFFF)));
     public static SolidColorBrush MenuOn => Hc(HcGray, new(C(0x42FFFFFF)));
@@ -265,6 +268,11 @@ internal static class Theme
     // Police de Windows 11 (0.1.9) : « Segoe UI Variable » choisit seule l'optique (Text, Display) selon la taille.
     public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI Variable, Segoe UI");
     public static readonly FontFamily Text = new("Segoe UI Variable Text, Segoe UI Variable, Segoe UI");
+    /// <summary>
+    /// Voix d'asukey (1.0.1) : Unbounded, aux lettres en capsule comme les pilules (tools/titles). Titres des pages et codes
+    /// épinglés seulement ; ce que l'utilisateur a écrit (noms, notes) reste dans la police de Windows.
+    /// </summary>
+    public static readonly FontFamily Brand = new("ms-appx:///Assets/Fonts/asukey-titres.ttf#asukey titres, Segoe UI Variable Display, Segoe UI");
 
     /* ---------- Échelle typographique de Fluent 2 (0.1.9) ---------- */
     // 0.3.1 : texte un peu plus grand partout (légende 13 au lieu de 12, corps 15 au lieu de 14) ; titres inchangés.

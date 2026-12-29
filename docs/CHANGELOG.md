@@ -30,7 +30,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Favoris, Récents, Souvent utilisés** : des cartes à replier. « Personnaliser l’accueil » choisit lesquelles afficher et dans quel ordre. asukey ne retient que la référence des éléments ouverts, sur cet ordinateur, et tu peux l’effacer.
 - **Un nouveau visage pour Suki** : ses yeux dépassent de la pilule. Elle n’est plus sur l’écran de verrouillage : elle t’attend sur l’accueil. Un seul interrupteur la masque, dans Réglages › Apparence.
   - **Sur une fiche** : quand un mot de passe a fuité, est trop faible ou sert à plusieurs sites, Suki le dit en tête de la fiche, avec « Le changer » et « Ignorer ».
-  - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo, cartes de l’accueil, et menus en bleu et violet.
+  - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo et menus en bleu profond. Sur l’accueil, les champs épinglés deviennent bleu vif, et un trait jaune montre le temps qui reste à un code 2FA. Les titres ont leur propre police, aux lettres rondes comme les pilules.
 - **Suki partout** : appelle Suki depuis n’importe quelle application avec **Ctrl+Maj+Espace**, ou d’un clic sur l’icône d’asukey près de l’heure. Sa pilule s’ouvre au-dessus de ce que tu fais, puis te rend le clavier. Elle remplace la recherche rapide.
   - **Demande à Suki** : « code » et le nom d’un site, « un mot de passe solide », « ajoute une carte », « qu’est-ce qui expire bientôt ? ». Elle propose, Entrée copie ou ouvre. Rien n’est copié avant.
   - **Changer un mot de passe** : l’ancien et le nouveau restent au-dessus du site, prêts à copier, jusqu’à « C’est changé ».

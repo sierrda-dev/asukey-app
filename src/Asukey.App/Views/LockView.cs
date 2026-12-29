@@ -89,7 +89,7 @@ public sealed partial class LockView : Grid
         // Fenêtre basse : la scène rétrécit pour laisser la place aux boutons.
         var halo = new Viewbox { Child = _scene, Height = _scene.Height, HorizontalAlignment = HorizontalAlignment.Center };
         SizeChanged += (_, e) => halo.Height = _scene.Height * Math.Clamp((e.NewSize.Height - 480) / 220, 0.55, 1);
-        _title = new TextBlock { Text = T("asukey est verrouillé"), FontFamily = Theme.Display, FontSize = Theme.Subtitle, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, HorizontalAlignment = HorizontalAlignment.Center };
+        _title = new TextBlock { Text = T("asukey est verrouillé"), FontFamily = Theme.Brand, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, HorizontalAlignment = HorizontalAlignment.Center };
         var title = _title;
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         var subtitle = _subtitle = new TextBlock { Text = T("Déverrouille pour accéder à tes éléments"), FontSize = Theme.Body, Foreground = Theme.Muted, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -8, 0, 4) };

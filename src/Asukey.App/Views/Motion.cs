@@ -45,7 +45,7 @@ internal static class Motion
     /// fin de course (comme Windows 11). Sans danger sur un élément qui a un RenderTransform : la montée passe par la
     /// propriété Translation du visuel, pas par la transformation XAML.
     /// </summary>
-    public static void Enter(UIElement? e, int ms = PageMs, float rise = 6)
+    public static void Enter(UIElement? e, int ms = PageMs, float rise = 6, int delay = 0)
     {
         if (e == null || !Enabled) return;
         Visual? visual = null;
@@ -55,10 +55,10 @@ internal static class Motion
             visual.Opacity = 0; // pas d'image pleine avant le début du fondu
             if (e is FrameworkElement { IsLoaded: false } fe)
             {
-                void OnLoaded(object s, RoutedEventArgs a) { fe.Loaded -= OnLoaded; Play(e, visual, ms, rise); }
+                void OnLoaded(object s, RoutedEventArgs a) { fe.Loaded -= OnLoaded; Play(e, visual, ms, rise, delay); }
                 fe.Loaded += OnLoaded;
             }
-            else Play(e, visual, ms, rise);
+            else Play(e, visual, ms, rise, delay);
         }
         catch (Exception ex)
         {
@@ -67,7 +67,7 @@ internal static class Motion
         }
     }
 
-    private static void Play(UIElement e, Visual visual, int ms, float rise)
+    private static void Play(UIElement e, Visual visual, int ms, float rise, int delay = 0)
     {
         try
         {
@@ -77,6 +77,7 @@ internal static class Motion
             fade.InsertKeyFrame(0f, 0f);
             fade.InsertKeyFrame(1f, 1f, ease);
             fade.Duration = TimeSpan.FromMilliseconds(ms);
+            fade.DelayTime = TimeSpan.FromMilliseconds(delay); fade.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
             visual.StartAnimation("Opacity", fade);
             if (rise != 0)
             {
@@ -85,6 +86,7 @@ internal static class Motion
                 slide.InsertKeyFrame(0f, new Vector3(0, rise, 0));
                 slide.InsertKeyFrame(1f, Vector3.Zero, ease);
                 slide.Duration = TimeSpan.FromMilliseconds(ms + 40); // la montée finit juste après le fondu : plus doux
+                slide.DelayTime = fade.DelayTime; slide.DelayBehavior = fade.DelayBehavior;
                 visual.StartAnimation("Translation", slide);
             }
         }
