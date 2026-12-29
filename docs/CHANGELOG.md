@@ -43,13 +43,13 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Liste** : après une mise à la corbeille ou aux archives, l’élément voisin s’ouvre, plus le premier de la liste. Suppr met à la corbeille avec « Annuler », Début et Fin vont aux deux bouts.
   - Un identifiant sans nom d’utilisateur affiche « Sans identifiant » au lieu d’un tiret, et les archives vides ont leur message.
   - Les éléments s’effacent en douceur sous l’en-tête quand tu fais défiler.
-- **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
+  - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche, et le code affiché suit l’heure.
   - Changer un mot de passe : le nouveau n’est copié qu’une fois enregistré dans le coffre.
 - **Réglages et barre latérale** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
   - Un trait sépare les tags d’Archives et Corbeille.
   - **Configurer un autre appareil** : les étapes reprennent les mots du premier démarrage.
-- **Textes** : plus de « élément(s) », le singulier et le pluriel sont écrits. « Clé d’accès », « Notes », « Clé d’API » et « Carte bancaire » portent le même nom partout. Un guillemet ou un point d’interrogation ne passe plus seul à la ligne.
+  - **Textes** : plus de « élément(s) », le singulier et le pluriel sont écrits. « Clé d’accès », « Notes », « Clé d’API » et « Carte bancaire » portent le même nom partout. Un guillemet ou un point d’interrogation ne passe plus seul à la ligne.
 - **Nouveautés après une mise à jour** : asukey les lit dans le journal livré avec l’application, sans se connecter à son site.
 
 ## 1.0.0
