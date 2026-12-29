@@ -18,6 +18,8 @@ public sealed class HomeLayout
     public List<string> Folded { get; set; } = [];
     /// <summary>Champs épinglés, « élément|champ », dans l'ordre choisi.</summary>
     public List<string> Pins { get; set; } = [];
+    /// <summary>Favoris rangés à la main sur l'accueil ; les autres suivent, par ordre alphabétique.</summary>
+    public List<string> FavoriteOrder { get; set; } = [];
     public List<string> RecentItems { get; set; } = [];
     public Dictionary<string, int> Usage { get; set; } = [];
     /// <summary>« Connecte ton navigateur » : fermé, le conseil ne revient pas.</summary>
@@ -30,6 +32,7 @@ public sealed class HomeLayout
         Order = Known(Order); Order.AddRange(All.Except(Order).ToList());
         Hidden = Known(Hidden); Folded = Known(Folded);
         Pins = (Pins ?? []).Where(p => p?.Contains('|') == true).Distinct().ToList();
+        FavoriteOrder = (FavoriteOrder ?? []).Where(id => id != null).Distinct().ToList();
         RecentItems = (RecentItems ?? []).Where(id => id != null).Distinct().Take(MaxRecent).ToList();
         Usage ??= [];
         return this;
@@ -47,6 +50,21 @@ public sealed class HomeLayout
         if (from < 0 || from + by < 0 || from + by >= list.Count) return false;
         list.RemoveAt(from); list.Insert(from + by, what);
         return true;
+    }
+
+    /// <summary>Range les clés affichées dans leur nouvel ordre, sans déplacer celles qui ne sont pas à l'écran (champ d'un élément archivé, sixième favori).</summary>
+    public static void Arrange(List<string> list, IReadOnlyList<string> shown)
+    {
+        var moved = shown.Where(list.Contains).Distinct().ToList();
+        var next = 0;
+        for (var i = 0; i < list.Count && next < moved.Count; i++)
+            if (moved.Contains(list[i])) list[i] = moved[next++];
+    }
+
+    public void ArrangeFavorites(IEnumerable<VaultItem> all, IReadOnlyList<string> shown)
+    {
+        FavoriteOrder = Items(Favorites, all, int.MaxValue).Select(i => i.Id).ToList();
+        Arrange(FavoriteOrder, shown);
     }
 
     /* ---------- Éléments ouverts ---------- */
@@ -72,7 +90,7 @@ public sealed class HomeLayout
         }
         return (section switch
         {
-            Favorites => active.Where(i => i.Fav).OrderBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase),
+            Favorites => active.Where(i => i.Fav).OrderBy(i => FavoriteOrder.IndexOf(i.Id) is >= 0 and var at ? at : int.MaxValue).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase),
             Recent => Known(RecentItems),
             Frequent => Known(Usage.Where(u => u.Value >= 2).OrderByDescending(u => u.Value).Select(u => u.Key)), // ouverts au moins deux fois
             Created => active.OrderByDescending(i => i.Created),

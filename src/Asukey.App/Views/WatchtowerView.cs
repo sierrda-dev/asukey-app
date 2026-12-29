@@ -119,8 +119,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     }
 
     /// <summary>Tête de page : la pilule de Suki, ou un simple titre quand elle est repliée.</summary>
-    private SukiPill Top(Mood mood, string title, string detail, Button? action, int step = 0, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel level = Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1) =>
-        Suki.Hero(SukiShown && !_shell.SukiFolded, mood, title, detail, action, step, level, () => _shell.FoldSuki(true), _shell.SukiFolded);
+    private SukiPill Top(Mood mood, string title, string detail, Button? action, int step = 0, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel level = Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1, int? rollFrom = null) =>
+        Suki.Hero(SukiShown && !_shell.SukiFolded, mood, title, detail, action, step, level, () => _shell.FoldSuki(true), _shell.SukiFolded, rollFrom);
 
     internal void Redraw() => Build();
 
@@ -136,7 +136,10 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             : T("Commence par {0}.", s.Get(toChange[0].Id)!.Title);
         var mood = alerts == 0 ? Mood.Happy : report.Breached.Count > 0 ? Mood.Worried : Mood.Curious;
         var start = toChange.Count == 0 ? null : Suki.PillButton(T("Commencer"), () => _host.Run(StartRepairAsync()), height: 44);
-        return Ui.V(18, Top(mood, title, detail, start), Blocks(ok, total));
+        var from = Motion.Enabled ? Math.Min(_shell.SafeShown, total) : ok;
+        var head = Ui.V(18, Top(mood, title, detail, start, rollFrom: alerts > 0 && from != ok ? from : null), Blocks(ok, total, from));
+        head.Loaded += (_, _) => _shell.SafeShown = ok;
+        return head;
     }
 
     /// <summary>Page défilante. La grille autour garde la colonne centrée : posée seule dans le ScrollViewer, elle débordait à droite.</summary>
@@ -218,9 +221,9 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
     /// <summary>
     /// Un bloc par compte, plein s'il est en ordre, gris sinon. Au-delà de 60 comptes les blocs se toucheraient : une seule
-    /// barre, à la même proportion.
+    /// barre, à la même proportion. Les comptes remis en ordre depuis le dernier passage se remplissent un à un (1.0.1).
     /// </summary>
-    private static Grid Blocks(int ok, int total)
+    private static Grid Blocks(int ok, int total, int from)
     {
         var on = Theme.HighContrast ? Theme.Ink : Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
         Brush off = Theme.HighContrast ? Theme.Muted : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x38 : (byte)0x24);
@@ -234,7 +237,14 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         if (total <= 60)
         {
             g.ColumnSpacing = total <= 30 ? 6 : 3;
-            for (var i = 0; i < total; i++) Block(i, 1, i < ok ? on : off);
+            for (var i = 0; i < total; i++)
+            {
+                Block(i, 1, i < ok && i < from ? on : off);
+                if (i >= ok || i < from) continue;
+                var fill = new Border { CornerRadius = new CornerRadius(5), Background = on };
+                Grid.SetColumn(fill, i); g.Children.Add(fill);
+                Motion.Enter(fill, 300, 0, 200 + (i - from) * Math.Min(60, 700 / Math.Max(1, ok - from)));
+            }
         }
         else
         {

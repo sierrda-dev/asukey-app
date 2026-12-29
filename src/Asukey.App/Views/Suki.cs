@@ -277,7 +277,7 @@ internal sealed partial class Suki : Grid
     /// Grande pilule en tête de la Sentinelle et du changement pas à pas : le visage, le titre de la page, et l'action.
     /// <paramref name="step"/> : étape en cours sur trois. En fenêtre étroite, l'action passe sous le texte.
     /// </summary>
-    internal static SukiPill Hero(bool face, Mood mood, string title, string detail, Button? action, int step = 0, AutomationHeadingLevel level = AutomationHeadingLevel.Level1, Action? fold = null, bool folded = false)
+    internal static SukiPill Hero(bool face, Mood mood, string title, string detail, Button? action, int step = 0, AutomationHeadingLevel level = AutomationHeadingLevel.Level1, Action? fold = null, bool folded = false, int? rollFrom = null)
     {
         const double wide = 52, small = 36;
         var g = new Grid { ColumnSpacing = 14 };
@@ -286,7 +286,20 @@ internal sealed partial class Suki : Grid
         var ink = folded ? Theme.Ink : Theme.PillInk;
         var heading = Ui.Heading(title, Theme.Subtitle); heading.Foreground = ink; heading.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetHeadingLevel(heading, level);
-        var text = Ui.V(4, heading, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = ink, TextWrapping = TextWrapping.Wrap });
+        FrameworkElement top = heading;
+        var number = title.TakeWhile(char.IsDigit).Count();
+        if (rollFrom is { } from && number > 0) // le score roule jusqu'à sa nouvelle valeur (1.0.1)
+        {
+            var score = new RollText(() => { var d = Ui.Heading("", Theme.Subtitle); d.Foreground = ink; return d; }) { Text = from.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(number, '0')[^number..] };
+            AutomationProperties.SetAccessibilityView(score, AccessibilityView.Raw);
+            AutomationProperties.SetName(heading, title);
+            heading.Text = title[number..].TrimStart();
+            var line = new Grid { ColumnSpacing = 6, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, Children = { score, heading } };
+            SetColumn(heading, 1);
+            line.Loaded += async (_, _) => { await Task.Delay(250); score.Text = title[..number]; };
+            top = line;
+        }
+        var text = Ui.V(4, top, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = ink, TextWrapping = TextWrapping.Wrap });
         if (step > 0)
         {
             AutomationProperties.SetName(heading, T("Étape {0} sur 3, en cours : {1}", step, title));

@@ -600,6 +600,9 @@ public sealed partial class AppHost : IBridgeHost
     /// <summary>Nombre de copies réussies (0.3.0) : la fiche compare avant et après pour confirmer « Copié » sur place.</summary>
     public int CopyCount { get; private set; }
 
+    /// <summary>La dernière copie n'est plus dans le presse-papiers (1.0.1) : effacée, ou remplacée par une autre.</summary>
+    internal event Action? ClipboardOver;
+
     public void Copy(string text, VaultItem? item = null, string? what = null, string? label = null)
     {
         var dp = new DataPackage();
@@ -612,6 +615,7 @@ public sealed partial class AppHost : IBridgeHost
             catch (COMException) when (i < 4) { Thread.Sleep(30); }
             catch (COMException) { ErrorToast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
         }
+        ClipboardOver?.Invoke();
         _clip = text;
         CopyCount++;
         if (item != null) Session?.LogAccess("copy", item, what);
@@ -644,6 +648,7 @@ public sealed partial class AppHost : IBridgeHost
     {
         if (_clip == null) return;
         var expected = _clip; _clip = null;
+        ClipboardOver?.Invoke();
         try
         {
             var c = Clipboard.GetContent();

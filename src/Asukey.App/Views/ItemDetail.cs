@@ -1049,7 +1049,10 @@ public sealed class ItemDetail : Grid
         }
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
-        Grid.SetColumn(right, 1); row.Children.Add(right);
+        // La copie faite, une coche et un anneau restent là jusqu'à l'effacement du presse-papiers, souris partie ou non (1.0.1).
+        var mark = new CopyMark(_host, null, Theme.Good, Theme.Good) { VerticalAlignment = VerticalAlignment.Center };
+        var middle = Ui.H(6, right, mark);
+        Grid.SetColumn(middle, 1); row.Children.Add(middle);
         // Fiche étroite : les icônes et l'indicateur suffisent, « Copier » prendrait la place de la valeur (un clic copie toujours).
         if (copy != null && always != null && more.Children.Count > 1) row.SizeChanged += (_, e) => copyText.Visibility = e.NewSize.Width < 520 ? Visibility.Collapsed : Visibility.Visible;
         // Indicateur (robustesse, œil, secondes, icône de clé d'accès), calé à droite et toujours visible.
@@ -1093,7 +1096,7 @@ public sealed class ItemDetail : Grid
             var before = _host.CopyCount;
             copy?.Invoke();
             if (_host.CopyCount == before) return;
-            copyText.Text = T("Copié"); copyText.Foreground = Theme.Good;
+            copyText.Text = T("Copié"); copyText.Foreground = Theme.Good; mark.Done();
             Show(true);
             confirmTimer?.Stop();
             confirmTimer = row.DispatcherQueue.CreateTimer();
@@ -1227,8 +1230,7 @@ public sealed class ItemDetail : Grid
 
     private Grid TotpRow(string label, string raw, Action<DispatcherTimerSlim> register, string pin)
     {
-        var code = new TextBlock { FontSize = 16, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
-        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(code, FontNumeralAlignment.Tabular);
+        var code = new RollText(() => new TextBlock { FontSize = 16, Foreground = Theme.Ink }) { Margin = new Thickness(0, 2, 0, 0) };
         var seconds = new TextBlock { FontSize = Theme.Caption + 1, Foreground = Theme.Muted, MinWidth = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(seconds, FontNumeralAlignment.Tabular);
         var row = RowShell(Ui.V(0, FieldLabel(label), code));

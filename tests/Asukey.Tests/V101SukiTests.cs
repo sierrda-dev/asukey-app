@@ -41,6 +41,14 @@ public static class V101SukiTests
         Assert.Equal("Banque Horizon,Nébula Mail", Of(HomeLayout.Recent)); // ni les archives, ni un élément supprimé
         Assert.Equal("Banque Horizon", Of(HomeLayout.Frequent)); // ouvert deux fois
         Assert.Equal("Banque Horizon", Of(HomeLayout.Favorites));
+        items[0].Fav = items[2].Fav = true;
+        var three = Of(HomeLayout.Favorites).Split(',');
+        Assert.Equal(3, three.Length); // sans rangement : par ordre alphabétique
+        home.ArrangeFavorites(items, [three[2], three[0]]); // seuls deux étaient affichés : le troisième garde sa place
+        Assert.Equal($"{three[2]},{three[1]},{three[0]}", Of(HomeLayout.Favorites));
+        var order = new List<string> { "a", "archivé", "b", "c" };
+        HomeLayout.Arrange(order, ["c", "inconnu", "a", "b"]);
+        Assert.Equal("c,archivé,a,b", string.Join(',', order));
         for (var i = 0; i < 20; i++) home.Viewed("n" + i);
         Assert.Equal(12, home.RecentItems.Count);
 

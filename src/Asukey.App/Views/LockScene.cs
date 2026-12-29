@@ -85,7 +85,7 @@ internal sealed partial class LockScene : Grid
 
     internal static DoubleAnimation Anim(DependencyObject target, string property, double to, double ms, EasingFunctionBase? ease = null)
     {
-        var a = new DoubleAnimation { To = to, Duration = TimeSpan.FromMilliseconds(ms), EasingFunction = ease ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
+        var a = new DoubleAnimation { To = to, Duration = TimeSpan.FromMilliseconds(ms), EasingFunction = ease ?? Motion.Glide() };
         Storyboard.SetTarget(a, target); Storyboard.SetTargetProperty(a, property);
         return a;
     }

@@ -27,7 +27,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Mot de passe maître refusé** : le curseur revient dans le champ, tu peux retaper sans cliquer.
 - **Un accueil** : asukey s’ouvre sur une page qui rassemble ce que tu utilises, comme sur iPhone et iPad. Suki y dit une phrase utile, et « Demander » l’appelle.
   - **Champs épinglés** : passe la souris sur un champ d’une fiche et clique sur l’épingle. Il se copie ensuite d’un clic depuis l’accueil, code 2FA compris. Les mots de passe restent masqués.
-  - **Favoris, Récents, Souvent utilisés** : des cartes à replier. « Personnaliser l’accueil » choisit lesquelles afficher et dans quel ordre. asukey ne retient que la référence des éléments ouverts, sur cet ordinateur, et tu peux l’effacer.
+  - **Favoris, Récents, Souvent utilisés** : des cartes à replier. « Personnaliser l’accueil » choisit lesquelles afficher et dans quel ordre. Fais glisser tes champs épinglés et tes favoris pour les ranger, ou utilise Ctrl+Maj+flèches. asukey ne retient que la référence des éléments ouverts, sur cet ordinateur, et tu peux l’effacer.
 - **Un nouveau visage pour Suki** : la serrure d’asukey en noir et blanc, avec deux petits yeux. Elle n’est plus sur l’écran de verrouillage : elle t’attend sur l’accueil. L’extension de navigateur a la même. Un seul interrupteur la masque, dans Réglages › Apparence.
   - **La replier** : clique sur elle, partout. Elle attend alors en bas à droite, et un autre clic la ramène.
   - **Sur une fiche** : quand un mot de passe a fuité, est trop faible ou sert à plusieurs sites, Suki le dit en tête de la fiche, avec « Le changer » et « Ignorer ». Plusieurs problèmes forment une liste.
@@ -44,6 +44,9 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - « Créer un nouveau coffre » fonctionne quand tu en as déjà un : le nouveau reçoit son propre fichier.
 - **Liste** : après une mise à la corbeille ou aux archives, l’élément voisin s’ouvre, plus le premier de la liste. Suppr met à la corbeille avec « Annuler », Début et Fin vont aux deux bouts.
   - Un identifiant sans nom d’utilisateur affiche « Sans identifiant » au lieu d’un tiret, et les archives vides ont leur message.
+  - Quand tu tries, filtres ou supprimes, les lignes glissent jusqu’à leur nouvelle place.
+  - Après une copie, une coche apparaît, et un anneau se vide jusqu’à l’effacement du presse-papiers.
+  - Les codes 2FA et le score de la Sentinelle changent en faisant rouler leurs chiffres. Si Windows coupe les animations, tout s’affiche d’un coup.
   - Les éléments s’effacent en douceur sous l’en-tête quand tu fais défiler.
   - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche, et le code affiché suit l’heure.

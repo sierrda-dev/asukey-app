@@ -36,7 +36,7 @@ internal sealed partial class Suki
             var visual = Still();
             var c = visual.Compositor;
             var slide = c.CreateVector3KeyFrameAnimation();
-            slide.InsertKeyFrame(1f, new Vector3(0, Below, 0), c.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f)));
+            slide.InsertKeyFrame(1f, new Vector3(0, Below, 0), Motion.In(c));
             slide.Duration = TimeSpan.FromMilliseconds(LeaveMs);
             var batch = c.CreateScopedBatch(CompositionBatchTypes.Animation);
             visual.StartAnimation("Translation", slide);

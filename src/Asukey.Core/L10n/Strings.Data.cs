@@ -1562,6 +1562,7 @@ public static partial class Strings
         ["Oublier les éléments ouverts récemment"] = "Forget recently opened items",
         ["Monter"] = "Move up",
         ["Descendre"] = "Move down",
+        ["Ctrl+Maj+flèches pour déplacer"] = "Ctrl+Shift+arrow keys to move",
         ["Je t'attends sur l'accueil. Ailleurs, je suis en bas à droite : clique sur moi pour un conseil."] = "I'll be waiting on Home. Elsewhere, I'm at the bottom right: click me for a tip.",
         ["Elle garde un œil sur ton coffre et te conseille. Tout est calculé sur cet ordinateur."] = "She keeps an eye on your vault and gives you tips. Everything is computed on this computer.",
         ["Cartes, papiers, documents ou clés"] = "Cards, IDs, documents or keys",
