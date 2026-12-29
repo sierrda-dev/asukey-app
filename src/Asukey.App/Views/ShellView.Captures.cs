@@ -58,6 +58,7 @@ public sealed partial class ShellView
         }
 
         // Accueil : au premier jour, puis avec des champs épinglés et des éléments ouverts.
+        _host.Settings.BrowserBridge = true; Navigate("home"); // le conseil « Connecte ton navigateur » ; aucune liaison n'est ouverte
         await Shot("accueil-neuf");
         var home = _host.Settings.Home;
         foreach (var (title, times) in new[] { ("Mutuelle Azur", 1), ("Voyages Alizé", 3), ("Marché Vert", 2), ("Nébula Mail", 5) }) for (var i = 0; i < times; i++) home.Viewed(Id(title));
@@ -76,6 +77,7 @@ public sealed partial class ShellView
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
         _host.Settings.Suki = Suki.Never; window.Suki.Configure(Suki.Never); Navigate("home"); await Shot("accueil-sans-suki");
         Navigate("all"); Select(Id("Marché Vert")); await Shot("fiche-alerte-sans-suki"); _host.Settings.Suki = Suki.Always; window.Suki.Configure(Suki.Always);
+        _host.Settings.BrowserBridge = false;
         ShowEmptyDetail(); _selected = null; Navigate("all"); await Shot("liste");
         _rowsScroll.ChangeView(null, 90, null, true); await Shot("liste-defilee"); _rowsScroll.ChangeView(null, 0, null, true);
         Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
