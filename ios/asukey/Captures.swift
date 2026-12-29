@@ -73,6 +73,8 @@ enum Captures {
             await snap("04-accueil")
             model.toggle(.newItem)
             await snap("05-nouvel-element")
+            model.sukiPage = nil
+            await wait(0.6)
             model.toggle(.account)
             await snap("06-compte")
             model.sukiPage = nil; model.openPill = nil

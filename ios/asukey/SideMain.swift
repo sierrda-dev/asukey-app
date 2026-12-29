@@ -54,7 +54,7 @@ struct SideMain: View {
                 .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 320)
         } content: {
             ListColumn(tab: model.tab)
-                .navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 420)
+                .navigationSplitViewColumnWidth(min: 370, ideal: 380, max: 420)   // « Tous les éléments » en entier
         } detail: {
             DetailColumn(tab: model.tab)
         }
@@ -150,6 +150,7 @@ private struct Sidebar: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         }
+        .ignoresSafeArea(.keyboard)   // la recherche ne tasse pas les rubriques
         .sheet(item: $managing) { m in VaultEditSheet(vaultId: m.id).environmentObject(model) }
     }
 
