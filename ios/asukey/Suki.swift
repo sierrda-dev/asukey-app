@@ -290,6 +290,7 @@ struct SukiDock: View {
         let covered = model.sukiItem.map { model.sukiInBlock($0) } ?? true
         let home = shown && !covered && !model.selecting && model.openPill == nil && !away // Réglages : elle se replie sur place, sans passer sur la barre d'onglets
         let advice = home ? model.sukiOpen : nil
+        let alone = home && advice == nil && model.toast == nil
         let corner: UnitPoint = .bottomTrailing
         ZStack(alignment: .bottomTrailing) {
             if let text = model.toast {
@@ -306,15 +307,18 @@ struct SukiDock: View {
                     .frame(maxWidth: 360, alignment: .trailing)
                     .id(a.title)
                     .transition(Motion.popping(from: corner))
-            } else if home {
-                Button { withAnimation(Motion.pop) { model.sukiOpen = model.sukiAdvice } } label: {
-                    SukiFace(mood: smiling ? .happy : model.sukiRest, width: Suki.dock, whole: true)
-                        .contentShape(Rectangle().inset(by: -4))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Suki, demander un conseil")
-                .transition(Motion.popping(from: corner))
             }
+            // Toujours en place, repliée : la retirer pendant qu'une feuille se ferme pouvait la laisser à l'écran.
+            Button { withAnimation(Motion.pop) { model.sukiOpen = model.sukiAdvice } } label: {
+                SukiFace(mood: smiling ? .happy : model.sukiRest, width: Suki.dock, whole: true)
+                    .contentShape(Rectangle().inset(by: -4))
+            }
+            .buttonStyle(.plain)
+            .scaleEffect(alone || Motion.reduced ? 1 : 0.2, anchor: corner)
+            .opacity(alone ? 1 : 0)
+            .allowsHitTesting(alone)
+            .accessibilityHidden(!alone)
+            .accessibilityLabel("Suki, demander un conseil")
         }
         .padding(.leading, 16).padding(.trailing, Suki.dockTrailing)
         .padding(.bottom, Suki.dockBottom(hSize, vSize, bar) + (model.selecting ? 24 : 0))

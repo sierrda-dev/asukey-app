@@ -49,6 +49,27 @@ fold() {
   "$WORK/duo-hinge" -d "$ID" $angle >> "$OUT/pliure.txt" 2>&1 || echo "Pliure ratée : $1" >&2
   sleep 2
 }
+# L'app s'est arrêtée toute seule : le rapport de plantage de macOS, sinon ce que le simulateur en dit.
+explain() {
+  sleep 8
+  local found=""
+  for report in "$HOME"/Library/Logs/DiagnosticReports/asukey*.ips; do
+    [ -e "$report" ] || continue
+    found=1
+    cp "$report" "$OUT/"
+    python3 -I - "$report" <<'FIN'
+import json, sys
+body = json.loads(open(sys.argv[1]).read().split("\n", 1)[1])
+print(json.dumps({k: body[k] for k in ("exception", "termination", "asi", "lastExceptionBacktrace") if k in body}, ensure_ascii=False)[:3000])
+images = body.get("usedImages", [])
+for thread in body.get("threads", []):
+    if thread.get("triggered"):
+        for f in thread["frames"][:45]:
+            print(images[f["imageIndex"]].get("name", "?"), f.get("symbol", hex(f["imageOffset"])), f.get("sourceFile", ""), f.get("sourceLine", ""))
+FIN
+  done
+  [ -n "$found" ] || xcrun simctl spawn "$ID" log show --last 3m --style compact --predicate 'eventMessage CONTAINS "dev.sierrda.asukey"' | tail -60 || true
+}
 # Écran allumé dans cette posture : l'extérieur, ou l'intérieur.
 display() { case "$1" in *-ferme) echo --display=1 ;; *-demi|*-ouvert) echo --display=3 ;; esac; }
 
@@ -68,7 +89,7 @@ while [ ! -f "$WORK/demandes/fini" ]; do
     esac
     mv "$want" "$WORK/demandes/$name.done"
   done
-  if ! kill -0 $LAUNCH 2>/dev/null; then echo "L'app s'est arrêtée"; tail -40 "$OUT/journal.txt"; exit 1; fi
+  if ! kill -0 $LAUNCH 2>/dev/null; then echo "L'app s'est arrêtée"; tail -40 "$OUT/journal.txt"; explain; exit 1; fi
   if [ $SECONDS -gt $END ]; then echo "Trop long"; tail -40 "$OUT/journal.txt"; exit 1; fi
   sleep 0.05
 done

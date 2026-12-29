@@ -502,7 +502,7 @@ struct FieldRow: View {
 
     @ViewBuilder private var text: some View {
         if hidden {
-            Text(String(repeating: "•", count: 10)).font(.system(.body, design: .monospaced).weight(.bold)).kerning(1.2).lineLimit(1)
+            Text(String(repeating: "•", count: 8)).font(.system(.body, design: .monospaced).weight(.bold)).kerning(1.2).lineLimit(1)
                 .accessibilityLabel("Masqué")
         } else if secret {
             coloredPassword(value).font(.system(.body, design: .monospaced))
