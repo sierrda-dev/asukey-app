@@ -340,7 +340,7 @@ internal sealed partial class HomeView : Grid
                 {
                     (current, var left) = Totp.Generate(value);
                     digits.Text = current.Length == 6 ? current[..3] + " " + current[3..] : current;
-                    var part = Math.Clamp(left / 30.0, 0, 1);
+                    var part = Math.Clamp((double)left / Totp.Parse(value).Period, 0, 1);
                     rest.Width = new GridLength(part, GridUnitType.Star); gone.Width = new GridLength(1 - part, GridUnitType.Star);
                 }
                 catch (FormatException) { current = ""; digits.Visibility = Visibility.Collapsed; shown.Visibility = Visibility.Visible; shown.Text = T("Clé 2FA invalide"); time.Visibility = Visibility.Collapsed; }
