@@ -183,7 +183,7 @@ public sealed partial class ShellView
     }
 
     /// <summary>
-    /// La même page pendant que sa place rétrécit, sans la rouvrir : elle doit rester centrée. D'abord comme avant, sans grille
+    /// La même page à plusieurs largeurs, sans la rouvrir : elle doit rester centrée. D'abord comme avant, sans grille
     /// dans la zone qui défile, pour vérifier que la mesure voit le défaut ; puis telle qu'elle est.
     /// </summary>
     private async Task CaptureResizeAsync(MainWindow window)

@@ -56,7 +56,7 @@ internal sealed partial class HomeView : Grid
         _head.Children.Add(_title); _head.Children.Add(_suki);
 
         var page = new StackPanel { Spacing = 20, MaxWidth = Widest, Padding = new Thickness(Side, 14, Side, 44), Children = { _head, _body } };
-        // Dans une grille, comme les autres pages : posée seule, elle gardait la place d'une fenêtre plus large, décalée et coupée à droite.
+        // Dans une grille, comme les autres pages : posée seule, elle se décalait et sortait à droite dès que la fenêtre dépassait sa largeur maximale.
         var viewer = new ScrollViewer { Content = new Grid { Children = { page } } };
         Children.Add(SlimScroll.Wrap(viewer));
 #if CAPTURES
