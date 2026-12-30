@@ -2062,5 +2062,15 @@ public static partial class Strings
         ["Pas d'identifiant à copier dans cette fiche."] = "This item has no username to copy.",
         ["Pas de mot de passe à copier dans cette fiche."] = "This item has no password to copy.",
         ["Pas de code 2FA dans cette fiche."] = "This item has no 2FA code.",
+        ["Installer ou associer"] = "Install or pair",
+        ["Installer ou associer l'extension"] = "Install or pair the extension",
+        ["Fuite"] = "Breach",
+        ["Réutilisé"] = "Reused",
+        ["À corriger"] = "Needs fixing",
+        ["Entrée lance Windows Hello."] = "Press Enter to use Windows Hello.",
+        ["Navigation"] = "Navigation",
+        ["Retour au coffre"] = "Back to vault",
+        ["Préférences"] = "Preferences",
+        ["Voir dans la Sentinelle"] = "See in Watchtower",
     };
 }

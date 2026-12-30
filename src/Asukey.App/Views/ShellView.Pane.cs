@@ -25,6 +25,7 @@ public sealed partial class ShellView
         VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
     };
     private Border? _glassLayer; // couche claire de la liste : coin arrondi seulement à côté de la barre latérale
+    private Border? _mainBg;
     private bool _sideCollapsed;
     private EventHandler<object>? _paneTick;
 
@@ -101,11 +102,12 @@ public sealed partial class ShellView
     /// <summary>Pose l'état final : largeur de colonne, éléments masqués (hors tabulation), zones cliquables.</summary>
     private void ApplyPaneState(double width)
     {
+        if (_settingsOpen) width = 0; // Réglages : la colonne de gauche est la liste des rubriques
         _sideCol.Width = new GridLength(width);
         var hidden = width <= 0;
         foreach (var p in _sideParts) p.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
-        _paneTools.Visibility = hidden ? Visibility.Visible : Visibility.Collapsed;
-        _paneTools.Opacity = hidden ? 1 : 0;
+        _paneTools.Visibility = hidden && !_settingsOpen ? Visibility.Visible : Visibility.Collapsed;
+        _paneTools.Opacity = hidden && !_settingsOpen ? 1 : 0;
         if (_glassLayer != null)
         {
             _glassLayer.CornerRadius = hidden ? new CornerRadius(0) : Theme.RadiusLayer;

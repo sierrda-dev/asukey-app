@@ -126,6 +126,8 @@ public sealed class AppSettings
     /// <summary>Sites pour lesquels « Jamais pour ce site » a été choisi (0.4.0) : domaines enregistrables, sans identifiant.</summary>
     public List<string> AutofillNeverSave { get; set; } = [];
     public List<PairedBrowser> Browsers { get; set; } = [];
+    /// <summary>Un remplissage navigateur a déjà eu lieu sur cet ordinateur (aucun secret, seulement le fait).</summary>
+    public bool FirstBrowserFill { get; set; }
 
     // SSH
     public bool SshAgent { get; set; }

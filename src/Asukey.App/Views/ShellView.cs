@@ -82,6 +82,7 @@ public sealed partial class ShellView : Grid
         ColumnDefinitions.Add(_sideCol);
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(TopHeight) });
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // destinations en fenêtre étroite
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         RequestedTheme = ElementTheme.Default;
         KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden; // pas d'infobulle « Ctrl+F » flottante
@@ -89,7 +90,7 @@ public sealed partial class ShellView : Grid
         /* ---------- Fonds (0.1.6, Fluent) : barre latérale et barre d'outils posées sur le fond Mica de la fenêtre ;
            liste et fiche sur une couche claire translucide, coin en haut à gauche arrondi. Sans Mica : fonds unis. ---------- */
         var sideBg = new Border { Background = Theme.SideBg, BorderBrush = Theme.SideLine, BorderThickness = new Thickness(0, 0, Theme.Glass ? 0 : 1, 0) };
-        Grid.SetRowSpan(sideBg, 2);
+        Grid.SetRowSpan(sideBg, 3);
         if (!Theme.Glass) _sideParts.Add(sideBg);
         if (Theme.Glass) Grid.SetColumnSpan(sideBg, 2); // fond translucide : barre latérale et barre du haut forment un seul bloc
         Children.Add(sideBg);
@@ -98,7 +99,8 @@ public sealed partial class ShellView : Grid
             : new Border { Background = Theme.Surface };
         if (Theme.Glass) _glassLayer = (Border)mainBg;
         Grid.SetColumn(mainBg, 1);
-        if (Theme.Glass) Grid.SetRow(mainBg, 1); else Grid.SetRowSpan(mainBg, 2);
+        if (Theme.Glass) Grid.SetRow(mainBg, 2); else Grid.SetRowSpan(mainBg, 3);
+        _mainBg = mainBg;
         Children.Add(mainBg);
 
         // Zone de déplacement de la fenêtre : toute la bande du haut (les contrôles restent cliquables).
@@ -132,7 +134,7 @@ public sealed partial class ShellView : Grid
         sideBody.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         sideBody.Children.Add(SlimScroll.Wrap(new ScrollViewer { Content = _side }));
         Grid.SetRow(_sideBottom, 1); sideBody.Children.Add(_sideBottom);
-        Grid.SetRow(sideBody, 1); Children.Add(sideBody);
+        Grid.SetRow(sideBody, 1); Grid.SetRowSpan(sideBody, 2); Children.Add(sideBody);
         _sideParts.Add(sideBody);
 
         /* ---------- Barre d'outils : ← [ Rechercher ] ......  [+ Nouvel élément] ---------- */
@@ -224,7 +226,9 @@ public sealed partial class ShellView : Grid
         InitBulk(); // pilule de la sélection, par-dessus la liste et la fiche
         _repeater.KeyDown += OnListKey;
         AutomationProperties.SetName(_repeater, T("Éléments"));
-        Grid.SetColumn(_main, 1); Grid.SetRow(_main, 1); Children.Add(_main);
+        InitNarrowDest();
+        Grid.SetColumn(_narrowDest, 1); Grid.SetRow(_narrowDest, 1); Children.Add(_narrowDest);
+        Grid.SetColumn(_main, 1); Grid.SetRow(_main, 2); Children.Add(_main);
 
         _window.SetDragRegion(drag, hidePane, paneMenu, showPane, _back, Search, newItem);
         InitSidebarPane();

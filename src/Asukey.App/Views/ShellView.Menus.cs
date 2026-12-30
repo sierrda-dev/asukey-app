@@ -196,9 +196,11 @@ public sealed partial class ShellView
     private void Navigate(string tag, bool record = true)
     {
         ResetNarrowOnNavigate(); EndBulk();
+        if (_settingsOpen) ApplySettingsChrome(false);
         _filter = tag;
         // La catégorie choisie reste d'une rubrique à l'autre (0.4.2) ; on la retire d'un clic dans la liste.
         BuildSidebar();
+        ApplyNarrowDest();
         StopOtpTimers();
         Search.PlaceholderText = tag.StartsWith("vault:", StringComparison.Ordinal) ? T("Rechercher dans {0}", S.Vaults.FirstOrDefault(v => v.Id == tag[6..])?.Name ?? "")
             : T("Rechercher");
@@ -250,8 +252,17 @@ public sealed partial class ShellView
         _filter = "settings";
         BuildSidebar();
         StopOtpTimers();
+        ApplySettingsChrome(true);
         ShowMain(new SettingsView(_host, _window, this, section));
         Record(true);
+    }
+
+    /// <summary>Quitte les Réglages et revient au coffre.</summary>
+    public void LeaveSettings()
+    {
+        var back = _history.Take(_historyIndex).LastOrDefault(h => h.Filter != "settings");
+        if (back.Filter is { Length: > 0 } tag) { _selected = back.Selected; Navigate(tag); if (back.Selected != null) { Select(back.Selected, record: false); ShowNarrowDetail(); } }
+        else Navigate("home");
     }
 
     public void OpenItem(string id)

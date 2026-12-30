@@ -52,7 +52,22 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _nav.SizeChanged += (_, _) => MarkSection(glide: false);
-        var navScroll = new ScrollViewer { Content = new Grid { Children = { _mark, _nav } }, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };
+        var back = new Button
+        {
+            Content = Ui.H(8, Ui.Icon("\uE72B", 14, Theme.AccentText), new TextBlock { Text = T("Retour au coffre"), FontSize = Theme.Body, Foreground = Theme.AccentText }),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(14, 8, 12, 8), Margin = new Thickness(10, 12, 10, 0), CornerRadius = Theme.Pill(38), BorderThickness = new Thickness(0),
+        };
+        Ui.Paint(back, Theme.Transparent, Theme.Hover, Theme.AccentText);
+        AutomationProperties.SetName(back, T("Retour au coffre"));
+        back.Click += (_, _) => _shell.LeaveSettings();
+        var navHost = new Grid();
+        navHost.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        navHost.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        navHost.Children.Add(back);
+        var navInner = new Grid { Children = { _mark, _nav } };
+        Grid.SetRow(navInner, 1); navHost.Children.Add(navInner);
+        var navScroll = new ScrollViewer { Content = navHost, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };
         g.Children.Add(SlimScroll.Wrap(navScroll));
         var content = _scroll = new ScrollViewer { Content = new Grid { Children = { _root } } }; // la grille garde la page centrée dans une fenêtre large
         Grid.SetColumn(content, 1); g.Children.Add(SlimScroll.Wrap(content));
@@ -193,33 +208,33 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         MarkSection(glide: false);
     }
 
-    // Groupes (revue UX) : Protection → Données → Application → Avancé (SSH, journal).
+    // Quotidien d'abord : Sécurité, Navigateur, Données, Préférences. Mode voyage, clés SSH et journal plus bas.
     private static readonly string[][] NavGroups =
     [
         ["Sécurité", "Confidentialité", "Accès d'urgence"],
-        ["Synchronisation", "Sauvegardes", "Importer et exporter", "Mode voyage"],
-        ["Navigateur", "Clés d'accès", "Générateur", "Apparence"],
-        ["Clés SSH", "Journal d'activité"],
+        ["Navigateur", "Clés d'accès"],
+        ["Synchronisation", "Sauvegardes", "Importer et exporter"],
+        ["Générateur", "Apparence", "À propos"],
+        ["Mode voyage", "Clés SSH", "Journal d'activité"],
     ];
 
     private static int NavOrder(string section)
     {
-        if (section == T("À propos")) return 1000;
         for (var g = 0; g < NavGroups.Length; g++)
         {
             var i = Array.FindIndex(NavGroups[g], n => T(n) == section);
             if (i >= 0) return g * 100 + i;
         }
-        return 290; // fin du groupe Application
+        return 390;
     }
 
     private static string NavGroup(string section) => NavOrder(section) switch
     {
-        < 100 => T("Protection"),
-        < 200 => T("Données"),
-        < 300 => T("Application"),
-        < 1000 => T("Avancé"),
-        _ => "",
+        < 100 => T("Sécurité"),
+        < 200 => T("Navigateur"),
+        < 300 => T("Données"),
+        < 400 => T("Préférences"),
+        _ => T("Avancé"),
     };
 
     /// <summary>Icône d'une rubrique.</summary>

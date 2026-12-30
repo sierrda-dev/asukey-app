@@ -33,6 +33,7 @@ public sealed partial class LockView : Grid
     private readonly Button _unlock;
     private readonly Button _hello;
     private readonly Button _securityKey; // clé de sécurité FIDO2 (0.4.1)
+    private readonly TextBlock _helloHint = new() { FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Visibility = Visibility.Collapsed };
     private int _failures;
 
     public LockView(AppHost host, MainWindow window, bool afterLock = false)
@@ -154,7 +155,7 @@ public sealed partial class LockView : Grid
         // Aide : Windows Hello exigeant d'abord le mot de passe, oubli.
         var hint = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         var keys = _host.SecurityKeysForVault.Count > 0;
-        if (_host.HelloAllowedNow) { _hello.Visibility = Visibility.Visible; orLine.Visibility = Visibility.Visible; hint.Visibility = Visibility.Collapsed; }
+        if (_host.HelloAllowedNow) { _hello.Visibility = Visibility.Visible; orLine.Visibility = Visibility.Visible; hint.Visibility = Visibility.Collapsed; _helloHint.Text = T("Entrée lance Windows Hello."); _helloHint.Visibility = Visibility.Visible; }
         if (_host.SecurityKeyAllowedNow) { _securityKey.Visibility = Visibility.Visible; orLine.Visibility = Visibility.Visible; hint.Visibility = Visibility.Collapsed; }
         if (_hello.Visibility == Visibility.Visible || _securityKey.Visibility == Visibility.Visible) hint.Visibility = Visibility.Collapsed;
         else if (_host.Settings.HelloBlob != null && keys) hint.Text = T("Saisis ton mot de passe maître pour réactiver Windows Hello et ta clé de sécurité.");
@@ -168,7 +169,7 @@ public sealed partial class LockView : Grid
         stack.Children.Add(halo);
         stack.Children.Add(title);
         stack.Children.Add(subtitle);
-        stack.Children.Add(Ui.V(14, Ui.V(8, _hello, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint)); // sans carte depuis 1.0.0
+        stack.Children.Add(Ui.V(14, Ui.V(8, _hello, _helloHint, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint)); // sans carte depuis 1.0.0
         stack.Children.Add(forgot);
         stack.Width = 340;
         stack.HorizontalAlignment = HorizontalAlignment.Center; stack.VerticalAlignment = VerticalAlignment.Center;
@@ -194,8 +195,8 @@ public sealed partial class LockView : Grid
             if (_hello.Visibility != Visibility.Visible) { _pw.Focus(FocusState.Programmatic); return; }
             if (!afterLock) { _ = HelloAsync(); return; }
             // Coffre qu'on vient de verrouiller (1.0.1) : Windows Hello ne se lance pas tout de suite. La caméra le
-            // rouvrait aussitôt quand on restait devant l'écran. Entrée le lance, ou revenir plus tard sur la fenêtre.
-            _pw.Focus(FocusState.Programmatic);
+            // rouvrait aussitôt quand on restait devant l'écran. Le bouton Hello est le premier geste ; Entrée le lance.
+            _hello.Focus(FocusState.Programmatic);
             _left = Native.GetForegroundWindow() != _window.Hwnd; // verrouillé en réduisant la fenêtre, ou pendant qu'elle est derrière
             _window.Activated += OnReturn;
         };
