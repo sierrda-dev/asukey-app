@@ -57,7 +57,11 @@ internal sealed partial class HomeView : Grid
 
         var page = new StackPanel { Spacing = 20, MaxWidth = Widest, Padding = new Thickness(Side, 14, Side, 44), Children = { _head, _body } };
         // Dans une grille, comme les autres pages : posée seule, elle gardait la place d'une fenêtre plus large, décalée et coupée à droite.
-        Children.Add(SlimScroll.Wrap(new ScrollViewer { Content = new Grid { Children = { page } } }));
+        var viewer = new ScrollViewer { Content = new Grid { Children = { page } } };
+        Children.Add(SlimScroll.Wrap(viewer));
+#if CAPTURES
+        CaptureBare = () => { ((Grid)viewer.Content).Children.Clear(); viewer.Content = page; };
+#endif
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
         Loaded += (_, _) => { if (!_shell.HomeShown) { _shell.HomeShown = true; Unfold(); } Arrive(); RunClock(); };
         Unloaded += (_, _) => { _clock?.Stop(); _clock = null; };
@@ -99,6 +103,9 @@ internal sealed partial class HomeView : Grid
         var left = _body.TransformToVisual(this).TransformPoint(default).X;
         return (left, left + _body.ActualWidth);
     }
+
+    /// <summary>L'ancienne structure, page posée seule dans la zone qui défile.</summary>
+    internal Action CaptureBare { get; }
 #endif
 
     /* ================= Suki ================= */

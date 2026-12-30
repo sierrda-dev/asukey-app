@@ -183,32 +183,32 @@ public sealed partial class ShellView
     }
 
     /// <summary>
-    /// La même page pendant que la fenêtre rétrécit, sans la rouvrir : elle doit rester centrée. À côté, une page posée sans
-    /// grille dans la zone qui défile, pour savoir si le défaut existe encore dans WinUI.
+    /// La même page pendant que sa place rétrécit, sans la rouvrir : elle doit rester centrée. D'abord comme avant, sans grille
+    /// dans la zone qui défile, pour vérifier que la mesure voit le défaut ; puis telle qu'elle est.
     /// </summary>
     private async Task CaptureResizeAsync(MainWindow window)
     {
-        static double Left(FrameworkElement e, UIElement of) => e.TransformToVisual(of).TransformPoint(default).X;
         async Task Log(string line) => await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), line + "\n");
-        var bare = new StackPanel { MaxWidth = 900, Children = { new Border { Height = 2000 } } };
-        var viewer = new ScrollViewer { Content = bare };
-        var other = new Window { Content = viewer };
-        foreach (var w in new[] { 1800, 1500, 1200 })
+        foreach (var bare in new[] { true, false })
         {
-            other.AppWindow.Resize(new(w, 700)); if (w == 1800) other.Activate(); await Task.Delay(500);
-            await Log($"sans grille, {viewer.ActualWidth:0} : à {Left(bare, viewer):0}, attendu {Math.Max(0, (viewer.ActualWidth - 900) / 2):0}");
+            Navigate("home"); var page = (HomeView)_main.Child; if (bare) page.CaptureBare();
+            // La largeur est donnée à la page : l'écran de la machine peut être plus petit que celui d'Eric.
+            page.HorizontalAlignment = HorizontalAlignment.Left;
+            foreach (var w in new[] { 1604, 1303, 1100, 1604, 1000, 780 })
+            {
+                page.Width = w; await Task.Delay(500);
+                var (at, right) = page.CaptureEdges();
+                await Log($"accueil {(bare ? "sans" : "avec")} grille, {w} : marges {at:0} et {w - right:0}{(Math.Abs(at - (w - right)) > 2 ? " DÉCALÉ" : "")}");
+            }
         }
-        other.Close(); window.Activate();
         window.AppWindow.Resize(new(1900, 860)); await Task.Delay(300); Navigate("home"); await Task.Delay(600);
-        foreach (var (w, folded) in new[] { (1900, false), (1300, false), (1300, true), (1900, true), (1250, true), (1320, false) })
+        foreach (var (w, folded) in new[] { (1900, false), (1300, false), (1300, true), (1900, true), (1320, false) })
         {
             window.AppWindow.Resize(new(w, 860)); SetSidebarCollapsed(folded); await Task.Delay(700);
-            var page = (HomeView)_main.Child;
-            var (at, right) = page.CaptureEdges();
-            await Log($"accueil, {page.ActualWidth:0} : de {at:0} à {right:0}, marges {at:0} et {page.ActualWidth - right:0}");
+            var page = (HomeView)_main.Child; var (at, right) = page.CaptureEdges();
+            await Log($"fenêtre {w}, page {page.ActualWidth:0} : marges {at:0} et {page.ActualWidth - right:0}");
             await ShotAsync(window, $"accueil-retreci-{w}-{(folded ? "sans-barre" : "barre")}");
         }
-        window.AppWindow.Resize(new(1320, 860)); await Task.Delay(300);
     }
 
     /// <summary>
