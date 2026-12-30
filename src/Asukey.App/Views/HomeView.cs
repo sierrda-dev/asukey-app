@@ -354,9 +354,8 @@ internal sealed partial class HomeView : Grid
         if (!Theme.HighContrast) Ui.Paint(go, Theme.White, new SolidColorBrush(Theme.Parse("#E9E4FF")), new SolidColorBrush(Theme.Parse("#3A2AA8")));
         go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new Thickness(0, 10, 0, 0);
         var text = Ui.V(4, Line(HasFace ? T("Le conseil de Suki") : T("Conseil"), Theme.Caption, true), Line(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), Theme.BodyLarge, true), go);
-        text.Margin = new Thickness(22, 18, HasFace ? 190 : 60, 20);
+        text.Margin = new Thickness(22, 18, 60, 20);
         var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = new CornerRadius(20), Children = { text } };
-        if (HasFace) g.Children.Add(new SukiFace(64, Mood.Happy, bare: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 64, 18) });
         var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);
         AutomationProperties.SetName(close, T("Ne plus afficher ce conseil")); ToolTipService.SetToolTip(close, T("Ne plus afficher ce conseil"));

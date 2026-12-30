@@ -160,10 +160,10 @@ public sealed partial class ShellView
         await Menu(_paneTools.Children.OfType<Button>().First(), "fenetre-etroite-compte");
         TogglePick(Id("Voyages Alizé")); await Shot("fenetre-etroite-selection"); EndBulk();
         ShowNarrowDetail(); await Shot("fenetre-etroite-fiche");
-        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-etroite-options");
+        await Task.Delay(400); ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fenetre-etroite-options", 600); await Shot("fenetre-etroite-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
         Navigate("watchtower"); await Shot("fenetre-etroite-sentinelle");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1600, 860)); Navigate("all"); Select(Id("Nébula Mail"));
-        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-large-options");
+        await Task.Delay(900); ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fenetre-large-options", 600); await Shot("fenetre-large-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
         await ((ItemDetail)_detail.Content).CaptureArchiveAsync(); await Shot("message-annuler");
         // Suki s'en va en entrant dans les réglages, y laisse les messages sans visage, et remonte au retour.
         await Task.Delay(10500); // « Annuler » est passé

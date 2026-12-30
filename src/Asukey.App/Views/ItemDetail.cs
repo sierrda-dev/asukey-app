@@ -834,7 +834,7 @@ public sealed class ItemDetail : Grid
         AutomationProperties.SetName(b, T("Options"));
         var menu = ActionPill.Floating(m => { AutomationProperties.SetName(m, T("Options")); FillOptions(m, canEdit); }, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Left);
         b.Flyout = menu;
-        ToggleOptions = () => { if (menu.IsOpen) menu.Hide(); else menu.ShowAt(b); };
+        ToggleOptions = () => { if (menu.IsOpen) menu.Hide(); else if (b.XamlRoot != null) menu.ShowAt(b); };
         return b;
     }
 
