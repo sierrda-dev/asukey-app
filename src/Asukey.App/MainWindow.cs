@@ -29,6 +29,7 @@ public sealed class MainWindow : Window
     /// <summary>Source des changements de thème de Windows (0.3.0), gardée en vie pour que l'abonnement tienne.</summary>
     private readonly Windows.UI.ViewManagement.UISettings _uiSettings = new();
     private FrameworkElement[] _interactive = [];
+    private FrameworkElement? _cover; // menu ouvert sur la barre de titre
     public ShellView? Shell { get; private set; }
 
     private readonly TrayIcon _tray;
@@ -154,7 +155,7 @@ public sealed class MainWindow : Window
             if (Root.XamlRoot == null) return;
             var scale = Root.XamlRoot.RasterizationScale;
             var rects = new List<RectInt32>();
-            foreach (var e in _interactive)
+            foreach (var e in _cover is { } cover ? [.. _interactive, cover] : _interactive)
             {
                 if (e.Visibility != Visibility.Visible || e.ActualWidth <= 0 || e.XamlRoot == null) continue;
                 var r = e.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, e.ActualWidth, e.ActualHeight));
@@ -165,6 +166,9 @@ public sealed class MainWindow : Window
         }
         catch (Exception e) when (e is ArgumentException or System.Runtime.InteropServices.COMException) { Diagnostics.Log("Barre de titre : " + e.Message); }
     }
+
+    /// <summary>Un menu s'ouvre sur la barre de titre : il reste cliquable partout. Null quand il se ferme.</summary>
+    public void Cover(FrameworkElement? menu) { _cover = menu; RefreshRegions(); }
 
     public void RefreshRegions() => DispatcherQueue.TryEnqueue(UpdateRegions);
 

@@ -20,6 +20,7 @@ internal sealed class DragSort
     private readonly Grid _grid;
     private readonly List<FrameworkElement> _tiles;
     private readonly int _columns;
+    private readonly bool _backed; // un fond sous la tuile en main ; inutile quand elle est déjà pleine
     private readonly Action<IReadOnlyList<FrameworkElement>> _sorted;
 
     private FrameworkElement? _held;
@@ -32,9 +33,9 @@ internal sealed class DragSort
     /// <summary>Une tuile est en main : le clic qui suit le relâchement ne compte pas.</summary>
     public static bool Busy { get; private set; }
 
-    public DragSort(Grid grid, IEnumerable<FrameworkElement> tiles, int columns, Action<IReadOnlyList<FrameworkElement>> sorted)
+    public DragSort(Grid grid, IEnumerable<FrameworkElement> tiles, int columns, Action<IReadOnlyList<FrameworkElement>> sorted, bool plate = true)
     {
-        _grid = grid; _tiles = [.. tiles]; _columns = columns; _sorted = sorted;
+        _grid = grid; _tiles = [.. tiles]; _columns = columns; _sorted = sorted; _backed = plate;
         if (_tiles.Count < 2) return;
         foreach (var tile in _tiles) Watch(tile);
 #if CAPTURES
@@ -83,7 +84,7 @@ internal sealed class DragSort
         _from = _to = _tiles.IndexOf(_held!);
         if (_plate != null) _grid.Children.Remove(_plate);
         var round = _held is Control c ? c.CornerRadius.TopLeft : 0;
-        _plate = new Border { Background = Theme.Surface, BorderBrush = Theme.Line, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(round + 4), Margin = new Thickness(-4), IsHitTestVisible = false };
+        _plate = new Border { Background = _backed ? Theme.Surface : Theme.Transparent, BorderBrush = Theme.Line, BorderThickness = new Thickness(_backed ? 1 : 0), CornerRadius = new CornerRadius(round + 4), Margin = new Thickness(-4), IsHitTestVisible = false };
         Under(_from); _grid.Children.Add(_plate);
         Canvas.SetZIndex(_plate, 1); Canvas.SetZIndex(_held, 2);
         Motion.Bump(_plate, 1, 1.04f);

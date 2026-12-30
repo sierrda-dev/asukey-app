@@ -817,13 +817,30 @@ public sealed class ItemDetail : Grid
     internal Action? ToggleOptions { get; private set; }
 
     /// <summary>
-    /// « Options » (1.0.0) : remplace le menu « ⋯ ». Un clic fait sortir une pilule sous la barre, comme sur
-    /// iPhone, et la fiche descend pour lui faire place : « Modifier » et « Options » restent visibles. Un deuxième clic
-    /// sur « Options », ou Échap, la referme.
+    /// « Options » (1.0.0) : remplace le menu « ⋯ ». Un clic fait sortir une pilule du bouton, sur la barre de la fiche
+    /// (1.0.1) : la fiche ne bouge pas. Un deuxième clic sur « Options », ou Échap, la referme.
     /// </summary>
     private Button? Options(bool canEdit)
     {
-        var pill = new ActionPill { Picked = () => ToggleOptions?.Invoke() };
+        var probe = new ActionPill(); FillOptions(probe, canEdit);
+        if (probe.Count == 0) return null;
+        var b = new Button
+        {
+            Content = new TextBlock { Text = T("Options"), FontSize = Theme.Body, Foreground = Theme.Ink2 },
+            MinHeight = 32, Padding = new Thickness(12, 0, 12, 0),
+            VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+        };
+        Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
+        AutomationProperties.SetName(b, T("Options"));
+        var menu = ActionPill.Floating(m => { AutomationProperties.SetName(m, T("Options")); FillOptions(m, canEdit); }, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Left);
+        b.Flyout = menu;
+        ToggleOptions = () => { if (menu.IsOpen) menu.Hide(); else menu.ShowAt(b); };
+        return b;
+    }
+
+    private void FillOptions(ActionPill pill, bool canEdit)
+    {
+        if (_host.Session == null) return;
         if (canEdit && _it.Pending == null && _it.Field("password").Length > 0) pill.Add(T("Changer"), T("Changer le mot de passe"), "\uE8D7", () => _shell.ChangePasswordGuided(_it.Id));
         if (S.Policy.AllowSecureSend) pill.Add(T("Envoyer"), T("Envoi sécurisé…"), "\uE724", () => _host.Run(SendAsync()));
         var shares = ShareFlows.ItemActions(_host, _shell, _it);
@@ -852,39 +869,6 @@ public sealed class ItemDetail : Grid
             else pill.Add(T("Archiver"), T("Archiver"), "\uE7B8", () => _host.Run(ArchiveAsync(true)));
             pill.Add(T("Corbeille"), T("Mettre à la corbeille"), "\uE74D", () => _host.Run(TrashAsync()), danger: true);
         }
-        if (pill.Count == 0) return null;
-        AutomationProperties.SetName(pill, T("Options"));
-
-        // La pilule s'aligne à droite, sous le bouton « Options ». Une colonne vide prend le reste de la largeur.
-        var holder = new Grid { Margin = new Thickness(16, 2, 16, 10) };
-        holder.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        holder.Children.Add(pill);
-        holder.SizeChanged += (_, e) => pill.Margin = new Thickness(Math.Max(0, e.NewSize.Width - pill.Wanted), 0, 0, 0);
-        var panel = new Unroll(holder);
-        Grid.SetRow(panel, 1); Children.Add(panel);
-
-        var b = new Button
-        {
-            Content = new TextBlock { Text = T("Options"), FontSize = Theme.Body, Foreground = Theme.Ink2 },
-            MinHeight = 32, Padding = new Thickness(12, 0, 12, 0),
-            VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
-        };
-        void Look()
-        {
-            Ui.Paint(b, panel.IsOpen ? Theme.Hover : Theme.Transparent, Theme.Hover, Theme.Ink2);
-            AutomationProperties.SetItemStatus(b, panel.IsOpen ? T("Déplié") : T("Replié"));
-        }
-        ToggleOptions = () => { panel.Toggle(); Motion.Pop(pill, panel.IsOpen, 44); Look(); };
-        AutomationProperties.SetName(b, T("Options"));
-        Look();
-        b.Click += (_, _) => ToggleOptions();
-        void Escape(object s, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
-        {
-            if (e.Key != Windows.System.VirtualKey.Escape || !panel.IsOpen) return;
-            e.Handled = true; ToggleOptions(); b.Focus(FocusState.Programmatic);
-        }
-        b.KeyDown += Escape; pill.KeyDown += Escape;
-        return b;
     }
 
     /* ---------- Aperçu des pièces jointes (0.0.7) ---------- */

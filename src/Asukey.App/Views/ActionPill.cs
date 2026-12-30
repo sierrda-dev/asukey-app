@@ -124,7 +124,8 @@ internal sealed partial class ActionPill : Grid
     }
 
     /// <summary>
-    /// Pilule flottante au-dessus ou au-dessous d'un bouton. <paramref name="fill"/> la remplit à chaque ouverture. Un clic
+    /// Pilule flottante au-dessus d'un bouton ou, dans une barre, à côté de lui (1.0.1) : elle sort du bouton, sur la barre
+    /// elle-même, et ne recouvre ni ne déplace la page. <paramref name="fill"/> la remplit à chaque ouverture. Un clic
     /// ailleurs, sur le bouton, ou Échap la referme.
     /// </summary>
     public static Flyout Floating(Action<ActionPill> fill, FlyoutPlacementMode placement)
@@ -141,18 +142,29 @@ internal sealed partial class ActionPill : Grid
         style.Setters.Add(new Setter(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));
         var f = new Flyout { Placement = placement, FlyoutPresenterStyle = style, AreOpenCloseAnimationsEnabled = false, Content = new Border() };
         var up = placement is FlyoutPlacementMode.Top or FlyoutPlacementMode.TopEdgeAlignedLeft or FlyoutPlacementMode.TopEdgeAlignedRight;
+        var left = placement == FlyoutPlacementMode.Left;
+        var beside = left || placement == FlyoutPlacementMode.Right;
         f.Opening += (_, _) =>
         {
             var pill = new ActionPill { Picked = f.Hide };
             fill(pill);
             var room = (f.Target?.XamlRoot ?? f.XamlRoot)?.Size.Width / Theme.Zoom ?? pill.Wanted + 24;
+            if (beside && f.Target is FrameworkElement target)
+            {
+                // La place de ce côté du bouton ; trop étroite, la pilule passe dessous.
+                var at = target.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, target.ActualWidth, target.ActualHeight));
+                var free = (left ? at.Left / Theme.Zoom : room - at.Right / Theme.Zoom) - 16;
+                f.Placement = free >= pill.Wanted * 0.6 ? placement : FlyoutPlacementMode.Bottom;
+                if (f.Placement == placement) room = free + 36;
+            }
+            // Pas de marge sur la pilule : l'ombre suivrait la marge et non son contour.
             pill.Width = Math.Min(pill.Wanted, room - 36);
-            // Trop près du bord droit, la fenêtre pousse la pilule contre lui : on garde le même vide qu'ailleurs.
-            if (f.Target is { } target && target.TransformToVisual(null).TransformPoint(default).X / Theme.Zoom + pill.Width > room - 24)
-                pill.Margin = new Thickness(0, 0, 24, 0);
             f.Content = pill;
-            Motion.Pop(pill, open: true, 32, fromLeft: true, fromBottom: up);
+            Motion.Pop(pill, open: true, beside ? 0 : 32, fromLeft: !left, fromBottom: up, fromMiddle: beside);
         };
+        // Sur la barre de titre, Windows prendrait les clics entre deux boutons pour un déplacement de la fenêtre.
+        f.Opened += (_, _) => App.Window.Cover(f.Content as FrameworkElement);
+        f.Closed += (_, _) => App.Window.Cover(null);
         return f;
     }
 }

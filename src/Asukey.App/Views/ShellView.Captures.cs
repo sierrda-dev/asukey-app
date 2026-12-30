@@ -88,9 +88,9 @@ public sealed partial class ShellView
         await CaptureResizeAsync(window);
         // Un changement de mot de passe commencé : Suki en parle sur l'accueil, et se replie comme ailleurs.
         await _host.VaultAsync(() => S.SetPendingPassword(Id("Marché Vert"), "Nouveau-mot-de-passe-1"));
-        Navigate("home"); await Shot("accueil-changement"); Press(_main.Child, T("Replier Suki"), whole: true); await Shot("accueil-changement-replie");
-        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"changement commencé, Suki repliée : {SukiFolded}\n");
-        FoldSuki(false); await _host.VaultAsync(() => S.SetPendingPassword(Id("Marché Vert"), null));
+        Navigate("home"); await Shot("accueil-changement"); window.Suki.CaptureAsk(); await Task.Delay(400); await Shot("accueil-changement-conseil"); Press(window.Suki, T("Replier Suki"), whole: true); await Shot("accueil-changement-replie");
+        await Menu(_newItem, "accueil-nouvel-element"); Navigate("watchtower"); await Menu(_newItem, "sentinelle-nouvel-element"); Navigate("home");
+        await _host.VaultAsync(() => S.SetPendingPassword(Id("Marché Vert"), null));
         _host.Settings.Suki = Suki.Never; window.Suki.Configure(Suki.Never); Navigate("home"); await Shot("accueil-sans-suki");
         Navigate("all"); Select(Id("Marché Vert")); await Shot("fiche-alerte-sans-suki"); _host.Settings.Suki = Suki.Always; window.Suki.Configure(Suki.Always);
         _host.Settings.BrowserBridge = false;
@@ -98,7 +98,7 @@ public sealed partial class ShellView
         _rowsScroll.ChangeView(null, 90, null, true); await Shot("liste-defilee"); _rowsScroll.ChangeView(null, 0, null, true);
         Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
         Select(Id("Nébula Mail")); await Shot("fiche");
-        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options"); ((ItemDetail)_detail.Content).ToggleOptions!(); await window.Suki.CaptureAlignAsync(_detail, _out);
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-alerte-options"); await Shot("fiche-alerte-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
         await Menu(_newItem, "fiche-alerte-nouvel-element");
@@ -435,6 +435,25 @@ internal sealed partial class Suki
 {
     /// <summary>Comme un clic sur Suki au repos.</summary>
     internal void CaptureAsk() { _open = Ask?.Invoke(); Refresh(); }
+
+    /// <summary>Écart entre la fin du mot « Options » et le bord droit de sa tête.</summary>
+    internal async Task CaptureAlignAsync(DependencyObject detail, string to)
+    {
+        static TextBlock? Find(DependencyObject at)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+            {
+                var child = VisualTreeHelper.GetChild(at, i);
+                if (child is TextBlock t && t.Text == T("Options")) return t;
+                if (Find(child) is { } found) return found;
+            }
+            return null;
+        }
+        if (Find(detail) is not { } word || _coin.Content is not SukiFace face) return;
+        var end = word.TransformToVisual(null).TransformPoint(new(word.ActualWidth, 0)).X;
+        var head = face.TransformToVisual(null).TransformPoint(new(face.ActualWidth * 32 / 34, 0)).X;
+        await File.AppendAllTextAsync(Path.Combine(to, "controles.txt"), $"fin d'Options : {end:0.0}, tête de Suki : {head:0.0} ({_coin.Visibility})\n");
+    }
 }
 
 public sealed partial class LockView

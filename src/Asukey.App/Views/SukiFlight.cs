@@ -8,8 +8,8 @@ using Windows.Foundation;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Le coffre s'ouvre (1.0.1) : à la fin du premier démarrage, Suki glisse jusqu'à la pilule de
-/// l'accueil.
+/// Le coffre s'ouvre (1.0.1) : à la fin du premier démarrage, Suki glisse jusqu'à sa place,
+/// en bas à droite.
 /// </summary>
 internal sealed partial class Suki
 {
@@ -19,8 +19,17 @@ internal sealed partial class Suki
     /// <summary>D'où elle part (son dessin entier, position dans la fenêtre), juste avant que le coffre s'affiche.</summary>
     public void ArriveFrom(Rect? from) => _arrival = from is { Width: > 0 } r ? (r, Environment.TickCount64) : null;
 
-    /// <summary>Elle rejoint <paramref name="to"/>, son visage sur l'accueil qui vient de s'afficher. Faux si elle n'arrive de nulle part.</summary>
-    public bool LandOn(SukiFace to, Grid root)
+    /// <summary>L'accueil vient de s'afficher : si elle arrive du premier démarrage, elle rejoint sa place et sourit un instant.</summary>
+    public void Land(Grid root)
+    {
+        if (_arrival == null || _coin.Visibility != Visibility.Visible || _coin.Content is not SukiFace) return;
+        _ = SettleFaceAsync(1300);
+        _coin.UpdateLayout();
+        LandOn((SukiFace)_coin.Content, root);
+    }
+
+    /// <summary>Elle rejoint <paramref name="to"/>. Faux si elle n'arrive de nulle part.</summary>
+    private bool LandOn(SukiFace to, Grid root)
     {
         if (_arrival is not { } a) return false;
         _arrival = null;

@@ -25,12 +25,13 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Verrouillage plus sûr** : asukey se verrouille et efface la clé même si le dernier enregistrement échoue. Windows Hello ne se relance plus aussitôt après, la caméra pouvait rouvrir le coffre dans la seconde.
   - Appuie sur Entrée, ou reviens plus tard sur la fenêtre, pour relancer Windows Hello.
   - **Mot de passe maître refusé** : le curseur revient dans le champ, tu peux retaper sans cliquer.
-- **Un accueil** : asukey s’ouvre sur une page qui rassemble ce que tu utilises, comme sur iPhone et iPad. Suki y dit une phrase utile, et « Demander » l’appelle.
+- **Un accueil** : asukey s’ouvre sur une page qui rassemble ce que tu utilises, comme sur iPhone et iPad. Suki y reste en bas à droite : un clic, et elle dit par quoi commencer.
   - **Champs épinglés** : passe la souris sur un champ d’une fiche et clique sur l’épingle. Il se copie ensuite d’un clic depuis l’accueil, code 2FA compris. Les mots de passe restent masqués.
   - **Favoris, Récents, Souvent utilisés** : des cartes à replier. « Personnaliser l’accueil » choisit lesquelles afficher et dans quel ordre. Fais glisser tes champs épinglés et tes favoris pour les ranger, ou utilise Ctrl+Maj+flèches. asukey ne retient que la référence des éléments ouverts, sur cet ordinateur, et tu peux l’effacer.
 - **Un nouveau visage pour Suki** : la serrure d’asukey en noir et blanc, avec deux petits yeux. Elle n’est plus sur l’écran de verrouillage : elle t’attend sur l’accueil. L’extension de navigateur a la même. Un seul interrupteur la masque, dans Réglages › Apparence.
-  - **La replier** : clique sur sa pilule, partout. Elle attend alors en bas à droite, et un autre clic la ramène.
+  - **La replier** : dans la Sentinelle ou sur une fiche, clique sur sa pilule. Elle attend alors en bas à droite, et un autre clic la ramène.
   - **Sur une fiche** : quand un mot de passe a fuité, est trop faible ou sert à plusieurs sites, Suki le dit en tête de la fiche, avec « Le changer » et « Ignorer ». Plusieurs problèmes forment une liste.
+  - **Des menus qui ne bougent plus la page** : « Nouvel élément », « Filtrer » et « Options » s’ouvrent à côté de leur bouton.
   - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo et menus en bleu profond. Sur l’accueil, les champs épinglés deviennent bleu vif, et un trait jaune montre le temps qui reste à un code 2FA.
 - **Suki partout** : appelle Suki depuis n’importe quelle application avec **Ctrl+Maj+Espace**, ou d’un clic sur l’icône d’asukey près de l’heure. Sa pilule s’ouvre au-dessus de ce que tu fais, puis te rend le clavier. Elle remplace la recherche rapide.
   - **Demande à Suki** : « code » et le nom d’un site, « un mot de passe solide », « ajoute une carte », « qu’est-ce qui expire bientôt ? ». Elle propose, Entrée copie ou ouvre. Rien n’est copié avant.

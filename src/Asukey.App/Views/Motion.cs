@@ -222,7 +222,7 @@ internal static class Motion
     /// Pilule qui sort d'un bouton (1.0.0) : elle grandit avec un léger rebond depuis un point de son bord haut (ou
     /// bas), à <paramref name="inset"/> px de la droite (ou de la gauche), et y retourne en se fermant.
     /// </summary>
-    public static void Pop(FrameworkElement e, bool open, float inset, bool fromLeft = false, bool fromBottom = false)
+    public static void Pop(FrameworkElement e, bool open, float inset, bool fromLeft = false, bool fromBottom = false, bool fromMiddle = false)
     {
         Visual? visual = null;
         try
@@ -232,7 +232,7 @@ internal static class Motion
             if (!Enabled) { visual.Scale = Vector3.One; visual.Opacity = 1; return; }
             var c = visual.Compositor;
             // La largeur n'est connue qu'après la mise en page : le point de départ la suit.
-            var center = c.CreateExpressionAnimation($"Vector3({(fromLeft ? "r" : "this.Target.Size.X - r")}, {(fromBottom ? "this.Target.Size.Y" : "0")}, 0)");
+            var center = c.CreateExpressionAnimation($"Vector3({(fromLeft ? "r" : "this.Target.Size.X - r")}, {(fromMiddle ? "this.Target.Size.Y / 2" : fromBottom ? "this.Target.Size.Y" : "0")}, 0)");
             center.SetScalarParameter("r", inset);
             visual.StartAnimation("CenterPoint", center);
             var small = new Vector3(0.25f, 0.25f, 1);

@@ -10,7 +10,7 @@ public sealed partial class ShellView
 {
     private void InitSuki()
     {
-        _window.Suki.Ask = SukiAdviceNow; _window.Suki.Unfold = () => FoldSuki(false);
+        _window.Suki.Ask = SukiAdviceNow; _window.Suki.Unfold = () => FoldSuki(false); _window.Suki.Call = () => _window.Pill.Call(null);
         UpdateSuki();
     }
 
@@ -23,7 +23,7 @@ public sealed partial class ShellView
         _host.SaveSettings();
         switch (_main.Child)
         {
-            case HomeView home: home.Refresh(); break;
+            case HomeView: break;
             case WatchtowerView watch: watch.Redraw(); break;
             default: RefreshDetail(); break;
         }
@@ -39,11 +39,13 @@ public sealed partial class ShellView
     {
         if (_host.Session == null) return;
         if (_main.Child is SettingsView) { _window.Suki.Settle(false, away: true); return; }
-        // L'accueil et la Sentinelle ont déjà son visage en tête de page.
-        if (_main.Child is HomeView or WatchtowerView) 
+        // L'accueil : toujours en bas à droite, elle ne se déplace pas.
+        if (_main.Child is HomeView) { _window.Suki.Settle(true, HomeAdvice().Mood); return; }
+        // La Sentinelle a déjà son visage en tête de page.
+        if (_main.Child is WatchtowerView)
         {
             if (!SukiFolded) { _window.Suki.Settle(false, hero: true); return; }
-            _window.Suki.Settle(true, _main.Child is HomeView ? HomeAdvice().Mood : CurrentReport()?.Alerts > 0 ? Mood.Curious : Mood.Calm, folded: true);
+            _window.Suki.Settle(true, CurrentReport()?.Alerts > 0 ? Mood.Curious : Mood.Calm, folded: true);
             return;
         }
         // En fenêtre étroite, elle cacherait les lignes de la liste.
@@ -72,6 +74,7 @@ public sealed partial class ShellView
     private SukiAdvice? SukiAdviceNow()
     {
         if (_host.Session == null) return null;
+        if (_main.Child is HomeView) return HomeAdvice();
         return SukiItem() switch
         {
             { DeletedAt: null } it => ItemAdvice(it),
