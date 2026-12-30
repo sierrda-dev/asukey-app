@@ -574,7 +574,7 @@ public sealed partial class OnboardingView : Grid
         if (_host.Settings.Browsers.Count == 0)
         {
             // Tant qu'aucun navigateur n'est associé : installer ou associer, le code seulement en secours dans la boîte.
-            var pair = Primary(T("Installer ou associer l'extension"), () => _host.Run(async () => { await ExtensionsDialog.ShowAsync(_host); Finish(); }));
+            var pair = Primary(T("Installer ou associer l'extension"), () => _host.Run(PairThenFinish()));
             answers = Ui.V(24, card, Row(pair), Row(open));
             focus = pair;
         }
@@ -582,6 +582,13 @@ public sealed partial class OnboardingView : Grid
             !_host.Settings.HasSuki ? T("Tout se retrouve plus tard dans les Réglages.")
                 : T("Je t'attends sur l'accueil. Ailleurs, je suis en bas à droite : clique sur moi pour un conseil."),
             answers, focus);
+    }
+
+    /// <summary>Fin du premier démarrage : installer ou associer, puis revenir au bilan.</summary>
+    private async Task PairThenFinish()
+    {
+        await ExtensionsDialog.ShowAsync(_host);
+        Finish();
     }
 
     private void Open()

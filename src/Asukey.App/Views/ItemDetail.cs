@@ -1031,8 +1031,8 @@ public sealed class ItemDetail : Grid
         }
 
         copyText.Opacity = keepCopy ? 1 : 0;
-        var extras = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { more } };
-        var right = Ui.H(4, copyText, extras);
+        var hoverIcons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { more } };
+        var right = Ui.H(4, copyText, hoverIcons);
         // La copie faite, une coche et un anneau restent là jusqu'à l'effacement du presse-papiers, souris partie ou non (1.0.1).
         var mark = new CopyMark(_host, null, Theme.Good, Theme.Good) { VerticalAlignment = VerticalAlignment.Center };
         var middle = Ui.H(6, right, mark);
@@ -1046,11 +1046,11 @@ public sealed class ItemDetail : Grid
         // Souris sur le champ : le champ se teinte et « Copier » apparaît ; sur une icône : seulement l'icône.
         bool over = false, focused = false;
         // Teinte et « Copier » passent en fondu court (0.4.2) au lieu d'apparaître d'un coup.
-        Motion.SoftBackground(row); Motion.SoftOpacity(extras); if (!keepCopy) Motion.SoftOpacity(copyText);
+        Motion.SoftBackground(row); Motion.SoftOpacity(hoverIcons); if (!keepCopy) Motion.SoftOpacity(copyText);
         void Tint(bool on) => row.Background = on ? Theme.Hover : Theme.Transparent;
         void Show(bool on)
         {
-            extras.Opacity = on ? 1 : 0;
+            hoverIcons.Opacity = on ? 1 : 0;
             copyText.Opacity = keepCopy || on ? 1 : 0;
             if (!on) Tint(false);
         }
