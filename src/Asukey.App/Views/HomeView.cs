@@ -83,8 +83,8 @@ internal sealed partial class HomeView : Grid
     {
         if (width <= 0) return;
         var room = Math.Min(width, Widest) - 2 * Side;
-        var stacked = room < 760;
-        _suki.Width = stacked ? Math.Max(200, room) : 580;
+        var stacked = room < 860;
+        _suki.Width = stacked ? Math.Max(200, room) : 680;
         if (stacked != _stacked)
         {
             _stacked = stacked;
