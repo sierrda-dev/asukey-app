@@ -64,7 +64,7 @@ L’extension, dans Chrome, Edge, Brave et Firefox :
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/captures/extension-sombre.png">
-  <img src="docs/captures/extension-clair.png" width="480" alt="La fenêtre de l’extension : une fiche, et l’alerte d’un mot de passe utilisé sur deux sites">
+  <img src="docs/captures/extension-clair.png" width="480" alt="La fenêtre de l’extension : la liste des éléments et une fiche ouverte">
 </picture>
 
 Les captures montrent un coffre d’exemple : les noms, les adresses et les mots de passe sont inventés.

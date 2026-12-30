@@ -123,7 +123,7 @@ public sealed partial class ShellView
         await Menu(_sideBottom.Children.OfType<Button>().Last(), "menu-profil");
         Navigate("vault:" + S.Vaults[1].Id); await Shot("coffre");
         Navigate("tag:" + AllTags()[0]); await Shot("tag");
-        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = ""; Search.Focus(FocusState.Pointer); await Task.Delay(300); await ScreenAsync(window, "recherche-bleue", 400); _side.Children.OfType<Button>().FirstOrDefault()?.Focus(FocusState.Programmatic); await ScreenAsync(window, "recherche-apres", 400); Search.Text = "";
+        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = ""; FocusSearch(); await Task.Delay(300); await ScreenAsync(window, "recherche-bleue", 400); _side.Children.OfType<Button>().FirstOrDefault()?.Focus(FocusState.Programmatic); await ScreenAsync(window, "recherche-apres", 400); Search.Text = "";
         Navigate("archived"); await Shot("archives");
         Navigate("watchtower"); await Shot("sentinelle"); await Menu(_newItem, "sentinelle-nouvel-element");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");

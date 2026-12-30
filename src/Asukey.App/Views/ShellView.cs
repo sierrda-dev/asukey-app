@@ -169,8 +169,17 @@ public sealed partial class ShellView : Grid
         Search.BorderBrush = searchBorder; Search.Background = searchBg;
         var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(15, 0, 0, 0); searchIcon.IsHitTestVisible = false;
-        Search.GotFocus += (_, _) => searchIcon.Foreground = Theme.OnAccentFill;
-        Search.LostFocus += (_, _) => searchIcon.Foreground = Theme.Ink2;
+        // Le texte indicatif ne suit pas toujours la ressource « Focused » du modèle : posé ici, comme l'icône.
+        Search.GotFocus += (_, _) => { searchIcon.Foreground = Theme.OnAccentFill; Search.PlaceholderForeground = Theme.HighContrast ? Theme.OnAccentFill : Theme.Soft(Theme.White, 0xD9); };
+        Search.LostFocus += (_, _) => { searchIcon.Foreground = Theme.Ink2; Search.ClearValue(TextBox.PlaceholderForegroundProperty); };
+        // Quand le bouton utilisé disparaît (changement de page), Windows donne le focus au premier champ venu :
+        // la recherche ne doit devenir bleue et s'ouvrir que si on l'a demandée. Clic, tabulation et lecteur d'écran passent.
+        Search.GettingFocus += (_, e) =>
+        {
+            if (_searchWanted || e.InputDevice != FocusInputDeviceKind.None || e.Direction != FocusNavigationDirection.None) return;
+            if (e.OldFocusedElement is FrameworkElement { IsLoaded: true }) return;
+            e.TryCancel();
+        };
         ToolTipService.SetToolTip(Search, T("Rechercher (Ctrl+F)"));
         var searchBox = new Grid { Margin = new Thickness(6, 0, 14, 0), Children = { Search, searchIcon } };
         Search.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -297,7 +306,13 @@ public sealed partial class ShellView : Grid
         else if (_main.Child is WatchtowerView watchtower) watchtower.OnDataChanged();
     }
 
-    public void FocusSearch() => Search.Focus(FocusState.Keyboard);
+    private bool _searchWanted;
+
+    public void FocusSearch()
+    {
+        _searchWanted = true;
+        try { Search.Focus(FocusState.Keyboard); } finally { _searchWanted = false; }
+    }
 
     /// <summary>Ouvre une rubrique (« sharing », « vault:… », « all »…) depuis une autre page (0.1.5.2).</summary>
     public void Go(string tag) => Navigate(tag);
