@@ -202,7 +202,7 @@ FR :
 • Coffres : une couleur bien différente et une première lettre pour chacun, ou une icône à choisir parmi 60.
 • Enregistrement plus fiable : si le fichier du coffre ne peut pas être écrit, asukey te le dit, garde ta modification et réessaie tout seul.
 • Verrouillage plus sûr, et Windows Hello ne se relance plus juste après : appuie sur Entrée quand tu veux rouvrir.
-• Liste : après une suppression, l'élément voisin s'ouvre. La touche Suppr met à la corbeille, avec « Annuler ».
+• Liste : Suppr met à la corbeille, avec « Annuler », et l'élément voisin s'ouvre.
 • Les messages restent le temps de les lire, et « Annuler » dure 10 secondes.
 
 EN :
