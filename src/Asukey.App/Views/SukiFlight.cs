@@ -8,8 +8,8 @@ using Windows.Foundation;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Le coffre s'ouvre (1.0.1) : Suki quitte l'écran de verrouillage, ou le premier démarrage, et glisse jusqu'à la pilule de
-/// l'accueil. Son corps s'y fond, il ne reste que ses yeux au-dessus du bord.
+/// Le coffre s'ouvre (1.0.1) : à la fin du premier démarrage, Suki glisse jusqu'à la pilule de
+/// l'accueil.
 /// </summary>
 internal sealed partial class Suki
 {
@@ -32,7 +32,7 @@ internal sealed partial class Suki
             var place = to.TransformToVisual(root).TransformBounds(new Rect(0, 0, to.ActualWidth, to.ActualHeight));
             if (place.Width <= 0) return false;
             var move = new CompositeTransform { TranslateX = a.From.X, TranslateY = a.From.Y };
-            traveller = new SukiFace(a.From.Width, Mood.Happy, whole: true) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, RenderTransform = move };
+            traveller = new SukiFace(a.From.Width, Mood.Happy, bare: true) { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, RenderTransform = move };
             to.Opacity = 0;
             root.Children.Add(traveller);
             var sb = new Storyboard();

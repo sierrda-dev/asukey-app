@@ -168,9 +168,51 @@ public sealed partial class ShellView
             if (watch.ElapsedMilliseconds > 100) Diagnostics.Log($"Performance : liste de {items.Count} éléments en {watch.ElapsedMilliseconds} ms");
             return;
         }
+        var before = Places();
         _entries = entries;
         _repeater.ItemsSource = _entries;
+        if (before != null) Settle(before);
         if (watch.ElapsedMilliseconds > 100) Diagnostics.Log($"Performance : liste de {items.Count} éléments en {watch.ElapsedMilliseconds} ms");
+    }
+
+    private string? _glideScope;
+
+    /// <summary>
+    /// Où sont les lignes et les titres affichés, avant que la liste change (1.0.1). Rien quand la liste n'est pas à l'écran, ou
+    /// passe à une autre rubrique : là, c'est toute la page qui change.
+    /// </summary>
+    private Dictionary<string, float>? Places()
+    {
+        var same = _glideScope == _filter;
+        _glideScope = _filter;
+        if (!same || !Motion.Enabled || !_repeater.IsLoaded || !ReferenceEquals(_main.Child, _browse) || _entries.Count == 0) return null;
+        return Shown().ToDictionary(r => r.Key, r => r.Y);
+    }
+
+    /// <summary>Lignes et titres visibles, avec leur hauteur dans la fenêtre de défilement.</summary>
+    private List<(string Key, UIElement Row, float Y)> Shown()
+    {
+        var shown = new List<(string, UIElement, float)>();
+        void Add(string key, UIElement? row)
+        {
+            if (row == null) return;
+            var y = row.ActualOffset.Y - (float)_rowsScroll.VerticalOffset;
+            if (y > -80 && y < _rowsScroll.ActualHeight) shown.Add((key, row, y));
+        }
+        foreach (var (id, row) in _factory.Realized) Add(id, row.Button);
+        for (var i = 0; i < _entries.Count; i++) if (_entries[i] is HeaderEntry h) Add("titre:" + h.Text, _repeater.TryGetElement(i));
+        return shown;
+    }
+
+    /// <summary>Tri, filtre, recherche, suppression : les lignes glissent jusqu'à leur nouvelle place, les nouvelles apparaissent.</summary>
+    private void Settle(Dictionary<string, float> before)
+    {
+        _repeater.UpdateLayout();
+        foreach (var (key, row, y) in Shown())
+        {
+            if (!before.TryGetValue(key, out var old)) Motion.Enter(row, Motion.PageMs, 0, 60);
+            else if (Math.Abs(old - y) > 1) Motion.Move(row, new System.Numerics.Vector3(0, Math.Clamp(old - y, -220, 220), 0)); // une ligne venue de loin ne traverse pas tout l'écran
+        }
     }
 
     private static string Sentence(string s) => s.Length > 0 ? char.ToUpper(s[0], Culture) + s[1..] : s;

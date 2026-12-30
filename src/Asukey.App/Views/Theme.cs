@@ -1,4 +1,4 @@
-﻿using Microsoft.UI;
+using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
@@ -135,15 +135,38 @@ internal static class Theme
     public static SolidColorBrush LayerStroke => Hc(HcText, B(0x14000000, 0x19000000));
     /// <summary>Carte posée sur la couche : blanc pur en clair (0.3.1, se détache du blanc cassé de la couche), voile clair en sombre.</summary>
     public static SolidColorBrush CardBg => Hc(HcWindow, Glass ? B(0xFFFFFFFF, 0x0FFFFFFF) : Surface);
-    /// <summary>Accueil (1.0.1) : fond gris clair, ses cartes blanches se détachent. En sombre, la couche suffit.</summary>
-    public static SolidColorBrush HomeBg => Hc(HcWindow, Dark ? (Glass ? Transparent : Bg) : B(0xFFF2F3F6, 0));
-    public static SolidColorBrush CardHover => Hc(HcWindow, B(0xFFF9FAFC, 0x1AFFFFFF));
-    /// <summary>Pastille de chaque rubrique de l'accueil : le fond, puis le dessin.</summary>
-    public static (SolidColorBrush Fill, SolidColorBrush Ink) HomeTint(string section) => HighContrast ? (Tonal, Ink) : section switch
+    /// <summary>Couleur d'une rubrique (1.0.1) : barre latérale, réglages et cartes de l'accueil parlent des mêmes choses avec les mêmes couleurs.</summary>
+    public static Color Hue(string what) => C(what switch
     {
-        "favorites" => (B(0xFFFFE9B0, 0xFF4A3A10), B(0xFF8A5A00, 0xFFFFD15C)), "recent" => (B(0xFFE6E0FF, 0xFF332A5C), B(0xFF5B3BE0, 0xFFB7A7FF)),
-        "frequent" => (B(0xFFD3F3DF, 0xFF153E27), B(0xFF14703A, 0xFF74DB9C)), _ => (B(0xFFDCEBFF, 0xFF17335A), B(0xFF0565D6, 0xFF7DB8FF)),
-    };
+        "home" or "pinned" => 0xFF0570EB, "all" or "recent" => 0xFF6A45F5, "fav" or "favorites" => 0xFFE08600, "watchtower" or "frequent" => 0xFF12924A,
+        "archived" => 0xFFB4581B, "trash" => 0xFFD92D3A, _ => 0xFF0A8AA6,
+    });
+    private static readonly uint[] Hues = [0xFF0570EB, 0xFF6A45F5, 0xFF12924A, 0xFFE08600, 0xFFD6336C, 0xFF0A8AA6, 0xFFB4581B];
+    public static Color Hue(int i) => C(Hues[i % Hues.Length]);
+    /// <summary>Icône colorée, plus claire en sombre pour rester lisible.</summary>
+    public static SolidColorBrush Glyph(Color hue) => HighContrast ? Ink : new(Dark ? Mix(hue, WhiteC, 0.35) : hue);
+    public static SolidColorBrush Solid(Color hue) => Hc(HcHighlight, new(hue));
+    /// <summary>Teinte légère posée sur Mica : le fond d'une carte, puis son contour.</summary>
+    public static SolidColorBrush Wash(Color hue, double strength = 1) => Hc(HcWindow, new(Color.FromArgb((byte)((Dark ? 0x22 : 0x10) * strength), hue.R, hue.G, hue.B)));
+    public static SolidColorBrush WashLine(Color hue) => Hc(HcText, new(Color.FromArgb((byte)(Dark ? 0x40 : 0x30), hue.R, hue.G, hue.B)));
+    /// <summary>Icônes de la barre latérale : en couleur, sauf si sa couleur de fond a été choisie.</summary>
+    public static SolidColorBrush SideGlyph(Color hue, bool on) => _side is null ? Glyph(hue) : on ? SideText : SideIcon;
+    /// <summary>
+    /// Menus en pilule (options, nouvel élément, filtres, compte, sélection) : bleu profond tiré de l'accent (1.0.1). Le noir et le
+    /// blanc restent à Suki : un menu ouvert près d'elle ne se confond plus avec elle.
+    /// </summary>
+    public static SolidColorBrush MenuFill => Hc(HcWindow, new(Mix(AccentBase, BlackC, 0.38)));
+    /// <summary>Champs épinglés de l'accueil : la couleur forte de la page, et son éclat jaune (temps restant, copié, favoris).</summary>
+    public static SolidColorBrush PinFill => Hc(HcWindow, new(Mix(AccentBase, BlackC, 0.08)));
+    public static SolidColorBrush PinHover => Hc(HcGray, new(Mix(AccentBase, BlackC, 0.24)));
+    public static SolidColorBrush PinInk => Hc(HcText, new(WhiteC));
+    public static SolidColorBrush Spark => Hc(HcText, new(C(0xFFFFD21F)));
+    public static SolidColorBrush OnSpark => Hc(HcWindow, new(C(0xFF1A1B1F)));
+    public static Color AccentHue => AccentBase;
+    public static SolidColorBrush MenuInk => Hc(HcText, new(WhiteC));
+    public static SolidColorBrush MenuHover => Hc(HcGray, new(C(0x2EFFFFFF)));
+    public static SolidColorBrush MenuOn => Hc(HcGray, new(C(0x42FFFFFF)));
+    public static SolidColorBrush MenuRule => Hc(HcText, new(C(0x4DFFFFFF)));
     public static SolidColorBrush Surface => Hc(HcWindow, B(0xFFFFFFFF, 0xFF19191C));
     public static SolidColorBrush Surface2 => Hc(HcWindow, B(0xFFF4F4F6, 0xFF212125));
     /// <summary>Tuile neutre des éléments sans logo (1.0.0).</summary>
@@ -245,6 +268,11 @@ internal static class Theme
     // Police de Windows 11 (0.1.9) : « Segoe UI Variable » choisit seule l'optique (Text, Display) selon la taille.
     public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI Variable, Segoe UI");
     public static readonly FontFamily Text = new("Segoe UI Variable Text, Segoe UI Variable, Segoe UI");
+    /// <summary>
+    /// Voix d'asukey (1.0.1) : Unbounded, aux lettres en capsule comme les pilules (tools/titles). Titres des pages et codes
+    /// épinglés seulement ; ce que l'utilisateur a écrit (noms, notes) reste dans la police de Windows.
+    /// </summary>
+    public static readonly FontFamily Brand = new("ms-appx:///Assets/Fonts/asukey-titres.ttf#asukey titres, Segoe UI Variable Display, Segoe UI");
 
     /* ---------- Échelle typographique de Fluent 2 (0.1.9) ---------- */
     // 0.3.1 : texte un peu plus grand partout (légende 13 au lieu de 12, corps 15 au lieu de 14) ; titres inchangés.

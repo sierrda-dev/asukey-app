@@ -500,6 +500,9 @@
  "popupCopiedTotp": {
   "message": "2FA code copied"
  },
+ "sukiFold": {
+  "message": "Fold Suki away"
+ },
  "sukiAsk": {
   "message": "Ask Suki for advice"
  },
@@ -516,7 +519,7 @@
   "message": "This password has leaked"
  },
  "sukiLeakText": {
-  "message": "Shall we change it together? It only takes a minute."
+  "message": "Change it now."
  },
  "sukiChange": {
   "message": "Change it"

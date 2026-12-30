@@ -61,7 +61,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         if (report.Total == 0)
         {
             var add = Suki.PillButton(T("Ajouter un identifiant"), () => _host.Run(_shell.NewItemAsync(Asukey.Core.Model.Categories.Login)), height: 44);
-            root.Children.Add(Suki.Hero(SukiShown, Mood.Calm, T("Rien à surveiller pour l'instant"),
+            root.Children.Add(Top(Mood.Calm, T("Rien à surveiller pour l'instant"),
                 SukiShown ? T("Ajoute ou importe des identifiants : je te dirai lesquels changer.") : T("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer."), add));
             Content = Scrolled(root);
             return;
@@ -118,6 +118,12 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         Content = Scrolled(root);
     }
 
+    /// <summary>Tête de page : la pilule de Suki, ou un simple titre quand elle est repliée.</summary>
+    private SukiPill Top(Mood mood, string title, string detail, Button? action, int step = 0, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel level = Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1, int? rollFrom = null) =>
+        Suki.Hero(SukiShown && !_shell.SukiFolded, mood, title, detail, action, step, level, () => _shell.FoldSuki(true), _shell.SukiFolded, rollFrom);
+
+    internal void Redraw() => Build();
+
     private bool SukiShown => _host.Settings.Suki != Suki.Never;
 
     /// <summary>En-tête (1.0.0) : Suki dit où en sont les comptes et par lequel commencer, avec un bloc par compte dessous.</summary>
@@ -127,10 +133,13 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         var title = alerts == 0 ? T("Tout est en ordre") : ok < 2 ? T("{0} compte sur {1} en ordre", ok, total) : T("{0} comptes sur {1} en ordre", ok, total);
         var detail = alerts == 0 ? (SukiShown ? T("Aucun mot de passe à changer. Je te préviens si ça change.") : T("Aucun mot de passe à changer."))
             : toChange.Count == 0 ? T("Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.")
-            : SukiShown ? T("On commence par {0} ?", s.Get(toChange[0].Id)!.Title) : T("Commence par {0}.", s.Get(toChange[0].Id)!.Title);
+            : T("Commence par {0}.", s.Get(toChange[0].Id)!.Title);
         var mood = alerts == 0 ? Mood.Happy : report.Breached.Count > 0 ? Mood.Worried : Mood.Curious;
         var start = toChange.Count == 0 ? null : Suki.PillButton(T("Commencer"), () => _host.Run(StartRepairAsync()), height: 44);
-        return Ui.V(18, Suki.Hero(SukiShown, mood, title, detail, start), Blocks(ok, total));
+        var from = Motion.Enabled ? Math.Min(_shell.SafeShown, total) : ok;
+        var head = Ui.V(18, Top(mood, title, detail, start, rollFrom: alerts > 0 && from != ok ? from : null), Blocks(ok, total, from));
+        head.Loaded += (_, _) => _shell.SafeShown = ok;
+        return head;
     }
 
     /// <summary>Page défilante. La grille autour garde la colonne centrée : posée seule dans le ScrollViewer, elle débordait à droite.</summary>
@@ -212,9 +221,9 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
     /// <summary>
     /// Un bloc par compte, plein s'il est en ordre, gris sinon. Au-delà de 60 comptes les blocs se toucheraient : une seule
-    /// barre, à la même proportion.
+    /// barre, à la même proportion. Les comptes remis en ordre depuis le dernier passage se remplissent un à un (1.0.1).
     /// </summary>
-    private static Grid Blocks(int ok, int total)
+    private static Grid Blocks(int ok, int total, int from)
     {
         var on = Theme.HighContrast ? Theme.Ink : Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
         Brush off = Theme.HighContrast ? Theme.Muted : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x38 : (byte)0x24);
@@ -228,7 +237,14 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         if (total <= 60)
         {
             g.ColumnSpacing = total <= 30 ? 6 : 3;
-            for (var i = 0; i < total; i++) Block(i, 1, i < ok ? on : off);
+            for (var i = 0; i < total; i++)
+            {
+                Block(i, 1, i < ok && i < from ? on : off);
+                if (i >= ok || i < from) continue;
+                var fill = new Border { CornerRadius = new CornerRadius(5), Background = on };
+                Grid.SetColumn(fill, i); g.Children.Add(fill);
+                Motion.Enter(fill, 300, 0, 200 + (i - from) * Math.Min(60, 700 / Math.Max(1, ok - from)));
+            }
         }
         else
         {
@@ -356,7 +372,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         root.Padding = new Thickness(32, 14, 32, 48);
         var back = BackButton(() => { _listShown = null; Build(); });
         root.Children.Add(back);
-        var title = Ui.Heading(ignored ? T("Alertes ignorées") : KindLabel(kind), 24);
+        var title = Ui.PageTitle(ignored ? T("Alertes ignorées") : KindLabel(kind), 20);
         title.Margin = new Thickness(0, 16, 0, 6);
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         root.Children.Add(title);

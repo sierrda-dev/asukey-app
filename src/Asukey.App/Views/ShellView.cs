@@ -170,6 +170,7 @@ public sealed partial class ShellView : Grid
         var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => { }, accent: true, glyph: "");
         Ui.AccentResources(newItem, blue: true); // le seul bouton bleu de la fenêtre
         newItem.Flyout = ActionPill.Floating(FillNewItemPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
+        ClearOfSuki((Flyout)newItem.Flyout);
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
         Grid.SetColumn(newItem, 5); top.Children.Add(newItem);
@@ -191,6 +192,7 @@ public sealed partial class ShellView : Grid
         _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
         _filterButton.Flyout = ActionPill.Floating(FillFilterPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
+        ClearOfSuki((Flyout)_filterButton.Flyout);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
         listPane.Children.Add(listHead);
         Grid.SetRow(_drafts, 1); listPane.Children.Add(_drafts);
@@ -221,6 +223,7 @@ public sealed partial class ShellView : Grid
         KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, FocusSearch)); // même geste que dans les autres apps
         KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, OpenNewItemPill));
         KeyboardAccelerators.Add(Accel(VirtualKey.L, VirtualKeyModifiers.Control, () => _host.Lock()));
+        InitItemKeys(); // copier et modifier la fiche ouverte (1.0.1)
         KeyboardAccelerators.Add(Accel(VirtualKey.F1, VirtualKeyModifiers.None, () => _ = GuideDialog.ShowAsync()));
         KeyboardAccelerators.Add(Accel((VirtualKey)188, VirtualKeyModifiers.Control, ShowSettings)); // Ctrl+, : Réglages (0.1.6)
         KeyboardAccelerators.Add(Accel(VirtualKey.Q, VirtualKeyModifiers.Control, Quit));
@@ -339,6 +342,12 @@ public sealed partial class ShellView : Grid
             });
         });
     }
+
+    /// <summary>L'accueil a déjà fait son entrée depuis l'ouverture du coffre.</summary>
+    internal bool HomeShown { get; set; }
+
+    /// <summary>Comptes en ordre, au dernier passage dans la Sentinelle : le score roule jusqu'au nouveau.</summary>
+    internal int SafeShown { get; set; }
 
     /// <summary>Affiche une page dans la zone principale, avec un fondu court si elle change.</summary>
     private void ShowMain(UIElement page)

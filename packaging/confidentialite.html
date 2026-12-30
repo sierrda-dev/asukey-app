@@ -14,7 +14,7 @@
 </head>
 <body>
 <h1>Politique de confidentialité</h1>
-<p class="sub">asukey, gestionnaire de mots de passe · Dernière mise à jour : 28 décembre 2026</p>
+<p class="sub">asukey, gestionnaire de mots de passe · Dernière mise à jour : 30 décembre 2026</p>
 
 <p><b>Responsable</b> : sierrda-dev, éditeur d'asukey. Contact : <a href="mailto:hello@asukey.com">hello@asukey.com</a> ou <a href="https://github.com/sierrda-dev/asukey/issues">github.com/sierrda-dev/asukey/issues</a>.</p>
 
@@ -25,6 +25,7 @@
   <li>Le coffre (mots de passe, profil, photo, journal d'activité) est un fichier chiffré : un fichier brouillé que seul ton mot de passe peut lire. Tu l'enregistres où tu veux.</li>
   <li>Les réglages, non secrets, sont dans <code>%LOCALAPPDATA%\asukey</code> (dossier Windows réservé à l'application, quand elle est installée par paquet ou par le Microsoft Store). Si l'option est activée (Réglages › Sécurité), ils contiennent une copie de ta photo de profil pour l'écran de verrouillage ; jamais ton nom.</li>
   <li>Un journal technique local (<code>asukey.log</code>) ne contient jamais de secret.</li>
+  <li>QR code d'une double authentification : quand tu cliques sur « Lire le QR code affiché à l'écran », et seulement là, asukey regarde une fois tes écrans, puis l'image du presse-papiers si besoin. L'image est lue sur ton ordinateur, n'est ni enregistrée ni envoyée, et est effacée de la mémoire aussitôt après.</li>
   <li>Gestionnaire de passkeys de Windows (désactivé par défaut) : une passkey est une clé d'accès qui permet de se connecter sans taper de mot de passe. Si tu actives ce mode, asukey donne à Windows la liste de tes passkeys <strong>sans leur clé privée</strong> (site, identifiant de la passkey, nom d'utilisateur) pour qu'il te les propose dans les navigateurs. Cette liste reste sur l'ordinateur et Windows l'efface quand tu désactives l'option. Les clés privées ne quittent jamais le coffre.</li>
 </ul>
 

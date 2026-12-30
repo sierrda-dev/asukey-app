@@ -20,7 +20,52 @@ public sealed partial class ShellView
     /// Menu de l'application (1.0.0) : un seul menu, ouvert par le profil en bas de la barre latérale, ou par ⋮ quand
     /// elle est masquée. Rempli à chaque ouverture.
     /// </summary>
-    private Flyout AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode placement) => ActionPill.Floating(FillAppMenu, placement);
+    private Flyout AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode placement)
+    {
+        var menu = ActionPill.Floating(FillAppMenu, placement);
+        if (placement == Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft) { ClearOfSuki(menu); return menu; }
+        // Ouvert vers le haut, il peut arriver jusqu'à Suki, en bas à droite.
+        menu.Opened += (_, _) => _window.Suki.Duck(true, reached: menu.Content is FrameworkElement pill && pill.ActualWidth + 150 > ActualWidth);
+        menu.Closed += (_, _) => _window.Suki.Duck(false);
+        return menu;
+    }
+
+    /// <summary>
+    /// Un menu qui s'ouvre vers le bas ne recouvre jamais Suki (1.0.1) : si elle est en haut de la page, la page descend juste
+    /// assez pour lui faire place, et remonte quand il se ferme.
+    /// </summary>
+    private void ClearOfSuki(Flyout menu)
+    {
+        menu.Opening += (_, _) =>
+        {
+            FrameworkElement place = ReferenceEquals(_main.Child, _browse) ? _detail : _main;
+            place.UpdateLayout(); // page à peine affichée : sa mise en page n'est pas encore faite
+            if (menu.Target is not { } button || FindSuki(place) is not { ActualHeight: > 0 } suki) return;
+            var below = button.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(0, button.ActualHeight)).Y + ActionPill.Outer + 14;
+            var at = suki.TransformToVisual(this).TransformPoint(default).Y;
+            if (at < below && at + suki.ActualHeight > below - ActionPill.Outer) MovePage(place, below - at);
+        };
+        menu.Closing += (_, _) => { MovePage(_main, 0); MovePage(_detail, 0); };
+    }
+
+    private static SukiPill? FindSuki(DependencyObject root)
+    {
+        if (root is SukiPill hit) return hit;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            if (FindSuki(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
+        return null;
+    }
+
+    private static void MovePage(FrameworkElement page, double y)
+    {
+        if (page.RenderTransform is not TranslateTransform move)
+        {
+            if (y == 0) return;
+            page.RenderTransform = move = new TranslateTransform();
+        }
+        if (!Motion.Enabled) { move.Y = y; return; }
+        LockScene.Play(LockScene.Anim(move, "Y", y, Motion.UnrollMs));
+    }
 
     private void FillAppMenu(ActionPill m)
     {

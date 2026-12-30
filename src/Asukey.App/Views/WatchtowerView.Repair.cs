@@ -236,7 +236,7 @@ public sealed partial class WatchtowerView
         }
         if (it.Pending != null) others.Add(Ui.Subtle(T("Je ne l'ai pas changé"), () => _host.Run(AbandonAsync(it))));
         // Suki porte l'étape en cours : ce qu'il faut faire, où on en est, et le bouton. La page ne montre qu'une étape à la fois.
-        root.Children.Add(Suki.Hero(SukiShown, stage == 3 ? Mood.Curious : Mood.Focused, heading, help, main, stage, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2));
+        root.Children.Add(Top(stage == 3 ? Mood.Curious : Mood.Focused, heading, help, main, stage, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2));
         root.Children.Add(previewBox);
         var more = Ui.H(4, others.ToArray());
         more.Margin = new Thickness(-10, -8, 0, 0);
@@ -265,8 +265,8 @@ public sealed partial class WatchtowerView
         var clear = _report.Alerts == 0;
         var changed = _repairFixed switch { 0 => T("Aucun mot de passe n'a été changé."), 1 => T("1 mot de passe changé."), _ => T("{0} mots de passe changés.", _repairFixed) };
         var back = Suki.PillButton(T("Retour à la Sentinelle"), () => StopRepair(notify: false), height: 44);
-        root.Children.Add(Suki.Hero(SukiShown, clear || _repairFixed > 0 ? Mood.Happy : Mood.Calm, clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), changed, back));
-        root.Children.Add(Blocks(_report.Total - _report.Alerts, _report.Total));
+        root.Children.Add(Top(clear || _repairFixed > 0 ? Mood.Happy : Mood.Calm, clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), changed, back));
+        root.Children.Add(Blocks(_report.Total - _report.Alerts, _report.Total, _shell.SafeShown));
         Content = Scrolled(root);
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
     }

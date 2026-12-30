@@ -44,7 +44,7 @@ public sealed partial class ShellView
         AfterMultiChange();
     }
 
-    private static bool IsKeyDown(VirtualKey k) =>
+    internal static bool IsKeyDown(VirtualKey k) =>
         Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
     /// <summary>Clic sur une ligne : simple, Ctrl (ajouter / retirer) ou Maj (plage).</summary>

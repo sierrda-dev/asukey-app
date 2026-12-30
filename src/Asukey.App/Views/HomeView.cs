@@ -19,7 +19,7 @@ namespace Asukey.App.Views;
 /// </summary>
 internal sealed partial class HomeView : Grid
 {
-    private const double Gap = 14, Side = 28, Widest = 1120, FaceSize = 92, PillHeight = 68;
+    private const double Gap = 14, Side = 28, Widest = 1120, FaceSize = 28, PillHeight = 68;
 
     private readonly AppHost _host;
     private readonly ShellView _shell;
@@ -29,6 +29,7 @@ internal sealed partial class HomeView : Grid
     private readonly TextBlock _title;
     private readonly SukiPill _suki = new();
     private readonly List<Action> _codes = [];
+    private readonly Dictionary<string, FrameworkElement> _places = []; // blocs et lignes à suivre d'un affichage à l'autre
     private DispatcherTimerSlim? _clock;
     private int _columns = 3;
     private bool _stacked;
@@ -40,25 +41,24 @@ internal sealed partial class HomeView : Grid
     public HomeView(AppHost host, ShellView shell, MainWindow window)
     {
         _host = host; _shell = shell; _window = window;
-        Background = Theme.HomeBg;
-        if (Theme.Glass) CornerRadius = Theme.RadiusLayer;
+        Background = Theme.Glass ? Theme.Transparent : Theme.Surface; // sur Mica : la couche de contenu de la fenêtre, comme les autres pages
 
-        _title = Ui.Heading(T("Accueil"), Theme.TitleSize);
+        _title = Ui.PageTitle(T("Accueil"));
         _title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         _head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _suki.Pill.MinHeight = PillHeight; _suki.Pill.CornerRadius = Theme.Pill(PillHeight);
-        _suki.Wear(HasFace ? Mood.Calm : null, FaceSize, 8);
-        _title.Margin = new Thickness(0, _suki.Pill.Margin.Top, 0, 0); // centré sur la pilule, pas sur les yeux
+        _suki.Fold = () => _shell.FoldSuki(true);
+        _suki.Wear(HasFace ? Mood.Calm : null, FaceSize, 22);
         SetColumn(_suki, 1);
         _head.Children.Add(_title); _head.Children.Add(_suki);
 
         var page = new StackPanel { Spacing = 20, MaxWidth = Widest, Padding = new Thickness(Side, 14, Side, 44), Children = { _head, _body } };
         Children.Add(SlimScroll.Wrap(new ScrollViewer { Content = page }));
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
-        Loaded += (_, _) => { Arrive(); RunClock(); };
+        Loaded += (_, _) => { if (!_shell.HomeShown) { _shell.HomeShown = true; Unfold(); } Arrive(); RunClock(); };
         Unloaded += (_, _) => { _clock?.Stop(); _clock = null; };
         Fit(1000);
         Refresh();
@@ -68,6 +68,7 @@ internal sealed partial class HomeView : Grid
     public void Refresh()
     {
         if (_host.Session == null) return;
+        _suki.Visibility = _shell.SukiFolded ? Visibility.Collapsed : Visibility.Visible;
         FillPill();
         BuildBody();
     }
@@ -83,12 +84,11 @@ internal sealed partial class HomeView : Grid
         {
             _stacked = stacked;
             SetRow(_suki, stacked ? 1 : 0); SetColumn(_suki, stacked ? 0 : 1); SetColumnSpan(_suki, stacked ? 2 : 1);
-            _title.Margin = new Thickness(0, stacked ? 0 : _suki.Pill.Margin.Top, 0, 0);
         }
         var columns = room < 560 ? 1 : room < 860 ? 2 : 3;
         if (columns == _columns) return;
         _columns = columns;
-        if (_body.Children.Count > 0) BuildBody();
+        if (_body.Children.Count > 0) BuildBody(glide: false);
     }
 
     /* ================= Suki ================= */
@@ -114,16 +114,28 @@ internal sealed partial class HomeView : Grid
         buttons.Children.Add(ask);
         if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go));
         SetColumn(buttons, 1); g.Children.Add(buttons);
-        _suki.Pill.Padding = new Thickness(HasFace ? _suki.Room + 6 : 26, 8, 12, 8);
+        _suki.Pill.Padding = new Thickness(HasFace ? _suki.Room : 26, 8, 12, 8);
         _suki.Pill.Child = g;
     }
 
     private string Shortcut() => _host.Settings.QuickAccessHotKey is { Length: > 0 } keys ? $" ({keys.Replace("Shift", T("Maj"), StringComparison.Ordinal).Replace("Space", T("Espace"), StringComparison.Ordinal)})" : "";
 
-    /// <summary>Elle arrive de l'écran de verrouillage, ou revient des réglages : elle sourit, puis se remet à surveiller.</summary>
+    /// <summary>À l'ouverture du coffre, une seule fois : les champs épinglés se posent un à un, puis les cartes.</summary>
+    private void Unfold()
+    {
+        var delay = 60;
+        foreach (var block in _body.Children.OfType<FrameworkElement>())
+        {
+            if (block.Tag is "pins" && block is Grid pins)
+                foreach (var pin in pins.Children) { Motion.Enter(pin, 360, 26, delay); delay += 55; }
+            else { Motion.Enter(block, 360, 18, delay); delay += 70; }
+        }
+    }
+
+    /// <summary>Elle arrive du premier démarrage, ou revient des réglages : elle sourit, puis se remet à surveiller.</summary>
     private void Arrive()
     {
-        if (_suki.Face is not { } face) { _window.Suki.TakeReturn(); return; }
+        if (_suki.Face is not { } face || _shell.SukiFolded) { _window.Suki.TakeReturn(); return; }
         UpdateLayout();
         if (_window.Suki.TakeReturn()) Motion.Pop(_suki, open: true, 60, fromLeft: true);
         else if (!_window.Suki.LandOn(face, _window.Root)) return;
@@ -143,7 +155,28 @@ internal sealed partial class HomeView : Grid
 
     /* ================= Rubriques ================= */
 
-    private void BuildBody()
+    private void BuildBody(bool glide = true)
+    {
+        var before = _places.ToDictionary(p => p.Key, p => p.Value.ActualOffset);
+        _places.Clear(); FillBody();
+        if (glide && IsLoaded && before.Count > 0 && Motion.Enabled) Settle(before);
+    }
+
+    /// <summary>
+    /// Ce qui était déjà là glisse jusqu'à sa nouvelle place (1.0.1), ce qui est nouveau apparaît. Chaque place est comptée
+    /// dans son bloc : une ligne ne bouge pas deux fois quand sa carte se déplace.
+    /// </summary>
+    private void Settle(Dictionary<string, System.Numerics.Vector3> before)
+    {
+        UpdateLayout();
+        foreach (var (key, e) in _places)
+        {
+            if (!before.TryGetValue(key, out var old)) Motion.Enter(e, Motion.PageMs, 0, 60);
+            else if (System.Numerics.Vector3.Distance(old, e.ActualOffset) > 1) Motion.Move(e, old - e.ActualOffset);
+        }
+    }
+
+    private void FillBody()
     {
         _body.Children.Clear(); _codes.Clear();
         foreach (var draft in _shell.DraftBanners()) _body.Children.Add(draft);
@@ -155,6 +188,7 @@ internal sealed partial class HomeView : Grid
             var block = section == HomeLayout.Pinned ? (FrameworkElement?)Pins() : Card(section);
             if (block == null) continue;
             any = true;
+            _places[section] = block;
             _body.Children.Add(block);
         }
         if (!any) _body.Children.Add(Ui.Text(T("Tes favoris et les éléments que tu ouvres apparaîtront ici."), Theme.Body, muted: true));
@@ -166,11 +200,6 @@ internal sealed partial class HomeView : Grid
         foreach (var update in _codes) update();
         if (IsLoaded) RunClock();
     }
-
-    private static Border Box(UIElement child, double radius = 20) => new()
-    {
-        Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(radius), Child = child,
-    };
 
     /// <summary>Des blocs de même largeur, sur autant de colonnes que la page en contient.</summary>
     private static Grid Tiles(IReadOnlyList<FrameworkElement> tiles, int columns, double gapX, double gapY)
@@ -195,7 +224,11 @@ internal sealed partial class HomeView : Grid
     {
         var items = Layout.Items(section, S.Items, _columns == 1 ? 4 : 6);
         if (items.Count == 0) return null;
-        var rows = Tiles(items.Select(Row).ToList(), _columns, 8, 2);
+        var tiles = items.Select(Row).ToList();
+        for (var i = 0; i < tiles.Count; i++) { tiles[i].Tag = items[i].Id; _places[section + "/" + items[i].Id] = tiles[i]; }
+        var rows = Tiles(tiles, _columns, 8, 2);
+        if (section == HomeLayout.Favorites)
+            _ = new DragSort(rows, tiles, _columns, order => { Layout.ArrangeFavorites(S.Items, order.Select(t => (string)t.Tag).ToList()); _host.SaveSettings(); });
         rows.Margin = new Thickness(8, 0, 8, 10);
         var panel = new Unroll(rows);
         var chevron = Ui.Icon("\uE70D", 12, Theme.AccentText); chevron.VerticalAlignment = VerticalAlignment.Center;
@@ -204,10 +237,11 @@ internal sealed partial class HomeView : Grid
         Motion.Turn(chevron, open, 12);
 
         var (title, glyph) = NameOf(section);
-        var (fill, ink) = Theme.HomeTint(section);
+        var star = section == HomeLayout.Favorites; // un seul éclat jaune ; le reste de la page est bleu
+        var hue = Theme.AccentHue;
         var head = new Grid { ColumnSpacing = 12 };
         foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) head.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-        head.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = Theme.Pill(32), Background = fill, Child = Ui.Icon(glyph, 16, ink) });
+        head.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = Theme.Pill(32), Background = star ? Theme.Spark : Theme.Solid(hue), Child = Ui.Icon(glyph, 16, star ? Theme.OnSpark : Theme.OnAccentFill) });
         var name = new TextBlock { Text = title, FontSize = Theme.Body + 1, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center };
         SetColumn(name, 1); head.Children.Add(name);
         SetColumn(chevron, 2); head.Children.Add(chevron);
@@ -226,7 +260,7 @@ internal sealed partial class HomeView : Grid
             HomeLayout.Flip(Layout.Folded, section);
             _host.SaveSettings();
         };
-        return Box(new StackPanel { Children = { b, panel } });
+        return new Border { Background = Theme.Wash(hue), BorderBrush = Theme.WashLine(hue), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Child = new StackPanel { Children = { b, panel } } };
     }
 
     private Button Row(VaultItem it)
@@ -249,7 +283,7 @@ internal sealed partial class HomeView : Grid
         };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
         AutomationProperties.SetName(b, $"{name}, {detail}");
-        b.Click += (_, _) => _shell.OpenItem(id);
+        b.Click += (_, _) => { if (!DragSort.Busy) _shell.OpenItem(id); };
         return b;
     }
 
@@ -266,7 +300,12 @@ internal sealed partial class HomeView : Grid
         if (pins.Count == 0) return null;
         // Quelques champs : ils se partagent la largeur, sans devenir démesurés.
         var columns = _columns == 1 ? 2 : Math.Max(_columns, Math.Min(4, pins.Count));
-        return Tiles(pins.Select(p => Pin(p.Item, p.Field, p.Value, p.Custom)).ToList(), columns, Gap, Gap);
+        var fields = pins.Select(p => Pin(p.Item, p.Field, p.Value, p.Custom)).ToList();
+        for (var i = 0; i < pins.Count; i++) { var key = HomeLayout.PinOf(pins[i].Item.Id, pins[i].Field); fields[i].Tag = key; _places[key] = fields[i]; }
+        var tiles = Tiles(fields, columns, Gap, Gap);
+        tiles.Tag = "pins";
+        _ = new DragSort(tiles, fields, columns, order => { HomeLayout.Arrange(Layout.Pins, order.Select(t => (string)t.Tag).ToList()); _host.SaveSettings(); });
+        return tiles;
     }
 
     /// <summary>Un champ épinglé : un clic copie la valeur, ou le code 2FA du moment.</summary>
@@ -280,47 +319,56 @@ internal sealed partial class HomeView : Grid
         var icon = ShellView.ItemIcon(it, 24); icon.VerticalAlignment = VerticalAlignment.Center;
         var top = new Grid { ColumnSpacing = 9 };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var name = One(it.Title, Theme.Caption + 1, Theme.Ink, FontWeights.SemiBold); name.VerticalAlignment = VerticalAlignment.Center;
+        var name = One(it.Title, Theme.Caption + 1, Theme.PinInk, FontWeights.SemiBold); name.VerticalAlignment = VerticalAlignment.Center;
         SetColumn(name, 1); top.Children.Add(icon); top.Children.Add(name);
 
-        var shown = One(it.Category == Categories.Card && field == "number" && value.Length >= 4 ? "•••• " + value[^4..] : secret ? "••••••••••" : value, 16, Theme.Ink, FontWeights.Normal);
+        var shown = One(it.Category == Categories.Card && field == "number" && value.Length >= 4 ? "•••• " + value[^4..] : secret ? "••••••••••" : value, 16, Theme.PinInk, FontWeights.Normal);
         var current = value;
+        Grid? time = null;
+        FrameworkElement line = shown;
         if (totp)
         {
-            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(shown, FontNumeralAlignment.Tabular);
+            var digits = new RollText(() => { var d = One("", 16, Theme.PinInk, FontWeights.SemiBold); d.FontFamily = Theme.Brand; return d; });
+            shown.Visibility = Visibility.Collapsed;
+            line = new Grid { Children = { digits, shown } };
+            // Le temps qui reste au code, en jaune : il se vide vers la gauche.
+            var rest = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }; var gone = new ColumnDefinition { Width = new GridLength(0, GridUnitType.Star) };
+            time = new Grid { Height = 4, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false, ColumnDefinitions = { rest, gone }, Children = { new Border { Background = Theme.Spark, CornerRadius = new CornerRadius(2) } } };
             _codes.Add(() =>
             {
-                try { current = Totp.Generate(value).Code; shown.Text = current.Length == 6 ? current[..3] + " " + current[3..] : current; }
-                catch (FormatException) { current = ""; shown.Text = T("Clé 2FA invalide"); }
+                try
+                {
+                    (current, var left) = Totp.Generate(value);
+                    digits.Text = current.Length == 6 ? current[..3] + " " + current[3..] : current;
+                    var part = Math.Clamp((double)left / Totp.Parse(value).Period, 0, 1);
+                    rest.Width = new GridLength(part, GridUnitType.Star); gone.Width = new GridLength(1 - part, GridUnitType.Star);
+                }
+                catch (FormatException) { current = ""; digits.Visibility = Visibility.Collapsed; shown.Visibility = Visibility.Visible; shown.Text = T("Clé 2FA invalide"); time.Visibility = Visibility.Collapsed; }
             });
         }
         var bottom = new Grid { ColumnSpacing = 6 };
         bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); bottom.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        bottom.Children.Add(Ui.V(2, One(label, Theme.Caption, Theme.Muted, FontWeights.Normal), shown));
-        var copy = Ui.Icon("\uE8C8", 16, Theme.Muted); copy.VerticalAlignment = VerticalAlignment.Bottom; copy.Margin = new Thickness(0, 0, 0, 3);
+        bottom.Children.Add(Ui.V(2, One(label, Theme.Caption, Theme.PinInk, FontWeights.Normal), line));
+        var copy = new CopyMark(_host, "\uE8C8", Theme.PinInk, Theme.HighContrast ? Theme.PinInk : Theme.Spark) { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, -5, -2) };
         SetColumn(copy, 1); bottom.Children.Add(copy);
 
+        var face = new Grid { Children = { Ui.V(10, top, bottom) } };
+        if (time != null) { time.Margin = new Thickness(0, 0, 0, -9); face.Children.Add(time); }
         var b = new Button
         {
-            Content = Ui.V(10, top, bottom), Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1),
+            Content = face, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        Ui.Paint(b, Theme.CardBg, Theme.CardHover, Theme.Ink, Theme.LayerStroke);
+        Ui.Paint(b, Theme.PinFill, Theme.PinHover, Theme.PinInk, Theme.HighContrast ? Theme.PinInk : Theme.Transparent);
         AutomationProperties.SetName(b, T("Copier {0}", $"{label} · {it.Title}"));
         ToolTipService.SetToolTip(b, T("Copier"));
-        Microsoft.UI.Dispatching.DispatcherQueueTimer? back = null;
         b.Click += (_, _) =>
         {
-            if (current.Length == 0) return;
+            if (current.Length == 0 || DragSort.Busy) return;
             var before = _host.CopyCount;
             _host.Copy(current, it, totp ? "totp" : custom != null ? "custom:" + label : field, label);
-            if (_host.CopyCount == before) return;
-            if (secret) _ = FaceForAsync(Mood.Away, 2600); // elle regarde ailleurs
-            copy.Glyph = "\uE73E"; copy.Foreground = Theme.Good;
-            back?.Stop();
-            back = b.DispatcherQueue.CreateTimer(); back.Interval = TimeSpan.FromMilliseconds(1500); back.IsRepeating = false;
-            back.Tick += (_, _) => { copy.Glyph = "\uE8C8"; copy.Foreground = Theme.Muted; };
-            back.Start();
+            if (_host.CopyCount != before) copy.Done();
         };
         var menu = new MenuFlyout();
         void Add(string text, string glyph, Action run) { var m = new MenuFlyoutItem { Text = text, Icon = Ui.Icon(glyph) }; m.Click += (_, _) => run(); menu.Items.Add(m); }
@@ -342,7 +390,7 @@ internal sealed partial class HomeView : Grid
 
     private StackPanel Empty()
     {
-        var panel = Ui.V(8, Ui.Heading(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
+        var panel = Ui.V(8, Ui.PageTitle(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
             Ui.H(8, Ui.Button(T("Nouvel élément"), () => _host.Run(_shell.NewItemPickerAsync()), accent: true, glyph: "\uE710"), Ui.Button(T("Importer"), () => _shell.ShowSettings(T("Importer et exporter")), glyph: "\uE896")));
         foreach (var c in panel.Children.OfType<FrameworkElement>()) c.HorizontalAlignment = HorizontalAlignment.Center;
         panel.Children.OfType<StackPanel>().Last().Margin = new Thickness(0, 10, 0, 0);
@@ -354,19 +402,14 @@ internal sealed partial class HomeView : Grid
     private Grid? Tip()
     {
         if (Layout.TipClosed || !_host.Settings.BrowserBridge || _host.Settings.Browsers.Count > 0) return null;
-        Brush blue = Theme.HighContrast ? Theme.PillFill : new LinearGradientBrush
-        {
-            StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(1, 1),
-            GradientStops = { new GradientStop { Color = Theme.Parse("#2563EB"), Offset = 0 }, new GradientStop { Color = Theme.IdFill.Color, Offset = 1 } },
-        };
         TextBlock Line(string text, double size, bool strong) => new() { Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Theme.IdInk, TextWrapping = TextWrapping.Wrap };
         var go = Suki.PillButton(T("Connecter…"), () => _host.Run(ConnectAsync()));
         if (!Theme.HighContrast) Ui.Paint(go, Theme.White, new SolidColorBrush(Theme.Parse("#E9E4FF")), new SolidColorBrush(Theme.Parse("#3A2AA8")));
         go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new Thickness(0, 10, 0, 0);
         var text = Ui.V(4, Line(HasFace ? T("Le conseil de Suki") : T("Conseil"), Theme.Caption, true), Line(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), Theme.BodyLarge, true), go);
         text.Margin = new Thickness(22, 18, HasFace ? 190 : 60, 20);
-        var g = new Grid { Background = blue, CornerRadius = new CornerRadius(20), Children = { text } };
-        if (HasFace) g.Children.Add(new SukiFace(120, Mood.Happy, whole: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 52, -10) });
+        var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = new CornerRadius(20), Children = { text } };
+        if (HasFace) g.Children.Add(new SukiFace(64, Mood.Happy, bare: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 64, 18) });
         var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);
         AutomationProperties.SetName(close, T("Ne plus afficher ce conseil")); ToolTipService.SetToolTip(close, T("Ne plus afficher ce conseil"));

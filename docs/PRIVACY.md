@@ -1,6 +1,6 @@
 ﻿# Politique de confidentialité — asukey
 
-*Modèle à adapter et à faire relire par un juriste avant publication.* Dernière mise à jour : 28 décembre 2026.
+*Modèle à adapter et à faire relire par un juriste avant publication.* Dernière mise à jour : 30 décembre 2026.
 
 **Responsable** : sierrda-dev (éditeur d’asukey). Contact : hello@asukey.com ou https://github.com/sierrda-dev/asukey/issues
 
@@ -15,6 +15,7 @@ Certaines fonctions peuvent se connecter à Internet. Elles sont listées plus b
 - Le coffre (mots de passe, profil, photo, journal d’activité) est un fichier chiffré. Tu choisis où l’enregistrer.
 - Les réglages (non secrets) sont dans `%LOCALAPPDATA%\asukey`. C’est un dossier Windows réservé à l’application, quand elle est installée par paquet ou par le Microsoft Store. Si tu l’acceptes (activé par défaut, **Réglages › Sécurité**), ils contiennent aussi une copie de ta photo de profil pour l’écran de verrouillage. Ton nom n’y figure pas.
 - Un journal technique local (`asukey.log`) ne contient jamais de secret.
+- **QR code d’une double authentification** : quand tu cliques sur « Lire le QR code affiché à l’écran », et seulement là, asukey regarde une fois tes écrans, puis l’image du presse-papiers si besoin. L’image est lue sur ton ordinateur, n’est ni enregistrée ni envoyée, et est effacée de la mémoire aussitôt après.
 - Gestionnaire de passkeys de Windows (désactivé par défaut) : une **passkey** est une clé d’accès qui remplace le mot de passe. Si tu actives ce mode, asukey donne à Windows la liste de tes passkeys **sans leur clé privée** (site, identifiant de la passkey, nom d’utilisateur), pour que Windows te les propose dans les navigateurs. Cette liste reste sur l’ordinateur. Windows l’efface quand tu désactives l’option. Les clés privées ne quittent jamais le coffre.
 
 ## Windows : connexions réseau

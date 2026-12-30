@@ -46,15 +46,22 @@ function drawSuki() {
   box.shown = now; box.replaceChildren();
   if (now) {
     const text = el('p', {}, now.detail ? el('b', { textContent: now.title }) : now.title, now.detail || null);
-    const bubble = el('div', { className: 'pill say' + (now === suki.message ? ' short' : '') + (withFace() ? '' : ' plain') }, withFace() ? AsukeySuki.face(now.mood, 84) : null, text);
+    const bubble = el('div', { className: 'pill say' + (now === suki.message ? ' short' : '') + (withFace() ? '' : ' plain') }, withFace() ? foldable(now) : null, text);
     for (const [label, run, main] of now.buttons || []) { const b = el('button', { textContent: label, className: main ? 'main' : '' }); b.onclick = run; bubble.append(b); }
     box.append(bubble);
   } else if (a && withFace()) {
     const ask = t('sukiAsk', 'Demander un conseil à Suki');
-    const coin = el('button', { className: 'pill coin', title: ask, ariaLabel: ask }, AsukeySuki.face(a.kind === 'ok' ? 'calm' : 'curious', 66));
+    const coin = el('button', { className: 'pill coin', title: ask, ariaLabel: ask }, AsukeySuki.face(a.kind === 'ok' ? 'calm' : a.kind === 'breached' ? 'worried' : 'curious', 34, true));
     coin.onclick = () => { suki.open = true; drawSuki(); $('#suki button:last-child')?.focus(); };
     box.append(coin);
   }
+}
+/** Suki dans sa bulle : un clic la replie, comme dans l'application. */
+function foldable(now) {
+  const label = t('sukiFold', 'Replier Suki');
+  const b = el('button', { className: 'suki', title: label, ariaLabel: label }, AsukeySuki.face(now.mood, 26));
+  b.onclick = () => { if (now === suki.message) { clearTimeout(suki.timer); suki.message = null; drawSuki(); } else now.buttons[0][1](); };
+  return b;
 }
 /** Message court, puis retour au repos. */
 function toast(title, mood = 'calm') {
@@ -68,7 +75,7 @@ function advise(it) {
   if (a) {
     const [mood, title, detail, action] = {
       pending: ['focused', t('sukiPending', 'Changement commencé, à confirmer'), t('sukiPendingText', 'Ta fiche garde l\'ancien mot de passe en attendant.'), t('sukiResume', 'Reprendre')],
-      breached: ['worried', t('sukiLeak', 'Ce mot de passe a fuité'), t('sukiLeakText', 'On le change ensemble ? Une minute suffit.'), t('sukiChange', 'Le changer')],
+      breached: ['worried', t('sukiLeak', 'Ce mot de passe a fuité'), t('sukiLeakText', 'Change-le dès maintenant.'), t('sukiChange', 'Le changer')],
       reused: ['curious', a.count === 1 ? t('sukiReused', 'Même mot de passe que $1', a.with) : t('sukiReusedMany', 'Mot de passe utilisé sur plusieurs sites'), t('sukiReusedText', 'Si l\'un des sites fuit, les autres tombent avec.'), t('sukiChange', 'Le changer')],
       weak: ['curious', t('sukiWeak', 'Ce mot de passe est facile à deviner'), t('sukiWeakText', 'asukey peut t\'en proposer un solide.'), t('sukiChange', 'Le changer')],
     }[a.kind] || ['happy', t('sukiOk', 'Rien à signaler ici'), t('sukiOkText', 'Aucun problème repéré sur cet identifiant.')];
@@ -115,7 +122,7 @@ function gate(kind) {
   const g = $('#gate'); g.replaceChildren(); g.classList.remove('hidden'); $('#main').classList.add('hidden');
   document.body.classList.add('closed'); closeMenus();
   suki.notice = null; advise(null);
-  g.append(withFace() ? el('div', { className: 'hello' }, AsukeySuki.face({ pair: 'curious', locked: 'asleep' }[kind] || 'away', 120)) : el('img', { src: 'icon128.png', alt: '' }));
+  g.append(withFace() ? el('div', { className: 'hello' }, AsukeySuki.face({ pair: 'curious', locked: 'asleep' }[kind] || 'calm', 62, true)) : el('img', { src: 'icon128.png', alt: '' }));
   if (kind === 'pair') {
     // 0.4.0 : « Connecter à asukey », puis « Autoriser » dans asukey. Le code d'association reste possible.
     const help = el('p', { textContent: t('popupConnectHelp', 'asukey va te demander d\'autoriser ce navigateur.') });

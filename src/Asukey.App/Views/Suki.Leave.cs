@@ -10,7 +10,7 @@ namespace Asukey.App.Views;
 internal sealed partial class Suki
 {
     private const int LeaveMs = 220, SmileMs = 800;
-    private static readonly double CoinHeight = Math.Round(SukiFace.HeightOf(CoinWidth, whole: true));
+    private static readonly double CoinHeight = Math.Round(SukiFace.HeightOf(CoinFace)) + 8;
     private static readonly float Below = (float)(CoinHeight + Theme.DockBottom) + 4; // juste sous le bord de la fenêtre
 
     private bool _away;     // page des réglages : ni pilule ni visage, seuls les messages restent
@@ -36,7 +36,7 @@ internal sealed partial class Suki
             var visual = Still();
             var c = visual.Compositor;
             var slide = c.CreateVector3KeyFrameAnimation();
-            slide.InsertKeyFrame(1f, new Vector3(0, Below, 0), c.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f)));
+            slide.InsertKeyFrame(1f, new Vector3(0, Below, 0), Motion.In(c));
             slide.Duration = TimeSpan.FromMilliseconds(LeaveMs);
             var batch = c.CreateScopedBatch(CompositionBatchTypes.Animation);
             visual.StartAnimation("Translation", slide);
@@ -76,7 +76,7 @@ internal sealed partial class Suki
     /// <summary>Elle sourit, puis reprend son expression au repos.</summary>
     private async Task SettleFaceAsync(int ms)
     {
-        var face = new SukiFace(CoinWidth, Mood.Happy, whole: true, left: true); // neuf : pas de clignement au départ
+        var face = new SukiFace(CoinFace, Mood.Happy, bare: true);
         _coin.Content = face; _smiling = true;
         await Task.Delay(ms);
         _smiling = false;

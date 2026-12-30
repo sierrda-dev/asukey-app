@@ -22,6 +22,18 @@ internal static class Motion
     /// <summary>Survol : apparition des actions d'une ligne, teinte du fond.</summary>
     public const int HoverMs = 120;
 
+    /// <summary>Un élément qui glisse jusqu'à sa nouvelle place (1.0.1).</summary>
+    public const int MoveMs = 280;
+
+    /// <summary>
+    /// Une seule courbe partout (1.0.1) : ce qui arrive ou se déplace part vite et se pose doucement, ce qui s'en va accélère.
+    /// <see cref="Glide"/> est la même courbe pour les animations XAML.
+    /// </summary>
+    public static CompositionEasingFunction Out(Compositor c) => c.CreateCubicBezierEasingFunction(new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1f));
+    public static CompositionEasingFunction In(Compositor c) => c.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f));
+    public static Microsoft.UI.Xaml.Media.Animation.EasingFunctionBase Glide() =>
+        new Microsoft.UI.Xaml.Media.Animation.ExponentialEase { Exponent = 6, EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut };
+
     private static readonly Windows.UI.ViewManagement.UISettings Settings = new();
 
 #if CAPTURES
@@ -45,7 +57,7 @@ internal static class Motion
     /// fin de course (comme Windows 11). Sans danger sur un élément qui a un RenderTransform : la montée passe par la
     /// propriété Translation du visuel, pas par la transformation XAML.
     /// </summary>
-    public static void Enter(UIElement? e, int ms = PageMs, float rise = 6)
+    public static void Enter(UIElement? e, int ms = PageMs, float rise = 6, int delay = 0)
     {
         if (e == null || !Enabled) return;
         Visual? visual = null;
@@ -55,10 +67,10 @@ internal static class Motion
             visual.Opacity = 0; // pas d'image pleine avant le début du fondu
             if (e is FrameworkElement { IsLoaded: false } fe)
             {
-                void OnLoaded(object s, RoutedEventArgs a) { fe.Loaded -= OnLoaded; Play(e, visual, ms, rise); }
+                void OnLoaded(object s, RoutedEventArgs a) { fe.Loaded -= OnLoaded; Play(e, visual, ms, rise, delay); }
                 fe.Loaded += OnLoaded;
             }
-            else Play(e, visual, ms, rise);
+            else Play(e, visual, ms, rise, delay);
         }
         catch (Exception ex)
         {
@@ -67,16 +79,17 @@ internal static class Motion
         }
     }
 
-    private static void Play(UIElement e, Visual visual, int ms, float rise)
+    private static void Play(UIElement e, Visual visual, int ms, float rise, int delay = 0)
     {
         try
         {
             var c = visual.Compositor;
-            var ease = c.CreateCubicBezierEasingFunction(new Vector2(0.1f, 0.9f), new Vector2(0.2f, 1f));
+            var ease = Out(c);
             var fade = c.CreateScalarKeyFrameAnimation();
             fade.InsertKeyFrame(0f, 0f);
             fade.InsertKeyFrame(1f, 1f, ease);
             fade.Duration = TimeSpan.FromMilliseconds(ms);
+            fade.DelayTime = TimeSpan.FromMilliseconds(delay); fade.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
             visual.StartAnimation("Opacity", fade);
             if (rise != 0)
             {
@@ -85,6 +98,7 @@ internal static class Motion
                 slide.InsertKeyFrame(0f, new Vector3(0, rise, 0));
                 slide.InsertKeyFrame(1f, Vector3.Zero, ease);
                 slide.Duration = TimeSpan.FromMilliseconds(ms + 40); // la montée finit juste après le fondu : plus doux
+                slide.DelayTime = fade.DelayTime; slide.DelayBehavior = fade.DelayBehavior;
                 visual.StartAnimation("Translation", slide);
             }
         }
@@ -93,6 +107,81 @@ internal static class Motion
             visual.Opacity = 1;
             Diagnostics.Log("Transition : " + ex.Message);
         }
+    }
+
+    /// <summary>Fait glisser <paramref name="e"/> depuis un décalage jusqu'à sa vraie place (1.0.1) : la mise en page, elle, est déjà faite.</summary>
+    public static void Move(UIElement e, Vector3 from, int ms = MoveMs) => Slide(e, from, Vector3.Zero, ms);
+
+    /// <summary>Décale <paramref name="e"/> en douceur, d'où qu'il soit, sans toucher à la mise en page.</summary>
+    public static void SlideTo(UIElement e, Vector3 to, int ms = 220) => Slide(e, null, to, ms);
+
+    private static void Slide(UIElement e, Vector3? from, Vector3 to, int ms)
+    {
+        try
+        {
+            if (!Enabled) { Put(e, to); return; }
+            ElementCompositionPreview.SetIsTranslationEnabled(e, true);
+            var visual = ElementCompositionPreview.GetElementVisual(e);
+            var slide = visual.Compositor.CreateVector3KeyFrameAnimation();
+            if (from is { } start) slide.InsertKeyFrame(0f, start);
+            slide.InsertKeyFrame(1f, to, Out(visual.Compositor));
+            slide.Duration = TimeSpan.FromMilliseconds(ms);
+            visual.StartAnimation("Translation", slide);
+        }
+        catch (Exception ex) { Diagnostics.Log("Glissement : " + ex.Message); }
+    }
+
+    /// <summary>Pose <paramref name="e"/> à ce décalage, tout de suite.</summary>
+    public static void Put(UIElement e, Vector3 at)
+    {
+        try
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(e, true);
+            var visual = ElementCompositionPreview.GetElementVisual(e);
+            visual.StopAnimation("Translation");
+            visual.Properties.InsertVector3("Translation", at);
+        }
+        catch (Exception ex) { Diagnostics.Log("Glissement : " + ex.Message); }
+    }
+
+    /// <summary>Petit rebond d'un signe qui vient de changer (la coche d'une copie) ou d'une tuile qu'on soulève.</summary>
+    public static void Bump(FrameworkElement e, float from, float to = 1)
+    {
+        try
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(e);
+            var c = visual.Compositor;
+            visual.StartAnimation("CenterPoint", c.CreateExpressionAnimation("Vector3(this.Target.Size.X / 2, this.Target.Size.Y / 2, 0)"));
+            if (!Enabled) { visual.StopAnimation("Scale"); visual.Scale = Vector3.One; return; }
+            var spring = c.CreateSpringVector3Animation();
+            spring.InitialValue = new Vector3(from, from, 1); spring.FinalValue = new Vector3(to, to, 1);
+            spring.DampingRatio = 0.6f; spring.Period = TimeSpan.FromMilliseconds(50);
+            visual.StartAnimation("Scale", spring);
+        }
+        catch (Exception ex) { Diagnostics.Log("Rebond : " + ex.Message); }
+    }
+
+    /// <summary>Un chiffre en remplace un autre : l'ancien sort par le haut, le nouveau monte. <paramref name="done"/> retire l'ancien.</summary>
+    public static void Roll(UIElement old, UIElement fresh, float height, int delay, Action done)
+    {
+        try
+        {
+            var c = ElementCompositionPreview.GetElementVisual(fresh).Compositor;
+            var batch = c.CreateScopedBatch(CompositionBatchTypes.Animation);
+            foreach (var (e, from, to) in new[] { (old, 0f, -height), (fresh, height, 0f) })
+            {
+                ElementCompositionPreview.SetIsTranslationEnabled(e, true);
+                var visual = ElementCompositionPreview.GetElementVisual(e);
+                var slide = c.CreateVector3KeyFrameAnimation();
+                slide.InsertKeyFrame(0f, new Vector3(0, from, 0)); slide.InsertKeyFrame(1f, new Vector3(0, to, 0), Out(c));
+                slide.Duration = TimeSpan.FromMilliseconds(420);
+                slide.DelayTime = TimeSpan.FromMilliseconds(delay); slide.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+                visual.StartAnimation("Translation", slide);
+            }
+            batch.End();
+            batch.Completed += (_, _) => done();
+        }
+        catch (Exception ex) { Diagnostics.Log("Chiffre : " + ex.Message); done(); Put(fresh, Vector3.Zero); }
     }
 
     /// <summary>
@@ -114,7 +203,7 @@ internal static class Motion
     }
 
     /// <summary>Déroulement d'un volet (options de la fiche, historique) : assez lent pour suivre le mouvement.</summary>
-    public const int UnrollMs = 240;
+    public const int UnrollMs = 280;
 
     /// <summary>Chevron de <paramref name="size"/> px qui pivote d'un demi-tour quand son volet s'ouvre.</summary>
     public static void Turn(FrameworkElement chevron, bool open, float size)
@@ -156,7 +245,7 @@ internal static class Motion
                 visual.StartAnimation("Scale", spring);
                 return;
             }
-            var ease = c.CreateCubicBezierEasingFunction(new Vector2(0.4f, 0f), new Vector2(1f, 1f));
+            var ease = In(c);
             var shrink = c.CreateVector3KeyFrameAnimation();
             shrink.InsertKeyFrame(1f, small, ease); shrink.Duration = TimeSpan.FromMilliseconds(UnrollMs - 60);
             var fade = c.CreateScalarKeyFrameAnimation();
@@ -212,7 +301,7 @@ internal sealed class Unroll : Grid
         var a = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
         {
             From = from, To = to, Duration = TimeSpan.FromMilliseconds(Motion.UnrollMs), EnableDependentAnimation = true, // la hauteur déplace la suite de la page
-            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+            EasingFunction = Motion.Glide(),
         };
         Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(a, this);
         Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(a, "Height");

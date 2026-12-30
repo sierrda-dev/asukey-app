@@ -57,7 +57,6 @@ public sealed class MainWindow : Window
         // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
         _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
         Ui.AccentResources(Root); // boutons principaux dans la couleur des pilules
-        SukiFace.FollowMouse(Root);
         Root.Children.Add(_content);
         _sukiLayer.Children.Add(Suki);
         Root.Children.Add(_sukiLayer);
@@ -301,7 +300,7 @@ public sealed class MainWindow : Window
     {
         if (msg == Native.WM_HOTKEY && wParam == 1)
         {
-            // Suki partout (1.0.1), même coffre verrouillé ; sur l'écran de verrouillage lui-même, elle est déjà là.
+            // Suki partout (1.0.1), même coffre verrouillé ; sur l'écran de verrouillage lui-même, la fenêtre suffit.
             if (_host.Session != null || Native.GetForegroundWindow() != Hwnd) Pill.Toggle();
             return 0;
         }

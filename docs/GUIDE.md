@@ -109,7 +109,8 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 - **Clic droit** sur un élément de la liste : copier, ouvrir le site, **afficher en grand** (pour recopier un mot de passe sur une télé ou une console).
 - **Windows Hello** (visage, empreinte, code PIN) : **Réglages › Sécurité**. Une clé de sécurité USB peut aussi déverrouiller asukey, si tu en ajoutes une.
 - La **Sentinelle** signale les mots de passe faibles, réutilisés ou apparus dans des fuites. Le bouton « Réparer N alerte(s) » ouvre le parcours « Réparer ma sécurité », qui te guide pour les corriger, un par un.
-- Un **code 2FA** est un nombre qui change toutes les 30 secondes. asukey peut le ranger à côté de l’identifiant et le remplir dans le navigateur.
+- Un **code 2FA** est un nombre qui change toutes les 30 secondes. asukey peut le ranger à côté de l’identifiant et le remplir dans le navigateur. Pour l’ajouter : affiche le QR code du site, clique sur **Modifier**, ajoute le champ **Code 2FA** s’il n’y est pas, puis clique sur son icône de QR code. asukey le lit à l’écran.
+- **Au clavier**, dans une fiche ouverte : **Ctrl+C** copie l’identifiant, **Ctrl+Maj+C** le mot de passe, **Ctrl+Alt+C** le code 2FA, **Ctrl+E** modifie. **Maj+F1** montre tous les raccourcis.
 - asukey se verrouille tout seul après un temps d’inactivité, et quand tu verrouilles Windows.
 - Pour désinstaller : **Paramètres Windows › Applications › asukey › Désinstaller**. Ton fichier de coffre dans Documents n’est pas supprimé.
 

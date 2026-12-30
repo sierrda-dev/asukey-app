@@ -13,8 +13,8 @@ Tes données restent **sur ton ordinateur**. Tu n’as pas de compte en ligne à
 
 ## Nouveautés de la 1.0
 
-- **Suki, la mascotte.** Ses yeux dépassent d’une pilule, sur l’accueil et en tête d’une fiche qui a un problème. Ailleurs, elle est en bas à droite : clique sur elle et elle te donne le conseil du moment. Tout est calculé sur ton ordinateur, et tu peux la masquer dans **Réglages › Apparence**.
-- **Un nouveau style partout.** Boutons, menus et champs deviennent des capsules, avec moins de cadres et moins de couleurs. L’app existe en clair et en sombre.
+- **Suki, la mascotte.** La serrure d’asukey avec deux petits yeux, dans une pilule sur l’accueil et en tête d’une fiche qui a un problème. Ailleurs, elle est en bas à droite : clique sur elle et elle te donne le conseil du moment. Tout est calculé sur ton ordinateur, et tu peux la masquer dans **Réglages › Apparence**.
+- **Un nouveau style partout.** Boutons, menus et champs deviennent des capsules, avec moins de cadres. L’app existe en clair et en sombre.
 - **Un premier démarrage guidé.** Suki pose une question par écran, du mot de passe maître à l’import, puis montre ce qui est prêt.
 - **Changer un mot de passe pas à pas.** Copie le nouveau, change-le sur le site, puis confirme. asukey garde l’ancien jusque-là, et tu peux reprendre plus tard.
 - **Une Sentinelle plus claire.** Tu vois combien de comptes sont en ordre, et lequel changer d’abord.
@@ -38,9 +38,9 @@ Le détail de chaque version est dans le [journal des versions](docs/CHANGELOG.m
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/captures/verrouillage-sombre.png">
-  <img src="docs/captures/verrouillage-clair.png" width="100%" alt="Écran verrouillé : Suki dort derrière la photo de profil, au-dessus du champ du mot de passe maître">
+  <img src="docs/captures/verrouillage-clair.png" width="100%" alt="Écran verrouillé : la photo de profil, au-dessus du champ du mot de passe maître">
 </picture>
-<br><b>Écran verrouillé</b> : Suki dort jusqu’à ce que tu ouvres ton coffre.
+<br><b>Écran verrouillé</b> : mot de passe maître ou Windows Hello.
 </td>
 </tr>
 <tr>
@@ -133,7 +133,7 @@ L’extension fonctionne seulement si asukey est ouvert.
 - **Ranger** identifiants, cartes, identités, Wi-Fi, comptes bancaires, clés d’accès à un service, documents et notes. Tu peux ajouter des champs à toi, des étiquettes, des favoris, une archive et une corbeille.
 - **Remplir** une page dans Chrome, Edge, Brave ou Firefox : l’icône asukey apparaît dans le champ, tu cliques, tes identifiants s’insèrent. Rien n’est rempli sans ton clic.
 - **Utiliser une passkey** : une passkey (aussi appelée clé d’accès) permet de se connecter sans taper de mot de passe. Le site garde un cadenas ; asukey garde la clé qui va avec. Sur Windows 11 à jour, tu peux aussi faire d’asukey le gestionnaire de passkeys de Windows (**Réglages › Clés d’accès**).
-- **Lire un code 2FA** : un code 2FA est un nombre à 6 chiffres (parfois 10) qui change toutes les 30 secondes. Il s’ajoute au mot de passe pour prouver que c’est bien toi.
+- **Lire un code 2FA** : un code 2FA est un nombre à 6 chiffres (parfois 10) qui change toutes les 30 secondes. Il s’ajoute au mot de passe pour prouver que c’est bien toi. Pour l’ajouter, asukey lit le QR code du site à l’écran.
 - **Retrouver l’essentiel sur l’accueil** : tes favoris, ce que tu as ouvert récemment, et les champs que tu épingles, à copier d’un clic. **Personnaliser l’accueil** choisit ce qui s’affiche.
 - **Appeler Suki depuis n’importe quelle application** : **Ctrl+Maj+Espace**, ou un clic sur l’icône d’asukey près de l’heure. Écris « code » et le nom d’un site, « un mot de passe solide » ou « ajoute une carte » : Entrée copie ou ouvre. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application où tu étais.
 - **Déverrouiller plus vite** avec Windows Hello (visage, empreinte ou code PIN), ou avec une clé de sécurité USB. Le mot de passe maître reste demandé de temps en temps.

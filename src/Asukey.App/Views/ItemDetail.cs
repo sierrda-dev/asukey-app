@@ -41,6 +41,19 @@ public sealed class ItemDetail : Grid
         content.SizeChanged += Restore;
     }
 
+    private readonly Dictionary<string, Action> _copies = []; // une par ligne, pour les raccourcis (1.0.1)
+
+    internal VaultItem Item => _it;
+
+    /// <summary>Copie le premier de ces champs que la fiche affiche, comme un clic sur sa ligne (1.0.1).</summary>
+    /// <returns>Faux si la fiche n'en a aucun.</returns>
+    internal bool CopyField(params string[] fields)
+    {
+        foreach (var field in fields)
+            if (_copies.TryGetValue(field, out var copy)) { copy(); return true; }
+        return false;
+    }
+
     public ItemDetail(AppHost host, VaultItem it, ShellView shell, Action<DispatcherTimerSlim> registerTimer)
     {
         _host = host; _it = it; _shell = shell;
@@ -93,7 +106,9 @@ public sealed class ItemDetail : Grid
             if (canEdit)
             {
                 actions.Children.Add(FavoriteButton());
-                actions.Children.Add(Ui.LinkButton(T("Modifier"), () => _host.Run(_shell.EditAsync(it))));
+                var edit = Ui.LinkButton(T("Modifier"), () => _host.Run(_shell.EditAsync(it)));
+                ToolTipService.SetToolTip(edit, T("Modifier") + " (Ctrl+E)");
+                actions.Children.Add(edit);
             }
             if (Options(canEdit) is { } options) actions.Children.Add(options);
         }
@@ -360,7 +375,7 @@ public sealed class ItemDetail : Grid
     {
         var problems = _shell.ProblemsOf(_it);
         var pending = _it.Pending != null;
-        if (!pending && problems.Count == 0) return null;
+        if (!pending && problems.Count == 0 || _shell.SukiFolded) return null; // repliée : elle le signale en bas à droite
         var advice = pending ? _shell.PendingAdvice(_it) : _shell.ProblemAdvice(_it, problems[0]);
         var face = _host.Settings.Suki != Suki.Never;
 
@@ -368,20 +383,31 @@ public sealed class ItemDetail : Grid
         {
             Text = text, FontSize = size, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
         };
-        var text = Ui.V(3, Line(advice.Title, 17, true), Line(advice.Detail, Theme.Body, false));
+        // Un seul problème : son titre et quoi faire. Plusieurs : une liste, du plus grave au moins grave.
+        var several = !pending && problems.Count > 1;
+        var password = problems.Count > 0 && problems[0] is "breached" or "reused" or "weak" or "old";
+        var text = Ui.V(3, Line(several ? password ? T("Mot de passe à changer") : T("À corriger dans cette fiche") : advice.Title, 17, true));
+        if (!several || !canEdit) text.Children.Add(Line(advice.Detail, Theme.Body, false));
         AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        if (problems.Skip(pending ? 0 : 1).Select(IssueLabel).ToList() is { Count: > 0 } others)
-            text.Children.Add(Line(T("Aussi : {0}.", string.Join(", ", others)), Theme.Body, false));
+        if (several || pending)
+            foreach (var problem in problems)
+            {
+                var row = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+                var dot = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Theme.PillInk, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8.5, 0, 0) };
+                var line = Line(problem == "reused" ? _shell.ProblemAdvice(_it, problem).Title : Sentence(IssueLabel(problem)), Theme.Body, false);
+                Grid.SetColumn(line, 1); row.Children.Add(dot); row.Children.Add(line);
+                text.Children.Add(row);
+            }
         var buttons = Ui.H(4);
         buttons.Margin = new Thickness(0, 11, 0, 1);
         if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go, height: 36));
         if (canEdit && !pending) buttons.Children.Add(IgnoreButton(problems));
         if (buttons.Children.Count > 0) text.Children.Add(buttons);
 
-        var block = new SukiPill { Margin = new Thickness(0, 0, 0, 22) };
-        if (face) block.Wear(advice.Mood, 104, 14);
+        var block = new SukiPill { Margin = new Thickness(0, 0, 0, 22), Fold = () => _shell.FoldSuki(true) };
+        if (face) block.Wear(advice.Mood, 40, 26, top: 22);
         block.Pill.CornerRadius = new CornerRadius(30);
-        block.Pill.Padding = new Thickness(face ? block.Room + 10 : 26, 18, 24, 18);
+        block.Pill.Padding = new Thickness(face ? block.Room + 4 : 26, 18, 24, 18);
         block.Pill.Child = text;
         block.Loaded += (_, _) => { if (App.Window.Suki.TakeReturn() && face) Motion.Pop(block, open: true, 60, fromLeft: true); };
         return block;
@@ -990,6 +1016,7 @@ public sealed class ItemDetail : Grid
         var copyText = new TextBlock { Text = T("Copier"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         if (copy == null) copyText.Visibility = Visibility.Collapsed;
         Action copyAndConfirm = () => copy?.Invoke(); // remplacé plus bas par la version qui confirme sur place
+        if (pin != null && copy != null) _copies[pin] = () => copyAndConfirm();
         var more = Ui.H(2);
         foreach (var (label, glyph, run) in extras)
         {
@@ -1038,7 +1065,10 @@ public sealed class ItemDetail : Grid
         }
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
-        Grid.SetColumn(right, 1); row.Children.Add(right);
+        // La copie faite, une coche et un anneau restent là jusqu'à l'effacement du presse-papiers, souris partie ou non (1.0.1).
+        var mark = new CopyMark(_host, null, Theme.Good, Theme.Good) { VerticalAlignment = VerticalAlignment.Center };
+        var middle = Ui.H(6, right, mark);
+        Grid.SetColumn(middle, 1); row.Children.Add(middle);
         // Fiche étroite : les icônes et l'indicateur suffisent, « Copier » prendrait la place de la valeur (un clic copie toujours).
         if (copy != null && always != null && more.Children.Count > 1) row.SizeChanged += (_, e) => copyText.Visibility = e.NewSize.Width < 520 ? Visibility.Collapsed : Visibility.Visible;
         // Indicateur (robustesse, œil, secondes, icône de clé d'accès), calé à droite et toujours visible.
@@ -1082,7 +1112,7 @@ public sealed class ItemDetail : Grid
             var before = _host.CopyCount;
             copy?.Invoke();
             if (_host.CopyCount == before) return;
-            copyText.Text = T("Copié"); copyText.Foreground = Theme.Good;
+            copyText.Text = T("Copié"); copyText.Foreground = Theme.Good; mark.Done();
             Show(true);
             confirmTimer?.Stop();
             confirmTimer = row.DispatcherQueue.CreateTimer();
@@ -1216,8 +1246,7 @@ public sealed class ItemDetail : Grid
 
     private Grid TotpRow(string label, string raw, Action<DispatcherTimerSlim> register, string pin)
     {
-        var code = new TextBlock { FontSize = 16, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
-        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(code, FontNumeralAlignment.Tabular);
+        var code = new RollText(() => new TextBlock { FontSize = 16, Foreground = Theme.Ink }) { Margin = new Thickness(0, 2, 0, 0) };
         var seconds = new TextBlock { FontSize = Theme.Caption + 1, Foreground = Theme.Muted, MinWidth = 34, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(seconds, FontNumeralAlignment.Tabular);
         var row = RowShell(Ui.V(0, FieldLabel(label), code));

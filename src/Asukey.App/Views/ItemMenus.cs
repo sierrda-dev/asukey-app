@@ -89,10 +89,10 @@ internal static class ItemMenus
             var canEdit = s.CanEdit(cur.VaultId);
 
             // Actions rapides (icônes)
-            if (cur.Field("username") is { Length: > 0 } user) f.PrimaryCommands.Add(Quick(T("Copier l'identifiant"), "\uE77B", () => host.Copy(user, cur, "username")));
-            if (cur.Field("password") is { Length: > 0 } pw) f.PrimaryCommands.Add(Quick(T("Copier le mot de passe"), "\uE8C8", () => host.Copy(pw, cur, "password")));
+            if (cur.Field("username") is { Length: > 0 } user) f.PrimaryCommands.Add(Quick(T("Copier l'identifiant") + " (Ctrl+C)", "\uE77B", () => host.Copy(user, cur, "username")));
+            if (cur.Field("password") is { Length: > 0 } pw) f.PrimaryCommands.Add(Quick(T("Copier le mot de passe") + $" ({T("Ctrl+Maj+C")})", "\uE8C8", () => host.Copy(pw, cur, "password")));
             if (cur.Field("totp") is { Length: > 0 } otp)
-                f.PrimaryCommands.Add(Quick(T("Copier le code 2FA"), "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.NotifyError(T("Clé 2FA non reconnue.")); } }));
+                f.PrimaryCommands.Add(Quick(T("Copier le code 2FA") + " (Ctrl+Alt+C)", "\uE916", () => { try { host.Copy(Totp.Generate(otp).Code, cur, "totp"); } catch (FormatException) { host.NotifyError(T("Clé 2FA non reconnue.")); } }));
             if (canEdit)
             {
                 f.PrimaryCommands.Add(Quick(cur.Fav ? T("Retirer des favoris") : T("Ajouter aux favoris"), cur.Fav ? "\uE735" : "\uE734", () => host.Run(ToggleFavoriteAsync(host, s, cur))));
@@ -101,7 +101,7 @@ internal static class ItemMenus
 
             // Liste
             f.SecondaryCommands.Add(Button(T("Ouvrir"), "\uE8A7", () => shell.OpenItem(cur.Id)));
-            if (canEdit) f.SecondaryCommands.Add(Button(T("Modifier"), "\uE70F", () => host.Run(shell.EditAsync(cur))));
+            if (canEdit) f.SecondaryCommands.Add(Button(T("Modifier"), "\uE70F", () => host.Run(shell.EditAsync(cur)), "Ctrl+E"));
             if (cur.Field("url") is { Length: > 0 } url && Uri.TryCreate(url.Contains("://", StringComparison.Ordinal) ? url : "https://" + url, UriKind.Absolute, out var u) && u.Scheme is "https" or "http")
                 f.SecondaryCommands.Add(Button(T("Ouvrir le site"), "\uE774", () => _ = Windows.System.Launcher.LaunchUriAsync(u)));
             if (canEdit && cur.Field("password").Length > 0) f.SecondaryCommands.Add(Button(T("Changer le mot de passe"), "\uE8D7", () => shell.ChangePasswordGuided(cur.Id))); // même parcours que la fiche

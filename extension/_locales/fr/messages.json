@@ -500,6 +500,9 @@
  "popupCopiedTotp": {
   "message": "Code 2FA copié"
  },
+ "sukiFold": {
+  "message": "Replier Suki"
+ },
  "sukiAsk": {
   "message": "Demander un conseil à Suki"
  },
@@ -516,7 +519,7 @@
   "message": "Ce mot de passe a fuité"
  },
  "sukiLeakText": {
-  "message": "On le change ensemble ? Une minute suffit."
+  "message": "Change-le dès maintenant."
  },
  "sukiChange": {
   "message": "Le changer"

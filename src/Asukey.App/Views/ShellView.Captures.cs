@@ -67,7 +67,17 @@ public sealed partial class ShellView
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Category == Categories.Card) is { } card) home.TogglePin(card.Id, "number");
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Field("username").Length > 0) is { } named) home.TogglePin(named.Id, "username");
         Navigate("home"); await Shot("accueil"); await ScreenAsync(window, "accueil", 1200);
+        Navigate("all"); await Task.Delay(500); Motion.Force = true; HomeShown = false; Navigate("home"); await ScreenAsync(window, "accueil-entree", 140, 260, 420, 1400); Motion.Force = false;
+        // Confort (1.0.1) : ranger en glissant, copier, trier, le score qui roule.
+        Navigate("home"); await Task.Delay(500); Motion.Force = true;
+        DragSort.Pins.CaptureHold(0, 330, 22); await ScreenAsync(window, "glisser", 60, 500); DragSort.Pins.CaptureDrop(); await ScreenAsync(window, "glisser-pose", 80, 600);
+        DragSort.Rows.CaptureHold(0, 340, 40); await ScreenAsync(window, "glisser-favori", 500); DragSort.Rows.CaptureDrop(); await Task.Delay(600);
+        Press(_main.Child, T("Code 2FA")); await ScreenAsync(window, "copie-accueil", 80, 3000, 9000);
+        Navigate("all"); Select(Id("Nébula Mail")); await Task.Delay(400); Press(_detail, T("Mot de passe")); await ScreenAsync(window, "copie-fiche", 80, 3000);
+        ShowEmptyDetail(); _selected = null; var sort = _sort; _sort = "title"; RefreshList(); await ScreenAsync(window, "tri", 40, 110, 900); _sort = sort; RefreshList(); await Task.Delay(400);
+        SafeShown = 0; Navigate("watchtower"); await ScreenAsync(window, "score", 330, 1000, 1070, 1140, 1210, 1280, 1900); Motion.Force = false; Navigate("home"); await Task.Delay(400);
         Find<ScrollViewer>(_main.Child)!.ChangeView(null, 4000, null, true); await Shot("accueil-bas");
+        Navigate("home"); await Task.Delay(700); await Menu(_newItem, "accueil-nouvel-element"); await ScreenAsync(window, "accueil-menu-ferme", 600);
         await Dialog(((HomeView)_main.Child).CaptureCustomizeAsync, "accueil-personnaliser");
         home.Hidden.Remove("created"); home.Folded.Add("recent"); Navigate("home"); await Shot("accueil-replie"); home.Hidden.Add("created"); home.Folded.Clear();
         foreach (var (w, name) in new[] { (900, "moyen"), (560, "etroit"), (1900, "large") })
@@ -84,9 +94,11 @@ public sealed partial class ShellView
         Select(Id("Nébula Mail")); await Shot("fiche");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-alerte-options"); await Shot("fiche-alerte-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
+        await Menu(_newItem, "fiche-alerte-nouvel-element");
         Select(Id("Voyages Alizé")); window.Suki.CaptureAsk(); await ScreenAsync(window, "suki-conseil"); await Shot("suki-conseil");
         _host.Breaches = new Dictionary<string, int> { [S.Get(Id("Mutuelle Azur"))!.Field("password")] = 12 };
-        InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite");
+        InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite"); FoldSuki(true); await Shot("suki-repliee"); await ScreenAsync(window, "suki-repliee", 500); Navigate("home"); await Shot("accueil-repliee"); Navigate("watchtower"); await Shot("sentinelle-repliee"); FoldSuki(false); Navigate("all"); Select(Id("Mutuelle Azur"));
         window.Suki.Say(T("Mot de passe copié")); window.Suki.LookAway(); await Shot("suki-copie"); await Task.Delay(2500);
         _host.Breaches = null; InvalidateReport(); CurrentReport(); Select(Id("Marché Vert"));
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
@@ -103,7 +115,7 @@ public sealed partial class ShellView
         Navigate("tag:" + AllTags()[0]); await Shot("tag");
         Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = "";
         Navigate("archived"); await Shot("archives");
-        Navigate("watchtower"); await Shot("sentinelle");
+        Navigate("watchtower"); await Shot("sentinelle"); await Menu(_newItem, "sentinelle-nouvel-element");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");
         ChangePasswordGuided(Id("Marché Vert")); await Shot("changer");
         await ((WatchtowerView)_main.Child).CaptureStepAsync(2); await Shot("changer-site");
@@ -117,6 +129,13 @@ public sealed partial class ShellView
         await Dialog(() => NewItemDialog.PickAsync(), "nouvel-element");
         await Dialog(() => ItemEditor.EditAsync(_host, S.Get(Id("Nébula Mail"))!.Clone(), isNew: false), "modifier");
         await Dialog(() => ItemEditor.EditAsync(_host, S.NewItem(Categories.Card), isNew: true), "nouvelle-carte");
+        await CaptureQrAsync(window, Id("Nébula Mail"));
+        // Raccourcis de la fiche ouverte : même copie que le clic, et la page qui les liste.
+        Navigate("all"); Select(Id("Nébula Mail")); await Task.Delay(400);
+        var copies = _host.CopyCount;
+        CopyOpen("", ["username", "email"]); CopyOpen("", ["password"]); await ScreenAsync(window, "raccourci-copie", 300);
+        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"copies au clavier : {_host.CopyCount - copies} sur 2\n");
+        await Dialog(() => ShortcutsDialog.ShowAsync(_host), "raccourcis");
         await Dialog(() => AccountDialogs.ManageAsync(_host, this), "compte");
         await Dialog(() => AccountDialogs.OtherDeviceAsync(_host), "autre-appareil");
         await Dialog(() => ExtensionsDialog.ShowAsync(_host), "extension");
@@ -157,6 +176,42 @@ public sealed partial class ShellView
         Motion.Force = false;
     }
 
+    /// <summary>
+    /// Le QR code d'un faux site, dans une fenêtre cachée derrière asukey : le bouton de l'éditeur doit le lire quand même.
+    /// D'abord sans rien à l'écran, pour le message.
+    /// </summary>
+    private async Task CaptureQrAsync(MainWindow window, string id)
+    {
+        var item = S.Get(id)!.Clone(); item.Fields["totp"] = "JBSWY3DPEHPK3PXP";
+        async Task Scan(string name)
+        {
+            await Dialog(async () =>
+            {
+                var shown = ItemEditor.EditAsync(_host, item.Clone(), isNew: false);
+                await Task.Delay(700);
+                foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)) if (popup.Child is { } child) Press(child, T("Lire le QR code affiché à l'écran"), whole: true);
+                await shown;
+            }, name, 2500);
+            // QR code lu : l'éditeur demande avant d'abandonner la saisie.
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)) if (popup.Child is { } child) Press(child, T("Abandonner"), whole: true);
+            await Task.Delay(600);
+        }
+        await Scan("qr-absent");
+        const string Uri = "otpauth://totp/N%C3%A9bula:lea%40exemple.fr?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=N%C3%A9bula";
+        var m = new ZXing.QrCode.QRCodeWriter().encode(Uri, ZXing.BarcodeFormat.QR_CODE, 260, 260);
+        var bmp = new WriteableBitmap(m.Width, m.Height);
+        using (var px = bmp.PixelBuffer.AsStream())
+            for (var y = 0; y < m.Height; y++) for (var x = 0; x < m.Width; x++) { var v = m[x, y] ? (byte)0 : (byte)255; px.Write([v, v, v, 255]); }
+        var site = new Window { Content = new Grid { Background = Theme.White, Children = { new Image { Source = bmp, Width = 260, Height = 260 } } } };
+        var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
+        site.AppWindow.MoveAndResize(new(p.X + s.Width / 2 - 250, p.Y + s.Height / 2 - 250, 500, 500));
+        site.Activate(); await Task.Delay(800); window.Activate(); await Task.Delay(500);
+        var (result, uri) = await OtpScan.FindAsync(_host, window);
+        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"QR code derrière la fenêtre : {result}, {(uri == Uri ? "bon lien" : "lien différent")}\n");
+        await Scan("qr-lu");
+        site.Close();
+    }
+
     /// <summary>Suki partout : la pilule au-dessus du bureau, page par page.</summary>
     private async Task CapturePillAsync(MainWindow window)
     {
@@ -194,7 +249,7 @@ public sealed partial class ShellView
         await SavePixelsAsync($"{++_shots:00}-{name}", new(r.X - 40, r.Y - 40, r.Width + 80, r.Height + 80));
     }
 
-    private static Task SavePixelsAsync(string file, Windows.Graphics.RectInt32 r) => WritePngAsync(file, Gdi.Screen(r.X, r.Y, r.Width, r.Height), r.Width, r.Height);
+    private static Task SavePixelsAsync(string file, Windows.Graphics.RectInt32 r) => WritePngAsync(file, Native.ScreenPixels(r.X, r.Y, r.Width, r.Height), r.Width, r.Height);
 
     private static async Task WritePngAsync(string file, byte[] pixels, int width, int height)
     {
@@ -216,17 +271,17 @@ public sealed partial class ShellView
         window.Pill.Call(null); await PillShotAsync(window, "pilule-verrouillee"); window.Pill.Dismiss();
         host.Settings.LockPhoto = "data:image/png;base64," + Portrait;
         window.ShowLockScreen(); await ShotAsync(window, "verrouillage-photo");
-        Motion.Force = true; // la vague, le réveil et le trajet de Suki
+        Motion.Force = true; // la vague
         Find<PasswordBox>(window.Root)!.Password = "saisie"; await ScreenAsync(window, "verrouillage-saisie", 60, 120, 200, 1000, 3000);
         await ShotAsync(window, "verrouillage-saisie");
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync(); await ScreenAsync(window, "verrouillage-erreur", 700, 900, 1100, 1400, 1800, 4500);
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(560, 540)); await ShotAsync(window, "verrouillage-fenetre-basse");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
-        // Le vrai déverrouillage, du réveil de Suki jusqu'à la pilule de l'accueil.
+        // Le vrai déverrouillage, jusqu'à l'accueil.
         window.ShowLockScreen(); await Task.Delay(900);
         Find<PasswordBox>(window.Root)!.Password = DemoVault.DefaultPassword;
         _ = Find<LockView>(window.Root)!.CaptureUnlockAsync();
-        await ScreenAsync(window, "reveil", [.. Enumerable.Range(1, 45).Select(i => i * 70), 4500]);
+        await ScreenAsync(window, "reveil", [.. Enumerable.Range(1, 12).Select(i => i * 200), 4500]);
         Motion.Force = false;
         host.Settings.LockPhoto = null;
         host.Lock();
@@ -265,9 +320,10 @@ public sealed partial class ShellView
     }
 
     /// <summary>Ouvre une boîte de dialogue, la capture, puis la ferme.</summary>
-    private async Task Dialog(Func<Task> open, string name)
+    private async Task Dialog(Func<Task> open, string name, int wait = 0)
     {
         var shown = open();
+        await Task.Delay(wait);
         await ShotAsync(App.Window, name);
         foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot))
             if (popup.Child is { } child && Find<ContentDialog>(child) is { } dialog) dialog.Hide();
@@ -283,6 +339,21 @@ public sealed partial class ShellView
     }
 
     /// <summary>L'écran lui-même, avec Mica, les fenêtres flottantes et le mouvement : pendant l'animation, puis une fois finie.</summary>
+    /// <summary>Appuie sur le premier bouton « Copier » de ce champ.</summary>
+    private static void Press(DependencyObject root, string field, bool whole = false)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is Button b && (whole ? new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b).GetName() == field : AutomationProperties.GetName(b).StartsWith(T("Copier {0}", field), StringComparison.Ordinal)))
+            {
+                ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke();
+                return;
+            }
+            Press(child, field, whole);
+        }
+    }
+
     private static async Task ScreenAsync(MainWindow window, string name, params int[] times)
     {
         var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
@@ -293,34 +364,9 @@ public sealed partial class ShellView
         {
             await Task.Delay((int)Math.Max(1, at - clock.ElapsedMilliseconds));
             var ms = clock.ElapsedMilliseconds;
-            shots.Add(($"ecran-{name}-{(at == times[^1] ? "fin" : ms.ToString("0000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
+            shots.Add(($"ecran-{name}-{(at == times[^1] ? "fin" : ms.ToString("0000", System.Globalization.CultureInfo.InvariantCulture))}", Native.ScreenPixels(p.X, p.Y, s.Width, s.Height)));
         }
         foreach (var (file, pixels) in shots) await WritePngAsync(file, pixels, s.Width, s.Height);
-    }
-
-    private static class Gdi
-    {
-        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetDC(nint w);
-        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(nint w, nint dc);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleBitmap(nint dc, int w, int h);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint o);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool BitBlt(nint to, int x, int y, int w, int h, nint from, int fx, int fy, uint op);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern int GetDIBits(nint dc, nint bmp, uint start, uint lines, byte[] bits, int[] info, uint usage);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteObject(nint o);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
-
-        public static byte[] Screen(int x, int y, int w, int h)
-        {
-            var screen = GetDC(0); var dc = CreateCompatibleDC(screen); var bmp = CreateCompatibleBitmap(screen, w, h);
-            var old = SelectObject(dc, bmp);
-            BitBlt(dc, 0, 0, w, h, screen, x, y, 0x40CC0020); // SRCCOPY | CAPTUREBLT
-            SelectObject(dc, old);
-            var bits = new byte[w * h * 4];
-            _ = GetDIBits(dc, bmp, 0, (uint)h, bits, [40, w, -h, 1 | (32 << 16), 0, 0, 0, 0, 0, 0], 0); // BITMAPINFOHEADER, 32 bits, de haut en bas
-            DeleteObject(bmp); DeleteDC(dc); _ = ReleaseDC(0, screen);
-            return bits;
-        }
     }
 
     private static async Task SaveAsync(FrameworkElement e, string name)

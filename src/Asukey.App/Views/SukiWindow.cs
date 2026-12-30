@@ -22,7 +22,7 @@ namespace Asukey.App.Views;
 /// <summary>
 /// Suki partout (1.0.1, remplace la recherche rapide) : sa pilule au-dessus des autres applications, appelée par le
 /// raccourci (Ctrl+Maj+Espace) ou son icône près de l'heure. « Demande à Suki » trouve, copie, ouvre ou propose ; coffre
-/// verrouillé, elle dort et se réveille avec Windows Hello ; pendant un changement de mot de passe, elle reste à côté du
+/// verrouillé, la pilule est sans visage et s'ouvre avec Windows Hello ; pendant un changement de mot de passe, elle reste à côté du
 /// site. Refermée ou verrouillée, elle ne garde rien : ni phrase, ni mot de passe. Ses réponses : SukiWindow.Answers.cs.
 /// </summary>
 internal sealed partial class SukiWindow : Window
@@ -33,7 +33,7 @@ internal sealed partial class SukiWindow : Window
     private readonly AppHost _host;
     private readonly nint _hwnd;
     private readonly Canvas _root = new();
-    private readonly SukiPill _stage = new(); // la pilule, et les yeux de Suki qui en dépassent
+    private readonly SukiPill _stage = new(); // la pilule, et Suki dedans
     private readonly Border _pill;
     private readonly Native.SubclassProc _proc;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _leave, _clock;
@@ -84,7 +84,6 @@ internal sealed partial class SukiWindow : Window
 
         _root.Children.Add(_stage);
         Content = _root;
-        SukiFace.FollowMouse(_root);
         _stage.SizeChanged += (_, _) => Place();
         _root.Loaded += (_, _) => _root.XamlRoot.Changed += (_, _) => Place(); // autre échelle d'affichage
         _root.PreviewKeyDown += OnKey;
@@ -552,20 +551,20 @@ internal sealed partial class SukiWindow : Window
         _pill.CornerRadius = new CornerRadius(_page switch { Page.Copied => 28, Page.Mission or Page.Done => 36, Page.Ask => 32, _ => 46 });
         AutomationProperties.SetName(_pill, HasFace ? "Suki" : "asukey");
         if (_page != Page.Ask) { _box = null; _rows = []; _lines.Clear(); }
-        // Ses yeux au-dessus du bord : leur taille et leur place selon la page.
-        var (mood, size, left) = _page switch
+        // Sa taille et sa place selon la page ; un clic sur elle ferme la pilule.
+        _stage.Fold = Dismiss;
+        var (mood, size, left, top) = _page switch
         {
-            Page.Welcome or Page.Locked => (_waking ? Mood.Surprised : Mood.Asleep, 116.0, 18.0), Page.Copied => (Mood.Away, 80, 10),
-            Page.Mission => (Mood.Curious, 88, 14), Page.Done => (Mood.Happy, 88, 14), _ => (Mood.Calm, 88, 12),
+            Page.Welcome => (Mood.Asleep, 34.0, 28.0, (double?)null), Page.Copied => (Mood.Away, 22, 20, null),
+            Page.Mission => (Mood.Curious, 28, 26, 20), Page.Done => (Mood.Happy, 28, 26, 20), _ => (Mood.Calm, 22, 24, 17.5),
         };
-        _stage.Wear(HasFace ? mood : null, size, left);
+        _stage.Wear(HasFace && _page != Page.Locked ? mood : null, size, left, top); // pas d'elle au déverrouillage
         _pill.Child = _page switch
         {
             Page.Ask => BuildAsk(),
             Page.Welcome => Sleeping(T("Choisis d'abord ton coffre"), T("Ça se passe dans la fenêtre d'asukey."), T("Ouvrir asukey"), () => { Dismiss(); _host.ShowWindow(); }),
             Page.Locked => Sleeping(T("Ton coffre est verrouillé"),
-                _notice ?? (CanHello ? HasFace ? T("Réveille-moi avec Windows Hello.") : T("Ouvre-le avec Windows Hello.")
-                    : HasFace ? T("Réveille-moi avec ton mot de passe maître.") : T("Ouvre-le avec ton mot de passe maître.")),
+                _notice ?? (CanHello ? T("Ouvre-le avec Windows Hello.") : T("Ouvre-le avec ton mot de passe maître.")),
                 CanHello ? "Windows Hello" : T("Ouvrir asukey"), () => _ = WakeAsync()),
             Page.Copied => BuildCopied(),
             Page.Mission => BuildMission(),
@@ -591,7 +590,7 @@ internal sealed partial class SukiWindow : Window
     private Grid Sleeping(string title, string detail, string action, Action run)
     {
         var g = Columns(12, GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto);
-        g.MinHeight = 92; g.Padding = new Thickness(HasFace ? _stage.Room - 6 : 16, 14, 20, 14);
+        g.MinHeight = 92; g.Padding = new Thickness(_stage.Face != null ? _stage.Room : 26, 14, 20, 14);
         var heading = Line(title, 16, strong: true);
         AutomationProperties.SetHeadingLevel(heading, AutomationHeadingLevel.Level1);
         var text = Ui.V(2, heading, Line(detail, 14, quiet: true));
@@ -645,7 +644,7 @@ internal sealed partial class SukiWindow : Window
             Padding = new Thickness(18, 16, 18, 16),
             Children =
             {
-                MissionHead(HasFace ? T("On le change ensemble") : T("Changer le mot de passe"), reopen), help,
+                MissionHead(T("Changer le mot de passe"), reopen), help,
                 Secret(T("Ancien mot de passe"), "••••••••••", Field.Old, main: _copied == Field.None),
                 Secret(T("Nouveau mot de passe"), _proposed, Field.New, main: _copied == Field.Old), foot,
             },
@@ -659,7 +658,7 @@ internal sealed partial class SukiWindow : Window
         return new StackPanel
         {
             Padding = new Thickness(18, 16, 18, 16),
-            Children = { MissionHead(HasFace ? T("C'est fait, bravo !") : T("Mot de passe changé"), null), help, Wide(T("Terminer"), Dismiss, main: true) },
+            Children = { MissionHead(T("Mot de passe changé"), null), help, Wide(T("Terminer"), Dismiss, main: true) },
         };
     }
 

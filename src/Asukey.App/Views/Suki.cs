@@ -20,7 +20,7 @@ internal sealed record SukiAdvice(Mood Mood, string Title, string Detail, string
 
 /// <summary>
 /// Suki, la mascotte d'asukey, en bas à droite. Un clic, et elle donne le conseil du moment ; elle porte aussi les messages
-/// courts (« Mot de passe copié », « Annuler »). Un seul visage à la fois (1.0.1) : sur l'accueil, dans la Sentinelle ou sur
+/// courts (« Mot de passe copié », « Annuler »). Un clic sur elle la replie, partout ; repliée, elle attend ici. Un seul visage à la fois (1.0.1) : sur l'accueil, dans la Sentinelle ou sur
 /// une fiche qui a un problème, elle est déjà dans la page. Réglages › Apparence › Suki : là, ou jamais ; dans ce dernier
 /// cas les messages restent, sans visage. Tout est calculé sur cet ordinateur.
 /// </summary>
@@ -28,7 +28,7 @@ internal sealed partial class Suki : Grid
 {
     /// <summary>Jusqu'à la 1.0.0 il y avait aussi « click » (sur demande) : elle est là, comme avec « always ».</summary>
     public const string Always = "always", Never = "never";
-    private const double CoinWidth = 88, TalkFace = 84;
+    private const double CoinWidth = 56, CoinFace = 36, TalkFace = 24;
 
     private readonly Button _coin;
     private readonly SukiPill _talk = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
@@ -41,9 +41,23 @@ internal sealed partial class Suki : Grid
     private bool _hero;          // son grand visage est déjà en tête de la page : la bulle parle sans le répéter
     private bool _unlocked;      // coffre ouvert : avant, les messages restent sans visage
     private string? _unsaved;    // enregistrement en attente : elle le dit tant que ce n'est pas fait
+    private bool _ducked;        // le menu du compte s'ouvre là où elle est : elle lui laisse la place
     private bool _busy;          // sélection de plusieurs éléments : leur pilule prend le bas de la fenêtre
     private (string Text, Action? Undo, Mood Mood)? _message;
     private SukiAdvice? _open;
+
+    /// <summary>Repliée : un clic la remet dans la page.</summary>
+    public Action? Unfold { get; set; }
+    private bool _folded;        // la page a sa pilule, repliée : elle attend en bas à droite
+    private bool _quiet;         // alerte d'enregistrement repliée
+
+    /// <summary>Un clic sur elle : le message ou le conseil se referme.</summary>
+    private void FoldTalk()
+    {
+        if (_message != null) { _timer.Stop(); _message = null; _undo = null; Refresh(); }
+        else if (_unsaved != null) { _quiet = true; Refresh(); }
+        else Close();
+    }
 
     /// <summary>Conseil du moment, demandé au clic.</summary>
     public Func<SukiAdvice?>? Ask { get; set; }
@@ -53,10 +67,8 @@ internal sealed partial class Suki : Grid
         HorizontalAlignment = HorizontalAlignment.Right; VerticalAlignment = VerticalAlignment.Bottom; Margin = new Thickness(16, 0, 22, Theme.DockBottom);
         _coin = new Button { Width = CoinWidth, Height = CoinHeight, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
         _bubble = _talk.Pill; _bubble.MinHeight = Theme.DockHeight; _bubble.CornerRadius = Theme.Pill(Theme.DockHeight);
-        _coin.Click += (_, _) => { _open = Ask?.Invoke(); Refresh(); FocusLast(_bubble); };
-        // Sous la souris, elle sourit : c'est elle qu'on va toucher.
-        _coin.PointerEntered += (_, _) => (_coin.Content as SukiFace)?.Set(Mood.Happy);
-        _coin.PointerExited += (_, _) => { if (!_smiling) (_coin.Content as SukiFace)?.Set(_rest); };
+        _talk.Fold = FoldTalk;
+        _coin.Click += (_, _) => { if (_quiet) { _quiet = false; Refresh(); return; } if (_folded) { Unfold?.Invoke(); return; } _open = Ask?.Invoke(); Refresh(); FocusLast(_bubble); };
         Children.Add(_coin); Children.Add(_talk);
         KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape && _message == null && _open != null) { e.Handled = true; Close(); } };
         _timer = DispatcherQueue.CreateTimer();
@@ -73,22 +85,28 @@ internal sealed partial class Suki : Grid
     {
         _here = mode != Never;
         RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark; // contour de focus lisible sur la pilule
-        _coin.Content = new SukiFace(CoinWidth, _rest, whole: true, left: true);
+        _coin.Content = new SukiFace(CoinFace, _rest, bare: true);
         Ui.Paint(_coin, Theme.Transparent, Theme.Transparent, Theme.PillInk);
-        AutomationProperties.SetName(_coin, T("Suki, demander un conseil"));
-        ToolTipService.SetToolTip(_coin, T("Demander un conseil à Suki"));
+        NameCoin();
         _talk.Tint();
         if (!Shown) _open = null;
         Refresh();
     }
 
+    private void NameCoin()
+    {
+        AutomationProperties.SetName(_coin, _folded ? T("Déplier Suki") : T("Suki, demander un conseil"));
+        ToolTipService.SetToolTip(_coin, _folded ? T("Déplier Suki") : T("Demander un conseil à Suki"));
+    }
+
     /// <summary>
     /// Place de Suki sur la page affichée. <paramref name="home"/> : visible au repos. <paramref name="rest"/> : son
     /// expression. <paramref name="hero"/> : son visage est déjà dans la page. <paramref name="away"/> : réglages, elle s'en
-    /// va jusqu'au retour.
+    /// va jusqu'au retour. <paramref name="folded"/> : la page a sa pilule, repliée.
     /// </summary>
-    public void Settle(bool home, Mood rest = Mood.Calm, bool hero = false, bool away = false)
+    public void Settle(bool home, Mood rest = Mood.Calm, bool hero = false, bool away = false, bool folded = false)
     {
+        _folded = folded; NameCoin();
         _back = away || _back && (home || hero); _away = away;
         _unlocked = true; _hasHome = home; _rest = rest; _hero = hero;
         // Conseil demandé pendant la première analyse : il se met à jour quand elle finit.
@@ -113,7 +131,7 @@ internal sealed partial class Suki : Grid
     public void Warn(string text) => Show(text, null, Math.Clamp(2 + text.Length * 0.055, 3.5, 10), Mood.Worried);
 
     /// <summary>Enregistrement en attente : l'alerte reste jusqu'à ce qu'il soit fait.</summary>
-    public void Unsaved(string? why) { _unsaved = why; Refresh(); }
+    public void Unsaved(string? why) { if (why == null || _unsaved == null) _quiet = false; _unsaved = why; Refresh(); }
 
     private (string Text, Action Run, DateTime Until)? _undo;
 
@@ -142,6 +160,9 @@ internal sealed partial class Suki : Grid
         _talk.Face?.Set(Mood.Away);
     }
 
+    /// <summary>Un menu s'ouvre en bas de la fenêtre : son conseil se referme, et elle s'efface si le menu arrive jusqu'à elle.</summary>
+    public void Duck(bool on, bool reached = false) { _ducked = on && reached; if (on) _open = null; Refresh(); }
+
     /// <summary>La pilule de sélection est là : Suki lui laisse la place, ses messages passent au-dessus.</summary>
     public void Lift(bool up)
     {
@@ -154,8 +175,8 @@ internal sealed partial class Suki : Grid
     public void Forget()
     {
         _timer.Stop(); _message = null; _undo = null; _open = null; _arrival = null;
-        _hasHome = false; _busy = false; _hero = false; _away = false; _back = false; _rest = Mood.Calm; _unlocked = false; _unsaved = null;
-        Ask = null;
+        _hasHome = false; _busy = false; _ducked = false; _hero = false; _away = false; _back = false; _folded = false; _quiet = false; _rest = Mood.Calm; _unlocked = false; _unsaved = null;
+        Ask = null; Unfold = null;
         Margin = new Thickness(16, 0, 22, Theme.DockBottom);
         Refresh();
         _shown = null; _bubble.Child = null; _talk.Wear(null, 0);
@@ -185,9 +206,10 @@ internal sealed partial class Suki : Grid
     private void Refresh()
     {
         if (_held) return;
-        object? now = _message is { } m ? (m.Text, m.Undo, m.Mood == Mood.Worried, WithFace) : _unsaved != null ? (_unsaved, WithFace) : _busy ? null : _open;
-        var coin = now == null && Shown && _hasHome && !_busy;
-        if (coin && !_smiling) (_coin.Content as SukiFace)?.Set(_rest);
+        object? now = _message is { } m ? (m.Text, m.Undo, m.Mood == Mood.Worried, WithFace) : _unsaved != null && !_quiet ? (_unsaved, WithFace) : _busy ? null : _open;
+        HorizontalAlignment = Docked ? HorizontalAlignment.Right : HorizontalAlignment.Center; // à chaque fois : un message du verrouillage la laissait au milieu
+        var coin = now == null && Shown && (_hasHome || _quiet && _unlocked) && !_busy && !_ducked;
+        if (coin && !_smiling) (_coin.Content as SukiFace)?.Set(_quiet ? Mood.Worried : _rest);
         var there = _coin.Visibility == Visibility.Visible && !_leaving;
         // Réglages : la pilule, ou le conseil qu'elle donnait, s'en va d'un même mouvement.
         if (_away && now == null && (there || _talk.Face != null)) Leave();
@@ -200,13 +222,11 @@ internal sealed partial class Suki : Grid
         _shown = now;
         if (now == null) { _talk.Visibility = Visibility.Collapsed; _bubble.Child = null; _talk.Wear(null, 0); return; }
 
-        HorizontalAlignment = Docked ? HorizontalAlignment.Right : HorizontalAlignment.Center;
         var message = _message;
         if (message is { } say) Fill(say.Mood, say.Text, null, say.Undo == null ? null : T("Annuler"), () => { _timer.Stop(); _message = null; _undo = null; Refresh(); say.Undo?.Invoke(); }, null);
-        else if (_unsaved != null) Fill(Mood.Worried, T("Pas encore enregistré"), T("{0} asukey réessaie tout seul, ne le ferme pas.", _unsaved), null, () => { }, null);
+        else if (_unsaved != null && !_quiet) Fill(Mood.Worried, T("Pas encore enregistré"), T("{0} asukey réessaie tout seul, ne le ferme pas.", _unsaved), null, () => { }, null);
         else if (_open is { } advice)
             Fill(advice.Mood, advice.Title, advice.Detail, advice.Action, () => { _open = null; Refresh(); advice.Go?.Invoke(); }, Close);
-        _talk.IsHitTestVisible = message is { } shown ? shown.Undo != null : _unsaved == null; // un simple message ne gêne pas les clics
         _talk.Visibility = Visibility.Visible;
         if (WithFace) _back = false; // la bulle l'a déjà ramenée
         if (Docked) Motion.Pop(_talk, open: true, 38, fromBottom: true); else Motion.Enter(_talk, 250, 8);
@@ -216,7 +236,7 @@ internal sealed partial class Suki : Grid
     {
         var row = new Grid();
         foreach (var width in new[] { new GridLength(1, GridUnitType.Star), GridLength.Auto }) row.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
-        _talk.Wear(WithFace ? mood : null, TalkFace, 6);
+        _talk.Wear(WithFace ? mood : null, TalkFace, 18);
         var text = Ui.V(1, new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = detail == null ? FontWeights.Medium : FontWeights.SemiBold, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap });
         if (detail != null) text.Children.Add(new TextBlock { Text = detail, FontSize = Theme.Caption, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap });
         text.VerticalAlignment = VerticalAlignment.Center; text.Margin = new Thickness(0, 0, 12, 1);
@@ -228,7 +248,7 @@ internal sealed partial class Suki : Grid
         SetColumn(buttons, 1); row.Children.Add(buttons);
         _bubble.Child = row;
         _bubble.MaxWidth = WithFace ? 620 : 560;
-        _bubble.Padding = new Thickness(WithFace ? _talk.Room + 2 : 20, 7, buttons.Children.Count > 0 ? 7 : 20, 7);
+        _bubble.Padding = new Thickness(WithFace ? _talk.Room : 20, 7, buttons.Children.Count > 0 ? 7 : 20, 7);
 
         // Lu par le Narrateur sans prendre le focus.
         AutomationProperties.SetName(_bubble, detail == null ? title : title + ". " + detail);
@@ -257,35 +277,51 @@ internal sealed partial class Suki : Grid
     /// Grande pilule en tête de la Sentinelle et du changement pas à pas : le visage, le titre de la page, et l'action.
     /// <paramref name="step"/> : étape en cours sur trois. En fenêtre étroite, l'action passe sous le texte.
     /// </summary>
-    internal static SukiPill Hero(bool face, Mood mood, string title, string detail, Button? action, int step = 0, AutomationHeadingLevel level = AutomationHeadingLevel.Level1)
+    internal static SukiPill Hero(bool face, Mood mood, string title, string detail, Button? action, int step = 0, AutomationHeadingLevel level = AutomationHeadingLevel.Level1, Action? fold = null, bool folded = false, int? rollFrom = null)
     {
-        const double wide = 150, small = 96;
+        const double wide = 52, small = 36;
         var g = new Grid { ColumnSpacing = 14 };
         foreach (var width in new[] { new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var heading = Ui.Heading(title, Theme.Subtitle); heading.Foreground = Theme.PillInk; heading.TextWrapping = TextWrapping.Wrap;
+        var ink = folded ? Theme.Ink : Theme.PillInk;
+        var heading = Ui.Heading(title, Theme.Subtitle); heading.Foreground = ink; heading.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetHeadingLevel(heading, level);
-        var text = Ui.V(4, heading, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap });
+        FrameworkElement top = heading;
+        var number = title.TakeWhile(char.IsDigit).Count();
+        if (rollFrom is { } from && number > 0) // le score roule jusqu'à sa nouvelle valeur (1.0.1)
+        {
+            var score = new RollText(() => { var d = Ui.Heading("", Theme.Subtitle); d.Foreground = ink; return d; }) { Text = from.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(number, '0')[^number..] };
+            AutomationProperties.SetAccessibilityView(score, AccessibilityView.Raw);
+            AutomationProperties.SetName(heading, title);
+            heading.Text = title[number..].TrimStart();
+            var line = new Grid { ColumnSpacing = 5, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, Children = { score, heading } };
+            SetColumn(heading, 1);
+            line.Loaded += async (_, _) => { await Task.Delay(140); score.Text = title[..number]; };
+            top = line;
+        }
+        var text = Ui.V(4, top, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = ink, TextWrapping = TextWrapping.Wrap });
         if (step > 0)
         {
             AutomationProperties.SetName(heading, T("Étape {0} sur 3, en cours : {1}", step, title));
             var dots = Ui.H(4); dots.Margin = new Thickness(0, 6, 0, 0);
-            for (var i = 1; i <= 3; i++) dots.Children.Add(new Border { Width = i == step ? 28 : 10, Height = 5, CornerRadius = Theme.Pill(5), Background = Theme.PillInk, Opacity = i <= step || Theme.HighContrast ? 1 : 0.35 });
+            for (var i = 1; i <= 3; i++) dots.Children.Add(new Border { Width = i == step ? 28 : 10, Height = 5, CornerRadius = Theme.Pill(5), Background = ink, Opacity = i <= step || Theme.HighContrast ? 1 : 0.35 });
             AutomationProperties.SetAccessibilityView(dots, AccessibilityView.Raw);
             text.Children.Add(dots);
         }
         text.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(text);
         if (action != null) { action.VerticalAlignment = VerticalAlignment.Center; SetColumn(action, 1); g.Children.Add(action); }
-        var hero = new SukiPill();
+        if (folded && action != null) { Ui.Paint(action, Theme.PillFill, new SolidColorBrush(Theme.Mix(Theme.PillFill.Color, Theme.PillInk.Color, 0.18)), Theme.PillInk); action.RequestedTheme = ElementTheme.Default; }
+        var hero = new SukiPill { Fold = fold };
         var pill = hero.Pill;
-        pill.MinHeight = 116; pill.CornerRadius = Theme.Pill(116); pill.Child = g;
+        if (folded) { pill.Background = Theme.Transparent; pill.BorderThickness = new Thickness(0); } // repliée : la page garde son titre et son bouton
+        pill.MinHeight = folded ? 0 : 116; pill.CornerRadius = folded ? default : Theme.Pill(116); pill.Child = g;
         void Pad(bool narrow)
         {
-            if (face) hero.Fit(narrow ? small : wide, narrow ? 6 : 16);
-            pill.Padding = new Thickness(face ? hero.Room + 8 : 40, 18, 30, 18);
+            if (face) hero.Fit(narrow ? small : wide, narrow ? 24 : 34);
+            pill.Padding = folded ? default : new Thickness(face ? hero.Room + 8 : 40, 18, 30, 18);
         }
-        if (face) hero.Wear(mood, wide, 16);
+        if (face) hero.Wear(mood, wide, 34);
         Pad(false);
         var stacked = false;
         pill.SizeChanged += (_, e) =>
@@ -294,7 +330,7 @@ internal sealed partial class Suki : Grid
             if (narrow == stacked) return;
             stacked = narrow;
             Pad(narrow);
-            pill.CornerRadius = Theme.Pill(narrow ? 72 : 116);
+            pill.CornerRadius = folded ? default : Theme.Pill(narrow ? 72 : 116);
             if (action == null) return;
             SetColumn(action, narrow ? 0 : 1); SetRow(action, narrow ? 1 : 0);
             action.Margin = new Thickness(0, narrow ? 14 : 0, 0, 0);
