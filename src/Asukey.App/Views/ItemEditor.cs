@@ -314,29 +314,44 @@ internal static class ItemEditor
                         // sous le champ : une autre fenêtre attendrait la fermeture de l'éditeur.
                         var said = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
                         AutomationProperties.SetLiveSetting(said, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
-                        Button scan = null!;
+                        string? copied = null;
+                        Button scan = null!, use = null!;
+                        use = Ui.LinkButton(T("Utiliser ce QR code"), () =>
+                        {
+                            if (copied is not { } uri) return;
+                            tb.Password = uri; copied = null; use.Visibility = Visibility.Collapsed;
+                            said.Text = OtpOwner(uri) is { Length: > 0 } who ? T("QR code lu : {0}. Enregistre pour le garder.", who) : T("QR code lu. Enregistre pour le garder.");
+                            said.Foreground = Theme.Good;
+                            scan.Focus(FocusState.Programmatic);
+                        });
+                        use.Visibility = Visibility.Collapsed; use.HorizontalAlignment = HorizontalAlignment.Left; use.Margin = new Thickness(-8, 2, 0, 0);
                         scan = Ui.IconButton("\uE021", T("Lire le QR code affiché à l'écran"), () => host.Run(ScanAsync()), Theme.AccentText);
                         async Task ScanAsync()
                         {
                             scan.IsEnabled = false;
                             try
                             {
-                                var (result, uri) = await OtpScan.FindAsync(host, App.Window);
-                                if (uri != null) tb.Password = uri;
+                                use.Visibility = Visibility.Collapsed; copied = null;
+                                var (result, uri, fromCopy) = await OtpScan.FindAsync(host, App.Window);
+                                // Une image copiée peut dater et venir d'un autre compte : rien n'est rempli sans un clic de plus.
+                                if (fromCopy && uri != null) { copied = uri; use.Visibility = Visibility.Visible; }
+                                else if (uri != null) tb.Password = uri;
                                 said.Text = result switch
                                 {
+                                    OtpQrResult.Found when fromCopy => OtpOwner(uri!) is { Length: > 0 } other ? T("Rien à l'écran. L'image copiée contient un QR code 2FA : {0}.", other) : T("Rien à l'écran. L'image copiée contient un QR code 2FA, sans nom de compte."),
+                                    OtpQrResult.Several when fromCopy => T("L'image copiée contient plusieurs QR codes 2FA. Copie seulement celui de ce compte, puis réessaie."),
                                     OtpQrResult.Found => OtpOwner(uri!) is { Length: > 0 } who ? T("QR code lu : {0}. Enregistre pour le garder.", who) : T("QR code lu. Enregistre pour le garder."),
                                     OtpQrResult.Several => T("Plusieurs QR codes 2FA sont à l'écran. Garde seulement celui de ce compte, puis réessaie."),
                                     OtpQrResult.Export => T("Ce QR code est un export de Google Authenticator. Affiche plutôt celui du site, dans ses réglages de sécurité."),
                                     _ => T("Aucun QR code 2FA trouvé. Affiche celui du site en entier à l'écran, puis réessaie."),
                                 };
-                                said.Foreground = result == OtpQrResult.Found ? Theme.Good : Theme.Warn;
+                                said.Foreground = result == OtpQrResult.Found && !fromCopy ? Theme.Good : Theme.Warn;
                                 said.Visibility = Visibility.Visible;
                                 Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(said)?.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
                             }
                             finally { scan.IsEnabled = true; }
                         }
-                        fields.Children.Add(FieldRow(Label(d.Label), Ui.V(0, tb, said), info, scan, see));
+                        fields.Children.Add(FieldRow(Label(d.Label), Ui.V(0, tb, said, use), info, scan, see));
                         inputs[d.Key] = () => tb.Password.Trim();
                         break;
                     }

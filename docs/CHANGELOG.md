@@ -12,7 +12,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Déplacer un élément d’un coffre à l’autre ne peut plus le faire disparaître si l’enregistrement échoue.
 - **Synchronisation plus sûre** : chaque liaison cloud reste attachée à son coffre. Ouvrir un autre coffre ne peut plus l’envoyer à la place du précédent, et asukey vérifie l’identité du coffre avant de l’envoyer.
   - **Modifications simultanées** : une modification dans l’app, le navigateur ou une clé d’accès, et la synchronisation passent maintenant l’une après l’autre.
-  - **Restaurer une sauvegarde ou déplacer le coffre** : asukey attend la fin du dernier enregistrement, qui pouvait remettre l’ancien contenu.
+  - **Restaurer une sauvegarde ou déplacer le coffre** : asukey attend la fin du dernier enregistrement, qui pouvait remettre l’ancien contenu. Une deuxième restauration n’écrase plus la copie du coffre gardée avant la première.
   - **Plusieurs éléments** : déplacer, taguer ou archiver une sélection s’enregistre en une seule fois.
   - **Kit d’urgence et clé secrète** : un changement fait sur un autre appareil est repris au lieu d’être annulé.
   - **Mode voyage** : s’il a été activé ou désactivé sur un autre appareil, asukey te demande quel état garder avant d’écrire.
@@ -53,7 +53,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Recherche** : Entrée ouvre le premier résultat, sans passer par les flèches.
   - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche, et le code affiché suit l’heure.
-  - **Ajouter une 2FA sans recopier la clé** : asukey lit le QR code du site à l’écran, même derrière sa fenêtre, ou dans une image copiée. Tout se passe sur ton ordinateur.
+  - **Ajouter une 2FA sans recopier la clé** : asukey lit le QR code du site à l’écran, même derrière sa fenêtre, ou dans une image copiée, après ton accord. Tout se passe sur ton ordinateur.
   - Changer un mot de passe : le nouveau n’est copié qu’une fois enregistré dans le coffre.
 - **Réglages et barre latérale** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
   - Un trait sépare les tags d’Archives et Corbeille.

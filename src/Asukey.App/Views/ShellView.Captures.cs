@@ -241,10 +241,22 @@ public sealed partial class ShellView
         var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
         site.AppWindow.MoveAndResize(new(p.X + s.Width / 2 - 250, p.Y + s.Height / 2 - 250, 500, 500));
         site.Activate(); await Task.Delay(800); window.Activate(); await Task.Delay(500);
-        var (result, uri) = await OtpScan.FindAsync(_host, window);
+        var (result, uri, _) = await OtpScan.FindAsync(_host, window);
         await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"QR code derrière la fenêtre : {result}, {(uri == Uri ? "bon lien" : "lien différent")}\n");
         await Scan("qr-lu");
-        site.Close();
+        site.Close(); await Task.Delay(400);
+        // Plus rien à l'écran, mais une image copiée : annoncée, jamais remplie d'office.
+        var png = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, png);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)m.Width, (uint)m.Height, 96, 96, bmp.PixelBuffer.ToArray());
+        await encoder.FlushAsync();
+        var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(png));
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+        var copy = await OtpScan.FindAsync(_host, window);
+        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"QR code copié : {copy.Result}, à confirmer : {copy.Copied}\n");
+        await Scan("qr-copie");
+        Windows.ApplicationModel.DataTransfer.Clipboard.Clear();
     }
 
     /// <summary>Suki partout : la pilule au-dessus du bureau, page par page.</summary>

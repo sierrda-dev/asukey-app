@@ -64,4 +64,18 @@ public static class V101OtpQrTests
         Draw(px, W, "otpauth-migration://offline?data=CjEKCkhlbGxvId6tvu8SGEV4YW1wbGU6YWxpY2VAZ29vZ2xlLmNvbRoHRXhhbXBsZTABOAE%3D", 600, 300, 300);
         Assert.True(OtpQr.Find(px, W, H).Result == OtpQrResult.Export, "export de Google Authenticator");
     }
+
+    [Test("QR code 2FA : l'image copiée ne sert que si l'écran n'a rien, et reste à confirmer")]
+    public static async Task CopiedImageIsNeverSilent()
+    {
+        foreach (var screen in new[] { OtpQrResult.Found, OtpQrResult.Several, OtpQrResult.Export })
+        {
+            var read = await OtpQr.PickAsync((screen, screen == OtpQrResult.Found ? A : null), () => throw new InvalidOperationException("image copiée lue"));
+            Assert.True(read.Result == screen && !read.Copied, "l'écran décide : " + screen);
+        }
+        var copied = await OtpQr.PickAsync((OtpQrResult.None, null), () => Task.FromResult((OtpQrResult.Found, (string?)B)));
+        Assert.True(copied is { Result: OtpQrResult.Found, Copied: true } && copied.Uri == B, "trouvé dans l'image copiée, à confirmer");
+        var nothing = await OtpQr.PickAsync((OtpQrResult.None, null), () => Task.FromResult((OtpQrResult.None, (string?)null)));
+        Assert.True(nothing is { Result: OtpQrResult.None, Copied: false, Uri: null }, "rien nulle part");
+    }
 }

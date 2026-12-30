@@ -55,11 +55,25 @@ public static class Backups
 
     private static string Stamp(FileInfo f) => f.Name.StartsWith(LegacyPrefix, StringComparison.Ordinal) ? f.Name[LegacyPrefix.Length..] : f.Name[Prefix.Length..];
 
-    /// <summary>Restaure une sauvegarde ; le coffre actuel est conservé à côté (.avant-restauration).</summary>
+    /// <summary>
+    /// Où garder le coffre actuel avant une restauration (1.0.1) : jamais à la place d'une copie plus ancienne. Après deux
+    /// restaurations de suite, la première copie est la seule à contenir le coffre d'origine.
+    /// </summary>
+    private static string SafetyCopy(string vaultPath)
+    {
+        var first = vaultPath + ".avant-restauration";
+        if (!File.Exists(first)) return first;
+        var dated = first + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
+        var path = dated;
+        for (var n = 2; File.Exists(path); n++) path = dated + "-" + n.ToString(CultureInfo.InvariantCulture);
+        return path;
+    }
+
+    /// <summary>Restaure une sauvegarde ; le coffre actuel est conservé à côté (.avant-restauration), sans écraser une copie d'avant.</summary>
     public static void Restore(string zipPath, string vaultPath)
     {
         Verify(zipPath);
-        if (File.Exists(vaultPath)) File.Copy(vaultPath, vaultPath + ".avant-restauration", true);
+        if (File.Exists(vaultPath)) File.Copy(vaultPath, SafetyCopy(vaultPath), overwrite: false);
         using var archive = ZipFile.OpenRead(zipPath);
         foreach (var e in archive.Entries)
         {

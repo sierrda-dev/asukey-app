@@ -7,6 +7,9 @@ namespace Asukey.Core.Security;
 
 public enum OtpQrResult { None, Found, Several, Export }
 
+/// <summary>Ce qui a été lu, et où. <paramref name="Copied"/> : dans l'image copiée, à confirmer avant de l'utiliser.</summary>
+public sealed record OtpQrRead(OtpQrResult Result, string? Uri, bool Copied);
+
 /// <summary>
 /// Cherche le QR code d'une double authentification dans une image (1.0.1) : tout l'écran, ou une image copiée. Les
 /// autres QR codes (un lien, un Wi-Fi) sont ignorés. Rien ne quitte l'ordinateur, l'image n'est pas gardée.
@@ -57,6 +60,17 @@ public static class OtpQr
             };
         }
         finally { Array.Clear(gray); }
+    }
+
+    /// <summary>
+    /// L'écran d'abord. L'image copiée ne sert que si l'écran n'a aucun QR code 2FA : elle peut dater, et venir d'un autre compte.
+    /// </summary>
+    public static async Task<OtpQrRead> PickAsync((OtpQrResult Result, string? Uri) screen, Func<Task<(OtpQrResult Result, string? Uri)>> copied)
+    {
+        ArgumentNullException.ThrowIfNull(copied);
+        if (screen.Result != OtpQrResult.None) return new(screen.Result, screen.Uri, Copied: false);
+        var (result, uri) = await copied().ConfigureAwait(false);
+        return new(result, uri, Copied: result != OtpQrResult.None);
     }
 
     private static IEnumerable<int> Steps(int length, int size)
