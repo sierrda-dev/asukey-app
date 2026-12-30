@@ -153,27 +153,22 @@ public sealed partial class ShellView : Grid
         top.Children.Add(_paneTools);
         Grid.SetColumn(_back, 1); top.Children.Add(_back);
         Search.PlaceholderText = T("Rechercher");
-        // Contour gris toujours visible (1.0.0), noir (blanc en sombre) au focus.
+        // Contour gris toujours visible (1.0.0).
         Search.BorderThickness = new Thickness(1);
         Brush searchBorder = Theme.SearchLine;
         Brush searchBg = Theme.HighContrast ? Theme.Surface : Theme.Dark ? Theme.Soft(Theme.White, 0x14) : Theme.White;
         foreach (var k in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver" }) Search.Resources[k] = searchBorder;
         Search.Resources["TextControlBackground"] = searchBg;
         Search.Resources["TextControlBackgroundPointerOver"] = Theme.HighContrast || !Theme.Dark ? searchBg : Theme.Soft(Theme.White, 0x1C);
-        // Pendant une recherche (1.0.1) : le bleu de « Nouvel élément », texte blanc ; il reprend ses couleurs dès qu'on en sort.
-        foreach (var k in new[] { "TextControlBorderBrushFocused", "TextControlBackgroundFocused" }) Search.Resources[k] = Theme.AccentFill;
-        Search.Resources["TextControlForegroundFocused"] = Theme.OnAccentFill;
-        Search.Resources["TextControlPlaceholderForegroundFocused"] = Theme.HighContrast ? Theme.OnAccentFill : Theme.Soft(Theme.White, 0xD9);
-        foreach (var k in new[] { "TextControlButtonForeground", "TextControlButtonForegroundPointerOver", "TextControlButtonForegroundPressed" }) Search.Resources[k] = Theme.OnAccentFill; // la croix n'apparaît que pendant la recherche
-        if (!Theme.HighContrast) Search.SelectionHighlightColor = Theme.Soft(Theme.White, 0x59);
+        // Pendant une recherche (1.0.1) : le contour prend le bleu de « Nouvel élément », l'intérieur ne change pas.
+        Search.Resources["TextControlBorderBrushFocused"] = Theme.AccentFill;
+        Search.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(2); // un trait fin se verrait à peine
+        Search.Resources["TextControlBackgroundFocused"] = searchBg;
         Search.BorderBrush = searchBorder; Search.Background = searchBg;
         var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(15, 0, 0, 0); searchIcon.IsHitTestVisible = false;
-        // Le texte indicatif ne suit pas toujours la ressource « Focused » du modèle : posé ici, comme l'icône.
-        Search.GotFocus += (_, _) => { searchIcon.Foreground = Theme.OnAccentFill; Search.PlaceholderForeground = Theme.HighContrast ? Theme.OnAccentFill : Theme.Soft(Theme.White, 0xD9); };
-        Search.LostFocus += (_, _) => { searchIcon.Foreground = Theme.Ink2; Search.ClearValue(TextBox.PlaceholderForegroundProperty); };
         // Quand le bouton utilisé disparaît (changement de page), Windows donne le focus au premier champ venu :
-        // la recherche ne doit devenir bleue et s'ouvrir que si on l'a demandée. Clic, tabulation et lecteur d'écran passent.
+        // la recherche ne doit prendre son contour bleu et s'ouvrir que si on l'a demandée. Clic, tabulation et lecteur d'écran passent.
         Search.GettingFocus += (_, e) =>
         {
             if (_searchWanted || e.InputDevice != FocusInputDeviceKind.None || e.Direction != FocusNavigationDirection.None) return;

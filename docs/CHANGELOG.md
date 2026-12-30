@@ -52,7 +52,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Au clavier** : dans une fiche ouverte, Ctrl+C copie l’identifiant, Ctrl+Maj+C le mot de passe, Ctrl+Alt+C le code 2FA, et Ctrl+E la modifie. Maj+F1 montre tous les raccourcis.
   - **Trier** : par titre, date de création, date de modification, fréquence ou dernier usage, dans les deux sens. asukey retient ton choix.
   - **Filtrer** : en plus des catégories, seulement les éléments avec une clé d’accès, avec un code 2FA, ou à changer.
-  - **Recherche** : le champ devient bleu pendant que tu cherches. Entrée ouvre le premier résultat, sans passer par les flèches.
+  - **Recherche** : le contour du champ devient bleu pendant que tu cherches. Entrée ouvre le premier résultat, sans passer par les flèches.
   - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche, et le code affiché suit l’heure.
   - **Ajouter une 2FA sans recopier la clé** : asukey lit le QR code du site à l’écran, même derrière sa fenêtre, ou dans une image copiée, après ton accord. Tout se passe sur ton ordinateur.
