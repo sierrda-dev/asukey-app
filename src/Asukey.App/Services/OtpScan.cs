@@ -8,17 +8,11 @@ namespace Asukey.App.Services;
 
 /// <summary>
 /// Lit le QR code d'une double authentification (1.0.1), seulement quand on le demande : sur les écrans d'abord, puis dans une
-/// image copiée (Win+Maj+S). L'image reste en mémoire le temps de la lecture, puis elle est effacée. Rien n'est envoyé.
+/// image copiée (Win+Maj+S), que l'éditeur fait confirmer. L'image reste en mémoire le temps de la lecture, puis elle est effacée. Rien n'est envoyé.
 /// </summary>
 internal static class OtpScan
 {
-    public static async Task<(OtpQrResult Result, string? Uri)> FindAsync(AppHost host, MainWindow window)
-    {
-        var onScreen = await ScreenAsync(host, window);
-        if (onScreen.Result == OtpQrResult.Found) return onScreen;
-        var copied = await ClipboardAsync();
-        return copied.Result != OtpQrResult.None ? copied : onScreen;
-    }
+    public static async Task<OtpQrRead> FindAsync(AppHost host, MainWindow window) => await OtpQr.PickAsync(await ScreenAsync(host, window), ClipboardAsync);
 
     /// <summary>asukey s'efface de l'image : le site reste lisible même quand la fenêtre est posée dessus.</summary>
     private static async Task<(OtpQrResult Result, string? Uri)> ScreenAsync(AppHost host, MainWindow window)

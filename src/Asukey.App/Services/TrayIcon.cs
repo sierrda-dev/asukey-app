@@ -26,7 +26,7 @@ internal sealed class TrayIcon(nint hwnd, AppHost host) : IDisposable
     /// <summary>L'icône est bien affichée : fermer la fenêtre peut alors laisser asukey ouverte.</summary>
     public bool Shown { get; private set; }
 
-    private static bool Suki(AppHost host) => host.Settings.Suki != Views.Suki.Never;
+    private static bool Suki(AppHost host) => host.Settings.HasSuki;
 
     /// <summary>Met l'icône en accord avec les réglages, le coffre et la barre des tâches.</summary>
     public void Refresh()

@@ -11,7 +11,7 @@ public sealed class HomeLayout
     public const string Pinned = "pinned", Favorites = "favorites", Recent = "recent", Frequent = "frequent", Created = "created";
     public static readonly IReadOnlyList<string> All = [Pinned, Favorites, Recent, Frequent, Created];
 
-    private const int MaxRecent = 12, MaxUsage = 300, KeptUsage = 200;
+    private const int MaxRecent = 200, MaxUsage = 300, KeptUsage = 200;
 
     public List<string> Order { get; set; } = [.. All];
     public List<string> Hidden { get; set; } = [Created];

@@ -152,7 +152,7 @@ internal static class Theme
     /// <summary>Icônes de la barre latérale : en couleur, sauf si sa couleur de fond a été choisie.</summary>
     public static SolidColorBrush SideGlyph(Color hue, bool on) => _side is null ? Glyph(hue) : on ? SideText : SideIcon;
     /// <summary>
-    /// Menus en pilule (options, nouvel élément, filtres, compte, sélection) : bleu profond tiré de l'accent (1.0.1). Le noir et le
+    /// Pilule de sélection : bleu profond tiré de l'accent (1.0.1). Le noir et le
     /// blanc restent à Suki : un menu ouvert près d'elle ne se confond plus avec elle.
     /// </summary>
     public static SolidColorBrush MenuFill => Hc(HcWindow, new(Mix(AccentBase, BlackC, 0.38)));
@@ -163,6 +163,9 @@ internal static class Theme
     public static SolidColorBrush Spark => Hc(HcText, new(C(0xFFFFD21F)));
     public static SolidColorBrush OnSpark => Hc(HcWindow, new(C(0xFF1A1B1F)));
     public static Color AccentHue => AccentBase;
+    /// <summary>Menus en liste (1.0.1) : opaques, posés au-dessus de la page.</summary>
+    public static SolidColorBrush MenuPlate => Hc(HcWindow, B(0xFFFFFFFF, 0xFF2C2D31));
+    public static SolidColorBrush MenuLine => Hc(HcText, B(0xFFD9DDE6, 0xFF45474E));
     public static SolidColorBrush MenuInk => Hc(HcText, new(WhiteC));
     public static SolidColorBrush MenuHover => Hc(HcGray, new(C(0x2EFFFFFF)));
     public static SolidColorBrush MenuOn => Hc(HcGray, new(C(0x42FFFFFF)));
@@ -182,6 +185,8 @@ internal static class Theme
     public static SolidColorBrush PillInk => Hc(HcText, B(0xFFFFFFFF, 0xFF1A1B1F));
     public static SolidColorBrush PillLine => Hc(HcText, B(0x00FFFFFF, 0x00FFFFFF));
     public static SolidColorBrush PillRule => Hc(HcText, B(0x33FFFFFF, 0x29141E3C));
+    /// <summary>Texte secondaire sur la pilule de Suki, au-dessus de 7:1.</summary>
+    public static SolidColorBrush PillQuiet => Hc(HcText, B(0xFFC4C7CE, 0xFF54585F));
     public static SolidColorBrush PillHover => Hc(HcGray, B(0x26FFFFFF, 0x17141E3C));
     public static SolidColorBrush PillOn => Hc(HcGray, B(0x38FFFFFF, 0x1F141E3C)); // choix en vigueur
     public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFB3261A));
@@ -240,6 +245,20 @@ internal static class Theme
     public static SolidColorBrush BadFill => Hc(HcText, B(0xFFC42B1C, 0xFFD13438));
     // Étapes de la sécurité de connexion (0.4.1), une fois configurées : mot de passe orange, 2FA jaune, clé d'accès verte.
     // 1.0.0 : disques pleins, mêmes couleurs en clair et en sombre, coche foncée dessus.
+    /// <summary>Clé d'accès sur une fiche (1.0.1) : le violet du logo, et un dégradé qui part de rien, passe par le rose et finit en violet pâle.</summary>
+    public static SolidColorBrush PasskeyInk => Hc(HcLink, B(0xFF6A45F5, 0xFFB3A2FF));
+    public static Brush PasskeyGlow
+    {
+        get
+        {
+            if (HighContrast) return Transparent;
+            var g = new LinearGradientBrush { StartPoint = new(0, 0.5), EndPoint = new(1, 0.5) };
+            foreach (var (at, light, dark) in new[] { (0.30, 0x00FFE3ECu, 0x00FF8FB4u), (0.62, 0xFFFFEDF3u, 0x24FF8FB4u), (1.0, 0xFFE4DEFFu, 0x5C6A45F5u) })
+                g.GradientStops.Add(new GradientStop { Offset = at, Color = C(Dark ? dark : light) });
+            return g;
+        }
+    }
+
     public static SolidColorBrush StepPassword => Hc(HcText, new(C(0xFFF08C1A)));
     public static SolidColorBrush StepTwoFactor => Hc(HcText, new(C(0xFFF2C230)));
     public static SolidColorBrush StepPasskey => Hc(HcText, new(C(0xFF3CB867)));
@@ -268,11 +287,6 @@ internal static class Theme
     // Police de Windows 11 (0.1.9) : « Segoe UI Variable » choisit seule l'optique (Text, Display) selon la taille.
     public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI Variable, Segoe UI");
     public static readonly FontFamily Text = new("Segoe UI Variable Text, Segoe UI Variable, Segoe UI");
-    /// <summary>
-    /// Voix d'asukey (1.0.1) : Unbounded, aux lettres en capsule comme les pilules (tools/titles). Titres des pages et codes
-    /// épinglés seulement ; ce que l'utilisateur a écrit (noms, notes) reste dans la police de Windows.
-    /// </summary>
-    public static readonly FontFamily Brand = new("ms-appx:///Assets/Fonts/asukey-titres.ttf#asukey titres, Segoe UI Variable Display, Segoe UI");
 
     /* ---------- Échelle typographique de Fluent 2 (0.1.9) ---------- */
     // 0.3.1 : texte un peu plus grand partout (légende 13 au lieu de 12, corps 15 au lieu de 14) ; titres inchangés.

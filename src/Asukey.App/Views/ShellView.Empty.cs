@@ -26,7 +26,7 @@ public sealed partial class ShellView
         panel.Children.Add(title);
 
         var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-        keys.Children.Add(Shortcut("Ctrl+N", T("Nouvel élément"), OpenNewItemPill));
+        keys.Children.Add(Shortcut("Ctrl+N", T("Nouvel élément"), OpenNewItemMenu));
         keys.Children.Add(Shortcut("Ctrl+F", T("Rechercher"), FocusSearch));
         panel.Children.Add(keys);
 

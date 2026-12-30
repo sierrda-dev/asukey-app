@@ -225,7 +225,7 @@ public sealed partial class OnboardingView : Grid
     private void Welcome()
     {
         var start = Primary(T("Non, je commence"), AskName);
-        Show(null, Mood.Calm, T("Bonjour, moi c'est Suki."), T("Je veille sur tes mots de passe. Tu as déjà un coffre asukey ?"),
+        Show(null, Mood.Calm, T("Bienvenue dans asukey."), T("Tu as déjà un coffre asukey ?"),
             Row(start, Choice(T("Oui, sur un autre appareil"), Join)), start);
     }
 
@@ -260,16 +260,16 @@ public sealed partial class OnboardingView : Grid
         if (found.Count > 0)
         {
             all.Children.Add(list);
-            var or = Ui.Styled(T("Ou je le cherche ailleurs"), TextKind.Body, Theme.Muted);
+            var or = Ui.Styled(T("Ou cherche-le ailleurs"), TextKind.Body, Theme.Muted);
             or.HorizontalAlignment = HorizontalAlignment.Center;
             all.Children.Add(or);
         }
         all.Children.Add(elsewhere);
         var (mood, title, detail) = found.Count switch
         {
-            0 => (Mood.Curious, T("Où est ton coffre ?"), T("Je n'ai rien trouvé sur ce PC. Choisis où il est synchronisé, ou attends que la synchronisation finisse.")),
-            1 => (Mood.Happy, T("J'en ai trouvé un sur ce PC."), T("C'est celui-ci ?")),
-            _ => (Mood.Happy, T("J'en ai trouvé plusieurs sur ce PC."), T("Lequel est le tien ?")),
+            0 => (Mood.Curious, T("Où est ton coffre ?"), T("Aucun coffre sur ce PC. Choisis où il est synchronisé, ou attends que la synchronisation finisse.")),
+            1 => (Mood.Happy, T("Un coffre est déjà sur ce PC."), T("C'est celui-ci ?")),
+            _ => (Mood.Happy, T("Plusieurs coffres sont déjà sur ce PC."), T("Lequel est le tien ?")),
         };
         Show(null, mood, title, detail, all, first ?? (Control)elsewhere.Children[0], Welcome);
     }
@@ -291,7 +291,7 @@ public sealed partial class OnboardingView : Grid
             if (_photo != null) { _photo = null; Draw(); return; }
             if (await Ui.PickOpenAsync(".jpg", ".jpeg", ".png") is not { } f) return;
             if (await PhotoTools.ToDataUrlAsync(f) is { } data) { _photo = data; Draw(); }
-            else _suki.Say(Mood.Worried, T("Je n'arrive pas à lire cette image."), T("Essaie avec une autre photo, en JPEG ou en PNG."));
+            else _suki.Say(Mood.Worried, T("Cette image est illisible."), T("Essaie avec une autre photo, en JPEG ou en PNG."));
         });
         photo = Quiet("", Photo);
         Draw();
@@ -300,7 +300,7 @@ public sealed partial class OnboardingView : Grid
             var name = first.Text.Trim();
             if (name.Length == 0)
             {
-                _suki.Say(Mood.Curious, T("Je n'ai pas entendu ton prénom."), T("Un surnom me va aussi. Il reste sur cet ordinateur."));
+                _suki.Say(Mood.Curious, T("Il manque ton prénom."), T("Un surnom convient aussi. Il reste sur cet ordinateur."));
                 first.Focus(FocusState.Programmatic); return;
             }
             _profile.FirstName = name; _profile.Photo = _photo;
@@ -337,8 +337,8 @@ public sealed partial class OnboardingView : Grid
         var idea = new Border { Background = Theme.CardBg, CornerRadius = new CornerRadius(26), Padding = new Thickness(22, 14, 22, 14), MaxWidth = 440, Visibility = Visibility.Collapsed, Child = Ui.V(4, phrase, hint) };
 
         var name = _profile.FirstName;
-        var question = (name.Length is > 0 and <= 14 ? T("Enchantée, {0}.", name) : T("Enchantée !")) + " " + T("Quel sera ton mot de passe maître ?");
-        var detail = T("Le seul à retenir. Tape-le, je regarde ailleurs.");
+        var question = (name.Length is > 0 and <= 14 ? T("Bonjour {0}.", name) : T("Bonjour !")) + " " + T("Quel sera ton mot de passe maître ?");
+        var detail = T("Le seul à retenir. Quelques mots sans rapport entre eux font très bien l'affaire.");
         pw.PasswordChanged += (_, _) =>
         {
             var s = Strength.Evaluate(pw.Password);
@@ -362,7 +362,7 @@ public sealed partial class OnboardingView : Grid
             catch (VaultException)
             {
                 var min = _host.Policy.MinMasterPasswordLength;
-                if (pw.Password.Length < min) _suki.Say(Mood.Worried, T("Un peu court."), T("Il me faut au moins {0} caractères. Quelques mots sans rapport entre eux suffisent.", min));
+                if (pw.Password.Length < min) _suki.Say(Mood.Worried, T("Un peu court."), T("Il faut au moins {0} caractères. Quelques mots sans rapport entre eux suffisent.", min));
                 else _suki.Say(Mood.Worried, T("Trop facile à deviner."), T("Allonge-le : quelques mots sans rapport entre eux suffisent."));
                 pw.Focus(FocusState.Programmatic); return;
             }
@@ -391,7 +391,7 @@ public sealed partial class OnboardingView : Grid
             await RunAsync(async () =>
             {
                 ring.IsActive = true; ring.Visibility = Visibility.Visible; pw.IsEnabled = false;
-                _suki.Say(Mood.Focused, T("Je prépare ton coffre."), T("Je le chiffre sur cet ordinateur. Ça prend quelques secondes."));
+                _suki.Say(Mood.Focused, T("Ton coffre se prépare."), T("Il est chiffré sur cet ordinateur. Ça prend quelques secondes."));
                 try
                 {
                     await _host.WhenLockFinished;
@@ -403,13 +403,13 @@ public sealed partial class OnboardingView : Grid
                 }
                 catch (Exception e) when (e is VaultException or IOException or UnauthorizedAccessException)
                 {
-                    _suki.Say(Mood.Worried, T("Je n'ai pas pu créer ton coffre."), e.Message);
+                    _suki.Say(Mood.Worried, T("Ton coffre n'a pas pu être créé."), e.Message);
                 }
                 finally { ring.IsActive = false; ring.Visibility = Visibility.Collapsed; pw.IsEnabled = true; }
             });
             if (_session != null) AskKit(_session);
         }
-        Show(Topic.Password, Mood.Away, T("Tu peux me le redire ?"), T("Je ne le garde nulle part : autant être sûrs."),
+        Show(Topic.Password, Mood.Away, T("Retape-le pour confirmer."), T("Il n'est enregistré nulle part : autant éviter une faute de frappe."),
             Ui.V(20, Field(T("Le même mot de passe"), pw, Free(Create)), Row(Primary(T("Créer mon coffre"), Create), ring)), pw, AskPassword);
     }
 
@@ -424,12 +424,12 @@ public sealed partial class OnboardingView : Grid
                 await File.WriteAllBytesAsync(file, EmergencyKit.Pdf(s.Data.Profile?.FullName ?? "", s.FilePath, code, DateTime.Now));
                 Did(Topic.Kit, T("Enregistré"), Mood.Happy, T("Ton kit d'urgence est enregistré."), T("Imprime-le et range-le chez toi, puis supprime le fichier."));
             }
-            catch (ObjectDisposedException) { _suki.Say(Mood.Worried, T("Je n'ai pas pu enregistrer ton kit."), T("Le coffre a été verrouillé. Rouvre-le pour enregistrer le kit.")); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException) { _suki.Say(Mood.Worried, T("Je n'ai pas pu enregistrer ton kit."), e.Message); }
+            catch (ObjectDisposedException) { _suki.Say(Mood.Worried, T("Ton kit n'a pas pu être enregistré."), T("Le coffre a été verrouillé. Rouvre-le pour enregistrer le kit.")); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException) { _suki.Say(Mood.Worried, T("Ton kit n'a pas pu être enregistré."), e.Message); }
         });
         var save = Primary(T("Enregistrer mon kit d'urgence"), Save);
         // Le coffre existe déjà : pas de retour en arrière.
-        Show(Topic.Kit, Mood.Calm, T("Ton coffre est créé. Et si tu oublies ton mot de passe maître ?"), T("Personne ne peut le réinitialiser, même pas moi. Le kit d'urgence te rouvre la porte."),
+        Show(Topic.Kit, Mood.Calm, T("Ton coffre est créé. Et si tu oublies ton mot de passe maître ?"), T("Personne ne peut le réinitialiser, pas même asukey. Le kit d'urgence te rouvre la porte."),
             Row(save, Choice(T("Plus tard"), () => Skip(Topic.Kit))), save);
     }
 
@@ -440,7 +440,7 @@ public sealed partial class OnboardingView : Grid
             try
             {
                 await _host.EnableHelloAsync(s);
-                Did(Topic.Hello, T("Activé"), Mood.Happy, T("Windows Hello est activé."), T("Ton visage, ton empreinte ou ton code PIN, et j'ouvre."));
+                Did(Topic.Hello, T("Activé"), Mood.Happy, T("Windows Hello est activé."), T("Ton visage, ton empreinte ou ton code PIN, et ton coffre s'ouvre."));
             }
             catch (OperationCanceledException) { _suki.Say(Mood.Curious, T("On réessaie ?"), T("Windows Hello n'a pas été confirmé. Tu pourras aussi l'activer dans les Réglages.")); }
             catch (Exception e) when (e is NotSupportedException or InvalidOperationException) { _suki.Say(Mood.Worried, T("Windows Hello ne répond pas."), e.Message); }
@@ -457,10 +457,10 @@ public sealed partial class OnboardingView : Grid
         {
             string? why = null;
             var n = await ImportFlow.RunAsync(s, format, quiet: true, failed: m => why = m);
-            if (why != null) { _suki.Say(Mood.Worried, T("Je n'arrive pas à lire ce fichier."), why); return; }
+            if (why != null) { _suki.Say(Mood.Worried, T("Ce fichier est illisible."), why); return; }
             if (n == 0)
             {
-                _suki.Say(Mood.Curious, T("Il me faut un fichier exporté."), source == null ? T("Exporte tes mots de passe, puis choisis le fichier ici.") : T("Dans {0}, exporte tes mots de passe, puis choisis le fichier ici.", source));
+                _suki.Say(Mood.Curious, T("Il faut un fichier exporté."), source == null ? T("Exporte tes mots de passe, puis choisis le fichier ici.") : T("Dans {0}, exporte tes mots de passe, puis choisis le fichier ici.", source));
                 return;
             }
             var count = n == 1 ? T("1 élément") : T("{0} éléments", n);
@@ -478,7 +478,7 @@ public sealed partial class OnboardingView : Grid
         var other = Choice(T("Autre fichier"), () => { });
         other.Flyout = others;
         var chrome = Source("Chrome", "csv");
-        Show(Topic.Import, Mood.Curious, T("Où sont tes mots de passe aujourd'hui ?"), T("Je les récupère à partir d'un fichier exporté."),
+        Show(Topic.Import, Mood.Curious, T("Où sont tes mots de passe aujourd'hui ?"), T("asukey les récupère à partir d'un fichier exporté."),
             Ui.V(10, Row(chrome, Source("Edge", "csv"), Source("Firefox", "csv"), Source("1Password", "1pux"), Source("Bitwarden", "bitwarden"),
                 Source("KeePass", "keepass"), Source("Proton Pass", "protonpass"), Source("LastPass", "csv"), other),
                 Row(Quiet(T("Nulle part, je pars de zéro"), () => Skip(Topic.Import)))),
@@ -491,13 +491,13 @@ public sealed partial class OnboardingView : Grid
         async void Install(BrowserTarget b, string name) => await RunAsync(async () =>
         {
             await ExtensionsDialog.InstallAsync(_host, b);
-            Did(Topic.Browser, name, Mood.Wink, T("J'ai ouvert la page de l'extension."), T("Ajoute-la à {0}, puis reviens me voir.", name));
+            Did(Topic.Browser, name, Mood.Wink, T("La page de l'extension est ouverte."), T("Ajoute-la à {0}, puis reviens ici.", name));
         });
         // Les navigateurs de ce PC ; aucun reconnu (version portable, par exemple) : tous.
         var here = BrowserExtensions.Browsers.Where(b => BrowserExtensions.ExePath(b) != null).ToList();
         if (here.Count == 0 || all) here = [.. BrowserExtensions.Browsers];
         var choices = here.Select(b => { var name = b.Name.Split(' ')[^1]; return Choice(name, () => Install(b, name)); }).ToArray();
-        Show(Topic.Browser, Mood.Calm, T("Tu navigues avec quoi ?"), T("Mon extension remplit tes identifiants à ta place."),
+        Show(Topic.Browser, Mood.Calm, T("Tu navigues avec quoi ?"), T("L'extension remplit tes identifiants à ta place."),
             Ui.V(10, Row(choices), Row(Quiet(T("Plus tard"), () => Skip(Topic.Browser)))), choices[0], Before(Topic.Browser), skip: true);
     }
 
@@ -512,7 +512,7 @@ public sealed partial class OnboardingView : Grid
     private void AskLogos()
     {
         var yes = Primary(T("Oui, affiche-les"), () => { SetLogos(true); _done[Topic.Logos] = T("Affichés"); After(Topic.Logos); });
-        Show(Topic.Logos, Mood.Curious, T("J'affiche les logos des sites ?"), T("Pour les télécharger, j'envoie seulement le nom du site."),
+        Show(Topic.Logos, Mood.Curious, T("Afficher les logos des sites ?"), T("Pour les télécharger, asukey envoie seulement le nom du site."),
             Row(yes, Choice(T("Non, sans logos"), () => { SetLogos(false); Skip(Topic.Logos); })), yes, Before(Topic.Logos), skip: _passkeys);
     }
 
@@ -538,7 +538,7 @@ public sealed partial class OnboardingView : Grid
             Did(Topic.Passkeys, T("Activées"), Mood.Wink, T("Il reste un clic dans Windows."), T("Active asukey dans Paramètres › Comptes › Clés d'accès › Options avancées."));
         });
         var yes = Primary(T("Oui, garde-les"), On);
-        Show(Topic.Passkeys, Mood.Calm, T("Je garde aussi tes clés d'accès ?"), T("Elles remplacent le mot de passe sur les sites et les applications qui les acceptent."),
+        Show(Topic.Passkeys, Mood.Calm, T("Garder aussi tes clés d'accès dans asukey ?"), T("Elles remplacent le mot de passe sur les sites et les applications qui les acceptent."),
             Row(yes, Choice(T("Pas maintenant"), () => { Off(); Skip(Topic.Passkeys); })), yes, Before(Topic.Passkeys));
     }
 
@@ -570,7 +570,7 @@ public sealed partial class OnboardingView : Grid
         var first = _profile.FirstName;
         var open = Primary(T("Ouvrir asukey"), Open);
         Show(null, Mood.Happy, first.Length is > 0 and <= 20 ? T("C'est prêt, {0}.", first) : T("C'est prêt."),
-            _host.Settings.Suki == Suki.Never ? T("Tout se retrouve plus tard dans les Réglages.")
+            !_host.Settings.HasSuki ? T("Tout se retrouve plus tard dans les Réglages.")
                 : T("Je t'attends sur l'accueil. Ailleurs, je suis en bas à droite : clique sur moi pour un conseil."),
             Ui.V(24, card, Row(open)), open);
     }
@@ -579,7 +579,7 @@ public sealed partial class OnboardingView : Grid
     {
         if (_session is not { } s) return;
         _session = null; // un double-clic n'ouvre qu'une fois
-        if (_host.Settings.Suki != Suki.Never) _window.Suki.ArriveFrom(_suki.FaceBounds);
+        if (_host.Settings.HasSuki) _window.Suki.ArriveFrom(_suki.FaceBounds);
         _host.Opened(s, viaPassword: true);
     }
 }

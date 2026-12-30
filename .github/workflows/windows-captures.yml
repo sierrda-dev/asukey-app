@@ -29,6 +29,12 @@ jobs:
         run: >
           dotnet publish src/Asukey.App/Asukey.App.csproj -c Release -r win-x64 -p:Platform=x64 -p:WindowsPackageType=None
           -p:EnableMsixTooling=true -p:PublishReadyToRun=false -p:Captures=true -o out/captures-app --nologo -v:minimal
+      - name: Agrandir l'écran (1 024 px par défaut)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Start-Sleep 2; Get-DisplayResolution
       - name: Capturer en clair et en sombre
         shell: pwsh
         run: |

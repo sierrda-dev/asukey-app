@@ -137,6 +137,25 @@ public static class ToolTests
         Assert.True(Backups.IsDue(null, "daily") && !Backups.IsDue(DateTime.Now, "daily") && !Backups.IsDue(null, "off"));
     }
 
+    [Test("restaurer deux fois de suite garde le coffre d'origine (1.0.1)")]
+    public static void RestoreTwice()
+    {
+        var dir = Directory.CreateTempSubdirectory("asukey-restore").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "A.vault"); var bk = Path.Combine(dir, "bk");
+            using (VaultSession.Create(path, Tmp.Pw, null)) { }
+            var zip = Backups.Run(path, bk).Path;
+            using (var s = VaultSession.Create(Path.Combine(dir, "B.vault"), Tmp.Pw, null)) File.Copy(s.FilePath, path, true); // le coffre a changé depuis
+            var original = File.ReadAllBytes(path);
+            for (var i = 0; i < 3; i++) Backups.Restore(zip, path);
+            var kept = Directory.GetFiles(dir, "A.vault.avant-restauration*");
+            Assert.Equal(3, kept.Length, "une copie par restauration");
+            Assert.True(File.ReadAllBytes(path + ".avant-restauration").AsSpan().SequenceEqual(original), "la première copie est intacte");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Test("envoi sécurisé : page autonome, déchiffrement avec le code, refus d'un mauvais code")]
     public static void Send()
     {

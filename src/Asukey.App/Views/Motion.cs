@@ -222,7 +222,7 @@ internal static class Motion
     /// Pilule qui sort d'un bouton (1.0.0) : elle grandit avec un léger rebond depuis un point de son bord haut (ou
     /// bas), à <paramref name="inset"/> px de la droite (ou de la gauche), et y retourne en se fermant.
     /// </summary>
-    public static void Pop(FrameworkElement e, bool open, float inset, bool fromLeft = false, bool fromBottom = false)
+    public static void Pop(FrameworkElement e, bool open, float inset, bool fromLeft = false, bool fromBottom = false, bool fromMiddle = false)
     {
         Visual? visual = null;
         try
@@ -232,7 +232,7 @@ internal static class Motion
             if (!Enabled) { visual.Scale = Vector3.One; visual.Opacity = 1; return; }
             var c = visual.Compositor;
             // La largeur n'est connue qu'après la mise en page : le point de départ la suit.
-            var center = c.CreateExpressionAnimation($"Vector3({(fromLeft ? "r" : "this.Target.Size.X - r")}, {(fromBottom ? "this.Target.Size.Y" : "0")}, 0)");
+            var center = c.CreateExpressionAnimation($"Vector3({(fromLeft ? "r" : "this.Target.Size.X - r")}, {(fromMiddle ? "this.Target.Size.Y / 2" : fromBottom ? "this.Target.Size.Y" : "0")}, 0)");
             center.SetScalarParameter("r", inset);
             visual.StartAnimation("CenterPoint", center);
             var small = new Vector3(0.25f, 0.25f, 1);
@@ -257,6 +257,25 @@ internal static class Motion
             if (visual != null) { visual.Scale = Vector3.One; visual.Opacity = 1; }
             Diagnostics.Log("Pilule : " + ex.Message);
         }
+    }
+
+    /// <summary>Un menu qui s'ouvre sous (ou sur) son bouton : il grandit un peu depuis le coin du bouton, en fondu.</summary>
+    public static void Drop(FrameworkElement e, bool fromLeft, bool fromBottom)
+    {
+        if (!Enabled) return;
+        try
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(e);
+            var c = visual.Compositor;
+            visual.StartAnimation("CenterPoint", c.CreateExpressionAnimation($"Vector3({(fromLeft ? "24" : "this.Target.Size.X - 24")}, {(fromBottom ? "this.Target.Size.Y" : "0")}, 0)"));
+            var grow = c.CreateVector3KeyFrameAnimation();
+            grow.InsertKeyFrame(0f, new Vector3(0.88f, 0.8f, 1)); grow.InsertKeyFrame(1f, Vector3.One, Out(c)); grow.Duration = TimeSpan.FromMilliseconds(260);
+            visual.StartAnimation("Scale", grow);
+            var fade = c.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0f, 0f); fade.InsertKeyFrame(1f, 1f, Out(c)); fade.Duration = TimeSpan.FromMilliseconds(160);
+            visual.StartAnimation("Opacity", fade);
+        }
+        catch (Exception ex) { Diagnostics.Log("Menu : " + ex.Message); }
     }
 }
 

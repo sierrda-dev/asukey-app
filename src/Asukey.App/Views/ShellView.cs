@@ -1,5 +1,6 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Model;
+using Asukey.Core.Settings;
 using Asukey.Core.Security;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
@@ -54,7 +55,10 @@ public sealed partial class ShellView : Grid
     // État
     private string _filter = "all";
     private string? _category;           // filtre « Toutes les catégories »
-    private string _sort = "updated";    // updated (groupes par mois) | title | created
+    private string _sort = ItemSort.Updated; // gardé dans les réglages (1.0.1)
+    private bool _reversed;
+    private string? _only;                   // « Seulement » : passkey | twofa | change
+    private Button _sortButton = null!;
     private string? _selected;
     private WatchtowerReport? _report;
     private readonly List<DispatcherTimerSlim> _otpTimers = [];
@@ -149,18 +153,28 @@ public sealed partial class ShellView : Grid
         top.Children.Add(_paneTools);
         Grid.SetColumn(_back, 1); top.Children.Add(_back);
         Search.PlaceholderText = T("Rechercher");
-        // Contour gris toujours visible (1.0.0), noir (blanc en sombre) au focus.
+        // Contour gris toujours visible (1.0.0).
         Search.BorderThickness = new Thickness(1);
         Brush searchBorder = Theme.SearchLine;
         Brush searchBg = Theme.HighContrast ? Theme.Surface : Theme.Dark ? Theme.Soft(Theme.White, 0x14) : Theme.White;
         foreach (var k in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver" }) Search.Resources[k] = searchBorder;
-        Search.Resources["TextControlBorderBrushFocused"] = Theme.Ink;
         Search.Resources["TextControlBackground"] = searchBg;
         Search.Resources["TextControlBackgroundPointerOver"] = Theme.HighContrast || !Theme.Dark ? searchBg : Theme.Soft(Theme.White, 0x1C);
-        Search.Resources["TextControlBackgroundFocused"] = Theme.Surface;
+        // Pendant une recherche (1.0.1) : le contour prend le bleu de « Nouvel élément », l'intérieur ne change pas.
+        Search.Resources["TextControlBorderBrushFocused"] = Theme.AccentFill;
+        Search.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(2); // un trait fin se verrait à peine
+        Search.Resources["TextControlBackgroundFocused"] = searchBg;
         Search.BorderBrush = searchBorder; Search.Background = searchBg;
         var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(15, 0, 0, 0); searchIcon.IsHitTestVisible = false;
+        // Quand le bouton utilisé disparaît (changement de page), Windows donne le focus au premier champ venu :
+        // la recherche ne doit prendre son contour bleu et s'ouvrir que si on l'a demandée. Clic, tabulation et lecteur d'écran passent.
+        Search.GettingFocus += (_, e) =>
+        {
+            if (_searchWanted || e.InputDevice != FocusInputDeviceKind.None || e.Direction != FocusNavigationDirection.None) return;
+            if (e.OldFocusedElement is FrameworkElement { IsLoaded: true }) return;
+            e.TryCancel();
+        };
         ToolTipService.SetToolTip(Search, T("Rechercher (Ctrl+F)"));
         var searchBox = new Grid { Margin = new Thickness(6, 0, 14, 0), Children = { Search, searchIcon } };
         Search.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -169,8 +183,7 @@ public sealed partial class ShellView : Grid
         InitSuggestions(searchBox);
         var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => { }, accent: true, glyph: "");
         Ui.AccentResources(newItem, blue: true); // le seul bouton bleu de la fenêtre
-        newItem.Flyout = ActionPill.Floating(FillNewItemPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
-        ClearOfSuki((Flyout)newItem.Flyout);
+        newItem.Flyout = ActionList.Floating(FillNewItemMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
         Grid.SetColumn(newItem, 5); top.Children.Add(newItem);
@@ -183,17 +196,21 @@ public sealed partial class ShellView : Grid
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        // En-tête (1.0.0) : le titre de la vue à gauche, « Filtrer » à droite.
-        var listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 8 };
+        // En-tête (1.0.0) : le titre de la vue à gauche, « Filtrer » et le tri (1.0.1) à droite.
+        var listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 4 };
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         AutomationProperties.SetHeadingLevel(_listTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         listHead.Children.Add(_listTitle);
         _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
-        _filterButton.Flyout = ActionPill.Floating(FillFilterPill, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft);
-        ClearOfSuki((Flyout)_filterButton.Flyout);
+        _filterButton.Flyout = ActionList.Floating(FillFilterMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
+        (_sort, _reversed) = (ItemSort.All.Contains(_host.Settings.ListSort) ? _host.Settings.ListSort : ItemSort.Updated, _host.Settings.ListReversed);
+        _sortButton = Ui.IconButton("\uE8CB", T("Trier"), () => { }, Theme.Ink2);
+        _sortButton.Flyout = ActionList.Floating(FillSortMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
+        Grid.SetColumn(_sortButton, 2); listHead.Children.Add(_sortButton);
         listPane.Children.Add(listHead);
         Grid.SetRow(_drafts, 1); listPane.Children.Add(_drafts);
         _rowsScroll.Content = new StackPanel { Children = { _emptyList, _repeater } };
@@ -221,7 +238,7 @@ public sealed partial class ShellView : Grid
         Search.TextChanged += (sender, e) => { if (!ReferenceEquals(_main.Child, _browse)) Navigate("all"); else { searchTimer.Stop(); searchTimer.Start(); } };
         KeyboardAccelerators.Add(Accel(VirtualKey.F, VirtualKeyModifiers.Control, FocusSearch));
         KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, FocusSearch)); // même geste que dans les autres apps
-        KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, OpenNewItemPill));
+        KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, OpenNewItemMenu));
         KeyboardAccelerators.Add(Accel(VirtualKey.L, VirtualKeyModifiers.Control, () => _host.Lock()));
         InitItemKeys(); // copier et modifier la fiche ouverte (1.0.1)
         KeyboardAccelerators.Add(Accel(VirtualKey.F1, VirtualKeyModifiers.None, () => _ = GuideDialog.ShowAsync()));
@@ -284,7 +301,13 @@ public sealed partial class ShellView : Grid
         else if (_main.Child is WatchtowerView watchtower) watchtower.OnDataChanged();
     }
 
-    public void FocusSearch() => Search.Focus(FocusState.Keyboard);
+    private bool _searchWanted;
+
+    public void FocusSearch()
+    {
+        _searchWanted = true;
+        try { Search.Focus(FocusState.Keyboard); } finally { _searchWanted = false; }
+    }
 
     /// <summary>Ouvre une rubrique (« sharing », « vault:… », « all »…) depuis une autre page (0.1.5.2).</summary>
     public void Go(string tag) => Navigate(tag);

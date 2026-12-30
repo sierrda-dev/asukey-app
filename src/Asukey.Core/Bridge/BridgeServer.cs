@@ -216,7 +216,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         {
             ["unlocked"] = host.Session != null, ["user"] = host.Session?.Data.Profile?.FirstName ?? "",
             ["autofill"] = host.Settings.AutofillOffer, ["savePrompt"] = host.Settings.AutofillSavePrompt, ["version"] = Asukey.Core.Tools.UpdateInfo.Current,
-            ["inlineMenu"] = host.Settings.AutofillInlineMenu, ["suki"] = host.Settings.Suki is "click" or "never" ? host.Settings.Suki : "always",
+            ["inlineMenu"] = host.Settings.AutofillInlineMenu, ["suki"] = !host.Settings.HasSuki ? "never" : host.Settings.Suki == "click" ? "click" : "always",
             ["alias"] = host.Settings.AliasService.Length > 0, ["aliasService"] = Tools.EmailAliases.Label(host.Settings.AliasService),
         }),
         "show" => host.RunAsync(() => { host.ShowWindow(); return new JsonObject(); }),

@@ -124,7 +124,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
     internal void Redraw() => Build();
 
-    private bool SukiShown => _host.Settings.Suki != Suki.Never;
+    private bool SukiShown => _host.Settings.HasSuki;
 
     /// <summary>En-tête (1.0.0) : Suki dit où en sont les comptes et par lequel commencer, avec un bloc par compte dessous.</summary>
     private StackPanel Header(WatchtowerReport report, int alerts, List<RepairStep> toChange, VaultSession s)
@@ -372,7 +372,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         root.Padding = new Thickness(32, 14, 32, 48);
         var back = BackButton(() => { _listShown = null; Build(); });
         root.Children.Add(back);
-        var title = Ui.PageTitle(ignored ? T("Alertes ignorées") : KindLabel(kind), 20);
+        var title = Ui.Heading(ignored ? T("Alertes ignorées") : KindLabel(kind), 20);
         title.Margin = new Thickness(0, 16, 0, 6);
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         root.Children.Add(title);

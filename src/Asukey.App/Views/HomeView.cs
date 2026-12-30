@@ -14,51 +14,45 @@ using static Asukey.Core.L10n.Strings;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Accueil (1.0.1, comme sur iPhone et iPad) : la pilule de Suki avec une phrase utile, les champs épinglés à copier d'un
+/// Accueil (1.0.1, comme sur iPhone et iPad) : les champs épinglés à copier d'un
 /// clic, puis une carte par rubrique, à replier. Les coffres sont déjà dans la barre latérale. Un seul conseil, en bas.
 /// </summary>
 internal sealed partial class HomeView : Grid
 {
-    private const double Gap = 14, Side = 28, Widest = 1120, FaceSize = 28, PillHeight = 68;
+    private const double Gap = 14, Side = 28, Widest = 1320;
 
     private readonly AppHost _host;
     private readonly ShellView _shell;
     private readonly MainWindow _window;
     private readonly StackPanel _body = new() { Spacing = Gap };
-    private readonly Grid _head = new() { ColumnSpacing = 24, RowSpacing = 6 };
     private readonly TextBlock _title;
-    private readonly SukiPill _suki = new();
     private readonly List<Action> _codes = [];
     private readonly Dictionary<string, FrameworkElement> _places = []; // blocs et lignes à suivre d'un affichage à l'autre
     private DispatcherTimerSlim? _clock;
     private int _columns = 3;
-    private bool _stacked;
 
     private VaultSession S => _host.Session!;
     private HomeLayout Layout => _host.Settings.Home;
-    private bool HasFace => _host.Settings.Suki != Suki.Never;
+    private bool HasFace => _host.Settings.HasSuki;
 
     public HomeView(AppHost host, ShellView shell, MainWindow window)
     {
         _host = host; _shell = shell; _window = window;
         Background = Theme.Glass ? Theme.Transparent : Theme.Surface; // sur Mica : la couche de contenu de la fenêtre, comme les autres pages
 
-        _title = Ui.PageTitle(T("Accueil"));
-        _title.VerticalAlignment = VerticalAlignment.Center;
+        _title = Ui.Heading(T("Accueil"));
+        _title.Margin = new Thickness(0, 6, 0, 0);
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
-        _head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); _head.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _suki.Pill.MinHeight = PillHeight; _suki.Pill.CornerRadius = Theme.Pill(PillHeight);
-        _suki.Fold = () => _shell.FoldSuki(true);
-        _suki.Wear(HasFace ? Mood.Calm : null, FaceSize, 22);
-        SetColumn(_suki, 1);
-        _head.Children.Add(_title); _head.Children.Add(_suki);
 
-        var page = new StackPanel { Spacing = 20, MaxWidth = Widest, Padding = new Thickness(Side, 14, Side, 44), Children = { _head, _body } };
-        Children.Add(SlimScroll.Wrap(new ScrollViewer { Content = page }));
+        var page = new StackPanel { Spacing = 20, MaxWidth = Widest, Padding = new Thickness(Side, 14, Side, 84), Children = { _title, _body } };
+        // Dans une grille, comme les autres pages : posée seule, elle se décalait et sortait à droite dès que la fenêtre dépassait sa largeur maximale.
+        var viewer = new ScrollViewer { Content = new Grid { Children = { page } } };
+        Children.Add(SlimScroll.Wrap(viewer));
+#if CAPTURES
+        CaptureBare = () => { ((Grid)viewer.Content).Children.Clear(); viewer.Content = page; };
+#endif
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
-        Loaded += (_, _) => { if (!_shell.HomeShown) { _shell.HomeShown = true; Unfold(); } Arrive(); RunClock(); };
+        Loaded += (_, _) => { if (!_shell.HomeShown) { _shell.HomeShown = true; Unfold(); } _window.Suki.Land(_window.Root); RunClock(); };
         Unloaded += (_, _) => { _clock?.Stop(); _clock = null; };
         Fit(1000);
         Refresh();
@@ -68,57 +62,31 @@ internal sealed partial class HomeView : Grid
     public void Refresh()
     {
         if (_host.Session == null) return;
-        _suki.Visibility = _shell.SukiFolded ? Visibility.Collapsed : Visibility.Visible;
-        FillPill();
         BuildBody();
     }
 
-    /// <summary>Colonnes et place de la pilule selon la largeur de la page.</summary>
+    /// <summary>Colonnes selon la largeur de la page.</summary>
     private void Fit(double width)
     {
         if (width <= 0) return;
         var room = Math.Min(width, Widest) - 2 * Side;
-        var stacked = room < 700;
-        _suki.Width = stacked ? Math.Max(200, room) : 540;
-        if (stacked != _stacked)
-        {
-            _stacked = stacked;
-            SetRow(_suki, stacked ? 1 : 0); SetColumn(_suki, stacked ? 0 : 1); SetColumnSpan(_suki, stacked ? 2 : 1);
-        }
         var columns = room < 560 ? 1 : room < 860 ? 2 : 3;
         if (columns == _columns) return;
         _columns = columns;
         if (_body.Children.Count > 0) BuildBody(glide: false);
     }
 
-    /* ================= Suki ================= */
-
-    private void FillPill()
+#if CAPTURES
+    /// <summary>Bords gauche et droit de ce que la page affiche.</summary>
+    internal (double Left, double Right) CaptureEdges()
     {
-        var advice = _shell.HomeAdvice();
-        var g = new Grid { ColumnSpacing = 8 };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        TextBlock Line(string text, double size, bool strong) => new()
-        {
-            Text = text, FontSize = size, Foreground = Theme.PillInk, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
-        };
-        var text = Ui.V(1, Line(advice.Title, 16, true), Line(advice.Detail, Theme.Caption, false));
-        text.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetName(text.Children[0], (HasFace ? "Suki. " : "") + advice.Title);
-        g.Children.Add(text);
-        var buttons = Ui.H(4);
-        buttons.VerticalAlignment = VerticalAlignment.Center;
-        var ask = Suki.PillButton(T("Demander"), () => _window.Pill.Call(null), main: false);
-        ToolTipService.SetToolTip(ask, (HasFace ? T("Demande à Suki") : T("Demande quelque chose")) + Shortcut());
-        buttons.Children.Add(ask);
-        if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go));
-        SetColumn(buttons, 1); g.Children.Add(buttons);
-        _suki.Pill.Padding = new Thickness(HasFace ? _suki.Room : 26, 8, 12, 8);
-        _suki.Pill.Child = g;
+        var left = _body.TransformToVisual(this).TransformPoint(default).X;
+        return (left, left + _body.ActualWidth);
     }
 
-    private string Shortcut() => _host.Settings.QuickAccessHotKey is { Length: > 0 } keys ? $" ({keys.Replace("Shift", T("Maj"), StringComparison.Ordinal).Replace("Space", T("Espace"), StringComparison.Ordinal)})" : "";
+    /// <summary>L'ancienne structure, page posée seule dans la zone qui défile.</summary>
+    internal Action CaptureBare { get; }
+#endif
 
     /// <summary>À l'ouverture du coffre, une seule fois : les champs épinglés se posent un à un, puis les cartes.</summary>
     private void Unfold()
@@ -130,27 +98,6 @@ internal sealed partial class HomeView : Grid
                 foreach (var pin in pins.Children) { Motion.Enter(pin, 360, 26, delay); delay += 55; }
             else { Motion.Enter(block, 360, 18, delay); delay += 70; }
         }
-    }
-
-    /// <summary>Elle arrive du premier démarrage, ou revient des réglages : elle sourit, puis se remet à surveiller.</summary>
-    private void Arrive()
-    {
-        if (_suki.Face is not { } face || _shell.SukiFolded) { _window.Suki.TakeReturn(); return; }
-        UpdateLayout();
-        if (_window.Suki.TakeReturn()) Motion.Pop(_suki, open: true, 60, fromLeft: true);
-        else if (!_window.Suki.LandOn(face, _window.Root)) return;
-        if (Motion.Enabled) _ = FaceForAsync(Mood.Happy, 1300);
-    }
-
-    private int _turn;
-
-    private async Task FaceForAsync(Mood mood, int ms)
-    {
-        if (_suki.Face is not { } face) return;
-        var turn = ++_turn;
-        face.Set(mood);
-        await Task.Delay(ms);
-        if (turn == _turn) face.Set(Mood.Calm);
     }
 
     /* ================= Rubriques ================= */
@@ -304,7 +251,7 @@ internal sealed partial class HomeView : Grid
         for (var i = 0; i < pins.Count; i++) { var key = HomeLayout.PinOf(pins[i].Item.Id, pins[i].Field); fields[i].Tag = key; _places[key] = fields[i]; }
         var tiles = Tiles(fields, columns, Gap, Gap);
         tiles.Tag = "pins";
-        _ = new DragSort(tiles, fields, columns, order => { HomeLayout.Arrange(Layout.Pins, order.Select(t => (string)t.Tag).ToList()); _host.SaveSettings(); });
+        _ = new DragSort(tiles, fields, columns, order => { HomeLayout.Arrange(Layout.Pins, order.Select(t => (string)t.Tag).ToList()); _host.SaveSettings(); }, plate: false);
         return tiles;
     }
 
@@ -328,7 +275,7 @@ internal sealed partial class HomeView : Grid
         FrameworkElement line = shown;
         if (totp)
         {
-            var digits = new RollText(() => { var d = One("", 16, Theme.PinInk, FontWeights.SemiBold); d.FontFamily = Theme.Brand; return d; });
+            var digits = new RollText(() => One("", 18, Theme.PinInk, FontWeights.SemiBold));
             shown.Visibility = Visibility.Collapsed;
             line = new Grid { Children = { digits, shown } };
             // Le temps qui reste au code, en jaune : il se vide vers la gauche.
@@ -390,7 +337,7 @@ internal sealed partial class HomeView : Grid
 
     private StackPanel Empty()
     {
-        var panel = Ui.V(8, Ui.PageTitle(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
+        var panel = Ui.V(8, Ui.Heading(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
             Ui.H(8, Ui.Button(T("Nouvel élément"), () => _host.Run(_shell.NewItemPickerAsync()), accent: true, glyph: "\uE710"), Ui.Button(T("Importer"), () => _shell.ShowSettings(T("Importer et exporter")), glyph: "\uE896")));
         foreach (var c in panel.Children.OfType<FrameworkElement>()) c.HorizontalAlignment = HorizontalAlignment.Center;
         panel.Children.OfType<StackPanel>().Last().Margin = new Thickness(0, 10, 0, 0);
@@ -407,9 +354,8 @@ internal sealed partial class HomeView : Grid
         if (!Theme.HighContrast) Ui.Paint(go, Theme.White, new SolidColorBrush(Theme.Parse("#E9E4FF")), new SolidColorBrush(Theme.Parse("#3A2AA8")));
         go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new Thickness(0, 10, 0, 0);
         var text = Ui.V(4, Line(HasFace ? T("Le conseil de Suki") : T("Conseil"), Theme.Caption, true), Line(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), Theme.BodyLarge, true), go);
-        text.Margin = new Thickness(22, 18, HasFace ? 190 : 60, 20);
+        text.Margin = new Thickness(22, 18, 60, 20);
         var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = new CornerRadius(20), Children = { text } };
-        if (HasFace) g.Children.Add(new SukiFace(64, Mood.Happy, bare: true) { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 64, 18) });
         var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);
         AutomationProperties.SetName(close, T("Ne plus afficher ce conseil")); ToolTipService.SetToolTip(close, T("Ne plus afficher ce conseil"));

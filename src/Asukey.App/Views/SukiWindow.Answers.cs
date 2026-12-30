@@ -51,7 +51,7 @@ internal sealed partial class SukiWindow
             foreach (var state in new[] { "", "PointerOver", "Focused" }) _box.Resources["TextControl" + part + state] = Theme.Transparent;
         foreach (var state in new[] { "", "PointerOver", "Focused" }) _box.Resources["TextControlForeground" + state] = Theme.PillInk;
         _box.Resources["TextControlBorderThemeThicknessFocused"] = new Thickness(0);
-        AutomationProperties.SetName(_box, HasFace ? T("Demander à Suki") : T("Demander quelque chose"));
+        AutomationProperties.SetName(_box, HasFace ? T("Demander à Suki") : T("Recherche rapide"));
         var box = _box;
         _box.TextChanged += (_, _) => { if (ReferenceEquals(box, _box)) { _notice = null; Refresh(keepPick: false); } };
         Put(head, _box, 1);

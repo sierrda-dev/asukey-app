@@ -108,10 +108,23 @@ internal sealed partial class SukiPill : Grid
     public SukiFace? Face { get; private set; }
     /// <summary>Ce que fait un clic sur elle. À donner avant <see cref="Wear"/>.</summary>
     public Action? Fold { get; set; }
+    /// <summary>Toute la pilule la replie, ou seulement son dessin.</summary>
+    public bool FoldAnywhere { get; set; } = true;
     private FrameworkElement? _holder;
     private double _left;
 
-    public SukiPill() { Tint(); Children.Add(Pill); }
+    public SukiPill()
+    {
+        Tint(); Children.Add(Pill);
+        // Toute la pilule la replie, pas seulement son dessin (1.0.1) ; ses boutons gardent leur action.
+        Pill.Tapped += (_, e) =>
+        {
+            if (!FoldAnywhere || Fold == null || Face == null || e.Handled) return;
+            for (var d = e.OriginalSource as DependencyObject; d != null && !ReferenceEquals(d, Pill); d = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(d))
+                if (d is Microsoft.UI.Xaml.Controls.Primitives.ButtonBase) return;
+            e.Handled = true; Fold();
+        };
+    }
 
     /// <summary>Couleurs du thème ; à rappeler quand l'apparence change.</summary>
     public void Tint() { Pill.Background = Theme.PillFill; Pill.BorderBrush = Theme.PillLine; }

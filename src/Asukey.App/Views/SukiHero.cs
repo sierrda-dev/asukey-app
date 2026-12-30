@@ -1,4 +1,5 @@
 using Asukey.App.Services;
+using Asukey.Core.Settings;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -9,7 +10,8 @@ using Microsoft.UI.Xaml.Media.Animation;
 namespace Asukey.App.Views;
 
 /// <summary>
-/// Suki au premier démarrage : elle dort en petite pilule, ouvre les yeux, puis s'étire pour poser ses questions. À la
+/// La question du premier démarrage, sur sa pilule. Sans Suki (1.0.1), le logo d'asukey est à sa place, sans réveil.
+/// Avec elle : elle dort en petite pilule, ouvre les yeux, puis s'étire pour poser ses questions. À la
 /// fin elle rejoint la pilule de l'accueil (<see cref="FaceBounds"/>). Tout est immédiat quand Windows coupe les animations.
 /// </summary>
 internal sealed partial class SukiHero : Grid
@@ -23,6 +25,7 @@ internal sealed partial class SukiHero : Grid
     private readonly TranslateTransform _at = new() { X = (NapWidth - NapFace) / 2, Y = Middle(NapHeight, NapFace) };
     private readonly TextBlock _title = Ui.Heading("", 22), _detail = Ui.Styled("", TextKind.Body);
     private readonly StackPanel _text;
+    private readonly Image? _logo; // sans Suki
     private bool _awake;
 
     public SukiHero()
@@ -41,6 +44,12 @@ internal sealed partial class SukiHero : Grid
         };
         _pill.SizeChanged += (_, e) => _pill.CornerRadius = Theme.Pill(Math.Min(e.NewSize.Height, Tall));
         _stage = new Grid { Width = NapWidth, MaxWidth = WideMax, HorizontalAlignment = HorizontalAlignment.Center, Children = { _pill, _face } };
+        if (!AppSettings.SukiAvailable)
+        {
+            _logo = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.targetsize-256.png"))), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            AutomationProperties.SetAccessibilityView(_logo, AccessibilityView.Raw);
+            _face.Visibility = Visibility.Collapsed; _stage.Children.Add(_logo);
+        }
         MinHeight = Tall;
         Children.Add(_stage);
         SizeChanged += (_, _) => { if (_awake) FitFace(); };
@@ -49,7 +58,7 @@ internal sealed partial class SukiHero : Grid
     /// <summary>Elle dort un instant, ouvre les yeux, puis s'étire. <paramref name="ready"/> : sa pilule peut parler.</summary>
     public async Task WakeAsync(Action ready)
     {
-        if (Motion.Enabled)
+        if (_logo == null && Motion.Enabled)
         {
             await Task.Delay(900);
             _face.Set(Mood.Calm);
@@ -63,6 +72,7 @@ internal sealed partial class SukiHero : Grid
         FitFace();
         _text.Visibility = Visibility.Visible;
         ready();
+        if (_logo != null) Motion.Enter(this, 320, 12);
     }
 
     /// <summary>Fenêtre étroite : visage plus petit, pour laisser la place au texte.</summary>
@@ -71,6 +81,7 @@ internal sealed partial class SukiHero : Grid
         var narrow = ActualWidth is > 0 and < 560;
         var size = narrow ? FaceNarrow : Face;
         _face.Resize(size);
+        if (_logo != null) { _logo.Width = _logo.Height = size; _logo.Margin = new Thickness(narrow ? 24 : FaceLeft, (Tall - size) / 2, 0, 0); }
         _at.X = narrow ? 24 : FaceLeft; _at.Y = Middle(Tall, size);
         _text.Margin = narrow ? new Thickness(24 + size + 18, 14, 26, 14) : new Thickness(FaceLeft + size + 24, 10, 36, 10);
     }

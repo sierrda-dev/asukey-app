@@ -35,7 +35,12 @@ public sealed class AppSettings
     public bool NavTipsShown { get; set; }
     public bool SidebarCounts { get; set; }                     // nombre d'éléments à côté de chaque rubrique
     public string Suki { get; set; } = "always";                // mascotte (1.0.0) : always | never ; « click » (1.0.0) vaut always
+    /// <summary>Suki n'est pas dans la 1.0.1 : aucun visage, dans l'application comme dans l'extension. Le choix de chacun (<see cref="Suki"/>) est gardé.</summary>
+    public static readonly bool SukiAvailable = false;
+    [JsonIgnore] public bool HasSuki => SukiAvailable && Suki != "never";
     public bool SukiFolded { get; set; }                        // repliée d'un clic : elle attend en bas à droite (1.0.1)
+    public string ListSort { get; set; } = ItemSort.Updated;    // ordre de la liste, et son sens (1.0.1)
+    public bool ListReversed { get; set; }
     public HomeLayout Home { get; set; } = new();               // page d'accueil (1.0.1)
     public string SidebarColor { get; set; } = "";              // "" (selon le thème) ou couleur #RRGGBB
     public string AccentColor { get; set; } = "";               // "" (bleu de Coffre) ou couleur #RRGGBB

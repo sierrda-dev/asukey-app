@@ -1,5 +1,6 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Model;
+using Asukey.Core.Settings;
 using Asukey.Core.Security;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
@@ -37,13 +38,19 @@ public sealed partial class ShellView
         var items = Scope();
         if (_category != null) items = items.Where(i => i.Category == _category);
         if (q.Length > 0) items = items.Where(i => _itemSearch.Matches(i, q)); // sans accents ni majuscules, tous les mots (0.4.2)
-        return (_sort switch
-        {
-            "updated" => items.OrderByDescending(i => i.Updated),
-            "created" => items.OrderByDescending(i => i.Created),
-            _ => items.OrderBy(i => i.Title, StringComparer.Create(Culture, true)),
-        }).ToList();
+        if (_only != null) items = items.Where(Fits);
+        return ItemSort.Apply(items, _sort, _reversed, _host.Settings.Home, Culture);
     }
+
+    /// <summary>« Seulement » (1.0.1) : ce que le mot de passe a, ou ce qu'il lui faut.</summary>
+    private bool Fits(VaultItem it) => Fits(it, _only);
+    private bool Fits(VaultItem it, string? only) => only switch
+    {
+        "passkey" => it.Passkeys is { Count: > 0 },
+        "twofa" => it.Field("totp").Length > 0 || it.Custom.Any(c => c.Type == "totp" && c.Value.Length > 0),
+        "change" => it.IsActive && (it.Pending != null || ProblemsOf(it).Any(p => p is "breached" or "reused" or "weak")),
+        _ => true,
+    };
 
     private void BuildDrafts()
     {
@@ -146,8 +153,10 @@ public sealed partial class ShellView
             string? group = null;
             foreach (var it in items)
             {
-                // Groupes : par mois (« Novembre 2026 ») pour les tris par date, par lettre pour le tri par titre.
-                var g = _sort == "title"
+                // Groupes : par mois (« Novembre 2026 ») pour les tris par date, par lettre pour le tri par titre, ouverts ou non pour l'usage.
+                var g = _sort is ItemSort.Frequent or ItemSort.Recent
+                    ? !ItemSort.Opened(it, _sort, _host.Settings.Home) ? T("Jamais ouverts sur cet ordinateur") : _sort == ItemSort.Recent ? T("Récemment utilisés") : T("Fréquemment utilisés")
+                    : _sort == ItemSort.Title
                     ? (it.Title.Length > 0 && char.IsLetter(it.Title[0]) ? it.Title[..1].ToUpper(Culture) : "#")
                     : Sentence(DateTimeOffset.FromUnixTimeMilliseconds(_sort == "created" ? it.Created : it.Updated).ToLocalTime().ToString("MMMM yyyy", Culture));
                 if (g != group) { group = g; entries.Add(new HeaderEntry(g, entries.Count == 0)); }

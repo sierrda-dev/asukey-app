@@ -85,26 +85,36 @@ public sealed partial class ShellView
             window.AppWindow.Resize(new Windows.Graphics.SizeInt32(w, 860)); await Task.Delay(300); Navigate("home"); await Shot("accueil-" + name);
         }
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
-        _host.Settings.Suki = Suki.Never; window.Suki.Configure(Suki.Never); Navigate("home"); await Shot("accueil-sans-suki");
-        Navigate("all"); Select(Id("Marché Vert")); await Shot("fiche-alerte-sans-suki"); _host.Settings.Suki = Suki.Always; window.Suki.Configure(Suki.Always);
+        await CaptureResizeAsync(window);
+        // Un changement de mot de passe commencé.
+        await _host.VaultAsync(() => S.SetPendingPassword(Id("Marché Vert"), "Nouveau-mot-de-passe-1"));
+        Navigate("home"); await Shot("accueil-changement"); Navigate("all"); Select(Id("Marché Vert")); await Shot("fiche-changement");
+        await Menu(_newItem, "accueil-nouvel-element"); Navigate("watchtower"); await Menu(_newItem, "sentinelle-nouvel-element"); Navigate("home");
+        await _host.VaultAsync(() => S.SetPendingPassword(Id("Marché Vert"), null));
         _host.Settings.BrowserBridge = false;
         ShowEmptyDetail(); _selected = null; Navigate("all"); await Shot("liste");
         _rowsScroll.ChangeView(null, 90, null, true); await Shot("liste-defilee"); _rowsScroll.ChangeView(null, 0, null, true);
         Select(Id("Voyages Alizé")); SetListActive(true); await Shot("fiche-liste-active");
         Select(Id("Nébula Mail")); await Shot("fiche");
-        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options");
+        ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-options"); await Shot("fiche-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
         Select(Id("Marché Vert")); SetListActive(false); await Shot("fiche-alerte");
         ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fiche-alerte-options"); await Shot("fiche-alerte-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
         await Menu(_newItem, "fiche-alerte-nouvel-element");
-        Select(Id("Voyages Alizé")); window.Suki.CaptureAsk(); await ScreenAsync(window, "suki-conseil"); await Shot("suki-conseil");
+        Select(Id("Voyages Alizé"));
         _host.Breaches = new Dictionary<string, int> { [S.Get(Id("Mutuelle Azur"))!.Field("password")] = 12 };
-        InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("suki-fuite"); FoldSuki(true); await Shot("suki-repliee"); await ScreenAsync(window, "suki-repliee", 500); Navigate("home"); await Shot("accueil-repliee"); Navigate("watchtower"); await Shot("sentinelle-repliee"); FoldSuki(false); Navigate("all"); Select(Id("Mutuelle Azur"));
-        window.Suki.Say(T("Mot de passe copié")); window.Suki.LookAway(); await Shot("suki-copie"); await Task.Delay(2500);
+        InvalidateReport(); CurrentReport(); Select(Id("Mutuelle Azur")); await Shot("fiche-fuite");
+        window.Suki.Say(T("Mot de passe copié")); await Shot("message-copie"); await Task.Delay(2500);
         _host.Breaches = null; InvalidateReport(); CurrentReport(); Select(Id("Marché Vert"));
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
-        await Menu(_filterButton, "filtrer");
+        await Menu(_filterButton, "filtrer"); await Menu(_sortButton, "trier");
+        _only = "twofa"; UpdateFilterButton(); RefreshList(); await Shot("filtre-2fa"); _only = null; UpdateFilterButton();
+        (_sort, _reversed) = ("frequent", false); RefreshList(); await Shot("tri-frequent"); (_sort, _reversed) = ("updated", false); RefreshList();
+        // Une clé d'accès sur une fiche : son dégradé, et la carte des connexions au niveau maximal.
+        var keyed = S.Get(Id("Nébula Mail"))!.Clone(); keyed.Passkeys = [new PasskeyRecord { Id = "cap", RpId = "nebula.example", UserName = "camille", Created = DateTimeOffset.UtcNow.AddDays(-2).ToUnixTimeMilliseconds() }];
+        await _host.VaultAsync(() => S.Upsert(keyed)); Select(keyed.Id); await Shot("fiche-cle-acces");
+        var plain = keyed.Clone(); plain.Passkeys = null; await _host.VaultAsync(() => S.Upsert(plain)); Select(plain.Id);
         _filterButton.Flyout.ShowAt(_filterButton);
-        if ((_filterButton.Flyout as Flyout)?.Content is ActionPill filters && filters.TryPress(T("Autres catégories"))) await ScreenAsync(window, "filtrer-autres");
+        if ((_filterButton.Flyout as Flyout)?.Content is ActionList filters && filters.TryPress(T("Autres catégories"))) await ScreenAsync(window, "filtrer-autres");
         _filterButton.Flyout.Hide(); await Task.Delay(300);
         ShowEmptyDetail(); await Shot("fiche-vide");
         await Menu(_newItem, "nouvel-element-pilule");
@@ -113,7 +123,7 @@ public sealed partial class ShellView
         await Menu(_sideBottom.Children.OfType<Button>().Last(), "menu-profil");
         Navigate("vault:" + S.Vaults[1].Id); await Shot("coffre");
         Navigate("tag:" + AllTags()[0]); await Shot("tag");
-        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = "";
+        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = ""; FocusSearch(); await Task.Delay(300); await ScreenAsync(window, "recherche-bleue", 400); _side.Children.OfType<Button>().FirstOrDefault()?.Focus(FocusState.Programmatic); await ScreenAsync(window, "recherche-apres", 400); Search.Text = "";
         Navigate("archived"); await Shot("archives");
         Navigate("watchtower"); await Shot("sentinelle"); await Menu(_newItem, "sentinelle-nouvel-element");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");
@@ -154,26 +164,52 @@ public sealed partial class ShellView
         await Menu(_paneTools.Children.OfType<Button>().First(), "fenetre-etroite-compte");
         TogglePick(Id("Voyages Alizé")); await Shot("fenetre-etroite-selection"); EndBulk();
         ShowNarrowDetail(); await Shot("fenetre-etroite-fiche");
-        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-etroite-options");
+        await Task.Delay(400); ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fenetre-etroite-options", 600); await Shot("fenetre-etroite-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
         Navigate("watchtower"); await Shot("fenetre-etroite-sentinelle");
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1600, 860)); Navigate("all"); Select(Id("Nébula Mail"));
-        ((ItemDetail)_detail.Content).ToggleOptions!(); await Shot("fenetre-large-options");
+        await Task.Delay(900); ((ItemDetail)_detail.Content).ToggleOptions!(); await ScreenAsync(window, "fenetre-large-options", 600); await Shot("fenetre-large-options"); ((ItemDetail)_detail.Content).ToggleOptions!();
         await ((ItemDetail)_detail.Content).CaptureArchiveAsync(); await Shot("message-annuler");
-        // Suki s'en va en entrant dans les réglages, y laisse les messages sans visage, et remonte au retour.
+        // Réglages : la capsule glisse, les lignes arrivent l'une après l'autre, dans les deux sens ; la pastille d'un choix aussi.
         await Task.Delay(10500); // « Annuler » est passé
-        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860)); Select(Id("Marché Vert")); await Task.Delay(900);
-        Motion.Force = true;
-        ShowSettings(T("Apparence")); await ScreenAsync(window, "suki-part", 60, 130, 190, 700);
-        window.Suki.Say(T("Mot de passe copié")); await Shot("suki-message-reglages"); await Task.Delay(2500);
-        window.ReloadAppearance(T("Apparence")); await ScreenAsync(window, "suki-reste-partie", 60, 150, 700);
-        var shell = window.Shell!; // l'apparence rechargée a refait la page
-        shell.Navigate("all"); await ScreenAsync(window, "suki-revient", 60, 120, 180, 260, 360, 500, 1800);
-        shell.ShowSettings(T("Apparence")); await Task.Delay(700); shell.Navigate("home"); await ScreenAsync(window, "suki-revient-accueil", 60, 120, 180, 260, 360, 1800);
-        shell.Navigate("all"); shell.Select(shell._host.Session!.Items.First(i => i.Title == "Nébula Mail").Id); await Task.Delay(500);
-        shell.ShowSettings(T("Apparence")); await Task.Delay(90); shell.Navigate("all"); await ScreenAsync(window, "suki-aller-retour", 60, 300, 1800);
-        window.Suki.CaptureAsk(); await Task.Delay(500); // un conseil ouvert s'en va avec elle
-        shell.ShowSettings(T("Apparence")); await ScreenAsync(window, "suki-conseil-part", 60, 130, 700); shell.Navigate("all");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860)); await Task.Delay(600);
+        ShowSettings(T("Sécurité")); await Task.Delay(700); Motion.Force = true;
+        var settings = (SettingsView)_main.Child;
+        settings.CaptureSection(T("Navigateur")); await ScreenAsync(window, "reglages-descendre", 40, 110, 200, 800);
+        settings.CaptureSection(T("Confidentialité")); await ScreenAsync(window, "reglages-monter", 40, 110, 200, 800);
+        settings.CaptureSection(T("Apparence")); await Task.Delay(700);
+        Press(_main.Child, T("Compact"), whole: true); await ScreenAsync(window, "reglages-choix", 40, 110, 200, 800);
+        var shell = window.Shell!; Press(shell._main.Child, T("Confortable"), whole: true); await Task.Delay(800);
+        window.Shell!.Navigate("all");
         Motion.Force = false;
+    }
+
+    /// <summary>
+    /// La même page à plusieurs largeurs, sans la rouvrir : elle doit rester centrée. D'abord comme avant, sans grille
+    /// dans la zone qui défile, pour vérifier que la mesure voit le défaut ; puis telle qu'elle est.
+    /// </summary>
+    private async Task CaptureResizeAsync(MainWindow window)
+    {
+        async Task Log(string line) => await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), line + "\n");
+        foreach (var bare in new[] { true, false })
+        {
+            Navigate("home"); var page = (HomeView)_main.Child; if (bare) page.CaptureBare();
+            // La largeur est donnée à la page : l'écran de la machine peut être plus petit que celui d'Eric.
+            page.HorizontalAlignment = HorizontalAlignment.Left;
+            foreach (var w in new[] { 1604, 1303, 1100, 1604, 1000, 780 })
+            {
+                page.Width = w; await Task.Delay(500);
+                var (at, right) = page.CaptureEdges();
+                await Log($"accueil {(bare ? "sans" : "avec")} grille, {w} : marges {at:0} et {w - right:0}{(Math.Abs(at - (w - right)) > 2 ? " DÉCALÉ" : "")}");
+            }
+        }
+        window.AppWindow.Resize(new(1900, 860)); await Task.Delay(300); Navigate("home"); await Task.Delay(600);
+        foreach (var (w, folded) in new[] { (1900, false), (1300, false), (1300, true), (1900, true), (1320, false) })
+        {
+            window.AppWindow.Resize(new(w, 860)); SetSidebarCollapsed(folded); await Task.Delay(700);
+            var page = (HomeView)_main.Child; var (at, right) = page.CaptureEdges();
+            await Log($"fenêtre {w}, page {page.ActualWidth:0} : marges {at:0} et {page.ActualWidth - right:0}");
+            await ShotAsync(window, $"accueil-retreci-{w}-{(folded ? "sans-barre" : "barre")}");
+        }
     }
 
     /// <summary>
@@ -206,10 +242,22 @@ public sealed partial class ShellView
         var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
         site.AppWindow.MoveAndResize(new(p.X + s.Width / 2 - 250, p.Y + s.Height / 2 - 250, 500, 500));
         site.Activate(); await Task.Delay(800); window.Activate(); await Task.Delay(500);
-        var (result, uri) = await OtpScan.FindAsync(_host, window);
+        var (result, uri, _) = await OtpScan.FindAsync(_host, window);
         await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"QR code derrière la fenêtre : {result}, {(uri == Uri ? "bon lien" : "lien différent")}\n");
         await Scan("qr-lu");
-        site.Close();
+        site.Close(); await Task.Delay(400);
+        // Plus rien à l'écran, mais une image copiée : annoncée, jamais remplie d'office.
+        var png = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, png);
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)m.Width, (uint)m.Height, 96, 96, bmp.PixelBuffer.ToArray());
+        await encoder.FlushAsync();
+        var data = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        data.SetBitmap(Windows.Storage.Streams.RandomAccessStreamReference.CreateFromStream(png));
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(data);
+        var copy = await OtpScan.FindAsync(_host, window);
+        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"QR code copié : {copy.Result}, à confirmer : {copy.Copied}\n");
+        await Scan("qr-copie");
+        Windows.ApplicationModel.DataTransfer.Clipboard.Clear();
     }
 
     /// <summary>Suki partout : la pilule au-dessus du bureau, page par page.</summary>
@@ -400,6 +448,25 @@ internal sealed partial class Suki
 {
     /// <summary>Comme un clic sur Suki au repos.</summary>
     internal void CaptureAsk() { _open = Ask?.Invoke(); Refresh(); }
+
+    /// <summary>Écart entre la fin du mot « Options » et le bord droit de sa tête.</summary>
+    internal async Task CaptureAlignAsync(DependencyObject detail, string to)
+    {
+        static TextBlock? Find(DependencyObject at)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+            {
+                var child = VisualTreeHelper.GetChild(at, i);
+                if (child is TextBlock t && t.Text == T("Options")) return t;
+                if (Find(child) is { } found) return found;
+            }
+            return null;
+        }
+        if (Find(detail) is not { } word || _coin.Content is not SukiFace face) return;
+        var end = word.TransformToVisual(null).TransformPoint(new(word.ActualWidth, 0)).X;
+        var head = face.TransformToVisual(null).TransformPoint(new(face.ActualWidth * 32 / 34, 0)).X;
+        await File.AppendAllTextAsync(Path.Combine(to, "controles.txt"), $"fin d'Options : {end:0.0}, tête de Suki : {head:0.0} ({_coin.Visibility})\n");
+    }
 }
 
 public sealed partial class LockView
@@ -449,6 +516,11 @@ public sealed partial class OnboardingView
             if (Search<T1>(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
         return null;
     }
+}
+
+public sealed partial class SettingsView
+{
+    internal void CaptureSection(string name) => ShowSection(name);
 }
 
 public sealed partial class WatchtowerView

@@ -48,7 +48,7 @@ public sealed class SharingView : UserControl
         var shared = s.Vaults.Where(v => v.Shared).ToList();
 
         /* ---------- En-tête ---------- */
-        var head = Ui.V(8, Ui.PageTitle(T("Partage")),
+        var head = Ui.V(8, Ui.Heading(T("Partage")),
             Ui.Text(T("Partage des mots de passe avec ta famille ou ton équipe. Chaque coffre partagé est chiffré pour ses membres et synchronisé par OneDrive, Google Drive ou Dropbox."), 14, muted: true));
         AutomationProperties.SetHeadingLevel(head.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         if (s.Policy.AllowSharing)

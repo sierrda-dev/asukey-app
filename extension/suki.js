@@ -29,5 +29,7 @@
   const DARK = '--pill:#fff;--pillInk:#1a1b1f;--pillInk2:rgba(26,27,31,.76);--pillRule:rgba(20,30,60,.16);--pillHover:rgba(20,30,60,.09);--pillMain:#3a3b3f;--pillLink:#0560cc;--pillDanger:#b3261a;--pillRing:rgba(0,0,0,.16)';
   /** Variables posées sur un élément intérieur (jamais sur :host, que la page peut modifier). */
   const vars = sel => `${sel}{${LIGHT}}@media (prefers-color-scheme:dark){${sel}{${DARK}}}`;
-  globalThis.AsukeySuki = Object.freeze({ face, vars });
+  // Suki n'est pas dans la 1.0.1 : aucun visage, le logo d'asukey à la place. Les conseils et les messages restent.
+  const shown = false;
+  globalThis.AsukeySuki = Object.freeze({ face, vars, shown });
 })();

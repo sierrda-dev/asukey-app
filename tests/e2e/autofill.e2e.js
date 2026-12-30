@@ -118,12 +118,12 @@ const FORM = `<!doctype html><html><head><meta charset=utf-8><title>Connexion</t
   ok(await pop2.$eval('#detail h1', h => h.textContent.length > 0), 'fenêtre : fiche affichée');
   ok(await pop2.$eval('#detail .dots', d => d.textContent.startsWith('•')), 'fenêtre : mot de passe masqué');
   await pop2.screenshot({ path: TMP + '/9-popup.png' });
-  // 1.0.0 : Suki est au repos en bas à droite ; un clic donne un conseil, une copie le confirme.
+  // 1.0.1 : pas de Suki ; une copie est confirmée par un message court.
   await pop2.click('#suki .say button'); // « Plus tard » sur la proposition « Utiliser asukey seul »
-  await pop2.click('#suki .coin'); ok(await pop2.$eval('#suki .say b', b => b.textContent.length > 0), 'fenêtre : conseil de Suki au clic');
+  ok(!await pop2.$('svg[data-mood]'), 'fenêtre : aucun visage');
   await pop2.click('#detail .f .dots');
   const said = await pop2.waitForSelector('#suki .say.short', { timeout: 5000 }).then(b => b.textContent()).catch(() => '');
-  ok(/Mot de passe copié|Password copied/.test(said), 'fenêtre : mot de passe copié, dit par Suki (' + said + ')');
+  ok(/Mot de passe copié|Password copied/.test(said), 'fenêtre : mot de passe copié (' + said + ')');
   await pop2.fill('#q', 'spa'); await sleep(600);
   ok((await pop2.$$eval('#list .row', a => a.length)) === 1, 'fenêtre : recherche');
   await pop2.screenshot({ path: TMP + '/10-popup-search.png' });

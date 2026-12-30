@@ -1,6 +1,7 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
+using Asukey.Core.Settings;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -22,66 +23,29 @@ public sealed partial class ShellView
     /// </summary>
     private Flyout AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode placement)
     {
-        var menu = ActionPill.Floating(FillAppMenu, placement);
-        if (placement == Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft) { ClearOfSuki(menu); return menu; }
+        var menu = ActionList.Floating(FillAppMenu, placement);
+        if (placement == Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft) return menu;
         // Ouvert vers le haut, il peut arriver jusqu'à Suki, en bas à droite.
         menu.Opened += (_, _) => _window.Suki.Duck(true, reached: menu.Content is FrameworkElement pill && pill.ActualWidth + 150 > ActualWidth);
         menu.Closed += (_, _) => _window.Suki.Duck(false);
         return menu;
     }
 
-    /// <summary>
-    /// Un menu qui s'ouvre vers le bas ne recouvre jamais Suki (1.0.1) : si elle est en haut de la page, la page descend juste
-    /// assez pour lui faire place, et remonte quand il se ferme.
-    /// </summary>
-    private void ClearOfSuki(Flyout menu)
-    {
-        menu.Opening += (_, _) =>
-        {
-            FrameworkElement place = ReferenceEquals(_main.Child, _browse) ? _detail : _main;
-            place.UpdateLayout(); // page à peine affichée : sa mise en page n'est pas encore faite
-            if (menu.Target is not { } button || FindSuki(place) is not { ActualHeight: > 0 } suki) return;
-            var below = button.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(0, button.ActualHeight)).Y + ActionPill.Outer + 14;
-            var at = suki.TransformToVisual(this).TransformPoint(default).Y;
-            if (at < below && at + suki.ActualHeight > below - ActionPill.Outer) MovePage(place, below - at);
-        };
-        menu.Closing += (_, _) => { MovePage(_main, 0); MovePage(_detail, 0); };
-    }
-
-    private static SukiPill? FindSuki(DependencyObject root)
-    {
-        if (root is SukiPill hit) return hit;
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            if (FindSuki(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
-        return null;
-    }
-
-    private static void MovePage(FrameworkElement page, double y)
-    {
-        if (page.RenderTransform is not TranslateTransform move)
-        {
-            if (y == 0) return;
-            page.RenderTransform = move = new TranslateTransform();
-        }
-        if (!Motion.Enabled) { move.Y = y; return; }
-        LockScene.Play(LockScene.Anim(move, "Y", y, Motion.UnrollMs));
-    }
-
-    private void FillAppMenu(ActionPill m)
+    private void FillAppMenu(ActionList m)
     {
         if (_host.Session == null) return;
         // Rien ici qui soit déjà dans la barre latérale ou dans les Réglages (thème, extension, mises à jour) : une seule
         // place par action.
-        m.Add(T("Compte"), T("Gérer le compte…"), "\uE77B", () => _host.Run(AccountDialogs.ManageAsync(_host, this)));
-        m.Add(T("Remplissage"), T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile"));
-        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Add(T("Partage"), T("Coffres partagés"), "\uE72D", () => Navigate("sharing"));
-        m.Add(T("Changer"), T("Changer de compte…"), "\uE716", () => _host.Run(AccountDialogs.AccountsAsync(_host, this)));
+        m.Add(T("Gérer le compte…"), "\uE77B", () => _host.Run(AccountDialogs.ManageAsync(_host, this)));
+        m.Add(T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile"));
+        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Add(T("Coffres partagés"), "\uE72D", () => Navigate("sharing"));
+        m.Add(T("Changer de compte…"), "\uE716", () => _host.Run(AccountDialogs.AccountsAsync(_host, this)));
         m.Separator();
-        m.Add(T("Réglages"), T("Réglages") + " (Ctrl+,)", "\uE713", ShowSettings);
-        m.Add(T("Aide"), T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos")));
+        m.Add(T("Réglages") + " (Ctrl+,)", "\uE713", ShowSettings);
+        m.Add(T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos")));
         m.Separator();
-        m.Add(T("Verrouiller"), T("Verrouiller") + " (Ctrl+L)", "\uE72E", () => _host.Lock());
-        m.Add(Language == "en" ? "Quit" : "Quitter", T("Quitter asukey") + " (Ctrl+Q)", "\uE7E8", Quit); // « Quitter » est déjà traduit par « Leave » (coffre partagé)
+        m.Add(T("Verrouiller") + " (Ctrl+L)", "\uE72E", () => _host.Lock());
+        m.Add(T("Quitter asukey") + " (Ctrl+Q)", "\uE7E8", Quit);
     }
 
     private Grid? _topBar;
@@ -107,30 +71,24 @@ public sealed partial class ShellView
     /// <summary>Quitte Coffre (0.1.5.1) : le coffre est verrouillé, la fenêtre fermée et l'application arrêtée.</summary>
     private void Quit() => _window.Quit();
 
-    /// <summary>Pilule de « Nouvel élément » (1.0.0) : les catégories courantes ; « Autre » ouvre la recherche complète.</summary>
-    private void FillNewItemPill(ActionPill m)
+    /// <summary>Menu « Nouvel élément » (1.0.0) : les catégories courantes ; « Autre » ouvre la recherche complète.</summary>
+    private void FillNewItemMenu(ActionList m)
     {
         if (_host.Session == null) return;
         foreach (var c in new[] { Categories.Login, Categories.Card, Categories.Identity, Categories.Note, Categories.Wifi })
         {
             var category = c;
-            m.Add(ShortLabel(c), Ui.CategoryLabel(c), Ui.CategoryGlyph(c), () => _host.Run(NewFromPillAsync(category)));
+            m.Add(Ui.CategoryLabel(c), Ui.CategoryGlyph(c), () => _host.Run(NewFromMenuAsync(category)));
         }
-        m.Add(T("Autre"), T("Autres catégories, sites connus et import"), "\uE8A9", () => _host.Run(NewItemPickerAsync()));
+        m.Add(T("Autre"), "\uE8A9", () => _host.Run(NewItemPickerAsync()));
     }
 
-    private void OpenNewItemPill() => _newItem.Flyout.ShowAt(_newItem);
+    private void OpenNewItemMenu() => _newItem.Flyout.ShowAt(_newItem);
 
-    private async Task NewFromPillAsync(string category)
+    private async Task NewFromMenuAsync(string category)
     {
         if (await NewItemAsync(category, canGoBack: true) == EditorResult.Back) await NewItemPickerAsync();
     }
-
-    /// <summary>Nom d'une catégorie en un mot, pour les pilules.</summary>
-    private static string ShortLabel(string c) => c switch
-    {
-        Categories.Card => T("Carte"), Categories.Note => T("Note"), Categories.Bank => T("Banque"), _ => Ui.CategoryLabel(c),
-    };
 
     /// <summary>Toutes les catégories, la recherche d'un site et l'import, puis l'éditeur (la flèche ← de l'éditeur revient au choix).</summary>
     public async Task NewItemPickerAsync()
@@ -146,55 +104,93 @@ public sealed partial class ShellView
     }
 
     /// <summary>
-    /// « Filtrer » (1.0.0) : un seul bouton pour les catégories et le tri. Il porte le nom de la catégorie
+    /// « Filtrer » (1.0.0) : les catégories, et ce que les éléments ont ou demandent (1.0.1). Il porte le nom de la catégorie
     /// choisie, dans la couleur d'accent, pour qu'un filtre actif se voie.
     /// </summary>
     private void UpdateFilterButton()
     {
-        var active = _category != null;
-        var label = _category != null ? Ui.CategoryLabel(_category) : T("Filtrer");
+        var active = _category != null || _only != null;
+        var label = !active ? T("Filtrer") : string.Join(", ", new[] { _category != null ? Ui.CategoryLabel(_category) : null, _only != null ? OnlyLabel(_only) : null }.Where(x => x != null));
+        NameSort();
         var ink = active ? Theme.AccentText : Theme.Ink2;
         _filterButton.Content = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis };
-        AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer et trier"));
+        AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer"));
     }
 
     /// <summary>
-    /// Pilule « Filtrer » (1.0.0), remplie à chaque ouverture : les catégories présentes dans la vue, les plus fournies
-    /// d'abord dans la limite de cinq (le reste derrière « Autres », dans la même pilule), puis l'ordre de la liste.
+    /// Menu « Filtrer » (1.0.0), rempli à chaque ouverture : les catégories présentes dans la vue, les plus fournies
+    /// d'abord dans la limite de cinq (le reste derrière « Autres », dans le même menu), puis « Seulement ».
     /// </summary>
-    private void FillFilterPill(ActionPill m)
+    private void FillFilterMenu(ActionList m)
     {
         if (_host.Session == null) return;
         var counts = Scope().GroupBy(i => i.Category).ToDictionary(g => g.Key, g => g.Count());
         void Choose(string? cat) { _category = cat; UpdateFilterButton(); RefreshList(); if (BulkActive) ShowBulk(); }
-        m.Add(T("Tout"), T("Toutes les catégories") + $" ({counts.Values.Sum()})", "\uE8A9", () => Choose(null), on: _category == null);
+        m.Add(T("Toutes les catégories") + $" ({counts.Values.Sum()})", "\uE8A9", () => Choose(null), on: _category == null);
         var present = Categories.All.Where(counts.ContainsKey).ToList();
         var shown = present.Count <= 6 ? present
             : present.OrderByDescending(c => c == _category).ThenByDescending(c => counts[c]).Take(5).ToList();
         foreach (var c in present.Where(shown.Contains))
         {
             var category = c;
-            m.Add(ShortLabel(c), $"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(category), on: _category == c);
+            m.Add($"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(category), on: _category == c);
         }
         if (shown.Count < present.Count)
         {
-            m.Add(T("Autres"), T("Autres catégories"), "\uE712", () => m.Refill(p =>
+            m.Add(T("Autres catégories"), "\uE712", () => m.Refill(p =>
             {
-                p.Add(T("Retour"), T("Retour"), "\uE72B", () => p.Refill(FillFilterPill), stay: true);
+                p.Add(T("Retour"), "\uE72B", () => p.Refill(FillFilterMenu), stay: true);
                 p.Separator();
-                foreach (var c in present.Except(shown)) p.Add(ShortLabel(c), $"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(c));
+                foreach (var c in present.Except(shown)) p.Add($"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(c));
             }), stay: true);
         }
-        m.Separator();
-        foreach (var (key, label, tip, glyph) in new[]
+        // Seulement ce qui existe dans la vue, avec son nombre.
+        var scope = Scope().Where(i => _category == null || i.Category == _category).ToList();
+        var only = new[] { ("passkey", "\uE8D7"), ("twofa", "\uE916"), ("change", "\uE7BA") }.Select(o => (Key: o.Item1, Glyph: o.Item2, Count: scope.Count(i => Fits(i, o.Item1)))).Where(o => o.Count > 0 || o.Key == _only).ToList();
+        if (only.Count == 0) return;
+        m.Header(T("Seulement"));
+        foreach (var o in only)
+            m.Add($"{OnlyLabel(o.Key)} ({o.Count})", o.Glyph, () => { _only = _only == o.Key ? null : o.Key; UpdateFilterButton(); RefreshList(); if (BulkActive) ShowBulk(); }, on: _only == o.Key);
+    }
+
+    private static string OnlyLabel(string key) => key switch { "passkey" => T("Avec une clé d'accès"), "twofa" => T("Avec un code 2FA"), _ => T("À changer") };
+
+    /// <summary>Menu du tri (1.0.1) : le critère, puis son sens. Il reste ouvert, la liste se range derrière lui.</summary>
+    private void FillSortMenu(ActionList m)
+    {
+        if (_host.Session == null) return;
+        void Choose(string sort, bool reversed)
         {
-            ("updated", T("Modifié"), T("Trier par date de modification"), "\uE81C"), ("created", T("Créé"), T("Trier par date de création"), "\uE823"),
-            ("title", T("Titre"), T("Trier par titre"), "\uE8D2"),
-        })
-        {
-            var k = key;
-            m.Add(label, tip, glyph, () => { _sort = k; RefreshList(); }, on: _sort == k);
+            (_sort, _reversed) = (sort, reversed);
+            (_host.Settings.ListSort, _host.Settings.ListReversed) = (sort, reversed);
+            _host.SaveSettings(); RefreshList(); NameSort();
+            m.Refill(FillSortMenu, quiet: true);
         }
+        var n = Filtered().Count;
+        m.Header(n == 1 ? T("1 élément classé par") : T("{0} éléments classés par", n));
+        foreach (var (key, glyph) in new[] { (ItemSort.Title, "\uE8D2"), (ItemSort.Created, "\uE823"), (ItemSort.Updated, "\uE70F"), (ItemSort.Frequent, "\uE945"), (ItemSort.Recent, "\uE81C") })
+            m.Add(SortLabel(key), glyph, () => { if (_sort != key) Choose(key, false); }, on: _sort == key, stay: true);
+        m.Separator();
+        var (first, last) = _sort switch
+        {
+            ItemSort.Title => (T("De A à Z"), T("De Z à A")),
+            ItemSort.Frequent => (T("Le plus utilisé en premier"), T("Le moins utilisé en premier")),
+            _ => (T("Le plus récent en premier"), T("Le plus ancien en premier")),
+        };
+        m.Add(first, "\uE70D", () => { if (_reversed) Choose(_sort, false); }, on: !_reversed, stay: true);
+        m.Add(last, "\uE70E", () => { if (!_reversed) Choose(_sort, true); }, on: _reversed, stay: true);
+    }
+
+    private static string SortLabel(string key) => key switch
+    {
+        ItemSort.Title => T("Titre"), ItemSort.Created => T("Date de création"), ItemSort.Frequent => T("Fréquemment utilisé"),
+        ItemSort.Recent => T("Récemment utilisé"), _ => T("Date de modification"),
+    };
+
+    private void NameSort()
+    {
+        var name = T("Trier : {0}", SortLabel(_sort));
+        AutomationProperties.SetName(_sortButton, name); ToolTipService.SetToolTip(_sortButton, name);
     }
 
     private void Navigate(string tag, bool record = true)

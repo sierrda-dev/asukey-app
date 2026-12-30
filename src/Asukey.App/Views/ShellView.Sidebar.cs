@@ -167,8 +167,8 @@ public sealed partial class ShellView
     private (string Path, bool Synced)? _desktopSync;
 
     /// <summary>
-    /// Compte en bas de la barre latérale (0.1.6), mis en avant par une pilule pleine (1.0.0) : photo ronde, nom et état de
-    /// la synchronisation. Clic : pilule du compte (<see cref="AppMenu"/>).
+    /// Compte en bas de la barre latérale (0.1.6), sans cadre ni couleur pleine (1.0.1) : photo ronde, nom et état de
+    /// la synchronisation, avec un point de couleur. Clic : menu du compte (<see cref="AppMenu"/>).
     /// </summary>
     private Button ProfileButton()
     {
@@ -178,21 +178,22 @@ public sealed partial class ShellView
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var avatar = Ui.Avatar(name, p?.Photo, 40); avatar.VerticalAlignment = VerticalAlignment.Center;
-        if (avatar is Border round) round.CornerRadius = Theme.Pill(40);
+        var avatar = Ui.Avatar(name, p?.Photo, 36); avatar.VerticalAlignment = VerticalAlignment.Center;
+        if (avatar is Border round) round.CornerRadius = Theme.Pill(36);
         inner.Children.Add(avatar);
-        var label = new TextBlock { Text = name, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.IdInk, TextTrimming = TextTrimming.CharacterEllipsis };
-        var state = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.IdMuted, TextTrimming = TextTrimming.CharacterEllipsis };
-        var texts = Ui.V(0, label, state); texts.VerticalAlignment = VerticalAlignment.Center;
+        var label = new TextBlock { Text = name, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.SideText, TextTrimming = TextTrimming.CharacterEllipsis };
+        var state = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.SideMuted, TextTrimming = TextTrimming.CharacterEllipsis };
+        var dot = _accountDot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 7, Height = 7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
+        var texts = Ui.V(0, label, Ui.H(6, dot, state)); texts.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(texts, 1); inner.Children.Add(texts);
-        var chev = Ui.Icon("\uE70E", 12, Theme.IdMuted); chev.VerticalAlignment = VerticalAlignment.Center;
+        var chev = Ui.Icon("\uE70E", 12, Theme.SideMuted); chev.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chev, 2); inner.Children.Add(chev);
         var profile = new Button
         {
             Content = inner, Height = Theme.DockHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(7, 0, 18, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Theme.Pill(Theme.DockHeight), BorderThickness = new Thickness(1),
+            Padding = new Thickness(8, 0, 14, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(0),
         };
-        Ui.Paint(profile, Theme.IdFill, Theme.IdHover, Theme.IdInk, Theme.IdLine);
+        Ui.Paint(profile, Theme.Transparent, Theme.SideHover, Theme.SideText);
         profile.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedLeft);
         ToolTipService.SetToolTip(profile, T("Compte, partage et réglages"));
         _account = profile; _accountName = name; _accountState = state;
@@ -201,6 +202,7 @@ public sealed partial class ShellView
     }
 
     private Button? _account;
+    private Microsoft.UI.Xaml.Shapes.Ellipse? _accountDot; // vert : à jour ; orange : à vérifier ; gris : pas de synchronisation
     private TextBlock? _accountState; // état de la synchronisation, sous le nom
     private string _accountName = "";
 
@@ -216,6 +218,7 @@ public sealed partial class ShellView
         state.Text = link?.LastError != null ? T("Synchro à vérifier")
             : link is { LastSync: null } ? T("Pas encore synchronisé")
             : link != null || _desktopSync?.Synced == true ? T("Synchronisé") : T("Sur ce PC");
+        if (_accountDot != null) _accountDot.Fill = link?.LastError != null ? Theme.Warn : link is { LastSync: null } || link == null && _desktopSync?.Synced != true ? Theme.SideMuted : Theme.StepPasskey;
         AutomationProperties.SetName(account, T("Compte : {0}", _accountName) + ", " + state.Text);
     }
 

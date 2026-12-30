@@ -88,5 +88,5 @@ N’ouvre pas d’issue publique. Utilise le signalement privé décrit dans [SE
 
 - Pas d'audit de sécurité externe à ce jour (recommandé avant tout déploiement en entreprise).
 - Gestionnaire de passkeys de Windows 11 (0.1.8) : désactivé par défaut ; hors de ce mode, les passkeys passent par l'extension.
-- Le remplissage automatique dans les applications Win32/UWP hors navigateur se limite à la saisie Ctrl+Maj+Entrée depuis la pilule de Suki (pas encore de fournisseur d'identifiants Windows).
+- Le remplissage automatique dans les applications Win32/UWP hors navigateur se limite à la saisie Ctrl+Maj+Entrée depuis la recherche rapide (pas encore de fournisseur d'identifiants Windows).
 - Déverrouillage FIDO2 (0.4.1) : à valider sur plusieurs modèles de clés physiques (hmac-secret requis).

@@ -24,7 +24,7 @@ internal static class TaskbarJumps
             if (!JumpList.IsSupported()) return;
             var list = await JumpList.LoadCurrentAsync();
             list.Items.Clear();
-            list.Items.Add(JumpListItem.CreateWithArguments(Ask, suki ? T("Demander à Suki") : T("Demander quelque chose")));
+            list.Items.Add(JumpListItem.CreateWithArguments(Ask, suki ? T("Demander à Suki") : T("Recherche rapide")));
             list.Items.Add(JumpListItem.CreateWithArguments(Generate, T("Générer un mot de passe")));
             list.Items.Add(JumpListItem.CreateWithArguments(Lock, T("Verrouiller asukey")));
             await list.SaveAsync();
