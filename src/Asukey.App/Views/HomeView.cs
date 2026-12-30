@@ -127,7 +127,12 @@ internal sealed partial class HomeView : Grid
     {
         _body.Children.Clear(); _codes.Clear();
         foreach (var draft in _shell.DraftBanners()) _body.Children.Add(draft);
-        if (!S.Items.Any(i => i.DeletedAt == null)) { _body.Children.Add(Empty()); return; }
+        if (!S.Items.Any(i => i.DeletedAt == null))
+        {
+            _body.Children.Add(Empty());
+            AddBrowserCall();
+            return;
+        }
 
         var any = false;
         foreach (var section in Layout.Visible)
@@ -139,7 +144,8 @@ internal sealed partial class HomeView : Grid
             _body.Children.Add(block);
         }
         if (!any) _body.Children.Add(Ui.Text(T("Tes favoris et les éléments que tu ouvres apparaîtront ici."), Theme.Body, muted: true));
-        if (Tip() is { } tip) _body.Children.Add(tip);
+        AddBrowserCall();
+        if (ChangeLine() is { } change) _body.Children.Add(change);
 
         var custom = Ui.Subtle(T("Personnaliser l'accueil"), () => _host.Run(CustomizeAsync()), "\uE70F");
         custom.HorizontalAlignment = HorizontalAlignment.Left; custom.Margin = new Thickness(-6, 0, 0, 0);
@@ -269,7 +275,7 @@ internal sealed partial class HomeView : Grid
         var name = One(it.Title, Theme.Caption + 1, Theme.PinInk, FontWeights.SemiBold); name.VerticalAlignment = VerticalAlignment.Center;
         SetColumn(name, 1); top.Children.Add(icon); top.Children.Add(name);
 
-        var shown = One(it.Category == Categories.Card && field == "number" && value.Length >= 4 ? "•••• " + value[^4..] : secret ? "••••••••••" : value, 16, Theme.PinInk, FontWeights.Normal);
+        var shown = One(it.Category == Categories.Card && field == "number" && value.Length >= 4 ? "•••• " + value[^4..] : secret && !totp ? "••••••••••" : value, 16, Theme.PinInk, FontWeights.Normal);
         var current = value;
         Grid? time = null;
         FrameworkElement line = shown;
@@ -345,12 +351,28 @@ internal sealed partial class HomeView : Grid
         return panel;
     }
 
-    /// <summary>Le seul conseil de l'accueil : connecter le navigateur, tant que ce n'est pas fait. Fermé, il ne revient pas.</summary>
-    private Grid? Tip()
+    /// <summary>
+    /// Tant qu'aucun navigateur n'est associé : une action visible pour installer ou associer.
+    /// Le conseil fermé peut revenir une fois si le premier remplissage n'a jamais eu lieu.
+    /// Aucun mot de passe n'est montré, et rien n'est rempli sans geste.
+    /// </summary>
+    private void AddBrowserCall()
     {
-        if (Layout.TipClosed || !_host.Settings.BrowserBridge || _host.Settings.Browsers.Count > 0) return null;
+        if (!_host.Settings.BrowserBridge || _host.Settings.Browsers.Count > 0) return;
+        if (Layout.ShowBrowserTip(unpaired: true, _host.Settings.FirstBrowserFill))
+        {
+            var returned = Layout.TipClosed && !Layout.TipReturned;
+            Layout.NoteBrowserTipShown();
+            if (returned) _host.SaveSettings();
+            _body.Children.Add(Tip());
+        }
+        else _body.Children.Add(PairAction());
+    }
+
+    private Grid Tip()
+    {
         TextBlock Line(string text, double size, bool strong) => new() { Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Theme.IdInk, TextWrapping = TextWrapping.Wrap };
-        var go = Suki.PillButton(T("Connecter…"), () => _host.Run(ConnectAsync()));
+        var go = Suki.PillButton(T("Installer ou associer"), () => _host.Run(ConnectAsync()));
         if (!Theme.HighContrast) Ui.Paint(go, Theme.White, new SolidColorBrush(Theme.Parse("#E9E4FF")), new SolidColorBrush(Theme.Parse("#3A2AA8")));
         go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new Thickness(0, 10, 0, 0);
         var text = Ui.V(4, Line(HasFace ? T("Le conseil de Suki") : T("Conseil"), Theme.Caption, true), Line(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), Theme.BodyLarge, true), go);
@@ -359,9 +381,38 @@ internal sealed partial class HomeView : Grid
         var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);
         AutomationProperties.SetName(close, T("Ne plus afficher ce conseil")); ToolTipService.SetToolTip(close, T("Ne plus afficher ce conseil"));
-        close.Click += (_, _) => { Layout.TipClosed = true; _host.SaveSettings(); BuildBody(); };
+        close.Click += (_, _) => { Layout.CloseBrowserTip(); _host.SaveSettings(); BuildBody(); };
         g.Children.Add(close);
         return g;
+    }
+
+    /// <summary>Action toujours visible tant que le navigateur n'est pas associé, même si le conseil a été fermé.</summary>
+    private Button PairAction()
+    {
+        var b = Ui.Button(T("Installer ou associer l'extension"), () => _host.Run(ConnectAsync()), accent: true, glyph: "\uE774");
+        b.HorizontalAlignment = HorizontalAlignment.Left;
+        AutomationProperties.SetName(b, T("Installer ou associer l'extension"));
+        return b;
+    }
+
+    /// <summary>S'il y a des mots de passe à changer : le nombre, et Voir vers la Sentinelle. Aucun titre de fiche, aucun secret.</summary>
+    private Grid? ChangeLine()
+    {
+        var n = _shell.CurrentReport()?.Alerts ?? 0;
+        if (n <= 0) return null;
+        var label = n == 1 ? T("1 mot de passe à changer") : T("{0} mots de passe à changer", n);
+        var go = Ui.Subtle(T("Voir"), () => _shell.Go("watchtower"));
+        AutomationProperties.SetName(go, T("Voir dans la Sentinelle"));
+        var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(16, 12, 16, 12) };
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var text = new TextBlock { Text = label, FontSize = Theme.Body, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetName(text, label);
+        g.Children.Add(text);
+        go.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(go, 1); g.Children.Add(go);
+        var wrap = new Border { Background = Theme.Wash(Theme.AccentHue), BorderBrush = Theme.WashLine(Theme.AccentHue), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Child = g };
+        return new Grid { Children = { wrap } };
     }
 
     private async Task ConnectAsync()

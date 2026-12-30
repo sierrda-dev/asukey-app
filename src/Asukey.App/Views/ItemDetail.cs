@@ -161,7 +161,8 @@ public sealed class ItemDetail : Grid
             if (d.Kind == FieldKind.Url) { websites.Add((d.Label, v, d.Key)); continue; }
             if (d.Kind == FieldKind.Totp) fields.Children.Add(TotpRow(T("Code à usage unique"), v, registerTimer, d.Key));
             else fields.Children.Add(Row(d.Label, v, FieldDefs.IsSecret(d), false, d.Key,
-                monospace: d.Key is "privateKey" or "publicKey" or "iban" or "number" or "credential" or "secret", strength: d.Key == "password", pin: d.Key));
+                monospace: d.Key is "privateKey" or "publicKey" or "iban" or "number" or "credential" or "secret", strength: d.Key == "password", pin: d.Key,
+                keepCopy: it.Category == Categories.Login && d.Key is "username" or "email" or "password"));
         }
         foreach (var c in it.Custom.Where(c => c.Type == "url" && c.Value.Length > 0)) websites.Add((c.Label, c.Value, c.Id));
         // Passkeys (0.2.0) : sous l'identifiant, avec leur date de création, comme un champ.
@@ -976,7 +977,7 @@ public sealed class ItemDetail : Grid
     /// aux icônes. Sans <paramref name="copy"/> (passkey), la ligne ne garde que les icônes.
     /// <paramref name="always"/> (robustesse, œil, secondes du code) reste affiché à droite (1.0.0).
     /// </summary>
-    private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, (string Label, string Glyph, Action Run)[] extras, string? pin = null)
+    private void HoverCopy(Grid row, string name, Action? copy, FrameworkElement? always, (string Label, string Glyph, Action Run)[] extras, string? pin = null, bool keepCopy = false)
     {
         var copyText = new TextBlock { Text = T("Copier"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         if (copy == null) copyText.Visibility = Visibility.Collapsed;
@@ -1029,24 +1030,28 @@ public sealed class ItemDetail : Grid
             row.Children.Insert(0, key); // sous le contenu, et avant les icônes dans l'ordre de tabulation
         }
 
-        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { copyText, more } };
+        copyText.Opacity = keepCopy ? 1 : 0;
+        var extras = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right, Opacity = 0, Children = { more } };
+        var right = Ui.H(4, copyText, extras);
         // La copie faite, une coche et un anneau restent là jusqu'à l'effacement du presse-papiers, souris partie ou non (1.0.1).
         var mark = new CopyMark(_host, null, Theme.Good, Theme.Good) { VerticalAlignment = VerticalAlignment.Center };
         var middle = Ui.H(6, right, mark);
         Grid.SetColumn(middle, 1); row.Children.Add(middle);
         // Fiche étroite : les icônes et l'indicateur suffisent, « Copier » prendrait la place de la valeur (un clic copie toujours).
-        if (copy != null && always != null && more.Children.Count > 1) row.SizeChanged += (_, e) => copyText.Visibility = e.NewSize.Width < 520 ? Visibility.Collapsed : Visibility.Visible;
+        // Sur une connexion, « Copier » reste visible pour l'identifiant, le mot de passe et le code 2FA.
+        if (!keepCopy && copy != null && always != null && more.Children.Count > 1) row.SizeChanged += (_, e) => copyText.Visibility = e.NewSize.Width < 520 ? Visibility.Collapsed : Visibility.Visible;
         // Indicateur (robustesse, œil, secondes, icône de clé d'accès), calé à droite et toujours visible.
         if (always != null) { Grid.SetColumn(always, 2); always.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(always); }
 
         // Souris sur le champ : le champ se teinte et « Copier » apparaît ; sur une icône : seulement l'icône.
         bool over = false, focused = false;
         // Teinte et « Copier » passent en fondu court (0.4.2) au lieu d'apparaître d'un coup.
-        Motion.SoftBackground(row); Motion.SoftOpacity(right);
+        Motion.SoftBackground(row); Motion.SoftOpacity(extras); if (!keepCopy) Motion.SoftOpacity(copyText);
         void Tint(bool on) => row.Background = on ? Theme.Hover : Theme.Transparent;
         void Show(bool on)
         {
-            right.Opacity = on ? 1 : 0;
+            extras.Opacity = on ? 1 : 0;
+            copyText.Opacity = keepCopy || on ? 1 : 0;
             if (!on) Tint(false);
         }
         void Settle() { if (!over && !focused) Show(false); }
@@ -1146,7 +1151,7 @@ public sealed class ItemDetail : Grid
         }
     }
 
-    private Grid Row(string label, string value, bool secret, bool url, string what, bool monospace = false, bool strength = false, string? pin = null)
+    private Grid Row(string label, string value, bool secret, bool url, string what, bool monospace = false, bool strength = false, string? pin = null, bool keepCopy = false)
     {
         const string Mask = "●●●●●●●●●●";
         var val = new TextBlock { Text = secret ? Mask : value, TextWrapping = TextWrapping.Wrap, FontSize = secret ? 10 : 16, CharacterSpacing = secret ? 160 : 0, Foreground = Theme.Ink, Margin = new Thickness(0, 2, 0, 0) };
@@ -1181,7 +1186,7 @@ public sealed class ItemDetail : Grid
         }
         // Révéler est déjà l'œil : pas de deuxième entrée.
         HoverCopy(row, label, Copy, end.Children.Count > 0 ? end : null, value.Length > 64 || what is "privateKey" or "history" ? [] :
-            [(T("Afficher en gros caractères"), "\uE8A3", () => { S.LogAccess("large_type", _it, what); LargeTypeWindow.Show(_host, $"{_it.Title} · {label}", value); })], pin);
+            [(T("Afficher en gros caractères"), "\uE8A3", () => { S.LogAccess("large_type", _it, what); LargeTypeWindow.Show(_host, $"{_it.Title} · {label}", value); })], pin, keepCopy);
         return row;
     }
 
@@ -1231,7 +1236,7 @@ public sealed class ItemDetail : Grid
         }
         Update();
         register(new DispatcherTimerSlim(DispatcherQueue, TimeSpan.FromSeconds(1), Update));
-        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, seconds, [], pin);
+        HoverCopy(row, label, () => { if (current.Length > 0) _host.Copy(current, _it, "totp"); }, seconds, [], pin, keepCopy: _it.Category == Categories.Login);
         return row;
     }
 

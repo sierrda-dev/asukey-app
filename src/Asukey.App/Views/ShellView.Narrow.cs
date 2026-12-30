@@ -10,6 +10,7 @@ namespace Asukey.App.Views;
 /// <summary>
 /// Fenêtre étroite (0.4.1), comme les apps de Windows 11 quand on les ancre sur un côté de l'écran :
 ///  • moins de 1 000 px : la barre latérale se masque d'elle-même (le bouton du volet l'affiche le temps de choisir) ;
+///    Accueil, liste, Sentinelle et la recherche restent visibles ;
 ///  • moins de 720 px : une seule colonne, la liste ou la fiche ; la fiche a un bouton « ← » pour revenir à la liste
 ///    (Échap aussi), la barre du haut se resserre (« + » seul, ← masqué).
 /// Rien n'est retenu : en élargissant la fenêtre, tout revient comme avant.
@@ -27,7 +28,70 @@ public sealed partial class ShellView
     private Button _newItem = null!;
     private object? _newItemContent;
     private Thickness _newItemPadding;
-    private bool _autoHidden, _peek, _narrow, _narrowDetail, _compactTop;
+    private bool _autoHidden, _peek, _narrow, _narrowDetail, _compactTop, _settingsOpen;
+    private readonly StackPanel _narrowDest = new() { Orientation = Orientation.Horizontal, Spacing = 6, Padding = new Thickness(14, 4, 14, 8), Visibility = Visibility.Collapsed };
+    private readonly Dictionary<string, Button> _destButtons = [];
+
+    /// <summary>Quatre destinations en fenêtre étroite : Accueil, liste, Sentinelle, et la recherche déjà dans la barre du haut.</summary>
+    private void InitNarrowDest()
+    {
+        void Dest(string tag, string name, string glyph)
+        {
+            var b = new Button
+            {
+                Content = Ui.H(8, Ui.Icon(glyph, 14, Theme.Ink), new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center }),
+                Padding = new Thickness(12, 6, 14, 7), CornerRadius = Theme.Pill(32), BorderThickness = new Thickness(0), MinHeight = 32,
+            };
+            Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
+            AutomationProperties.SetName(b, name);
+            b.Click += (_, _) => Navigate(tag);
+            _narrowDest.Children.Add(b);
+            _destButtons[tag] = b;
+        }
+        Dest("home", T("Accueil"), "\uE80F");
+        Dest("all", T("Liste"), "\uE8FD");
+        Dest("watchtower", T("Sentinelle"), "\uE72E");
+        AutomationProperties.SetName(_narrowDest, T("Navigation"));
+    }
+
+    private void ApplyNarrowDest()
+    {
+        var show = _autoHidden && !_settingsOpen;
+        _narrowDest.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (!show) return;
+        foreach (var (tag, b) in _destButtons)
+        {
+            var on = tag == "all" ? _filter is not ("home" or "watchtower" or "settings") : _filter == tag;
+            Ui.Paint(b, on ? Theme.AccentFill : Theme.Transparent, on ? Theme.AccentFill : Theme.Hover, on ? Theme.OnAccentFill : Theme.Ink);
+            if (b.Content is StackPanel row)
+                foreach (var child in row.Children)
+                    if (child is TextBlock t) t.Foreground = on ? Theme.OnAccentFill : Theme.Ink;
+                    else if (child is FontIcon icon) icon.Foreground = on ? Theme.OnAccentFill : Theme.Ink;
+        }
+    }
+
+    /// <summary>Réglages : la barre du coffre cède la place à la liste des rubriques, sur toute la largeur.</summary>
+    private void ApplySettingsChrome(bool on)
+    {
+        _settingsOpen = on;
+        if (on)
+        {
+            StopPaneAnimation();
+            ApplyPaneState(0);
+            Grid.SetColumn(_main, 0); Grid.SetColumnSpan(_main, 2);
+            if (_mainBg != null) { Grid.SetColumn(_mainBg, 0); Grid.SetColumnSpan(_mainBg, 2); }
+            if (_topBar != null) { Grid.SetColumn(_topBar, 0); Grid.SetColumnSpan(_topBar, 2); }
+        }
+        else
+        {
+            Grid.SetColumn(_main, 1); Grid.SetColumnSpan(_main, 1);
+            if (_mainBg != null) { Grid.SetColumn(_mainBg, 1); Grid.SetColumnSpan(_mainBg, 1); }
+            if (_topBar != null) { Grid.SetColumn(_topBar, 1); Grid.SetColumnSpan(_topBar, 1); }
+            ApplyPaneState(PaneHidden ? 0 : SideWidth);
+        }
+        ApplyNarrowDest();
+        _window.RefreshRegions();
+    }
 
     private Grid BuildDetailHost()
     {
@@ -75,6 +139,7 @@ public sealed partial class ShellView
             StopPaneAnimation();
             ApplyPaneState(PaneHidden ? 0 : SideWidth);
         }
+        ApplyNarrowDest();
         var narrow = width < NarrowWidth;
         if (narrow != _narrow) { _narrow = narrow; if (!narrow) _narrowDetail = false; ApplyBrowseLayout(); }
         var compact = width < CompactTopWidth;

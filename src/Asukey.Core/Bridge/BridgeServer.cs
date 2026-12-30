@@ -425,6 +425,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         var r = new JsonObject { ["username"] = it.Field("username").Length > 0 ? it.Field("username") : it.Field("email"), ["password"] = it.Field("password") };
         if (it.Field("totp") is { Length: > 0 } otp) { try { r["totp"] = Totp.Generate(otp).Code; } catch (FormatException) { } }
         S.LogAccess("autofill", it, new Uri(origin).Host);
+        NoteFirstFill();
         return r;
     }
 
@@ -564,7 +565,16 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         foreach (var k in it.Category == Categories.Card ? CardFields : IdentityFields)
             if (it.Field(k).Length > 0) fields[k] = it.Field(k);
         S.LogAccess("autofill", it, o.Host);
+        NoteFirstFill();
         return new JsonObject { ["category"] = it.Category, ["fields"] = fields };
+    }
+
+    /// <summary>Premier remplissage : le conseil navigateur ne revient plus. Aucun secret n'est enregistré.</summary>
+    private void NoteFirstFill()
+    {
+        if (host.Settings.FirstBrowserFill) return;
+        host.Settings.FirstBrowserFill = true;
+        host.SaveSettings();
     }
 
     private JsonObject PasskeyList(JsonObject b)

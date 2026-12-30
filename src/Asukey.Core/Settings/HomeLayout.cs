@@ -22,8 +22,35 @@ public sealed class HomeLayout
     public List<string> FavoriteOrder { get; set; } = [];
     public List<string> RecentItems { get; set; } = [];
     public Dictionary<string, int> Usage { get; set; } = [];
-    /// <summary>« Connecte ton navigateur » : fermé, le conseil ne revient pas.</summary>
+    /// <summary>« Connecte ton navigateur » : fermé une première fois. Il peut revenir une fois si aucun remplissage n'a eu lieu.</summary>
     public bool TipClosed { get; set; }
+    /// <summary>Le conseil fermé est déjà revenu une fois : le refermer le laisse de côté.</summary>
+    public bool TipReturned { get; set; }
+    /// <summary>Le conseil revenu est encore à l'écran : un nouvel affichage de l'accueil le laisse visible.</summary>
+    public bool TipReturnOpen { get; set; }
+
+    /// <summary>
+    /// Conseil d'accueil tant qu'aucun navigateur n'est associé. Fermé, il revient une seule fois
+    /// si le premier remplissage n'a jamais eu lieu, et reste jusqu'à sa fermeture.
+    /// </summary>
+    public bool ShowBrowserTip(bool unpaired, bool firstFill) =>
+        unpaired && (!TipClosed || TipReturnOpen || (!firstFill && !TipReturned));
+
+    /// <summary>Ferme le conseil. S'il était déjà revenu, il ne reparaît plus.</summary>
+    public void CloseBrowserTip()
+    {
+        TipReturnOpen = false;
+        if (TipClosed) TipReturned = true;
+        TipClosed = true;
+    }
+
+    /// <summary>Le conseil fermé vient d'être réaffiché : la prochaine fermeture est définitive.</summary>
+    public void NoteBrowserTipShown()
+    {
+        if (!TipClosed) return;
+        TipReturned = true;
+        TipReturnOpen = true;
+    }
 
     /// <summary>Fichier modifié à la main ou version future : seules les rubriques connues restent, une rubrique ajoutée plus tard va à la fin.</summary>
     public HomeLayout Clean()

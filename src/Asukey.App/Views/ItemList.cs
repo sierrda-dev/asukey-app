@@ -27,6 +27,7 @@ internal sealed class RowView
     private readonly TextBlock _title = new() { FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }; // nom du site en gras (0.3.1)
     private readonly TextBlock _sub = new() { FontSize = Theme.Caption, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border _dot = new() { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _issue = new() { FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private UIElement? _icon;
     private (string Category, string Title, string Url) _iconKey;
     public Button Button { get; }
@@ -45,7 +46,8 @@ internal sealed class RowView
         _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var meta = Ui.V(2, _title, _sub); meta.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(meta, 1); _grid.Children.Add(meta);
-        Grid.SetColumn(_dot, 2); _grid.Children.Add(_dot);
+        var flags = Ui.H(6, _dot, _issue); flags.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(flags, 2); _grid.Children.Add(flags);
         _check.Width = _check.Height = _iconSize; _check.CornerRadius = Theme.Tile(_iconSize);
         _grid.Children.Add(_check);
         // Fond de la ligne dessiné par asukey (0.3.1) et non par les états du bouton de WinUI : ses couleurs de survol et
@@ -110,6 +112,11 @@ internal sealed class RowView
         _dot.Visibility = sev.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _dotColor = sev.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn;
         _dot.Background = _onAccent ? Theme.OnAccentFill : _dotColor;
+        var word = ListIssues.Word(sev);
+        _issue.Text = word == null ? "" : T(word);
+        _issue.Visibility = word == null ? Visibility.Collapsed : Visibility.Visible;
+        _issue.Foreground = _onAccent ? Theme.OnAccentFill : _dotColor;
+        NameRow();
     }
 
     /// <summary>
@@ -124,8 +131,16 @@ internal sealed class RowView
     public void SetSelected(bool on, bool active, bool picked)
     {
         _on = on; _active = active; _picked = picked;
-        AutomationProperties.SetName(Button, picked ? T("{0}, coché", $"{Item?.Title}, {_sub.Text}") : $"{Item?.Title}, {_sub.Text}");
+        NameRow();
         Render();
+    }
+
+    /// <summary>Le lecteur d'écran entend le même mot que celui affiché à côté du point. Aucun secret.</summary>
+    private void NameRow()
+    {
+        var name = _picked ? T("{0}, coché", $"{Item?.Title}, {_sub.Text}") : $"{Item?.Title}, {_sub.Text}";
+        if (_issue.Visibility == Visibility.Visible && _issue.Text.Length > 0) name += ", " + _issue.Text;
+        AutomationProperties.SetName(Button, name);
     }
 
     /// <summary>Couleurs de la ligne selon son état : appui ou sélection active (accent plein), survol, sélection inactive (gris).</summary>
@@ -147,6 +162,7 @@ internal sealed class RowView
         else if (_on || _picked) bg = Theme.Dark ? Theme.Soft(Theme.White, 0x1A) : Theme.Soft(new SolidColorBrush(Microsoft.UI.Colors.Black), 0x12);
         _onAccent = _pressed || (_on && _active) || (Theme.HighContrast && _on);
         _dot.Background = _onAccent ? Theme.OnAccentFill : _dotColor; // visible sur le bleu de la sélection
+        _issue.Foreground = _onAccent ? Theme.OnAccentFill : _dotColor;
         _bg.Background = bg;
         _check.Visibility = _picked || _overIcon ? Visibility.Visible : Visibility.Collapsed;
         if (_picked || _overIcon)
