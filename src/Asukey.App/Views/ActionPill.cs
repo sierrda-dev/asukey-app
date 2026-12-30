@@ -153,7 +153,9 @@ internal sealed partial class ActionPill : Grid
             {
                 // La place de ce côté du bouton ; trop étroite, la pilule passe dessous.
                 var at = target.TransformToVisual(null).TransformBounds(new Windows.Foundation.Rect(0, 0, target.ActualWidth, target.ActualHeight));
-                var free = (left ? at.Left / Theme.Zoom : room - at.Right / Theme.Zoom) - 16;
+                // En haut à droite, les boutons de la fenêtre passent devant tout : la pilule s'arrête avant eux.
+                var end = at.Top / Theme.Zoom < Theme.HeaderHeight / 2 ? room - MainWindow.CaptionWidth / Theme.Zoom : room;
+                var free = (left ? at.Left / Theme.Zoom : end - at.Right / Theme.Zoom) - 16;
                 f.Placement = free >= pill.Wanted * 0.6 ? placement : FlyoutPlacementMode.Bottom;
                 if (f.Placement == placement) room = free + 36;
             }
