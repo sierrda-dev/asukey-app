@@ -569,14 +569,20 @@ public sealed partial class OnboardingView : Grid
         var card = new Border { Background = Theme.CardBg, CornerRadius = new CornerRadius(30), Padding = new Thickness(28, 6, 28, 6), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Stretch, Child = rows };
         var first = _profile.FirstName;
         var open = Primary(T("Ouvrir asukey"), Open);
-        UIElement answers = Ui.V(24, card, Row(open));
-        Control focus = open;
+        UIElement answers;
+        Control focus;
         if (_host.Settings.Browsers.Count == 0)
         {
             // Tant qu'aucun navigateur n'est associé : installer ou associer, le code seulement en secours dans la boîte.
+            // La carte n'entre qu'une fois dans l'arbre : la reposer ailleurs fait échouer les captures.
             var pair = Primary(T("Installer ou associer l'extension"), () => _host.Run(PairThenFinish()));
             answers = Ui.V(24, card, Row(pair), Row(open));
             focus = pair;
+        }
+        else
+        {
+            answers = Ui.V(24, card, Row(open));
+            focus = open;
         }
         Show(null, Mood.Happy, first.Length is > 0 and <= 20 ? T("C'est prêt, {0}.", first) : T("C'est prêt."),
             !_host.Settings.HasSuki ? T("Tout se retrouve plus tard dans les Réglages.")
