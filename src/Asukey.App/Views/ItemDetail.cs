@@ -41,6 +41,19 @@ public sealed class ItemDetail : Grid
         content.SizeChanged += Restore;
     }
 
+    private readonly Dictionary<string, Action> _copies = []; // une par ligne, pour les raccourcis (1.0.1)
+
+    internal VaultItem Item => _it;
+
+    /// <summary>Copie le premier de ces champs que la fiche affiche, comme un clic sur sa ligne (1.0.1).</summary>
+    /// <returns>Faux si la fiche n'en a aucun.</returns>
+    internal bool CopyField(params string[] fields)
+    {
+        foreach (var field in fields)
+            if (_copies.TryGetValue(field, out var copy)) { copy(); return true; }
+        return false;
+    }
+
     public ItemDetail(AppHost host, VaultItem it, ShellView shell, Action<DispatcherTimerSlim> registerTimer)
     {
         _host = host; _it = it; _shell = shell;
@@ -93,7 +106,9 @@ public sealed class ItemDetail : Grid
             if (canEdit)
             {
                 actions.Children.Add(FavoriteButton());
-                actions.Children.Add(Ui.LinkButton(T("Modifier"), () => _host.Run(_shell.EditAsync(it))));
+                var edit = Ui.LinkButton(T("Modifier"), () => _host.Run(_shell.EditAsync(it)));
+                ToolTipService.SetToolTip(edit, T("Modifier") + " (Ctrl+E)");
+                actions.Children.Add(edit);
             }
             if (Options(canEdit) is { } options) actions.Children.Add(options);
         }
@@ -1001,6 +1016,7 @@ public sealed class ItemDetail : Grid
         var copyText = new TextBlock { Text = T("Copier"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.Medium, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) };
         if (copy == null) copyText.Visibility = Visibility.Collapsed;
         Action copyAndConfirm = () => copy?.Invoke(); // remplacé plus bas par la version qui confirme sur place
+        if (pin != null && copy != null) _copies[pin] = () => copyAndConfirm();
         var more = Ui.H(2);
         foreach (var (label, glyph, run) in extras)
         {

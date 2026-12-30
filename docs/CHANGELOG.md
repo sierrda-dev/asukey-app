@@ -48,8 +48,11 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Après une copie, une coche apparaît, et un anneau se vide jusqu’à l’effacement du presse-papiers.
   - Les codes 2FA et le score de la Sentinelle changent en faisant rouler leurs chiffres. Si Windows coupe les animations, tout s’affiche d’un coup.
   - Les éléments s’effacent en douceur sous l’en-tête quand tu fais défiler.
+  - **Au clavier** : dans une fiche ouverte, Ctrl+C copie l’identifiant, Ctrl+Maj+C le mot de passe, Ctrl+Alt+C le code 2FA, et Ctrl+E la modifie. Maj+F1 montre tous les raccourcis.
+  - **Recherche** : Entrée ouvre le premier résultat, sans passer par les flèches.
   - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche, et le code affiché suit l’heure.
+  - **Ajouter une 2FA sans recopier la clé** : asukey lit le QR code du site à l’écran, même derrière sa fenêtre, ou dans une image copiée. Tout se passe sur ton ordinateur.
   - Changer un mot de passe : le nouveau n’est copié qu’une fois enregistré dans le coffre.
 - **Réglages et barre latérale** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
   - Un trait sépare les tags d’Archives et Corbeille.

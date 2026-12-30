@@ -15,6 +15,10 @@
     <EmbeddedResource Include="Tools/change-password-urls.json" LogicalName="Asukey.Core.Tools.change-password-urls.json" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Lecture d'un QR code 2FA (1.0.1), même version que l'app Android. Apache 2.0, voir THIRD-PARTY-NOTICES.md. -->
+    <PackageReference Include="ZXing.Net" Version="0.16.10" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Asukey.Tests" />
   </ItemGroup>
 </Project>

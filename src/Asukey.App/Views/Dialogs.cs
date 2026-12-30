@@ -10,6 +10,9 @@ internal static class Dialogs
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
+    /// <summary>Une fenêtre est ouverte par-dessus la page : les raccourcis de la fiche attendent (1.0.1).</summary>
+    internal static bool IsOpen => Gate.CurrentCount == 0;
+
     public static async Task<ContentDialogResult> ShowAsync(ContentDialog d)
     {
         d.XamlRoot ??= App.Window.Root.XamlRoot;

@@ -223,6 +223,7 @@ public sealed partial class ShellView : Grid
         KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, FocusSearch)); // même geste que dans les autres apps
         KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, OpenNewItemPill));
         KeyboardAccelerators.Add(Accel(VirtualKey.L, VirtualKeyModifiers.Control, () => _host.Lock()));
+        InitItemKeys(); // copier et modifier la fiche ouverte (1.0.1)
         KeyboardAccelerators.Add(Accel(VirtualKey.F1, VirtualKeyModifiers.None, () => _ = GuideDialog.ShowAsync()));
         KeyboardAccelerators.Add(Accel((VirtualKey)188, VirtualKeyModifiers.Control, ShowSettings)); // Ctrl+, : Réglages (0.1.6)
         KeyboardAccelerators.Add(Accel(VirtualKey.Q, VirtualKeyModifiers.Control, Quit));

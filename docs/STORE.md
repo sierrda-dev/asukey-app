@@ -190,30 +190,37 @@ Encrypted sync between your PCs
 Un texte court tiré de `docs/CHANGELOG.md`, 1 500 caractères au plus par langue. Pour la **1.0.1** :
 
 FR :
-• Enregistrement plus sûr : si le coffre ne peut pas être écrit, asukey te prévient, garde ta modification et réessaie tout seul.
-• Synchronisation : chaque liaison cloud reste attachée à son coffre, et les modifications simultanées passent l’une après l’autre.
-• Un fichier illisible ou remplacé n’est plus écrasé, et un nouveau kit d’urgence créé ailleurs est conservé.
-• Google Drive est mieux détecté, même quand ses fichiers sont copiés sur le PC.
-• Partage : les éléments qui reviennent quand tu arrêtes un partage ne disparaissent plus, et un échec d’enregistrement est signalé.
-• Verrouillage : la clé est effacée même si le dernier enregistrement échoue, et Windows Hello ne se relance plus aussitôt.
-• Suki partout : Ctrl+Maj+Espace ou l’icône près de l’heure l’appelle depuis n’importe quelle application. Demande un identifiant, un code ou un mot de passe neuf.
-• Coffres : une pilule de couleur pour chacun, 60 icônes au choix, et « Créer un nouveau coffre » fonctionne de nouveau.
-• Liste et fiche : l’élément voisin s’ouvre après une mise à la corbeille, Suppr met à la corbeille avec « Annuler », et la fiche garde sa position.
-• 2FA : la clé est masquée dans l’éditeur et le code suit l’heure.
-• Réglages mieux alignés et textes plus clairs.
+• Un accueil : tes favoris, tes éléments récents et les champs que tu épingles, à copier d'un clic et à ranger en les glissant.
+• Plus fluide : les lignes glissent à leur place, et un anneau montre quand le presse-papiers sera effacé.
+• Plus de couleur et de caractère : un bleu franc, des icônes colorées, une police propre aux titres.
+• Double authentification : asukey lit le QR code du site à l'écran.
+• Au clavier : Ctrl+C copie l'identifiant, Ctrl+Maj+C le mot de passe, Ctrl+Alt+C le code 2FA.
+• Suki devient la serrure d'asukey, en noir et blanc. Un clic la replie. En tête d'une fiche, elle liste ce qui ne va pas.
+• Suki partout : Ctrl+Maj+Espace ou l'icône près de l'heure l'appelle au-dessus de tes applications. Demande un code, un mot de passe neuf ou une fiche.
+• Changer un mot de passe : l'ancien et le nouveau restent à côté du site, prêts à copier.
+• Fermer la fenêtre laisse asukey près de l'heure (Réglages › Apparence pour le changer).
+• Coffres : une couleur bien différente et une première lettre pour chacun, ou une icône à choisir parmi 60.
+• Enregistrement plus fiable : si le fichier du coffre ne peut pas être écrit, asukey te le dit, garde ta modification et réessaie tout seul.
+• Verrouillage plus sûr, et Windows Hello ne se relance plus juste après : appuie sur Entrée quand tu veux rouvrir.
+• Liste : après une suppression, l'élément voisin s'ouvre. La touche Suppr met à la corbeille, avec « Annuler ».
+• Les messages restent le temps de les lire, et « Annuler » dure 10 secondes.
 
 EN :
-• Safer saving: if the vault can't be written, asukey tells you, keeps your change and retries on its own.
-• Sync: each cloud link stays tied to its vault, and simultaneous changes are applied one after another.
-• An unreadable or replaced file is no longer overwritten, and a new Emergency Kit created elsewhere is kept.
-• Google Drive is detected more reliably, even when its files are copied to the PC.
-• Sharing: items that come back when you stop sharing no longer disappear, and a failed save is reported.
-• Locking: the key is erased even if the last save fails, and Windows Hello no longer restarts right away.
-• Suki anywhere: Ctrl+Shift+Space or the icon near the clock calls her from any app. Ask for a login, a code or a new password.
-• Vaults: a colored pill for each one, 60 icons to choose from, and creating a second vault works again.
-• List and details: the next item opens after you move one to the trash, Delete moves an item to the trash with Undo, and details keep their scroll position.
-• 2FA: the key is hidden in the editor and the code follows the clock.
-• Better aligned settings and clearer wording.
+• A Home page: your favorites, recent items and the fields you pin: copy them in one click, drag to reorder.
+• Smoother: rows glide into place, and a ring shows when the clipboard will be cleared.
+• More color and character: a bold blue, colored icons and a typeface of its own for headings.
+• Two-factor codes: asukey reads the website's QR code on your screen.
+• Keyboard: Ctrl+C copies the username, Ctrl+Shift+C the password, Ctrl+Alt+C the 2FA code.
+• Suki is now the asukey keyhole, in black and white. Click her to fold her away. At the top of an item, she lists what is wrong.
+• Suki everywhere: Ctrl+Shift+Space or the icon near the clock calls her on top of your apps. Ask for a code, a new password or an item.
+• Changing a password: the old and new ones stay next to the site, ready to copy.
+• Closing the window keeps asukey near the clock (change it in Settings › Appearance).
+• Vaults: a clearly different color and a first letter for each one, or an icon to pick from 60.
+• More reliable saving: if the vault file can't be written, asukey tells you, keeps your change and retries on its own.
+• Safer locking, and Windows Hello no longer starts again right after: press Enter when you want to reopen.
+• Restoring a backup or moving the vault is safer.
+• List: after deleting an item, the next one opens. The Delete key moves an item to the trash, with "Undo".
+• Messages stay long enough to read, and "Undo" lasts 10 seconds.
 
 ## 5. Après la certification
 

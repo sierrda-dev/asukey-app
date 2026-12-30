@@ -18,7 +18,7 @@ namespace Asukey.App.Views;
 /// éléments récents (champ vide) ou ceux qui correspondent, les rubriques des réglages, et « Créer un identifiant ».
 /// La liste de gauche continue de se filtrer pendant la saisie ; les suggestions servent à ouvrir directement.
 /// À droite d'un élément, deux boutons copient l'identifiant ou le mot de passe sans ouvrir la fiche (1.0.0).
-/// Flèches ↑ ↓ pour choisir, Entrée pour ouvrir, Maj+Entrée pour copier l'identifiant (comme la recherche rapide),
+/// Le premier résultat est déjà choisi (1.0.1) : Entrée l'ouvre. Flèches ↑ ↓ pour en choisir un autre, Maj+Entrée pour copier l'identifiant (comme la recherche rapide),
 /// Ctrl+Maj+C pour copier le mot de passe, Échap pour fermer. Les lignes ne prennent pas le focus : la saisie
 /// continue dans le champ.
 /// </summary>
@@ -69,7 +69,10 @@ public sealed partial class ShellView
             case VirtualKey.C when _suggestIndex >= 0 && IsDown(VirtualKey.Control) && IsDown(VirtualKey.Shift):
                 if (_suggestItems[_suggestIndex].CopySecret is { } copySecret) RunSuggestion(copySecret);
                 e.Handled = true; break;
-            case VirtualKey.Enter when _suggestIndex >= 0: RunSuggestion(_suggestItems[_suggestIndex].Go); e.Handled = true; break;
+            case VirtualKey.Enter when _suggestIndex >= 0:
+                var open = _suggestItems[_suggestIndex].Go;
+                RunSuggestion(() => { open(); DispatcherQueue.TryEnqueue(FocusOpened); }); // le clavier suit, pour copier aussitôt
+                e.Handled = true; break;
             case VirtualKey.Escape: HideSuggestions(); e.Handled = true; break;
         }
     }
@@ -178,6 +181,8 @@ public sealed partial class ShellView
         if (_suggestItems.Count == 0) { HideSuggestions(); return; }
         PlaceSuggestions();
         _suggest.IsOpen = true;
+        // Entrée ouvre le premier résultat (1.0.1). « Créer un identifiant », seul dans la liste, se choisit toujours à la main.
+        if (q.Length > 0 && _suggestItems.Count > 1) { _suggestIndex = 0; _suggestItems[0].Row.Background = Theme.Hover; }
     }
 
     private void SuggestHeader(string text)

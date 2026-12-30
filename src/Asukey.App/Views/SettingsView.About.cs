@@ -59,10 +59,13 @@ public sealed partial class SettingsView
         foot.Children.Add(Link(T("Politique de confidentialité"), () => Open(SiteUrl + "/confidentialite.html")));
         foot.Children.Add(Link(T("Journal des versions"), () => Open(UpdateInfo.ChangelogUrl)));
         foot.Children.Add(Link(T("Guide de démarrage"), () => _ = GuideDialog.ShowAsync()));
+        foot.Children.Add(Link(T("Raccourcis clavier"), () => _ = ShortcutsDialog.ShowAsync(_host)));
         // Attribution demandée par la licence CC BY 4.0 de la liste des sites à clés d'accès (0.3.1).
         foot.Children.Add(Link(T("Sites à clés d'accès : liste de 2factorauth (CC BY 4.0)"), () => Open(Asukey.Core.Tools.PasskeyDirectory.SiteUrl)));
         // Icônes Lucide (0.3.1, licence ISC) : mention de la licence, aussi livrée dans Assets\Fonts\LICENSE-lucide.txt.
         foot.Children.Add(Link(T("Icônes : Lucide (licence ISC)"), () => Open("https://lucide.dev/license")));
+        // Lecture des QR codes 2FA (1.0.1) : Apache 2.0.
+        foot.Children.Add(Link(T("Lecture des QR codes : ZXing.Net (licence Apache 2.0)"), () => Open("https://github.com/micjahn/ZXing.Net")));
         // Police des titres (1.0.1, SIL OFL 1.1) : licence livrée dans Assets\Fonts\LICENSE-unbounded.txt.
         foot.Children.Add(Link(T("Police des titres : Unbounded (licence SIL OFL)"), () => Open("https://github.com/googlefonts/unbounded")));
         // Règles de mot de passe et pages de changement des sites (0.4.0) : licence MIT d'Apple, aussi dans tools/apple.

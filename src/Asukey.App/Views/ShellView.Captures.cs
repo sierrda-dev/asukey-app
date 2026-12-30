@@ -129,6 +129,13 @@ public sealed partial class ShellView
         await Dialog(() => NewItemDialog.PickAsync(), "nouvel-element");
         await Dialog(() => ItemEditor.EditAsync(_host, S.Get(Id("Nébula Mail"))!.Clone(), isNew: false), "modifier");
         await Dialog(() => ItemEditor.EditAsync(_host, S.NewItem(Categories.Card), isNew: true), "nouvelle-carte");
+        await CaptureQrAsync(window, Id("Nébula Mail"));
+        // Raccourcis de la fiche ouverte : même copie que le clic, et la page qui les liste.
+        Navigate("all"); Select(Id("Nébula Mail")); await Task.Delay(400);
+        var copies = _host.CopyCount;
+        CopyOpen("", ["username", "email"]); CopyOpen("", ["password"]); await ScreenAsync(window, "raccourci-copie", 300);
+        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"copies au clavier : {_host.CopyCount - copies} sur 2\n");
+        await Dialog(() => ShortcutsDialog.ShowAsync(_host), "raccourcis");
         await Dialog(() => AccountDialogs.ManageAsync(_host, this), "compte");
         await Dialog(() => AccountDialogs.OtherDeviceAsync(_host), "autre-appareil");
         await Dialog(() => ExtensionsDialog.ShowAsync(_host), "extension");
@@ -169,6 +176,42 @@ public sealed partial class ShellView
         Motion.Force = false;
     }
 
+    /// <summary>
+    /// Le QR code d'un faux site, dans une fenêtre cachée derrière asukey : le bouton de l'éditeur doit le lire quand même.
+    /// D'abord sans rien à l'écran, pour le message.
+    /// </summary>
+    private async Task CaptureQrAsync(MainWindow window, string id)
+    {
+        var item = S.Get(id)!.Clone(); item.Fields["totp"] = "JBSWY3DPEHPK3PXP";
+        async Task Scan(string name)
+        {
+            await Dialog(async () =>
+            {
+                var shown = ItemEditor.EditAsync(_host, item.Clone(), isNew: false);
+                await Task.Delay(700);
+                foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)) if (popup.Child is { } child) Press(child, T("Lire le QR code affiché à l'écran"), whole: true);
+                await shown;
+            }, name, 2500);
+            // QR code lu : l'éditeur demande avant d'abandonner la saisie.
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)) if (popup.Child is { } child) Press(child, T("Abandonner"), whole: true);
+            await Task.Delay(600);
+        }
+        await Scan("qr-absent");
+        const string Uri = "otpauth://totp/N%C3%A9bula:lea%40exemple.fr?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=N%C3%A9bula";
+        var m = new ZXing.QrCode.QRCodeWriter().encode(Uri, ZXing.BarcodeFormat.QR_CODE, 260, 260);
+        var bmp = new WriteableBitmap(m.Width, m.Height);
+        using (var px = bmp.PixelBuffer.AsStream())
+            for (var y = 0; y < m.Height; y++) for (var x = 0; x < m.Width; x++) { var v = m[x, y] ? (byte)0 : (byte)255; px.Write([v, v, v, 255]); }
+        var site = new Window { Content = new Grid { Background = Theme.White, Children = { new Image { Source = bmp, Width = 260, Height = 260 } } } };
+        var (p, s) = (window.AppWindow.Position, window.AppWindow.Size);
+        site.AppWindow.MoveAndResize(new(p.X + s.Width / 2 - 250, p.Y + s.Height / 2 - 250, 500, 500));
+        site.Activate(); await Task.Delay(800); window.Activate(); await Task.Delay(500);
+        var (result, uri) = await OtpScan.FindAsync(_host, window);
+        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"QR code derrière la fenêtre : {result}, {(uri == Uri ? "bon lien" : "lien différent")}\n");
+        await Scan("qr-lu");
+        site.Close();
+    }
+
     /// <summary>Suki partout : la pilule au-dessus du bureau, page par page.</summary>
     private async Task CapturePillAsync(MainWindow window)
     {
@@ -206,7 +249,7 @@ public sealed partial class ShellView
         await SavePixelsAsync($"{++_shots:00}-{name}", new(r.X - 40, r.Y - 40, r.Width + 80, r.Height + 80));
     }
 
-    private static Task SavePixelsAsync(string file, Windows.Graphics.RectInt32 r) => WritePngAsync(file, Gdi.Screen(r.X, r.Y, r.Width, r.Height), r.Width, r.Height);
+    private static Task SavePixelsAsync(string file, Windows.Graphics.RectInt32 r) => WritePngAsync(file, Native.ScreenPixels(r.X, r.Y, r.Width, r.Height), r.Width, r.Height);
 
     private static async Task WritePngAsync(string file, byte[] pixels, int width, int height)
     {
@@ -277,9 +320,10 @@ public sealed partial class ShellView
     }
 
     /// <summary>Ouvre une boîte de dialogue, la capture, puis la ferme.</summary>
-    private async Task Dialog(Func<Task> open, string name)
+    private async Task Dialog(Func<Task> open, string name, int wait = 0)
     {
         var shown = open();
+        await Task.Delay(wait);
         await ShotAsync(App.Window, name);
         foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot))
             if (popup.Child is { } child && Find<ContentDialog>(child) is { } dialog) dialog.Hide();
@@ -296,17 +340,17 @@ public sealed partial class ShellView
 
     /// <summary>L'écran lui-même, avec Mica, les fenêtres flottantes et le mouvement : pendant l'animation, puis une fois finie.</summary>
     /// <summary>Appuie sur le premier bouton « Copier » de ce champ.</summary>
-    private static void Press(DependencyObject root, string field)
+    private static void Press(DependencyObject root, string field, bool whole = false)
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {
             var child = VisualTreeHelper.GetChild(root, i);
-            if (child is Button b && AutomationProperties.GetName(b).StartsWith(T("Copier {0}", field), StringComparison.Ordinal))
+            if (child is Button b && (whole ? new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b).GetName() == field : AutomationProperties.GetName(b).StartsWith(T("Copier {0}", field), StringComparison.Ordinal)))
             {
                 ((Microsoft.UI.Xaml.Automation.Provider.IInvokeProvider)new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(b)).Invoke();
                 return;
             }
-            Press(child, field);
+            Press(child, field, whole);
         }
     }
 
@@ -320,34 +364,9 @@ public sealed partial class ShellView
         {
             await Task.Delay((int)Math.Max(1, at - clock.ElapsedMilliseconds));
             var ms = clock.ElapsedMilliseconds;
-            shots.Add(($"ecran-{name}-{(at == times[^1] ? "fin" : ms.ToString("0000", System.Globalization.CultureInfo.InvariantCulture))}", Gdi.Screen(p.X, p.Y, s.Width, s.Height)));
+            shots.Add(($"ecran-{name}-{(at == times[^1] ? "fin" : ms.ToString("0000", System.Globalization.CultureInfo.InvariantCulture))}", Native.ScreenPixels(p.X, p.Y, s.Width, s.Height)));
         }
         foreach (var (file, pixels) in shots) await WritePngAsync(file, pixels, s.Width, s.Height);
-    }
-
-    private static class Gdi
-    {
-        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetDC(nint w);
-        [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int ReleaseDC(nint w, nint dc);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleDC(nint dc);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint CreateCompatibleBitmap(nint dc, int w, int h);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern nint SelectObject(nint dc, nint o);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool BitBlt(nint to, int x, int y, int w, int h, nint from, int fx, int fy, uint op);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern int GetDIBits(nint dc, nint bmp, uint start, uint lines, byte[] bits, int[] info, uint usage);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteObject(nint o);
-        [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteDC(nint dc);
-
-        public static byte[] Screen(int x, int y, int w, int h)
-        {
-            var screen = GetDC(0); var dc = CreateCompatibleDC(screen); var bmp = CreateCompatibleBitmap(screen, w, h);
-            var old = SelectObject(dc, bmp);
-            BitBlt(dc, 0, 0, w, h, screen, x, y, 0x40CC0020); // SRCCOPY | CAPTUREBLT
-            SelectObject(dc, old);
-            var bits = new byte[w * h * 4];
-            _ = GetDIBits(dc, bmp, 0, (uint)h, bits, [40, w, -h, 1 | (32 << 16), 0, 0, 0, 0, 0, 0], 0); // BITMAPINFOHEADER, 32 bits, de haut en bas
-            DeleteObject(bmp); DeleteDC(dc); _ = ReleaseDC(0, screen);
-            return bits;
-        }
     }
 
     private static async Task SaveAsync(FrameworkElement e, string name)

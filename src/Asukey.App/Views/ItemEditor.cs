@@ -66,6 +66,13 @@ internal static class ItemEditor
         return g;
     }
 
+    /// <summary>« Exemple, lea@exemple.fr » : à qui appartient le QR code lu, pour vérifier d'un coup d'œil.</summary>
+    private static string OtpOwner(string uri)
+    {
+        var c = Totp.Parse(uri);
+        return string.Join(", ", new[] { c.Issuer, c.Account }.Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase));
+    }
+
     /// <summary>Bloc précédé d'un trait fin.</summary>
     private static Border Block(UIElement child) => new() { Child = child, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0) };
 
@@ -303,7 +310,33 @@ internal static class ItemEditor
                         tick.Tick += (_, _) => Show();
                         tb.Loaded += (_, _) => tick.Start();
                         tb.Unloaded += (_, _) => tick.Stop();
-                        fields.Children.Add(FieldRow(Label(d.Label), tb, info, see));
+                        // Lire le QR code du site (1.0.1), au lieu de chercher la clé écrite en toutes lettres. Le résultat se dit
+                        // sous le champ : une autre fenêtre attendrait la fermeture de l'éditeur.
+                        var said = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
+                        AutomationProperties.SetLiveSetting(said, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+                        Button scan = null!;
+                        scan = Ui.IconButton("\uE021", T("Lire le QR code affiché à l'écran"), () => host.Run(ScanAsync()), Theme.AccentText);
+                        async Task ScanAsync()
+                        {
+                            scan.IsEnabled = false;
+                            try
+                            {
+                                var (result, uri) = await OtpScan.FindAsync(host, App.Window);
+                                if (uri != null) tb.Password = uri;
+                                said.Text = result switch
+                                {
+                                    OtpQrResult.Found => OtpOwner(uri!) is { Length: > 0 } who ? T("QR code lu : {0}. Enregistre pour le garder.", who) : T("QR code lu. Enregistre pour le garder."),
+                                    OtpQrResult.Several => T("Plusieurs QR codes 2FA sont à l'écran. Garde seulement celui de ce compte, puis réessaie."),
+                                    OtpQrResult.Export => T("Ce QR code est un export de Google Authenticator. Affiche plutôt celui du site, dans ses réglages de sécurité."),
+                                    _ => T("Aucun QR code 2FA trouvé. Affiche celui du site en entier à l'écran, puis réessaie."),
+                                };
+                                said.Foreground = result == OtpQrResult.Found ? Theme.Good : Theme.Warn;
+                                said.Visibility = Visibility.Visible;
+                                Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(said)?.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
+                            }
+                            finally { scan.IsEnabled = true; }
+                        }
+                        fields.Children.Add(FieldRow(Label(d.Label), Ui.V(0, tb, said), info, scan, see));
                         inputs[d.Key] = () => tb.Password.Trim();
                         break;
                     }
