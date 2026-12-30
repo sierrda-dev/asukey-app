@@ -245,6 +245,20 @@ internal static class Theme
     public static SolidColorBrush BadFill => Hc(HcText, B(0xFFC42B1C, 0xFFD13438));
     // Étapes de la sécurité de connexion (0.4.1), une fois configurées : mot de passe orange, 2FA jaune, clé d'accès verte.
     // 1.0.0 : disques pleins, mêmes couleurs en clair et en sombre, coche foncée dessus.
+    /// <summary>Clé d'accès sur une fiche (1.0.1) : le violet du logo, et un dégradé qui part de rien, passe par le rose et finit en violet pâle.</summary>
+    public static SolidColorBrush PasskeyInk => Hc(HcLink, B(0xFF6A45F5, 0xFFB3A2FF));
+    public static Brush PasskeyGlow
+    {
+        get
+        {
+            if (HighContrast) return Transparent;
+            var g = new LinearGradientBrush { StartPoint = new(0, 0.5), EndPoint = new(1, 0.5) };
+            foreach (var (at, light, dark) in new[] { (0.30, 0x00FFE3ECu, 0x00FF8FB4u), (0.62, 0xFFFFEDF3u, 0x24FF8FB4u), (1.0, 0xFFE4DEFFu, 0x5C6A45F5u) })
+                g.GradientStops.Add(new GradientStop { Offset = at, Color = C(Dark ? dark : light) });
+            return g;
+        }
+    }
+
     public static SolidColorBrush StepPassword => Hc(HcText, new(C(0xFFF08C1A)));
     public static SolidColorBrush StepTwoFactor => Hc(HcText, new(C(0xFFF2C230)));
     public static SolidColorBrush StepPasskey => Hc(HcText, new(C(0xFF3CB867)));

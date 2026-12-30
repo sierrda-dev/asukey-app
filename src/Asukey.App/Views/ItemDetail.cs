@@ -173,8 +173,9 @@ public sealed class ItemDetail : Grid
                 var created = p.Created > 0 ? T("créée {0}", Moment(DateTimeOffset.FromUnixTimeMilliseconds(p.Created).ToLocalTime())) : T("Clé d'accès");
                 var site = Watchtower.HostOf(it.Field("url"));
                 var sub = site.Length > 0 && !site.EndsWith(p.RpId, StringComparison.OrdinalIgnoreCase) ? $"{created} · {p.RpId}" : created;
-                var row = RowShell(Ui.V(0, FieldLabel(T("Clé d'accès")), Ui.Text(sub, 15)));
-                var pkIcon = Ui.Icon("\uE8D7", 16, Theme.AccentText); // toujours visible
+                var label = FieldLabel(T("Clé d'accès")); label.Foreground = Theme.PasskeyInk;
+                var row = RowShell(Ui.V(0, label, Ui.Text(sub, 15)));
+                var pkIcon = Ui.Icon("\uE8D7", 20, Theme.PasskeyInk); // toujours visible
                 pkIcon.Margin = new Thickness(0, 0, 6, 0);
                 ToolTipService.SetToolTip(pkIcon, p.UserName.Length > 0 ? T("Clé d'accès pour {0} sur {1}", p.UserName, p.RpId) : p.RpId);
                 var pk = p;
@@ -187,7 +188,7 @@ public sealed class ItemDetail : Grid
                         var c = it.Clone(); c.Passkeys!.RemoveAll(x => x.Id == pk.Id); _host.Run(_host.VaultAsync(() => s.Upsert(c)));
                     }),
                 ]);
-                fields.Children.Insert(at++, row);
+                fields.Children.Insert(at++, PasskeyGlow(row));
             }
         }
         foreach (var (label, value, pin) in websites) fields.Children.Add(WebsiteRow(label.Trim().Length > 0 ? label : T("Site web"), value, pin));
@@ -480,11 +481,10 @@ public sealed class ItemDetail : Grid
     }
 
     /// <summary>
-    /// « Sécurité de connexion » (0.4.1, piste « Parcours ») : un seul bloc par identifiant, sans cadre depuis la
-    /// 1.0.0. En haut, le niveau ; en dessous, trois étapes reliées : mot de passe, 2FA, clé d'accès. Une étape configurée est un disque
-    /// plein de sa couleur (orange, jaune, vert) avec une coche ; une étape absente reste un cercle en pointillé gris. L'action unique est
-    /// l'étape manquante elle-même : cercle en pointillé bleu avec un « + », la clé d'accès d'abord, sinon la 2FA, et
-    /// seulement si le site l'accepte. Rien à faire au niveau maximal. Le détail s'ouvre au survol ou au clic du titre.
+    /// « Sécurité de connexion » : une carte claire par identifiant (1.0.1, avant une pilule violette). En haut, le niveau et ce
+    /// qu'il veut dire ; en dessous, trois colonnes : mot de passe, 2FA, clé d'accès. Le trait d'une protection en place prend sa
+    /// couleur (orange, jaune, vert), les autres restent gris. Une seule action, « Ajouter » : la clé d'accès d'abord, sinon
+    /// la 2FA, et seulement si le site l'accepte. Rien à faire au niveau maximal.
     /// Clic droit sur l'étape à ajouter : « Ne plus proposer » (rangé avec les alertes ignorées de la Sentinelle).
     /// </summary>
     private StackPanel? SignInSecurity(VaultItem it, bool canEdit)
@@ -515,68 +515,50 @@ public sealed class ItemDetail : Grid
         var detail = string.Join("\n", line, "", PkState(), TfaState());
 
         // Couleur de chaque étape, seulement une fois configurée (choix de design du 12 déc.) : orange, jaune, vert.
-        var steps = new (string Label, bool On, SolidColorBrush Color, string State)[]
+        var steps = new (string Label, string Glyph, bool On, SolidColorBrush Color, string State)[]
         {
-            (T("Mot de passe"), hasPw, Theme.StepPassword, T("Mot de passe")),
-            ("2FA", has2fa, Theme.StepTwoFactor, TfaState()),
-            (T("Clé d'accès"), hasPk, Theme.StepPasskey, PkState()),
+            (T("Mot de passe"), "\uE72E", hasPw, Theme.StepPassword, hasPw ? T("En place") : T("Aucun")),
+            (T("Code 2FA"), "\uE916", has2fa, Theme.StepTwoFactor, has2fa ? T("En place") : tfaOpen ? T("Possible ici") : T("Aucun")),
+            (T("Clé d'accès"), "\uE8D7", hasPk, Theme.StepPasskey, hasPk ? T("En place") : pkOpen ? T("Possible ici") : T("Aucune")),
         };
 
-        // Titre : le niveau ; un clic ouvre le détail (le survol montre le même texte).
-        var info = new Button
-        {
-            Content = new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }, Padding = new Thickness(6, 2, 6, 3), Margin = new Thickness(-6, 0, 0, 0),
-            CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
-            Flyout = new Flyout { Content = new TextBlock { Text = detail, TextWrapping = TextWrapping.Wrap, MaxWidth = 320, FontSize = Theme.Body } },
-        };
-        Ui.Paint(info, Theme.Transparent, Theme.Hover, Theme.Ink);
-        ToolTipService.SetToolTip(info, detail);
-        AutomationProperties.SetName(info, T("Sécurité de connexion") + " : " + title + ". " + detail.Replace("\n", " ", StringComparison.Ordinal));
+        // En-tête : le niveau, et ce qu'il veut dire. Le détail complet se lit au survol.
+        var head = Ui.V(1, new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink },
+            new TextBlock { Text = line, FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
+        ToolTipService.SetToolTip(head, detail);
+        AutomationProperties.SetHeadingLevel(head.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        AutomationProperties.SetName(head.Children[0], T("Sécurité de connexion") + " : " + title);
+        var signs = new List<FrameworkElement>(); // les icônes, retirées quand la place manque
 
-        // Étape : disque de 24 px et son nom à côté.
+        // Une protection : un trait de sa couleur si elle est en place, son icône, son nom et son état.
         FrameworkElement Step(int i)
         {
             var s = steps[i];
             var isAction = i == actionAt;
-            FrameworkElement dot;
-            if (s.On)
-                dot = new Border
-                {
-                    Width = 24, Height = 24, CornerRadius = new CornerRadius(12),
-                    Background = hc ? Theme.Transparent : s.Color, BorderBrush = Theme.IdInk, BorderThickness = new Thickness(hc ? 1 : 0),
-                    Child = Ui.Icon("\uE73E", 14, hc ? Theme.IdInk : new SolidColorBrush(Theme.Parse("#1F1604"))),
-                };
-            else
+            var bar = new Border { Height = 4, CornerRadius = Theme.Pill(4), Background = s.On ? s.Color : Theme.Line2, Margin = new Thickness(0, 0, 0, 12) };
+            var sign = new Border
             {
-                var g = new Grid { Width = 24, Height = 24 };
-                g.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
-                {
-                    Width = 24, Height = 24, StrokeThickness = 1.5, Stroke = isAction ? Theme.IdAction : Theme.IdMuted,
-                    StrokeDashArray = new DoubleCollection { 2, 2 },
-                });
-                if (isAction) g.Children.Add(Ui.Icon("\uE710", 12, Theme.IdAction));
-                dot = g;
-            }
-            var label = new TextBlock
-            {
-                Text = s.Label, FontSize = Theme.Caption + 1, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
-                FontWeight = s.On || isAction ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
-                Foreground = s.On ? Theme.IdInk : isAction ? Theme.IdAction : Theme.IdMuted,
+                Width = 32, Height = 32, CornerRadius = new CornerRadius(10), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
+                Background = hc ? Theme.Transparent : s.On ? Theme.Soft(s.Color, Theme.Dark ? (byte)0x33 : (byte)0x2E) : Theme.Tonal,
+                Child = Ui.Icon(s.Glyph, 16, s.On ? Theme.Ink : isAction ? Theme.AccentText : Theme.Muted),
             };
-            dot.VerticalAlignment = VerticalAlignment.Center;
-            var col = Ui.H(8, dot, label);
-            col.VerticalAlignment = VerticalAlignment.Center;
+            signs.Add(sign);
+            var name = new TextBlock { Text = s.Label, FontSize = Theme.Body, FontWeight = s.On || isAction ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, Foreground = s.On || isAction ? Theme.Ink : Theme.Muted, TextTrimming = TextTrimming.CharacterEllipsis };
+            var state = new TextBlock { Text = isAction ? T("Ajouter") : s.State, FontSize = Theme.Caption, Foreground = isAction ? Theme.AccentText : Theme.Muted, FontWeight = isAction ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal, TextTrimming = TextTrimming.CharacterEllipsis };
+            var words = Ui.V(0, name, state); words.VerticalAlignment = VerticalAlignment.Center;
+            var line2 = new Grid { ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, Children = { sign, words } };
+            Grid.SetColumn(words, 1);
+            var col = new StackPanel { Children = { bar, line2 } };
             if (!isAction)
             {
-                ToolTipService.SetToolTip(col, s.State);
-                AutomationProperties.SetName(col, s.State);
+                AutomationProperties.SetName(name, s.Label + ", " + s.State); AutomationProperties.SetAccessibilityView(state, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
                 return col;
             }
 
             var kind = i == 2 ? "passkey" : "twofa";
-            // Le survol déborde de 6 px autour de l'étape, qui reste alignée avec les autres.
-            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-            Ui.Paint(b, Theme.Transparent, Theme.IdHover, Theme.IdAction);
+            // Le survol déborde de 6 px autour d'elle, qui reste alignée avec les autres.
+            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             if (kind == "passkey" && pkGo is { } go)
             {
                 b.Click += (_, _) => _ = Windows.System.Launcher.LaunchUriAsync(go);
@@ -605,29 +587,21 @@ public sealed class ItemDetail : Grid
             return b;
         }
 
-        // Pilule de la couleur du compte : les étapes sur une ligne, un trait entre deux. Faute de place, les traits s'effacent.
-        var track = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Center };
-        var links = new List<Border>();
+        // Une carte claire, trois colonnes égales (1.0.1) : la ligne du haut se remplit de couleur à mesure que le compte est protégé.
+        var track = new Grid { ColumnSpacing = 14, Margin = new Thickness(0, 14, 0, 0) };
         for (var i = 0; i < steps.Length; i++)
         {
-            if (i > 0)
-            {
-                track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var link = new Border { Height = 2, CornerRadius = new CornerRadius(1), Background = Theme.IdRule, VerticalAlignment = VerticalAlignment.Center };
-                Grid.SetColumn(link, track.ColumnDefinitions.Count - 1); track.Children.Add(link); links.Add(link);
-            }
-            track.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            track.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var part = Step(i);
-            Grid.SetColumn(part, track.ColumnDefinitions.Count - 1); track.Children.Add(part);
+            Grid.SetColumn(part, i); track.Children.Add(part);
         }
-        var pill = new Border
+        var card = new Border
         {
-            MinHeight = Theme.DockHeight, CornerRadius = Theme.Pill(Theme.DockHeight), Background = Theme.IdFill, BorderBrush = Theme.IdLine, BorderThickness = new Thickness(1),
-            Padding = new Thickness(15, 6, 21, 6), Margin = new Thickness(0, 0, 0, 26), Child = track,
+            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(18),
+            Padding = new Thickness(18, 14, 18, 16), Margin = new Thickness(0, 22, 0, 26), Child = Ui.V(0, head, track),
         };
-        pill.SizeChanged += (_, e) => { foreach (var link in links) link.Opacity = e.NewSize.Width < 350 ? 0 : 1; };
-        info.Margin = new Thickness(-6, 20, 0, 10);
-        return new StackPanel { Children = { Ui.Rule(), info, pill } };
+        card.SizeChanged += (_, e) => { foreach (var sign in signs) sign.Visibility = e.NewSize.Width < 440 ? Visibility.Collapsed : Visibility.Visible; };
+        return new StackPanel { Children = { card } };
     }
 
     private static string IssueLabel(string code) => code switch
@@ -984,6 +958,13 @@ public sealed class ItemDetail : Grid
         if (content is FrameworkElement fe) fe.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(content);
         return g;
+    }
+
+    /// <summary>Une clé d'accès se repère d'un coup d'œil (1.0.1) : un dégradé rose puis violet arrive sous sa ligne, depuis la droite.</summary>
+    private static Grid PasskeyGlow(Grid row)
+    {
+        var glow = new Border { Background = Theme.PasskeyGlow, CornerRadius = Theme.RadiusControl, Margin = row.Margin, IsHitTestVisible = false };
+        return new Grid { Children = { glow, row } };
     }
 
     private static TextBlock FieldLabel(string text) => new() { Text = text, FontSize = Theme.Caption, Foreground = Theme.Muted };

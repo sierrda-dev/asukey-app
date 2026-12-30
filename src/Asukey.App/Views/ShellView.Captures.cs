@@ -106,7 +106,13 @@ public sealed partial class ShellView
         window.Suki.Say(T("Mot de passe copié")); await Shot("message-copie"); await Task.Delay(2500);
         _host.Breaches = null; InvalidateReport(); CurrentReport(); Select(Id("Marché Vert"));
         Select(S.Items.First(i => i.Category == "card").Id); await Shot("fiche-carte");
-        await Menu(_filterButton, "filtrer");
+        await Menu(_filterButton, "filtrer"); await Menu(_sortButton, "trier");
+        _only = "twofa"; UpdateFilterButton(); RefreshList(); await Shot("filtre-2fa"); _only = null; UpdateFilterButton();
+        (_sort, _reversed) = ("frequent", false); RefreshList(); await Shot("tri-frequent"); (_sort, _reversed) = ("updated", false); RefreshList();
+        // Une clé d'accès sur une fiche : son dégradé, et la carte des connexions au niveau maximal.
+        var keyed = S.Get(Id("Nébula Mail"))!.Clone(); keyed.Passkeys = [new PasskeyRecord { Id = "cap", RpId = "nebula.example", UserName = "camille", Created = DateTimeOffset.UtcNow.AddDays(-2).ToUnixTimeMilliseconds() }];
+        await _host.VaultAsync(() => S.Upsert(keyed)); Select(keyed.Id); await Shot("fiche-cle-acces");
+        var plain = keyed.Clone(); plain.Passkeys = null; await _host.VaultAsync(() => S.Upsert(plain)); Select(plain.Id);
         _filterButton.Flyout.ShowAt(_filterButton);
         if ((_filterButton.Flyout as Flyout)?.Content is ActionList filters && filters.TryPress(T("Autres catégories"))) await ScreenAsync(window, "filtrer-autres");
         _filterButton.Flyout.Hide(); await Task.Delay(300);
@@ -117,7 +123,7 @@ public sealed partial class ShellView
         await Menu(_sideBottom.Children.OfType<Button>().Last(), "menu-profil");
         Navigate("vault:" + S.Vaults[1].Id); await Shot("coffre");
         Navigate("tag:" + AllTags()[0]); await Shot("tag");
-        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = "";
+        Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = ""; Search.Focus(FocusState.Pointer); await Task.Delay(300); await ScreenAsync(window, "recherche-bleue", 400); _side.Children.OfType<Button>().FirstOrDefault()?.Focus(FocusState.Programmatic); await ScreenAsync(window, "recherche-apres", 400); Search.Text = "";
         Navigate("archived"); await Shot("archives");
         Navigate("watchtower"); await Shot("sentinelle"); await Menu(_newItem, "sentinelle-nouvel-element");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");

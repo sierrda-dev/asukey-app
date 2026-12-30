@@ -49,8 +49,8 @@ public static class V101SukiTests
         var order = new List<string> { "a", "archivé", "b", "c" };
         HomeLayout.Arrange(order, ["c", "inconnu", "a", "b"]);
         Assert.Equal("c,archivé,a,b", string.Join(',', order));
-        for (var i = 0; i < 20; i++) home.Viewed("n" + i);
-        Assert.Equal(12, home.RecentItems.Count);
+        for (var i = 0; i < 220; i++) home.Viewed("n" + i);
+        Assert.Equal(200, home.RecentItems.Count);
 
         items[0].Custom.Add(new CustomField { Id = "c1", Label = "PIN", Value = "0000" });
         Assert.True(home.TogglePin("Nébula Mail", "password"));
@@ -63,6 +63,20 @@ public static class V101SukiTests
         var saved = System.Text.Json.JsonSerializer.Deserialize<HomeLayout>(System.Text.Json.JsonSerializer.Serialize(home))!.Clean();
         Assert.Equal(string.Join(',', home.Pins), string.Join(',', saved.Pins));
         Assert.Equal(1, saved.Hidden.Count);
+    }
+
+    [Test("Liste : cinq tris, dans les deux sens, les éléments jamais ouverts à la fin")]
+    public static void Sorting()
+    {
+        var items = new[] { ("b", "Été", 1, 9), ("a", "Abri", 3, 2), ("c", "zoo", 2, 5), ("d", "Mer", 4, 1) }
+            .Select(x => new VaultItem { Id = x.Item1, Title = x.Item2, Created = x.Item3, Updated = x.Item4 }).ToList();
+        var seen = new HomeLayout(); foreach (var id in new[] { "c", "c", "c", "a", "b", "b", "a", "c" }) seen.Viewed(id);
+        string By(string sort, bool reverse) => string.Concat(ItemSort.Apply(items, sort, reverse, seen, System.Globalization.CultureInfo.GetCultureInfo("fr-FR")).Select(i => i.Id));
+        Assert.Equal("abdc", By(ItemSort.Title, false)); Assert.Equal("cdba", By(ItemSort.Title, true));
+        Assert.Equal("dacb", By(ItemSort.Created, false)); Assert.Equal("bcad", By(ItemSort.Created, true));
+        Assert.Equal("bcad", By(ItemSort.Updated, false)); Assert.Equal("dacb", By(ItemSort.Updated, true));
+        Assert.Equal("cabd", By(ItemSort.Recent, false)); Assert.Equal("bacd", By(ItemSort.Recent, true));
+        Assert.Equal("cabd", By(ItemSort.Frequent, false)); Assert.Equal("abcd", By(ItemSort.Frequent, true));
     }
 
     [Test("Suki : trouve le bon élément, ou demande de choisir")]

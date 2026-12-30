@@ -31,6 +31,8 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Plus simple à lire** : Suki, la mascotte, n’est pas dans cette version, ni dans l’extension. Ses conseils utiles restent là où tu en as besoin.
   - **Sur une fiche** : quand un mot de passe a fuité, est trop faible ou sert à plusieurs sites, asukey le dit en tête de la fiche, avec « Le changer » et « Ignorer ». Plusieurs problèmes forment une liste.
   - **Des menus en liste** : « Nouvel élément », « Filtrer » et « Options » s’ouvrent juste sous leur bouton, avec une icône de couleur par ligne. La page ne bouge plus.
+  - **Fiche** : une clé d’accès se repère à son dégradé violet, et une carte claire montre ce qui protège la connexion (mot de passe, code 2FA, clé d’accès).
+  - **Compte** : plus de pilule en bas de la barre latérale. Ta photo, ton nom, et un point de couleur pour la synchronisation.
   - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo. Sur l’accueil, les champs épinglés deviennent bleu vif, et un trait jaune montre le temps qui reste à un code 2FA.
 - **Une recherche rapide qui comprend tes demandes** : appelle-la depuis n’importe quelle application avec **Ctrl+Maj+Espace**, ou d’un clic sur l’icône d’asukey près de l’heure. Elle s’ouvre au-dessus de ce que tu fais, puis te rend le clavier.
   - **Demande** : « code » et le nom d’un site, « un mot de passe solide », « ajoute une carte », « qu’est-ce qui expire bientôt ? ». Elle propose, Entrée copie ou ouvre. Rien n’est copié avant.
@@ -48,7 +50,9 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Les codes 2FA et le score de la Sentinelle changent en faisant rouler leurs chiffres. Si Windows coupe les animations, tout s’affiche d’un coup.
   - Les éléments s’effacent en douceur sous l’en-tête quand tu fais défiler.
   - **Au clavier** : dans une fiche ouverte, Ctrl+C copie l’identifiant, Ctrl+Maj+C le mot de passe, Ctrl+Alt+C le code 2FA, et Ctrl+E la modifie. Maj+F1 montre tous les raccourcis.
-  - **Recherche** : Entrée ouvre le premier résultat, sans passer par les flèches.
+  - **Trier** : par titre, date de création, date de modification, fréquence ou dernier usage, dans les deux sens. asukey retient ton choix.
+  - **Filtrer** : en plus des catégories, seulement les éléments avec une clé d’accès, avec un code 2FA, ou à changer.
+  - **Recherche** : le champ devient bleu pendant que tu cherches. Entrée ouvre le premier résultat, sans passer par les flèches.
   - **Fiche** : elle ne remonte plus en haut quand tu ajoutes un favori ou quand la synchronisation passe.
 - **Modifier un élément** : la clé de la 2FA est masquée, comme un mot de passe. L’œil l’affiche, et le code affiché suit l’heure.
   - **Ajouter une 2FA sans recopier la clé** : asukey lit le QR code du site à l’écran, même derrière sa fenêtre, ou dans une image copiée, après ton accord. Tout se passe sur ton ordinateur.

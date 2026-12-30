@@ -1,6 +1,7 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
+using Asukey.Core.Settings;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -103,21 +104,22 @@ public sealed partial class ShellView
     }
 
     /// <summary>
-    /// « Filtrer » (1.0.0) : un seul bouton pour les catégories et le tri. Il porte le nom de la catégorie
+    /// « Filtrer » (1.0.0) : les catégories, et ce que les éléments ont ou demandent (1.0.1). Il porte le nom de la catégorie
     /// choisie, dans la couleur d'accent, pour qu'un filtre actif se voie.
     /// </summary>
     private void UpdateFilterButton()
     {
-        var active = _category != null;
-        var label = _category != null ? Ui.CategoryLabel(_category) : T("Filtrer");
+        var active = _category != null || _only != null;
+        var label = !active ? T("Filtrer") : string.Join(", ", new[] { _category != null ? Ui.CategoryLabel(_category) : null, _only != null ? OnlyLabel(_only) : null }.Where(x => x != null));
+        NameSort();
         var ink = active ? Theme.AccentText : Theme.Ink2;
         _filterButton.Content = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis };
-        AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer et trier"));
+        AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer"));
     }
 
     /// <summary>
     /// Menu « Filtrer » (1.0.0), rempli à chaque ouverture : les catégories présentes dans la vue, les plus fournies
-    /// d'abord dans la limite de cinq (le reste derrière « Autres », dans le même menu), puis l'ordre de la liste.
+    /// d'abord dans la limite de cinq (le reste derrière « Autres », dans le même menu), puis « Seulement ».
     /// </summary>
     private void FillFilterMenu(ActionList m)
     {
@@ -142,16 +144,53 @@ public sealed partial class ShellView
                 foreach (var c in present.Except(shown)) p.Add($"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(c));
             }), stay: true);
         }
-        m.Separator();
-        foreach (var (key, label, tip, glyph) in new[]
+        // Seulement ce qui existe dans la vue, avec son nombre.
+        var scope = Scope().Where(i => _category == null || i.Category == _category).ToList();
+        var only = new[] { ("passkey", "\uE8D7"), ("twofa", "\uE916"), ("change", "\uE7BA") }.Select(o => (Key: o.Item1, Glyph: o.Item2, Count: scope.Count(i => Fits(i, o.Item1)))).Where(o => o.Count > 0 || o.Key == _only).ToList();
+        if (only.Count == 0) return;
+        m.Header(T("Seulement"));
+        foreach (var o in only)
+            m.Add($"{OnlyLabel(o.Key)} ({o.Count})", o.Glyph, () => { _only = _only == o.Key ? null : o.Key; UpdateFilterButton(); RefreshList(); if (BulkActive) ShowBulk(); }, on: _only == o.Key);
+    }
+
+    private static string OnlyLabel(string key) => key switch { "passkey" => T("Avec une clé d'accès"), "twofa" => T("Avec un code 2FA"), _ => T("À changer") };
+
+    /// <summary>Menu du tri (1.0.1) : le critère, puis son sens. Il reste ouvert, la liste se range derrière lui.</summary>
+    private void FillSortMenu(ActionList m)
+    {
+        if (_host.Session == null) return;
+        void Choose(string sort, bool reversed)
         {
-            ("updated", T("Modifié"), T("Trier par date de modification"), "\uE81C"), ("created", T("Créé"), T("Trier par date de création"), "\uE823"),
-            ("title", T("Titre"), T("Trier par titre"), "\uE8D2"),
-        })
-        {
-            var k = key;
-            m.Add(tip, glyph, () => { _sort = k; RefreshList(); }, on: _sort == k);
+            (_sort, _reversed) = (sort, reversed);
+            (_host.Settings.ListSort, _host.Settings.ListReversed) = (sort, reversed);
+            _host.SaveSettings(); RefreshList(); NameSort();
+            m.Refill(FillSortMenu, quiet: true);
         }
+        var n = Filtered().Count;
+        m.Header(n == 1 ? T("1 élément classé par") : T("{0} éléments classés par", n));
+        foreach (var (key, glyph) in new[] { (ItemSort.Title, "\uE8D2"), (ItemSort.Created, "\uE823"), (ItemSort.Updated, "\uE70F"), (ItemSort.Frequent, "\uE945"), (ItemSort.Recent, "\uE81C") })
+            m.Add(SortLabel(key), glyph, () => { if (_sort != key) Choose(key, false); }, on: _sort == key, stay: true);
+        m.Separator();
+        var (first, last) = _sort switch
+        {
+            ItemSort.Title => (T("De A à Z"), T("De Z à A")),
+            ItemSort.Frequent => (T("Le plus utilisé en premier"), T("Le moins utilisé en premier")),
+            _ => (T("Le plus récent en premier"), T("Le plus ancien en premier")),
+        };
+        m.Add(first, "\uE70D", () => { if (_reversed) Choose(_sort, false); }, on: !_reversed, stay: true);
+        m.Add(last, "\uE70E", () => { if (!_reversed) Choose(_sort, true); }, on: _reversed, stay: true);
+    }
+
+    private static string SortLabel(string key) => key switch
+    {
+        ItemSort.Title => T("Titre"), ItemSort.Created => T("Date de création"), ItemSort.Frequent => T("Fréquemment utilisé"),
+        ItemSort.Recent => T("Récemment utilisé"), _ => T("Date de modification"),
+    };
+
+    private void NameSort()
+    {
+        var name = T("Trier : {0}", SortLabel(_sort));
+        AutomationProperties.SetName(_sortButton, name); ToolTipService.SetToolTip(_sortButton, name);
     }
 
     private void Navigate(string tag, bool record = true)

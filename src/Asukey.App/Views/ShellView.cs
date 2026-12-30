@@ -1,5 +1,6 @@
 ﻿using Asukey.App.Services;
 using Asukey.Core.Model;
+using Asukey.Core.Settings;
 using Asukey.Core.Security;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
@@ -54,7 +55,10 @@ public sealed partial class ShellView : Grid
     // État
     private string _filter = "all";
     private string? _category;           // filtre « Toutes les catégories »
-    private string _sort = "updated";    // updated (groupes par mois) | title | created
+    private string _sort = ItemSort.Updated; // gardé dans les réglages (1.0.1)
+    private bool _reversed;
+    private string? _only;                   // « Seulement » : passkey | twofa | change
+    private Button _sortButton = null!;
     private string? _selected;
     private WatchtowerReport? _report;
     private readonly List<DispatcherTimerSlim> _otpTimers = [];
@@ -154,13 +158,19 @@ public sealed partial class ShellView : Grid
         Brush searchBorder = Theme.SearchLine;
         Brush searchBg = Theme.HighContrast ? Theme.Surface : Theme.Dark ? Theme.Soft(Theme.White, 0x14) : Theme.White;
         foreach (var k in new[] { "TextControlBorderBrush", "TextControlBorderBrushPointerOver" }) Search.Resources[k] = searchBorder;
-        Search.Resources["TextControlBorderBrushFocused"] = Theme.Ink;
         Search.Resources["TextControlBackground"] = searchBg;
         Search.Resources["TextControlBackgroundPointerOver"] = Theme.HighContrast || !Theme.Dark ? searchBg : Theme.Soft(Theme.White, 0x1C);
-        Search.Resources["TextControlBackgroundFocused"] = Theme.Surface;
+        // Pendant une recherche (1.0.1) : le bleu de « Nouvel élément », texte blanc ; il reprend ses couleurs dès qu'on en sort.
+        foreach (var k in new[] { "TextControlBorderBrushFocused", "TextControlBackgroundFocused" }) Search.Resources[k] = Theme.AccentFill;
+        Search.Resources["TextControlForegroundFocused"] = Theme.OnAccentFill;
+        Search.Resources["TextControlPlaceholderForegroundFocused"] = Theme.HighContrast ? Theme.OnAccentFill : Theme.Soft(Theme.White, 0xD9);
+        foreach (var k in new[] { "TextControlButtonForeground", "TextControlButtonForegroundPointerOver", "TextControlButtonForegroundPressed" }) Search.Resources[k] = Theme.OnAccentFill; // la croix n'apparaît que pendant la recherche
+        if (!Theme.HighContrast) Search.SelectionHighlightColor = Theme.Soft(Theme.White, 0x59);
         Search.BorderBrush = searchBorder; Search.Background = searchBg;
         var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
         searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(15, 0, 0, 0); searchIcon.IsHitTestVisible = false;
+        Search.GotFocus += (_, _) => searchIcon.Foreground = Theme.OnAccentFill;
+        Search.LostFocus += (_, _) => searchIcon.Foreground = Theme.Ink2;
         ToolTipService.SetToolTip(Search, T("Rechercher (Ctrl+F)"));
         var searchBox = new Grid { Margin = new Thickness(6, 0, 14, 0), Children = { Search, searchIcon } };
         Search.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -182,9 +192,10 @@ public sealed partial class ShellView : Grid
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        // En-tête (1.0.0) : le titre de la vue à gauche, « Filtrer » à droite.
-        var listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 8 };
+        // En-tête (1.0.0) : le titre de la vue à gauche, « Filtrer » et le tri (1.0.1) à droite.
+        var listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 4 };
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         AutomationProperties.SetHeadingLevel(_listTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         listHead.Children.Add(_listTitle);
@@ -192,6 +203,10 @@ public sealed partial class ShellView : Grid
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
         _filterButton.Flyout = ActionList.Floating(FillFilterMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
+        (_sort, _reversed) = (ItemSort.All.Contains(_host.Settings.ListSort) ? _host.Settings.ListSort : ItemSort.Updated, _host.Settings.ListReversed);
+        _sortButton = Ui.IconButton("\uE8CB", T("Trier"), () => { }, Theme.Ink2);
+        _sortButton.Flyout = ActionList.Floating(FillSortMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
+        Grid.SetColumn(_sortButton, 2); listHead.Children.Add(_sortButton);
         listPane.Children.Add(listHead);
         Grid.SetRow(_drafts, 1); listPane.Children.Add(_drafts);
         _rowsScroll.Content = new StackPanel { Children = { _emptyList, _repeater } };

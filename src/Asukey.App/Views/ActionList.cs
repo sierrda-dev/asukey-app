@@ -34,14 +34,16 @@ internal sealed partial class ActionList : Grid
     }
 
     /// <summary>Remplace les actions par d'autres, dans le même menu (« Autres » catégories, puis « Retour »).</summary>
-    public void Refill(Action<ActionList> fill)
+    /// <param name="quiet">Mêmes lignes, seule la coche change : ni mouvement, ni retour du clavier en haut.</param>
+    public void Refill(Action<ActionList> fill, bool quiet = false)
     {
+        var at = quiet ? _rows.Children.OfType<Button>().ToList().FindIndex(b => b.FocusState != FocusState.Unfocused) : 0;
         MinWidth = Math.Max(MinWidth, ActualWidth); // la largeur ne saute pas d'une liste à l'autre
         _rows.Children.Clear(); Count = 0; _hue = 0;
         fill(this);
-        Motion.Enter(_rows, Motion.SwapMs, 4);
+        if (!quiet) Motion.Enter(_rows, Motion.SwapMs, 4);
         // Le bouton cliqué n'existe plus : le clavier repart de la première action.
-        DispatcherQueue.TryEnqueue(() => _rows.Children.OfType<Button>().FirstOrDefault()?.Focus(FocusState.Programmatic));
+        DispatcherQueue.TryEnqueue(() => _rows.Children.OfType<Button>().ElementAtOrDefault(Math.Max(0, at))?.Focus(FocusState.Programmatic));
     }
 
     /// <summary>
@@ -74,6 +76,15 @@ internal sealed partial class ActionList : Grid
         if (menu != null) b.Flyout = menu;
         else b.Click += (_, _) => { if (!stay) Picked?.Invoke(); run(); };
         _rows.Children.Add(b);
+    }
+
+    /// <summary>Titre gris d'un groupe d'actions, précédé d'un trait s'il n'est pas le premier.</summary>
+    public void Header(string text)
+    {
+        if (Count > 0) Separator();
+        var t = new TextBlock { Text = text, FontSize = Theme.Caption, FontWeight = FontWeights.SemiBold, Foreground = Theme.Muted, Margin = new Thickness(12, Count > 0 ? 4 : 8, 12, 5) };
+        AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        _rows.Children.Add(t);
     }
 
     /// <summary>Trait fin entre deux groupes d'actions.</summary>

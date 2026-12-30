@@ -39,6 +39,8 @@ public sealed class AppSettings
     public static readonly bool SukiAvailable = false;
     [JsonIgnore] public bool HasSuki => SukiAvailable && Suki != "never";
     public bool SukiFolded { get; set; }                        // repliée d'un clic : elle attend en bas à droite (1.0.1)
+    public string ListSort { get; set; } = ItemSort.Updated;    // ordre de la liste, et son sens (1.0.1)
+    public bool ListReversed { get; set; }
     public HomeLayout Home { get; set; } = new();               // page d'accueil (1.0.1)
     public string SidebarColor { get; set; } = "";              // "" (selon le thème) ou couleur #RRGGBB
     public string AccentColor { get; set; } = "";               // "" (bleu de Coffre) ou couleur #RRGGBB
