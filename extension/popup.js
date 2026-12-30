@@ -37,7 +37,7 @@ function tile(title, cls = 'tile') {
    pour un mot de passe trouvé dans une fuite, et porte les messages courts. Réglage : asukey › Apparence › Suki ;
    « Jamais » garde les messages, sans visage. Les conseils sont calculés par asukey, sur cet ordinateur. */
 const suki = { mode: 'always', message: null, notice: null, advice: null, open: false, later: [], timer: 0 };
-const withFace = () => suki.mode !== 'never';
+const withFace = () => AsukeySuki.shown && suki.mode !== 'never';
 function drawSuki() {
   const box = $('#suki'), a = suki.advice;
   const now = suki.message || suki.notice || (suki.open && a) || null;
@@ -86,7 +86,7 @@ function advise(it) {
     const act = action && a.canChange;
     suki.advice = { kind: a.kind, mood, title, detail, buttons: [[act ? t('defaultPmNo', 'Plus tard') : t('popupClose', 'Fermer'), fold]] };
     if (act) suki.advice.buttons.push([action, async () => { const r = await msg('popup/change', { id: it.id }); if (r.ok) window.close(); else toast(t('popupUnreachable'), 'worried'); }, true]);
-    suki.open = a.kind === 'breached' && suki.mode === 'always' && !suki.later.includes(it.id);
+    suki.open = a.kind === 'breached' && (suki.mode === 'always' || !AsukeySuki.shown) && !suki.later.includes(it.id);
   }
   drawSuki();
 }

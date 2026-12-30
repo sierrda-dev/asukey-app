@@ -55,8 +55,9 @@ public sealed partial class SettingsView
             Ui.SettingRow(T("Thème"), null, Ui.Segments(new[] { ("light", T("Clair")), ("dark", T("Sombre")), ("system", T("Comme Windows")) }, st.Theme is "light" or "dark" ? st.Theme : "system", v => { st.Theme = v; ApplyAppearance(); })),
             Ui.SettingRow(T("Densité"), T("Espace entre les lignes de la liste et de la barre latérale."), Ui.Segments(new[] { ("comfortable", T("Confortable")), ("compact", T("Compact")) }, st.Density == "compact" ? "compact" : "comfortable", v => { st.Density = v; ApplyAppearance(); })),
             Ui.SettingRow(T("Taille de l'interface"), T("Au clavier : Ctrl+= et Ctrl+−."), Ui.Capsule(new StackPanel { Orientation = Orientation.Horizontal, Children = { minus, value, plus } })),
-            Ui.SettingRow(T("Nombre d'éléments à côté de chaque rubrique"), null, Ui.Toggle(st.SidebarCounts, v => { st.SidebarCounts = v; ApplyAppearance(); })),
-            Ui.SettingRow("Suki", T("Elle garde un œil sur ton coffre et te conseille. Tout est calculé sur cet ordinateur."), Ui.Toggle(st.Suki != Suki.Never, v => { st.Suki = v ? Suki.Always : Suki.Never; ApplyAppearance(); }))));
+            Ui.SettingRow(T("Nombre d'éléments à côté de chaque rubrique"), null, Ui.Toggle(st.SidebarCounts, v => { st.SidebarCounts = v; ApplyAppearance(); }))));
+        if (Asukey.Core.Settings.AppSettings.SukiAvailable)
+            Row("Suki", T("Elle garde un œil sur ton coffre et te conseille. Tout est calculé sur cet ordinateur."), Ui.Toggle(st.HasSuki, v => { st.Suki = v ? Suki.Always : Suki.Never; ApplyAppearance(); }));
 
         SubHeading(T("Couleurs"));
         _root.Children.Add(Ui.Group(

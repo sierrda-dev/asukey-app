@@ -85,9 +85,9 @@ internal sealed partial class Suki : Grid
     private bool Docked => Shown && _unlocked;
 
     /// <summary>Couleurs du thème et réglage ; à rappeler quand l'apparence change.</summary>
-    public void Configure(string mode)
+    public void Configure(bool here)
     {
-        _here = mode != Never;
+        _here = here;
         RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark; // contour de focus lisible sur la pilule
         _coin.Content = new SukiFace(CoinFace, _rest, bare: true);
         Ui.Paint(_coin, Theme.Transparent, Theme.Transparent, Theme.PillInk);

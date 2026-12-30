@@ -258,6 +258,25 @@ internal static class Motion
             Diagnostics.Log("Pilule : " + ex.Message);
         }
     }
+
+    /// <summary>Un menu qui s'ouvre sous (ou sur) son bouton : il grandit un peu depuis le coin du bouton, en fondu.</summary>
+    public static void Drop(FrameworkElement e, bool fromLeft, bool fromBottom)
+    {
+        if (!Enabled) return;
+        try
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(e);
+            var c = visual.Compositor;
+            visual.StartAnimation("CenterPoint", c.CreateExpressionAnimation($"Vector3({(fromLeft ? "24" : "this.Target.Size.X - 24")}, {(fromBottom ? "this.Target.Size.Y" : "0")}, 0)"));
+            var grow = c.CreateVector3KeyFrameAnimation();
+            grow.InsertKeyFrame(0f, new Vector3(0.88f, 0.8f, 1)); grow.InsertKeyFrame(1f, Vector3.One, Out(c)); grow.Duration = TimeSpan.FromMilliseconds(260);
+            visual.StartAnimation("Scale", grow);
+            var fade = c.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0f, 0f); fade.InsertKeyFrame(1f, 1f, Out(c)); fade.Duration = TimeSpan.FromMilliseconds(160);
+            visual.StartAnimation("Opacity", fade);
+        }
+        catch (Exception ex) { Diagnostics.Log("Menu : " + ex.Message); }
+    }
 }
 
 /// <summary>

@@ -53,7 +53,7 @@ public sealed class MainWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter p) { p.PreferredMinimumWidth = 520; p.PreferredMinimumHeight = 520; } // fenêtre étroite possible depuis la 0.4.1
 
         ApplyBackdrop();
-        Suki.Configure(_host.Settings.Suki);
+        Suki.Configure(_host.Settings.HasSuki);
         // Passage verrouillage ↔ coffre ouvert : fondu et légère montée (0.4.2, Views/Motion.cs), au lieu d'un remplacement sec.
         // Sur le contenu, pas sur _content : _content porte le RenderTransform du zoom.
         _content.RegisterPropertyChangedCallback(ContentControl.ContentProperty, (_, _) => Motion.Enter(_content.Content as UIElement, 260, 10));
@@ -234,7 +234,7 @@ public sealed class MainWindow : Window
         try { Ui.AccentResources(Root); }
         catch (System.Runtime.InteropServices.COMException e) { Diagnostics.Log("Couleur des boutons d'accent : " + e.Message); }
         ApplyBackdrop();
-        Suki.Configure(_host.Settings.Suki);
+        Suki.Configure(_host.Settings.HasSuki);
         CaptionOnDark(Theme.Dark);
         ApplyZoom();
         if (Shell == null) { ShowLock(); return; }
@@ -417,7 +417,7 @@ public sealed class MainWindow : Window
             _themePending = false;
             Ui.AccentResources(Root);
             ApplyBackdrop();
-            Suki.Configure(_host.Settings.Suki);
+            Suki.Configure(_host.Settings.HasSuki);
         }
         CaptionOnDark(Theme.Dark);
         Shell = new ShellView(_host, this);

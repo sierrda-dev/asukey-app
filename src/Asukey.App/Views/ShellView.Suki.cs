@@ -15,7 +15,7 @@ public sealed partial class ShellView
     }
 
     /// <summary>Repliée d'un clic (1.0.1) : ses pilules quittent les pages et elle attend en bas à droite, jusqu'au clic suivant.</summary>
-    internal bool SukiFolded => _host.Settings.Suki != Suki.Never && _host.Settings.SukiFolded;
+    internal bool SukiFolded => _host.Settings.HasSuki && _host.Settings.SukiFolded;
 
     internal void FoldSuki(bool on)
     {

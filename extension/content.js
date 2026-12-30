@@ -7,14 +7,14 @@
   const ORIGIN = location.origin, HOST = location.hostname;
 
   // Suki (1.0.0) : réglage de l'application (Apparence › Suki), gardé pour les moments où asukey ne répond pas.
-  const { face, vars } = globalThis.AsukeySuki;
-  let withSuki = true;
-  try { chrome.storage.local.get('suki').then(v => { withSuki = v.suki !== 'never'; }, () => {}); } catch { /* extension rechargée */ }
+  const { face, vars, shown } = globalThis.AsukeySuki;
+  let withSuki = shown;
+  try { chrome.storage.local.get('suki').then(v => { withSuki = shown && v.suki !== 'never'; }, () => {}); } catch { /* extension rechargée */ }
 
   const call = (path, body) => new Promise(res => {
     try {
       chrome.runtime.sendMessage({ path, body }, r => {
-        if (!chrome.runtime.lastError && r && r.suki) withSuki = r.suki !== 'never';
+        if (!chrome.runtime.lastError && r && r.suki) withSuki = shown && r.suki !== 'never';
         res(chrome.runtime.lastError ? { ok: false, error: 'EXTENSION' } : (r || { ok: false, error: 'OFFLINE' }));
       });
     } catch { res({ ok: false, error: 'EXTENSION' }); }

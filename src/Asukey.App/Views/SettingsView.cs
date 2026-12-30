@@ -24,6 +24,10 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private readonly StackPanel _root = new() { Spacing = 4, Padding = new Thickness(40, 28, 40, 88), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
     // Rubriques comme dans la barre latérale : icône, espacement et capsule identiques.
     private readonly StackPanel _nav = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 20, 10, 16) };
+    // La capsule grise de la rubrique ouverte (1.0.1), derrière les noms : elle glisse d'une rubrique à l'autre.
+    private readonly Border _mark = new() { Background = Theme.RowSelected, CornerRadius = Theme.Pill(38), VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+    private readonly Dictionary<string, (Button Button, TextBlock Label)> _links = [];
+    private readonly ScrollViewer _scroll;
     private readonly List<string> _sections = [];
     // Rubriques déjà affichées (0.1.5) : revenir sur une rubrique la réaffiche sans tout reconstruire.
     private readonly Dictionary<string, List<UIElement>> _pages = [];
@@ -47,9 +51,10 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             _root.Padding = narrow ? new Thickness(20, 20, 20, 88) : new Thickness(40, 28, 40, 88);
         };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var navScroll = new ScrollViewer { Content = _nav, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };
+        _nav.SizeChanged += (_, _) => MarkSection(glide: false);
+        var navScroll = new ScrollViewer { Content = new Grid { Children = { _mark, _nav } }, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };
         g.Children.Add(SlimScroll.Wrap(navScroll));
-        var content = new ScrollViewer { Content = new Grid { Children = { _root } } }; // la grille garde la page centrée dans une fenêtre large
+        var content = _scroll = new ScrollViewer { Content = new Grid { Children = { _root } } }; // la grille garde la page centrée dans une fenêtre large
         Grid.SetColumn(content, 1); g.Children.Add(SlimScroll.Wrap(content));
         Content = g;
         // Plus d'entrée en cascade des cartes (0.4.2) : elle se rejouait à chaque action (bouton, interrupteur) qui
@@ -136,9 +141,23 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         BuildNav();
     }
 
+    /// <summary>Rubrique ouverte : son nom en gras, et la capsule qui vient jusqu'à elle.</summary>
+    private void MarkSection(bool glide)
+    {
+        foreach (var (name, (_, label)) in _links) label.FontWeight = name == _current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        if (_current == null || !_links.TryGetValue(_current, out var on) || on.Button.ActualHeight == 0) return;
+        var (from, to) = (_mark.Margin.Top, (double)on.Button.ActualOffset.Y);
+        var moves = glide && _mark.Visibility == Visibility.Visible && from != to;
+        _mark.Margin = new Thickness(10, to, 10, 0); _mark.Height = on.Button.ActualHeight; _mark.Visibility = Visibility.Visible;
+        if (moves) Motion.Move(_mark, new System.Numerics.Vector3(0, (float)(from - to), 0));
+        else if (from != to) Motion.Put(_mark, default);
+    }
+
     private void BuildNav()
     {
-        _nav.Children.Clear();
+        // Mêmes rubriques : seule la capsule bouge, et le clavier garde sa place.
+        if (_links.Count == _sections.Count && _sections.All(_links.ContainsKey)) { MarkSection(glide: true); return; }
+        _nav.Children.Clear(); _links.Clear();
         // Rubriques regroupées sous des intertitres : Protection, Données, Application, Avancé, puis « À propos ».
         // Une rubrique inconnue des groupes va dans Application.
         string? lastGroup = null;
@@ -151,12 +170,10 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 else _nav.Children.Add(new TextBlock { Text = group, FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(12, lastGroup == null ? 0 : 14, 0, 4) });
                 lastGroup = group;
             }
-            var on = name == _current;
             // Comme la barre latérale : icône en couleur, nom, rubrique ouverte dans une capsule grise.
             var icon = Ui.Icon(NavIcon(name), 16, Theme.Glyph(Theme.Hue(Math.Max(0, Array.FindIndex(Sections(), s => s.Name == name)))));
             icon.HorizontalAlignment = HorizontalAlignment.Left; icon.VerticalAlignment = VerticalAlignment.Center;
             var label = new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
-            if (on) label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
             var inner = new Grid { ColumnSpacing = 12 };
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -167,12 +184,13 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 Content = inner, Height = Theme.Compact ? 32 : 38, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 Padding = new Thickness(14, 0, 12, 0), CornerRadius = Theme.Pill(38), BorderThickness = new Thickness(0),
             };
-            if (on) Ui.Paint(b, Theme.RowSelected, Theme.RowSelected, Theme.Ink); else Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
+            Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             AutomationProperties.SetName(b, name);
             var target = name;
             b.Click += (_, _) => ShowSection(target);
-            _nav.Children.Add(b);
+            _nav.Children.Add(b); _links[name] = (b, label);
         }
+        MarkSection(glide: false);
     }
 
     // Groupes (revue UX) : Protection → Données → Application → Avancé (SSH, journal).
@@ -224,6 +242,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private void ShowSection(string name)
     {
         var changed = _current != name;
+        var down = _current == null || NavOrder(name) >= NavOrder(_current);
         _current = name;
         if (_pages.TryGetValue(name, out var page))
         {
@@ -232,7 +251,12 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             BuildNav();
         }
         else Build();
-        if (changed) Motion.Enter(_root, Motion.SwapMs, 4);
+        if (!changed) return;
+        _scroll.ChangeView(null, 0, null, true);
+        // Les lignes arrivent l'une après l'autre (1.0.1), du côté où va la capsule.
+        var at = 0;
+        foreach (var line in _root.Children.SelectMany(e => e is StackPanel { Children.Count: > 1 } group ? group.Children : Enumerable.Repeat(e, 1)))
+            if (line.Opacity == 1) Motion.Enter(line, 260, down ? 16 : -16, Math.Min(at++, 9) * 24);
     }
 
     /// <summary>Reconstruit la rubrique ouverte (après une action qui change son contenu).</summary>
@@ -462,8 +486,8 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         Row(T("Langue"), T("Appliquée au prochain démarrage."), Ui.Combo(Languages.Select(l => (l.Code, l.Name)), Language, v => { st.Language = v; Save(); _host.Notify(T("Redémarre asukey pour changer de langue.")); }));
         var hotkey = new TextBox { Text = st.QuickAccessHotKey, Width = 200 };
         hotkey.LostFocus += (_, _) => { if (Native.ParseHotKey(hotkey.Text) != null) { st.QuickAccessHotKey = hotkey.Text; Save(); _window.RegisterHotKey(); _window.RefreshTray(); } else hotkey.Text = st.QuickAccessHotKey; };
-        var suki = st.Suki != Suki.Never;
-        Row(suki ? T("Raccourci pour appeler Suki") : T("Raccourci pour demander"), T("Depuis n'importe quelle application : un mot de passe, un code, une fiche à ajouter."), hotkey);
+        var suki = st.HasSuki;
+        Row(suki ? T("Raccourci pour appeler Suki") : T("Raccourci de la recherche rapide"), T("Depuis n'importe quelle application : un mot de passe, un code, une fiche à ajouter."), hotkey);
         Row(T("Icône près de l'heure"), T("Fermer la fenêtre laisse alors asukey ouverte, et le verrouillage automatique continue."), Ui.Toggle(st.TrayIcon, v => { st.TrayIcon = v; Save(); _window.RefreshTray(); }));
 
         /* ---------- À propos (0.1.6) : bandeau illustré, version, mises à jour, liens ---------- */

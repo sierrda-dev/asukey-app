@@ -203,7 +203,7 @@ public partial class App : Application
             Host.Start(Window);
             Window.Activate();
             if (asked == Services.TaskbarJumps.Generate) Window.Run(asked);
-            if (!SmokeTest) _ = Services.TaskbarJumps.RefreshAsync(Host.Settings.Suki != Views.Suki.Never);
+            if (!SmokeTest) _ = Services.TaskbarJumps.RefreshAsync(Host.Settings.HasSuki);
 #if CAPTURES
             Views.ShellView.Capture(Host, Window); // compilation de captures seulement (workflow « Captures Windows »)
 #endif

@@ -358,10 +358,21 @@ internal static class Ui
             foreach (var (b, value, label) in buttons)
             {
                 var chosen = EqualityComparer<TValue>.Default.Equals(value, on);
-                Ui.Paint(b, chosen ? Theme.PillFill : Theme.Transparent, chosen ? Theme.PillFill : Theme.Hover, chosen ? Theme.PillInk : Theme.Ink);
+                Ui.Paint(b, Theme.Transparent, chosen ? Theme.Transparent : Theme.Hover, chosen ? Theme.PillInk : Theme.Ink);
                 AutomationProperties.SetName(b, chosen ? T("{0} (choisi)", label) : label);
             }
         }
+        // La pastille glisse jusqu'au choix (1.0.1), même quand il recharge la page (thème, densité) : elle repart de l'ancien.
+        var thumb = new Border { Background = Theme.PillFill, CornerRadius = Theme.Pill(30), Height = 30, HorizontalAlignment = HorizontalAlignment.Left };
+        var key = string.Join('|', options.Select(o => o.Label));
+        void Place(TValue? from)
+        {
+            Button? Of(TValue? v) => buttons.FirstOrDefault(o => EqualityComparer<TValue?>.Default.Equals(o.Value, v)).Button;
+            if (Of(current) is not { ActualWidth: > 0 } to) return;
+            thumb.Width = to.ActualWidth; thumb.Margin = new Thickness(to.ActualOffset.X, 0, 0, 0);
+            if (Of(from) is { } old && old != to) Motion.Move(thumb, new System.Numerics.Vector3(old.ActualOffset.X - to.ActualOffset.X, 0, 0));
+        }
+        row.SizeChanged += (_, _) => Place(_slid is { } s && s.Key == key && s.From is TValue was && Environment.TickCount64 - s.At < 1500 ? was : current);
         foreach (var (value, label) in options)
         {
             var b = new Button { Content = label, Height = 30, MinHeight = 30, Padding = new Thickness(15, 0, 15, 1), CornerRadius = Theme.Pill(30), BorderThickness = new Thickness(0) };
@@ -369,13 +380,17 @@ internal static class Ui
             b.Click += (_, _) =>
             {
                 if (EqualityComparer<TValue>.Default.Equals(chosen, current)) return;
-                current = chosen; Paint(chosen); changed(chosen);
+                var from = current;
+                _slid = (key, from, Environment.TickCount64);
+                current = chosen; Paint(chosen); Place(from); changed(chosen);
             };
             buttons.Add((b, value, label)); row.Children.Add(b);
         }
         Paint(current);
-        return Capsule(row);
+        return Capsule(new Grid { Children = { thumb, row } });
     }
+
+    private static (string Key, object? From, long At)? _slid; // dernier choix fait dans une capsule
 
     /// <summary>Capsule grise qui réunit de petits contrôles de 30 px.</summary>
     public static Border Capsule(UIElement content) => new()

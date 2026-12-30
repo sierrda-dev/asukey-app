@@ -33,7 +33,7 @@ internal sealed partial class HomeView : Grid
 
     private VaultSession S => _host.Session!;
     private HomeLayout Layout => _host.Settings.Home;
-    private bool HasFace => _host.Settings.Suki != Suki.Never;
+    private bool HasFace => _host.Settings.HasSuki;
 
     public HomeView(AppHost host, ShellView shell, MainWindow window)
     {

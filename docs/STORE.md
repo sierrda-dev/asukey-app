@@ -98,7 +98,7 @@ asukey est un gestionnaire de mots de passe pour Windows 11. Il garde tout sur t
 **Connexion plus simple**
 • Clés d’accès (passkeys) : se connecter sans taper de mot de passe. Sur Windows 11 à jour, asukey peut devenir le gestionnaire de clés d’accès de Windows, avec Windows Hello
 • Remplissage dans Chrome, Edge, Brave et Firefox, y compris les connexions en plusieurs étapes et les codes 2FA
-• Suki partout (Ctrl+Maj+Espace) : demande un identifiant, un code ou un mot de passe neuf depuis n’importe quelle application
+• Recherche rapide (Ctrl+Maj+Espace) : demande un identifiant, un code ou un mot de passe neuf depuis n’importe quelle application
 
 **Protection au quotidien**
 • Déverrouillage par Windows Hello (visage, empreinte ou code PIN)
@@ -153,7 +153,7 @@ asukey is a password manager for Windows 11 that keeps everything on your comput
 **Effortless sign-in**
 • asukey becomes your Windows 11 passkey manager: your passkeys work in every browser and app, with Windows Hello
 • Autofill in Chrome, Edge, Brave and Firefox, including multi-step sign-ins and 2FA codes
-• Suki anywhere (Ctrl+Shift+Space): ask for a login, a code or a new password from any app
+• Quick search (Ctrl+Shift+Space): ask for a login, a code or a new password from any app
 
 **Security without compromise**
 • Unlock with Windows Hello (face, fingerprint or PIN)
@@ -195,15 +195,15 @@ FR :
 • Plus de couleur : un bleu franc et des icônes colorées.
 • Double authentification : asukey lit le QR code du site à l'écran.
 • Au clavier : Ctrl+C copie l'identifiant, Ctrl+Maj+C le mot de passe, Ctrl+Alt+C le code 2FA.
-• Suki devient la serrure d'asukey, en noir et blanc. Un clic la replie. En tête d'une fiche, elle liste ce qui ne va pas.
-• Suki partout : Ctrl+Maj+Espace ou l'icône près de l'heure l'appelle au-dessus de tes applications. Demande un code, un mot de passe neuf ou une fiche.
+• Plus simple : des menus en liste sous leur bouton, les problèmes en tête d'une fiche, et pas de Suki dans cette version.
+• Recherche rapide : Ctrl+Maj+Espace ou l'icône près de l'heure l'ouvre au-dessus de tes applications. Demande un code, un mot de passe neuf ou une fiche.
 • Changer un mot de passe : l'ancien et le nouveau restent à côté du site, prêts à copier.
 • Fermer la fenêtre laisse asukey près de l'heure (Réglages › Apparence pour le changer).
 • Coffres : une couleur bien différente et une première lettre pour chacun, ou une icône à choisir parmi 60.
 • Enregistrement plus fiable : si le fichier du coffre ne peut pas être écrit, asukey te le dit, garde ta modification et réessaie tout seul.
 • Verrouillage plus sûr, et Windows Hello ne se relance plus juste après : appuie sur Entrée quand tu veux rouvrir.
 • Liste : Suppr met à la corbeille, avec « Annuler », et l'élément voisin s'ouvre.
-• Les messages restent le temps de les lire, et « Annuler » dure 10 secondes.
+• « Annuler » reste affiché 10 secondes.
 
 EN :
 • A Home page: your favorites, recent items and the fields you pin: copy them in one click, drag to reorder.
@@ -211,8 +211,8 @@ EN :
 • More color: a bold blue and colored icons.
 • Two-factor codes: asukey reads the website's QR code on your screen.
 • Keyboard: Ctrl+C copies the username, Ctrl+Shift+C the password, Ctrl+Alt+C the 2FA code.
-• Suki is now the asukey keyhole, in black and white. Click her to fold her away. At the top of an item, she lists what is wrong.
-• Suki everywhere: Ctrl+Shift+Space or the icon near the clock calls her on top of your apps. Ask for a code, a new password or an item.
+• Simpler: menus open as lists under their button, and an item shows what is wrong at the top. Suki, the mascot, is not in this version.
+• Quick search: Ctrl+Shift+Space or the icon near the clock opens it on top of your apps. Ask for a code, a new password or an item.
 • Changing a password: the old and new ones stay next to the site, ready to copy.
 • Closing the window keeps asukey near the clock (change it in Settings › Appearance).
 • Vaults: a clearly different color and a first letter for each one, or an icon to pick from 60.
@@ -237,7 +237,7 @@ EN :
 | Extension de navigateur en mode développeur | toléré, mais à éviter | dès que l'extension est publiée, renseigner `src/Asukey.Core/Tools/ExtensionStores.cs` : « Installer l'extension » ouvre alors la boutique du navigateur |
 | Agent SSH (canal `openssh-ssh-agent`) | ne pas modifier le système | ne touche pas au service OpenSSH de Windows, désactivé par défaut |
 | Lancement au démarrage (`windows.startupTask`) | consentement de l'utilisateur | déclaré désactivé (`Enabled="false"`) |
-| Saisie automatique (SendInput) et raccourci global | fonction annoncée, déclenchée par l'utilisateur | uniquement sur action (Ctrl+Maj+Entrée dans la pilule de Suki) |
+| Saisie automatique (SendInput) et raccourci global | fonction annoncée, déclenchée par l'utilisateur | uniquement sur action (Ctrl+Maj+Entrée dans la recherche rapide) |
 | Données personnelles | politique de confidentialité exacte et accessible | `docs/PRIVACY.md` et `packaging/confidentialite.html` à jour (synchronisation directe, dossier des réglages, Mac et iPhone) ; la page en ligne se modifie dans le dépôt du site |
 | Gestionnaire de passkeys de Windows (0.1.8) | API publique de Windows (webauthn.dll) | désactivé par défaut ; serveur COM déclaré dans le manifeste (`com:ExeServer`, argument `-PluginActivated`), aucune modification du registre par asukey ; retiré de Windows quand l'option est désactivée |
 | Numéro de version | le Store exige un 4ᵉ chiffre à 0 | 0.1.8, trois chiffres ; les correctifs à quatre chiffres restent sur GitHub |

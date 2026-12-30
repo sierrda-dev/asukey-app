@@ -25,18 +25,18 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Accueil (1.0.1) : épingler un mot de passe et un code 2FA depuis une fiche, les copier d'un clic, les retirer au clic droit ; replier une carte, fermer et rouvrir asukey : tout est gardé.
 - [ ] Accueil (1.0.1) : au déverrouillage, les champs épinglés se posent un à un, une seule fois ; le trait jaune d’un code 2FA se vide en 30 s.
 - [ ] Accueil (1.0.1) : en plein écran, barre latérale affichée puis masquée, et en petite fenêtre : la page reste centrée, rien n’est coupé à droite.
-- [ ] Accueil (1.0.1) : Suki reste en bas à droite ; un clic dessus donne le conseil du moment, « Demander » ouvre sa pilule.
 - [ ] Fiche avec un problème : « Le changer », « Ignorer » puis « Annuler ».
-- [ ] « Nouvel élément », « Filtrer » et « Options » ouverts sur l'accueil, la Sentinelle et une fiche à problème : le menu sort du bouton, sur la barre ; la page ne bouge pas et Suki reste visible. Chaque action du menu répond au clic, même au-dessus de la barre de titre.
-- [ ] Suki se replie d’un clic (1.0.1) dans la Sentinelle, une fiche à problème, un conseil et un message, puis revient d’un clic en bas à droite ; après un verrouillage, elle est toujours à droite.
+- [ ] « Nouvel élément », « Filtrer » et « Options » ouverts sur l'accueil, la Sentinelle et une fiche à problème : la liste s’ouvre juste sous le bouton ; la page ne bouge pas. Chaque action du menu répond au clic, même au-dessus de la barre de titre.
+- [ ] Aucun visage de Suki (1.0.1) : premier démarrage, accueil, fiche à problème, Sentinelle, recherche rapide, icône près de l’heure, Réglages et extension. Refaire avec les réglages d’une 1.0.0 où elle était affichée.
+- [ ] Réglages (1.0.1) : passer d’une rubrique à l’autre à la souris et au clavier ; la capsule glisse, la page repart du haut, le focus reste sur la rubrique.
 - [ ] Confort (1.0.1) : ranger les champs épinglés et les favoris à la souris puis avec Ctrl+Maj+flèches (l’ordre reste après un redémarrage, un simple clic copie ou ouvre toujours) ; trier, filtrer et supprimer dans la liste ; copier et suivre l’anneau jusqu’à l’effacement ; attendre un nouveau code 2FA. Refaire avec les animations de Windows coupées.
 - [ ] QR code 2FA (1.0.1) : afficher le QR code d’un site, Modifier › Code 2FA › icône du QR code : le compte lu s’affiche sous le champ et le code est accepté par le site. Refaire avec asukey posée sur le QR code, sur un deuxième écran, avec une image copiée (Win+Maj+S) : elle est annoncée et ne remplit le champ qu’après « Utiliser ce QR code ». Refaire sans QR code.
 - [ ] Clavier (1.0.1) : chercher un nom puis Entrée ouvre la fiche ; Ctrl+C, Ctrl+Maj+C, Ctrl+Alt+C copient identifiant, mot de passe et code ; Ctrl+E modifie ; du texte sélectionné et un champ de saisie gardent leur Ctrl+C ; Maj+F1 liste les raccourcis.
-- [ ] Suki partout (1.0.1) : Ctrl+Maj+Espace depuis un navigateur, une application en plein écran et un deuxième écran ; « code … » puis Entrée copie, la pilule s'en va et le clavier revient à l'application d'avant.
+- [ ] Recherche rapide (1.0.1) : Ctrl+Maj+Espace depuis un navigateur, une application en plein écran et un deuxième écran ; « code … » puis Entrée copie, la pilule s'en va et le clavier revient à l'application d'avant.
 - [ ] Icône près de l'heure : clic (pilule), clic droit (ouvrir, réglages, verrouiller, quitter) ; fermer la fenêtre garde asukey ouverte, le verrouillage automatique continue ; Quitter ferme vraiment.
-- [ ] Coffre verrouillé : la pilule est sans Suki, Windows Hello ouvre le coffre ; sans Hello, elle ouvre la fenêtre d'asukey.
+- [ ] Coffre verrouillé : dans la recherche rapide, Windows Hello ouvre le coffre ; sans Hello, elle ouvre la fenêtre d'asukey.
 - [ ] Changer un mot de passe depuis la pilule : la page s'ouvre, l'ancien et le nouveau restent au-dessus, « C'est changé » met la fiche à jour, « Plus tard » garde le changement à finir.
-- [ ] Clic droit sur asukey dans la barre des tâches : appeler Suki, générer un mot de passe, verrouiller.
+- [ ] Clic droit sur asukey dans la barre des tâches : recherche rapide, générer un mot de passe, verrouiller.
 - [ ] Recherche du haut : copier l'identifiant et le mot de passe depuis un résultat, à la souris et au clavier.
 
 ## 4. Extension

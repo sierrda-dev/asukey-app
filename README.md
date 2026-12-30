@@ -8,19 +8,18 @@ Tes données restent **sur ton ordinateur**. Tu n’as pas de compte en ligne à
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/captures/fiche-sombre.png">
-  <img src="docs/captures/fiche-clair.png" width="100%" alt="asukey pour Windows : la liste des éléments, une fiche ouverte, et Suki qui prévient que ce mot de passe a fuité">
+  <img src="docs/captures/fiche-clair.png" width="100%" alt="asukey pour Windows : la liste des éléments, une fiche ouverte, et l’alerte en tête : ce mot de passe a fuité">
 </picture>
 
 ## Nouveautés de la 1.0
 
-- **Suki, la mascotte.** La serrure d’asukey avec deux petits yeux, dans une pilule sur l’accueil et en tête d’une fiche qui a un problème. Ailleurs, elle est en bas à droite : clique sur elle et elle te donne le conseil du moment. Tout est calculé sur ton ordinateur, et tu peux la masquer dans **Réglages › Apparence**.
 - **Un nouveau style partout.** Boutons, menus et champs deviennent des capsules, avec moins de cadres. L’app existe en clair et en sombre.
-- **Un premier démarrage guidé.** Suki pose une question par écran, du mot de passe maître à l’import, puis montre ce qui est prêt.
+- **Un premier démarrage guidé.** Une question par écran, du mot de passe maître à l’import, puis la liste de ce qui est prêt.
 - **Changer un mot de passe pas à pas.** Copie le nouveau, change-le sur le site, puis confirme. asukey garde l’ancien jusque-là, et tu peux reprendre plus tard.
 - **Une Sentinelle plus claire.** Tu vois combien de comptes sont en ordre, et lequel changer d’abord.
 - **Une recherche plus rapide.** Copie l’identifiant ou le mot de passe directement depuis les résultats.
 - **Plusieurs éléments à la fois.** Clique sur leur icône pour les cocher, puis déplace-les, étiquette-les ou archive-les ensemble.
-- **L’extension du navigateur au même style**, avec les conseils de Suki.
+- **L’extension du navigateur au même style**, avec les alertes de l’identifiant ouvert.
 
 Le détail de chaque version est dans le [journal des versions](docs/CHANGELOG.md).
 
@@ -31,9 +30,9 @@ Le détail de chaque version est dans le [journal des versions](docs/CHANGELOG.m
 <td width="50%" valign="top">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/captures/demarrage-sombre.png">
-  <img src="docs/captures/demarrage-clair.png" width="100%" alt="Fin du premier démarrage : Suki annonce que tout est prêt, avec la liste de ce qui est activé">
+  <img src="docs/captures/demarrage-clair.png" width="100%" alt="Fin du premier démarrage : tout est prêt, avec la liste de ce qui est activé">
 </picture>
-<br><b>Premier démarrage</b> : Suki te guide, puis fait le bilan.
+<br><b>Premier démarrage</b> : une question à la fois, puis le bilan.
 </td>
 <td width="50%" valign="top">
 <picture>
@@ -65,7 +64,7 @@ L’extension, dans Chrome, Edge, Brave et Firefox :
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/captures/extension-sombre.png">
-  <img src="docs/captures/extension-clair.png" width="480" alt="La fenêtre de l’extension : une fiche, et Suki qui signale un mot de passe utilisé sur deux sites">
+  <img src="docs/captures/extension-clair.png" width="480" alt="La fenêtre de l’extension : une fiche, et l’alerte d’un mot de passe utilisé sur deux sites">
 </picture>
 
 Les captures montrent un coffre d’exemple : les noms, les adresses et les mots de passe sont inventés.
@@ -119,7 +118,7 @@ Le guide pas à pas (créer le coffre, importer, navigateur, partage) est dans [
 
 ## Premiers pas, dans l’ordre
 
-Au premier lancement, Suki te pose ces questions une par une. Tu peux passer les questions facultatives : tu les retrouveras dans les Réglages.
+Au premier lancement, asukey te pose ces questions une par une. Tu peux passer les questions facultatives : tu les retrouveras dans les Réglages.
 
 1. **Crée ton coffre.** Choisis un **mot de passe maître** : le seul mot de passe que tu dois retenir. Un exemple de forme : quatre mots au hasard, comme `tortue-orage-cuillère-Lisbonne`.
 2. **Enregistre le kit d’urgence** (un PDF) et imprime-le. Il contient ta **clé de récupération**. Sans mot de passe maître ni kit d’urgence, personne ne peut rouvrir le coffre, pas même l’éditeur d’asukey. L’écran de création permet de continuer sans enregistrer le PDF. La Sentinelle signale alors la clé manquante. Tu peux le créer plus tard dans **Réglages › Sécurité**.
@@ -135,7 +134,7 @@ L’extension fonctionne seulement si asukey est ouvert.
 - **Utiliser une passkey** : une passkey (aussi appelée clé d’accès) permet de se connecter sans taper de mot de passe. Le site garde un cadenas ; asukey garde la clé qui va avec. Sur Windows 11 à jour, tu peux aussi faire d’asukey le gestionnaire de passkeys de Windows (**Réglages › Clés d’accès**).
 - **Lire un code 2FA** : un code 2FA est un nombre à 6 chiffres (parfois 10) qui change toutes les 30 secondes. Il s’ajoute au mot de passe pour prouver que c’est bien toi. Pour l’ajouter, asukey lit le QR code du site à l’écran.
 - **Retrouver l’essentiel sur l’accueil** : tes favoris, ce que tu as ouvert récemment, et les champs que tu épingles, à copier d’un clic. **Personnaliser l’accueil** choisit ce qui s’affiche.
-- **Appeler Suki depuis n’importe quelle application** : **Ctrl+Maj+Espace**, ou un clic sur l’icône d’asukey près de l’heure. Écris « code » et le nom d’un site, « un mot de passe solide » ou « ajoute une carte » : Entrée copie ou ouvre. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application où tu étais.
+- **Ouvrir la recherche rapide depuis n’importe quelle application** : **Ctrl+Maj+Espace**, ou un clic sur l’icône d’asukey près de l’heure. Écris « code » et le nom d’un site, « un mot de passe solide » ou « ajoute une carte » : Entrée copie ou ouvre. **Ctrl+Maj+Entrée** tape l’identifiant et le mot de passe dans l’application où tu étais.
 - **Déverrouiller plus vite** avec Windows Hello (visage, empreinte ou code PIN), ou avec une clé de sécurité USB. Le mot de passe maître reste demandé de temps en temps.
 - **Vérifier ta sécurité** avec la **Sentinelle** : elle montre combien de comptes sont en ordre, et signale les mots de passe faibles, réutilisés, anciens, ou déjà vus dans une fuite publique. Elle t’accompagne ensuite pour les changer, une étape à la fois. La vérification des fuites est facultative et désactivée au départ.
 - **Synchroniser** le même coffre entre tes ordinateurs, par OneDrive, Google Drive, Dropbox, un dossier WebDAV ou un dossier déjà synchronisé. Le fichier part déjà chiffré : le service de stockage ne peut pas le lire.

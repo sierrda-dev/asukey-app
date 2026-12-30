@@ -22,29 +22,29 @@ public sealed partial class ShellView
     /// </summary>
     private Flyout AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode placement)
     {
-        var menu = ActionPill.Floating(FillAppMenu, placement);
-        if (placement == Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Right) return menu;
+        var menu = ActionList.Floating(FillAppMenu, placement);
+        if (placement == Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft) return menu;
         // Ouvert vers le haut, il peut arriver jusqu'à Suki, en bas à droite.
         menu.Opened += (_, _) => _window.Suki.Duck(true, reached: menu.Content is FrameworkElement pill && pill.ActualWidth + 150 > ActualWidth);
         menu.Closed += (_, _) => _window.Suki.Duck(false);
         return menu;
     }
 
-    private void FillAppMenu(ActionPill m)
+    private void FillAppMenu(ActionList m)
     {
         if (_host.Session == null) return;
         // Rien ici qui soit déjà dans la barre latérale ou dans les Réglages (thème, extension, mises à jour) : une seule
         // place par action.
-        m.Add(T("Compte"), T("Gérer le compte…"), "\uE77B", () => _host.Run(AccountDialogs.ManageAsync(_host, this)));
-        m.Add(T("Remplissage"), T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile"));
-        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Add(T("Partage"), T("Coffres partagés"), "\uE72D", () => Navigate("sharing"));
-        m.Add(T("Changer"), T("Changer de compte…"), "\uE716", () => _host.Run(AccountDialogs.AccountsAsync(_host, this)));
+        m.Add(T("Gérer le compte…"), "\uE77B", () => _host.Run(AccountDialogs.ManageAsync(_host, this)));
+        m.Add(T("Infos de remplissage (identité, carte)…"), "\uE8D4", () => Navigate("profile"));
+        if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared)) m.Add(T("Coffres partagés"), "\uE72D", () => Navigate("sharing"));
+        m.Add(T("Changer de compte…"), "\uE716", () => _host.Run(AccountDialogs.AccountsAsync(_host, this)));
         m.Separator();
-        m.Add(T("Réglages"), T("Réglages") + " (Ctrl+,)", "\uE713", ShowSettings);
-        m.Add(T("Aide"), T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos")));
+        m.Add(T("Réglages") + " (Ctrl+,)", "\uE713", ShowSettings);
+        m.Add(T("Aide et à propos"), "\uE897", () => ShowSettings(T("À propos")));
         m.Separator();
-        m.Add(T("Verrouiller"), T("Verrouiller") + " (Ctrl+L)", "\uE72E", () => _host.Lock());
-        m.Add(Language == "en" ? "Quit" : "Quitter", T("Quitter asukey") + " (Ctrl+Q)", "\uE7E8", Quit); // « Quitter » est déjà traduit par « Leave » (coffre partagé)
+        m.Add(T("Verrouiller") + " (Ctrl+L)", "\uE72E", () => _host.Lock());
+        m.Add(T("Quitter asukey") + " (Ctrl+Q)", "\uE7E8", Quit);
     }
 
     private Grid? _topBar;
@@ -70,30 +70,24 @@ public sealed partial class ShellView
     /// <summary>Quitte Coffre (0.1.5.1) : le coffre est verrouillé, la fenêtre fermée et l'application arrêtée.</summary>
     private void Quit() => _window.Quit();
 
-    /// <summary>Pilule de « Nouvel élément » (1.0.0) : les catégories courantes ; « Autre » ouvre la recherche complète.</summary>
-    private void FillNewItemPill(ActionPill m)
+    /// <summary>Menu « Nouvel élément » (1.0.0) : les catégories courantes ; « Autre » ouvre la recherche complète.</summary>
+    private void FillNewItemMenu(ActionList m)
     {
         if (_host.Session == null) return;
         foreach (var c in new[] { Categories.Login, Categories.Card, Categories.Identity, Categories.Note, Categories.Wifi })
         {
             var category = c;
-            m.Add(ShortLabel(c), Ui.CategoryLabel(c), Ui.CategoryGlyph(c), () => _host.Run(NewFromPillAsync(category)));
+            m.Add(Ui.CategoryLabel(c), Ui.CategoryGlyph(c), () => _host.Run(NewFromMenuAsync(category)));
         }
-        m.Add(T("Autre"), T("Autres catégories, sites connus et import"), "\uE8A9", () => _host.Run(NewItemPickerAsync()));
+        m.Add(T("Autre"), "\uE8A9", () => _host.Run(NewItemPickerAsync()));
     }
 
-    private void OpenNewItemPill() => _newItem.Flyout.ShowAt(_newItem);
+    private void OpenNewItemMenu() => _newItem.Flyout.ShowAt(_newItem);
 
-    private async Task NewFromPillAsync(string category)
+    private async Task NewFromMenuAsync(string category)
     {
         if (await NewItemAsync(category, canGoBack: true) == EditorResult.Back) await NewItemPickerAsync();
     }
-
-    /// <summary>Nom d'une catégorie en un mot, pour les pilules.</summary>
-    private static string ShortLabel(string c) => c switch
-    {
-        Categories.Card => T("Carte"), Categories.Note => T("Note"), Categories.Bank => T("Banque"), _ => Ui.CategoryLabel(c),
-    };
 
     /// <summary>Toutes les catégories, la recherche d'un site et l'import, puis l'éditeur (la flèche ← de l'éditeur revient au choix).</summary>
     public async Task NewItemPickerAsync()
@@ -122,30 +116,30 @@ public sealed partial class ShellView
     }
 
     /// <summary>
-    /// Pilule « Filtrer » (1.0.0), remplie à chaque ouverture : les catégories présentes dans la vue, les plus fournies
-    /// d'abord dans la limite de cinq (le reste derrière « Autres », dans la même pilule), puis l'ordre de la liste.
+    /// Menu « Filtrer » (1.0.0), rempli à chaque ouverture : les catégories présentes dans la vue, les plus fournies
+    /// d'abord dans la limite de cinq (le reste derrière « Autres », dans le même menu), puis l'ordre de la liste.
     /// </summary>
-    private void FillFilterPill(ActionPill m)
+    private void FillFilterMenu(ActionList m)
     {
         if (_host.Session == null) return;
         var counts = Scope().GroupBy(i => i.Category).ToDictionary(g => g.Key, g => g.Count());
         void Choose(string? cat) { _category = cat; UpdateFilterButton(); RefreshList(); if (BulkActive) ShowBulk(); }
-        m.Add(T("Tout"), T("Toutes les catégories") + $" ({counts.Values.Sum()})", "\uE8A9", () => Choose(null), on: _category == null);
+        m.Add(T("Toutes les catégories") + $" ({counts.Values.Sum()})", "\uE8A9", () => Choose(null), on: _category == null);
         var present = Categories.All.Where(counts.ContainsKey).ToList();
         var shown = present.Count <= 6 ? present
             : present.OrderByDescending(c => c == _category).ThenByDescending(c => counts[c]).Take(5).ToList();
         foreach (var c in present.Where(shown.Contains))
         {
             var category = c;
-            m.Add(ShortLabel(c), $"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(category), on: _category == c);
+            m.Add($"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(category), on: _category == c);
         }
         if (shown.Count < present.Count)
         {
-            m.Add(T("Autres"), T("Autres catégories"), "\uE712", () => m.Refill(p =>
+            m.Add(T("Autres catégories"), "\uE712", () => m.Refill(p =>
             {
-                p.Add(T("Retour"), T("Retour"), "\uE72B", () => p.Refill(FillFilterPill), stay: true);
+                p.Add(T("Retour"), "\uE72B", () => p.Refill(FillFilterMenu), stay: true);
                 p.Separator();
-                foreach (var c in present.Except(shown)) p.Add(ShortLabel(c), $"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(c));
+                foreach (var c in present.Except(shown)) p.Add($"{Ui.CategoryLabel(c)} ({counts[c]})", Ui.CategoryGlyph(c), () => Choose(c));
             }), stay: true);
         }
         m.Separator();
@@ -156,7 +150,7 @@ public sealed partial class ShellView
         })
         {
             var k = key;
-            m.Add(label, tip, glyph, () => { _sort = k; RefreshList(); }, on: _sort == k);
+            m.Add(tip, glyph, () => { _sort = k; RefreshList(); }, on: _sort == k);
         }
     }
 

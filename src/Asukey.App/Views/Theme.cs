@@ -152,7 +152,7 @@ internal static class Theme
     /// <summary>Icônes de la barre latérale : en couleur, sauf si sa couleur de fond a été choisie.</summary>
     public static SolidColorBrush SideGlyph(Color hue, bool on) => _side is null ? Glyph(hue) : on ? SideText : SideIcon;
     /// <summary>
-    /// Menus en pilule (options, nouvel élément, filtres, compte, sélection) : bleu profond tiré de l'accent (1.0.1). Le noir et le
+    /// Pilule de sélection : bleu profond tiré de l'accent (1.0.1). Le noir et le
     /// blanc restent à Suki : un menu ouvert près d'elle ne se confond plus avec elle.
     /// </summary>
     public static SolidColorBrush MenuFill => Hc(HcWindow, new(Mix(AccentBase, BlackC, 0.38)));
@@ -163,6 +163,9 @@ internal static class Theme
     public static SolidColorBrush Spark => Hc(HcText, new(C(0xFFFFD21F)));
     public static SolidColorBrush OnSpark => Hc(HcWindow, new(C(0xFF1A1B1F)));
     public static Color AccentHue => AccentBase;
+    /// <summary>Menus en liste (1.0.1) : opaques, posés au-dessus de la page.</summary>
+    public static SolidColorBrush MenuPlate => Hc(HcWindow, B(0xFFFFFFFF, 0xFF2C2D31));
+    public static SolidColorBrush MenuLine => Hc(HcText, B(0xFFD9DDE6, 0xFF45474E));
     public static SolidColorBrush MenuInk => Hc(HcText, new(WhiteC));
     public static SolidColorBrush MenuHover => Hc(HcGray, new(C(0x2EFFFFFF)));
     public static SolidColorBrush MenuOn => Hc(HcGray, new(C(0x42FFFFFF)));
@@ -182,6 +185,8 @@ internal static class Theme
     public static SolidColorBrush PillInk => Hc(HcText, B(0xFFFFFFFF, 0xFF1A1B1F));
     public static SolidColorBrush PillLine => Hc(HcText, B(0x00FFFFFF, 0x00FFFFFF));
     public static SolidColorBrush PillRule => Hc(HcText, B(0x33FFFFFF, 0x29141E3C));
+    /// <summary>Texte secondaire sur la pilule de Suki, au-dessus de 7:1.</summary>
+    public static SolidColorBrush PillQuiet => Hc(HcText, B(0xFFC4C7CE, 0xFF54585F));
     public static SolidColorBrush PillHover => Hc(HcGray, B(0x26FFFFFF, 0x17141E3C));
     public static SolidColorBrush PillOn => Hc(HcGray, B(0x38FFFFFF, 0x1F141E3C)); // choix en vigueur
     public static SolidColorBrush PillDanger => Hc(HcText, B(0xFFFF9A90, 0xFFB3261A));

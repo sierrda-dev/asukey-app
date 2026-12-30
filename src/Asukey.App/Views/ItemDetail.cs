@@ -377,7 +377,7 @@ public sealed class ItemDetail : Grid
         var pending = _it.Pending != null;
         if (!pending && problems.Count == 0 || _shell.SukiFolded) return null; // repliée : elle le signale en bas à droite
         var advice = pending ? _shell.PendingAdvice(_it) : _shell.ProblemAdvice(_it, problems[0]);
-        var face = _host.Settings.Suki != Suki.Never;
+        var face = _host.Settings.HasSuki;
 
         TextBlock Line(string text, double size, bool strong) => new()
         {
@@ -822,7 +822,7 @@ public sealed class ItemDetail : Grid
     /// </summary>
     private Button? Options(bool canEdit)
     {
-        var probe = new ActionPill(); FillOptions(probe, canEdit);
+        var probe = new ActionList(); FillOptions(probe, canEdit);
         if (probe.Count == 0) return null;
         var b = new Button
         {
@@ -832,19 +832,19 @@ public sealed class ItemDetail : Grid
         };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
         AutomationProperties.SetName(b, T("Options"));
-        var menu = ActionPill.Floating(m => { AutomationProperties.SetName(m, T("Options")); FillOptions(m, canEdit); }, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Left);
+        var menu = ActionList.Floating(m => { AutomationProperties.SetName(m, T("Options")); FillOptions(m, canEdit); }, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         b.Flyout = menu;
         ToggleOptions = () => { if (menu.IsOpen) menu.Hide(); else if (b.XamlRoot != null) menu.ShowAt(b); };
         return b;
     }
 
-    private void FillOptions(ActionPill pill, bool canEdit)
+    private void FillOptions(ActionList pill, bool canEdit)
     {
         if (_host.Session == null) return;
-        if (canEdit && _it.Pending == null && _it.Field("password").Length > 0) pill.Add(T("Changer"), T("Changer le mot de passe"), "\uE8D7", () => _shell.ChangePasswordGuided(_it.Id));
-        if (S.Policy.AllowSecureSend) pill.Add(T("Envoyer"), T("Envoi sécurisé…"), "\uE724", () => _host.Run(SendAsync()));
+        if (canEdit && _it.Pending == null && _it.Field("password").Length > 0) pill.Add(T("Changer le mot de passe"), "\uE8D7", () => _shell.ChangePasswordGuided(_it.Id));
+        if (S.Policy.AllowSecureSend) pill.Add(T("Envoi sécurisé…"), "\uE724", () => _host.Run(SendAsync()));
         var shares = ShareFlows.ItemActions(_host, _shell, _it);
-        if (shares.Count == 1) pill.Add(T("Partager"), shares[0].Label, "\uE716", shares[0].Run);
+        if (shares.Count == 1) pill.Add(shares[0].Label, "\uE716", shares[0].Run);
         else if (shares.Count > 1)
         {
             // Plusieurs coffres partagés possibles : le choix se fait dans une petite liste.
@@ -855,19 +855,19 @@ public sealed class ItemDetail : Grid
                 m.Click += (_, _) => { ToggleOptions?.Invoke(); run(); };
                 menu.Items.Add(m);
             }
-            pill.Add(T("Partager"), T("Partager"), "\uE716", () => { }, menu: menu);
+            pill.Add(T("Partager"), "\uE716", () => { }, menu: menu);
         }
         if (canEdit)
         {
-            pill.Add(T("Fichier"), T("Ajouter un fichier…"), "\uE723", () => _host.Run(AddFileAsync())); // sur tout élément, pas seulement les documents (0.1.5)
-            pill.Add(T("Dupliquer"), T("Dupliquer"), "\uE8C8", () =>
+            pill.Add(T("Ajouter un fichier…"), "\uE723", () => _host.Run(AddFileAsync())); // sur tout élément, pas seulement les documents (0.1.5)
+            pill.Add(T("Dupliquer"), "\uE8C8", () =>
             {
                 var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
                 _host.Run(DuplicateAsync(c));
             });
-            if (_it.Archived == true) pill.Add(T("Désarchiver"), T("Désarchiver"), "\uE7B8", () => _host.Run(ArchiveAsync(false)));
-            else pill.Add(T("Archiver"), T("Archiver"), "\uE7B8", () => _host.Run(ArchiveAsync(true)));
-            pill.Add(T("Corbeille"), T("Mettre à la corbeille"), "\uE74D", () => _host.Run(TrashAsync()), danger: true);
+            if (_it.Archived == true) pill.Add(T("Désarchiver"), "\uE7B8", () => _host.Run(ArchiveAsync(false)));
+            else pill.Add(T("Archiver"), "\uE7B8", () => _host.Run(ArchiveAsync(true)));
+            pill.Add(T("Mettre à la corbeille"), "\uE74D", () => _host.Run(TrashAsync()), danger: true);
         }
     }
 

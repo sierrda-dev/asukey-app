@@ -25,22 +25,20 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Verrouillage plus sûr** : asukey se verrouille et efface la clé même si le dernier enregistrement échoue. Windows Hello ne se relance plus aussitôt après, la caméra pouvait rouvrir le coffre dans la seconde.
   - Appuie sur Entrée, ou reviens plus tard sur la fenêtre, pour relancer Windows Hello.
   - **Mot de passe maître refusé** : le curseur revient dans le champ, tu peux retaper sans cliquer.
-- **Un accueil** : asukey s’ouvre sur une page qui rassemble ce que tu utilises, comme sur iPhone et iPad. Suki y reste en bas à droite : un clic, et elle dit par quoi commencer.
+- **Un accueil** : asukey s’ouvre sur une page qui rassemble ce que tu utilises, comme sur iPhone et iPad.
   - **Champs épinglés** : passe la souris sur un champ d’une fiche et clique sur l’épingle. Il se copie ensuite d’un clic depuis l’accueil, code 2FA compris. Les mots de passe restent masqués.
   - **Favoris, Récents, Souvent utilisés** : des cartes à replier. « Personnaliser l’accueil » choisit lesquelles afficher et dans quel ordre. Fais glisser tes champs épinglés et tes favoris pour les ranger, ou utilise Ctrl+Maj+flèches. asukey ne retient que la référence des éléments ouverts, sur cet ordinateur, et tu peux l’effacer.
-- **Un nouveau visage pour Suki** : la serrure d’asukey en noir et blanc, avec deux petits yeux. Elle n’est plus sur l’écran de verrouillage : elle t’attend sur l’accueil. L’extension de navigateur a la même. Un seul interrupteur la masque, dans Réglages › Apparence.
-  - **La replier** : dans la Sentinelle ou sur une fiche, clique sur sa pilule. Elle attend alors en bas à droite, et un autre clic la ramène.
-  - **Sur une fiche** : quand un mot de passe a fuité, est trop faible ou sert à plusieurs sites, Suki le dit en tête de la fiche, avec « Le changer » et « Ignorer ». Plusieurs problèmes forment une liste.
-  - **Des menus qui ne bougent plus la page** : « Nouvel élément », « Filtrer » et « Options » s’ouvrent à côté de leur bouton.
-  - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo et menus en bleu profond. Sur l’accueil, les champs épinglés deviennent bleu vif, et un trait jaune montre le temps qui reste à un code 2FA.
-- **Suki partout** : appelle Suki depuis n’importe quelle application avec **Ctrl+Maj+Espace**, ou d’un clic sur l’icône d’asukey près de l’heure. Sa pilule s’ouvre au-dessus de ce que tu fais, puis te rend le clavier. Elle remplace la recherche rapide.
-  - **Demande à Suki** : « code » et le nom d’un site, « un mot de passe solide », « ajoute une carte », « qu’est-ce qui expire bientôt ? ». Elle propose, Entrée copie ou ouvre. Rien n’est copié avant.
+- **Plus simple à lire** : Suki, la mascotte, n’est pas dans cette version, ni dans l’extension. Ses conseils utiles restent là où tu en as besoin.
+  - **Sur une fiche** : quand un mot de passe a fuité, est trop faible ou sert à plusieurs sites, asukey le dit en tête de la fiche, avec « Le changer » et « Ignorer ». Plusieurs problèmes forment une liste.
+  - **Des menus en liste** : « Nouvel élément », « Filtrer » et « Options » s’ouvrent juste sous leur bouton, avec une icône de couleur par ligne. La page ne bouge plus.
+  - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo. Sur l’accueil, les champs épinglés deviennent bleu vif, et un trait jaune montre le temps qui reste à un code 2FA.
+- **Une recherche rapide qui comprend tes demandes** : appelle-la depuis n’importe quelle application avec **Ctrl+Maj+Espace**, ou d’un clic sur l’icône d’asukey près de l’heure. Elle s’ouvre au-dessus de ce que tu fais, puis te rend le clavier.
+  - **Demande** : « code » et le nom d’un site, « un mot de passe solide », « ajoute une carte », « qu’est-ce qui expire bientôt ? ». Elle propose, Entrée copie ou ouvre. Rien n’est copié avant.
   - **Changer un mot de passe** : l’ancien et le nouveau restent au-dessus du site, prêts à copier, jusqu’à « C’est changé ».
-  - **Coffre verrouillé** : Windows Hello ouvre le coffre depuis la pilule, sans la grande fenêtre.
+  - **Coffre verrouillé** : Windows Hello ouvre le coffre depuis la recherche rapide, sans la grande fenêtre.
   - **Icône près de l’heure** : fermer la fenêtre laisse asukey ouverte, et le verrouillage automatique continue. Clic droit puis « Quitter asukey » pour la fermer. L’icône se retire dans Réglages › Apparence.
-  - **Barre des tâches** : clic droit sur asukey pour appeler Suki, générer un mot de passe ou verrouiller (version installée).
-  - **Suki et les Réglages** : elle s’en va quand tu ouvres les Réglages, et revient avec un sourire dès que tu retrouves ton coffre.
-  - **Messages de Suki** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
+  - **Barre des tâches** : clic droit sur asukey pour ouvrir la recherche rapide, générer un mot de passe ou verrouiller (version installée).
+  - **Messages** : ils restent le temps de les lire. « Annuler » reste 10 secondes et revient si un autre message passe devant.
 - **Coffres** : chaque coffre a une pilule de couleur avec sa première lettre, ou une icône à choisir parmi 60, les mêmes que sur Mac et iPhone. Un nouveau coffre prend une couleur bien différente des autres, et ceux qui se ressemblaient sont séparés une fois.
   - « Créer un nouveau coffre » fonctionne quand tu en as déjà un : le nouveau reçoit son propre fichier.
 - **Liste** : après une mise à la corbeille ou aux archives, l’élément voisin s’ouvre, plus le premier de la liste. Suppr met à la corbeille avec « Annuler », Début et Fin vont aux deux bouts.
@@ -56,6 +54,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Ajouter une 2FA sans recopier la clé** : asukey lit le QR code du site à l’écran, même derrière sa fenêtre, ou dans une image copiée, après ton accord. Tout se passe sur ton ordinateur.
   - Changer un mot de passe : le nouveau n’est copié qu’une fois enregistré dans le coffre.
 - **Réglages et barre latérale** : les interrupteurs s’alignent sur le bord droit, avec les boutons. Sécurité, Confidentialité, Clés d’accès et Clés SSH ont chacun leur icône.
+  - **Réglages plus vivants** : la capsule glisse d’une rubrique à l’autre, et les lignes arrivent l’une après l’autre.
   - Un trait sépare les tags d’Archives et Corbeille.
   - **Configurer un autre appareil** : les étapes reprennent les mots du premier démarrage.
   - **Textes** : plus de « élément(s) », le singulier et le pluriel sont écrits. « Clé d’accès », « Notes », « Clé d’API » et « Carte bancaire » portent le même nom partout. Un guillemet ou un point d’interrogation ne passe plus seul à la ligne.

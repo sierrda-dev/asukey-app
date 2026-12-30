@@ -60,7 +60,7 @@ internal sealed partial class SukiWindow : Window
     private int? _anchorX;            // milieu de l'icône
     private bool _moved;              // posée ailleurs par la personne
 
-    private static bool Face(AppHost host) => host.Settings.Suki != Suki.Never;
+    private static bool Face(AppHost host) => host.Settings.HasSuki;
     private bool HasFace => Face(_host);
 
     public SukiWindow(AppHost host)
@@ -340,7 +340,7 @@ internal sealed partial class SukiWindow : Window
         };
         var text = user.Length > 0 && secret.Length > 0 ? user + "\t" + secret : user.Length > 0 ? user : secret;
         if (text.Length == 0) { Notice(T("Rien à taper pour « {0} ».", it.Title)); return; }
-        if (_previous == 0 || !Native.IsWindow(_previous)) { Notice(T("Aucune application à remplir. Appelle-moi depuis la fenêtre de connexion.")); return; }
+        if (_previous == 0 || !Native.IsWindow(_previous)) { Notice(T("Aucune application à remplir. Ouvre la recherche rapide depuis la fenêtre de connexion.")); return; }
         var target = _previous;
         Dismiss();
         await Task.Delay(120);

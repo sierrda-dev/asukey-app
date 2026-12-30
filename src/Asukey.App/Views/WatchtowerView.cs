@@ -124,7 +124,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
     internal void Redraw() => Build();
 
-    private bool SukiShown => _host.Settings.Suki != Suki.Never;
+    private bool SukiShown => _host.Settings.HasSuki;
 
     /// <summary>En-tête (1.0.0) : Suki dit où en sont les comptes et par lequel commencer, avec un bloc par compte dessous.</summary>
     private StackPanel Header(WatchtowerReport report, int alerts, List<RepairStep> toChange, VaultSession s)

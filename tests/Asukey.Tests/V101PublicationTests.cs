@@ -110,7 +110,7 @@ public static class V101PublicationTests
         Assert.True(m.Success, "nouveautés en français et en anglais");
         foreach (var g in new[] { m.Groups[1].Value, m.Groups[2].Value })
             Assert.True(g.Length is > 0 and <= 1500, $"{g.Length} caractères");
-        Assert.False(store.Contains("Quick search", StringComparison.Ordinal), "fiche anglaise à jour");
+        Assert.False(store.Contains("Suki anywhere", StringComparison.Ordinal) || store.Contains("Suki partout", StringComparison.Ordinal), "fiche sans Suki, absente de la 1.0.1");
         Assert.False(store.Contains("clés d’accès à un service", StringComparison.Ordinal), "fiche française à jour");
     }
 
