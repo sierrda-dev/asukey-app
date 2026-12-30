@@ -670,7 +670,6 @@ public static partial class Strings
         ["Un code à usage unique protège ton mot de passe."] = "A one-time code protects your password.",
         ["Connexion simple"] = "Basic sign-in",
         ["Seul le mot de passe protège ce compte."] = "Only the password protects this account.",
-        ["Police des titres : Unbounded (licence SIL OFL)"] = "Heading font: Unbounded (SIL OFL license)",
         ["Icônes : Lucide (licence ISC)"] = "Icons: Lucide (ISC license)",
         ["Synchroniser avec un serveur WebDAV"] = "Sync with a WebDAV server",
         ["Adresse du serveur"] = "Server address",

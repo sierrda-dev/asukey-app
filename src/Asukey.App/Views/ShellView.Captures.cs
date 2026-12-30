@@ -85,6 +85,12 @@ public sealed partial class ShellView
             window.AppWindow.Resize(new Windows.Graphics.SizeInt32(w, 860)); await Task.Delay(300); Navigate("home"); await Shot("accueil-" + name);
         }
         window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860));
+        await CaptureResizeAsync(window);
+        // Un changement de mot de passe commencé : Suki en parle sur l'accueil, et se replie comme ailleurs.
+        await _host.VaultAsync(() => S.SetPendingPassword(Id("Marché Vert"), "Nouveau-mot-de-passe-1"));
+        Navigate("home"); await Shot("accueil-changement"); Press(_main.Child, T("Replier Suki"), whole: true); await Shot("accueil-changement-replie");
+        await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), $"changement commencé, Suki repliée : {SukiFolded}\n");
+        FoldSuki(false); await _host.VaultAsync(() => S.SetPendingPassword(Id("Marché Vert"), null));
         _host.Settings.Suki = Suki.Never; window.Suki.Configure(Suki.Never); Navigate("home"); await Shot("accueil-sans-suki");
         Navigate("all"); Select(Id("Marché Vert")); await Shot("fiche-alerte-sans-suki"); _host.Settings.Suki = Suki.Always; window.Suki.Configure(Suki.Always);
         _host.Settings.BrowserBridge = false;
@@ -174,6 +180,35 @@ public sealed partial class ShellView
         window.Suki.CaptureAsk(); await Task.Delay(500); // un conseil ouvert s'en va avec elle
         shell.ShowSettings(T("Apparence")); await ScreenAsync(window, "suki-conseil-part", 60, 130, 700); shell.Navigate("all");
         Motion.Force = false;
+    }
+
+    /// <summary>
+    /// La même page pendant que la fenêtre rétrécit, sans la rouvrir : elle doit rester centrée. À côté, une page posée sans
+    /// grille dans la zone qui défile, pour savoir si le défaut existe encore dans WinUI.
+    /// </summary>
+    private async Task CaptureResizeAsync(MainWindow window)
+    {
+        static double Left(FrameworkElement e, UIElement of) => e.TransformToVisual(of).TransformPoint(default).X;
+        async Task Log(string line) => await File.AppendAllTextAsync(Path.Combine(_out, "controles.txt"), line + "\n");
+        var bare = new StackPanel { MaxWidth = 900, Children = { new Border { Height = 2000 } } };
+        var viewer = new ScrollViewer { Content = bare };
+        var other = new Window { Content = viewer };
+        foreach (var w in new[] { 1800, 1500, 1200 })
+        {
+            other.AppWindow.Resize(new(w, 700)); if (w == 1800) other.Activate(); await Task.Delay(500);
+            await Log($"sans grille, {viewer.ActualWidth:0} : à {Left(bare, viewer):0}, attendu {Math.Max(0, (viewer.ActualWidth - 900) / 2):0}");
+        }
+        other.Close(); window.Activate();
+        window.AppWindow.Resize(new(1900, 860)); await Task.Delay(300); Navigate("home"); await Task.Delay(600);
+        foreach (var (w, folded) in new[] { (1900, false), (1300, false), (1300, true), (1900, true), (1250, true), (1320, false) })
+        {
+            window.AppWindow.Resize(new(w, 860)); SetSidebarCollapsed(folded); await Task.Delay(700);
+            var page = (HomeView)_main.Child;
+            var (at, right) = page.CaptureEdges();
+            await Log($"accueil, {page.ActualWidth:0} : de {at:0} à {right:0}, marges {at:0} et {page.ActualWidth - right:0}");
+            await ShotAsync(window, $"accueil-retreci-{w}-{(folded ? "sans-barre" : "barre")}");
+        }
+        window.AppWindow.Resize(new(1320, 860)); await Task.Delay(300);
     }
 
     /// <summary>

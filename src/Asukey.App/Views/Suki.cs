@@ -67,7 +67,7 @@ internal sealed partial class Suki : Grid
         HorizontalAlignment = HorizontalAlignment.Right; VerticalAlignment = VerticalAlignment.Bottom; Margin = new Thickness(16, 0, 22, Theme.DockBottom);
         _coin = new Button { Width = CoinWidth, Height = CoinHeight, Padding = new Thickness(0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
         _bubble = _talk.Pill; _bubble.MinHeight = Theme.DockHeight; _bubble.CornerRadius = Theme.Pill(Theme.DockHeight);
-        _talk.Fold = FoldTalk;
+        _talk.Fold = FoldTalk; _talk.FoldAnywhere = false; // un clic à côté d'« Annuler » ne doit pas la perdre
         _coin.Click += (_, _) => { if (_quiet) { _quiet = false; Refresh(); return; } if (_folded) { Unfold?.Invoke(); return; } _open = Ask?.Invoke(); Refresh(); FocusLast(_bubble); };
         Children.Add(_coin); Children.Add(_talk);
         KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape && _message == null && _open != null) { e.Handled = true; Close(); } };
@@ -256,6 +256,15 @@ internal sealed partial class Suki : Grid
         AutomationProperties.SetLiveSetting(live, AutomationLiveSetting.Polite);
         if (detail != null) AutomationProperties.SetName(live, title + ". " + detail);
         DispatcherQueue.TryEnqueue(() => { if (live.IsLoaded) FrameworkElementAutomationPeer.CreatePeerForElement(live)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged); });
+    }
+
+    /// <summary>Le signe visible du repli, au bout de sa pilule (1.0.1).</summary>
+    internal static Button FoldButton(Action fold)
+    {
+        var b = Ui.IconButton("\uE70D", T("Replier Suki"), fold, Theme.PillInk);
+        b.CornerRadius = Theme.Pill(32); b.VerticalAlignment = VerticalAlignment.Center; b.RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+        Ui.Paint(b, Theme.Transparent, Theme.PillHover, Theme.PillInk);
+        return b;
     }
 
     /// <summary>Bouton posé sur une pilule : plein en couleurs inversées, ou texte seul.</summary>

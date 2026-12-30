@@ -49,7 +49,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var navScroll = new ScrollViewer { Content = _nav, BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 0, 1, 0) };
         g.Children.Add(SlimScroll.Wrap(navScroll));
-        var content = new ScrollViewer { Content = _root };
+        var content = new ScrollViewer { Content = new Grid { Children = { _root } } }; // la grille garde la page centrée quand la fenêtre rétrécit
         Grid.SetColumn(content, 1); g.Children.Add(SlimScroll.Wrap(content));
         Content = g;
         // Plus d'entrée en cascade des cartes (0.4.2) : elle se rejouait à chaque action (bouton, interrupteur) qui
@@ -70,7 +70,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         _current ??= title;
         _active = title == _current;
         _group = null;
-        if (_active && heading) { var h = Ui.PageTitle(title); h.Margin = new Thickness(0, 0, 0, 14); _root.Children.Add(h); }
+        if (_active && heading) { var h = Ui.Heading(title); h.Margin = new Thickness(0, 0, 0, 14); _root.Children.Add(h); }
     }
 
     private void Row(string title, string? desc, FrameworkElement control)

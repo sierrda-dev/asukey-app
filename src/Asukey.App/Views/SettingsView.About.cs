@@ -25,7 +25,7 @@ public sealed partial class SettingsView
         var channel = Updates.IsStore ? T("Installé depuis le Microsoft Store")
             : Updates.IsPackaged ? T("Installé avec l'installateur · mises à jour par le site d'asukey")
             : T("Version sans installation");
-        var name = Ui.V(2, Ui.PageTitle(T("asukey pour Windows {0}", Updates.Version), 20), Ui.Text(channel, 14, muted: true));
+        var name = Ui.V(2, Ui.Heading(T("asukey pour Windows {0}", Updates.Version), 20), Ui.Text(channel, 14, muted: true));
         name.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(name.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         var brand = new Grid { ColumnSpacing = 20, Margin = new Thickness(0, 0, 0, 24) };
@@ -66,8 +66,6 @@ public sealed partial class SettingsView
         foot.Children.Add(Link(T("Icônes : Lucide (licence ISC)"), () => Open("https://lucide.dev/license")));
         // Lecture des QR codes 2FA (1.0.1) : Apache 2.0.
         foot.Children.Add(Link(T("Lecture des QR codes : ZXing.Net (licence Apache 2.0)"), () => Open("https://github.com/micjahn/ZXing.Net")));
-        // Police des titres (1.0.1, SIL OFL 1.1) : licence livrée dans Assets\Fonts\LICENSE-unbounded.txt.
-        foot.Children.Add(Link(T("Police des titres : Unbounded (licence SIL OFL)"), () => Open("https://github.com/googlefonts/unbounded")));
         // Règles de mot de passe et pages de changement des sites (0.4.0) : licence MIT d'Apple, aussi dans tools/apple.
         foot.Children.Add(Link(T("Règles de mot de passe des sites : password-manager-resources d'Apple (licence MIT)"), () => Open(Asukey.Core.Security.PasswordRules.SourceUrl)));
         page.Children.Add(foot);

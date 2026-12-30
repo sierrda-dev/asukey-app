@@ -23,7 +23,8 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Code 2FA : copie, compte à rebours ; passkey : suppression par le menu.
 - [ ] Recherche (Ctrl+F, Ctrl+K) et suggestions.
 - [ ] Accueil (1.0.1) : épingler un mot de passe et un code 2FA depuis une fiche, les copier d'un clic, les retirer au clic droit ; replier une carte, fermer et rouvrir asukey : tout est gardé.
-- [ ] Accueil (1.0.1) : au déverrouillage, les champs épinglés se posent un à un, une seule fois ; le trait jaune d’un code 2FA se vide en 30 s ; titres en lettres rondes, en clair et en sombre.
+- [ ] Accueil (1.0.1) : au déverrouillage, les champs épinglés se posent un à un, une seule fois ; le trait jaune d’un code 2FA se vide en 30 s.
+- [ ] Accueil (1.0.1) : passer de plein écran à une petite fenêtre, puis masquer la barre latérale : la page reste centrée, rien n’est coupé à droite.
 - [ ] Fiche avec un problème : « Le changer », « Ignorer » puis « Annuler ».
 - [ ] « Nouvel élément », « Filtrer » et « Options » ouverts sur l'accueil, la Sentinelle et une fiche à problème : le menu ne recouvre jamais Suki.
 - [ ] Suki se replie d’un clic (1.0.1) sur l’accueil, la Sentinelle, une fiche à problème, un conseil et un message, puis revient d’un clic en bas à droite ; après un verrouillage, elle est toujours à droite.

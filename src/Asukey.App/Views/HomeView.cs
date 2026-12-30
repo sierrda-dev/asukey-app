@@ -19,7 +19,7 @@ namespace Asukey.App.Views;
 /// </summary>
 internal sealed partial class HomeView : Grid
 {
-    private const double Gap = 14, Side = 28, Widest = 1120, FaceSize = 28, PillHeight = 68;
+    private const double Gap = 14, Side = 28, Widest = 1320, FaceSize = 28, PillHeight = 68;
 
     private readonly AppHost _host;
     private readonly ShellView _shell;
@@ -43,7 +43,7 @@ internal sealed partial class HomeView : Grid
         _host = host; _shell = shell; _window = window;
         Background = Theme.Glass ? Theme.Transparent : Theme.Surface; // sur Mica : la couche de contenu de la fenêtre, comme les autres pages
 
-        _title = Ui.PageTitle(T("Accueil"));
+        _title = Ui.Heading(T("Accueil"));
         _title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         _head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -56,7 +56,8 @@ internal sealed partial class HomeView : Grid
         _head.Children.Add(_title); _head.Children.Add(_suki);
 
         var page = new StackPanel { Spacing = 20, MaxWidth = Widest, Padding = new Thickness(Side, 14, Side, 44), Children = { _head, _body } };
-        Children.Add(SlimScroll.Wrap(new ScrollViewer { Content = page }));
+        // Dans une grille, comme les autres pages : posée seule, elle gardait la place d'une fenêtre plus large, décalée et coupée à droite.
+        Children.Add(SlimScroll.Wrap(new ScrollViewer { Content = new Grid { Children = { page } } }));
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
         Loaded += (_, _) => { if (!_shell.HomeShown) { _shell.HomeShown = true; Unfold(); } Arrive(); RunClock(); };
         Unloaded += (_, _) => { _clock?.Stop(); _clock = null; };
@@ -78,8 +79,8 @@ internal sealed partial class HomeView : Grid
     {
         if (width <= 0) return;
         var room = Math.Min(width, Widest) - 2 * Side;
-        var stacked = room < 700;
-        _suki.Width = stacked ? Math.Max(200, room) : 540;
+        var stacked = room < 760;
+        _suki.Width = stacked ? Math.Max(200, room) : 580;
         if (stacked != _stacked)
         {
             _stacked = stacked;
@@ -90,6 +91,15 @@ internal sealed partial class HomeView : Grid
         _columns = columns;
         if (_body.Children.Count > 0) BuildBody(glide: false);
     }
+
+#if CAPTURES
+    /// <summary>Bords gauche et droit de ce que la page affiche.</summary>
+    internal (double Left, double Right) CaptureEdges()
+    {
+        var left = _body.TransformToVisual(this).TransformPoint(default).X;
+        return (left, left + _body.ActualWidth);
+    }
+#endif
 
     /* ================= Suki ================= */
 
@@ -113,6 +123,7 @@ internal sealed partial class HomeView : Grid
         ToolTipService.SetToolTip(ask, (HasFace ? T("Demande à Suki") : T("Demande quelque chose")) + Shortcut());
         buttons.Children.Add(ask);
         if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go));
+        if (HasFace) buttons.Children.Add(Suki.FoldButton(() => _shell.FoldSuki(true)));
         SetColumn(buttons, 1); g.Children.Add(buttons);
         _suki.Pill.Padding = new Thickness(HasFace ? _suki.Room : 26, 8, 12, 8);
         _suki.Pill.Child = g;
@@ -328,7 +339,7 @@ internal sealed partial class HomeView : Grid
         FrameworkElement line = shown;
         if (totp)
         {
-            var digits = new RollText(() => { var d = One("", 16, Theme.PinInk, FontWeights.SemiBold); d.FontFamily = Theme.Brand; return d; });
+            var digits = new RollText(() => One("", 18, Theme.PinInk, FontWeights.SemiBold));
             shown.Visibility = Visibility.Collapsed;
             line = new Grid { Children = { digits, shown } };
             // Le temps qui reste au code, en jaune : il se vide vers la gauche.
@@ -390,7 +401,7 @@ internal sealed partial class HomeView : Grid
 
     private StackPanel Empty()
     {
-        var panel = Ui.V(8, Ui.PageTitle(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
+        var panel = Ui.V(8, Ui.Heading(T("Ton coffre est vide"), 18), Ui.Text(T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), Theme.Body, muted: true),
             Ui.H(8, Ui.Button(T("Nouvel élément"), () => _host.Run(_shell.NewItemPickerAsync()), accent: true, glyph: "\uE710"), Ui.Button(T("Importer"), () => _shell.ShowSettings(T("Importer et exporter")), glyph: "\uE896")));
         foreach (var c in panel.Children.OfType<FrameworkElement>()) c.HorizontalAlignment = HorizontalAlignment.Center;
         panel.Children.OfType<StackPanel>().Last().Margin = new Thickness(0, 10, 0, 0);

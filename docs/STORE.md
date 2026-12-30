@@ -192,7 +192,7 @@ Un texte court tiré de `docs/CHANGELOG.md`, 1 500 caractères au plus par langu
 FR :
 • Un accueil : tes favoris, tes éléments récents et les champs que tu épingles, à copier d'un clic et à ranger en les glissant.
 • Plus fluide : les lignes glissent à leur place, et un anneau montre quand le presse-papiers sera effacé.
-• Plus de couleur et de caractère : un bleu franc, des icônes colorées, une police propre aux titres.
+• Plus de couleur : un bleu franc et des icônes colorées.
 • Double authentification : asukey lit le QR code du site à l'écran.
 • Au clavier : Ctrl+C copie l'identifiant, Ctrl+Maj+C le mot de passe, Ctrl+Alt+C le code 2FA.
 • Suki devient la serrure d'asukey, en noir et blanc. Un clic la replie. En tête d'une fiche, elle liste ce qui ne va pas.
@@ -208,7 +208,7 @@ FR :
 EN :
 • A Home page: your favorites, recent items and the fields you pin: copy them in one click, drag to reorder.
 • Smoother: rows glide into place, and a ring shows when the clipboard will be cleared.
-• More color and character: a bold blue, colored icons and a typeface of its own for headings.
+• More color: a bold blue and colored icons.
 • Two-factor codes: asukey reads the website's QR code on your screen.
 • Keyboard: Ctrl+C copies the username, Ctrl+Shift+C the password, Ctrl+Alt+C the 2FA code.
 • Suki is now the asukey keyhole, in black and white. Click her to fold her away. At the top of an item, she lists what is wrong.
