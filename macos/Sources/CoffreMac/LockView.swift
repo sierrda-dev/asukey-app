@@ -7,7 +7,7 @@ import SwiftUI
 /// d'elle-même. Coffre ouvert : Suki se réveille, puis glisse à sa place en bas à droite (`AppModel.waking`).
 struct LockView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     @State private var password = ""
     @State private var secretKey = ""
     @State private var busy = false

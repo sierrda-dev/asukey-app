@@ -60,14 +60,14 @@ struct OpenItemIntent: OpenIntent {
 }
 
 struct AskSukiIntent: AppIntent {
-    static let title: LocalizedStringResource = "Demander à Suki"
-    static let description = IntentDescription("Ouvre la pilule de Suki avec ta demande, par exemple « code Netflix ». La réponse s'affiche dans asukey seulement.")
+    static let title: LocalizedStringResource = "Demander à asukey"
+    static let description = IntentDescription("Ouvre la recherche d'asukey avec ta demande, par exemple « code Netflix ». La réponse s'affiche dans asukey seulement.")
     static let openAppWhenRun = false
 
     @Parameter(title: "Demande", requestValueDialog: "Que cherches-tu ?")
     var request: String
 
-    static var parameterSummary: some ParameterSummary { Summary("Demander \(\.$request) à Suki") }
+    static var parameterSummary: some ParameterSummary { Summary("Demander \(\.$request) à asukey") }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -121,7 +121,7 @@ struct AsukeyShortcuts: AppShortcutsProvider {
         AppShortcut(intent: AskSukiIntent(), phrases: [
             "Demande à \(.applicationName)",
             "Cherche dans \(.applicationName)",
-        ], shortTitle: "Demander à Suki", systemImageName: "magnifyingglass")
+        ], shortTitle: "Demander à asukey", systemImageName: "magnifyingglass")
         AppShortcut(intent: GeneratePasswordIntent(), phrases: [
             "Génère un mot de passe avec \(.applicationName)",
             "Nouveau mot de passe avec \(.applicationName)",

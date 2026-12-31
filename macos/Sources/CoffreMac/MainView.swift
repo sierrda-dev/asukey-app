@@ -25,18 +25,25 @@ struct MainView: View {
                 .disabled(!visible)
                 .allowsHitTesting(visible)
                 .accessibilityHidden(!visible)
-            Group {
-                if let request = model.passwordChange { PasswordChangePage(request: request).id(request.id) }
-                else if model.filter == .sentinel { SentinelView() }
-                else { BrowseView(width: windowWidth - (visible ? sidebarWidth : 8) - 8) }
+            VStack(spacing: 0) {
+                // Fenêtre étroite : les trois pages restent à portée quand la barre latérale est rangée.
+                if !visible && windowWidth < 900 { NarrowNav().environment(\.colorScheme, chromeScheme) }
+                Group {
+                    if let request = model.passwordChange { PasswordChangePage(request: request).id(request.id) }
+                    else if model.filter == .sentinel { SentinelView() }
+                    else if model.filter == .home { HomeView() }
+                    else { BrowseView(width: windowWidth - (visible ? sidebarWidth : 8) - 8) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifier(ContentPanel(alone: !visible))
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .modifier(ContentPanel(alone: !visible))
             .overlay(alignment: .leading) {
                 if visible { PaneDivider(width: $sidebarWidth, range: 200...320, line: false) }
             }
         }
-        .overlay { PillLayer(listLeading: visible ? sidebarWidth : 8) }
+        .overlayPreferenceValue(MenuAnchors.self) { anchors in
+            GeometryReader { g in PillLayer(button: model.openPill.flatMap { anchors[$0] }.map { g[$0] }, size: g.size) }
+        }
         // Ici plutôt qu'au clic : un réglage enregistré (AppStorage) change hors de `withAnimation`.
         .animation(Motion.slide, value: visible)
         .background(WindowChrome(hex: sidebarColor).ignoresSafeArea())
@@ -60,7 +67,7 @@ struct MainView: View {
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
         .sheet(item: $model.secureSendItem) { item in SecureSendSheet(item: item) }
         .onAppear {
-            if UserDefaults.standard.string(forKey: "openFilter") == "favorites" { model.filter = .favorites }
+            if model.selections.isEmpty && model.passwordChange == nil { model.filter = AppModel.opening }
             model.recordPlace()
         }
         .onChange(of: model.filter) { _ in model.recordPlace() }
@@ -72,7 +79,7 @@ struct MainView: View {
         .onChange(of: sidebarShown) { if $0 { model.sidebarFolded = false } }
         .onChange(of: model.search) { q in
             // Le champ annonce « tous les coffres » : une recherche commencée dans la Sentinelle ou la corbeille part de tout.
-            if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel) { model.filter = .all }
+            if !q.isEmpty && (model.filter == .trash || model.filter == .sentinel || model.filter == .home) { model.filter = .all }
             if !q.isEmpty { model.passwordChange = nil; model.openPill = nil }
             guard !model.selections.isEmpty else { return }
             let kept = model.selections.intersection(model.shownIds)
@@ -164,7 +171,6 @@ struct BrowseView: View {
             if let item = model.openItem {
                 VStack(spacing: 0) {
                     DetailBar(item: item, back: single ? { model.openPill = nil; reading = false; model.selections = [] } : nil)
-                    if model.openPill == .options { OptionsPill(item: item).transition(Motion.popping(from: .topTrailing)) }
                     ItemDetailView(item: item).id(item.id)
                 }
             } else {
@@ -217,6 +223,7 @@ struct DetailBar: View {
                 let open = model.openPill == .options
                 Button("Options") { withAnimation(Motion.pop) { model.openPill = open ? nil : .options } }
                     .buttonStyle(BarButton(on: open))
+                    .opensMenu(.options)
                     .help(open ? "Refermer les options" : "Changer, envoyer, joindre un fichier, dupliquer, archiver, supprimer")
                     .accessibilityValue(open ? "ouvert" : "fermé")
             }
@@ -232,32 +239,6 @@ struct DetailBar: View {
     }
 }
 
-/// Options de l'élément, sous la barre de la fiche : seulement ce qui n'est pas déjà sur la fiche.
-struct OptionsPill: View {
-    @EnvironmentObject var model: AppModel
-    let item: Item
-
-    var body: some View {
-        ActionPill(parts: parts).padding(.horizontal, Theme.gutter).padding(.bottom, 10).frame(maxWidth: .infinity, alignment: .trailing)
-    }
-
-    private var parts: [PillPart] {
-        let editable = model.vault?.canEdit(item.vaultId) ?? false
-        var out: [PillPart] = []
-        if editable && item.pendingPassword == nil && !item.field("password").isEmpty {
-            out.append(.action("Changer", tip: "Changer le mot de passe pas à pas", symbol: "arrow.triangle.2.circlepath") { model.startPasswordChange(item.id) })
-        }
-        out.append(.action("Envoyer", tip: "Envoi sécurisé…", symbol: "paperplane") { model.secureSendItem = item })
-        if editable {
-            out.append(.action("Fichier", tip: "Ajouter une pièce jointe…", symbol: "paperclip") { model.addAttachment(to: item) })
-            out.append(.action("Dupliquer", tip: "Dupliquer", symbol: "plus.square.on.square") { model.duplicate(item) })
-            out.append(.action(item.archived ? "Désarchiver" : "Archiver", tip: item.archived ? "Sortir des archives" : "Archiver", symbol: "archivebox") { model.archive(item, !item.archived) })
-            out.append(.action("Corbeille", tip: "Mettre à la corbeille", symbol: "trash", danger: true) { model.trash(item) })
-        }
-        return out
-    }
-}
-
 /// « Nouvel élément », à droite de la barre du haut : ouvre la pilule des catégories (⌘N crée directement un identifiant).
 struct NewItemMenu: View {
     @EnvironmentObject var model: AppModel
@@ -267,6 +248,39 @@ struct NewItemMenu: View {
         Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } } label: { Label("Nouvel élément", systemImage: "plus") }
             .buttonStyle(FilledToolbarButton())
             .help("Nouvel élément (⌘N : identifiant)")
+    }
+}
+
+/// Accueil, Liste et Sentinelle, sous la barre du haut d'une fenêtre étroite.
+struct NarrowNav: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let list = model.filter != .home && model.filter != .sentinel
+        HStack(spacing: 4) {
+            tab("Accueil", "house", .home, on: model.filter == .home)
+            tab("Liste", "square.grid.2x2", .all, on: list)
+            tab("Sentinelle", "shield", .sentinel, on: model.filter == .sentinel, alerts: model.alertIds.count)
+        }
+        .padding(.horizontal, 8).padding(.bottom, 8)
+        .accessibilityElement(children: .contain).accessibilityLabel("Pages")
+    }
+
+    private func tab(_ title: String, _ symbol: String, _ to: Filter, on: Bool, alerts: Int = 0) -> some View {
+        // Une rubrique ouverte (coffre, tag…) est déjà « Liste » : le bouton revient à tous les éléments.
+        Button { model.go(to) } label: {
+            HStack(spacing: 7) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.glyph(Sidebar.hue(to)))
+                Text(title).font(.system(size: 13, weight: on ? .semibold : .regular)).lineLimit(1)
+                if alerts > 0 { AlertBadge(count: alerts) }
+            }
+            .frame(maxWidth: .infinity).frame(height: 32)
+            .background(Capsule().fill(Color.primary.opacity(on ? 0.1 : 0)))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(alerts > 0 ? "\(title), \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -301,8 +315,20 @@ struct EmptyDetail: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        let recent = model.recentIds.compactMap { id in model.items.first { $0.id == id && $0.isActive } }.prefix(4)
-        VStack(spacing: 18) {
+        // Liste vide ou recherche sans résultat : la fiche le dit aussi, sans inviter à choisir un élément.
+        if model.shownCount == 0 {
+            VStack(spacing: 10) {
+                Image(systemName: EmptyList.symbol(model)).font(.system(size: 36, weight: .light)).foregroundStyle(.tertiary)
+                Text(EmptyList.title(model)).font(.system(size: 18, weight: .semibold)).multilineTextAlignment(.center)
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else { choose }
+    }
+
+    private var choose: some View {
+        let recent = model.home.items(.recent, model.items, most: 4)
+        return VStack(spacing: 18) {
             Text("Sélectionne un élément").font(.system(size: 18, weight: .semibold))
             HStack(spacing: 8) {
                 shortcut("⌘N", "Nouvel identifiant") { model.newItem(.login) }

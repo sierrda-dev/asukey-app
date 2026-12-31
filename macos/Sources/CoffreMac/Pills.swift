@@ -9,11 +9,8 @@ extension Theme {
     static let pillFill = dynamic(light: 0x000000, dark: 0xFFFFFF)
     static let pillInk = dynamic(light: 0xFFFFFF, dark: 0x1A1B1F)
     static let pillDanger = dynamic(light: 0xFF9A90, dark: 0xB3261A)
-    /// Pilule violette, au violet exact du logo, en clair comme en sombre : ce qui t'identifie (le compte, la sécurité de
-    /// connexion d'un élément). Le noir et le blanc restent à Suki et aux pilules d'actions.
+    /// Violet exact du logo, en clair comme en sombre : le conseil de l'accueil et l'onde de l'écran verrouillé.
     static let idFill = hex("#6A45F5")
-    static let idInk = Color.white
-    static let idMuted = hex("#F0ECFF")
     /// Interrupteurs et curseurs : neutres. Pas blancs en sombre, le bouton blanc de l'interrupteur s'y perdrait.
     static let control = dynamic(light: 0x1A1B1F, dark: 0x8A8D96)
 
@@ -59,6 +56,9 @@ enum Motion {
 
     /// Barre latérale qui se range ou revient : départ et arrivée en douceur.
     static var slide: Animation? { reduced ? nil : .timingCurve(0.35, 0, 0.1, 1, duration: 0.42 * pace) }
+
+    /// Une seule courbe pour ce qui se déplace, comme sous Windows (Motion.cs) : vite au départ, posé à l'arrivée.
+    static var move: Animation? { reduced ? nil : .timingCurve(0.1, 0.9, 0.2, 1, duration: 0.28 * pace) }
 
     static func popping(from anchor: UnitPoint) -> AnyTransition {
         reduced ? .opacity : .scale(scale: 0.72, anchor: anchor).combined(with: .opacity)
@@ -147,8 +147,8 @@ struct PillSegments<Value: Hashable>: View {
 
 // MARK: - Pilule d'actions
 
-/// Pilule ouverte dans la fenêtre : une seule à la fois.
-enum OpenPill { case account, filter, newItem, options }
+/// Menu ouvert dans la fenêtre (ActionList) : un seul à la fois.
+enum OpenPill: Hashable { case account, filter, sort, newItem, options }
 
 /// Ce que montre une pilule : une action (icône et mot), un texte, ou un trait entre deux groupes.
 enum PillPart {
@@ -230,121 +230,13 @@ private struct PillAction: View {
     }
 }
 
-/// Pilules qui flottent au-dessus de la fenêtre : compte, « Filtrer », « Nouvel élément ». Un clic ailleurs ou Échap les ferme.
-/// Celle des options de la fiche s'ouvre dans la fiche, qui descend pour lui faire place.
-struct PillLayer: View {
-    @EnvironmentObject var model: AppModel
-    @AppStorage("listSort") private var sort = "updated"
-    /// Bord gauche de la liste dans la fenêtre.
-    let listLeading: CGFloat
-    /// « Autres » : les catégories restantes, dans la même pilule.
-    @State private var more = false
-
-    var body: some View {
-        ZStack {
-            if let open = model.openPill {
-                Button("Fermer") { close() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
-                if open != .options {
-                    Color.clear.contentShape(Rectangle()).onTapGesture { close() }.accessibilityHidden(true)
-                }
-            }
-            switch model.openPill {
-            case .account:
-                floating(account, .bottomLeading).padding(.leading, 10).padding(.bottom, Theme.dockBottom + Theme.dockHeight + 8)
-            case .filter:
-                floating(filters, .topLeading).padding(.leading, listLeading + Theme.gutter).padding(.top, ListHeader.height - 4)
-            case .newItem:
-                floating(categories, .topTrailing).padding(.trailing, Theme.dockTrailing).padding(.top, 4)
-            default: EmptyView()
-            }
-        }
-        .onChange(of: model.openPill) { _ in more = false }
-    }
-
-    private func close() { withAnimation(Motion.pop) { model.openPill = nil } }
-
-    private func floating(_ parts: [PillPart], _ corner: Alignment) -> some View {
-        let anchor: UnitPoint = corner == .bottomLeading ? .bottomLeading : corner == .topLeading ? .topLeading : .topTrailing
-        return ActionPill(parts: parts)
-            .shadow(color: .black.opacity(0.18), radius: 14, y: 5)
-            .transition(Motion.popping(from: anchor))
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
-            .padding(.trailing, corner == .topTrailing ? 0 : 14)
-    }
-
-    // MARK: Contenus
-
-    /// Rien ici qui soit déjà dans la barre latérale ou dans les Réglages.
-    private var account: [PillPart] {
-        [
-            .action("Compte", tip: "Compte (⇧⌘,)", symbol: "person.crop.circle") { ProfileFooter.openSettings(tab: "compte") },
-            .action("Partage", tip: "Coffres et partage", symbol: "person.2") { ProfileFooter.openSettings(tab: "coffres") },
-            .action("Changer", tip: "Ouvrir un autre coffre…", symbol: "arrow.left.arrow.right") { model.forgetVault() },
-            .rule,
-            .action("Réglages", tip: "Réglages (⌘,)", symbol: "gearshape") { ProfileFooter.openSettings(tab: "general") },
-            .action("Aide", tip: "À propos d'asukey", symbol: "questionmark.circle") { ProfileFooter.openSettings(tab: "apropos") },
-            .rule,
-            .action("Verrouiller", tip: "Verrouiller (⇧⌘L)", symbol: "lock") { model.lock() },
-        ]
-    }
-
-    private func short(_ c: Category) -> String {
-        switch c {
-        case .card: return "Carte"
-        case .note: return "Note"
-        case .bank: return "Banque"
-        case .environment: return "Environ."
-        default: return c.label
-        }
-    }
-
-    private var back: PillPart { .action("Retour", tip: "Retour", symbol: "chevron.left", stay: true) { withAnimation(Motion.pop) { more = false } } }
-
-    private func others(_ tip: String) -> PillPart {
-        .action("Autres", tip: tip, symbol: "ellipsis", stay: true) { withAnimation(Motion.pop) { more = true } }
-    }
-
-    private var categories: [PillPart] {
-        let main: [Category] = [.login, .card, .identity, .note, .wifi]
-        func add(_ c: Category) -> PillPart {
-            .action(short(c), tip: "\(c.label)\(c == .login ? " (⌘N)" : "")", symbol: Theme.symbol(c)) { model.newItem(c) }
-        }
-        if more { return [back, .rule] + Category.allCases.filter { !main.contains($0) }.map(add) }
-        return main.map(add) + [others("Autres catégories")]
-    }
-
-    /// Les catégories présentes, les plus fournies d'abord dans la limite de cinq (le reste derrière « Autres »), puis le tri.
-    private var filters: [PillPart] {
-        let counts = Dictionary(grouping: model.matching(model.filter, query: model.search), by: \.category).mapValues(\.count)
-        let present = Category.allCases.filter { counts[$0] != nil }
-        let chosen = model.listCategory
-        let ranked = present.sorted { a, b in
-            if (a == chosen) != (b == chosen) { return a == chosen }
-            return counts[a, default: 0] > counts[b, default: 0]
-        }
-        let shown = Set(present.count <= 6 ? present : Array(ranked.prefix(5)))
-        func pick(_ c: Category) -> PillPart {
-            .action(short(c), tip: "\(c.label) (\(counts[c, default: 0]))", symbol: Theme.symbol(c), on: chosen == c) { model.listCategory = c }
-        }
-        if more { return [back, .rule] + present.filter { !shown.contains($0) }.map(pick) }
-        var out: [PillPart] = [.action("Tout", tip: "Toutes les catégories", symbol: "square.grid.2x2", on: chosen == nil) { model.listCategory = nil }]
-        out += present.filter { shown.contains($0) }.map(pick)
-        if shown.count < present.count { out.append(others("Autres catégories")) }
-        out.append(.rule)
-        out.append(.action("Modifié", tip: "Trier par date de modification", symbol: "clock.arrow.circlepath", on: sort == "updated") { sort = "updated" })
-        out.append(.action("Créé", tip: "Trier par date de création", symbol: "calendar", on: sort == "created") { sort = "created" })
-        out.append(.action("Nom", tip: "Trier par nom", symbol: "textformat", on: sort == "title") { sort = "title" })
-        return out
-    }
-}
-
 // MARK: - Grande pilule et comptes en ordre
 
 /// En tête de la Sentinelle et du changement pas à pas : le visage de Suki, ce qu'il faut faire, et le bouton.
 /// `step` : étape en cours sur trois.
 struct PillHero: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     let mood: Mood
     let title: String
     let detail: String
@@ -362,7 +254,7 @@ struct PillHero: View {
                     .animation(model.settingsInFront ? Motion.pop : Motion.comeBack, value: model.settingsInFront)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 19, weight: .semibold))
+                Text(title).font(.system(size: 19, weight: .semibold)).modifier(RollingDigits(value: title))
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityLabel(step > 0 ? "Étape \(step) sur 3, en cours : \(title)" : title)
                 Text(detail).font(.system(size: 14))
@@ -416,6 +308,7 @@ struct AccountBlocks: View {
             }
         }
         .frame(height: 18)
+        .animation(Motion.move, value: ok)
         .padding(.horizontal, 6)
         .accessibilityElement()
         .accessibilityLabel("Comptes en ordre : \(ok) sur \(total).")

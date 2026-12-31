@@ -234,7 +234,7 @@ struct RecoverySheet: View {
 /// Retours des actions lancées depuis les Réglages : message, erreur, mise à jour et éditeur s'ouvrent sur cette fenêtre.
 struct SettingsFeedback: ViewModifier {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var mode = Suki.always
+    @SukiMode private var mode
 
     func body(content: Content) -> some View {
         let corner = mode != Suki.never && model.ready // sans son visage : Suki n'est pas dans les Réglages

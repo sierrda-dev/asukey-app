@@ -89,7 +89,7 @@ final class Guide: ObservableObject {
             try await model.create(at: url, password: password, firstName: name, photo: photo)
             password = ""; again = ""
             next()
-        } catch { remark = .failed("Je n'arrive pas à créer ton coffre.", (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
+        } catch { remark = .failed("Ton coffre n'a pas pu être créé.", (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
     }
 
     func open(_ model: AppModel) async {
@@ -121,40 +121,39 @@ final class Guide: ObservableObject {
         if case .failed(let title, let why) = remark, !busy { return say(.worried, title, why) }
         switch step {
         case .hello:
-            return say(awake ? .calm : .asleep, "Bonjour, moi c'est Suki.", "Je veille sur tes mots de passe. Tu as déjà un coffre asukey ?")
+            return say(awake ? .calm : .asleep, "Bienvenue dans asukey.", "Tu as déjà un coffre asukey ?")
         case .name:
-            return remark == .empty ? say(.curious, "Je n'ai pas entendu ton prénom.", "Un surnom me va aussi. Il reste dans ton coffre.")
+            return remark == .empty ? say(.curious, "Il manque ton prénom.", "Un surnom convient aussi. Il reste dans ton coffre.")
                 : say(.curious, "Comment tu t'appelles ?", "Ton prénom et ta photo restent dans ton coffre, sur ce Mac.")
         case .password:
             switch remark {
-            case .short: return say(.worried, "Un peu court.", "Il me faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent.")
+            case .short: return say(.worried, "Un peu court.", "Il faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent.")
             case .weak: return say(.worried, "Trop facile à deviner.", "Allonge-le : quelques mots sans rapport entre eux suffisent.")
             case .idea: return say(.wink, "Cinq mots au hasard.", "Facile à retenir pour toi, très long à deviner pour les autres.")
-            default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Enchantée !" : "Enchantée, \(name).") + " Quel sera ton mot de passe maître ?",
-                             "Le seul à retenir. Tape-le, je regarde ailleurs.")
+            default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Bonjour !" : "Bonjour \(name).") + " Quel sera ton mot de passe maître ?",
+                             "Le seul à retenir. Quelques mots sans rapport entre eux font très bien l'affaire.")
             }
         case .again:
-            if busy { return say(.focused, "Je crée ton coffre.", "Je le chiffre avec ton mot de passe maître.") }
+            if busy { return say(.focused, "Ton coffre se prépare.", "Il est chiffré sur ce Mac. Ça prend quelques secondes.") }
             return remark == .different ? say(.worried, "Ce n'est pas le même.", "Retape-le doucement, ou reviens en arrière pour en changer.")
-                : say(.away, "Tu peux me le redire ?", "Je ne le garde nulle part : autant être sûrs. Tu choisiras ensuite où ranger ton coffre.")
+                : say(.away, "Retape-le pour confirmer.", "Il n'est enregistré nulle part : autant éviter une faute de frappe. Tu choisiras ensuite où ranger ton coffre.")
         case .kit:
             return remark == .answered ? say(.happy, "Ton kit d'urgence est enregistré.", "Imprime-le et range-le chez toi, puis supprime le fichier.")
                 : say(.calm, "Ton coffre est créé. Et si tu oublies ton mot de passe maître ?", "Seul un kit d'urgence peut alors rouvrir ton coffre.")
         case .touchID:
-            return remark == .answered ? say(.happy, "Touch ID est activé.", "Pose ton doigt, et j'ouvre.")
+            return remark == .answered ? say(.happy, "Touch ID est activé.", "Pose ton doigt, et ton coffre s'ouvre.")
                 : say(.curious, "Tu veux ouvrir asukey sans tout retaper ?", "Avec ton empreinte, grâce à Touch ID.")
         case .importing:
             let check = warnings.isEmpty ? "" : "À vérifier : " + warnings.prefix(3).joined(separator: " ; ") + (warnings.count > 3 ? " (et \(warnings.count - 3) autres)" : "") + "\n"
             return remark == .answered ? say(warnings.isEmpty ? .happy : .curious, "\(results[.importing] ?? "").", check + "Supprime le fichier exporté : tes mots de passe y sont en clair.")
-                : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "Je les récupère à partir d'un fichier exporté.")
-        case .logos: return say(.curious, "J'affiche les logos des sites ?", "Pour les télécharger, j'envoie seulement le nom du site.")
+                : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "asukey les récupère à partir d'un fichier exporté.")
+        case .logos: return say(.curious, "Afficher les logos des sites ?", "Pour les télécharger, asukey envoie seulement le nom du site.")
         case .done:
-            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), Suki.present ? "Je serai en bas à droite. Clique sur moi pour un conseil."
-                : "Je reste cachée. Tu peux me rappeler dans Réglages › Apparence.")
+            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), "Tout se retrouve plus tard dans les Réglages.")
         case .place: return say(.curious, "Où est ton coffre ?", "Choisis le dossier synchronisé où il est rangé, puis son fichier .vault.")
         case .open:
-            if case .wrong(let why) = remark { return say(.worried, "Je n'arrive pas à l'ouvrir.", why) }
-            return busy ? say(.focused, "Je l'ouvre.", "Un instant.")
+            if case .wrong(let why) = remark { return say(.worried, "Ce coffre n'a pas pu être ouvert.", why) }
+            return busy ? say(.focused, "Ton coffre s'ouvre.", "Un instant.")
                 : say(.away, "Il est là. Ouvre-le.", "Avec le même mot de passe maître que sur ton autre appareil.")
         }
     }
@@ -226,6 +225,11 @@ struct WelcomeView: View {
             Guide.current = guide
             #endif
             guard !guide.wide else { return }
+            if !Suki.present {
+                guide.awake = true
+                withAnimation(Motion.reduced ? nil : .easeOut(duration: 0.28)) { guide.wide = true }
+                return
+            }
             if Motion.reduced { guide.awake = true; guide.wide = true; return }
             await Motion.wait(0.9)
             guide.awake = true
@@ -272,14 +276,18 @@ struct WelcomeView: View {
                         .onChange(of: t.size.height) { spoken = $0 }
                 })
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 126).padding(.trailing, 28)
+                .padding(.leading, Suki.present ? 126 : 114).padding(.trailing, 28)
                 .id(says.title)
                 .transition(.opacity)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }
-            SukiFace(mood: gliding ? .calm : says.mood, width: face)
-                .padding(.leading, guide.wide && !gliding ? 13 : (size.width - face) / 2)
+            if Suki.present {
+                SukiFace(mood: gliding ? .calm : says.mood, width: face)
+                    .padding(.leading, guide.wide && !gliding ? 13 : (size.width - face) / 2)
+            } else {
+                LogoTile(size: 64).padding(.leading, guide.wide ? 28 : (size.width - 64) / 2)
+            }
         }
         .foregroundStyle(Theme.pillInk)
         .frame(width: size.width, height: size.height, alignment: .leading)
@@ -311,7 +319,7 @@ struct WelcomeView: View {
                 choices {
                     main("Enregistrer mon kit d'urgence…") {
                         model.makeEmergencyKit(explained: true)
-                        if model.error != nil { guide.fail("Je n'arrive pas à créer ton kit.", from: model) }
+                        if model.error != nil { guide.fail("Ton kit n'a pas pu être enregistré.", from: model) }
                         else if model.vault?.hasRecovery == true { guide.note("Enregistré") }
                     }
                     Button("Plus tard") { guide.next() }
@@ -346,7 +354,7 @@ struct WelcomeView: View {
                 Button(guide.photo == nil ? "Ajouter une photo…" : "Retirer la photo") {
                     guide.photo = guide.photo == nil ? model.pickPhoto() : nil
                     if guide.photo != nil { guide.remark = nil }
-                    guide.fail("Je n'arrive pas à prendre cette photo.", from: model)
+                    guide.fail("Cette image est illisible.", from: model)
                 }
                 .buttonStyle(LinkButton())
             }
@@ -493,7 +501,7 @@ struct WelcomeView: View {
     private func bring(_ format: Importers.Format) {
         guard let v = model.vault else { return }
         guard let done = model.readImport(format, into: v.defaultVaultId) else {
-            guide.fail("Je n'arrive pas à lire ce fichier.", from: model)
+            guide.fail("Ce fichier est illisible.", from: model)
             return
         }
         let s = done.count > 1 ? "s" : ""

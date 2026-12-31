@@ -266,7 +266,7 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
         window.backgroundColor = .clear
         window.hasShadow = false // dessinée autour de la pilule
         window.animationBehavior = .none
-        window.title = "Suki"
+        window.title = Suki.present ? "Suki" : "asukey"
         window.delegate = self
         window.pressed = { [weak self] in self?.key($0) ?? false }
         if let model {

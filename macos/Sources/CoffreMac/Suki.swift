@@ -71,15 +71,26 @@ struct SukiFace: View {
 
 /// Réglage de Suki (Réglages › Apparence) : toujours, seulement au clic, ou jamais.
 enum Suki {
+    /// Faux depuis la 1.0.1 (comme sous Windows, AppSettings.SukiAvailable) : ni visage, ni nom, ni réglage. Son code reste là
+    /// pour une prochaine version ; `true` la remet partout, les textes du premier démarrage restent neutres.
+    static let available = false
     static let key = "suki"
     static let always = "always", onClick = "click", never = "never"
     /// Sa taille sur l'écran verrouillé et au réveil de l'accueil, la même que sous Windows.
     static let large = CGSize(width: 174, height: 106)
     static let largeFace: CGFloat = 159
     /// Réglage en vigueur.
-    static var mode: String { UserDefaults.standard.string(forKey: key) ?? always }
+    static var mode: String { available ? UserDefaults.standard.string(forKey: key) ?? always : never }
     /// Faux quand Suki est masquée : les textes ne parlent plus à la première personne.
     static var present: Bool { mode != never }
+}
+
+/// Le réglage de Suki dans une vue ; toujours « jamais » tant qu'elle n'est pas disponible.
+@propertyWrapper
+struct SukiMode: DynamicProperty {
+    @AppStorage(Suki.key) private var stored = Suki.always
+    var wrappedValue: String { Suki.available ? stored : Suki.never }
+    var projectedValue: Binding<String> { $stored }
 }
 
 /// Ce que Suki a à dire. `key` : l'élément que « Plus tard » met de côté.
@@ -97,7 +108,7 @@ struct SukiAdvice {
 /// copié »), qui restent sans visage quand elle est désactivée. Tout est calculé sur ce Mac.
 struct SukiDock: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var mode = Suki.always
+    @SukiMode private var mode
     @FocusState private var focused: Bool
     /// Elle sourit en revenant des Réglages, puis reprend son expression.
     @State private var smiling = false

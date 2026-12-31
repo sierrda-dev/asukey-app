@@ -93,7 +93,7 @@ final class SukiHotKey {
 struct SukiShortcutField: View {
     @ObservedObject private var suki = SukiAnywhere.shared
     @AppStorage(SukiShortcut.key) private var raw = ""
-    @AppStorage(Suki.key) private var mode = Suki.always
+    @SukiMode private var mode
     @State private var monitor: Any?
     @State private var hint: String?
 

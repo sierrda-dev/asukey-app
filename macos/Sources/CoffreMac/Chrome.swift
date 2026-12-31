@@ -61,7 +61,7 @@ struct TopBar: View {
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
-                SearchField(text: $model.search, focused: $searching, prompt: "Rechercher")
+                SearchField(text: $model.search, focused: $searching, prompt: "Rechercher") { model.openFirstResult() }
                 if !model.search.isEmpty {
                     Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
                         .buttonStyle(.plain).help("Effacer la recherche").accessibilityLabel("Effacer la recherche")
@@ -70,7 +70,7 @@ struct TopBar: View {
                 .padding(.leading, 12).padding(.trailing, 10)
                 .frame(width: searchWidth(sidebarShown), height: 32)
                 .background(Capsule().fill(Color.primary.opacity(0.05)))
-                .overlay(Capsule().strokeBorder(Color.primary.opacity(searching ? 0.9 : 0.28), lineWidth: searching ? 1.5 : 1))
+                .overlay(Capsule().strokeBorder(searching || !model.search.isEmpty ? Theme.link : Color.primary.opacity(0.28), lineWidth: searching ? 1.5 : 1))
                 .padding(.leading, lead(sidebarShown) + 2)
                 .frame(width: room + 2, alignment: .leading)
                 .animation(Motion.slide, value: sidebarShown)
@@ -84,6 +84,8 @@ struct SearchField: NSViewRepresentable {
     @Binding var text: String
     @Binding var focused: Bool
     let prompt: String
+    /// Entrée : ouvre le premier résultat.
+    let submit: @MainActor () -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text, focused: $focused) }
 
@@ -107,6 +109,7 @@ struct SearchField: NSViewRepresentable {
 
     func updateNSView(_ f: NSTextField, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.submit = submit
         if f.stringValue != text { f.stringValue = text }
         f.placeholderString = prompt
     }
@@ -125,11 +128,13 @@ struct SearchField: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var text: Binding<String>
         let focused: Binding<Bool>
+        var submit: @MainActor () -> Void = {}
         private weak var field: NSTextField?
 
         init(text: Binding<String>, focused: Binding<Bool>) { self.text = text; self.focused = focused }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            if selector == #selector(NSResponder.insertNewline(_:)) { submit(); return true }
             guard selector == #selector(NSResponder.cancelOperation(_:)) else { return false }
             if text.wrappedValue.isEmpty { control.window?.makeFirstResponder(nil) } else { text.wrappedValue = "" }
             return true

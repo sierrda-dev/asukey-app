@@ -76,7 +76,7 @@ struct SentinelView: View {
     @EnvironmentObject var model: AppModel
     @State private var showAll = false
     @State private var kind: SentinelKind?
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
 
     /// Au-delà, « Tout afficher » : la page reste lisible avec un coffre fraîchement importé.
     private static let limit = 8

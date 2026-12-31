@@ -18,14 +18,7 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>© 2026 asukey</string>
 	<key>NSFaceIDUsageDescription</key><string>asukey utilise Touch ID pour se déverrouiller sans saisir le mot de passe maître.</string>
-	<!-- Siri : asukey s'appelle aussi Suki (« Demande à Suki »). -->
-	<key>INAlternativeAppNames</key>
-	<array>
-		<dict>
-			<key>INAlternativeAppName</key><string>Suki</string>
-			<key>INAlternativeAppNamePronunciationHint</key><string>souki</string>
-		</dict>
-	</array>
+	<!-- Siri : le deuxième nom « Suki » (INAlternativeAppNames, prononcé « souki ») reviendra avec elle. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>

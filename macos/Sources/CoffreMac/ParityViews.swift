@@ -410,12 +410,12 @@ struct PasswordChangePage: View {
 struct GeneralMacTab: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("menuBarIcon") private var menuBar = true
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     @AppStorage("launchAtLogin") private var launchAtLogin = false
     @AppStorage("markdownNotes") private var markdownNotes = true
     @AppStorage("prefillUsername") private var prefillUsername = true
     @AppStorage("defaultVaultId") private var defaultVaultId = ""
-    @AppStorage("openFilter") private var openFilter = "all"
+    @AppStorage("openFilter") private var openFilter = "home"
     @AppStorage("updatesCheck") private var updatesCheck = true
 
     var body: some View {
@@ -447,6 +447,7 @@ struct GeneralMacTab: View {
                     }
                 }
                 Picker("Ouvrir asukey sur", selection: $openFilter) {
+                    Text("Accueil").tag("home")
                     Text("Tous les éléments").tag("all")
                     Text("Favoris").tag("favorites")
                 }
@@ -550,7 +551,7 @@ struct BrowserTab: View {
 
 struct ShortcutsTab: View {
     private let rows: [(String, String)] = [
-        ("⌘F", "Rechercher"), ("⌘N", "Nouvel identifiant"), ("⌘E", "Modifier"),
+        ("⌘F", "Rechercher"), ("↩", "Ouvrir le premier résultat de la recherche"), ("⌘N", "Nouvel identifiant"), ("⌘E", "Modifier"),
         ("⌘D", "Favori"), ("⇧⌘C", "Copier le mot de passe"), ("⌥⌘C", "Copier le nom d'utilisateur"),
         ("⌃⌘C", "Copier le code 2FA"), ("⇧⌘O", "Ouvrir le site"),
         ("⌘A", "Tout sélectionner"), ("⇧⌘A", "Tout désélectionner"),

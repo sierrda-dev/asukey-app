@@ -2,11 +2,13 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Réglages (⌘,), présentés comme Réglages Système : rubriques dans une barre latérale, icônes grises, formulaire
+/// Réglages (⌘,), présentés comme Réglages Système : rubriques dans une barre latérale, une couleur par icône, formulaire
 /// groupé à droite. Mêmes groupes que la version Windows.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage("settingsTab") private var tab = "general"
+    @AppStorage("settingsTab") private var tab = "securite"
+    /// La capsule de la rubrique ouverte glisse d'une ligne à l'autre.
+    @Namespace private var capsule
     @FocusState private var focused: Bool
     @AppStorage("density") private var density = "comfortable"
 
@@ -16,29 +18,26 @@ struct SettingsView: View {
         let symbol: String
     }
 
+    /// Le plus utile d'abord (1.0.1, comme sous Windows).
     static let groups: [(title: String?, panes: [Pane])] = [
         (nil, [
-            Pane(id: "general", title: "Général", symbol: "gearshape"),
-            Pane(id: "compte", title: "Compte", symbol: "person.crop.circle"),
-            Pane(id: "apparence", title: "Apparence", symbol: "paintpalette"),
-        ]),
-        ("Protection", [
             Pane(id: "securite", title: "Sécurité", symbol: "lock"),
             Pane(id: "confidentialite", title: "Confidentialité", symbol: "hand.raised"),
-            Pane(id: "urgence", title: "Accès d'urgence", symbol: "cross.case"),
+            Pane(id: "navigateur", title: "Navigateur", symbol: "globe"),
+            Pane(id: "general", title: "Général", symbol: "gearshape"),
+            Pane(id: "apparence", title: "Apparence", symbol: "paintpalette"),
         ]),
-        ("Données", [
+        ("Compte et données", [
+            Pane(id: "compte", title: "Compte", symbol: "person.crop.circle"),
             Pane(id: "coffres", title: "Coffres et partage", symbol: "person.2"),
             Pane(id: "sauvegardes", title: "Sauvegardes", symbol: "externaldrive"),
             Pane(id: "import", title: "Importer et exporter", symbol: "arrow.up.arrow.down"),
+            Pane(id: "urgence", title: "Accès d'urgence", symbol: "cross.case"),
             Pane(id: "voyage", title: "Mode voyage", symbol: "airplane"),
         ]),
-        ("Application", [
-            Pane(id: "navigateur", title: "Navigateur", symbol: "globe"),
+        ("Outils", [
             Pane(id: "generateur", title: "Générateur et alias", symbol: "wand.and.stars"),
             Pane(id: "raccourcis", title: "Raccourcis clavier", symbol: "command"),
-        ]),
-        ("Avancé", [
             Pane(id: "developpeur", title: "Clés SSH et API", symbol: "terminal"),
             Pane(id: "journal", title: "Journal d'activité", symbol: "clock.arrow.circlepath"),
         ]),
@@ -79,7 +78,7 @@ struct SettingsView: View {
             .frame(minWidth: 225)
             .navigationSplitViewColumnWidth(min: 225, ideal: 230, max: 260)
         } detail: {
-            pane.formStyle(.grouped).buttonStyle(SoftPillButton()).tint(Theme.control).navigationTitle(current.title)
+            pane.modifier(Arriving()).id(current.id).formStyle(.grouped).buttonStyle(SoftPillButton()).tint(Theme.control).navigationTitle(current.title)
         }
         .frame(width: 900, height: 700)
         .modifier(SettingsFeedback())
@@ -89,13 +88,16 @@ struct SettingsView: View {
 
     private func row(_ p: Pane) -> some View {
         let selected = p.id == current.id
+        let at = Self.groups.flatMap(\.panes).firstIndex { $0.id == p.id } ?? 0
         return Button { focused = true; tab = p.id } label: {
             HStack(spacing: 9) {
-                Image(systemName: p.symbol).font(.system(size: 13)).frame(width: 20)
+                Image(systemName: p.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.glyph(Theme.cycle(at))).frame(width: 20)
                 Text(p.title).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
             }
         }
-        .buttonStyle(SideRowStyle(selected: selected, height: density == "compact" ? 24 : 28))
+        .buttonStyle(SideRowStyle(selected: false, height: density == "compact" ? 24 : 28))
+        .background { if selected { Capsule().fill(Color.primary.opacity(0.1)).matchedGeometryEffect(id: "capsule", in: capsule) } }
+        .animation(Motion.move, value: current.id)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
@@ -127,6 +129,18 @@ struct SettingsView: View {
         case "compte": AccountTab()
         default: GeneralMacTab()
         }
+    }
+}
+
+/// Contenu d'une rubrique qui arrive : un fondu et un court déplacement.
+private struct Arriving: ViewModifier {
+    @State private var here = false
+    func body(content: Content) -> some View {
+        content.opacity(here ? 1 : 0).offset(y: here ? 0 : 10)
+            .onAppear {
+                if Motion.reduced { here = true; return }
+                withAnimation(.timingCurve(0.1, 0.9, 0.2, 1, duration: 0.2 * Motion.pace)) { here = true }
+            }
     }
 }
 

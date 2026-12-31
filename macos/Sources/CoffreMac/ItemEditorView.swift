@@ -21,6 +21,12 @@ struct ItemEditorView: View {
     @State private var problem: String?
     @State private var room = Theme.sheetHeight(640)
 
+    /// Lecture du QR code 2FA : ce qu'elle a donné, et le code d'une image copiée, à accepter.
+    @State private var scanNote: String?
+    @State private var offered: String?
+    @State private var scanning = false
+    @State private var refused = false
+
     private var compact: Bool { density == "compact" }
 
     init(original: Item, isNew: Bool) {
@@ -73,7 +79,22 @@ struct ItemEditorView: View {
                             ))
                             if let pw = fieldValues["password"], !pw.isEmpty { LabeledContent("Robustesse") { StrengthBadge(password: pw) } }
                         } else if f.key == "totp" {
-                            SecureOrPlainField(label: caps(f.label), text: binding(f.key))
+                            SecureOrPlainField(label: caps(f.label), text: binding(f.key), extra: AnyView(
+                                IconButton("qrcode.viewfinder", "Lire le QR code affiché à l'écran") { Task { await scan() } }.disabled(scanning)
+                            ))
+                            if let scanNote {
+                                HStack(spacing: 8) {
+                                    Text(scanNote).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                    Spacer(minLength: 0)
+                                    if let offered { Button("Utiliser ce QR code") { fieldValues["totp"] = offered; self.offered = nil; self.scanNote = Self.read(offered) } }
+                                    if refused {
+                                        Button("Ouvrir les Réglages Système") {
+                                            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { NSWorkspace.shared.open(url) }
+                                        }
+                                    }
+                                }
+                                .buttonStyle(SoftPillButton())
+                            }
                             if let raw = fieldValues["totp"], !raw.isEmpty, (try? Totp.code(raw)) != nil {
                                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                                     if let code = try? Totp.code(raw, at: ctx.date) {
@@ -87,6 +108,8 @@ struct ItemEditorView: View {
                                     }
                                 }
                             }
+                        } else if f.key == "privateKey" {
+                            SecretLinesField(label: caps(f.label), text: binding(f.key))
                         } else if f.secret {
                             SecureOrPlainField(label: caps(f.label), text: binding(f.key))
                         } else if f.key == "address" || f.key == "publicKey" {
@@ -163,6 +186,41 @@ struct ItemEditorView: View {
         .frame(width: Theme.sheetWide, height: min(room, compact ? 560 : 640))
     }
 
+    private static func read(_ uri: String) -> String {
+        let who = OtpScan.owner(uri)
+        return who.isEmpty ? "QR code lu. Enregistre pour le garder." : "QR code lu : \(who). Enregistre pour le garder."
+    }
+
+    /// QR code du site : à l'écran d'abord ; une image copiée ne sert que si l'écran n'en a pas, et après accord.
+    private func scan() async {
+        scanning = true; offered = nil; refused = false; scanNote = nil
+        defer { scanning = false }
+        let screen = await OtpScan.screen()
+        switch screen {
+        case .found(let uri): fieldValues["totp"] = uri; scanNote = Self.read(uri); return
+        case .several: scanNote = "Plusieurs QR codes 2FA sont à l'écran. Garde seulement celui de ce compte, puis réessaie."; return
+        case .export: scanNote = "Ce QR code est un export de Google Authenticator. Affiche plutôt celui du site, dans ses réglages de sécurité."; return
+        case .none, .refused: break
+        }
+        switch await OtpScan.pasteboard() {
+        case .found(let uri):
+            let who = OtpScan.owner(uri)
+            offered = uri
+            scanNote = "L'image copiée contient un QR code 2FA" + (who.isEmpty ? "." : " : \(who).")
+        case .several: scanNote = "L'image copiée contient plusieurs QR codes 2FA. Copie seulement celui de ce compte, puis réessaie."
+        case .export: scanNote = "L'image copiée est un export de Google Authenticator. Copie plutôt le QR code du site."
+        case .none, .refused:
+            if screen == .refused {
+                refused = true
+                scanNote = "Autorise asukey dans « Enregistrement de l'écran », ou copie l'image du QR code, puis réessaie."
+            } else if #available(macOS 14.0, *) {
+                scanNote = "Aucun QR code 2FA trouvé. Affiche celui du site en entier à l'écran, puis réessaie."
+            } else {
+                scanNote = "Copie l'image du QR code (⌃⇧⌘4), puis réessaie."
+            }
+        }
+    }
+
     /// Quelque chose a-t-il été saisi ou changé depuis l'ouverture ?
     private var dirty: Bool {
         item.title != original.title || item.notes != original.notes || item.vaultId != original.vaultId
@@ -215,6 +273,27 @@ struct SecureOrPlainField: View {
             }
             .frame(height: 18)
         }
+    }
+}
+
+/// Secret sur plusieurs lignes (clé SSH privée) : un champ masqué du système n'en garderait qu'une.
+private struct SecretLinesField: View {
+    let label: String
+    @Binding var text: String
+    @State private var visible = false
+
+    var body: some View {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).count
+        HStack(alignment: .top, spacing: 4) {
+            if visible || text.isEmpty {
+                TextField(label, text: $text, prompt: Text("Facultatif"), axis: .vertical).lineLimit(1...8).font(.system(.body, design: .monospaced))
+            } else {
+                LabeledContent(label) { Text("••••••••" + (lines > 1 ? " · \(lines) lignes" : "")) }
+            }
+            if !text.isEmpty { IconButton(visible ? "eye.slash" : "eye", visible ? "Masquer" : "Afficher") { visible.toggle() }.frame(height: 18) }
+        }
+        // Première saisie : le texte collé reste visible jusqu'à ce qu'on le masque.
+        .onChange(of: text) { [text] now in if text.isEmpty && !now.isEmpty { visible = true } }
     }
 }
 
