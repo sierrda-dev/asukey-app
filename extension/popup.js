@@ -1,6 +1,6 @@
 // asukey — fenêtre de l'extension (0.1.5.1) : compte, recherche, générateur, nouvel élément ; liste des identifiants
-// (site ouvert, tous, favoris) ; fiche avec « Remplir » et copie au clic. 1.0.0 : style pilule de l'application, et Suki
-// en bas à droite pour les conseils et les messages courts.
+// (site ouvert, tous, favoris) ; fiche avec « Remplir » et copie au clic. 1.0.1 : les écrans de l'application Windows
+// (feuille arrondie, tuiles de couleur, menus en liste, alerte en tête de la fiche).
 // Le mot de passe n'est jamais affiché : il est copié à la demande (popup/copy) ou rempli dans la page (tab/fill).
 const $ = s => document.querySelector(s);
 // Textes à variable (0.4.1) : la valeur passe par chrome.i18n (placeholders), jamais par un remplacement après coup.
@@ -16,26 +16,30 @@ const browserName = () => /Edg\//.test(navigator.userAgent) ? 'Microsoft Edge' :
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k != null)); return e; };
 
 let mode = localStorage.getItem('mode') || 'suggestions';
-let items = [], selected = null, status = null, searchTimer = 0;
+let items = [], selected = null, status = null, searchTimer = 0, otpTimer = 0;
 
-/* ---------- Tuiles neutres, initiales colorées (couleur stable dérivée du titre, comme dans asukey) ---------- */
-function initials(s) {
-  const w = (s || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().split(/\s+/);
-  return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).replace(/^./, c => c.toUpperCase());
+/* ---------- Tuiles et icônes de l'application ---------- */
+function tile(title) {
+  const { text, ...colors } = AsukeySuki.tile(title), e = el('div', { className: 'tile', textContent: text, ariaHidden: 'true' });
+  Object.assign(e.style, colors); return e;
 }
-function tint(s) {
-  let h = 0; for (const ch of s || '') h = (h * 31 + ch.charCodeAt(0)) | 0;
-  const hue = Math.abs(h % 360), dark = matchMedia('(prefers-color-scheme: dark)').matches;
-  return dark ? `hsl(${hue} 60% 82%)` : `hsl(${hue} 50% 32%)`;
-}
-function tile(title, cls = 'tile') {
-  return el('div', { className: cls, textContent: initials(title), style: `color:${tint(title)}`, ariaHidden: 'true' });
+const ICONS = { // Lucide, comme dans asukey
+  open: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+  unlink: ['m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'm5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71', 'M8 2v3', 'M2 8h3', 'M16 19v3', 'M19 16h3'],
+  key: ['m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4', 'm21 2-9.6 9.6', 'M13 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'],
+  check: ['M20 6 9 17l-5-5'],
+};
+function icon(name, size = 18) {
+  const make = (n, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+  const svg = make('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+  svg.append(...ICONS[name].map(d => make('path', { d }))); return svg;
 }
 
 /* ---------- Suki (1.0.0) ----------
    Au repos, une petite pilule ; un clic, et elle donne le conseil de l'identifiant ouvert. Elle ne parle d'elle-même que
    pour un mot de passe trouvé dans une fuite, et porte les messages courts. Réglage : asukey › Apparence › Suki ;
-   « Jamais » garde les messages, sans visage. Les conseils sont calculés par asukey, sur cet ordinateur. */
+   « Jamais » garde les messages, sans visage. Les conseils sont calculés par asukey, sur cet ordinateur.
+   Sans elle (1.0.1) : le problème du mot de passe est un bloc en tête de la fiche, la proposition du navigateur une carte violette. */
 const suki = { mode: 'always', message: null, notice: null, advice: null, open: false, later: [], timer: 0 };
 const withFace = () => AsukeySuki.shown && suki.mode !== 'never';
 function drawSuki() {
@@ -46,7 +50,7 @@ function drawSuki() {
   box.shown = now; box.replaceChildren();
   if (now) {
     const text = el('p', {}, now.detail ? el('b', { textContent: now.title }) : now.title, now.detail || null);
-    const bubble = el('div', { className: 'pill say' + (now === suki.message ? ' short' : '') + (withFace() ? '' : ' plain') }, withFace() ? foldable(now) : null, text);
+    const bubble = el('div', { className: 'pill say' + (now === suki.message ? ' short' : '') + (withFace() ? '' : ' plain') + (now === suki.notice && !AsukeySuki.shown ? ' tip' : '') }, withFace() ? foldable(now) : null, text);
     for (const [label, run, main] of now.buttons || []) { const b = el('button', { textContent: label, className: main ? 'main' : '' }); b.onclick = run; bubble.append(b); }
     box.append(bubble);
   } else if (a && withFace()) {
@@ -86,9 +90,19 @@ function advise(it) {
     const act = action && a.canChange;
     suki.advice = { kind: a.kind, mood, title, detail, buttons: [[act ? t('defaultPmNo', 'Plus tard') : t('popupClose', 'Fermer'), fold]] };
     if (act) suki.advice.buttons.push([action, async () => { const r = await msg('popup/change', { id: it.id }); if (r.ok) window.close(); else toast(t('popupUnreachable'), 'worried'); }, true]);
-    suki.open = a.kind === 'breached' && (suki.mode === 'always' || !AsukeySuki.shown) && !suki.later.includes(it.id);
+    suki.open = a.kind === 'breached' && suki.mode === 'always' && !suki.later.includes(it.id);
+    if (!AsukeySuki.shown) { alertCard(it, a, act); suki.advice = null; suki.open = false; }
   }
   drawSuki();
+}
+/** Bloc noir en tête de la fiche, comme dans l'application. « Plus tard » le retire jusqu'à la fermeture du navigateur. */
+function alertCard(it, a, act) {
+  if (a.kind === 'ok' || suki.later.includes(it.id)) return;
+  const { title, detail, buttons } = suki.advice;
+  const later = el('button', { textContent: t('defaultPmNo', 'Plus tard') });
+  later.onclick = async () => { $('.alert')?.remove(); $('#detail .btn:not(:disabled), #detail button.f')?.focus(); suki.later.push(it.id); await chrome.storage.session.set({ sukiLater: suki.later }); };
+  const go = act && el('button', { className: 'main', textContent: buttons[1][0] }); if (go) go.onclick = buttons[1][1];
+  $('#detail .hero').after(el('section', { className: 'alert' }, el('b', { textContent: title }), el('p', { textContent: detail }), el('div', {}, go || null, later)));
 }
 
 /* ---------- Menus ---------- */
@@ -97,7 +111,7 @@ function openMenu(anchor, entries) {
   if (open) return; // un deuxième clic referme
   m.replaceChildren(); anchor.setAttribute('aria-expanded', 'true');
   for (const e of entries) {
-    const b = el('button', { textContent: e.label, role: 'menuitem' });
+    const b = el('button', { role: 'menuitem' }, icon(e.icon), e.label);
     b.onclick = () => { closeMenus(); e.run(); };
     m.append(b);
   }
@@ -121,7 +135,7 @@ document.addEventListener('keydown', e => {
 function gate(kind) {
   const g = $('#gate'); g.replaceChildren(); g.classList.remove('hidden'); $('#main').classList.add('hidden');
   document.body.classList.add('closed'); closeMenus();
-  suki.notice = null; advise(null);
+  suki.notice = null; clearInterval(otpTimer); advise(null);
   g.append(withFace() ? el('div', { className: 'hello' }, AsukeySuki.face({ pair: 'curious', locked: 'asleep' }[kind] || 'calm', 62, true)) : el('img', { src: 'icon128.png', alt: '' }));
   if (kind === 'pair') {
     // 0.4.0 : « Connecter à asukey », puis « Autoriser » dans asukey. Le code d'association reste possible.
@@ -185,9 +199,11 @@ function gate(kind) {
 /* ---------- Liste ---------- */
 function showMode() {
   const searching = !!$('#q').value.trim(); // la recherche porte sur tout le coffre : aucune liste n'est choisie
-  for (const b of $('#modes').children) b.setAttribute('aria-pressed', String(!searching && b.dataset.mode === mode));
+  let on = null;
+  for (const b of $('#modes').querySelectorAll('button')) { const is = !searching && b.dataset.mode === mode; b.setAttribute('aria-pressed', String(is)); if (is) on = b; }
+  const capsule = $('#modes i'); capsule.style.width = (on ? on.offsetWidth : 0) + 'px'; if (on) capsule.style.transform = `translateX(${on.offsetLeft}px)`;
 }
-for (const b of $('#modes').children) b.onclick = () => { mode = b.dataset.mode; localStorage.setItem('mode', mode); $('#q').value = ''; load(); };
+for (const b of $('#modes').querySelectorAll('button')) b.onclick = () => { mode = b.dataset.mode; localStorage.setItem('mode', mode); $('#q').value = ''; load(); };
 
 async function load() {
   showMode();
@@ -199,14 +215,18 @@ async function load() {
     list.append(el('div', { className: 'empty', textContent: $('#q').value.trim() ? t('popupNoResult', 'Aucun résultat.') : mode === 'suggestions' ? t('popupNone') : t('popupEmpty', 'Aucun identifiant.') }));
     select(null); return;
   }
+  const words = { breached: t('issueBreached', 'Fuite'), reused: t('issueReused', 'Réutilisé'), weak: t('issueWeak', 'Faible') }; // comme dans la liste d'asukey
   for (const x of items) {
-    const row = el('button', { className: 'row', role: 'option' }, tile(x.title), el('div', {}, el('b', { textContent: x.title }), el('small', { textContent: x.username || '—' })));
+    const row = el('button', { className: 'row', role: 'option' }, tile(x.title), el('div', {}, el('b', { textContent: x.title }),
+      el('div', { className: 's' }, el('small', { textContent: x.username || '—' }), words[x.issue] ? el('em', { textContent: words[x.issue] }) : null)));
     row.dataset.id = x.id;
     row.onclick = () => select(x.id);
     row.ondblclick = () => fill(x.id);
     list.append(row);
   }
+  list.scrollTop = 0;
   select(items.some(x => x.id === selected) ? selected : items[0].id);
+  $('#list .row.on')?.scrollIntoView({ block: 'nearest' });
 }
 
 $('#list').addEventListener('keydown', e => {
@@ -223,7 +243,8 @@ $('#q').addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key ==
 /* ---------- Fiche ---------- */
 async function select(id) {
   selected = id;
-  for (const r of document.querySelectorAll('.row')) r.classList.toggle('on', r.dataset.id === id);
+  clearInterval(otpTimer);
+  for (const r of document.querySelectorAll('.row')) { r.classList.toggle('on', r.dataset.id === id); r.ariaSelected = String(r.dataset.id === id); }
   const d = $('#detail');
   if (!id) { advise(null); d.replaceChildren(el('div', { className: 'none', textContent: t('popupPick', 'Sélectionne un identifiant') })); return; }
   const it = await msg('popup/item', { id });
@@ -234,11 +255,11 @@ async function select(id) {
   fillBtn.title = it.match ? '' : t('popupOtherSite', 'Cet identifiant n\'est pas enregistré pour le site ouvert');
   fillBtn.onclick = () => fill(id);
 
-  // Un clic sur un champ le copie ; Suki confirme (et regarde ailleurs pour un mot de passe).
+  // Un clic sur un champ le copie ; « Copier » devient une coche, un message confirme.
   const fields = el('div', { className: 'fields' });
   const field = (label, value, f, extra) => {
-    const b = el('button', { className: 'f', title: t('popupClickCopy', 'Cliquer pour copier') }, el('div', {}, el('small', { textContent: label }), value), extra);
-    b.onclick = () => copy(id, f);
+    const b = el('button', { className: 'f', title: t('popupClickCopy', 'Cliquer pour copier') }, el('div', {}, el('small', { textContent: label }), value), extra, el('span', { className: 'cp' }, el('span', { textContent: t('popupCopy') }), icon('check')));
+    b.onclick = async () => { if (await copy(id, f)) { b.classList.add('done'); setTimeout(() => b.classList.remove('done'), 1600); } };
     fields.append(b);
   };
   if (it.username) field(t('popupUsername', 'Nom d\'utilisateur'), el('span', { className: 'v', textContent: it.username }), 'username');
@@ -251,7 +272,26 @@ async function select(id) {
     }
     field(t('popupPassword', 'Mot de passe'), el('span', { className: 'v dots', textContent: '••••••••••' }), 'password', str);
   }
-  if (it.totp) field(t('popupTotp', 'Code 2FA'), el('span', { className: 'v', textContent: it.totp.code.replace(/^(\d{3})(\d{3})$/, '$1 $2') }), 'totp', el('span', { className: 'left', textContent: it.totp.left + ' s' }));
+  if (it.totp) {
+    const spaced = c => c.replace(/^(\d{3})(\d{3})$/, '$1 $2');
+    const code = el('span', { className: 'v num', textContent: spaced(it.totp.code) }), left = el('span', { className: 'left', textContent: it.totp.left + ' s' });
+    field(t('popupTotp', 'Code 2FA'), code, 'totp', left);
+    // Le temps restant avance, et le code suivant arrive tout seul.
+    let end = Date.now() + it.totp.left * 1000, asking = false;
+    otpTimer = setInterval(async () => {
+      const s = Math.ceil((end - Date.now()) / 1000);
+      if (s > 0) { left.textContent = s + ' s'; return; }
+      if (asking) return;
+      asking = true; const next = await msg('popup/item', { id }); asking = false;
+      if (selected !== id) return;
+      if (!next.ok || !next.totp) { clearInterval(otpTimer); if (next.error === 'LOCKED') gate('locked'); return; }
+      code.textContent = spaced(next.totp.code); left.textContent = next.totp.left + ' s'; end = Date.now() + next.totp.left * 1000;
+    }, 500);
+  }
+  if (it.passkey) {
+    const day = it.passkey.created > 0 ? new Date(it.passkey.created).toLocaleDateString(document.documentElement.lang, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    fields.append(el('div', { className: 'f key' }, el('div', {}, el('small', { textContent: t('popupPasskey', 'Clé d\'accès') }), el('span', { className: 'v', textContent: day ? t('popupCreated', 'créée le $1', day) : it.username || it.title })), icon('key')));
+  }
 
   for (const u of it.urls || []) {
     let a;
@@ -273,10 +313,11 @@ async function select(id) {
 
 async function copy(id, field) {
   const r = await msg('popup/copy', { id, field });
-  if (!r.ok) { toast(t('popupCopyFailed', 'Copie impossible'), 'worried'); return; }
+  if (!r.ok) { toast(t('popupCopyFailed', 'Copie impossible'), 'worried'); return false; }
   await navigator.clipboard.writeText(r.value).catch(() => {});
   if (field === 'password') toast(t('popupCopiedPassword', 'Mot de passe copié'), 'away');
   else toast(field === 'totp' ? t('popupCopiedTotp', 'Code 2FA copié') : t('popupCopiedUser', 'Identifiant copié'));
+  return true;
 }
 
 async function fill(id) {
@@ -288,8 +329,8 @@ async function fill(id) {
 $('#acct').onclick = e => {
   e.stopPropagation();
   openMenu($('#acct'), [
-    { label: t('popupOpen'), run: () => msg('show', {}) },
-    { label: t('popupUnpair'), run: async () => { await msg('unpair', {}); start(); } },
+    { icon: 'open', label: t('popupOpen'), run: () => msg('show', {}) },
+    { icon: 'unlink', label: t('popupUnpair'), run: async () => { await msg('unpair', {}); start(); } },
   ]);
 };
 $('#add').onclick = async () => { await msg('show', {}); window.close(); };

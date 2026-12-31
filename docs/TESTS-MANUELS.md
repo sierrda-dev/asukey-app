@@ -47,6 +47,7 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Recherche du haut : copier l'identifiant et le mot de passe depuis un résultat, à la souris et au clavier.
 
 ## 4. Extension
+- [ ] Écrans de la 1.0.1 : fenêtre, liste sous un champ et message d’enregistrement, en clair et en sombre, dans Chrome, Edge et Firefox. Un mot de passe trouvé dans une fuite est signalé dans la liste et en tête de la fiche ; « Le changer » ouvre asukey.
 - [ ] Réglages › Navigateur › Générer un code : pastille, copie, expiration.
 - [ ] Association depuis Chrome, Edge et Firefox (versions des boutiques).
 - [ ] Remplissage, enregistrement d'un nouvel identifiant, mise à jour d'un mot de passe.

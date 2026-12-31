@@ -38,6 +38,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - **Copier toujours visible** : sur une connexion, pour l’identifiant, le mot de passe et le code 2FA.
   - **Réglages** : la colonne de gauche devient la liste des rubriques, les plus utiles en haut, avec « Retour au coffre ». Le raccourci de la recherche rapide s’écrit comme sur ton clavier.
   - **Fenêtre étroite** : Accueil, Liste et Sentinelle restent sous la barre du haut, avec le nombre de mots de passe à changer.
+  - **Extension du navigateur** : elle reprend les écrans de l’app, en plus arrondi. La liste signale les mots de passe à changer, la fiche affiche la clé d’accès et « Copier » reste visible. Le code 2FA se renouvelle tout seul.
   - **Défilement** : la barre fine se voit dès qu’il reste quelque chose plus bas, et les boîtes ne coupent plus une ligne en deux.
   - **Compte** : plus de pilule en bas de la barre latérale. Ta photo, ton nom, et un point de couleur pour la synchronisation.
   - **Plus de couleur** : icônes de la barre latérale et des Réglages, éléments sans logo. Sur l’accueil, les champs épinglés deviennent bleu vif, et un trait jaune montre le temps qui reste à un code 2FA.

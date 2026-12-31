@@ -92,7 +92,7 @@
   "message": "asukey n'est pas lancé"
  },
  "popupPairHelp": {
-  "message": "Dans asukey, ouvre Réglages › Navigateur et clique sur « Générer un code »."
+  "message": "Dans asukey, ouvre Réglages › Navigateur et clique sur « Générer un code »."
  },
  "popupPair": {
   "message": "Associer ce navigateur"
@@ -446,7 +446,7 @@
   "message": "asukey va te demander d'autoriser ce navigateur."
  },
  "popupConnectWait": {
-  "message": "Clique sur « Autoriser » dans asukey."
+  "message": "Clique sur « Autoriser » dans asukey."
  },
  "popupConnectDenied": {
   "message": "Refusé dans asukey."
@@ -549,5 +549,25 @@
  },
  "sukiOkText": {
   "message": "Aucun problème repéré sur cet identifiant."
+ },
+ "issueBreached": {
+  "message": "Fuite"
+ },
+ "issueReused": {
+  "message": "Réutilisé"
+ },
+ "issueWeak": {
+  "message": "Faible"
+ },
+ "popupPasskey": {
+  "message": "Clé d'accès"
+ },
+ "popupCreated": {
+  "message": "créée le $DATE$",
+  "placeholders": {
+   "date": {
+    "content": "$1"
+   }
+  }
  }
 }

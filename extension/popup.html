@@ -1,81 +1,95 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>asukey</title>
 <style>
-  /* Style pilule de l'application (1.0.0, Views/Theme.cs) : capsules partout ; pilules et boutons principaux noirs en
-     clair, blancs en sombre (variables --pill*, posées par suki.js) ; le bleu #0570EB est réservé à « Nouvel élément »,
-     à l'élément ouvert et aux liens. Des traits fins, pas de cartes. */
-  :root { color-scheme: light dark; --bg: #f5f5f6; --layer: #fff; --ink: #1c1c1c; --muted: #616161; --line: rgba(0,0,0,.09); --edge: #8a8a90;
-    --tile: #eff1f5; --tonal: rgba(20,30,60,.07); --hover: rgba(0,0,0,.045); --accent: #0570eb; --accentHover: #0461cc; --link: #0560cc;
-    --good: #0f7b0f; --warn: #9d5d00; --bad: #c42b1c; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #111113; --layer: #19191c; --ink: #fff; --muted: #c6c6c9; --line: rgba(255,255,255,.1); --edge: #7d7d85;
-    --tile: #35373e; --tonal: rgba(255,255,255,.09); --hover: rgba(255,255,255,.06); --link: #76b0f4; --good: #6ccb5f; --warn: #ffb457; --bad: #ff99a4; } }
+  /* Les écrans de l'application 1.0.1 (Views/Theme.cs) : un fond bleuté, une feuille arrondie posée dessus, des tuiles de
+     couleur, des menus en liste. Noir (blanc en sombre) pour les boutons et les alertes ; le bleu #0570EB pour « Nouvel
+     élément », la ligne choisie quand la liste est active, la recherche en cours et les liens. --pill* et --plate* : suki.js. */
+  :root { color-scheme: light dark; --bg: #eaf0fb; --layer: #fcfcfd; --ink: #1b1b1b; --muted: #616161; --line: #e4e6eb; --edge: #82868f; --field: #fff;
+    --tonal: rgba(20,30,60,.075); --hover: rgba(0,0,0,.04); --on: rgba(0,0,0,.075); --accent: #0570eb; --accentHover: #0461cc; --link: #0560cc; --bar: #b4b8c0;
+    --good: #0f7b0f; --warn: #9d5d00; --bad: #c42b1c; --tip: #6a45f5; --key: #6a45f5; --keyGlow: linear-gradient(90deg, rgba(255,227,236,0) 30%, #ffedf3 62%, #e4deff);
+    --ease: cubic-bezier(.1,.9,.2,1); }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1e27; --layer: #242427; --ink: #fff; --muted: #c6c6c9; --line: #3d3f45; --edge: #7c808a; --field: #2b2e38;
+    --tonal: rgba(255,255,255,.09); --hover: rgba(255,255,255,.06); --on: rgba(255,255,255,.12); --link: #76b0f4; --bar: #5e626b;
+    --good: #6ccb5f; --warn: #fce100; --bad: #ff99a4; --key: #b3a2ff; --keyGlow: linear-gradient(90deg, rgba(255,143,180,0) 30%, rgba(255,143,180,.14) 62%, rgba(106,69,245,.36)); } }
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body { width: 640px; height: 470px; background: var(--bg); color: var(--ink); font: 14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative; }
   button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
   button:focus-visible, a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .hidden { display: none !important; }
-  #list, .scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent; }
+  #list, .scroll { scrollbar-width: thin; scrollbar-color: var(--bar) transparent; }
   svg { flex: none; }
 
   /* Barre du haut : compte | recherche | générateur | + */
   .top { display: flex; align-items: center; gap: 8px; height: 58px; padding: 0 14px 0 10px; flex: none; }
   .acct { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px 0 8px; border-radius: 19px; min-width: 0; max-width: 190px; }
   .acct:hover, .acct[aria-expanded=true], .icon:hover, .icon[aria-expanded=true] { background: var(--tonal); }
-  .acct img { width: 24px; height: 24px; }
+  .acct img { width: 24px; height: 24px; border-radius: 7px; }
   .acct b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .search { flex: 1; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 19px; background: var(--layer); color: var(--muted); }
-  .search:focus-within { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .search { flex: 1; display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 19px; background: var(--field); color: var(--muted); transition: border-color .12s, box-shadow .12s; }
+  .search:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .search input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--ink); font: inherit; }
   .icon, .plus { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 19px; flex: none; }
   .plus { background: var(--accent); color: #fff; }
   .plus:hover { background: var(--accentHover); }
   .closed .search, .closed .icon, .closed .plus { display: none; }
 
-  .body { flex: 1; display: flex; min-height: 0; background: var(--layer); border-top: 1px solid var(--line); }
-  aside { width: 250px; flex: none; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  /* Trois listes, toutes visibles : celle du site ouvert, tout, les favoris. */
-  .modes { display: flex; gap: 2px; margin: 12px 10px 8px; padding: 3px; border-radius: 19px; background: var(--tonal); flex: none; }
-  .modes button { flex: 1 1 auto; height: 30px; padding: 0 8px 1px; border-radius: 15px; white-space: nowrap; font-size: 13px; }
+  .body { flex: 1; display: flex; min-height: 0; margin: 0 10px 10px; background: var(--layer); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; }
+  aside { width: 246px; flex: none; border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  /* Trois listes, toutes visibles : celle du site ouvert, tout, les favoris. La capsule glisse vers la liste choisie. */
+  .modes { position: relative; display: flex; gap: 2px; margin: 12px 10px 8px; padding: 3px; border-radius: 19px; background: var(--tonal); flex: none; }
+  .modes button { position: relative; flex: 1 1 auto; height: 30px; padding: 0 8px 1px; border-radius: 15px; white-space: nowrap; font-size: 13px; transition: color .12s; }
   .modes button:hover { background: var(--hover); }
-  .modes button[aria-pressed=true] { background: var(--pill); color: var(--pillInk); font-weight: 600; }
-  #list { flex: 1; overflow-y: auto; padding: 2px 10px 12px; }
-  .row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 7px 10px 7px 8px; border-radius: 16px; text-align: left; margin-bottom: 2px; }
+  .modes button[aria-pressed=true] { background: none; color: var(--pillInk); font-weight: 600; }
+  .modes i { position: absolute; left: 0; top: 3px; height: 30px; width: 0; border-radius: 15px; background: var(--pill); transition: transform .28s var(--ease), width .28s var(--ease); }
+  #list { flex: 1; overflow-y: auto; padding: 2px 8px 12px; }
+  .row { display: flex; align-items: center; gap: 11px; width: 100%; padding: 7px 10px 7px 8px; border-radius: 18px; text-align: left; margin-bottom: 2px; }
   .row:hover { background: var(--hover); }
-  .row.on { background: var(--accent); color: #fff; }
-  .row:focus-visible { outline-offset: -2px; }
-  .row.on:focus-visible { outline-color: #fff; outline-offset: -4px; }
+  .row.on { background: var(--on); }
+  #list:focus-within .row.on { background: var(--accent); color: #fff; }
+  .row:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
   .row > div:not(.tile) { min-width: 0; flex: 1; }
+  .row .s { display: flex; align-items: baseline; gap: 8px; }
   .row b, .row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .row b { font-weight: 600; }
-  .row small { color: var(--muted); font-size: 13px; }
-  .row.on small { color: #fff; }
-  .tile { width: 36px; height: 36px; border-radius: 28%; display: grid; place-items: center; font-weight: 600; font-size: 13px; flex: none; background: var(--tile); }
-  .row.on .tile { background: rgba(255,255,255,.24); color: #fff !important; }
+  .row small { flex: 1; color: var(--muted); font-size: 13px; }
+  .row em { display: flex; align-items: center; gap: 5px; flex: none; color: var(--bad); font: 600 12px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; }
+  .row em::before { content: ""; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
+  #list:focus-within .row.on small, #list:focus-within .row.on em { color: #fff; }
+  .tile { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; font-weight: 600; font-size: 14px; flex: none; }
   .empty { color: var(--muted); font-size: 13px; padding: 14px 10px; line-height: 1.5; }
 
   /* Fiche */
   #detail { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .scroll { flex: 1; overflow-y: auto; padding: 20px 22px 66px; }
-  .hero { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; }
-  .hero .tile { width: 54px; height: 54px; font-size: 19px; }
+  .scroll { flex: 1; overflow-y: auto; padding: 20px 20px 24px; }
+  .hero { display: flex; align-items: center; gap: 14px; margin: 0 0 16px; }
+  .hero .tile { width: 54px; height: 54px; border-radius: 18px; font-size: 20px; }
   .hero > div:nth-child(2) { flex: 1; min-width: 0; }
-  .hero h1 { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 600; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .hero h1 { margin: 0; font: 600 20px/1.25 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .vault { display: flex; align-items: center; gap: 7px; margin-top: 2px; color: var(--muted); font-size: 13px; }
   .vault span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .vault i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-  .f { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px 10px; margin: 0; border-top: 1px solid var(--line); }
+  .vault i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  /* Problème du mot de passe, en tête de la fiche : le bloc noir de l'application. */
+  .alert { margin: 0 0 16px; padding: 14px 18px 14px; border-radius: 24px; background: var(--pill); color: var(--pillInk); }
+  .alert b { display: block; font-size: 15px; font-weight: 600; }
+  .alert p { margin: 2px 0 12px; font-size: 13px; }
+  .alert div { display: flex; gap: 4px; }
+  .f { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 9px 8px 10px; margin: 0; border-top: 1px solid var(--line); }
   .fields > :last-child { border-bottom: 1px solid var(--line); }
   button.f:hover { background: var(--hover); }
-  button.f:focus-visible { outline-offset: -2px; border-radius: 8px; }
+  button.f:focus-visible { outline-offset: -2px; border-radius: 14px; }
   .f > div { flex: 1; min-width: 0; }
   .f small { display: block; color: var(--muted); font-size: 13px; }
   .f .v { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .f .v.dots { letter-spacing: 2px; }
+  .f .v.dots { letter-spacing: 2px; text-overflow: clip; }
+  .f .v.num { font-variant-numeric: tabular-nums; }
   .f a.v { color: var(--muted); text-decoration: none; }
   .f a b { color: var(--link); font-weight: 400; }
   .f a:hover b { text-decoration: underline; }
-  .left { color: var(--muted); font-size: 13px; }
+  .f .cp { display: grid; justify-items: end; flex: none; color: var(--link); }
+  .f .cp > * { grid-area: 1 / 1; transition: opacity .12s; } .f .cp svg { opacity: 0; } .f.done .cp svg { opacity: 1; } .f.done .cp span { opacity: 0; }
+  .f.key { background: var(--keyGlow); border-radius: 0 16px 16px 0; } .f.key small, .f.key svg { color: var(--key); }
+  .left { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 28px; text-align: right; }
   /* Robustesse : pastille teintée et quatre traits, comme dans la fiche d'asukey. */
   .str { --c: var(--good); display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px 1px; border-radius: 13px; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
   .str.warn { --c: var(--warn); } .str.bad { --c: var(--bad); }
@@ -83,31 +97,35 @@
   .str i { width: 8px; height: 4px; border-radius: 2px; background: currentColor; opacity: .28; } .str i.in { opacity: 1; }
   .none { flex: 1; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 20px; }
 
-  .btn { height: 38px; padding: 0 18px 1px; border-radius: 19px; background: var(--pill); color: var(--pillInk); font-weight: 600; white-space: nowrap; flex: none; }
+  .btn { height: 38px; padding: 0 18px 1px; border-radius: 19px; background: var(--pill); color: var(--pillInk); font-weight: 600; white-space: nowrap; flex: none; transition: background .12s; }
   .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--pill) 82%, var(--pillInk)); }
   .btn:disabled { background: var(--tonal); color: var(--muted); cursor: default; }
   .btn.sub { background: var(--tonal); color: var(--ink); }
   .btn.sub:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 14%, transparent); }
 
-  /* Pilules : menu du compte, générateur, Suki */
-  .pill { position: absolute; z-index: 10; background: var(--pill); color: var(--pillInk); box-shadow: 0 0 0 1px var(--pillRing), 0 10px 30px rgba(0,0,0,.24); animation: pop .24s cubic-bezier(.2,1.25,.4,1); }
-  .pill button:focus-visible { outline-color: var(--pillInk); outline-offset: -3px; }
-  .pill button { height: 38px; padding: 0 14px 1px; border-radius: 19px; white-space: nowrap; }
-  .pill button:hover { background: var(--pillHover); }
-  .pill button.main { background: var(--pillInk); color: var(--pill); font-weight: 600; padding: 0 18px 1px; }
-  .pill button.main:hover { background: var(--pillMain); }
-  .pill button.main:focus-visible { outline-offset: 2px; }
-  @keyframes pop { from { opacity: 0; transform: scale(.3); } }
-  @media (prefers-reduced-motion: reduce) { .pill { animation: none !important; } }
-  .menu { display: flex; gap: 2px; padding: 5px; border-radius: 24px; transform-origin: 40px 0; }
-  .gen { right: 14px; top: 54px; width: 380px; border-radius: 28px; padding: 9px; transform-origin: calc(100% - 65px) 0; }
-  .gen code { display: block; font: 15px/1.5 "Cascadia Mono", ui-monospace, Consolas, monospace; padding: 8px 14px 12px; word-break: break-all; min-height: 42px; }
-  .gen code i { color: var(--pillLink); font-style: normal; } .gen code u { color: var(--pillDanger); text-decoration: none; }
-  .gen div { display: flex; gap: 4px; justify-content: flex-end; }
+  /* Menus en liste : compte, générateur */
+  .plate { position: absolute; z-index: 10; background: var(--plate); color: var(--plateInk); border: 1px solid var(--plateLine); box-shadow: var(--plateShadow); animation: drop .2s var(--ease); }
+  @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+  .menu { min-width: 232px; padding: 6px; border-radius: 20px; }
+  .menu button { display: flex; align-items: center; gap: 12px; width: 100%; height: 40px; padding: 0 14px 0 12px; border-radius: 14px; text-align: left; white-space: nowrap; }
+  .menu button:hover, .menu button:focus-visible { background: var(--plateHover); } .menu button:focus-visible { outline-offset: -2px; }
+  .menu svg { color: var(--hue0); } .menu button:nth-child(2) svg { color: var(--hue1); }
+  .gen { right: 14px; top: 54px; width: 380px; border-radius: 24px; padding: 10px; }
+  .gen code { display: block; font: 15px/1.5 "Cascadia Mono", ui-monospace, Consolas, monospace; padding: 8px 12px 14px; word-break: break-all; min-height: 42px; }
+  .gen code i { color: var(--link); font-style: normal; } .gen code u { color: var(--bad); text-decoration: none; }
+  .gen div { display: flex; gap: 6px; justify-content: flex-end; }
 
-  /* Suki : en bas à droite ; elle porte les conseils et les messages courts. */
-  #suki { position: absolute; z-index: 9; right: 14px; bottom: 14px; left: 14px; display: flex; justify-content: flex-end; pointer-events: none; }
-  #suki > * { position: static; pointer-events: auto; transform-origin: calc(100% - 34px) 100%; }
+  /* Pilules : messages courts, conseils ; l'alerte de la fiche et le conseil violet reprennent leurs boutons. */
+  .pill { background: var(--pill); color: var(--pillInk); box-shadow: 0 0 0 1px var(--pillRing), 0 10px 30px rgba(0,0,0,.24); animation: rise .28s var(--ease); }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  .pill button, .alert button { height: 36px; padding: 0 14px 1px; border-radius: 18px; white-space: nowrap; transition: background .12s; }
+  .pill button:hover, .alert button:hover { background: var(--pillHover); }
+  .pill button:focus-visible, .alert button:focus-visible { outline-color: var(--pillInk); outline-offset: -3px; }
+  .pill button.main, .alert button.main { background: var(--pillInk); color: var(--pill); font-weight: 600; padding: 0 18px 1px; }
+  .pill button.main:hover, .alert button.main:hover { background: var(--pillMain); }
+  .pill button.main:focus-visible, .alert button.main:focus-visible { outline-offset: 2px; }
+  #suki { position: absolute; z-index: 9; right: 20px; bottom: 20px; left: 20px; display: flex; justify-content: flex-end; pointer-events: none; }
+  #suki > * { pointer-events: auto; }
   #suki .coin { width: 46px; height: 62px; padding: 0; border-radius: 16px; display: grid; place-items: center; background: none; box-shadow: none; }
   #suki .coin:hover { background: var(--hover); }
   #suki .suki { flex: none; width: 40px; height: 48px; padding: 0; border-radius: 14px; display: grid; place-items: center; }
@@ -119,23 +137,27 @@
   .say p { margin: 0; flex: 1; font-size: 13px; padding-right: 8px; }
   .say p b { display: block; font-size: 14px; font-weight: 600; }
   .say.short p { font-size: 14px; font-weight: 500; padding-right: 0; }
+  /* Conseil : la carte violette de l'accueil. */
+  .say.tip { --pill: var(--tip); --pillInk: #fff; --pillHover: rgba(255,255,255,.18); --pillMain: #ece7ff; --pillRing: transparent; padding: 14px 14px 14px 20px; border-radius: 24px; }
+  .say.tip p { font-size: 14px; }
   /* Une bulle ouverte : les listes gardent la place de défiler au-dessus d'elle. */
   .talking #list, .talking .scroll { padding-bottom: 96px; }
 
-  /* Association, verrouillé, hors ligne */
+  /* Association, verrouillé, hors ligne : l'écran de verrouillage de l'application */
   .gate { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 0 60px 40px; text-align: center; }
-  .gate img { width: 64px; height: 64px; }
+  .gate img { width: 76px; height: 76px; filter: drop-shadow(0 6px 14px rgba(20,30,60,.12)); margin-bottom: 8px; }
   .gate .hello { margin-bottom: 8px; line-height: 0; }
-  .gate h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .gate h2 { margin: 0; font: 600 20px/1.3 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; }
   .gate p { margin: 0 0 6px; color: var(--muted); max-width: 400px; }
-  .gate input { height: 42px; width: 230px; border-radius: 21px; border: 1px solid var(--edge); background: var(--layer); color: var(--ink); text-align: center;
+  .gate input { height: 42px; width: 230px; border-radius: 21px; border: 1px solid var(--edge); background: var(--field); color: var(--ink); text-align: center;
     font: 600 17px "Cascadia Mono", ui-monospace, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; outline: none; }
-  .gate input:focus { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .gate input:focus { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .err { color: var(--bad); font-size: 13px; min-height: 18px; }
   .gate .link { color: var(--link); border-radius: 15px; padding: 4px 12px; }
   .gate .link:hover { background: var(--hover); }
   .codebox { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  @media (forced-colors: active) { .btn, .pill, .plus, .row.on, .modes button[aria-pressed=true], .gate .hello { border: 1px solid ButtonText; } }
+  @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important; } }
+  @media (forced-colors: active) { .btn, .pill, .plate, .alert, .plus, .row.on, .modes button[aria-pressed=true], .gate .hello { border: 1px solid ButtonText; } }
 </style></head>
 <body>
   <header class="top">
@@ -149,7 +171,7 @@
 
   <div class="body" id="main">
     <aside>
-      <div class="modes" id="modes" role="group">
+      <div class="modes" id="modes" role="group"><i></i>
         <button data-mode="suggestions" data-i18n="popupThisSite"></button><button data-mode="all" data-i18n="popupAll"></button><button data-mode="fav" data-i18n="popupFavorites"></button>
       </div>
       <div id="list" role="listbox"></div>
@@ -158,9 +180,9 @@
   </div>
 
   <div class="gate hidden" id="gate"></div>
-  <div class="pill menu hidden" id="menu" role="menu"></div>
-  <div class="pill gen hidden" id="gen"><code id="pw"></code>
-    <div><button id="regen" data-i18n="popupRegenerate"></button><button class="main" id="copyPw" data-i18n="popupCopy"></button></div></div>
+  <div class="plate menu hidden" id="menu" role="menu"></div>
+  <div class="plate gen hidden" id="gen"><code id="pw"></code>
+    <div><button class="btn sub" id="regen" data-i18n="popupRegenerate"></button><button class="btn" id="copyPw" data-i18n="popupCopy"></button></div></div>
   <div id="suki" role="status"></div>
   <script src="suki.js"></script>
   <script src="popup.js"></script>
