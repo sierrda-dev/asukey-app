@@ -27,6 +27,11 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Accueil (1.0.1) : en plein écran, barre latérale affichée puis masquée, et en petite fenêtre : la page reste centrée, rien n’est coupé à droite.
 - [ ] Fiche avec un problème : « Le changer », « Ignorer » puis « Annuler ».
 - [ ] « Nouvel élément », « Filtrer » et « Options » ouverts sur l'accueil, la Sentinelle et une fiche à problème : la liste s’ouvre juste sous le bouton ; la page ne bouge pas. Chaque action du menu répond au clic, même au-dessus de la barre de titre.
+- [ ] Verrouillage avec Windows Hello actif (1.0.1) : Ctrl+L puis taper aussitôt son mot de passe : il s’écrit dans le champ. Refaire avec Entrée, champ vide : Windows Hello se lance.
+- [ ] Éditeur en fenêtre basse (1.0.1) : une identité et une note de 40 lignes à 600 px de haut : les champs restent visibles et défilent jusqu’en bas ; écrire une longue note ne réduit pas la zone.
+- [ ] Texte de plusieurs lignes (1.0.1) : une note, une adresse et une clé SSH de plusieurs lignes ; Modifier, changer seulement le titre, Enregistrer : toutes les lignes sont encore là.
+- [ ] Recherche sans résultat puis corrigée (1.0.1) : le panneau de droite ne garde pas « Aucun résultat ».
+- [ ] Conseil du navigateur (1.0.1) : un clic sur ✕ le ferme ; il revient une fois au démarrage suivant, puis plus jamais.
 - [ ] Aucun visage de Suki (1.0.1) : premier démarrage, accueil, fiche à problème, Sentinelle, recherche rapide, icône près de l’heure, Réglages et extension. Refaire avec les réglages d’une 1.0.0 où elle était affichée.
 - [ ] Réglages (1.0.1) : passer d’une rubrique à l’autre à la souris et au clavier ; la capsule glisse, la page repart du haut, le focus reste sur la rubrique.
 - [ ] Tri et filtres (1.0.1) : les cinq critères dans les deux sens, à la souris et aux flèches (le menu reste ouvert) ; l’ordre choisi revient après un redémarrage ; « Seulement » se combine à une catégorie et se retire d’un second clic.
@@ -42,6 +47,7 @@ Cocher chaque ligne ; noter la version et la date en bas.
 - [ ] Recherche du haut : copier l'identifiant et le mot de passe depuis un résultat, à la souris et au clavier.
 
 ## 4. Extension
+- [ ] Écrans de la 1.0.1 : fenêtre, liste sous un champ et message d’enregistrement, en clair et en sombre, dans Chrome, Edge et Firefox. Un mot de passe trouvé dans une fuite est signalé dans la liste et en tête de la fiche ; « Le changer » ouvre asukey.
 - [ ] Réglages › Navigateur › Générer un code : pastille, copie, expiration.
 - [ ] Association depuis Chrome, Edge et Firefox (versions des boutiques).
 - [ ] Remplissage, enregistrement d'un nouvel identifiant, mise à jour d'un mot de passe.

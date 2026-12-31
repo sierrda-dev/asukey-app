@@ -31,6 +31,7 @@ public sealed partial class ShellView
     private bool _autoHidden, _peek, _narrow, _narrowDetail, _compactTop, _settingsOpen;
     private readonly StackPanel _narrowDest = new() { Orientation = Orientation.Horizontal, Spacing = 6, Padding = new Thickness(14, 4, 14, 8), Visibility = Visibility.Collapsed };
     private readonly Dictionary<string, Button> _destButtons = [];
+    private Border? _destAlerts;
 
     /// <summary>Quatre destinations en fenêtre étroite : Accueil, liste, Sentinelle, et la recherche déjà dans la barre du haut.</summary>
     private void InitNarrowDest()
@@ -50,8 +51,18 @@ public sealed partial class ShellView
         }
         Dest("home", T("Accueil"), "\uE80F");
         Dest("all", T("Liste"), "\uE8FD");
-        Dest("watchtower", T("Sentinelle"), "\uE72E");
+        Dest("watchtower", T("Sentinelle"), "\uE83D");
         AutomationProperties.SetName(_narrowDest, T("Navigation"));
+    }
+
+    /// <summary>Pastille du nombre de mots de passe à changer, comme dans la barre latérale.</summary>
+    private void MarkNarrowAlerts(int alerts)
+    {
+        if (!_destButtons.TryGetValue("watchtower", out var b) || b.Content is not StackPanel row) return;
+        if (_destAlerts != null) row.Children.Remove(_destAlerts);
+        _destAlerts = alerts > 0 ? AlertBadge(alerts) : null;
+        if (_destAlerts != null) row.Children.Add(_destAlerts);
+        AutomationProperties.SetName(b, alerts > 0 ? T("Sentinelle") + ", " + (alerts == 1 ? T("1 mot de passe à changer") : T("{0} mots de passe à changer", alerts)) : T("Sentinelle"));
     }
 
     private void ApplyNarrowDest()

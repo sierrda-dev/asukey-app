@@ -7,7 +7,7 @@
   const ORIGIN = location.origin, HOST = location.hostname;
 
   // Suki (1.0.0) : réglage de l'application (Apparence › Suki), gardé pour les moments où asukey ne répond pas.
-  const { face, vars, shown } = globalThis.AsukeySuki;
+  const { face, vars, tile, shown } = globalThis.AsukeySuki;
   let withSuki = shown;
   try { chrome.storage.local.get('suki').then(v => { withSuki = shown && v.suki !== 'never'; }, () => {}); } catch { /* extension rechargée */ }
 
@@ -32,7 +32,7 @@
   }
 
   /* ---------- Pilule de confirmation (Shadow DOM fermé) ----------
-   * 1.0.0 : pilule noire en clair, blanche en sombre, portée par Suki. Sans liste : une ligne, visage, texte, boutons
+   * Pilule noire en clair, blanche en sombre, comme les alertes et la recherche rapide de l'application. Sans liste : une ligne, logo, texte, boutons
    * (ils passent dessous si la place manque). Avec une liste : les choix sont des capsules, les actions en bas. */
   const LOGO = '<svg viewBox="16 8 32 48" width="16" height="24" aria-hidden="true"><defs><linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A6BFF"/><stop offset="1" stop-color="#5B3BEF"/></linearGradient><linearGradient id="bv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A8BFF"/><stop offset="1" stop-color="#6A45F5"/></linearGradient></defs><path fill="url(#v)" d="M25 33h14l4.6 19.6a2.4 2.4 0 0 1 -2.4 2.9H22.8a2.4 2.4 0 0 1 -2.4 -2.9z"/><circle cx="32" cy="24" r="15" fill="url(#bv)"/></svg>';
   let current = null;
@@ -48,9 +48,9 @@
         .p { position: fixed; ${bubble || say ? 'bottom' : 'top'}: 20px; right: 20px; z-index: 2147483647; box-sizing: border-box; width: max-content; max-width: min(${list.length ? '400px' : '700px'}, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto;
           font: 14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; text-align: left; background: var(--pill); color: var(--pillInk); border-radius: 33px;
           box-shadow: 0 0 0 1px var(--pillRing), 0 14px 40px rgba(0,0,0,.28); padding: 9px 14px 9px 8px; display: flex; align-items: center; gap: 8px 6px;
-          transform-origin: ${bubble || say ? 'calc(100% - 38px) 100%' : 'calc(100% - 38px) 0'}; animation: pop .24s cubic-bezier(.2,1.25,.4,1); }
+          transform-origin: ${bubble || say ? 'calc(100% - 38px) 100%' : 'calc(100% - 38px) 0'}; animation: pop .28s cubic-bezier(.1,.9,.2,1); }
         @media (max-width: 600px) { .p { right: 12px; flex-wrap: wrap; } .m { flex: 1 1 190px; } }
-        @keyframes pop { from { opacity: 0; transform: scale(.3); } }
+        @keyframes pop { from { opacity: 0; transform: translateY(${bubble || say ? '16px' : '-16px'}) scale(.96); } }
         @media (prefers-reduced-motion: reduce) { .p { animation: none; } }
         .face { flex: none; line-height: 0; padding: 6px 8px 6px 14px; cursor: pointer; }
         .face.logo { padding: 8px 8px 8px 18px; }
@@ -68,13 +68,13 @@
         .b { height: 38px; padding: 0 14px 1px; border-radius: 19px; background: transparent; white-space: nowrap; }
         .b.primary { background: var(--pillInk); color: var(--pill); font-weight: 600; padding: 0 18px 1px; } .b.primary:hover { background: var(--pillMain); }
         .b.link { height: auto; padding: 2px 0; margin-top: 2px; font-size: 13px; color: var(--pillLink); border-radius: 4px; } .b.link:hover { background: transparent; text-decoration: underline; }
-        .many { width: 400px; flex-wrap: wrap; border-radius: 28px; padding: 9px; } .many .m { flex: 1 1 190px; } .many .face { margin-left: -4px; }
+        .many { width: 400px; flex-wrap: wrap; border-radius: 30px; padding: 9px; } .many .m { flex: 1 1 190px; } .many .face { margin-left: -4px; }
         .l { display: flex; flex-direction: column; gap: 2px; flex: 1 0 100%; min-width: 0; }
         .o { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 50px; border-radius: 25px; padding: 5px 16px 5px 8px; background: transparent; box-sizing: border-box; }
         .o:hover, .o:focus-visible { background: var(--pillHover); } .o:focus-visible { outline-offset: -2px; }
         .o > span:last-child { min-width: 0; } .o b, .o small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .o b { font-weight: 600; } .o small { color: var(--pillInk2); font-size: 13px; }
-        .av { width: 36px; height: 36px; border-radius: 10px; background: var(--pillHover); display: grid; place-items: center; font-weight: 600; flex: none; }
+        .av { width: 36px; height: 36px; border-radius: 12px; font-size: 14px; display: grid; place-items: center; font-weight: 600; flex: none; }
         @media (forced-colors: active) { .p, .b, .x { border: 1px solid ButtonText; } }
       </style>
       <div class="p" role="dialog" aria-label="asukey"><span class="face"></span><div class="m"><div class="t"></div><p class="d"></p></div><button class="x" data-v="cancel">×</button><div class="l"></div><div class="a"></div></div>`);
@@ -89,7 +89,7 @@
       const L = $('.l');
       for (const it of list) {
         const b = document.createElement('button'); b.className = 'o'; b.dataset.v = it.value;
-        const av = document.createElement('span'); av.className = 'av'; av.textContent = (it.label || '?')[0].toUpperCase();
+        const av = document.createElement('span'); av.className = 'av'; const { text: letters, ...colors } = tile(it.name || it.label); av.textContent = letters; Object.assign(av.style, colors);
         const m = document.createElement('span'), name = document.createElement('b'), s = document.createElement('small');
         name.textContent = it.label; s.textContent = it.sub || ''; m.append(name, s);
         b.append(av, m); L.appendChild(b);
@@ -203,7 +203,7 @@
     const v = await panel({
       title: conditional ? t('pkAvailable','Clé d\'accès disponible') : t('pkSignInTo','Se connecter à $1', rpId).replace('$1', rpId),
       text: conditional ? t('pkCanSignIn','asukey peut te connecter à $1.', rpId).replace('$1', rpId) : t('pkChoose','Choisis le compte à utiliser.'),
-      list: l.passkeys.map(k => ({ label: k.userName || k.displayName || k.title, sub: k.title + (k.vault ? ' · ' + k.vault : ''), value: k.id })),
+      list: l.passkeys.map(k => ({ label: k.userName || k.displayName || k.title, sub: k.title + (k.vault ? ' · ' + k.vault : ''), name: k.title, value: k.id })),
       actions: [{ label: t('pkOther','Autre méthode'), value: 'fallback' }], bubble: conditional
     });
     if (aborted.has(id)) throw err('AbortError', 'Annulé');

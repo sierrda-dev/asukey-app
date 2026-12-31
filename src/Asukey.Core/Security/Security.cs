@@ -281,21 +281,14 @@ public sealed class WatchtowerReport
     }
 }
 
-/// <summary>Mot court pour la liste : Fuite, Faible, Réutilisé, ou À corriger s'il y en a plusieurs. La 2FA disponible n'est pas un problème de liste.</summary>
+/// <summary>Mot court pour la liste : le problème le plus grave, dans l'ordre de « Réparer ma sécurité » (Fuite, Réutilisé, Faible), sinon À corriger. La 2FA disponible n'est pas un problème de liste.</summary>
 public static class ListIssues
 {
     public static string? Word(IEnumerable<string> issues)
     {
-        var real = issues.Where(x => x != "twofa").Distinct().ToList();
+        var real = issues.Where(x => x != "twofa").ToList();
         if (real.Count == 0) return null;
-        if (real.Count > 1) return "À corriger";
-        return real[0] switch
-        {
-            "breached" => "Fuite",
-            "weak" => "Faible",
-            "reused" => "Réutilisé",
-            _ => "À corriger",
-        };
+        return real.Contains("breached") ? "Fuite" : real.Contains("reused") ? "Réutilisé" : real.Contains("weak") ? "Faible" : "À corriger";
     }
 }
 

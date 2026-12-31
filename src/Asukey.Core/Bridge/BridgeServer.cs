@@ -336,12 +336,18 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         else if (mode == "fav") items = items.Where(i => i.Fav);
         else if (mode != "all") items = origin.Length > 0 ? items.Where(i => Matches(i, origin)) : [];
         var arr = new JsonArray();
+        // Compté une fois pour toute la liste : chaque frappe dans la recherche la redemande.
+        var uses = S.Items.Where(i => i.IsActive && i.Field("password").Length > 0).GroupBy(i => i.Field("password"), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         foreach (var it in items.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(200))
-            arr.Add(new JsonObject
+        {
+            var row = new JsonObject
             {
                 ["id"] = it.Id, ["title"] = it.Title, ["username"] = it.Field("username").Length > 0 ? it.Field("username") : it.Field("email"),
                 ["fav"] = it.Fav, ["match"] = origin.Length > 0 && Matches(it, origin),
-            });
+            };
+            if (Problem(it, () => uses.GetValueOrDefault(it.Field("password")) > 1) is { } issue) row["issue"] = issue;
+            arr.Add(row);
+        }
         return new JsonObject { ["items"] = arr };
     }
 
@@ -370,6 +376,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         {
             try { var (code, left) = Totp.Generate(otp); r["totp"] = new JsonObject { ["code"] = code, ["left"] = left }; } catch (FormatException) { }
         }
+        if (it.Passkeys is { Count: > 0 } keys) r["passkey"] = new JsonObject { ["created"] = keys.Max(k => k.Created) }; // la date seulement, jamais la clé
         r["advice"] = PopupAdvice(it);
         return r;
     }
@@ -380,15 +387,24 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     /// </summary>
     private JsonObject PopupAdvice(VaultItem it)
     {
-        bool Said(string kind) => it.Ignore?.Contains(kind) != true;
         var a = new JsonObject { ["kind"] = "ok", ["canChange"] = S.CanEdit(it.VaultId) };
-        var pw = it.Field("password");
-        if (it.Pending != null) a["kind"] = "pending";
-        else if (pw.Length == 0) return a;
-        else if (Said("breached") && host.Breaches is { } found && found.TryGetValue(pw, out var n) && n > 0) a["kind"] = "breached";
-        else if (Said("reused") && Watchtower.SamePassword(S.Items, it) is { Count: > 0 } same) { a["kind"] = "reused"; a["count"] = same.Count; a["with"] = same[0].Title; }
-        else if (Said("weak") && Strength.Evaluate(pw).Score < 2) a["kind"] = "weak";
+        if (it.Pending != null) { a["kind"] = "pending"; return a; }
+        var same = Watchtower.SamePassword(S.Items, it);
+        if (Problem(it, () => same.Count > 0) is not { } kind) return a;
+        a["kind"] = kind;
+        if (kind == "reused") { a["count"] = same.Count; a["with"] = same[0].Title; }
         return a;
+    }
+
+    /// <summary>Le problème le plus grave du mot de passe : « breached », « reused », « weak », ou null. Même réponse dans la liste et sur la fiche.</summary>
+    private string? Problem(VaultItem it, Func<bool> reused)
+    {
+        bool Said(string kind) => it.Ignore?.Contains(kind) != true;
+        var pw = it.Field("password");
+        if (pw.Length == 0) return null;
+        if (Said("breached") && host.Breaches is { } found && found.TryGetValue(pw, out var n) && n > 0) return "breached";
+        if (Said("reused") && reused()) return "reused";
+        return Said("weak") && Strength.Evaluate(pw).Score < 2 ? "weak" : null;
     }
 
     /// <summary>« Le changer » depuis la fenêtre de l'extension (1.0.0) : le changement se fait dans asukey, étape par étape.</summary>

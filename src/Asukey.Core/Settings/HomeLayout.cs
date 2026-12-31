@@ -28,17 +28,19 @@ public sealed class HomeLayout
     public bool TipReturned { get; set; }
     /// <summary>Le conseil revenu est encore à l'écran : un nouvel affichage de l'accueil le laisse visible.</summary>
     public bool TipReturnOpen { get; set; }
+    private bool _tipHushed; // fermé depuis le démarrage : pas enregistré, pour qu'il puisse revenir la fois suivante
 
     /// <summary>
-    /// Conseil d'accueil tant qu'aucun navigateur n'est associé. Fermé, il revient une seule fois
-    /// si le premier remplissage n'a jamais eu lieu, et reste jusqu'à sa fermeture.
+    /// Conseil d'accueil tant qu'aucun navigateur n'est associé. Fermé, il disparaît tout de suite ; il revient une seule fois,
+    /// à un prochain démarrage d'asukey, si le premier remplissage n'a jamais eu lieu, et reste jusqu'à sa fermeture.
     /// </summary>
     public bool ShowBrowserTip(bool unpaired, bool firstFill) =>
-        unpaired && (!TipClosed || TipReturnOpen || (!firstFill && !TipReturned));
+        unpaired && !_tipHushed && (!TipClosed || TipReturnOpen || (!firstFill && !TipReturned));
 
     /// <summary>Ferme le conseil. S'il était déjà revenu, il ne reparaît plus.</summary>
     public void CloseBrowserTip()
     {
+        _tipHushed = true;
         TipReturnOpen = false;
         if (TipClosed) TipReturned = true;
         TipClosed = true;

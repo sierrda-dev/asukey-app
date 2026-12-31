@@ -4,7 +4,7 @@
   'use strict';
   if (!globalThis.__coffreUI) return;
   const { panel, close, toast, call, markup, sukiOn } = globalThis.__coffreUI;
-  const { face, vars } = globalThis.AsukeySuki;
+  const { face, vars, tile } = globalThis.AsukeySuki;
   const t = (k, fr, ...subs) => { try { return chrome.i18n.getMessage(k, subs) || fr.replace(/\$(\d)/g, (_, n) => subs[n - 1] ?? ''); } catch { return fr.replace(/\$(\d)/g, (_, n) => subs[n - 1] ?? ''); } };
   const HOST = location.hostname;
   // Formulaires intégrés (iframes, 0.1.8) : connexion ou paiement dans un cadre. Les cadres minuscules sont ignorés.
@@ -100,7 +100,7 @@
   function makeIcon(el) {
     const host = document.createElement('coffre-badge'); // nom gardé : les tests de bout en bout le cherchent
     const root = host.attachShadow({ mode: 'closed' });
-    markup(root, `<style>:host{all:initial}button{position:fixed;z-index:2147483646;width:22px;height:22px;border:0;border-radius:6px;padding:2px 4px;margin:0;cursor:pointer;background:transparent;display:block;box-sizing:border-box;line-height:0}
+    markup(root, `<style>:host{all:initial}button{position:fixed;z-index:2147483646;width:22px;height:22px;border:0;border-radius:8px;padding:2px 4px;margin:0;cursor:pointer;background:transparent;display:block;box-sizing:border-box;line-height:0}
       button:hover{background:rgba(5,112,235,.12)}button:focus-visible{outline:2px solid #0570EB;outline-offset:1px}button.locked{filter:grayscale(1);opacity:.6}button[hidden]{display:none}</style>
       <button type="button" tabindex="-1" aria-label="asukey">${LOGO}</button>`);
     const b = root.querySelector('button');
@@ -162,23 +162,25 @@
       closeMenu();
       const host = document.createElement('asukey-menu');
       const root = host.attachShadow({ mode: 'closed' });
-      // 1.0.0 : pilule noire en clair, blanche en sombre, comme les menus de l'application ; les choix sont des capsules.
+      // 1.0.1 : menu en liste de l'application (Views/ActionList.cs), plaque claire ou grise, tuiles et icônes de couleur.
       markup(root, `<style>:host{all:initial}${vars('.m')}
-        .m{position:fixed;z-index:2147483647;box-sizing:border-box;max-height:340px;overflow:auto;padding:8px;border-radius:28px;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
-          background:var(--pill);color:var(--pillInk);box-shadow:0 0 0 1px var(--pillRing),0 14px 36px rgba(0,0,0,.26);animation:in .2s cubic-bezier(.2,1.2,.4,1);transform-origin:38px 0;text-align:left;scrollbar-width:thin;scrollbar-color:var(--pillRule) transparent}
-        @keyframes in{from{opacity:0;transform:scale(.5)}}
-        .h{display:flex;align-items:center;gap:10px;padding:5px 14px 7px 12px;font-size:13px;color:var(--pillInk2)}
+        .m{position:fixed;z-index:2147483647;box-sizing:border-box;max-height:340px;overflow:auto;padding:7px;border-radius:24px;border:1px solid var(--plateLine);font:14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+          background:var(--plate);color:var(--plateInk);box-shadow:var(--plateShadow);animation:in .2s cubic-bezier(.1,.9,.2,1);text-align:left;scrollbar-width:thin;scrollbar-color:var(--plateLine) transparent}
+        @keyframes in{from{opacity:0;transform:translateY(-6px)}}
+        .h{display:flex;align-items:center;gap:9px;padding:6px 14px 7px 13px;font-size:13px;color:var(--plateInk2)}
         .h .lg{width:12px;height:18px;flex:none;line-height:0}.h .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .h.talk{gap:12px;padding:4px 12px 8px 12px;color:inherit}.h.talk .lg{width:26px;height:36px;cursor:pointer}.h.talk .tt{white-space:normal;font-weight:600;font-size:15px}
-        .h .tx{flex:1;white-space:normal}.d{margin:1px 0 0;font-size:13px;overflow-wrap:anywhere}.m>.d{margin:0 14px 8px}
-        .o{display:flex;gap:12px;align-items:center;width:100%;min-height:50px;text-align:left;border:0;border-radius:25px;padding:5px 16px 5px 8px;margin:0;background:transparent;color:inherit;font:inherit;cursor:pointer;box-sizing:border-box}
-        .o:hover,.o.sel{background:var(--pillHover)}
-        .o.primary{background:var(--pillInk);color:var(--pill)}.o.primary:hover,.o.primary.sel{background:var(--pillMain)}
-        .av{width:36px;height:36px;border-radius:10px;background:var(--pillHover);display:grid;place-items:center;font-weight:600;flex:none}
-        .ic{width:36px;height:36px;display:grid;place-items:center;flex:none}
+        .h.say .tt{font-size:15px;font-weight:600;color:var(--plateInk);white-space:normal}
+        .h.talk{gap:12px;padding:4px 12px 8px 12px;color:inherit;--pillInk:var(--plateInk);--pill:var(--plate)}.h.talk .lg{width:26px;height:36px;cursor:pointer}.h.talk .tt{white-space:normal;font-weight:600;font-size:15px}
+        .h .tx{flex:1;white-space:normal}.d{margin:1px 0 0;font-size:13px;overflow-wrap:anywhere}.m>.d{margin:0 14px 10px;color:var(--plateInk2)}
+        .o{display:flex;gap:12px;align-items:center;width:100%;min-height:50px;text-align:left;border:0;border-radius:17px;padding:6px 14px 6px 8px;margin:0;background:transparent;color:inherit;font:inherit;cursor:pointer;box-sizing:border-box}
+        .o:hover,.o.sel{background:var(--plateHover)}
+        .o.primary{background:var(--pill);color:var(--pillInk);border-radius:25px}.o.primary:hover,.o.primary.sel{background:color-mix(in srgb,var(--pill) 82%,var(--pillInk))}
+        .av{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:600;flex:none}
+        .ic{width:36px;height:36px;display:grid;place-items:center;flex:none;color:var(--hue0)}
+        .o[data-v=user] .ic{color:var(--hue1)}.o[data-v=alias] .ic{color:var(--hue2)}.o[data-v=cancel] .ic{color:var(--plateInk2)}.o.primary .ic{color:inherit}
         .tx{min-width:0;flex:1}.tx b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .tx small{display:block;color:var(--pillInk2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.o.primary small{color:inherit;opacity:.76}.o[data-v=gen] small{white-space:normal}
-        .sep{height:1px;background:var(--pillRule);margin:5px 14px}
+        .tx small{display:block;color:var(--plateInk2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.o.primary small{color:inherit;opacity:.76}.o[data-v=gen] small,.o.primary small{white-space:normal}
+        .sep{height:1px;background:var(--plateRule);margin:6px 13px}
         .spin{width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;flex:none}
         @keyframes r{to{transform:rotate(360deg)}}
         @media (prefers-reduced-motion:reduce){.m{animation:none}.spin{animation-duration:3s}}
@@ -197,10 +199,10 @@
     draw(view);
     placeMenu();
   }
-  function row(value, label, sub, { letter, glyph, primary } = {}) {
+  function row(value, label, sub, { name, glyph, primary } = {}) {
     const o = E('button', 'o' + (primary ? ' primary' : '')); o.type = 'button'; o.dataset.v = value; o.setAttribute('role', 'option'); o.tabIndex = -1;
     if (glyph) { const ic = E('span', 'ic'); markup(ic, `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[glyph]}</svg>`); o.appendChild(ic); }
-    else o.appendChild(E('span', 'av', (letter || label || '?')[0].toUpperCase()));
+    else { const { text, ...colors } = tile(name || label), av = E('span', 'av', text); Object.assign(av.style, colors); o.appendChild(av); }
     const tx = E('span', 'tx'); tx.appendChild(E('b', '', label)); if (sub) tx.appendChild(E('small', '', sub));
     o.appendChild(tx);
     return o;
@@ -210,7 +212,7 @@
     box.replaceChildren();
     // Suki ne se montre que lorsqu'elle a quelque chose à dire (verrouillé, site inconnu) ; sinon, l'en-tête reste discret.
     const talk = !!v.mood && sukiOn();
-    const h = E('div', talk ? 'h talk' : 'h'), lg = E('span', 'lg');
+    const h = E('div', talk ? 'h talk' : v.mood ? 'h say' : 'h'), lg = E('span', 'lg');
     if (talk) { lg.appendChild(face(v.mood, 26)); lg.addEventListener('click', e => { if (e.isTrusted) { dismissed.add(menuFor); closeMenu(); } }); } else markup(lg, LOGO);
     const tx = E('span', 'tx'); tx.appendChild(E('span', 'tt', v.title));
     const text = withNote(v.note, v.text);
@@ -219,7 +221,7 @@
     if (v.busy) h.appendChild(E('span', 'spin'));
     box.appendChild(h);
     if (text && !talk) box.appendChild(E('p', 'd', text));
-    for (const it of v.items || []) box.appendChild(row(it.value, it.label, it.sub));
+    for (const it of v.items || []) box.appendChild(row(it.value, it.label, it.sub, { name: it.name }));
     if ((v.items || []).length && (v.actions || []).length) box.appendChild(E('div', 'sep'));
     for (const a of v.actions || []) box.appendChild(row(a.value, a.label, a.sub, { glyph: a.glyph, primary: a.primary }));
   }
@@ -267,7 +269,7 @@
     const signup = isUser(el) && fieldsIn(scope(el)).pw.some(isNewPassword);
     const q = filtered && isUser(el) ? el.value.trim().toLowerCase() : '';
     const items = (logins || []).filter(l => !q || (l.username || '').toLowerCase().includes(q) || (l.title || '').toLowerCase().includes(q))
-      .map(l => ({ label: l.username || l.title, sub: l.title + (l.vault ? ' · ' + l.vault : ''), value: 'fill:' + l.id }));
+      .map(l => ({ label: l.username || l.title, sub: l.title + (l.vault ? ' · ' + l.vault : ''), name: l.title, value: 'fill:' + l.id }));
     const actions = [];
     if (creating) actions.push({ label: t('generate', 'Générer un mot de passe'), sub: t('generateSub', 'Selon les règles du site, enregistré après l\'inscription'), value: 'gen', glyph: 'key', primary: !items.length });
     if (signup) actions.push({ label: t('genUser', 'Générer un nom d\'utilisateur'), value: 'user', glyph: 'user' });
@@ -439,7 +441,7 @@
     const withOtp = (logins || []).filter(l => l.totp);
     const pick = id && withOtp.some(l => l.id === id) ? id : withOtp.length === 1 ? withOtp[0].id : null;
     if (!pick && withOtp.length > 1) {
-      const v = await panel({ title: t('otpTitle', 'Code de vérification'), list: withOtp.map(l => ({ label: l.username || l.title, sub: l.title, value: l.id })), actions: [{ label: t('cancel', 'Annuler'), value: 'cancel' }] });
+      const v = await panel({ title: t('otpTitle', 'Code de vérification'), list: withOtp.map(l => ({ label: l.username || l.title, sub: l.title, name: l.title, value: l.id })), actions: [{ label: t('cancel', 'Annuler'), value: 'cancel' }] });
       if (!withOtp.some(l => l.id === v)) return;
       return fillOtp.call(null, el, lastFilled = v);
     }

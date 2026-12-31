@@ -38,6 +38,9 @@ internal static class ItemEditor
     }
 
     /* ---------------- Saisie sans cadre ---------------- */
+    /// <summary>Texte saisi, avec des retours à la ligne « \n » : la zone de saisie de Windows rend des « \r ».</summary>
+    private static string Typed(TextBox box) => box.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+
     private static T Bare<T>(T c) where T : Control
     {
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled",
@@ -358,13 +361,13 @@ internal static class ItemEditor
                 default:
                     {
                         var multi = d.Kind == FieldKind.Multiline || d.Key is "privateKey" or "publicKey";
-                        var tb = Bare(new TextBox { Text = value, AcceptsReturn = multi, TextWrapping = multi ? TextWrapping.Wrap : TextWrapping.NoWrap });
+                        var tb = Bare(new TextBox { AcceptsReturn = multi, TextWrapping = multi ? TextWrapping.Wrap : TextWrapping.NoWrap, Text = value });
                         AutomationProperties.SetName(tb, d.Label);
                         if (multi) tb.MinHeight = 44;
                         if (d.Key is "privateKey" or "publicKey") { tb.FontFamily = Theme.Mono; tb.FontSize = Theme.Caption; tb.IsReadOnly = it.Category == Categories.SshKey && d.Key != "privateKey"; }
                         if (d.Kind == FieldKind.Email) tb.InputScope = new Microsoft.UI.Xaml.Input.InputScope { Names = { new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.EmailSmtpAddress) } };
                         textBoxes[d.Key] = tb;
-                        inputs[d.Key] = () => d.Key == "privateKey" ? tb.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n') : tb.Text.Trim();
+                        inputs[d.Key] = () => d.Key == "privateKey" ? Typed(tb) : Typed(tb).Trim();
                         var right = new List<FrameworkElement>();
                         if (d.Key == "username")
                         {
@@ -450,7 +453,7 @@ internal static class ItemEditor
         {
             var label = Bare(new TextBox { PlaceholderText = f.Type == "question" ? T("Question (ex. nom de ton premier animal)") : it.Category == Categories.Environment ? T("NOM_DE_VARIABLE") : T("libellé"), Text = f.Label, FontSize = Theme.Caption });
             label.Foreground = Theme.Muted;
-            Control val = f.Type is "secret" or "question" ? Bare(new PasswordBox { Password = f.Value, PasswordRevealMode = PasswordRevealMode.Peek }) : (Control)Bare(new TextBox { Text = f.Value, PlaceholderText = T("valeur") });
+            Control val = f.Type is "secret" or "question" ? Bare(new PasswordBox { Password = f.Value, PasswordRevealMode = PasswordRevealMode.Peek }) : (Control)Bare(new TextBox { AcceptsReturn = f.Value.Contains('\n') || f.Value.Contains('\r'), Text = f.Value, PlaceholderText = T("valeur") });
             AutomationProperties.SetName(label, T("Libellé du champ"));
             AutomationProperties.SetName(val, T("Valeur du champ"));
             Grid row = null!;
@@ -502,7 +505,9 @@ internal static class ItemEditor
         body.Children.Add(Block(addMore));
 
         /* ---------- Remarques ---------- */
-        var notes = Bare(new TextBox { Text = it.Notes, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 40, PlaceholderText = T("Ajoute une note sur cet élément.") });
+        // AcceptsReturn AVANT Text, ici comme pour les champs à plusieurs lignes : sinon Windows ne garde que la première
+        // ligne, et enregistrer perdait le reste de la note (ou de la clé SSH).
+        var notes = Bare(new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = it.Notes, MinHeight = 40, PlaceholderText = T("Ajoute une note sur cet élément.") });
         AutomationProperties.SetName(notes, T("Notes"));
         body.Children.Add(Block(new StackPanel { Padding = new Thickness(0, 9, 0, 12), Children = { Label(T("Notes")), notes } }));
 
@@ -619,7 +624,7 @@ internal static class ItemEditor
         {
             it.Title = title.Text.Trim();
             if (textBoxes.TryGetValue("url", out var u)) { if (u.Text.Trim().Length > 0) it.Fields["url"] = u.Text.Trim(); else it.Fields.Remove("url"); }
-            it.Notes = notes.Text;
+            it.Notes = Typed(notes);
             it.Tags = tagList.ToList();
         }
 
@@ -655,10 +660,10 @@ internal static class ItemEditor
                 .Concat(customRows.Select(r => new CustomField
                 {
                     Id = r.Field.Id.Length > 0 ? r.Field.Id : Enc.Id(), Type = r.Field.Type == "question" ? "secret" : r.Field.Type, Label = r.Label.Text.Trim(),
-                    Value = r.Value is PasswordBox p ? p.Password : ((TextBox)r.Value).Text.Trim(),
+                    Value = r.Value is PasswordBox p ? p.Password : Typed((TextBox)r.Value).Trim(),
                 }).Where(c => c.Label.Length > 0 || c.Value.Length > 0)).ToList();
             target.Tags = tagList.Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
-            target.Notes = notes.Text;
+            target.Notes = Typed(notes);
             if (!validate) return null;
             // Titre vide : nom du service ou du site d'après l'adresse (0.1.9, « compte.exemple.fr » → « Exemple »).
             if (target.Title.Length == 0) target.Title = target.Field("url") is { Length: > 0 } url ? ServiceCatalog.TitleFor(url) is { Length: > 0 } h ? h : url : Ui.CategoryLabel(target.Category);

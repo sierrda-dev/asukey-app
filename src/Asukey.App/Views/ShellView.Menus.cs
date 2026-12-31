@@ -113,7 +113,9 @@ public sealed partial class ShellView
         var label = !active ? T("Filtrer") : string.Join(", ", new[] { _category != null ? Ui.CategoryLabel(_category) : null, _only != null ? OnlyLabel(_only) : null }.Where(x => x != null));
         NameSort();
         var ink = active ? Theme.AccentText : Theme.Ink2;
-        _filterLabel = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+        // Sur le bouton, un mot court qui tient à côté du titre ; le nom complet est dans l'infobulle et pour le lecteur d'écran.
+        var brief = _category != null && _only != null ? T("{0} filtres", 2) : _only switch { "twofa" => "2FA", "passkey" => T("Clé d'accès"), _ => label };
+        _filterLabel = new TextBlock { Text = brief, FontSize = Theme.Body, Foreground = ink, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
         _filterButton.Content = _filterLabel;
         AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer"));
         ToolTipService.SetToolTip(_filterButton, active ? label : null);

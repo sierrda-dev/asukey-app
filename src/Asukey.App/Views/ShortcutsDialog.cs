@@ -32,7 +32,7 @@ internal static class ShortcutsDialog
             (T("Agrandir ou réduire l'affichage"), "Ctrl+ +  /  −"), (T("Guide de démarrage"), "F1"), (T("Raccourcis clavier"), $"{shift}+F1"), (T("Quitter asukey"), "Ctrl+Q"));
         if (Native.ParseHotKey(host.Settings.QuickAccessHotKey) != null)
             Group(T("Depuis n'importe quelle application"),
-                (T("Demander à asukey"), host.Settings.QuickAccessHotKey.Replace("Shift", shift, StringComparison.OrdinalIgnoreCase).Replace("Space", T("Espace"), StringComparison.OrdinalIgnoreCase)));
+                (T("Demander à asukey"), TrayIcon.Shortcut(host.Settings.QuickAccessHotKey)));
         await Dialogs.ShowAsync(new ContentDialog { Title = T("Raccourcis clavier"), Content = Ui.DialogScroll(panel), CloseButtonText = T("Fermer") });
     }
 

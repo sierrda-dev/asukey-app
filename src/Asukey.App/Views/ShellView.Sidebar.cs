@@ -43,12 +43,14 @@ public sealed partial class ShellView
     {
         _side.Children.Clear(); _sideBottom.Children.Clear();
         UpdateListTitle();
+        var alerts = CurrentReport()?.Alerts ?? 0;
 
         // 0.1.6 (Fluent) : plus d'en-tête de compte en haut ; le profil est en bas de la barre (ProfileButton).
         Side(_side, T("Accueil"), "\uE80F", "home");
         Side(_side, T("Tous les éléments"), "", "all", count: S.Items.Count(i => i.IsActive));
         Side(_side, T("Favoris"), "", "fav", count: S.Items.Count(i => i.IsActive && i.Fav));
-        Side(_side, T("Sentinelle"), "", "watchtower", alerts: CurrentReport()?.Alerts ?? 0);
+        Side(_side, T("Sentinelle"), "", "watchtower", alerts: alerts);
+        MarkNarrowAlerts(alerts);
 
         // Tous les coffres dans un seul groupe (1.0.0), partagés compris (petite icône à droite).
         var addVault = SideIconButton("\uE710", T("Nouveau coffre…"));

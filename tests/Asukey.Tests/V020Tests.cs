@@ -104,8 +104,26 @@ public static class V020Tests
         Assert.Equal("reused", advice.GetProperty("kind").GetString(), "réutilisé");
         Assert.Equal("banque", advice.GetProperty("with").GetString(), "l'autre compte est nommé");
         Assert.False((await Http(port, Post(port, "popup/item", "{\"id\":\"" + leak + "\"}", token))).Contains("Volcan", StringComparison.Ordinal), "jamais le mot de passe");
+        // 1.0.1 : la liste dit le même problème que la fiche.
+        async Task<Dictionary<string, string?>> Issues()
+        {
+            var r = await Http(port, Post(port, "popup/items", "{\"mode\":\"all\"}", token));
+            Assert.False(r.Contains("Volcan", StringComparison.Ordinal), "liste : jamais le mot de passe");
+            return JsonElement.Parse(r[r.IndexOf('{', StringComparison.Ordinal)..]).GetProperty("items").EnumerateArray()
+                .ToDictionary(i => i.GetProperty("id").GetString()!, i => i.TryGetProperty("issue", out var x) ? x.GetString() : null);
+        }
+        var issues = await Issues();
+        Assert.Equal(null, issues[good], "liste : rien à signaler");
+        Assert.Equal("weak", issues[weak], "liste : faible");
+        Assert.Equal("reused", issues[one], "liste : réutilisé");
+        Assert.Equal("breached", issues[leak], "liste : fuite");
         var ignored = s.Get(weak)!.Clone(); ignored.Ignore = ["weak"]; s.Upsert(ignored);
         Assert.Equal("ok", await Kind(weak), "alerte ignorée dans la Sentinelle : ignorée ici aussi");
+        Assert.Equal(null, (await Issues())[weak], "liste : alerte ignorée aussi");
+        var keyed = s.Get(good)!.Clone(); keyed.Passkeys = [new PasskeyRecord { Id = "k", PrivateKey = "secrete", Created = 1_700_000_000_000 }]; s.Upsert(keyed);
+        var withKey = await Http(port, Post(port, "popup/item", "{\"id\":\"" + good + "\"}", token));
+        Assert.True(withKey.Contains("1700000000000", StringComparison.Ordinal), "clé d'accès : sa date");
+        Assert.False(withKey.Contains("secrete", StringComparison.Ordinal), "clé d'accès : jamais la clé privée");
         s.SetPendingPassword(leak, "Un-Nouveau-Mot-De-Passe-9!");
         Assert.Equal("pending", await Kind(leak), "changement commencé");
 
@@ -114,7 +132,7 @@ public static class V020Tests
         Assert.False((await Call("popup/change", "inconnu")).GetProperty("ok").GetBoolean(), "élément inconnu refusé");
     }
 
-    private sealed class Host(VaultSession s) : IBridgeHost
+    internal sealed class Host(VaultSession s) : IBridgeHost
     {
         public string? Changed { get; private set; }
         public IReadOnlyDictionary<string, int>? Breaches { get; init; }
@@ -126,14 +144,14 @@ public static class V020Tests
         public Task<T> RunAsync<T>(Func<T> work) => Task.FromResult(work());
     }
 
-    private static int FreePort()
+    internal static int FreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0); l.Start();
         var port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop();
         return port;
     }
 
-    private static async Task<string> Http(int port, string raw)
+    internal static async Task<string> Http(int port, string raw)
     {
         using var c = new TcpClient();
         await c.ConnectAsync(IPAddress.Loopback, port);
@@ -143,7 +161,7 @@ public static class V020Tests
         return await r.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    private static string Post(int port, string route, string body, string? token = null) =>
+    internal static string Post(int port, string route, string body, string? token = null) =>
         $"POST /v1/{route} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: chrome-extension://abc\r\n" + (token != null ? $"Authorization: Bearer {token}\r\n" : "")
         + $"Content-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";
 

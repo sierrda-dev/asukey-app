@@ -549,5 +549,25 @@
  },
  "sukiOkText": {
   "message": "No problem found with this login."
+ },
+ "issueBreached": {
+  "message": "Breach"
+ },
+ "issueReused": {
+  "message": "Reused"
+ },
+ "issueWeak": {
+  "message": "Weak"
+ },
+ "popupPasskey": {
+  "message": "Passkey"
+ },
+ "popupCreated": {
+  "message": "created $DATE$",
+  "placeholders": {
+   "date": {
+    "content": "$1"
+   }
+  }
  }
 }

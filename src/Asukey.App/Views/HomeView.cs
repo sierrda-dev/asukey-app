@@ -353,7 +353,7 @@ internal sealed partial class HomeView : Grid
 
     /// <summary>
     /// Tant qu'aucun navigateur n'est associé : une action visible pour installer ou associer.
-    /// Le conseil fermé peut revenir une fois si le premier remplissage n'a jamais eu lieu.
+    /// Le conseil fermé laisse un simple lien, et peut revenir une fois, à un prochain démarrage, si le premier remplissage n'a jamais eu lieu.
     /// Aucun mot de passe n'est montré, et rien n'est rempli sans geste.
     /// </summary>
     private void AddBrowserCall()
@@ -380,17 +380,17 @@ internal sealed partial class HomeView : Grid
         var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = new CornerRadius(20), Children = { text } };
         var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);
-        AutomationProperties.SetName(close, T("Ne plus afficher ce conseil")); ToolTipService.SetToolTip(close, T("Ne plus afficher ce conseil"));
+        AutomationProperties.SetName(close, T("Fermer ce conseil")); ToolTipService.SetToolTip(close, T("Fermer ce conseil"));
         close.Click += (_, _) => { Layout.CloseBrowserTip(); _host.SaveSettings(); BuildBody(); };
         g.Children.Add(close);
         return g;
     }
 
-    /// <summary>Action toujours visible tant que le navigateur n'est pas associé, même si le conseil a été fermé.</summary>
+    /// <summary>Conseil fermé : l'action reste, en lien discret comme « Personnaliser l'accueil ».</summary>
     private Button PairAction()
     {
-        var b = Ui.Button(T("Installer ou associer l'extension"), () => _host.Run(ConnectAsync()), accent: true, glyph: "\uE774");
-        b.HorizontalAlignment = HorizontalAlignment.Left;
+        var b = Ui.Subtle(T("Installer ou associer l'extension"), () => _host.Run(ConnectAsync()), "\uE774");
+        b.HorizontalAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(-6, 0, 0, 0);
         AutomationProperties.SetName(b, T("Installer ou associer l'extension"));
         return b;
     }
