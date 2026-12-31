@@ -1,5 +1,8 @@
 ﻿using Asukey.App.Services;
+using Asukey.Core.Tools;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
@@ -102,50 +105,64 @@ internal static class SlimScroll
     }
 
     /// <summary>
-    /// Au premier affichage, le bas de la zone s'arrête entre deux blocs : une ligne à moitié coupée au-dessus du pied
-    /// est masquée, et le défilement la montre ensuite en entier.
+    /// Au premier affichage, le bas de la zone s'arrête entre deux lignes : une ligne à moitié coupée au-dessus du pied
+    /// est masquée, et le défilement la montre ensuite en entier. La zone ne perd jamais plus d'une ligne
+    /// (<see cref="ScrollCut"/>), et reprend sa hauteur quand le contenu ou la fenêtre change.
     /// </summary>
     public static void EndAbovePartialLine(ScrollViewer sv)
     {
-        var snapping = false;
+        var ours = false;
+        double? limit = null, full = null; // hauteur maximale d'origine et hauteur visible avant la coupe ; null : pas de coupe
+        void Set(double height) { ours = true; sv.MaxHeight = height; ours = false; }
         void Snap()
         {
-            if (snapping || sv.VerticalOffset > 1 || sv.Content is not FrameworkElement content) return;
-            var view = sv.ViewportHeight;
-            if (view < 80) return;
-            var panel = ContentPanel(content);
-            if (panel == null) return;
-            double? cut = null;
-            foreach (var child in panel.Children)
+            if (!sv.IsLoaded || sv.VerticalOffset > 1 || sv.Content is not FrameworkElement content || sv.ViewportHeight < 1) return;
+            var view = full ?? sv.ViewportHeight;
+            var rows = new List<ScrollCut.Row>();
+            try { AddRows(content, sv, view, rows); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException) { return; } // contenu retiré entre-temps
+            var cut = ScrollCut.At(view, rows);
+            if (cut is { } at && !Typing(sv, at))
             {
-                if (child is not FrameworkElement fe || fe.Visibility != Visibility.Visible || fe.ActualHeight < 1) continue;
-                Windows.Foundation.Point pt;
-                try { pt = fe.TransformToVisual(sv).TransformPoint(new Windows.Foundation.Point(0, 0)); }
-                catch (Exception) { return; }
-                var y0 = pt.Y;
-                var y1 = y0 + fe.ActualHeight;
-                if (y0 > 24 && y0 < view - 1 && y1 > view + 1)
-                    cut = cut is null ? y0 : Math.Min(cut.Value, y0);
+                limit ??= sv.MaxHeight; full = view;
+                if (Math.Abs(sv.MaxHeight - at) >= 1) Set(at);
             }
-            if (cut is not { } top) return;
-            var next = sv.ActualHeight - (view - top);
-            if (next < 80) return;
-            if (Math.Abs(sv.MaxHeight - next) < 1) return;
-            snapping = true;
-            sv.MaxHeight = next;
-            snapping = false;
+            else if (limit is { } back) { limit = full = null; Set(back); }
         }
         void Queue() => sv.DispatcherQueue?.TryEnqueue(Snap);
+        // Hauteur fixée par la boîte (fenêtre redimensionnée) : la coupe précédente ne compte plus.
+        sv.RegisterPropertyChangedCallback(FrameworkElement.MaxHeightProperty, (_, _) => { if (!ours) { limit = full = null; Queue(); } });
         sv.Loaded += (_, _) => Queue();
         sv.SizeChanged += (_, _) => Queue();
         if (sv.Content is FrameworkElement body) body.SizeChanged += (_, _) => Queue();
     }
 
-    private static Panel? ContentPanel(FrameworkElement content)
+    /// <summary>Lignes de <paramref name="e"/>, de haut en bas. Une pile qui dépasse compte ligne par ligne, pas d'un seul bloc.</summary>
+    private static void AddRows(FrameworkElement e, ScrollViewer sv, double view, List<ScrollCut.Row> rows)
     {
-        if (content is Panel panel) return panel;
-        if (content is Border { Child: FrameworkElement inner }) return ContentPanel(inner);
-        return null;
+        if (e.Visibility != Visibility.Visible || e.ActualHeight < 1) return;
+        var top = e.TransformToVisual(sv).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+        var bottom = top + e.ActualHeight;
+        if (bottom > view + 1)
+        {
+            if (e is StackPanel { Orientation: Orientation.Vertical } stack && stack.Children.Count > 0)
+            {
+                foreach (var child in stack.Children.OfType<FrameworkElement>()) AddRows(child, sv, view, rows);
+                return;
+            }
+            if (e is Border { Child: StackPanel inner }) { AddRows(inner, sv, view, rows); return; }
+        }
+        rows.Add(new(top, bottom, AutomationProperties.GetHeadingLevel(e) != AutomationHeadingLevel.None));
+    }
+
+    /// <summary>Le curseur est dans un champ que la coupe cacherait (une note qui s'allonge) : on n'y touche pas.</summary>
+    private static bool Typing(ScrollViewer sv, double cut)
+    {
+        if (sv.XamlRoot is not { } root || FocusManager.GetFocusedElement(root) is not FrameworkElement focused) return false;
+        for (DependencyObject? up = focused; up != null; up = VisualTreeHelper.GetParent(up))
+            if (ReferenceEquals(up, sv))
+                return focused.TransformToVisual(sv).TransformPoint(new Windows.Foundation.Point(0, 0)).Y + focused.ActualHeight > cut + 1;
+        return false;
     }
 
     private static SolidColorBrush Brush(byte alpha)

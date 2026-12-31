@@ -114,7 +114,7 @@ public static class V020Tests
         Assert.False((await Call("popup/change", "inconnu")).GetProperty("ok").GetBoolean(), "élément inconnu refusé");
     }
 
-    private sealed class Host(VaultSession s) : IBridgeHost
+    internal sealed class Host(VaultSession s) : IBridgeHost
     {
         public string? Changed { get; private set; }
         public IReadOnlyDictionary<string, int>? Breaches { get; init; }
@@ -126,14 +126,14 @@ public static class V020Tests
         public Task<T> RunAsync<T>(Func<T> work) => Task.FromResult(work());
     }
 
-    private static int FreePort()
+    internal static int FreePort()
     {
         var l = new TcpListener(IPAddress.Loopback, 0); l.Start();
         var port = ((IPEndPoint)l.LocalEndpoint).Port; l.Stop();
         return port;
     }
 
-    private static async Task<string> Http(int port, string raw)
+    internal static async Task<string> Http(int port, string raw)
     {
         using var c = new TcpClient();
         await c.ConnectAsync(IPAddress.Loopback, port);
@@ -143,7 +143,7 @@ public static class V020Tests
         return await r.ReadToEndAsync().WaitAsync(TimeSpan.FromSeconds(10));
     }
 
-    private static string Post(int port, string route, string body, string? token = null) =>
+    internal static string Post(int port, string route, string body, string? token = null) =>
         $"POST /v1/{route} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nOrigin: chrome-extension://abc\r\n" + (token != null ? $"Authorization: Bearer {token}\r\n" : "")
         + $"Content-Type: application/json\r\nContent-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";
 

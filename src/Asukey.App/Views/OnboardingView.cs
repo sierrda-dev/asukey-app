@@ -568,7 +568,6 @@ public sealed partial class OnboardingView : Grid
         }
         var card = new Border { Background = Theme.CardBg, CornerRadius = new CornerRadius(30), Padding = new Thickness(28, 6, 28, 6), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Stretch, Child = rows };
         var first = _profile.FirstName;
-        var open = Primary(T("Ouvrir asukey"), Open);
         UIElement answers;
         Control focus;
         if (_host.Settings.Browsers.Count == 0)
@@ -576,11 +575,12 @@ public sealed partial class OnboardingView : Grid
             // Tant qu'aucun navigateur n'est associé : installer ou associer, le code seulement en secours dans la boîte.
             // La carte n'entre qu'une fois dans l'arbre : la reposer ailleurs fait échouer les captures.
             var pair = Primary(T("Installer ou associer l'extension"), () => _host.Run(PairThenFinish()));
-            answers = Ui.V(24, card, Row(pair), Row(open));
+            answers = Ui.V(24, card, Row(pair, Choice(T("Ouvrir asukey"), Open)));
             focus = pair;
         }
         else
         {
+            var open = Primary(T("Ouvrir asukey"), Open);
             answers = Ui.V(24, card, Row(open));
             focus = open;
         }

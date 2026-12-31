@@ -219,8 +219,8 @@ internal static class Theme
     /// <summary>Séparation nette entre la liste et la fiche (0.3.1) : trait presque noir en sombre, gris en clair.</summary>
     public static SolidColorBrush Divider => Hc(HcText, B(0xFFD6D6DC, 0xFF0C0C0E));
     public static SolidColorBrush Line2 => Hc(HcText, B(0xFFDEDEE3, 0xFF34343B));
-    /// <summary>Trait inactif d'une jauge ou d'une étape : au moins 3:1 sur la carte, en clair comme en sombre.</summary>
-    public static SolidColorBrush IdleBar => Hc(HcGray, B(0xFF6E727A, 0xFF9A9EA6));
+    /// <summary>Trait inactif d'une jauge ou d'une étape : visible sur la carte, mais plus discret qu'un trait en place. L'état est aussi écrit à côté.</summary>
+    public static SolidColorBrush IdleBar => Hc(HcGray, B(0xFFB4B8C0, 0xFF5E626B));
     /// <summary>Bloc restant de la Sentinelle : distinct du fond, plus discret que les blocs pleins.</summary>
     public static SolidColorBrush BlockIdle => Hc(HcGray, B(0xFF6E727A, 0xFF868A92));
     /// <summary>Bleu d'asukey (0.3.1 : #0570EB, à la place de #0B6CF2), quand aucune couleur n'est choisie dans Apparence.</summary>

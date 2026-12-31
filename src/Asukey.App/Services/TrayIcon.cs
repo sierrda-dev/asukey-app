@@ -55,8 +55,7 @@ internal sealed class TrayIcon(nint hwnd, AppHost host) : IDisposable
     }
 
     /// <summary>Raccourci tel qu'on le lit sur le clavier : « Ctrl+Maj+Espace ».</summary>
-    public static string Shortcut(string keys) => Language == "en" ? keys
-        : keys.Replace("Shift", "Maj", StringComparison.OrdinalIgnoreCase).Replace("Space", "Espace", StringComparison.OrdinalIgnoreCase);
+    public static string Shortcut(string keys) => Asukey.Core.Tools.HotKeyText.Display(keys, Language);
 
     /// <summary>Message reçu par la fenêtre principale ; vrai s'il était pour l'icône.</summary>
     public bool Handle(uint msg, nint wParam, nint lParam)

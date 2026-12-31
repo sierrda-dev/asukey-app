@@ -15,6 +15,8 @@ namespace Asukey.App.Views;
 /// <summary>Fiche vide, quand rien n'est sélectionné.</summary>
 public sealed partial class ShellView
 {
+    private bool _emptyListShown; // le panneau dit que la liste est vide : à refaire dès qu'elle ne l'est plus
+
     private void ShowEmptyDetail()
     {
         StopOtpTimers(); _selected = null; EndBulk();
@@ -22,7 +24,8 @@ public sealed partial class ShellView
         if (_narrowDetail) { _narrowDetail = false; ApplyBrowseLayout(); } // fenêtre étroite : rien à afficher, la liste revient
         // Liste vide (archives, corbeille, recherche) : le panneau reprend cet état, sans inviter à choisir une fiche
         // ni montrer des éléments ouverts récemment qui n'appartiennent pas à cette liste.
-        if (_itemIds.Count == 0)
+        _emptyListShown = _itemIds.Count == 0;
+        if (_emptyListShown)
         {
             ShowEmptyListDetail();
             return;

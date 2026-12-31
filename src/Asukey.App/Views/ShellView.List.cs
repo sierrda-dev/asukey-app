@@ -182,7 +182,8 @@ public sealed partial class ShellView
         _repeater.ItemsSource = _entries;
         if (before != null) Settle(before);
         if (watch.ElapsedMilliseconds > 100) Diagnostics.Log($"Performance : liste de {items.Count} éléments en {watch.ElapsedMilliseconds} ms");
-        if (items.Count == 0 && ReferenceEquals(_main.Child, _browse) && !BulkActive) ShowEmptyDetail();
+        // Liste vide, ou qui ne l'est plus (recherche corrigée, filtre retiré) : le panneau de droite suit.
+        if ((items.Count == 0 || (_emptyListShown && _selected == null)) && ReferenceEquals(_main.Child, _browse) && !BulkActive) ShowEmptyDetail();
     }
 
     private string? _glideScope;

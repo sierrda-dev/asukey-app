@@ -503,7 +503,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         AutomationProperties.SetName(hotkey, T("Raccourci de la recherche rapide"));
         hotkey.LostFocus += (_, _) =>
         {
-            if (Native.ParseHotKey(hotkey.Text) != null) { st.QuickAccessHotKey = hotkey.Text.Trim(); Save(); _window.RegisterHotKey(); _window.RefreshTray(); }
+            if (Asukey.Core.Tools.HotKeyText.Normalize(hotkey.Text) is { } keys) { st.QuickAccessHotKey = keys; Save(); _window.RegisterHotKey(); _window.RefreshTray(); }
             hotkey.Text = TrayIcon.Shortcut(st.QuickAccessHotKey);
         };
         var suki = st.HasSuki;

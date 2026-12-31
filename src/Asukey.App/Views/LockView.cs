@@ -195,8 +195,9 @@ public sealed partial class LockView : Grid
             if (_hello.Visibility != Visibility.Visible) { _pw.Focus(FocusState.Programmatic); return; }
             if (!afterLock) { _ = HelloAsync(); return; }
             // Coffre qu'on vient de verrouiller (1.0.1) : Windows Hello ne se lance pas tout de suite. La caméra le
-            // rouvrait aussitôt quand on restait devant l'écran. Le bouton Hello est le premier geste ; Entrée le lance.
-            _hello.Focus(FocusState.Programmatic);
+            // rouvrait aussitôt quand on restait devant l'écran. Entrée le lance tant que le champ est
+            // vide, et on peut aussi taper son mot de passe sans cliquer.
+            _pw.Focus(FocusState.Programmatic);
             _left = Native.GetForegroundWindow() != _window.Hwnd; // verrouillé en réduisant la fenêtre, ou pendant qu'elle est derrière
             _window.Activated += OnReturn;
         };

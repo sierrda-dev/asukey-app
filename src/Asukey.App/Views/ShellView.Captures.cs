@@ -2,6 +2,7 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Asukey.App.Services;
 using Asukey.Core.Model;
+using Asukey.Core.Settings;
 using Asukey.Core.Tools;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
@@ -66,6 +67,8 @@ public sealed partial class ShellView
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Field("totp").Length > 0) is { } coded) home.TogglePin(coded.Id, "totp");
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Category == Categories.Card) is { } card) home.TogglePin(card.Id, "number");
         if (S.Items.FirstOrDefault(i => i.IsActive && i.Field("username").Length > 0) is { } named) home.TogglePin(named.Id, "username");
+        home.CloseBrowserTip(); Navigate("home"); await Task.Delay(400); Find<ScrollViewer>(_main.Child)!.ChangeView(null, 4000, null, true); await Shot("accueil-conseil-ferme");
+        _host.Settings.Home = home = System.Text.Json.JsonSerializer.Deserialize<HomeLayout>(System.Text.Json.JsonSerializer.Serialize(home))!; // comme au démarrage suivant
         Navigate("home"); await Shot("accueil"); await ScreenAsync(window, "accueil", 1200);
         Navigate("all"); await Task.Delay(500); Motion.Force = true; HomeShown = false; Navigate("home"); await ScreenAsync(window, "accueil-entree", 140, 260, 420, 1400); Motion.Force = false;
         // Confort (1.0.1) : ranger en glissant, copier, trier, le score qui roule.
@@ -124,6 +127,8 @@ public sealed partial class ShellView
         Navigate("vault:" + S.Vaults[1].Id); await Shot("coffre");
         Navigate("tag:" + AllTags()[0]); await Shot("tag");
         Navigate("all"); Search.Text = "ma"; UpdateSuggestions(); await Shot("recherche"); HideSuggestions(); Search.Text = ""; FocusSearch(); await Task.Delay(300); await ScreenAsync(window, "recherche-bleue", 400); _side.Children.OfType<Button>().FirstOrDefault()?.Focus(FocusState.Programmatic); await ScreenAsync(window, "recherche-apres", 400); Search.Text = "";
+        // Recherche sans résultat, puis corrigée : le panneau de droite suit la liste.
+        Navigate("all"); Search.Text = "zzz"; await Shot("recherche-vide"); Search.Text = "ma"; await Shot("recherche-corrigee"); HideSuggestions(); Search.Text = ""; await Task.Delay(400);
         Navigate("archived"); await Shot("archives");
         Navigate("watchtower"); await Shot("sentinelle"); await Menu(_newItem, "sentinelle-nouvel-element");
         ((WatchtowerView)_main.Child).CaptureList(); await Shot("sentinelle-sujet");
@@ -139,6 +144,12 @@ public sealed partial class ShellView
         await Dialog(() => NewItemDialog.PickAsync(), "nouvel-element");
         await Dialog(() => ItemEditor.EditAsync(_host, S.Get(Id("Nébula Mail"))!.Clone(), isNew: false), "modifier");
         await Dialog(() => ItemEditor.EditAsync(_host, S.NewItem(Categories.Card), isNew: true), "nouvelle-carte");
+        // Fenêtre basse : l'éditeur garde ses champs, même avec beaucoup de lignes ou une longue note.
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 600)); await Task.Delay(400);
+        await Dialog(() => ItemEditor.EditAsync(_host, S.NewItem(Categories.Identity), isNew: true), "editeur-bas-identite");
+        var longNote = S.NewItem(Categories.Note); longNote.Title = "Note"; longNote.Notes = string.Join('\n', Enumerable.Range(1, 40).Select(i => "Ligne " + i));
+        await Dialog(() => ItemEditor.EditAsync(_host, longNote, isNew: false), "editeur-bas-note");
+        window.AppWindow.Resize(new Windows.Graphics.SizeInt32(1320, 860)); await Task.Delay(400);
         await CaptureQrAsync(window, Id("Nébula Mail"));
         // Raccourcis de la fiche ouverte : même copie que le clic, et la page qui les liste.
         Navigate("all"); Select(Id("Nébula Mail")); await Task.Delay(400);

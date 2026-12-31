@@ -63,24 +63,8 @@ internal static partial class Native
     }
 
     /// <summary>Analyse « Ctrl+Shift+Space » en modificateurs + touche virtuelle.</summary>
-    public static (uint Mods, uint Vk)? ParseHotKey(string text)
-    {
-        uint mods = MOD_NOREPEAT, vk = 0;
-        foreach (var raw in text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            switch (raw.ToUpperInvariant())
-            {
-                case "CTRL": case "CONTROL": mods |= MOD_CONTROL; break;
-                case "SHIFT": case "MAJ": mods |= MOD_SHIFT; break;
-                case "ALT": mods |= MOD_ALT; break;
-                case "WIN": mods |= MOD_WIN; break;
-                case "SPACE": case "ESPACE": vk = 0x20; break;
-                case var k when k.Length == 1 && char.IsAsciiLetterOrDigit(k[0]): vk = k[0]; break;
-                default: return null;
-            }
-        }
-        return vk == 0 || mods == MOD_NOREPEAT ? null : (mods, vk);
-    }
+    public static (uint Mods, uint Vk)? ParseHotKey(string text) =>
+        Asukey.Core.Tools.HotKeyText.Parse(text) is { } k ? (k.Mods | MOD_NOREPEAT, k.Vk) : null;
 
     /* ---------- Saisie automatique dans l'application précédente (0.0.9) ---------- */
     [LibraryImport("user32.dll")]
