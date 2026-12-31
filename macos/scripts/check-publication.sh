@@ -36,11 +36,30 @@ check_app() {
   case "$details" in *"Authority=Developer ID Application"*) ;; *) fail "l'app n'est pas signée Developer ID Application." ;; esac
 }
 
+# Un profil refusé par macOS n'empêche ni de signer ni de notariser : l'app s'arrête seulement au lancement.
+# Machine de GitHub seulement : sur un Mac personnel, asukey peut déjà être ouverte.
+check_launch() {
+  [ "${GITHUB_ACTIONS:-}" = "true" ] || return 0
+  local app="$1" log pid
+  log=$(mktemp)
+  "$app/Contents/MacOS/$(plist "$app/Contents/Info.plist" CFBundleExecutable)" >"$log" 2>&1 &
+  pid=$!
+  sleep 15
+  if ! kill -0 "$pid" 2>/dev/null; then
+    local code=0; wait "$pid" || code=$?
+    tail -20 "$log" >&2
+    log show --last 1m --style compact --predicate 'process == "amfid" OR eventMessage CONTAINS "provisioning profile"' 2>/dev/null | tail -20 >&2 || true
+    fail "l'app signée s'arrête au lancement (code $code). Code 137 : macOS refuse le profil, recrée-le sur le site d'Apple."
+  fi
+  kill "$pid"; wait "$pid" 2>/dev/null || true
+  echo "✓ L'app signée se lance"
+}
+
 mode="${1:-}"; target="${2:-}"; version="${3:-}"
 [ -n "$target" ] && [ -n "$version" ] || fail "usage : check-publication.sh app|dmg|notary <chemin> <version>"
 
 case "$mode" in
-  app) check_app "$target" "$version" ;;
+  app) check_app "$target" "$version"; check_launch "$target" ;;
   dmg)
     codesign --verify --strict "$target" || fail "signature du dmg invalide."
     details=$(codesign -dvv "$target" 2>&1)
