@@ -5,7 +5,7 @@ import SwiftUI
 struct SukiAnywhereView: View {
     @ObservedObject var suki: SukiAnywhere
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var mode = Suki.always
+    @SukiMode private var mode
 
     private var face: Bool { mode != Suki.never }
     private static let quiet = Theme.pillInk.opacity(0.74)

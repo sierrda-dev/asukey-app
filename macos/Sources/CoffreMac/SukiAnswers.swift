@@ -156,7 +156,7 @@ extension SukiAnywhere {
 
     private func detail(_ item: Item) -> String {
         let text = item.subtitle
-        return text == "—" || text.isEmpty ? (item.host.isEmpty ? item.category.label : item.host) : text
+        return text == "Sans identifiant" || text.isEmpty ? (item.host.isEmpty ? item.category.label : item.host) : text
     }
 
     /// Le champ principal de chaque catégorie ; nil si la fiche n'a rien à copier.

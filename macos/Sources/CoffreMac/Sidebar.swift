@@ -2,9 +2,8 @@ import AppKit
 import CoffreKit
 import SwiftUI
 
-/// Barre latérale au style pilule : trois rubriques, les coffres (partagés compris), les tags, puis archives et corbeille
-/// au-dessus du compte. La rubrique ouverte est une capsule grise ; la couleur est réservée aux coffres et à la pastille de la
-/// Sentinelle. Le fond est celui de la fenêtre (WindowChrome).
+/// Barre latérale : l'accueil et les rubriques, les coffres (partagés compris), les tags, puis archives et corbeille au-dessus
+/// du compte. La rubrique ouverte est une capsule grise, chaque icône a sa couleur. Le fond est celui de la fenêtre (WindowChrome).
 struct Sidebar: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("sidebarTags") private var showTags = true
@@ -23,6 +22,7 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
+                    row("Accueil", "house", .home)
                     row("Tous les éléments", "square.grid.2x2", .all)
                     row("Favoris", "star", .favorites)
                     row("Sentinelle", "shield", .sentinel)
@@ -40,6 +40,7 @@ struct Sidebar: View {
                 .padding(.horizontal, 10).padding(.top, 6).padding(.bottom, 10)
             }
             VStack(alignment: .leading, spacing: 2) {
+                Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, 10).padding(.bottom, 6)
                 row("Archives", "archivebox", .archive)
                 row("Corbeille", "trash", .trash)
                 account
@@ -79,7 +80,7 @@ struct Sidebar: View {
 
     private func move(_ direction: MoveCommandDirection) {
         guard direction == .up || direction == .down else { return }
-        var order: [Filter] = [.all, .favorites, .sentinel]
+        var order: [Filter] = [.home, .all, .favorites, .sentinel]
         if vaultsOpen, let v = model.vault { order += (v.vaults.filter { !$0.shared } + v.vaults.filter(\.shared)).map { .vault($0.id) } }
         if showTags && tagsOpen { order += model.tags.map { .tag($0) } }
         order += [.archive, .trash]
@@ -92,12 +93,11 @@ struct Sidebar: View {
         let alerts = f == .sentinel ? model.alertIds.count : 0
         return Button { open(f) } label: {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 14)).frame(width: 20)
+                Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.glyph(hue(f))).frame(width: 20)
                 Text(title).font(.system(size: rowFont, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
                 Spacer(minLength: 4)
                 if alerts > 0 {
-                    Text(alerts > 99 ? "99+" : "\(alerts)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
-                        .padding(.horizontal, 6).frame(minWidth: 19, minHeight: 19).background(Capsule().fill(Theme.alert))
+                    AlertBadge(count: alerts)
                 } else { count(f) }
             }
         }
@@ -108,7 +108,7 @@ struct Sidebar: View {
 
     @ViewBuilder
     private func count(_ f: Filter) -> some View {
-        if showCounts && f != .sentinel {
+        if showCounts && f != .sentinel && f != .home {
             Text("\(model.count(f))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
         }
     }
@@ -152,6 +152,24 @@ struct Sidebar: View {
 }
 
 extension Sidebar {
+    /// Couleur d'une rubrique ; les tags se suivent dans les sept teintes.
+    static func hue(_ f: Filter) -> UInt32 {
+        switch f {
+        case .home: return Theme.hueHome
+        case .all: return Theme.hueAll
+        case .favorites: return Theme.hueFavorites
+        case .sentinel: return Theme.hueSentinel
+        case .archive: return Theme.hueArchive
+        case .trash: return Theme.hueTrash
+        default: return Theme.hueOther
+        }
+    }
+
+    private func hue(_ f: Filter) -> UInt32 {
+        if case .tag(let t) = f, let i = model.tags.firstIndex(of: t) { return Theme.cycle(i) }
+        return Self.hue(f)
+    }
+
     private func recolor(_ ref: Vault.VaultRef, _ color: String) {
         guard ref.color.lowercased() != color.lowercased() else { return }
         model.run { try $0.renameVault(ref.id, name: ref.name, color: color) }
@@ -166,6 +184,15 @@ extension Sidebar {
         }
         image.isTemplate = false
         return image
+    }
+}
+
+/// Nombre de mots de passe à changer, blanc sur rouge.
+struct AlertBadge: View {
+    let count: Int
+    var body: some View {
+        Text(count > 99 ? "99+" : "\(count)").font(.system(size: 11, weight: .bold)).monospacedDigit().foregroundStyle(.white)
+            .padding(.horizontal, 6).frame(minWidth: 19, minHeight: 19).background(Capsule().fill(Theme.alert))
     }
 }
 
@@ -234,12 +261,12 @@ struct SidebarSection<Content: View>: View {
     }
 }
 
-/// Compte en bas de la barre latérale : une pilule pleine avec la photo, le nom et l'endroit où est le coffre. Un clic ouvre
-/// sa pilule d'actions (PillLayer).
+/// Compte en bas de la barre latérale : la photo, le nom et l'endroit où est le coffre, sans cadre. Un clic ouvre son menu.
 struct ProfileFooter: View {
     @EnvironmentObject var model: AppModel
     let name: String
     let photo: String?
+    @State private var hover = false
 
     var body: some View {
         let open = model.openPill == .account
@@ -248,19 +275,24 @@ struct ProfileFooter: View {
                 Avatar(name: name, photo: photo, size: 38)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 13.5, weight: .semibold))
-                    Text(place).font(.system(size: 11.5)).foregroundStyle(Theme.idMuted)
+                    HStack(spacing: 5) {
+                        // Vert : dans un dossier synchronisé ; orange : pas encore enregistré ; gris : sur ce Mac seulement.
+                        Circle().fill(model.unsaved != nil ? Theme.warn : place == Self.local ? Color.secondary.opacity(0.6) : Theme.stepPasskey).frame(width: 7, height: 7)
+                        Text(model.unsaved == nil ? place : "Pas encore enregistré").font(.system(size: 11.5)).foregroundStyle(.secondary)
+                    }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).opacity(0.75).rotationEffect(.degrees(open ? 180 : 0))
+                Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary).rotationEffect(.degrees(open ? 180 : 0))
             }
-            .foregroundStyle(Theme.idInk)
-            .padding(.leading, 7).padding(.trailing, 14)
+            .padding(.leading, 7).padding(.trailing, 12)
             .frame(height: Theme.dockHeight)
-            .background(Capsule().fill(Theme.idFill))
-            .contentShape(Capsule())
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(open ? 0.1 : hover ? 0.05 : 0)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .opensMenu(.account)
         .help("Compte, partage, réglages, verrouillage")
         .accessibilityLabel("Compte de \(name.isEmpty ? "ce coffre" : name), \(place)")
     }
@@ -272,8 +304,9 @@ struct ProfileFooter: View {
                               ("GoogleDrive", "Dans Google Drive"), ("Google Drive", "Dans Google Drive"), ("pCloud", "Dans pCloud")] where path.contains(part) {
             return label
         }
-        return "Sur ce Mac"
+        return Self.local
     }
+    private static let local = "Sur ce Mac"
 
     @MainActor static var opener: (() -> Void)?
 

@@ -56,12 +56,17 @@ enum Captures {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             Motion.pace = 8
             do { try await model.unlock(password: password, secretKey: nil) } catch { print("Coffre non ouvert : \(error)"); exit(1) }
-            await moment(main, out, "\(theme)-1-reveil", 5_500)
-            while model.waking == .rising { try? await Task.sleep(nanoseconds: 10_000_000) }
-            await moment(main, out, "\(theme)-1-glisse", 1_800)
-            while model.waking != nil { try? await Task.sleep(nanoseconds: 10_000_000) }
-            await moment(main, out, "\(theme)-1-arrivee", 0)
+            if Suki.available {
+                await moment(main, out, "\(theme)-1-reveil", 5_500)
+                while model.waking == .rising { try? await Task.sleep(nanoseconds: 10_000_000) }
+                await moment(main, out, "\(theme)-1-glisse", 1_800)
+                while model.waking != nil { try? await Task.sleep(nanoseconds: 10_000_000) }
+                await moment(main, out, "\(theme)-1-arrivee", 0)
+            }
             Motion.pace = 1
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            print("Ouvert sur l'accueil : \(model.filter == .home ? "ok" : "raté")")
+            await home(model, main, out, theme)
             model.filter = .all; model.selections = []
             await shot(main, out, "\(theme)-2-vide")
             if let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) {
@@ -89,7 +94,13 @@ enum Captures {
             NotificationCenter.default.post(name: .asukeySearch, object: nil)
             model.search = "nébula"
             await shot(main, out, "\(theme)-9-recherche")
+            (main?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            print("Entrée ouvre le premier résultat : \(model.openId != nil && model.openId == model.displayed.first?.id ? "ok" : "raté")")
+            model.search = "introuvable"
+            await shot(main, out, "\(theme)-9-sans-resultat")
             model.search = ""
+            model.selections = []
             main?.makeFirstResponder(nil)
             // Retour et suivant : on revient à la fiche, puis on repart.
             let before = model.filter
@@ -118,13 +129,15 @@ enum Captures {
                 model.selections = [item.id]
                 main.setFrame(NSRect(x: frame.minX, y: frame.minY, width: 760, height: frame.height), display: true)
                 await shot(main, out, "\(theme)-10-etroite")
+                model.go(.home)
+                await shot(main, out, "\(theme)-10-etroite-accueil")
                 main.setFrame(frame, display: true)
                 model.selections = []
             }
             // Pilules ouvertes dans la fenêtre, puis plusieurs éléments cochés.
             model.go(.all)
             try? await Task.sleep(nanoseconds: 400_000_000) // changer d'élément referme les pilules
-            for (pill, name) in [(OpenPill.account, "compte"), (.filter, "filtrer"), (.newItem, "nouvel-element")] {
+            for (pill, name) in [(OpenPill.account, "compte"), (.filter, "filtrer"), (.sort, "trier"), (.newItem, "nouvel-element")] {
                 model.openPill = pill
                 await shot(main, out, "\(theme)-7-\(name)")
             }
@@ -140,9 +153,10 @@ enum Captures {
             for item in model.filtered.filter({ !$0.title.hasPrefix("Nébula Mail") }).sorted(by: { $0.updated > $1.updated }).prefix(3) { model.togglePick(item.id) }
             await shot(main, out, "\(theme)-12-selection")
             model.clearSelection()
+            await alerts(model, main, out, theme)
             // Suki : conseil sur un élément à changer, fuite (simulée), copie d'un mot de passe.
             await model.analysed()
-            if let bad = model.report.reused.first {
+            if Suki.available, let bad = model.report.reused.first {
                 model.selections = [bad.id]
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 model.sukiOpen = model.sukiAdvice
@@ -158,7 +172,7 @@ enum Captures {
             await stability(model, main, out, theme, vault.deletingLastPathComponent())
             if theme == "light" { await details(model, main, out, theme, vault) }
             await anywhere(model, main, out, theme, password)
-            await settingsAway(model, main, out, theme)
+            if Suki.available { await settingsAway(model, main, out, theme) }
             for tab in SettingsView.groups.flatMap(\.panes).map(\.id) {
                 ProfileFooter.openSettings(tab: tab)
                 try? await Task.sleep(nanoseconds: 900_000_000)
@@ -216,7 +230,7 @@ enum Captures {
         ask.request = "code nébula"
         _ = try? await ask.perform()
         try? await Task.sleep(nanoseconds: 500_000_000)
-        check("demande à Suki", suki.page == .ask && suki.query == "code nébula" && suki.answer.rows.first?.code != nil)
+        check("demande à asukey", suki.page == .ask && suki.query == "code nébula" && suki.answer.rows.first?.code != nil)
         suki.close()
         UserDefaults.standard.set(false, forKey: SystemReach.key)
         reach.settingChanged()
@@ -228,14 +242,14 @@ enum Captures {
     /// Suki au-dessus des autres apps : demande au clavier, copie, changement à côté du site, verrouillage.
     private static func anywhere(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ password: String) async {
         let suki = SukiAnywhere.shared
-        func check(_ what: String, _ ok: Bool) { print("Suki partout, \(what) : \(ok ? "ok" : "raté")") }
+        func check(_ what: String, _ ok: Bool) { print("Recherche rapide, \(what) : \(ok ? "ok" : "raté")") }
         func pause(_ ms: UInt64) async { try? await Task.sleep(nanoseconds: ms * 1_000_000) }
-        func picture(_ name: String) async { await pause(900); await take(suki.panel, out, "\(theme)-8-suki-\(name)") }
+        func picture(_ name: String) async { await pause(900); await take(suki.panel, out, "\(theme)-8-recherche-rapide-\(name)") }
         /// L'écran entier ou un morceau : l'icône appartient à la barre des menus, pas à asukey.
         func screen(_ name: String, _ area: [String] = []) async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-            p.arguments = ["-x"] + area + [out.appendingPathComponent("\(theme)-8-suki-\(name).png").path]
+            p.arguments = ["-x"] + area + [out.appendingPathComponent("\(theme)-8-recherche-rapide-\(name).png").path]
             try? p.run()
             while p.isRunning { await pause(50) }
         }
@@ -310,17 +324,19 @@ enum Captures {
             try? vault.upsert(before); model.refresh()
         }
         // Suki masquée : ni visage, ni première personne.
-        UserDefaults.standard.set(Suki.never, forKey: Suki.key)
-        suki.call()
-        await picture("sans-visage")
-        await screen("icone-sans-visage", ["-R1500,0,420,30"])
-        suki.close()
-        UserDefaults.standard.set(Suki.always, forKey: Suki.key)
+        if Suki.available {
+            UserDefaults.standard.set(Suki.never, forKey: Suki.key)
+            suki.call()
+            await picture("sans-visage")
+            await screen("icone-sans-visage", ["-R1500,0,420,30"])
+            suki.close()
+            UserDefaults.standard.set(Suki.always, forKey: Suki.key)
+        }
         suki.call()
         await pause(300)
         model.lock()
         await pause(300)
-        check("verrouillée, elle s'endort", suki.page == .locked && suki.answer.rows.isEmpty)
+        check("verrouillée, elle attend", suki.page == .locked && suki.answer.rows.isEmpty)
         await picture("verrou")
         await screen("icone-verrou", ["-R1500,0,420,30"])
         press(53, "\u{1B}")
@@ -395,6 +411,83 @@ enum Captures {
         model.selections = []
     }
 
+    /// Accueil : vide, puis avec des champs épinglés, des favoris rangés et des éléments ouverts ; épingles, rangement et réglages.
+    private static func home(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String) async {
+        func check(_ what: String, _ ok: Bool) { print("Accueil, \(what) : \(ok ? "ok" : "raté")") }
+        model.home = HomeLayout()
+        model.go(.home)
+        if theme == "light" { await shot(main, out, "\(theme)-2-accueil-debut") }
+        guard let mail = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) else { check("fiche d'exemple", false); return }
+        for item in model.items.filter(\.isActive).prefix(9) {
+            model.selection = nil
+            try? await Task.sleep(nanoseconds: 60_000_000)
+            model.selection = item.id
+            try? await Task.sleep(nanoseconds: 60_000_000)
+        }
+        model.openFromHome(mail.id)
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        check("fiche ouverte dans la liste", model.filter == .all && model.openId == mail.id && model.home.recentItems.first == mail.id)
+        model.go(.home); model.openFromHome(mail.id)
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        check("deuxième ouverture comptée", (model.home.usage[mail.id] ?? 0) >= 2)
+        for key in ["password", "username"] where !mail.field(key).isEmpty { model.togglePin(HomeLayout.pin(mail.id, key)) }
+        if let code = model.items.first(where: { $0.isActive && !$0.field("totp").isEmpty }) { model.togglePin(HomeLayout.pin(code.id, "totp")) }
+        model.dismissToast()
+        let pins = model.home.pinned(model.items)
+        check("champs épinglés", pins.count >= 2)
+        check("rien que des identifiants", !(UserDefaults.standard.data(forKey: AppModel.homeKey).map { String(decoding: $0, as: UTF8.self) } ?? "Nébula").contains("Nébula"))
+        model.go(.home)
+        await shot(main, out, "\(theme)-2-accueil")
+        if let first = pins.first {
+            model.copy(first.value, secret: true, what: "Mot de passe copié", mark: first.id)
+            await shot(main, out, "\(theme)-2-accueil-copie")
+            model.dismissToast()
+        }
+        await panel(HomeSettings().environmentObject(model), out, "\(theme)-2-accueil-reglages")
+        main?.makeKeyAndOrderFront(nil)
+        // Les cinq ordres, dans les deux sens, avec les lignes qui glissent.
+        model.go(.all)
+        for sort in ItemSort.allCases {
+            for reverse in [false, true] {
+                UserDefaults.standard.set(sort.rawValue, forKey: "listSort"); UserDefaults.standard.set(reverse, forKey: "listSortReverse")
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                if model.displayed.count != model.count(.all) { check("ordre \(sort.rawValue)", false) }
+            }
+            if sort == .recent {
+                UserDefaults.standard.set(false, forKey: "listSortReverse")
+                await shot(main, out, "\(theme)-2-tri-recent")
+            }
+        }
+        UserDefaults.standard.set("updated", forKey: "listSort"); UserDefaults.standard.set(false, forKey: "listSortReverse")
+        for need in ListNeed.allCases {
+            withAnimation(Motion.move) { model.listNeed = need }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            check("filtre \(need.label)", model.displayed.allSatisfy { model.meets($0, need) })
+        }
+        await model.analysed()
+        await shot(main, out, "\(theme)-2-filtre-a-changer")
+        withAnimation(Motion.move) { model.listNeed = nil }
+    }
+
+    /// Fiches à problème : une raison, plusieurs, puis une copie avec son anneau.
+    private static func alerts(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String) async {
+        await model.analysed()
+        model.go(.all)
+        guard let bad = model.report.reused.first else { print("Fiche à changer absente : raté"); return }
+        model.selections = [bad.id]
+        await shot(main, out, "\(theme)-13-alerte")
+        model.breached = [bad.id]
+        await shot(main, out, "\(theme)-13-alerte-plusieurs")
+        model.breached = nil
+        if let key = model.items.first(where: { $0.isActive && !$0.passkeys.isEmpty }) {
+            model.selections = [key.id]
+            model.copy("exemple", secret: true, what: "Mot de passe copié", mark: HomeLayout.pin(key.id, "password"))
+            await shot(main, out, "\(theme)-13-cle-dacces")
+            model.dismissToast()
+        } else { print("Aucune clé d'accès dans le coffre d'exemple") }
+        model.selections = []
+    }
+
     /// Écrans plus rares : petite fenêtre, densité Compact, corbeille et feuilles.
     private static func details(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ vault: URL) async {
         guard let main, let item = model.items.first(where: { $0.title.hasPrefix("Nébula Mail") }) else { return }
@@ -463,7 +556,7 @@ enum Captures {
     private static func guide(_ model: AppModel, _ main: NSWindow?, _ out: URL, _ theme: String, _ folder: URL) async {
         Motion.pace = 8
         model.forgetVault()
-        await moment(main, out, "\(theme)-0-dort", 1_000)
+        await moment(main, out, "\(theme)-0-\(Suki.available ? "dort" : "debut")", 1_000)
         guard let g = Guide.current else { print("Accueil absent : raté"); return }
         g.hasTouchID = true
         func page(_ name: String) async { await shot(main, out, "\(theme)-0-\(name)") }
@@ -497,9 +590,9 @@ enum Captures {
             main.setFrame(frame, display: true)
             try? await Task.sleep(nanoseconds: 500_000_000)
         }
-        Motion.pace = 8
+        Motion.pace = Suki.available ? 8 : 1
         model.finishGuide()
-        await moment(main, out, "\(theme)-0-glisse", 1_800)
+        if Suki.available { await moment(main, out, "\(theme)-0-glisse", 1_800) }
         while model.guiding { try? await Task.sleep(nanoseconds: 10_000_000) }
         Motion.pace = 1
         await page("coffre")

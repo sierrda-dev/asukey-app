@@ -126,6 +126,17 @@ Le site est géré dans le dépôt `sierrda-dev/asukey` : `release.ps1 -Publish`
 Le client Mac (`UpdateInfo`) n’offre une mise à jour que si `mac` est présent et que le SHA
 correspond. Il affiche `macNotes` quand ce champ existe, sinon les nouveautés communes.
 
+### Windows est déjà en ligne : ajouter seulement le Mac
+
+`release.ps1 -Publish` reconstruirait l’installateur Windows. Pour ajouter le Mac à une version déjà publiée, range le dmg notarisé dans `macos\dist`, puis :
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\publier-mac.ps1            # contrôles, rien n’est envoyé
+powershell -ExecutionPolicy Bypass -File tools\publier-mac.ps1 -Publish
+```
+
+Le script part du `version.json` en ligne, dont il vérifie la signature, garde tout ce qui concerne Windows, ajoute le Mac et signe avec la clé de ce PC.
+
 ## 5. Jour J : version + journal
 
 Info.plist Mac et produit Windows sont en **1.0.1**. Les nouveautés Mac sont dans la section `## 1.0.1` de `macos/NOTES-VERSION-MAC.md`.

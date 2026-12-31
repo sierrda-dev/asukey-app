@@ -407,7 +407,7 @@ struct AppearanceTab: View {
     @AppStorage("theme") private var theme = "system"
     @AppStorage("density") private var density = "comfortable"
     @AppStorage("sidebarTags") private var showTags = true
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     @AppStorage("sidebarCounts") private var showCounts = false
     @AppStorage("sidebarColor") private var sidebarColor = ""
     @AppStorage("accentColor") private var accent = ""
@@ -428,11 +428,13 @@ struct AppearanceTab: View {
                     Text("Densité")
                     Text("Compact : lignes plus basses dans la liste, la barre latérale et les Réglages.")
                 }
-                LabeledContent {
-                    PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, "Toujours"), (Suki.onClick, "Sur demande"), (Suki.never, "Jamais")])
-                } label: {
-                    Text("Suki")
-                    Text("Ses conseils sont calculés sur ce Mac. « Toujours » : elle parle d'elle-même pour une fuite.")
+                if Suki.available {
+                    LabeledContent {
+                        PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, "Toujours"), (Suki.onClick, "Sur demande"), (Suki.never, "Jamais")])
+                    } label: {
+                        Text("Suki")
+                        Text("Ses conseils sont calculés sur ce Mac. « Toujours » : elle parle d'elle-même pour une fuite.")
+                    }
                 }
             }
             Section("Barre latérale") {

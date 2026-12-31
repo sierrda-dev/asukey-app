@@ -415,16 +415,28 @@ public enum Backups {
         }
     }
 
-    /// Restaure une sauvegarde ; le coffre actuel est gardé à côté (.avant-restauration). À faire coffre verrouillé.
+    /// Où garder le coffre actuel avant une restauration : une copie par restauration, jamais par-dessus une copie d'avant.
+    static func safetyCopy(of vault: URL, now: Date = Date()) -> URL {
+        let fm = FileManager.default
+        let first = vault.appendingPathExtension("avant-restauration")
+        guard fm.fileExists(atPath: first.path) else { return first }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
+        let dated = first.path + "-" + f.string(from: now)
+        var path = dated, n = 2
+        while fm.fileExists(atPath: path) { path = "\(dated)-\(n)"; n += 1 }
+        return URL(fileURLWithPath: path)
+    }
+
+    /// Restaure une sauvegarde ; le coffre actuel est gardé à côté (.avant-restauration), sans écraser une copie d'avant.
+    /// À faire coffre verrouillé.
     public static func restore(_ zip: URL, to vault: URL) throws {
         try verify(zip)
         let fm = FileManager.default
         let dir = try Zip.extract(zip)
         defer { try? fm.removeItem(at: dir) }
         if fm.fileExists(atPath: vault.path) {
-            let keep = vault.appendingPathExtension("avant-restauration")
-            try? fm.removeItem(at: keep)
-            try fm.copyItem(at: vault, to: keep)
+            try fm.copyItem(at: vault, to: safetyCopy(of: vault))
         }
         let data = try Data(contentsOf: dir.appendingPathComponent("Coffre.vault"))
         try data.write(to: vault, options: [.atomic])

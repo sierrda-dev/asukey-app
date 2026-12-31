@@ -330,6 +330,19 @@ final class DataSafetyTests: XCTestCase {
         }
     }
 
+    /// Restaurer deux fois : la copie faite avant la première restauration reste intacte.
+    func testEachRestoreKeepsItsOwnCopy() async throws {
+        let v = try await vault()
+        try note(v, nil, "Avant")
+        let backup = try Backups.run(vault: v.url, folder: folder.appendingPathComponent("sauvegardes"))
+        try note(v, nil, "Précieuse")
+        let precious = try Data(contentsOf: v.url)
+        for _ in 0..<3 { try Backups.restore(backup.url, to: v.url) }
+        let kept = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0.contains("avant-restauration") }
+        XCTAssertEqual(kept.count, 3, "une copie par restauration")
+        XCTAssertEqual(try Data(contentsOf: v.url.appendingPathExtension("avant-restauration")), precious)
+    }
+
     func testBackupKeepsAttachmentsAndCacheIsOrdered() async throws {
         let v = try await vault()
         let it = try note(v)

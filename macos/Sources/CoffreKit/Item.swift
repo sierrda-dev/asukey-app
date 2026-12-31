@@ -119,7 +119,7 @@ public struct Item: Identifiable, Equatable, Sendable {
         if category == .card, field("number").count >= 4 { return "•••• " + field("number").suffix(4) }
         if category == .identity { return "\(field("firstName")) \(field("lastName"))".trimmingCharacters(in: .whitespaces) }
         if !field("signin").isEmpty { return "Se connecte avec \(field("signin"))" }
-        return category == .login || category == .password ? "—" : category.label
+        return category == .login || category == .password ? "Sans identifiant" : category.label
     }
 
     public var host: String { Sentinel.host(of: field("url")) }

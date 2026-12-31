@@ -21,14 +21,14 @@
   - Clés d’accès (macOS 14 et plus) : connexion et création. Une clé créée dans Safari rejoint le coffre au déverrouillage suivant d’asukey, et attend tant que le coffre n’est pas vraiment enregistré.
   - Codes 2FA (macOS 15 et plus).
   - Site trompeur : une alerte si l’adresse imite celle d’un site du coffre, et une confirmation avant de remplir.
-- **Suki partout** : appelle Suki depuis toutes les apps avec ⌥Espace, ou d’un clic sur son icône dans la barre des menus. Elle retrouve un identifiant, un code ou un mot de passe neuf.
+- **Accueil** : asukey s’ouvre sur une page qui rassemble tes champs épinglés, tes favoris et ce que tu utilises le plus.
+  - Épingle un mot de passe, un code 2FA ou un numéro de carte depuis la fiche. Range les champs et les favoris en les faisant glisser.
+  - Chaque section se replie, se masque ou change de place. Pour ouvrir asukey ailleurs : Réglages › Général.
+- **Recherche rapide** : appelle-la depuis toutes les apps avec ⌥Espace, ou d’un clic sur l’icône d’asukey dans la barre des menus.
   - « code nébula », « ajoute une carte », « un mot de passe solide » : elle propose, Entrée copie. ⌥↩ copie le nom d’utilisateur, ⌃↩ le code 2FA, ⌘↩ ouvre la fiche.
   - Changer un mot de passe : l’ancien et le nouveau restent au-dessus du site jusqu’à « C’est changé ».
-  - Coffre verrouillé : elle dort, Touch ID la réveille.
   - Le raccourci se change ou se retire dans Réglages › Général. Fermer la fenêtre laisse asukey ouverte, ⌘Q la quitte.
-  - Elle s’en va quand les Réglages s’ouvrent, et remonte avec un sourire dès que tu reviens au coffre.
-  - Dans la fenêtre, Suki donne le conseil du moment. Réglages › Apparence › Suki : toujours, sur demande, ou jamais.
-- **Spotlight, Raccourcis et Siri** : ouvre une fiche, demande à Suki, génère un mot de passe ou verrouille asukey.
+- **Spotlight, Raccourcis et Siri** : ouvre une fiche, demande à asukey, génère un mot de passe ou verrouille asukey.
   - Réglages › Confidentialité › Mes fiches dans Spotlight et Siri (coupé au départ) : macOS garde alors leur titre et leur site, jamais un identifiant, un mot de passe ni une note.
 - **Coffres et partage** : crée des coffres, partage-les avec tes proches et invite-les avec leur code de partage. Le Mac et Windows lisent et modifient les mêmes fichiers partagés.
   - Chaque coffre a une pilule de couleur avec sa première lettre, ou une icône à choisir parmi 60, les mêmes que sous Windows et sur iPhone. Clic droit sur le coffre › Icône….
@@ -36,16 +36,21 @@
   - Un nouveau coffre partagé n’écrase pas un fichier existant, et arrêter un partage enregistre d’abord ton coffre.
   - Si un coffre partagé ne peut pas être écrit, asukey te le dit et annule la modification. Ses pièces jointes restent à côté du fichier partagé.
 - **Fiches complètes** : identifiants, codes 2FA, clés d’accès, cartes, identités, notes et pièces jointes. Un clic sur une valeur la copie.
+  - Un problème sur un compte s’affiche en tête de sa fiche, avec ce qu’il faut faire.
+  - Après une copie, un anneau se vide jusqu’à l’effacement du presse-papiers.
+  - 2FA : asukey lit le QR code affiché à l’écran (macOS 14 et plus) ou dans une image copiée.
   - Dupliquer, archiver, mettre à la corbeille avec « Annuler », et retrouver une version précédente dans l’historique.
   - La copie temporaire d’une pièce jointe ouverte est effacée au verrouillage et quand tu quittes asukey.
   - Plusieurs éléments à la fois : déplacer, taguer, mettre en favoris, archiver ou mettre à la corbeille.
+  - Liste triée par titre, date de création, dernière modification ou usage, et filtrée par clé d’accès, 2FA ou mot de passe à changer.
   - Recherche sans accents ni majuscules, avec les filtres `tag:`, `cat:` et `coffre:`.
 - **Sentinelle** : tes comptes en ordre, ce qu’il faut changer d’abord, et une vérification facultative des fuites de mots de passe.
   - Changer un mot de passe en trois étapes. Le nouveau est enregistré dans le coffre avant d’être copié, la fiche garde l’ancien jusqu’à ta confirmation, et « Reprendre » retrouve un changement commencé.
 - **Tes données** : import depuis un navigateur ou un autre gestionnaire, export, sauvegardes automatiques, Mode voyage, kit d’urgence et envoi sécurisé.
   - « Mot de passe oublié ? » rouvre le coffre avec la clé de récupération du kit d’urgence.
   - Touch ID ou ton mot de passe maître est demandé avant un export en clair, le Mode voyage ou un nouveau kit d’urgence.
+  - Chaque restauration garde une copie du coffre d’avant, sans écraser la précédente.
   - Les sauvegardes et les archives du Mode voyage sont compatibles avec la version Windows.
-- **Interface** : boutons et menus en pilules, thème clair ou sombre, densité Compact, et une seule colonne dans une fenêtre étroite.
-  - Premier démarrage guidé par Suki. Les logos des sites se coupent dans Réglages › Confidentialité.
+- **Interface** : menus en liste sous leur bouton, Réglages en couleur, thème clair ou sombre, densité Compact, et une seule colonne dans une fenêtre étroite.
+  - Les logos des sites se coupent dans Réglages › Confidentialité.
   - Réglages › À propos : politique de confidentialité et licence de la liste des pages de changement de mot de passe.

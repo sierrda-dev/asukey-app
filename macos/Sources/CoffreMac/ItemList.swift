@@ -7,7 +7,8 @@ import SwiftUI
 struct ItemList: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("density") private var density = "comfortable"
-    @AppStorage("listSort") private var sort = "updated"
+    @AppStorage("listSort") private var sort = ItemSort.updated.rawValue
+    @AppStorage("listSortReverse") private var reverse = false
     /// Une seule colonne : ouvre la fiche de l'élément choisi.
     var open: (() -> Void)?
 
@@ -20,12 +21,13 @@ struct ItemList: View {
         VStack(spacing: 0) {
             ListHeader()
             if model.searchQuery.hasFilters { SearchFilterBar() }
+            ScrollViewReader { page in
             List(selection: Binding(get: { model.selections }, set: { model.select($0) })) {
                 ForEach(grouped(list)) { g in
                     Section {
                         ForEach(g.items) { item in
                             ItemRow(item: item, compact: density == "compact", checking: model.bulkActive, checked: model.bulkActive && model.selections.contains(item.id),
-                                    alert: model.alertIds.contains(item.id) ? Theme.alert : model.expiringIds.contains(item.id) ? Theme.warn : nil) {
+                                    issue: item.isActive ? model.issues[item.id] : nil) {
                                 withAnimation(Motion.pop) { model.togglePick(item.id) }
                             }
                                 .tag(item.id)
@@ -38,6 +40,12 @@ struct ItemList: View {
                 }
             }
             .listStyle(.inset)
+            // Changer l'ordre : les lignes glissent à leur place (un réglage enregistré change hors de `withAnimation`).
+            .animation(Motion.move, value: sort + String(reverse))
+            // Un nouvel ordre se lit depuis le haut : la liste garderait sinon la ligne qu'elle montrait.
+            .onChange(of: sort + String(reverse)) { _ in
+                DispatchQueue.main.async { if let first = model.displayed.first { page.scrollTo(first.id, anchor: .bottom) } }
+            }
             .environment(\.defaultMinListHeaderHeight, 22)
             .scrollContentBackground(.hidden)
             // Suppr dans la liste : à la corbeille, avec « Annuler ». Pas dans la corbeille elle-même : là, c'est définitif.
@@ -57,6 +65,7 @@ struct ItemList: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             .overlay { if list.isEmpty { EmptyList() } }
+            }
         }
         .background(Theme.list)
         .onExitCommand { if model.bulkActive { model.clearSelection() } }
@@ -65,16 +74,19 @@ struct ItemList: View {
     /// Groupes : mois de modification (ou de création), ou initiale du nom.
     private func grouped(_ l: [Item]) -> [ItemGroup] {
         var out: [ItemGroup] = []
+        let sort = ItemSort(rawValue: sort) ?? .updated, opened = model.displayedOpened
         let f = DateFormatter()
         f.locale = Locale(identifier: "fr_FR")
         f.dateFormat = "LLLL yyyy"
         for item in l {
             let key: String
-            if sort == "title" {
+            if sort == .title {
                 let first = item.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).first
                 key = first.map { $0.isLetter ? String($0).uppercased() : "#" } ?? "#"
+            } else if sort == .frequent || sort == .recent {
+                key = !opened.contains(item.id) ? "Jamais ouverts sur ce Mac" : sort == .recent ? "Récemment utilisés" : "Fréquemment utilisés"
             } else {
-                let ms = sort == "created" ? item.created : item.updated
+                let ms = sort == .created ? item.created : item.updated
                 let month = f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
                 key = ms > 0 ? month.prefix(1).uppercased() + month.dropFirst() : "Sans date"
             }
@@ -152,15 +164,15 @@ private struct FreeHeaders: NSViewRepresentable {
     }
 }
 
-/// Ligne de la liste : tuile, grand titre, identifiant nettement plus petit et gris, et un point quand il y a quelque chose à
-/// changer. Un clic sur la tuile coche l'élément.
+/// Ligne de la liste : tuile, grand titre, identifiant nettement plus petit et gris, et le problème en un mot à côté de son
+/// point. Un clic sur la tuile coche l'élément.
 struct ItemRow: View {
     let item: Item
     let compact: Bool
     /// Des éléments sont en cours de sélection.
     let checking: Bool
     let checked: Bool
-    let alert: Color?
+    let issue: ListIssue?
     let toggle: () -> Void
     @State private var hover = false
 
@@ -172,7 +184,12 @@ struct ItemRow: View {
                 Text(item.subtitle).font(.system(size: compact ? 11.5 : 12)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if let alert { Circle().fill(alert).frame(width: 7, height: 7).accessibilityLabel("À vérifier") }
+            if let issue {
+                HStack(spacing: 5) {
+                    Text(issue.word).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+                    Circle().fill(issue.color).frame(width: 7, height: 7).accessibilityHidden(true)
+                }
+            }
         }
         .padding(.vertical, compact ? 3 : 8)
     }
@@ -203,7 +220,7 @@ struct ItemRow: View {
     }
 }
 
-/// En-tête de la liste : le nom de la rubrique, et « Filtrer », qui ouvre la pilule des catégories et du tri.
+/// En-tête de la liste : le nom de la rubrique, « Filtrer » et le tri, chacun avec sa liste.
 struct ListHeader: View {
     @EnvironmentObject var model: AppModel
     /// Même hauteur que la barre d'actions de la fiche, à côté.
@@ -212,24 +229,33 @@ struct ListHeader: View {
     var body: some View {
         let count = model.shownCount
         HStack(spacing: 8) {
-            Text(model.filterTitle).font(.system(size: 16, weight: .semibold)).lineLimit(1)
+            Text(model.filterTitle).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85).layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
                 .help("\(count) élément\(count > 1 ? "s" : "")")
             Spacer(minLength: 0)
-            Button(model.listCategory?.label ?? "Filtrer") { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } }
-            .buttonStyle(BarButton(on: model.openPill == .filter, tint: model.listCategory == nil ? .primary : Theme.link))
-            .modifier(Capped(130))
-            .layoutPriority(1)
-            .help("Filtrer et trier")
-            .accessibilityLabel(model.listCategory.map { "Filtre : \($0.label)" } ?? "Filtrer et trier")
+            Button(model.filterName ?? "Filtrer") { toggle(.filter) }
+                .buttonStyle(BarButton(on: model.openPill == .filter, tint: model.filterName == nil ? .primary : Theme.link))
+                .opensMenu(.filter)
+                .modifier(Capped(120))
+                .help("Filtrer")
+                .accessibilityLabel(model.filterName.map { "Filtre : \($0)" } ?? "Filtrer")
+            Button { toggle(.sort) } label: { Image(systemName: "arrow.up.arrow.down").font(.system(size: 12.5, weight: .medium)) }
+                .buttonStyle(BarButton(on: model.openPill == .sort))
+                .opensMenu(.sort)
+                .help("Trier la liste").accessibilityLabel("Trier la liste")
+                .padding(.leading, -6)
         }
         .padding(.horizontal, Theme.gutter)
         .frame(height: Self.height)
         .onChange(of: model.filter) { _ in
             // La catégorie choisie ne survit pas à un changement de rubrique si elle n'y a plus d'éléments.
-            if let c = model.listCategory, !model.matching(model.filter).contains(where: { $0.category == c }) { model.listCategory = nil }
+            let list = model.matching(model.filter)
+            if let c = model.listCategory, !list.contains(where: { $0.category == c }) { model.listCategory = nil }
+            if let need = model.listNeed, !list.contains(where: { model.meets($0, need) }) { model.listNeed = nil }
         }
     }
+
+    private func toggle(_ pill: OpenPill) { withAnimation(Motion.pop) { model.openPill = model.openPill == pill ? nil : pill } }
 }
 
 /// Puces des filtres avancés présents dans le champ (`tag:`, `cat:`, `coffre:`).
@@ -285,8 +311,8 @@ struct EmptyList: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 32, weight: .light)).foregroundStyle(.tertiary)
-            Text(title).font(.headline)
+            Image(systemName: Self.symbol(model)).font(.system(size: 32, weight: .light)).foregroundStyle(.tertiary)
+            Text(Self.title(model)).font(.headline)
             if let line { Text(line).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { actions }
@@ -304,6 +330,8 @@ struct EmptyList: View {
         if !model.search.isEmpty {
             Button("Effacer la recherche") { model.search = "" }
             if model.filter != .all { Button("Chercher partout") { model.filter = .all } }
+        } else if model.filterName != nil {
+            Button("Retirer le filtre") { withAnimation(Motion.move) { model.listCategory = nil; model.listNeed = nil } }
         } else if case .category(let c) = model.filter {
             Button("Nouveau : \(c.label.lowercased())") { model.newItem(c) }.buttonStyle(PillButton())
         } else if model.filter == .all || model.filter == .favorites || isVaultOrTag {
@@ -321,7 +349,7 @@ struct EmptyList: View {
         switch model.filter { case .vault, .tag: return true; default: return false }
     }
 
-    private var symbol: String {
+    static func symbol(_ model: AppModel) -> String {
         if !model.search.isEmpty { return "magnifyingglass" }
         switch model.filter {
         case .trash: return "trash"
@@ -332,8 +360,9 @@ struct EmptyList: View {
         }
     }
 
-    private var title: String {
+    static func title(_ model: AppModel) -> String {
         if !model.search.isEmpty { return "Aucun résultat pour « \(model.search.trimmingCharacters(in: .whitespaces)) »" }
+        if model.filterName != nil { return "Rien ne correspond à ce filtre" }
         switch model.filter {
         case .trash: return "La corbeille est vide"
         case .archive: return "Aucun élément archivé"
@@ -346,6 +375,7 @@ struct EmptyList: View {
 
     private var line: String? {
         if !model.search.isEmpty { return model.filter == .all ? "Essaie un autre mot : la recherche ignore les accents et les majuscules." : "La recherche ne porte que sur cette rubrique." }
+        if model.filterName != nil { return nil }
         switch model.filter {
         case .trash: return "Les éléments supprimés restent ici jusqu'à ce que tu les supprimes définitivement."
         case .archive: return "Archiver un élément le retire des listes sans le supprimer."

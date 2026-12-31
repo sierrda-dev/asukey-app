@@ -11,6 +11,7 @@ struct ListCache {
     struct Shown: Equatable {
         var list: Key
         var category: Category?
+        var need: ListNeed?
         var sort: String
     }
 
@@ -19,7 +20,8 @@ struct ListCache {
     private var usable: Bool?
     /// Dernières listes demandées, sans tri.
     private var lists: [(key: Key, items: [Item])] = []
-    var displayed: (key: Shown, items: [Item])?
+    /// `opened` : éléments déjà ouverts quand l'ordre a été calculé (tris par usage).
+    var displayed: (key: Shown, items: [Item], opened: Set<String>)?
     var filtered: (key: Shown, items: [Item])?
     var counts: [Filter: Int] = [:]
 
@@ -49,6 +51,9 @@ struct ListCache {
         return out
     }
 
+    /// Une liste filtrée sur « À changer » dépend de l'analyse.
+    mutating func dropShown() { displayed = nil; filtered = nil }
+
     /// L'analyse a changé : seule la rubrique « Expire bientôt » en dépend.
     mutating func dropExpiring() {
         lists.removeAll { $0.key.filter == .expiring }
@@ -59,15 +64,5 @@ struct ListCache {
 
     static func byTitle(_ list: [Item]) -> [Item] {
         list.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
-    }
-
-    /// Plus récent d'abord ; à date égale, par titre, comme lorsque la liste était d'abord triée par titre.
-    static func newest(_ list: [Item], _ date: (Item) -> Int64) -> [Item] {
-        list.map { (date: date($0), item: $0) }
-            .sorted { a, b in
-                if a.date != b.date { return a.date > b.date }
-                return a.item.title.localizedCaseInsensitiveCompare(b.item.title) == .orderedAscending
-            }
-            .map(\.item)
     }
 }

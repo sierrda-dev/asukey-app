@@ -6,10 +6,55 @@ import UniformTypeIdentifiers
 
 /// Rubrique affichée dans la barre latérale.
 enum Filter: Hashable {
-    case all, favorites, trash, sentinel, expiring, archive
+    case home, all, favorites, trash, sentinel, expiring, archive
     case category(Category)
     case vault(String)
     case tag(String)
+}
+
+/// « Seulement », dans « Filtrer » : les éléments qui ont une clé d'accès, un code 2FA, ou un mot de passe à changer.
+enum ListNeed: CaseIterable {
+    case passkey, totp, change
+
+    /// Nom sur le bouton « Filtrer ».
+    var short: String {
+        switch self {
+        case .passkey: return "Clé d'accès"
+        case .totp: return "2FA"
+        case .change: return "À changer"
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .passkey: return "Avec une clé d'accès"
+        case .totp: return "Avec un code 2FA"
+        case .change: return "À changer"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .passkey: return "person.badge.key"
+        case .totp: return "clock"
+        case .change: return "exclamationmark.triangle"
+        }
+    }
+}
+
+/// Ce que la Sentinelle signale sur un élément, en un mot, dans la liste.
+struct ListIssue: Equatable {
+    let word: String
+    let color: Color
+}
+
+/// Champ copié : sa ligne montre une coche dans un anneau, qui se vide jusqu'à l'effacement du presse-papiers.
+struct CopiedMark: Equatable {
+    let id = UUID()
+    let key: String
+    /// 0 : jamais effacé, la coche reste un instant.
+    let seconds: Int
+    let at = Date()
 }
 
 /// État de l'application : coffre ouvert ou verrouillé, liste filtrée, sélection, presse-papiers, verrouillage
@@ -34,6 +79,18 @@ final class AppModel: ObservableObject {
     @Published var listCategory: Category? {
         didSet { if listCategory != oldValue { pruneSelection() } }
     }
+    @Published var listNeed: ListNeed? {
+        didSet { if listNeed != oldValue { pruneSelection() } }
+    }
+    /// Accueil : rubriques, champs épinglés et éléments ouverts sur ce Mac (des identifiants seulement).
+    @Published var home = AppModel.savedHome {
+        didSet { if home != oldValue, let data = try? JSONEncoder().encode(home) { UserDefaults.standard.set(data, forKey: Self.homeKey) } }
+    }
+    static let homeKey = "home"
+    private static var savedHome: HomeLayout {
+        UserDefaults.standard.data(forKey: homeKey).flatMap { try? JSONDecoder().decode(HomeLayout.self, from: $0) } ?? HomeLayout()
+    }
+    @Published private(set) var copied: CopiedMark?
     /// Sélection de la liste (⌘-clic / ⇧-clic pour plusieurs ; actions groupées dès 2).
     @Published var selections: Set<String> = [] {
         didSet {
@@ -45,8 +102,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var picking = false
     /// Élément dont la fiche est affichée ; il le reste pendant qu'on en coche d'autres.
     @Published private(set) var openId: String?
-    /// Éléments ouverts récemment, le dernier d'abord (fiche vide).
-    private(set) var recentIds: [String] = []
+    /// Éléments ouverts récemment, le dernier d'abord.
+    var recentIds: [String] { home.recentItems }
+    /// Élément dont l'ouverture est déjà comptée.
+    private var viewedId: String?
     /// Pilule ouverte dans la fenêtre (compte, filtre, nouvel élément, options).
     @Published var openPill: OpenPill?
     /// Conseil demandé à Suki, et éléments dont elle ne reparle plus d'elle-même jusqu'au verrouillage.
@@ -98,6 +157,7 @@ final class AppModel: ObservableObject {
     /// Éléments à signaler d'un point dans la liste : mot de passe à changer, ou échéance proche.
     @Published private(set) var alertIds: Set<String> = []
     @Published private(set) var expiringIds: Set<String> = []
+    private(set) var issues: [String: ListIssue] = [:]
     @Published var breachStatus: String?
     /// Change à chaque analyse terminée.
     @Published private(set) var reportRevision = 0
@@ -329,7 +389,7 @@ final class AppModel: ObservableObject {
         AutoFill.shared.opened(v, touchID: touchIDEnabled)
         _ = AutoFill.shared.adopt(into: v)
         refresh()
-        if !guiding, !Motion.reduced, UserDefaults.standard.string(forKey: Suki.key) != Suki.never {
+        if !guiding, !Motion.reduced, Suki.present {
             waking = .rising
             glide(after: 1.15)
         }
@@ -400,10 +460,10 @@ final class AppModel: ObservableObject {
         Pwned.clearCache()
         SiteLogos.shared.suspend()
         versionsFor = nil; managedVault = nil; secureSendItem = nil
-        search = ""; filter = .all; listCategory = nil
+        search = ""; filter = .all; listCategory = nil; listNeed = nil
         passwordChange = nil
         // Les phrases de Suki et les messages peuvent nommer un élément : rien n'en reste une fois verrouillé.
-        openPill = nil; sukiOpen = nil; sukiLater = []; recentIds = []; dismissToast()
+        openPill = nil; sukiOpen = nil; sukiLater = []; viewedId = nil; copied = nil; dismissToast()
         publish(SentinelReport())
         breached = nil; breachStatus = nil // vide aussi l'analyse
         phase = .locked
@@ -617,7 +677,15 @@ final class AppModel: ObservableObject {
         report = r
         alertIds = Set((r.weak + r.reused + r.breached).map(\.id))
         expiringIds = Set(r.expiring.map(\.id))
+        // La raison la plus grave gagne : la dernière écrite.
+        var words: [String: ListIssue] = [:]
+        for (list, word, color) in [(r.expiring, "Expire bientôt", Theme.warn), (r.insecure, "À corriger", Theme.warn), (r.weak, "Faible", Theme.alert),
+                                    (r.reused, "Réutilisé", Theme.alert), (r.breached, "Fuite", Theme.alert)] {
+            for it in list { words[it.id] = ListIssue(word: word, color: color) }
+        }
+        issues = words
         cache.dropExpiring()
+        if listNeed == .change { cache.dropShown() }
         reportRevision += 1
         refreshSuki()
     }
@@ -671,13 +739,28 @@ final class AppModel: ObservableObject {
     // MARK: Liste
 
     private func shownKey(_ sort: String) -> ListCache.Shown {
-        ListCache.Shown(list: .init(filter: filter, query: search), category: listCategory, sort: sort)
+        ListCache.Shown(list: .init(filter: filter, query: search), category: listCategory, need: listNeed, sort: sort)
     }
 
     private func unsorted() -> [Item] {
-        let l = matching(filter, query: search)
-        guard let c = listCategory else { return l }
-        return l.filter { $0.category == c }
+        var l = matching(filter, query: search)
+        if let c = listCategory { l = l.filter { $0.category == c } }
+        if let need = listNeed { l = l.filter { meets($0, need) } }
+        return l
+    }
+
+    func meets(_ it: Item, _ need: ListNeed) -> Bool {
+        switch need {
+        case .passkey: return !it.passkeys.isEmpty
+        case .totp: return !it.field("totp").isEmpty || it.custom.contains { $0.type == "totp" && !$0.value.isEmpty }
+        case .change: return it.isActive && (it.pendingPassword != nil || alertIds.contains(it.id))
+        }
+    }
+
+    /// Nom court du filtre en place, sur le bouton « Filtrer ».
+    var filterName: String? {
+        if listCategory != nil && listNeed != nil { return "2 filtres" }
+        return listCategory?.label ?? listNeed?.short
     }
 
     var filtered: [Item] {
@@ -696,18 +779,17 @@ final class AppModel: ObservableObject {
 
     /// La liste dans l'ordre affiché : tri choisi dans « Filtrer ».
     var displayed: [Item] {
-        let sort = UserDefaults.standard.string(forKey: "listSort") ?? "updated"
-        let key = shownKey(sort)
+        let sort = ItemSort(rawValue: UserDefaults.standard.string(forKey: "listSort") ?? "") ?? .updated
+        let reverse = UserDefaults.standard.bool(forKey: "listSortReverse")
+        let key = shownKey("\(sort.rawValue)\(reverse)")
         if let known = cache.displayed, known.key == key { return known.items }
-        let out: [Item]
-        switch sort {
-        case "title": out = filtered
-        case "created": out = ListCache.newest(unsorted()) { $0.created }
-        default: out = ListCache.newest(unsorted()) { $0.updated }
-        }
-        cache.displayed = (key, out)
+        let out = sort.apply(unsorted(), reverse: reverse, seen: home)
+        cache.displayed = (key, out, sort.opened(home))
         return out
     }
+
+    /// Éléments déjà ouverts au moment où la liste a été rangée : la ligne qu'on ouvre ne change pas de place aussitôt.
+    var displayedOpened: Set<String> { _ = displayed; return cache.displayed?.opened ?? [] }
 
     /// Filtres avancés présents dans le champ de recherche (`tag:`, `cat:`, `coffre:`).
     var searchQuery: SearchQuery { SearchText.parse(search) }
@@ -733,7 +815,7 @@ final class AppModel: ObservableObject {
         let parsed = SearchText.parse(query)
         var list: [Item]
         switch filter {
-        case .all, .sentinel: list = items.filter { $0.isActive }
+        case .home, .all, .sentinel: list = items.filter { $0.isActive }
         case .archive: list = items.filter { $0.archived && $0.deletedAt == nil }
         case .expiring:
             if analysing {
@@ -769,6 +851,7 @@ final class AppModel: ObservableObject {
     /// Titre de la fenêtre : la rubrique affichée.
     var filterTitle: String {
         switch filter {
+        case .home: return "Accueil"
         case .all: return "Tous les éléments"
         case .favorites: return "Favoris"
         case .trash: return "Corbeille"
@@ -853,7 +936,8 @@ final class AppModel: ObservableObject {
     /// Note l'endroit affiché. Une visite après un retour efface la suite, comme dans un navigateur.
     func recordPlace() {
         guard selections.count <= 1, !picking else { return }
-        if let id = selections.first { recentIds = Array(([id] + recentIds.filter { $0 != id }).prefix(8)) }
+        if let id = selections.first, id != viewedId { home.viewed(id) }
+        viewedId = selections.first
         let here = Place(filter: filter, selection: selections.first)
         guard places.indices.contains(placeIndex) else { places = [here]; placeIndex = 0; return }
         guard places[placeIndex] != here else { return }
@@ -922,9 +1006,36 @@ final class AppModel: ObservableObject {
         defer { refresh() }
         if let old = v.item(item.id), old.vaultId != item.vaultId { try v.batch { try v.upsert(item) } }
         else { try v.upsert(item) }
-        picking = false
-        selections = [item.id]
+        if filter == .home && editingIsNew { filter = .all }
+        if filter != .home { picking = false; selections = [item.id] }
         editing = nil
+    }
+
+    /// Ouvre une fiche depuis l'accueil : la liste complète, sur cet élément.
+    func openFromHome(_ id: String) {
+        search = ""; listCategory = nil; listNeed = nil
+        go(.all)
+        selection = id
+    }
+
+    func togglePin(_ pin: String) {
+        HomeLayout.flip(&home.pins, pin)
+        show(home.isPinned(pin) ? "Épinglé sur l'accueil" : "Retiré de l'accueil")
+    }
+
+    /// Entrée dans la recherche : le premier résultat s'ouvre.
+    func openFirstResult() {
+        guard ready, !search.trimmingCharacters(in: .whitespaces).isEmpty, let first = displayed.first else { return }
+        select([first.id])
+    }
+
+    /// Rubrique montrée à l'ouverture du coffre (Réglages › Général).
+    static var opening: Filter {
+        switch UserDefaults.standard.string(forKey: "openFilter") {
+        case "all": return .all
+        case "favorites": return .favorites
+        default: return .home
+        }
     }
 
     /// Action qui retire des éléments de la liste affichée. Si la fiche ouverte en fait partie, celle d'à côté s'ouvre, là où on
@@ -932,11 +1043,12 @@ final class AppModel: ObservableObject {
     @discardableResult
     private func removing(_ action: (Vault) throws -> Void) -> Bool {
         let before = displayed.map(\.id), open = openId
-        guard run(nil, action) else { return false }
+        // La ligne retirée s'efface, les autres glissent à leur place.
+        guard withAnimation(Motion.move, { run(nil, action) }) else { return false }
         let after = displayed.map(\.id)
         picking = false
         if let open, after.contains(open) { selections = [open] }
-        else if filter != .sentinel, !after.isEmpty, let at = before.firstIndex(where: { $0 == open }) {
+        else if filter != .sentinel, filter != .home, !after.isEmpty, let at = before.firstIndex(where: { $0 == open }) {
             selections = [after[min(at, after.count - 1)]]
         } else { selections = [] }
         return true
@@ -965,8 +1077,7 @@ final class AppModel: ObservableObject {
     func duplicate(_ item: Item) {
         let copy = item.duplicate(title: "\(item.title) (copie)")
         guard run("Copie créée", { try $0.upsert(copy) }) else { return }
-        picking = false
-        selections = [copy.id]
+        if filter == .home { openFromHome(copy.id) } else { picking = false; selections = [copy.id] }
     }
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
@@ -989,7 +1100,7 @@ final class AppModel: ObservableObject {
             }
             return
         }
-        if passwordChange == nil, !picking, unsorted().contains(where: { $0.id == id }) { selections = [id] }
+        if passwordChange == nil, !picking, filter != .home, unsorted().contains(where: { $0.id == id }) { selections = [id] }
     }
     func archive(_ item: Item, _ on: Bool) {
         guard removing({ try $0.setArchived(item.id, on) }) else { return }
@@ -1085,7 +1196,7 @@ final class AppModel: ObservableObject {
 
     /// Copie ; une valeur secrète est effacée du presse-papiers après le délai choisi (si elle y est encore).
     /// `announced` : la pilule de Suki le dit déjà au-dessus des autres apps, la fenêtre ne le répète pas.
-    func copy(_ value: String, secret: Bool, what: String = "Copié", announced: Bool = false) {
+    func copy(_ value: String, secret: Bool, what: String = "Copié", announced: Bool = false, mark: String? = nil) {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(value, forType: .string)
@@ -1094,6 +1205,12 @@ final class AppModel: ObservableObject {
             pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
         }
         clipboardChange = pb.changeCount
+        copied = mark.map { CopiedMark(key: $0, seconds: secret ? clipboardSeconds : 0) }
+        if let now = copied {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (now.seconds > 0 ? Double(now.seconds) : 1.5)) { [weak self] in
+                if self?.copied?.id == now.id { self?.copied = nil }
+            }
+        }
         if !announced { show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what, secret: secret) }
         guard secret, clipboardSeconds > 0 else { return }
         let change = clipboardChange
@@ -1150,8 +1267,10 @@ final class AppModel: ObservableObject {
     func ignoreSuggestion(_ item: Item, _ kind: String) {
         let id = item.id
         guard run(nil, { try $0.setAlertIgnored(id, kind, true) }) else { return }
-        show("Suggestion ignorée", undo: ToastAction(label: "Annuler") { [weak self] in
+        let leaked = kind == "breached" && breached?.remove(id) != nil
+        show(kind == "twofa" || kind == "passkey" ? "Suggestion ignorée" : "Alerte ignorée", undo: ToastAction(label: "Annuler") { [weak self] in
             self?.run(nil) { try $0.setAlertIgnored(id, kind, false) }
+            if leaked { self?.breached?.insert(id) }
         })
     }
 
