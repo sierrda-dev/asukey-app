@@ -27,10 +27,13 @@ public static class V104DesignTests
         var slim = read("src/Asukey.App/Views/SlimScroll.cs");
         Assert.True(slim.Contains("thumb.Opacity = 1", StringComparison.Ordinal), "barre fine visible dès le dépassement");
         Assert.False(slim.Contains("thumb.Opacity = 0", StringComparison.Ordinal), "plus d'opacité nulle hors survol");
+        Assert.True(slim.Contains("EndAbovePartialLine", StringComparison.Ordinal), "pas de ligne tranchée au bas du défilement");
 
         var editor = read("src/Asukey.App/Views/ItemEditor.cs");
         Assert.True(editor.Contains("layout.MaxHeight = room", StringComparison.Ordinal), "éditeur borné au-dessus du pied");
         Assert.True(editor.Contains("scroll.MaxHeight", StringComparison.Ordinal), "zone de défilement recalée");
+        Assert.True(editor.Contains("EndAbovePartialLine", StringComparison.Ordinal), "éditeur : ligne entière au-dessus du pied");
+        Assert.True(read("src/Asukey.App/Views/Ui.cs").Contains("EndAbovePartialLine", StringComparison.Ordinal), "raccourcis : ligne entière au-dessus du pied");
 
         var ui = read("src/Asukey.App/Views/Ui.cs");
         Assert.True(ui.Contains("root.Size.Height - 220", StringComparison.Ordinal), "raccourcis : défilement au-dessus du pied");

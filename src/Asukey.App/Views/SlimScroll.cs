@@ -101,6 +101,53 @@ internal static class SlimScroll
         return host;
     }
 
+    /// <summary>
+    /// Au premier affichage, le bas de la zone s'arrête entre deux blocs : une ligne à moitié coupée au-dessus du pied
+    /// est masquée, et le défilement la montre ensuite en entier.
+    /// </summary>
+    public static void EndAbovePartialLine(ScrollViewer sv)
+    {
+        var snapping = false;
+        void Snap()
+        {
+            if (snapping || sv.VerticalOffset > 1 || sv.Content is not FrameworkElement content) return;
+            var view = sv.ViewportHeight;
+            if (view < 80) return;
+            var panel = ContentPanel(content);
+            if (panel == null) return;
+            double? cut = null;
+            foreach (var child in panel.Children)
+            {
+                if (child is not FrameworkElement fe || fe.Visibility != Visibility.Visible || fe.ActualHeight < 1) continue;
+                Windows.Foundation.Point pt;
+                try { pt = fe.TransformToVisual(sv).TransformPoint(new Windows.Foundation.Point(0, 0)); }
+                catch (Exception) { return; }
+                var y0 = pt.Y;
+                var y1 = y0 + fe.ActualHeight;
+                if (y0 > 24 && y0 < view - 1 && y1 > view + 1)
+                    cut = cut is null ? y0 : Math.Min(cut.Value, y0);
+            }
+            if (cut is not { } top) return;
+            var next = sv.ActualHeight - (view - top);
+            if (next < 80) return;
+            if (Math.Abs(sv.MaxHeight - next) < 1) return;
+            snapping = true;
+            sv.MaxHeight = next;
+            snapping = false;
+        }
+        void Queue() => sv.DispatcherQueue?.TryEnqueue(Snap);
+        sv.Loaded += (_, _) => Queue();
+        sv.SizeChanged += (_, _) => Queue();
+        if (sv.Content is FrameworkElement body) body.SizeChanged += (_, _) => Queue();
+    }
+
+    private static Panel? ContentPanel(FrameworkElement content)
+    {
+        if (content is Panel panel) return panel;
+        if (content is Border { Child: FrameworkElement inner }) return ContentPanel(inner);
+        return null;
+    }
+
     private static SolidColorBrush Brush(byte alpha)
     {
         if (Theme.HighContrast) return Theme.Ink;

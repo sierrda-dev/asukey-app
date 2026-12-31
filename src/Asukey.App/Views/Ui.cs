@@ -246,12 +246,16 @@ internal static class Ui
         var sv = new ScrollViewer { Content = new Border { Padding = new Thickness(0, 0, 16, 0), Child = content }, MaxHeight = maxHeight };
         if (minWidth > 0) sv.MinWidth = minWidth;
         var host = SlimScroll.Wrap(sv);
+        SlimScroll.EndAbovePartialLine(sv);
         // La zone qui défile s'arrête au-dessus du pied « Fermer » : trop haute, la dernière ligne passait dessous.
+        // Le plafond suit la fenêtre ; le recalage sur une ligne entière peut ensuite seulement le baisser.
+        var budget = double.NaN;
         void Fit()
         {
             if (host.XamlRoot is not { } root) return;
             var room = Math.Clamp(root.Size.Height - 220, 160, maxHeight);
-            if (Math.Abs(sv.MaxHeight - room) < 0.5) return;
+            if (!double.IsNaN(budget) && Math.Abs(budget - room) < 0.5) return;
+            budget = room;
             sv.MaxHeight = room;
             host.MaxHeight = room;
         }
