@@ -5,6 +5,7 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 ## 1.0.1
 
 - **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, fichier pris par OneDrive ou un antivirus, accès refusé), asukey te le dit, garde ta modification et réessaie tout seul jusqu’à ce que ce soit enregistré.
+  - **Notes, adresses et clés SSH de plusieurs lignes** : modifier la fiche n’en garde plus seulement la première ligne. Une ligne perdue avant cette version se retrouve en bas de la fiche, dans « Historique des modifications ».
   - Fermer asukey pendant une saisie : le brouillon est bien écrit avant la fermeture.
   - Une action qui échoue (corbeille, archives, déplacement, partage…) affiche maintenant pourquoi. En cas de problème imprévu, le message est clair, sans texte technique.
   - Un mot de passe maître, une clé secrète ou un kit d’urgence qui n’a pas pu être enregistré ne change rien au coffre.
