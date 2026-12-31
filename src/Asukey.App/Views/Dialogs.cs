@@ -17,6 +17,8 @@ internal static class Dialogs
     {
         d.XamlRoot ??= App.Window.Root.XamlRoot;
         d.RequestedTheme = App.Window.Root.ActualTheme;
+        if (d.XamlRoot is { } root)
+            d.Resources["ContentDialogMaxHeight"] = Math.Max(360.0, root.Size.Height - 32);
         Ui.AccentResources(d); // « OK », « Enregistrer »… dans le même bleu que le reste (0.3.1)
         // Ne pas écraser un DefaultButton déjà choisi (ex. Close pour une confirmation destructive).
         if (d.DefaultButton == ContentDialogButton.None)

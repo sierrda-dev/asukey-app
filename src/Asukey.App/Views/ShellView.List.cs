@@ -116,7 +116,7 @@ public sealed partial class ShellView
         if (items.Count == 0)
         {
             var empty = Ui.V(8,
-                Ui.Icon(Query.Length > 0 ? "" : _filter == "trash" ? "" : _filter == "archived" ? "\uE7B8" : "", 40, Theme.Line2),
+                Ui.Icon(Query.Length > 0 ? "" : _filter == "trash" ? "" : _filter == "archived" ? "\uE7B8" : "", 40, Theme.Muted),
                 Ui.Heading(Query.Length > 0 ? T("Aucun résultat") : _filter == "trash" ? T("La corbeille est vide") : _filter == "archived" ? T("Aucun élément archivé") : T("Aucun élément"), 16),
                 Ui.Text(Query.Length > 0 ? T("Rien ne correspond à « {0} ».", Query) : _filter is "trash" or "archived" ? "" : T("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire."), 13, muted: true));
             // Liste vide (0.3.1) : les deux actions sous la main, plutôt qu'un renvoi vers les réglages.
@@ -182,6 +182,7 @@ public sealed partial class ShellView
         _repeater.ItemsSource = _entries;
         if (before != null) Settle(before);
         if (watch.ElapsedMilliseconds > 100) Diagnostics.Log($"Performance : liste de {items.Count} éléments en {watch.ElapsedMilliseconds} ms");
+        if (items.Count == 0 && ReferenceEquals(_main.Child, _browse) && !BulkActive) ShowEmptyDetail();
     }
 
     private string? _glideScope;

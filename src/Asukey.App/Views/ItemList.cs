@@ -43,11 +43,15 @@ internal sealed class RowView
     {
         _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var meta = Ui.V(2, _title, _sub); meta.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(meta, 1); _grid.Children.Add(meta);
+        // Le mot de problème reste sur la ligne du titre : le sous-titre (identifiant) garde toute sa largeur.
+        var titleRow = new Grid { ColumnSpacing = 8 };
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        titleRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        titleRow.Children.Add(_title);
         var flags = Ui.H(6, _dot, _issue); flags.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(flags, 2); _grid.Children.Add(flags);
+        Grid.SetColumn(flags, 1); titleRow.Children.Add(flags);
+        var meta = Ui.V(2, titleRow, _sub); meta.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(meta, 1); _grid.Children.Add(meta);
         _check.Width = _check.Height = _iconSize; _check.CornerRadius = Theme.Tile(_iconSize);
         _grid.Children.Add(_check);
         // Fond de la ligne dessiné par asukey (0.3.1) et non par les états du bouton de WinUI : ses couleurs de survol et

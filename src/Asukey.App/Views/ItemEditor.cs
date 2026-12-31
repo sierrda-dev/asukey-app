@@ -600,6 +600,7 @@ internal static class ItemEditor
             discardBar.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
             footRight.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
             if (on) keepEditing.Focus(FocusState.Programmatic);
+            Fit();
         }
 
         var layout = new Grid { Width = 600 };
@@ -608,6 +609,7 @@ internal static class ItemEditor
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.Children.Add(head);
         var scroll = new ScrollViewer { Content = body, MaxHeight = 520 };
+        SlimScroll.EndAbovePartialLine(scroll);
         Grid.SetRow(scroll, 1); layout.Children.Add(SlimScroll.Wrap(scroll));
         Grid.SetRow(foot, 2); layout.Children.Add(foot);
         dialog.Content = layout;
@@ -751,7 +753,12 @@ internal static class ItemEditor
             var w = Math.Clamp(root.Size.Width - 48, 300, 600);
             layout.Width = w; body.Width = w;
             body.Padding = w < 480 ? new Thickness(16, 14, 16, 20) : new Thickness(32, 18, 32, 24);
-            scroll.MaxHeight = Math.Clamp(root.Size.Height - 220, 200, 520);
+            // Pied hors du défilement : la zone s'arrête au-dessus, sans passer sous « Enregistrer ».
+            var room = Math.Clamp(root.Size.Height - 48, 280, 720);
+            layout.MaxHeight = room;
+            var headH = head.ActualHeight > 0 ? head.ActualHeight : 56;
+            var footH = Math.Max(56, foot.ActualHeight > 0 ? foot.ActualHeight : 58);
+            scroll.MaxHeight = Math.Max(160, room - headH - footH);
             var stacked = w < 520;
             Grid.SetColumn(discardButtons, stacked ? 0 : 1); Grid.SetRow(discardButtons, stacked ? 1 : 0);
             discardButtons.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;

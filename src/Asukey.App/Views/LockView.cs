@@ -22,13 +22,13 @@ public sealed partial class LockView : Grid
     private readonly AppHost _host;
     private readonly MainWindow _window;
     private readonly PasswordBox _pw = new();
-    private readonly TextBlock _caps = new() { Text = T("Verr. Maj est activée"), FontSize = Theme.Caption, Foreground = Theme.Warn, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _caps = new() { Text = T("Verr. Maj est activée"), FontSize = Theme.Caption, Foreground = Theme.Warn, Visibility = Visibility.Collapsed, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly TranslateTransform _shake = new();
     private readonly LockScene _scene; // photo et vague (1.0.0)
     private TextBlock _title = null!;
     private readonly TextBlock _subtitle;
     private readonly Border _box;
-    private readonly TextBlock _error = new() { FontSize = Theme.Body, Foreground = Theme.Bad, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _error = new() { FontSize = Theme.Body, Foreground = Theme.Bad, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
     private readonly ProgressRing _busy = new() { IsActive = false, Width = 16, Height = 16 };
     private readonly Button _unlock;
     private readonly Button _hello;
