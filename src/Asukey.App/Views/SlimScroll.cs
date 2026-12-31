@@ -41,12 +41,16 @@ internal static class SlimScroll
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Child = thumb, RenderTransform = move, Visibility = Visibility.Collapsed,
         };
         host.Children.Add(grip);
-        // Visible seulement quand la souris est dans la zone (0.3.1) : apparaît et disparaît en fondu.
-        // Le fondu porte sur la pastille, pas sur la zone de prise : WinUI refuse OpacityTransition sur un élément qui a
-        // un RenderTransform (la zone de prise se déplace avec un TranslateTransform), et l'erreur remontait au déverrouillage.
-        thumb.Opacity = 0;
+        // Visible dès que le contenu dépasse (revue design) : plus seulement au survol, sinon on ne voit pas qu'il reste
+        // de quoi défiler sous le pied d'une boîte. Le survol élargit encore la pastille.
+        thumb.Opacity = 1;
         try { thumb.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) }; }
         catch (Exception e) { Diagnostics.Log("Barre de défilement, fondu : " + e.Message); } // sans fondu, la pastille marche quand même
+        if (!double.IsPositiveInfinity(sv.MaxHeight)) host.MaxHeight = sv.MaxHeight;
+        sv.RegisterPropertyChangedCallback(FrameworkElement.MaxHeightProperty, (_, _) =>
+        {
+            host.MaxHeight = sv.MaxHeight;
+        });
 
         double Track() => Math.Max(0, host.ActualHeight - 2 * Inset);
         void Update()
@@ -69,7 +73,6 @@ internal static class SlimScroll
         // Survol : pastille plus large et plus claire.
         void Hot(bool on) { thumb.Width = on ? 8 : 6; thumb.CornerRadius = new CornerRadius(on ? 4 : 3); thumb.Background = on ? hot : idle; }
         var dragging = false;
-        var inside = false; // souris dans la zone qui défile
         grip.PointerEntered += (_, _) => Hot(true);
         grip.PointerExited += (_, _) => { if (!dragging) Hot(false); };
 
@@ -94,17 +97,7 @@ internal static class SlimScroll
         };
         void EndDrag(PointerRoutedEventArgs e) { if (!dragging) return; dragging = false; grip.ReleasePointerCapture(e.Pointer); Hot(false); }
         grip.PointerReleased += (_, e) => EndDrag(e);
-        grip.PointerCaptureLost += (_, _) => { dragging = false; Hot(false); if (!inside) thumb.Opacity = 0; };
-
-        // Entrée et sortie de la souris : PointerExited remonte aussi des enfants, d'où la vérification de la position.
-        host.PointerEntered += (_, _) => { inside = true; thumb.Opacity = 1; };
-        host.PointerExited += (_, e) =>
-        {
-            var pt = e.GetCurrentPoint(host).Position;
-            if (pt.X > 0 && pt.Y > 0 && pt.X < host.ActualWidth && pt.Y < host.ActualHeight) return;
-            inside = false;
-            if (!dragging) thumb.Opacity = 0;
-        };
+        grip.PointerCaptureLost += (_, _) => { dragging = false; Hot(false); };
         return host;
     }
 

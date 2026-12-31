@@ -320,7 +320,7 @@ public sealed partial class OnboardingView : Grid
         for (var i = 0; i < 4; i++)
         {
             segments.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var seg = new Border { Height = 4, CornerRadius = Theme.Pill(4), Background = Theme.Line2 };
+            var seg = new Border { Height = 4, CornerRadius = Theme.Pill(4), Background = Theme.IdleBar };
             SetColumn(seg, i); segments.Children.Add(seg);
         }
         var label = Ui.Styled(" ", TextKind.CaptionStrong, Theme.Muted, wrap: false);
@@ -344,7 +344,7 @@ public sealed partial class OnboardingView : Grid
             var s = Strength.Evaluate(pw.Password);
             var color = s.Score switch { <= 1 => Theme.Bad, 2 => Theme.Warn, _ => Theme.Good };
             var lit = pw.Password.Length == 0 ? 0 : Math.Clamp(s.Score, 1, 4);
-            for (var i = 0; i < 4; i++) ((Border)segments.Children[i]).Background = i < lit ? color : Theme.Line2;
+            for (var i = 0; i < 4; i++) ((Border)segments.Children[i]).Background = i < lit ? color : Theme.IdleBar;
             label.Text = lit == 0 ? " " : $"{T(s.Label)} · {Strength.CrackTime(s.Bits)}";
             label.Foreground = lit == 0 ? Theme.Muted : color;
             _suki.Say(lit == 0 ? Mood.Calm : Mood.Away, question, detail);

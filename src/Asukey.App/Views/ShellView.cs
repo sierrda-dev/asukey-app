@@ -49,6 +49,8 @@ public sealed partial class ShellView : Grid
     private int _reportGeneration;
     private readonly ScrollViewer _rowsScroll = new();
     private readonly Button _filterButton; // « Filtrer » : catégories, tags et tri (1.0.0)
+    private Grid _listHead = null!;
+    private TextBlock? _filterLabel;
     private readonly StackPanel _drafts = new() { Spacing = 6, Padding = new Thickness(14, 0, 14, 6) };
     private readonly ContentControl _detail = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
 
@@ -199,13 +201,15 @@ public sealed partial class ShellView : Grid
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         // En-tête (1.0.0) : le titre de la vue à gauche, « Filtrer » et le tri (1.0.1) à droite.
-        var listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 4 };
+        // Le titre garde sa largeur ; un filtre actif raccourcit son libellé si la colonne est trop étroite.
+        var listHead = _listHead = new Grid { Padding = new Thickness(22, 0, 12, 0), Height = Theme.HeaderHeight, ColumnSpacing = 4 };
+        listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        listHead.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         AutomationProperties.SetHeadingLevel(_listTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        _listTitle.TextWrapping = TextWrapping.NoWrap;
         listHead.Children.Add(_listTitle);
-        _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+        _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
         _filterButton.Flyout = ActionList.Floating(FillFilterMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
@@ -214,6 +218,7 @@ public sealed partial class ShellView : Grid
         _sortButton.Flyout = ActionList.Floating(FillSortMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         Grid.SetColumn(_sortButton, 2); listHead.Children.Add(_sortButton);
         listPane.Children.Add(listHead);
+        listHead.SizeChanged += (_, _) => FitListHead();
         Grid.SetRow(_drafts, 1); listPane.Children.Add(_drafts);
         _rowsScroll.Content = new StackPanel { Children = { _emptyList, _repeater } };
         var rowsHost = SlimScroll.Wrap(_rowsScroll);

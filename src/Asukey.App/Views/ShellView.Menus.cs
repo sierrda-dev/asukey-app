@@ -113,8 +113,23 @@ public sealed partial class ShellView
         var label = !active ? T("Filtrer") : string.Join(", ", new[] { _category != null ? Ui.CategoryLabel(_category) : null, _only != null ? OnlyLabel(_only) : null }.Where(x => x != null));
         NameSort();
         var ink = active ? Theme.AccentText : Theme.Ink2;
-        _filterButton.Content = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis };
+        _filterLabel = new TextBlock { Text = label, FontSize = Theme.Body, Foreground = ink, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+        _filterButton.Content = _filterLabel;
         AutomationProperties.SetName(_filterButton, active ? T("Filtre : {0}", label) : T("Filtrer"));
+        ToolTipService.SetToolTip(_filterButton, active ? label : null);
+        FitListHead();
+    }
+
+    /// <summary>Le titre de la liste reste entier ; le libellé du filtre prend ce qui reste, avec points de suspension.</summary>
+    private void FitListHead()
+    {
+        if (_filterLabel == null || _listHead.ActualWidth <= 0) return;
+        _listTitle.Measure(new Windows.Foundation.Size(double.PositiveInfinity, Theme.HeaderHeight));
+        var titleW = _listTitle.DesiredSize.Width;
+        var sortW = _sortButton.ActualWidth > 0 ? _sortButton.ActualWidth : 32;
+        var room = _listHead.ActualWidth - _listHead.Padding.Left - _listHead.Padding.Right - titleW - sortW - 16;
+        _filterLabel.MaxWidth = Math.Max(40, Math.Min(130, room - 20));
+        _listTitle.MaxWidth = Math.Max(80, _listHead.ActualWidth - _listHead.Padding.Left - _listHead.Padding.Right - sortW - 48);
     }
 
     /// <summary>

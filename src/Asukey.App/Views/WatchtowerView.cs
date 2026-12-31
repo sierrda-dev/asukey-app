@@ -226,7 +226,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private static Grid Blocks(int ok, int total, int from)
     {
         var on = Theme.HighContrast ? Theme.Ink : Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
-        Brush off = Theme.HighContrast ? Theme.Muted : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x38 : (byte)0x24);
+        Brush off = Theme.HighContrast ? Theme.Muted : Theme.BlockIdle;
         var g = new Grid { Height = 20, Margin = new Thickness(6, 0, 6, 0) };
         void Block(int column, double weight, Brush brush)
         {

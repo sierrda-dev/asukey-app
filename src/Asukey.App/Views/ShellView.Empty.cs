@@ -20,6 +20,13 @@ public sealed partial class ShellView
         StopOtpTimers(); _selected = null; EndBulk();
         HighlightSelection(); UpdateSuki();
         if (_narrowDetail) { _narrowDetail = false; ApplyBrowseLayout(); } // fenêtre étroite : rien à afficher, la liste revient
+        // Liste vide (archives, corbeille, recherche) : le panneau reprend cet état, sans inviter à choisir une fiche
+        // ni montrer des éléments ouverts récemment qui n'appartiennent pas à cette liste.
+        if (_itemIds.Count == 0)
+        {
+            ShowEmptyListDetail();
+            return;
+        }
         // Une invitation, deux raccourcis et les éléments ouverts récemment, sans illustration (1.0.0).
         var panel = new StackPanel { Spacing = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420, Margin = new Thickness(24) };
         var title = Ui.Text(T("Sélectionne un élément"), 18, bold: true); title.HorizontalAlignment = HorizontalAlignment.Center;
@@ -51,6 +58,28 @@ public sealed partial class ShellView
         _detail.Content = SlimScroll.Wrap(new ScrollViewer { Content = panel });
         if (fromItem) Motion.Enter(_detail.Content as UIElement, Motion.SwapMs, 4);
         AutomationProperties.SetName(_detail, T("Aucun élément sélectionné"));
+    }
+
+    /// <summary>Fiche quand la liste n'a aucun élément : même message que la liste, sans raccourcis ni récents.</summary>
+    private void ShowEmptyListDetail()
+    {
+        var heading = Query.Length > 0 ? T("Aucun résultat") : _filter == "trash" ? T("La corbeille est vide") : _filter == "archived" ? T("Aucun élément archivé") : T("Aucun élément");
+        var detail = Query.Length > 0 ? T("Rien ne correspond à « {0} ».", Query) : "";
+        var panel = new StackPanel { Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 420, Margin = new Thickness(24) };
+        var icon = Ui.Icon(Query.Length > 0 ? "" : _filter == "trash" ? "" : _filter == "archived" ? "\uE7B8" : "", 40, Theme.Muted);
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        panel.Children.Add(icon);
+        var title = Ui.Text(heading, 18, bold: true); title.HorizontalAlignment = HorizontalAlignment.Center; title.TextAlignment = TextAlignment.Center;
+        panel.Children.Add(title);
+        if (detail.Length > 0)
+        {
+            var line = Ui.Text(detail, 13, muted: true); line.HorizontalAlignment = HorizontalAlignment.Center; line.TextAlignment = TextAlignment.Center;
+            panel.Children.Add(line);
+        }
+        var fromItem = _detail.Content is ItemDetail;
+        _detail.Content = SlimScroll.Wrap(new ScrollViewer { Content = panel });
+        if (fromItem) Motion.Enter(_detail.Content as UIElement, Motion.SwapMs, 4);
+        AutomationProperties.SetName(_detail, heading);
     }
 
     /// <summary>Raccourci cliquable : touches dans une capsule, puis leur action.</summary>

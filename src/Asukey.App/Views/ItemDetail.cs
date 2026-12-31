@@ -536,7 +536,7 @@ public sealed class ItemDetail : Grid
         {
             var s = steps[i];
             var isAction = i == actionAt;
-            var bar = new Border { Height = 4, CornerRadius = Theme.Pill(4), Background = s.On ? s.Color : Theme.Line2, Margin = new Thickness(0, 0, 0, 12) };
+            var bar = new Border { Height = 4, CornerRadius = Theme.Pill(4), Background = s.On ? s.Color : Theme.IdleBar, Margin = new Thickness(0, 0, 0, 12) };
             var sign = new Border
             {
                 Width = 32, Height = 32, CornerRadius = new CornerRadius(10), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),

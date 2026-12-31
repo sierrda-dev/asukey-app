@@ -245,7 +245,19 @@ internal static class Ui
     {
         var sv = new ScrollViewer { Content = new Border { Padding = new Thickness(0, 0, 16, 0), Child = content }, MaxHeight = maxHeight };
         if (minWidth > 0) sv.MinWidth = minWidth;
-        return SlimScroll.Wrap(sv);
+        var host = SlimScroll.Wrap(sv);
+        // La zone qui défile s'arrête au-dessus du pied « Fermer » : trop haute, la dernière ligne passait dessous.
+        void Fit()
+        {
+            if (host.XamlRoot is not { } root) return;
+            var room = Math.Clamp(root.Size.Height - 220, 160, maxHeight);
+            if (Math.Abs(sv.MaxHeight - room) < 0.5) return;
+            sv.MaxHeight = room;
+            host.MaxHeight = room;
+        }
+        host.Loaded += (_, _) => Fit();
+        host.SizeChanged += (_, _) => Fit();
+        return host;
     }
 
     public static Border Card(UIElement child, double padding = 16) => new()
