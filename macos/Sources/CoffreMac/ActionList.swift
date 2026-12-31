@@ -31,7 +31,7 @@ struct ActionList: View {
     let rows: [MenuRow]
     @StateObject private var keys = MenuKeys()
 
-    static let width: CGFloat = 268
+    static let width: CGFloat = 296
     private static let rowHeight: CGFloat = 36
 
     /// Hauteur de la liste, sans défilement.

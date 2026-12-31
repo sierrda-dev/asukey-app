@@ -443,8 +443,14 @@ struct SignInPath: View {
                 }
                 Text(security.line).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            HStack(alignment: .top, spacing: 14) {
-                ForEach(steps.indices, id: \.self) { column(steps[$0]).frame(maxWidth: .infinity, alignment: .leading) }
+            // Fiche étroite : l'icône passe au-dessus du nom, qui reste entier.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(steps.indices, id: \.self) { column(steps[$0], stacked: false).frame(minWidth: 134, maxWidth: .infinity, alignment: .leading) }
+                }
+                HStack(alignment: .top, spacing: 10) {
+                    ForEach(steps.indices, id: \.self) { column(steps[$0], stacked: true).frame(maxWidth: .infinity, alignment: .leading) }
+                }
             }
         }
         .padding(18)
@@ -462,10 +468,11 @@ struct SignInPath: View {
 
     /// Barre de couleur, icône, nom et état.
     @ViewBuilder
-    private func column(_ s: Step) -> some View {
+    private func column(_ s: Step, stacked: Bool) -> some View {
+        let place = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
         let body = VStack(alignment: .leading, spacing: 10) {
             Capsule().fill(s.on ? s.color : Theme.idleBar).frame(height: 4)
-            HStack(spacing: 10) {
+            place {
                 Image(systemName: s.symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(s.on ? Theme.stepInk : .secondary)
                     .frame(width: 32, height: 32)
                     .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(s.on ? s.color : Color.primary.opacity(0.07)))

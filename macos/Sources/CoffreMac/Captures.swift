@@ -94,7 +94,7 @@ enum Captures {
             NotificationCenter.default.post(name: .asukeySearch, object: nil)
             model.search = "nébula"
             await shot(main, out, "\(theme)-9-recherche")
-            (main?.firstResponder as? NSTextView)?.insertNewline(nil)
+            (main?.firstResponder as? NSTextView)?.doCommand(by: #selector(NSResponder.insertNewline(_:)))
             try? await Task.sleep(nanoseconds: 300_000_000)
             print("Entrée ouvre le premier résultat : \(model.openId != nil && model.openId == model.displayed.first?.id ? "ok" : "raté")")
             model.search = "introuvable"

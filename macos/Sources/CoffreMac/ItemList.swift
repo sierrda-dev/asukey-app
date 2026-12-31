@@ -21,6 +21,7 @@ struct ItemList: View {
         VStack(spacing: 0) {
             ListHeader()
             if model.searchQuery.hasFilters { SearchFilterBar() }
+            ScrollViewReader { page in
             List(selection: Binding(get: { model.selections }, set: { model.select($0) })) {
                 ForEach(grouped(list)) { g in
                     Section {
@@ -41,6 +42,10 @@ struct ItemList: View {
             .listStyle(.inset)
             // Changer l'ordre : les lignes glissent à leur place (un réglage enregistré change hors de `withAnimation`).
             .animation(Motion.move, value: sort + String(reverse))
+            // Un nouvel ordre se lit depuis le haut : la liste garderait sinon la ligne qu'elle montrait.
+            .onChange(of: sort + String(reverse)) { _ in
+                DispatchQueue.main.async { if let first = model.displayed.first { page.scrollTo(first.id, anchor: .bottom) } }
+            }
             .environment(\.defaultMinListHeaderHeight, 22)
             .scrollContentBackground(.hidden)
             // Suppr dans la liste : à la corbeille, avec « Annuler ». Pas dans la corbeille elle-même : là, c'est définitif.
@@ -60,6 +65,7 @@ struct ItemList: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
             .overlay { if list.isEmpty { EmptyList() } }
+            }
         }
         .background(Theme.list)
         .onExitCommand { if model.bulkActive { model.clearSelection() } }

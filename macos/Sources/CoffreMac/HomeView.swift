@@ -425,7 +425,8 @@ struct HomeSettings: View {
                 }
                 .padding(.trailing, 4)
             }
-            .frame(maxHeight: 420)
+            // Hauteur donnée : une feuille prendrait sinon la plus petite, et la liste disparaîtrait.
+            .frame(height: min(440, CGFloat(model.home.order.count) * 41 + 48 + max(44, CGFloat(pins.count) * 44)))
             .tint(Theme.control)
         } actions: {
             Button("Oublier les éléments ouverts récemment") { withAnimation(Motion.move) { model.home.forgetViewed() } }
