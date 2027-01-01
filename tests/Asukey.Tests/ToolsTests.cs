@@ -203,6 +203,10 @@ public static class ToolTests
             Assert.Equal("Desbloquear", Strings.T("Déverrouiller")); Assert.Equal("0 elementos", Strings.Plural(0, "{0} élément", "{0} éléments"));
             Assert.Equal("«Wi-Fi» caduca pronto", Strings.T("« {0} » expire bientôt", "Wi-Fi"));
             Assert.Equal("es-ES", Strings.Culture.Name);
+            // Le temps pour casser un mot de passe se dit en entier dans la langue choisie, quelle que soit sa durée.
+            for (var bits = 0; bits < 200; bits++) Assert.True(!Strength.CrackTime(bits).Contains("cass"), Strength.CrackTime(bits));
+            Assert.Equal("se descifra al instante", Strength.CrackTime(10));
+            Assert.Equal("millones de siglos para descifrarla", Strength.CrackTime(190));
         }
         finally { Strings.Language = "fr"; }
         Assert.Equal("es", Strings.For("es")); Assert.Equal("en", Strings.For("de")); Assert.Equal("fr", Strings.For("fr"));

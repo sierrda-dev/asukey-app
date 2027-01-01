@@ -491,7 +491,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         }));
         Row(T("Noms d'utilisateur"), T("Proposés à la création d'un compte."),
             Ui.Combo(new[] { ("words", T("Deux mots et un nombre")), ("random", T("Caractères aléatoires")), ("alias", T("Alias de mon e-mail")), ("service", T("Alias du service d'e-mail")) }, st.UsernameMode, v => { st.UsernameMode = v; Save(); }));
-        var alias = new TextBox { Text = st.AliasEmail, PlaceholderText = "prenom@exemple.fr", Width = 260 };
+        var alias = new TextBox { Text = st.AliasEmail, PlaceholderText = T("prenom@exemple.fr"), Width = 260 };
         alias.LostFocus += (_, _) => { st.AliasEmail = alias.Text.Trim(); Save(); };
         Row(T("Adresse de base des alias"), T("Crée des adresses « prenom+site@exemple.fr ». Les messages arrivent dans ta boîte et tu sais quel site a divulgué ton adresse."), alias);
         BuildAliasSettings(st);

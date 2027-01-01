@@ -1,6 +1,7 @@
 ﻿using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Asukey.Core.L10n;
 using Asukey.Core.Model;
 using Asukey.Core.Vault;
 
@@ -230,15 +231,24 @@ public static partial class Strength
     public static string CrackTime(int bits)
     {
         var s = Math.Pow(2, bits) / 2 / 1e10;
-        if (s < 1) return "cassé instantanément";
-        (double d, string n)[] u = [(3153600000, "siècle"), (31536000, "an"), (2592000, "mois"), (86400, "jour"), (3600, "heure"), (60, "minute"), (1, "seconde")];
-        foreach (var (d, n) in u)
+        if (s < 1) return Strings.T("cassé instantanément");
+        // Une phrase entière par unité : l'ordre des mots et le pluriel changent d'une langue à l'autre.
+        (double d, string one, string many)[] u =
+        [
+            (3153600000, "≈ {0} siècle pour le casser", "≈ {0} siècles pour le casser"),
+            (31536000, "≈ {0} an pour le casser", "≈ {0} ans pour le casser"),
+            (2592000, "≈ {0} mois pour le casser", "≈ {0} mois pour le casser"),
+            (86400, "≈ {0} jour pour le casser", "≈ {0} jours pour le casser"),
+            (3600, "≈ {0} heure pour le casser", "≈ {0} heures pour le casser"),
+            (60, "≈ {0} minute pour le casser", "≈ {0} minutes pour le casser"),
+            (1, "≈ {0} seconde pour le casser", "≈ {0} secondes pour le casser"),
+        ];
+        if (s / u[0].d > 1e6) return Strings.T("des millions de siècles pour le casser");
+        foreach (var (d, one, many) in u)
         {
             if (s < d) continue;
-            var v = s / d;
-            if (n == "siècle" && v > 1e6) return "des millions de siècles pour le casser";
-            var r = Math.Round(v);
-            return $"≈ {r:N0} {n}{(r > 1 && n != "mois" ? "s" : "")} pour le casser";
+            var r = Math.Round(s / d);
+            return Strings.T(r > 1 ? many : one, r.ToString("N0", Strings.Culture));
         }
         return "";
     }

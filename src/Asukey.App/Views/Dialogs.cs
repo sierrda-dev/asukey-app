@@ -105,7 +105,7 @@ internal static class Dialogs
             pin.Visibility = mode.SelectedIndex == 2 ? Visibility.Visible : Visibility.Collapsed;
             output.Text = Generator.Generate(o);
             var s = Strength.Evaluate(output.Text);
-            strength.Text = $"{T(s.Label)} · {s.Bits} bits · {T(Strength.CrackTime(s.Bits))}";
+            strength.Text = $"{T(s.Label)} · {s.Bits} bits · {Strength.CrackTime(s.Bits)}";
         }
         mode.SelectionChanged += (_, _) => Regenerate();
         foreach (var sl in new[] { length, words, pin }) sl.ValueChanged += (_, _) => Regenerate();

@@ -348,6 +348,6 @@ sealed class StrengthMeter
         var color = r.Score >= 3 ? Ui.Good(c) : r.Score == 2 ? Ui.StepTwoFactor(c) : r.Score == 1 ? Ui.Warn(c) : Ui.Error(c);
         var on = pw.Length == 0 ? 0 : Math.Max(1, r.Score);
         for (var i = 0; i < 4; i++) bars[i].Background = Ui.Round(c, i < on ? color : Ui.ContainerHigh(c), 3);
-        label.Text = pw.Length == 0 ? " " : $"{T(r.Label)} · {T(Strength.CrackTime(r.Bits))}";
+        label.Text = pw.Length == 0 ? " " : $"{T(r.Label)} · {Strength.CrackTime(r.Bits)}";
     }
 }
