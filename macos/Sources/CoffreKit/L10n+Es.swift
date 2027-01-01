@@ -1023,6 +1023,7 @@ let spanishTable = #"""
 "Ne plus proposer": "No volver a proponer",
 "Ne plus signaler ce problème pour cet élément": "No volver a avisar de este problema para este elemento",
 "Nom": "Apellidos",
+"Nom du coffre": "Nombre de la caja fuerte",
 "nom": "apellidos",
 "Nom d'utilisateur": "Nombre de usuario",
 "nom d'utilisateur": "nombre de usuario",

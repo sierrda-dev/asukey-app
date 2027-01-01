@@ -52,6 +52,9 @@ public enum Lang {
     /// Dates et nombres dans la langue de l'app.
     public static var locale: Locale { Locale(identifier: current == "en" ? "en_GB" : current == "es" ? "es_ES" : "fr_FR") }
 
+    /// Revenir sur ce qui vient d'être fait : « Annuler » en français, comme pour fermer une fenêtre, mais un autre mot ailleurs.
+    public static var undo: String { current == "en" ? "Undo" : current == "es" ? "Deshacer" : "Annuler" }
+
     static var table: [String: String]? { current == "en" ? en : current == "es" ? es : nil }
     static let en = read(englishTable)
     static let es = read(spanishTable)

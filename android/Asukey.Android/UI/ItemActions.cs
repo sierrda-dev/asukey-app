@@ -104,7 +104,7 @@ static class ItemActions
             Add(T("Mettre à la corbeille"), Resource.Drawable.ms_delete, () =>
             {
                 s.Trash(it.Id);
-                Ui.Snack(anchor, T("« {0} » mis à la corbeille", it.Title), T("Annuler"), () => App.Session?.Restore(it.Id));
+                Ui.Snack(anchor, T("« {0} » mis à la corbeille", it.Title), Asukey.Core.L10n.Strings.Undo, () => App.Session?.Restore(it.Id));
             });
         }
 

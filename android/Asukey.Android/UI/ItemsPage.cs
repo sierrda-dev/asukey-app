@@ -1360,7 +1360,7 @@ sealed class ItemsPage
         var ids = items.Select(i => i.Id).ToList();
         foreach (var id in ids) App.Session!.Trash(id);
         EndSelection();
-        Ui.Snack(View, ids.Count == 1 ? T("« {0} » mis à la corbeille", items[0].Title) : T("{0} éléments dans la corbeille.", ids.Count), T("Annuler"), () =>
+        Ui.Snack(View, ids.Count == 1 ? T("« {0} » mis à la corbeille", items[0].Title) : T("{0} éléments dans la corbeille.", ids.Count), Asukey.Core.L10n.Strings.Undo, () =>
         {
             if (App.Session is { } s) foreach (var id in ids) s.Restore(id);
         });

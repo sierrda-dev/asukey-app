@@ -139,7 +139,7 @@ public extension Item {
         func add(_ id: String, _ label: String, _ a: String, _ b: String, secret: Bool = false) {
             if a != b { out.append(ItemDifference(id: id, label: label, mine: a, other: b, secret: secret)) }
         }
-        add("title", L("Nom").lowercased(), title, other.title)
+        add("title", L("Titre").lowercased(), title, other.title)
         add("category", L("catégorie"), category.label, other.category.label)
         for f in category.fields { add("field." + f.key, f.label, field(f.key), other.field(f.key), secret: f.secret) }
         let listed = Set(category.fields.map(\.key))

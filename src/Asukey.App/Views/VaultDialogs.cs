@@ -232,7 +232,7 @@ internal static class VaultDialogs
 
         if (!v.Shared || v.IsOwner)
         {
-            var name = new TextBox { Header = T("Nom"), Text = v.Name };
+            var name = new TextBox { Header = T("Nom du coffre"), Text = v.Name };
             panel.Children.Add(name);
             panel.Children.Add(Ui.H(8,
                 Ui.Button(T("Renommer"), () => _ = Run(async () => { await host.VaultAsync(() => s.RenameVault(v.Id, name.Text.Trim(), v.Color)); })),

@@ -227,7 +227,7 @@ internal sealed partial class Suki : Grid
         if (now == null) { _talk.Visibility = Visibility.Collapsed; _bubble.Child = null; _talk.Wear(null, 0); return; }
 
         var message = _message;
-        if (message is { } say) Fill(say.Mood, say.Text, null, say.Undo == null ? null : T("Annuler"), () => { _timer.Stop(); _message = null; _undo = null; Refresh(); say.Undo?.Invoke(); }, null);
+        if (message is { } say) Fill(say.Mood, say.Text, null, say.Undo == null ? null : Asukey.Core.L10n.Strings.Undo, () => { _timer.Stop(); _message = null; _undo = null; Refresh(); say.Undo?.Invoke(); }, null);
         else if (_unsaved != null && !_quiet) Fill(Mood.Worried, T("Pas encore enregistré"), T("{0} asukey réessaie tout seul, ne le ferme pas.", _unsaved), null, () => { }, null);
         else if (_open is { } advice)
             Fill(advice.Mood, advice.Title, advice.Detail, advice.Action, () => { _open = null; Refresh(); advice.Go?.Invoke(); }, Close);

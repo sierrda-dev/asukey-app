@@ -19,6 +19,9 @@ public static partial class Strings
 
     private static string Detect() => For(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
 
+    /// <summary>Revenir sur ce qui vient d'être fait : « Annuler » en français, comme pour fermer une fenêtre, mais un autre mot ailleurs.</summary>
+    public static string Undo => _lang switch { "en" => "Undo", "es" => "Deshacer", _ => "Annuler" };
+
     private static Dictionary<string, string>? Table => _lang switch { "en" => En, "es" => Es, _ => null };
 
     public static string T(string fr) => Table is { } table && table.TryGetValue(fr, out var text) ? text : Unbreakable(fr);

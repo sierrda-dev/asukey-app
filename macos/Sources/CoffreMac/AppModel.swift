@@ -1144,7 +1144,7 @@ final class AppModel: ObservableObject {
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
     func trash(_ item: Item) {
         guard removing({ try $0.moveToTrash(item.id) }) else { return }
-        show(L("Élément dans la corbeille"), undo: ToastAction(label: L("Annuler")) { [weak self] in
+        show(L("Élément dans la corbeille"), undo: ToastAction(label: Lang.undo) { [weak self] in
             if self?.run(nil, { try $0.restore(item.id) }) == true { self?.reopen(item.id) }
         })
     }
@@ -1165,7 +1165,7 @@ final class AppModel: ObservableObject {
     }
     func archive(_ item: Item, _ on: Bool) {
         guard removing({ try $0.setArchived(item.id, on) }) else { return }
-        show(on ? L("Élément archivé") : L("Élément sorti des archives"), undo: on ? ToastAction(label: L("Annuler")) { [weak self] in
+        show(on ? L("Élément archivé") : L("Élément sorti des archives"), undo: on ? ToastAction(label: Lang.undo) { [weak self] in
             if self?.run(nil, { try $0.setArchived(item.id, false) }) == true { self?.reopen(item.id) }
         } : nil)
     }
@@ -1189,7 +1189,7 @@ final class AppModel: ObservableObject {
         guard !list.isEmpty else { return }
         let ids = list.map(\.id)
         guard removing({ v in try v.batch { for id in ids { try v.moveToTrash(id) } } }) else { return }
-        show(ids.count == 1 ? L("Élément dans la corbeille") : L("\(ids.count) éléments dans la corbeille"), undo: ToastAction(label: L("Annuler")) { [weak self] in
+        show(ids.count == 1 ? L("Élément dans la corbeille") : L("\(ids.count) éléments dans la corbeille"), undo: ToastAction(label: Lang.undo) { [weak self] in
             self?.bulk { v in for id in ids { try v.restore(id) } }
         })
     }
@@ -1214,7 +1214,7 @@ final class AppModel: ObservableObject {
         guard !list.isEmpty else { return }
         let ids = list.map(\.id)
         guard removing({ v in try v.batch { for id in ids { try v.setArchived(id, on) } } }) else { return }
-        show(on ? L("Éléments archivés") : L("Éléments sortis des archives"), undo: on ? ToastAction(label: L("Annuler")) { [weak self] in
+        show(on ? L("Éléments archivés") : L("Éléments sortis des archives"), undo: on ? ToastAction(label: Lang.undo) { [weak self] in
             self?.bulk { v in for id in ids { try v.setArchived(id, false) } }
         } : nil)
     }
@@ -1329,7 +1329,7 @@ final class AppModel: ObservableObject {
         let id = item.id
         guard run(nil, { try $0.setAlertIgnored(id, kind, true) }) else { return }
         let leaked = kind == "breached" && breached?.remove(id) != nil
-        show(kind == "twofa" || kind == "passkey" ? L("Suggestion ignorée") : L("Alerte ignorée"), undo: ToastAction(label: L("Annuler")) { [weak self] in
+        show(kind == "twofa" || kind == "passkey" ? L("Suggestion ignorée") : L("Alerte ignorée"), undo: ToastAction(label: Lang.undo) { [weak self] in
             self?.run(nil) { try $0.setAlertIgnored(id, kind, false) }
             if leaked { self?.breached?.insert(id) }
         })

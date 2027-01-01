@@ -370,7 +370,7 @@ static class Flows
     {
         if (App.Session is not { } s) return;
         var existing = vaultId == null ? null : s.Vaults.FirstOrDefault(v => v.Id == vaultId);
-        var name = await Ui.PromptAsync(a, existing == null ? T("Nouveau coffre") : T("Renommer le coffre"), T("Nom"), existing?.Name ?? "");
+        var name = await Ui.PromptAsync(a, existing == null ? T("Nouveau coffre") : T("Renommer le coffre"), T("Nom du coffre"), existing?.Name ?? "");
         if (string.IsNullOrWhiteSpace(name)) return;
         var colors = VaultLook.Colors;
         var colorPick = await Ui.ChoiceAsync(a, T("Couleur"), [T("Bleu"), T("Violet"), T("Rouge"), T("Orange"), T("Vert"), T("Turquoise"), T("Rose"), T("Gris")],

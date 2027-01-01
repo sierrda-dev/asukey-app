@@ -133,7 +133,7 @@ struct VaultSheet: View {
             if let v = model.vault, let ref {
                 Form {
                     Section(L("Coffre")) {
-                        TextField(L("Nom"), text: $name)
+                        TextField(L("Nom du coffre"), text: $name)
                         LabeledContent(L("Couleur")) { Swatches(selection: $color, presets: Theme.vaultChoices(ref.color), custom: false) }
                         LabeledContent(L("Icône")) { iconChoice(ref) }
                         if !ref.shared || v.canEdit(ref.id) {
