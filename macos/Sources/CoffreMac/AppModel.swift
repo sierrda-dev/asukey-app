@@ -193,6 +193,13 @@ final class AppModel: ObservableObject {
 
     /// Pourquoi les dernières modifications ne sont pas encore dans le fichier du coffre (nouvel essai toutes les 5 secondes).
     @Published private(set) var unsaved: String?
+    /// Synchronisation directe du coffre ouvert (1.0.2), et ce qu'elle a fait depuis l'ouverture.
+    private(set) var direct: DirectService?
+    @Published private(set) var directDevices: [String: Date] = [:]
+    @Published private(set) var directError: String?
+    /// Nombre d'appareils qui ont reçu le coffre : referme la feuille du code.
+    @Published private(set) var directJoined = 0
+    private var directKnown: Set<String> = []
     /// Touch ID en cours : Suki regarde, et l'écran verrouillé ne montre rien d'autre.
     @Published var scanning = false
     /// Coffre qu'on vient de verrouiller : Touch ID ne se relance pas aussitôt de lui-même.
@@ -204,6 +211,7 @@ final class AppModel: ObservableObject {
     @AppStorage("clipboardSeconds") var clipboardSeconds = 30
     @AppStorage("lockOnSleep") var lockOnSleep = true
     @AppStorage("touchID") var touchIDEnabled = false
+    @AppStorage("directSync") private(set) var directSync = false
     @AppStorage("lockShowPhoto") var lockShowPhoto = true
     @AppStorage("lockPhoto") var lockPhoto = ""
     @AppStorage("updatesCheck") var updatesCheck = true
@@ -397,7 +405,46 @@ final class AppModel: ObservableObject {
         }
         phase = .unlocked
         backupIfDue()
+        startDirect()
     }
+
+    // MARK: Synchronisation directe
+
+    func setDirectSync(_ on: Bool) {
+        directSync = on
+        if on { startDirect() } else { stopDirect() }
+    }
+
+    private func startDirect() {
+        #if !CAPTURES
+        guard directSync, direct == nil, let v = vault else { return }
+        directKnown = conflictKeys(v)
+        let d = DirectService(vault: v, device: Vault.deviceName)
+        d.onSynced = { [weak self] r in
+            guard let self, self.vault === v else { return }
+            self.directDevices[r.device] = Date()
+            self.directError = nil
+            guard r.changed else { return }
+            self.refresh()
+            let now = self.conflictKeys(v)
+            self.show(now.isSubset(of: self.directKnown) ? "Ton coffre a été mis à jour depuis \(r.device.isEmpty ? "un autre appareil" : r.device)" : Self.twoVersions)
+            self.directKnown = now
+        }
+        d.onJoined = { [weak self] name in
+            self?.directJoined += 1
+            self?.show(name.isEmpty ? "Ton coffre est arrivé sur le nouvel appareil" : "Ton coffre est arrivé sur \(name)")
+        }
+        d.onFailed = { [weak self] e in self?.directError = (e as? LocalizedError)?.errorDescription ?? e.localizedDescription }
+        direct = d
+        #endif
+    }
+
+    private func stopDirect() {
+        direct?.stop(); direct = nil
+        directDevices = [:]; directError = nil
+    }
+
+    private static let twoVersions = "Une fiche a été modifiée sur deux appareils : asukey garde les deux versions"
 
     // MARK: Sauvegardes
 
@@ -442,6 +489,7 @@ final class AppModel: ObservableObject {
             try? v.save()
             if let why = v.unsaved { error = "Les dernières modifications n'ont pas pu être enregistrées. \(why)" }
         }
+        stopDirect()
         Self.eraseOpenedAttachments()
         travelAsked = false
         refusalsSeen = 0
@@ -573,8 +621,9 @@ final class AppModel: ObservableObject {
         let known = conflictKeys(v)
         if (try? v.syncFromDisk()) == true {
             refresh()
-            show(conflictKeys(v).isSubset(of: known) ? "Ton coffre a été mis à jour depuis un autre appareil" : "Une fiche a été modifiée sur deux appareils : asukey garde les deux versions")
+            show(conflictKeys(v).isSubset(of: known) ? "Ton coffre a été mis à jour depuis un autre appareil" : Self.twoVersions)
         }
+        directKnown = conflictKeys(v)
         refusalsSeen = v.refusedWrites
         askTravel(v)
         guard vault === v else { return }

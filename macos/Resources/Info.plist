@@ -18,6 +18,10 @@
 	<key>NSHighResolutionCapable</key><true/>
 	<key>NSHumanReadableCopyright</key><string>© 2026 asukey</string>
 	<key>NSFaceIDUsageDescription</key><string>asukey utilise Touch ID pour se déverrouiller sans saisir le mot de passe maître.</string>
+	<!-- Synchronisation directe (1.0.2) : seulement si elle est activée dans les Réglages, ou pour recevoir un coffre. -->
+	<key>NSLocalNetworkUsageDescription</key><string>asukey synchronise ton coffre chiffré en direct avec tes autres appareils, sur ton réseau local.</string>
+	<key>NSBonjourServices</key><array><string>_asukey._tcp</string></array>
+	<key>NSCameraUsageDescription</key><string>asukey lit le QR code affiché par ton autre appareil pour recevoir ton coffre.</string>
 	<!-- Siri : le deuxième nom « Suki » (INAlternativeAppNames, prononcé « souki ») reviendra avec elle. -->
 	<key>CFBundleDocumentTypes</key>
 	<array>

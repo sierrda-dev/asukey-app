@@ -829,6 +829,39 @@ public final class Vault: @unchecked Sendable {
         return (file, remote)
     }
 
+    // MARK: Synchronisation directe (1.0.2)
+
+    /// Clé qui prouve à un autre appareil que celui-ci a le même coffre ouvert. Voir DirectChannel.
+    var directKey: Data { DirectChannel.syncKey(dek) }
+
+    /// Le coffre chiffré tel qu'il est maintenant, même si son fichier attend d'être écrit, et l'empreinte de ses dates.
+    func directSnapshot() throws -> (file: Data, digest: String) {
+        _ = try? mergeIfChangedOnDisk() // l'état en mémoire reste bon à envoyer
+        return (try VaultFile.encrypt(Data(data.serialized().utf8), dek: dek, kdf: kdfJSON, wrap: wrap, recovery: recovery), directDigest())
+    }
+
+    /// Fusionne un exemplaire reçu directement d'un autre appareil, puis enregistre si des données ont changé (MergeFrom sous
+    /// Windows). Mode voyage changé là-bas : refusé, pour n'écraser aucun des deux états.
+    func mergeDirect(_ bytes: Data) throws -> Bool {
+        let local = try mergeIfChangedOnDisk()
+        let file = try VaultFile.parse(bytes)
+        guard let plain = try? file.decrypt(dataKey: dek) else { throw VaultError("SYNC_OTHER", "L'autre appareil a un autre coffre.") }
+        guard let remote = try? JSON.parse(plain), remote.object != nil else { throw VaultError("FORMAT") }
+        let newer = (remote["updated"]?.int64 ?? 0) > seenUpdated
+        if newer && Vault.travelKey(data) != Vault.travelKey(remote) {
+            throw VaultError("TRAVEL_CONFLICT", "Le Mode voyage a changé sur l'autre appareil : la synchronisation directe attend qu'il soit dans le même état ici.")
+        }
+        let keys = adoptKeys(file, remote: remote, remoteNewer: newer)
+        guard Merge.merge(local: &data, remote: remote, remoteNewer: newer) || keys || local else { return false }
+        do { try write() }
+        catch {
+            hasPendingWrite = true
+            guard Vault.keepsUnsaved else { throw error }
+            unsaved = SaveErrors.explain(error, url: url)
+        }
+        return true
+    }
+
     private static func travelKey(_ j: JSON) -> String? {
         guard let t = j["travel"], t != .null else { return nil }
         return t["archiveId"]?.string ?? ""

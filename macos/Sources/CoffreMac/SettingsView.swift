@@ -30,6 +30,7 @@ struct SettingsView: View {
         ("Compte et données", [
             Pane(id: "compte", title: "Compte", symbol: "person.crop.circle"),
             Pane(id: "coffres", title: "Coffres et partage", symbol: "person.2"),
+            Pane(id: "appareils", title: "Appareils", symbol: "laptopcomputer.and.iphone"),
             Pane(id: "sauvegardes", title: "Sauvegardes", symbol: "externaldrive"),
             Pane(id: "import", title: "Importer et exporter", symbol: "arrow.up.arrow.down"),
             Pane(id: "urgence", title: "Accès d'urgence", symbol: "cross.case"),
@@ -117,6 +118,7 @@ struct SettingsView: View {
         case "confidentialite": PrivacyTab()
         case "urgence": EmergencyTab()
         case "coffres": VaultsTab()
+        case "appareils": DevicesTab()
         case "sauvegardes": BackupsTab()
         case "import": ImportTab()
         case "voyage": TravelTab()

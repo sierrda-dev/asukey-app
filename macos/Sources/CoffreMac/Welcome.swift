@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// du navigateur ni les clés d'accès, que l'app Mac ne propose pas encore.
 @MainActor
 final class Guide: ObservableObject {
-    enum Step { case hello, name, password, again, kit, touchID, importing, logos, done, place, open }
+    enum Step { case hello, name, password, again, kit, touchID, importing, logos, done, place, nearby, open }
     /// Ce que Suki relève dans la réponse, à la place de sa question.
     enum Remark: Equatable { case empty, short, weak, idea, different, answered, wrong(String), failed(String, String) }
 
@@ -23,6 +23,11 @@ final class Guide: ObservableObject {
     @Published var secretKey = ""
     @Published var phrase = ""
     @Published var file: URL?
+    /// Code affiché par l'autre appareil, et où le joindre quand il vient du QR code.
+    @Published var code = ""
+    private var invite: PairInvite?
+    /// Coffre reçu en Wi-Fi : la synchronisation directe reste active ensuite.
+    private var received = false
     @Published var busy = false
     /// Réponses gardées pour le bilan.
     @Published private(set) var results: [Step: String] = [:]
@@ -54,7 +59,8 @@ final class Guide: ObservableObject {
         if remark == .answered { remark = nil; return }
         switch step {
         case .place: go(.hello)
-        case .open: password = ""; go(.place)
+        case .nearby: code = ""; invite = nil; go(.place)
+        case .open: password = ""; received = false; go(.place)
         default:
             guard let i = order.firstIndex(of: step), i > 0 else { return }
             if step == .again { again = "" }
@@ -97,6 +103,7 @@ final class Guide: ObservableObject {
         busy = true
         defer { busy = false }
         do {
+            if received { model.setDirectSync(true) }
             try await model.adopt(file, password: password, secretKey: secretKey.isEmpty ? nil : secretKey)
             password = ""; secretKey = ""
             model.finishGuide()
@@ -104,6 +111,25 @@ final class Guide: ObservableObject {
             password = ""
             remark = .wrong((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }
+    }
+
+    /// Code du QR : complet, l'autre appareil est joint directement.
+    func scanned(_ i: PairInvite) { code = i.display; invite = i; remark = nil }
+
+    /// Reçoit le coffre de l'appareil qui affiche le code, dans le dossier choisi.
+    func receive() async {
+        guard !busy else { return }
+        guard let typed = PairInvite.normalize(code) else { remark = .short; return }
+        guard let folder = Panels.folder(title: "Où ranger ton coffre sur ce Mac ?") else { return }
+        busy = true
+        defer { busy = false }
+        let known = invite.flatMap { $0.code == typed ? $0 : nil } ?? PairInvite(code: typed, port: 1, addresses: [])
+        do {
+            let got = try await DirectService.join(known, folder: folder, device: Vault.deviceName)
+            file = got.url; received = true
+            code = ""; invite = nil; password = ""; secretKey = ""
+            go(.open)
+        } catch { remark = .failed("Ton coffre n'est pas arrivé.", (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
     }
 
     // MARK: Ce que dit Suki
@@ -150,7 +176,11 @@ final class Guide: ObservableObject {
         case .logos: return say(.curious, "Afficher les logos des sites ?", "Pour les télécharger, asukey envoie seulement le nom du site.")
         case .done:
             return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), "Tout se retrouve plus tard dans les Réglages.")
-        case .place: return say(.curious, "Où est ton coffre ?", "Choisis le dossier synchronisé où il est rangé, puis son fichier .vault.")
+        case .place: return say(.curious, "Où est ton coffre ?", "Choisis le dossier synchronisé où il est rangé, ou reçois-le de ton autre appareil par le réseau local.")
+        case .nearby:
+            if busy { return say(.focused, "asukey cherche ton autre appareil.", "Garde le code affiché là-bas jusqu'à l'arrivée du coffre.") }
+            return remark == .short ? say(.worried, "Ce code n'est pas complet.", "Il fait 16 caractères, affichés par quatre.")
+                : say(.curious, "Quel code affiche ton autre appareil ?", "Là-bas, ouvre les Réglages, « Appareils », puis « Ajouter un appareil ». Les deux doivent être sur le même réseau.")
         case .open:
             if case .wrong(let why) = remark { return say(.worried, "Ce coffre n'a pas pu être ouvert.", why) }
             return busy ? say(.focused, "Ton coffre s'ouvre.", "Un instant.")
@@ -177,7 +207,9 @@ struct WelcomeView: View {
     @FocusState private var focus: Field?
     @State private var recovering = false
 
-    private enum Field { case name, password, again, open }
+    @State private var scanning = false
+
+    private enum Field { case name, password, again, open, code }
 
     /// Hauteur du texte de Suki : sa pilule s'y ajuste.
     @State private var spoken: CGFloat = 60
@@ -237,7 +269,7 @@ struct WelcomeView: View {
             withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) { guide.wide = true }
         }
         .onChange(of: guide.step) { step in
-            let to: Field? = step == .name ? .name : step == .password ? .password : step == .again ? .again : step == .open ? .open : nil
+            let to: Field? = step == .name ? .name : step == .password ? .password : step == .again ? .again : step == .open ? .open : step == .nearby ? .code : nil
             // Le champ vient d'apparaître, et celui d'avant emporte le focus en disparaissant : on le redonne ensuite.
             Task {
                 for pause in [0.05, 0.35] {
@@ -248,6 +280,7 @@ struct WelcomeView: View {
         }
         .onChange(of: guide.says.title) { _ in SukiDock.announce("\(guide.says.title) \(guide.says.detail)") }
         // Une saisie efface la remarque de Suki ; la phrase proposée reste affichée.
+        .onChange(of: guide.code) { _ in if guide.remark != nil { guide.remark = nil } }
         .onChange(of: guide.firstName) { _ in guide.remark = nil }
         .onChange(of: guide.password) { if !$0.isEmpty { guide.remark = nil } }
         .onChange(of: guide.again) { if !$0.isEmpty { guide.remark = nil } }
@@ -342,6 +375,7 @@ struct WelcomeView: View {
                 }
             case .done: summary
             case .place: placeAnswer
+            case .nearby: nearbyAnswer
             case .open: openAnswer
             }
         }
@@ -403,8 +437,24 @@ struct WelcomeView: View {
         let places = Self.places
         return VStack(spacing: 10) {
             if !places.isEmpty { choices { ForEach(places, id: \.name) { p in Button(p.name + "…") { find(in: p.folder) } } } }
-            choices { Button("Choisir un fichier…") { find(in: nil) } }
+            choices {
+                Button("Choisir un fichier…") { find(in: nil) }
+                Button("En Wi-Fi, avec un code") { guide.go(.nearby) }
+            }
         }
+    }
+
+    private var nearbyAnswer: some View {
+        VStack(spacing: 20) {
+            field("Code affiché par l'autre appareil") {
+                TextField("ABCD-EFGH-JKLM-NPQR", text: $guide.code).font(.system(size: 15, design: .monospaced)).focused($focus, equals: .code)
+            }
+            choices {
+                if PairScanner.available { Button("Scanner le QR code…") { scanning = true } }
+                main("Recevoir mon coffre…") { Task { await guide.receive() } }
+            }
+        }
+        .sheet(isPresented: $scanning) { PairScanner { guide.scanned($0) }.modifier(AccentTint()) }
     }
 
     private var openAnswer: some View {

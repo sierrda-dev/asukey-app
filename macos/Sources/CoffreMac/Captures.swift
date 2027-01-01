@@ -172,6 +172,8 @@ enum Captures {
             await stability(model, main, out, theme, vault.deletingLastPathComponent())
             if theme == "light" { await details(model, main, out, theme, vault) }
             await anywhere(model, main, out, theme, password)
+            model.setDirectSync(true) // dans l'app des captures, rien ne part sur le réseau
+            await panel(PairView(invite: PairInvite(code: "ABCDEFGHJKLMNPQR", port: 47923, addresses: ["192.168.1.20"])).environmentObject(model), out, "\(theme)-17-associer")
             if Suki.available { await settingsAway(model, main, out, theme) }
             for tab in SettingsView.groups.flatMap(\.panes).map(\.id) {
                 ProfileFooter.openSettings(tab: tab)
@@ -582,6 +584,7 @@ enum Captures {
         Motion.pace = 1
         await page("bonjour")
         g.go(.place); await page("autre-appareil")
+        g.go(.nearby); await page("code")
         if theme == "light" {
             g.file = folder.appendingPathComponent("asukey-demo.vault"); g.go(.open); await page("ouvrir")
             g.file = nil

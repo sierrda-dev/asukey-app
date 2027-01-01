@@ -10,5 +10,7 @@
 	<array><string>__TEAM__.dev.sierrda.asukey.partage</string></array>
 	<key>keychain-access-groups</key>
 	<array><string>__TEAM__.dev.sierrda.asukey.partage</string></array>
+	<!-- QR code affiché par un autre appareil. -->
+	<key>com.apple.security.device.camera</key><true/>
 </dict>
 </plist>
