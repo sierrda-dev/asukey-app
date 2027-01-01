@@ -53,7 +53,7 @@ internal static class ConflictDialog
         var d = new ContentDialog
         {
             Title = T("Deux versions de « {0} »", it.Title),
-            PrimaryButtonText = T("Garder la version actuelle"), SecondaryButtonText = T("Prendre l'autre"), CloseButtonText = T("Plus tard"),
+            PrimaryButtonText = T("Garder l'actuelle"), SecondaryButtonText = T("Prendre l'autre"), CloseButtonText = T("Plus tard"),
         };
         var body = new StackPanel { MinWidth = 420 };
         body.Children.Add(Ui.Text(T("Cette fiche a été modifiée sur deux appareils avant leur synchronisation. La version que tu ne gardes pas reste dans l'historique."), Theme.Body, muted: true));

@@ -2110,7 +2110,7 @@ public static partial class Strings
         ["Modifiée le {0} par {1}"] = "Edited {0} by {1}",
         ["Nouveau mot de passe proposé"] = "Suggested new password",
         ["Deux versions de « {0} »"] = "Two versions of “{0}”",
-        ["Garder la version actuelle"] = "Keep current version",
+        ["Garder l'actuelle"] = "Keep current version",
         ["Prendre l'autre"] = "Use the other one",
         ["Cette fiche a été modifiée sur deux appareils avant leur synchronisation. La version que tu ne gardes pas reste dans l'historique."] = "This item was edited on two devices before they synced. The version you don't keep stays in the history.",
         ["Il restera {0} à comparer ensuite."] = "Then there will be {0} left to compare.",

@@ -85,7 +85,7 @@ struct ConflictView: View {
         } actions: {
             Button("Plus tard") { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Prendre l'autre") { settle("L'autre version est en place") { try $0.useOtherVersion(item.id, conflict: conflict.id) } }
-            Button("Garder la version actuelle") { settle("Version actuelle gardée") { try $0.keepCurrentVersion(item.id, conflict: conflict.id) } }
+            Button("Garder l'actuelle") { settle("Version actuelle gardée") { try $0.keepCurrentVersion(item.id, conflict: conflict.id) } }
         }
         .frame(height: room)
     }
