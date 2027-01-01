@@ -48,12 +48,12 @@ enum HomeSection: String, CaseIterable, Identifiable {
 }
 
 /// Ordre des rubriques de l'accueil, celles qui sont masquées et celles qui sont repliées, gardés sur cet appareil.
-struct HomeLayout: DynamicProperty {
+struct HomeChoices: DynamicProperty {
     private static let unset = "?"
     @AppStorage("homeOrder4") private var oldOrder = ""
     @AppStorage("homeHidden4") private var oldHidden = "created"
-    @AppStorage("homeOrder5") private var orderRaw = HomeLayout.unset
-    @AppStorage("homeHidden5") private var hiddenRaw = HomeLayout.unset
+    @AppStorage("homeOrder5") private var orderRaw = HomeChoices.unset
+    @AppStorage("homeHidden5") private var hiddenRaw = HomeChoices.unset
     @AppStorage("homeFolded") private var foldedRaw = "frequent"
 
     var order: [HomeSection] {
@@ -80,11 +80,11 @@ struct HomeLayout: DynamicProperty {
 
 // MARK: Accueil
 
-/// Accueil : la pilule de Suki, les champs épinglés, puis une carte par rubrique, à replier d'un toucher. Sur iPad, il prend toute la
+/// Accueil : ce qui est à changer, les champs épinglés, puis une carte par rubrique, à replier d'un toucher. Sur iPad, il prend toute la
 /// largeur à côté de la barre latérale, où sont déjà les coffres.
 struct HomeView: View {
     @EnvironmentObject var model: AppModel
-    private var layout = HomeLayout()
+    private var layout = HomeChoices()
     @State private var customize = false
     @State private var width: CGFloat = 0
     /// Le remplissage n'est pas activé dans iOS.
@@ -104,7 +104,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 14) {
                 if model.offline || model.pendingSave { SyncBanner() }
-                if model.sidebar { title } else { SukiBar() }
+                if model.sidebar { title } else if Suki.available { SukiBar() } else { ToChange() }
                 if empty {
                     ContentUnavailableView {
                         Label("Ton coffre est vide", systemImage: "tray")
@@ -141,7 +141,7 @@ struct HomeView: View {
         .background(Theme.page)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { model.homeTop = $0 }
         .navigationTitle("Accueil")
-        .toolbar(removing: model.sidebar ? .title : nil)   // sur iPad, il est à gauche de Suki
+        .toolbar(removing: model.sidebar ? .title : nil)   // sur iPad, il est dans la page
         .toolbarTitleDisplayMode(model.sidebar ? .inline : .large)
         .refreshable { await model.sync(quiet: false, fetch: true) }
         .sheet(isPresented: $customize) { CustomizeHomeView().environmentObject(model) }
@@ -155,12 +155,13 @@ struct HomeView: View {
         #endif
     }
 
-    /// Sur iPad : le titre et la pilule sur une même ligne, si elle est assez large.
+    /// Sur iPad : le titre et ce qui est à changer sur une même ligne, si elle est assez large.
     private var title: some View {
         let line = width > 620 ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
         return line {
-            Text("Accueil").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, minHeight: SukiBar.height, alignment: .leading)
-            SukiBar().frame(maxWidth: width > 620 ? 400 : .infinity)
+            Text("Accueil").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, minHeight: Suki.available ? SukiBar.height : 52, alignment: .leading)
+            Group { if Suki.available { SukiBar() } else { ToChange() } }.frame(maxWidth: width > 620 ? 400 : .infinity)
         }
     }
 
@@ -177,7 +178,7 @@ struct HomeView: View {
     private func items(_ section: HomeSection) -> [Item] {
         let list: [Item]
         switch section {
-        case .favorites: list = model.list(for: .favorites)
+        case .favorites: list = model.homeFavorites
         case .recent: list = model.recentItems
         case .frequent: list = model.frequentItems
         case .created: list = model.list(for: .all).sorted { $0.created > $1.created }
@@ -191,7 +192,7 @@ struct HomeView: View {
         return VStack(spacing: 0) {
             header(section, open: open)
             if open {
-                Group { if section == .vaults { vaults } else { grid(items(section)) } }
+                Group { if section == .vaults { vaults } else { grid(items(section), favorites: section == .favorites) } }
                     .transition(.opacity)
             }
         }
@@ -238,7 +239,7 @@ struct HomeView: View {
         withAnimation(Motion.pop) { layout.folded.formSymmetricDifference([section]) }
     }
 
-    private func grid(_ items: [Item]) -> some View {
+    private func grid(_ items: [Item], favorites: Bool) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 0) {
             ForEach(items) { item in
                 ItemOpener(id: item.id) {
@@ -255,6 +256,7 @@ struct HomeView: View {
                 }
                 .background { OpenRowTint(id: item.id).padding(.horizontal, -16) }
                 .contextMenu { ItemMenu(item: item) }
+                .modifier(Rearranging(key: item.id, on: favorites) { model.moveFavorite($0, onto: item.id) })
             }
         }
         .padding(.horizontal, 16).padding(.bottom, 6)
@@ -288,6 +290,58 @@ struct HomeView: View {
     }
 }
 
+/// « 3 mots de passe à changer », et de quoi y aller ; un changement commencé passe devant. Rien quand tout va bien.
+private struct ToChange: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let n = model.alertIds.count, started = SukiBar.resume(model)
+        if started != nil || n > 0 {
+            Button { if let started { model.passwordChange = PasswordChangeRequest(itemId: started.id) } else { model.tab = .sentinel } } label: {
+                HStack(spacing: 12) {
+                    Circle().fill(started == nil ? Theme.alert : Theme.waiting).frame(width: 9, height: 9).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(started == nil ? "\(n) mot\(n > 1 ? "s" : "") de passe à changer" : "Changement commencé").font(.body.weight(.semibold))
+                        if let started { Text(started.title).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(1) }
+                    }
+                    Spacer(minLength: 8)
+                    Text(started == nil ? "Voir" : "Reprendre").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 16).frame(minHeight: 34).background(Capsule().fill(Color.primary.opacity(0.07)))
+                }
+                .multilineTextAlignment(.leading)
+                .padding(.leading, 18).padding(.trailing, 9).padding(.vertical, 9)
+                .background(Capsule().fill(Theme.tile))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(started == nil ? "Ouvre la Sentinelle" : "Reprend le changement de mot de passe")
+        }
+    }
+}
+
+/// Ranger à la main : garder le doigt sur une carte ou une ligne, puis la glisser à la place d'une autre.
+private struct Rearranging: ViewModifier {
+    let key: String
+    let on: Bool
+    let drop: (String) -> Void
+    @State private var over = false
+
+    func body(content: Content) -> some View {
+        if on {
+            content
+                .draggable(key)
+                .dropDestination(for: String.self) { keys, _ in
+                    guard let moved = keys.first, moved != key else { return false }
+                    drop(moved)
+                    return true
+                } isTargeted: { over = $0 }
+                .opacity(over ? 0.55 : 1)
+                .animation(Motion.pop, value: over)
+        } else { content }
+    }
+}
+
 // MARK: Champs épinglés
 
 /// Les champs épinglés, côte à côte : ils défilent s'ils ne tiennent pas.
@@ -303,6 +357,7 @@ private struct PinnedCards: View {
                 ForEach(fields) { f in
                     PinnedFieldCard(item: f.item, field: f.field, label: f.label, secret: f.secret)
                         .frame(width: max(158, min(share, 300)))
+                        .modifier(Rearranging(key: f.key, on: fields.count > 1) { model.movePin($0, onto: f.key) })
                 }
             }
         }
@@ -313,7 +368,7 @@ private struct PinnedCards: View {
     }
 }
 
-/// Champ épinglé : un toucher copie la valeur (code 2FA à jour pour un champ TOTP).
+/// Champ épinglé, en bleu : un toucher copie la valeur. Une ligne jaune montre le temps restant d'un code 2FA.
 private struct PinnedFieldCard: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -325,7 +380,8 @@ private struct PinnedFieldCard: View {
         let raw = model.value(item, field)
         let isTotp = field == "totp" || item.custom.first { $0.id == field }?.type == "totp"
         TimelineView(.periodic(from: .now, by: isTotp ? 1 : 3600)) { ctx in
-            let code = isTotp ? (try? Totp.code(raw, at: ctx.date))?.code : nil
+            let now = isTotp ? try? Totp.code(raw, at: ctx.date) : nil
+            let code = now?.code
             Button { copy(code ?? raw) } label: {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack(spacing: 8) {
@@ -334,23 +390,27 @@ private struct PinnedFieldCard: View {
                     }
                     HStack(alignment: .bottom, spacing: 6) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(Theme.capitalized(label)).font(.caption.weight(.medium)).foregroundStyle(Theme.label)
+                            Text(Theme.capitalized(label)).font(.caption.weight(.medium)).opacity(0.88)
                             Group {
-                                if let code { Text(model.hidesSecrets ? "••• •••" : Theme.spaced(code)).contentTransition(.numericText()) }
+                                if let code { Text(model.hidesSecrets ? "••• •••" : Theme.spaced(code)).modifier(RollingDigits(value: code)) }
+                                else if isTotp { Text("Clé illisible") }
                                 else if item.category == .card && field == "number" { Text(item.subtitle) }   // les quatre derniers chiffres
                                 else if secret { Text("••••••••••") }
                                 else { Text(raw) }
                             }
-                            .font(code != nil ? .body.monospacedDigit() : .body)
+                            .font(code != nil ? .title3.weight(.semibold).monospacedDigit() : .body.weight(.semibold))
                         }
                         Spacer(minLength: 0)
-                        Image(systemName: "square.on.square").font(.footnote).foregroundStyle(Theme.quiet).accessibilityHidden(true)
+                        CopyHint(key: model.pinKey(item.id, field), tint: .white.opacity(0.85), done: .white).font(.footnote).padding(.trailing, -6)
                     }
                 }
                 .lineLimit(1)
+                .foregroundStyle(.white)
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .card(cornerRadius: 20)
+                .background(Theme.pinFill)
+                .overlay(alignment: .bottomLeading) { if let now { remaining(now.secondsLeft, of: (try? Totp.parse(raw).period) ?? 30) } }
+                .clipShape(.rect(cornerRadius: 20, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -367,7 +427,14 @@ private struct PinnedFieldCard: View {
         }
     }
 
-    private func copy(_ v: String) { model.copy(v, secret: secret, what: "\(Theme.capitalized(label)) copié") }
+    private func remaining(_ left: Int, of period: Int) -> some View {
+        Rectangle().fill(Theme.spark).frame(height: 4)
+            .scaleEffect(x: min(1, CGFloat(left) / CGFloat(max(1, period))), anchor: .leading)
+            .animation(Motion.reduced ? nil : .linear(duration: 1), value: left)
+            .accessibilityHidden(true)
+    }
+
+    private func copy(_ v: String) { model.copy(v, secret: secret, what: "\(Theme.capitalized(label)) copié", mark: model.pinKey(item.id, field)) }
 }
 
 // MARK: Conseil
@@ -376,7 +443,7 @@ private struct PinnedFieldCard: View {
 private struct AutoFillTip: View {
     @EnvironmentObject var model: AppModel
     static let closedKey = "autoFillTipClosed"
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     @AppStorage(AutoFillTip.closedKey) private var closed = false
     /// La demande d'iOS vient d'avoir sa réponse.
     let answered: () -> Void
@@ -427,7 +494,7 @@ private struct AutoFillTip: View {
 struct CustomizeHomeView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
-    private var layout = HomeLayout()
+    private var layout = HomeChoices()
     @State private var order: [HomeSection] = []
     @State private var hidden: Set<HomeSection> = []
 
@@ -467,6 +534,17 @@ struct CustomizeHomeView: View {
                             for i in idx { model.togglePin(fields[i].item.id, fields[i].field) }
                         }
                     } header: { Text("Champs épinglés") }
+                }
+                if model.homeFavorites.count > 1 {
+                    Section {
+                        ForEach(model.homeFavorites) { item in
+                            HStack(spacing: 12) {
+                                ItemIcon(item: item, size: 28)
+                                Text(item.title).lineLimit(1)
+                            }
+                        }
+                        .onMove { model.moveFavorites(from: $0, to: $1) }
+                    } header: { Text("Favoris") } footer: { Text("Sur l'accueil aussi : garde le doigt sur un favori ou un champ épinglé, puis glisse-le.") }
                 }
             }
             .environment(\.editMode, .constant(.active))

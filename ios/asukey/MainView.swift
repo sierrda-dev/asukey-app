@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 /// Coffre ouvert : Accueil, Éléments, Sentinelle, et Recherche dans un bouton à part de la barre d'onglets.
-/// En haut, le compte et « Nouvel élément » (bleu) ouvrent chacun leur pilule.
+/// En haut, le compte et « Nouvel élément » (bleu) ouvrent chacun leur liste.
 /// Sur iPhone Duo ouvert, chaque onglet montre sa liste et la fiche côte à côte (`Columns`). Sur iPad, une barre latérale comme
 /// celle du Mac remplace les onglets (`SideMain`).
 struct MainView: View {
@@ -126,7 +126,7 @@ private struct MainToolbar: ViewModifier {
     }
 }
 
-/// Le compte : photo et prénom. Ouvre la pilule Compte, Générateur, Réglages, Verrouiller.
+/// Le compte : photo et prénom. Ouvre la liste du compte.
 struct AccountButton: View {
     @EnvironmentObject var model: AppModel
 
@@ -189,7 +189,7 @@ private struct DuoAwareAccountMenuLabel: View {
 }
 #endif
 
-/// « Nouvel élément » : le seul bouton bleu de l'écran, il ouvre la pilule des catégories (désactivé hors ligne).
+/// « Nouvel élément » : le seul bouton bleu de l'écran, il ouvre la liste des catégories (désactivé hors ligne).
 struct NewItemButton: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.column) private var column
@@ -229,8 +229,8 @@ struct ItemsHomeView: View {
     var body: some View {
         List {
             if model.offline || model.pendingSave { SyncBanner() }
-            row(.all, "Tous les éléments", "tray.full")
-            row(.favorites, "Favoris", "star")
+            row(.all, "Tous les éléments", "square.grid.2x2", Theme.hueAll)
+            row(.favorites, "Favoris", "star", Theme.hueFavorites)
             if let vaults = model.vault?.vaults, vaults.count > 1 {
                 Section {
                     ForEach(vaults) { ref in
@@ -255,12 +255,12 @@ struct ItemsHomeView: View {
             }
             if !model.tags.isEmpty {
                 Section {
-                    ForEach(model.tags, id: \.self) { t in row(.tag(t), t, "tag") }
+                    ForEach(Array(model.tags.enumerated()), id: \.element) { i, t in row(.tag(t), t, "tag", Theme.cycle(i)) }
                 } header: { GroupTitle("Tags") }
             }
             Section {
-                row(.archive, "Archives", "archivebox")
-                row(.trash, "Supprimés récemment", "trash")
+                row(.archive, "Archives", "archivebox", Theme.hueArchive)
+                row(.trash, "Supprimés récemment", "trash", Theme.hueTrash)
             }
         }
         .quietList()
@@ -275,8 +275,8 @@ struct ItemsHomeView: View {
             .listRowBackground(Color.clear)
     }
 
-    private func row(_ f: Filter, _ title: String, _ symbol: String) -> some View {
-        line(f) { SoftIcon(symbol: symbol); Text(title) }
+    private func row(_ f: Filter, _ title: String, _ symbol: String, _ hue: UInt32) -> some View {
+        line(f) { SoftIcon(symbol: symbol, hue: hue); Text(title) }
     }
 
     private func statusText(_ ref: Vault.VaultRef) -> String? {
@@ -298,8 +298,8 @@ private struct TightLabel: LabelStyle {
 
 // MARK: Liste d'éléments
 
-/// Liste d'une rubrique. « Filtrer » ouvre la pilule des catégories, du tri et de la sélection ; les actions sur plusieurs
-/// éléments sont dans une pilule en bas, à la place de Suki et de la barre d'onglets.
+/// Liste d'une rubrique. « Filtrer » et « Trier » ouvrent chacun leur liste ; les actions sur plusieurs éléments sont dans une
+/// pilule en bas, à la place de la barre d'onglets.
 struct ItemListView: View {
     @EnvironmentObject var model: AppModel
     let filter: Filter
@@ -309,16 +309,21 @@ struct ItemListView: View {
     @State private var newTag = ""
     @State private var confirmPurge = false
     @State private var category: Category?
+    @State private var need: ListNeed?
     @AppStorage("listSort") private var sort = ItemSort.updated
+    @AppStorage("listSortReverse") private var reverse = false
+    /// Ce qui a été ouvert, au moment où la liste est apparue : la ligne qu'on ouvre ne change pas de place aussitôt.
+    @State private var seen: HomeLayout?
 
     var body: some View {
         let list = visibleItems
         // Hors sélection multiple, la liste ne garde rien : la fiche ouverte à droite est teintée par `OpenRowTint`.
         List(selection: Binding { model.selecting ? selection : [] } set: { if model.selecting { selection = $0 } }) {
+            if category != nil || need != nil { chips }
             if sort == .title {
                 ForEach(list) { row($0) }
             } else {
-                ForEach(monthGroups(list)) { group in
+                ForEach(groups(list)) { group in
                     Section { ForEach(group.items) { row($0) } } header: { GroupTitle(group.title) }
                 }
             }
@@ -330,7 +335,8 @@ struct ItemListView: View {
         .navigationTitle(model.selecting ? selectionTitle : title)
         .navigationBarBackButtonHidden(model.selecting)
         .refreshable { await model.sync(quiet: false, fetch: true) }
-        .pills(.filter, filterRows)
+        .pills([.filter, .sort]) { $0 == .sort ? sortRows(list.count) : filterRows }
+        .onAppear { seen = model.seen }
         .toolbar {
             if model.selecting {
                 ToolbarItem(placement: .topBarLeading) {
@@ -340,9 +346,12 @@ struct ItemListView: View {
                 ToolbarItem(placement: .topBarTrailing) { Button("OK") { stopSelecting() }.fontWeight(.semibold) }
             } else {
                 ToolbarItem(placement: .topBarTrailing) {
-                    BarButton(title: category?.short ?? "Filtrer", symbol: "line.3.horizontal.decrease") { withAnimation(Motion.pop) { model.openPill = model.openPill == .filter ? nil : .filter } }
-                        .fontWeight(category == nil ? .regular : .semibold)
-                        .accessibilityLabel(category.map { "Filtrer, \(Theme.plural($0))" } ?? "Filtrer")
+                    Button("Filtrer", systemImage: "line.3.horizontal.decrease") { model.toggle(.filter) }
+                        .tint(category == nil && need == nil ? Color.primary : Theme.accent)
+                        .accessibilityValue(filterName ?? "")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Trier", systemImage: "arrow.up.arrow.down") { model.toggle(.sort) }
                 }
                 if filter != .trash && filter != .archive {
                     ToolbarSpacer(.fixed, placement: .topBarTrailing)
@@ -376,6 +385,28 @@ struct ItemListView: View {
         .onDisappear { model.selecting = false }
     }
 
+    private var filterName: String? {
+        let names = [category.map(Theme.plural), need?.label].compactMap { $0 }
+        return names.isEmpty ? nil : names.joined(separator: ", ")
+    }
+
+    /// Filtres en place : un toucher les retire.
+    private var chips: some View {
+        HStack(spacing: 8) {
+            if let category { chip(Theme.plural(category)) { self.category = nil } }
+            if let need { chip(need.label) { self.need = nil } }
+        }
+        .buttonStyle(SoftPillButton())
+        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+    }
+
+    private func chip(_ title: String, _ remove: @escaping () -> Void) -> some View {
+        Button { withAnimation(Motion.move) { remove() } } label: {
+            HStack(spacing: 7) { Text(title); Image(systemName: "xmark").font(.caption2.weight(.bold)) }
+        }
+        .accessibilityLabel("Retirer le filtre \(title)")
+    }
+
     private func row(_ item: Item) -> some View {
         ItemLink(item: item)
             .swipeActions(edge: .trailing) {
@@ -389,22 +420,32 @@ struct ItemListView: View {
             }
     }
 
-    // MARK: Pilules
+    // MARK: Listes et pilule
 
-    private var filterRows: [[PillAction]] {
-        let counts = Dictionary(grouping: model.list(for: filter), by: \.category)
-        let present = Category.allCases.filter { counts[$0] != nil }
-        let kinds = [PillAction(label: "Tout", symbol: "square.grid.2x2", spoken: "Toutes les catégories", on: category == nil) { category = nil }]
-            + present.map { c in PillAction(label: c.short, symbol: Theme.symbol(c), spoken: Theme.plural(c), on: category == c) { category = c } }
-        return (present.count > 1 || category != nil ? kinds.rows(of: 4) : []) + [[
-            PillAction(label: "Modifié", symbol: "clock.arrow.circlepath", spoken: "Trier par date de modification", on: sort == .updated) { sort = .updated },
-            PillAction(label: "Créé", symbol: "calendar", spoken: "Trier par date de création", on: sort == .created) { sort = .created },
-            PillAction(label: "Nom", symbol: "textformat", spoken: "Trier par nom", on: sort == .title) { sort = .title },
-            PillAction(label: "Choisir", symbol: "checkmark.circle", spoken: "Sélectionner plusieurs éléments", disabled: model.offline || counts.isEmpty) {
-                selection = []
-                model.selecting = true
-            },
-        ]]
+    private var filterRows: [MenuRow] {
+        let list = model.list(for: filter)
+        let counts = Dictionary(grouping: list, by: \.category).mapValues(\.count)
+        func pick(_ c: Category?) { withAnimation(Motion.move) { category = c } }
+        var out: [MenuRow] = [.action("Toutes les catégories", symbol: "square.grid.2x2", note: "\(list.count)", on: category == nil) { pick(nil) }]
+        out += Category.allCases.filter { counts[$0] != nil || $0 == category }.map { c in
+            .action(Theme.plural(c), symbol: Theme.symbol(c), note: "\(counts[c, default: 0])", on: category == c) { pick(c) }
+        }
+        out += [.rule, .header("Seulement")]
+        out += ListNeed.allCases.map { n in
+            let on = need == n
+            return .action(n.label, symbol: n.symbol, note: "\(list.filter { model.meets($0, n) }.count)", on: on) { withAnimation(Motion.move) { need = on ? nil : n } }
+        }
+        out += [.rule, .action("Sélectionner…", symbol: "checkmark.circle", disabled: model.offline || list.isEmpty) {
+            selection = []
+            model.selecting = true
+        }]
+        return out
+    }
+
+    private func sortRows(_ count: Int) -> [MenuRow] {
+        ItemSort.menu(sort, reverse: reverse, count: count) { by, down in
+            withAnimation(Motion.move) { sort = by; reverse = down }
+        }
     }
 
     private func bulkActions(_ list: [Item]) -> [PillAction] {
@@ -443,29 +484,43 @@ struct ItemListView: View {
     }
 
     private var visibleItems: [Item] {
-        var list = model.list(for: filter)   // déjà triés par titre
+        var list = model.list(for: filter)
         if let category { list = list.filter { $0.category == category } }
-        switch sort {
-        case .title: break
-        case .updated: list.sort { $0.updated > $1.updated }
-        case .created: list.sort { $0.created > $1.created }
-        }
-        return list
+        if let need { list = list.filter { model.meets($0, need) } }
+        return sort.apply(list, reverse: reverse, seen: seen ?? model.seen)
     }
 
-    private func monthGroups(_ items: [Item]) -> [MonthGroup] {
+    /// Par mois ; pour les tris par usage, ce qui a déjà été ouvert ici puis le reste.
+    private func groups(_ items: [Item]) -> [ItemGroup] {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "fr_FR")
         formatter.dateFormat = "LLLL yyyy"
-        var groups: [MonthGroup] = []
+        let opened = sort.opened(seen ?? model.seen)
+        var groups: [ItemGroup] = []
         for item in items {
-            let title = Theme.capitalized(formatter.string(from: Date(timeIntervalSince1970: Double(sort == .created ? item.created : item.updated) / 1000)))
-            if groups.last?.title == title { groups[groups.count - 1].items.append(item) } else { groups.append(MonthGroup(title: title, items: [item])) }
+            let title: String
+            if sort == .frequent || sort == .recent {
+                title = !opened.contains(item.id) ? "Jamais ouverts sur cet appareil" : sort == .recent ? "Récemment utilisés" : "Fréquemment utilisés"
+            } else {
+                let ms = sort == .created ? item.created : item.updated
+                title = ms > 0 ? Theme.capitalized(formatter.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))) : "Sans date"
+            }
+            if groups.last?.title == title { groups[groups.count - 1].items.append(item) } else { groups.append(ItemGroup(title: title, items: [item])) }
         }
         return groups
     }
 
     @ViewBuilder private var emptyState: some View {
+        if let filterName {
+            ContentUnavailableView {
+                Label("Aucun résultat", systemImage: "line.3.horizontal.decrease")
+            } description: { Text(filterName) } actions: {
+                Button("Retirer les filtres") { withAnimation(Motion.move) { category = nil; need = nil } }.buttonStyle(SoftPillButton())
+            }
+        } else { emptyPlace }
+    }
+
+    @ViewBuilder private var emptyPlace: some View {
         switch filter {
         case .favorites:
             ContentUnavailableView("Aucun favori", systemImage: "star", description: Text("Touche l'étoile d'un élément pour le retrouver ici."))
@@ -479,17 +534,15 @@ struct ItemListView: View {
     }
 }
 
-/// Ordre de la liste d'éléments.
-enum ItemSort: String { case title, updated, created }
-
-/// Mois d'une liste, par exemple « Décembre 2026 ».
-struct MonthGroup: Identifiable {
+/// Groupe d'une liste, par exemple « Décembre 2026 ».
+struct ItemGroup: Identifiable {
     var id: String { title }
     let title: String
     var items: [Item]
 }
 
-/// Ligne de liste : tuile, titre, sous-titre (nom d'utilisateur, carte masquée…). Point rouge : mot de passe à changer.
+/// Ligne de liste : tuile, titre, sous-titre (nom d'utilisateur, carte masquée…). À droite, en un mot, ce que la
+/// Sentinelle signale.
 struct ItemRow: View {
     @EnvironmentObject var model: AppModel
     let item: Item
@@ -503,9 +556,15 @@ struct ItemRow: View {
                 Text(item.title).font(.body.weight(.medium)).lineLimit(1)
                 Text(note ?? item.subtitle).font(.subheadline).foregroundStyle(Theme.quiet).lineLimit(note == nil ? 1 : 2)
             }
-            if note == nil && item.isActive && model.alertIds.contains(item.id) {
+            if note == nil, item.isActive, let issue = model.issues[item.id] {
                 Spacer(minLength: 8)
-                Circle().fill(Theme.alert).frame(width: 8, height: 8).accessibilityLabel("Mot de passe à changer")
+                HStack(spacing: 5) {
+                    Circle().fill(issue.color).frame(width: 7, height: 7)
+                    Text(issue.word).font(.footnote.weight(.medium)).foregroundStyle(issue.color)
+                }
+                .fixedSize()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("À surveiller : \(issue.word)")
             }
         }
         .padding(.vertical, 4)
@@ -634,12 +693,12 @@ struct SearchView: View {
                     }
                     ForEach(cats) { c in
                         NavigationLink(value: Route.filter(.category(c))) {
-                            HStack(spacing: 14) { SoftIcon(symbol: Theme.symbol(c)); Text(Theme.plural(c)) }
+                            HStack(spacing: 14) { CategoryIcon(category: c, size: 36); Text(Theme.plural(c)) }
                         }
                     }
                     ForEach(tags, id: \.self) { t in
                         NavigationLink(value: Route.filter(.tag(t))) {
-                            HStack(spacing: 14) { SoftIcon(symbol: "tag"); Text(t) }
+                            HStack(spacing: 14) { SoftIcon(symbol: "tag", hue: Theme.hueOther); Text(t) }
                         }
                     }
                 }
@@ -664,7 +723,11 @@ struct SearchView: View {
         .searchable(text: $model.searchQuery, placement: .toolbar, prompt: prompt)
         .searchFocused($searchFocused)
         .onAppear { searchFocused = true }
-        .onSubmit(of: .search) { remember(model.searchQuery) }
+        // « Rechercher » sur le clavier ouvre le premier résultat.
+        .onSubmit(of: .search) {
+            remember(model.searchQuery)
+            if let first = list.first { model.open(item: first.id, in: .search) }
+        }
         .onDisappear { remember(model.searchQuery) }
     }
 

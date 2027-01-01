@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // Style pilule (1.0.0, mêmes règles que Windows et le Mac) : les formes sont des capsules. Le noir et le blanc sont à Suki et
-// aux pilules d'actions, le violet au compte et à la sécurité de connexion, le bleu à « Nouvel élément », à la réponse
+// aux actions d'une sélection, le violet au compte, le bleu à « Nouvel élément », à la réponse
 // conseillée et aux liens. Une action = un seul endroit. Le verre d'iOS reste à la navigation (barres, onglets).
 
 /// Animations courtes, absentes quand iOS demande de réduire les animations.
@@ -20,6 +20,9 @@ enum Motion {
     /// Attente entre deux temps d'une animation, en secondes.
     static func wait(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(seconds * pace * 1_000_000_000)) }
     static var pop: Animation? { reduced ? nil : .spring(response: 0.32, dampingFraction: 0.86) }
+
+    /// Une ligne qui change de place : tri, filtre, suppression, rangement.
+    static var move: Animation? { reduced ? nil : .timingCurve(0.1, 0.9, 0.2, 1, duration: 0.28 * pace) }
 
     /// Suki revient des Réglages : elle dépasse un peu sa place, puis s'y pose.
     static var comeBack: Animation? { reduced ? nil : .spring(response: 0.45 * pace, dampingFraction: 0.62) }

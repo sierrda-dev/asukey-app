@@ -85,9 +85,6 @@ enum Captures {
             await snap("06-compte")
             model.sukiPage = nil; model.openPill = nil
             await wait(0.6)
-            model.sukiPage = .menu
-            await snap("07-pilule")
-            model.sukiPage = nil
             model.tab = .items
             await snap("08-elements")
             model.paths[.items] = [.filter(.all)]
@@ -102,12 +99,11 @@ enum Captures {
             model.paths[.items] = [.filter(.all)]
             model.openPill = .filter
             await snap("10-filtrer")
+            model.openPill = .sort
+            await snap("10-trier")
             model.openPill = nil
             model.open(item: coded.id, in: .items)
             await snap("11-fiche")
-            model.sukiOpen = model.sukiAdvice
-            await snap("12-suki")
-            model.sukiOpen = nil
             model.openPill = .options
             await snap("13-options")
             model.openPill = nil
@@ -212,6 +208,7 @@ enum Captures {
 
     /// Réglages refermés : Suki revient une fois l'écran dégagé.
     private static func settingsAway(_ model: AppModel, _ theme: String, _ name: String) async {
+        guard Suki.available else { model.showSettings = false; await wait(1); return }
         print("Réglages ouverts, Suki partie : \(model.sukiAway ? "ok" : "raté")")
         Motion.pace = 12
         model.showSettings = false
@@ -238,27 +235,16 @@ enum Captures {
         await shot("\(theme)-22-nouvel-element")
         model.sukiPage = nil; model.openPill = nil
         await wait(0.6)
-        model.sukiPage = .menu
-        await shot("\(theme)-50-pilule")
-        model.sukiPage = .add
-        await shot("\(theme)-51-pilule-ajouter")
-        model.sukiPage = .ask
-        await shot("\(theme)-52-demander")
         let coded = model.items.first { $0.isActive && !$0.field("totp").isEmpty }?.title ?? ""
-        for (n, q) in ["code \(coded)", "qu'est-ce qui expire", "un mot de passe solide", "ajoute une carte", "zzzzzz"].enumerated() {
+        model.sukiPage = .ask   // demande faite à Siri
+        for (n, q) in ["code \(coded)", "qu'est-ce qui expire", "zzzzzz"].enumerated() {
             model.sukiQuery = q
             await shot("\(theme)-53-demander-\(n + 1)")
         }
-        model.sukiPage = .mission
-        await shot("\(theme)-54-mission")
         model.sukiPage = nil
         await wait(0.5)
         if let it = PasswordChangeFlow(report: model.sentinel, canEdit: { model.canEdit($0) }).step.flatMap({ model.item($0.id) }), model.setPendingPassword(it, "Exemple-de-mot-7-neuf") {
-            model.sukiPage = .menu
-            await shot("\(theme)-55-mission-reprendre")
-            model.sukiPage = .mission
-            await shot("\(theme)-56-mission-confirmer")
-            model.sukiPage = nil
+            await shot("\(theme)-55-changement-commence")
             _ = model.setPendingPassword(it, nil)
         }
         await wait(0.5)
@@ -275,7 +261,13 @@ enum Captures {
         await shot("\(theme)-26-liste")
         model.openPill = .filter
         await shot("\(theme)-27-filtrer")
+        model.openPill = .sort
+        await shot("\(theme)-27-trier")
         model.openPill = nil
+        await wait(0.5)
+        UserDefaults.standard.set(ItemSort.frequent.rawValue, forKey: "listSort")
+        await shot("\(theme)-29-trier-par-usage")
+        UserDefaults.standard.removeObject(forKey: "listSort")
         model.selecting = true
         await shot("\(theme)-28-selection")
         model.selecting = false
@@ -284,9 +276,6 @@ enum Captures {
         if let first {
             model.paths[.items] = [.filter(.all), .item(first.id)]
             await shot("\(theme)-30-fiche", after: 2.5)
-            model.sukiOpen = model.sukiAdvice
-            await shot("\(theme)-23-suki")
-            model.sukiOpen = nil
             model.openPill = .options
             await shot("\(theme)-31-options")
             model.openPill = nil
@@ -306,6 +295,9 @@ enum Captures {
         if let it = model.items.first(where: { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }) {
             model.paths[.items] = [.item(it.id)]
             await shot("\(theme)-36-fiche-2fa", after: 2.5)
+            model.copy(it.field("password"), secret: true, what: "Mot de passe copié", mark: model.pinKey(it.id, "password"))
+            await shot("\(theme)-36-fiche-copie", after: 1.5)
+            model.dismissToast()
             model.edit(it)
             await shot("\(theme)-37-modifier", after: 2)
             model.editing = nil

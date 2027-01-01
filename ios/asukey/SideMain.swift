@@ -118,8 +118,7 @@ private struct ListColumn: View {
     }
 }
 
-/// La même barre latérale que sur le Mac : la rubrique ouverte est une capsule grise, la couleur est réservée aux coffres et à la
-/// pastille de la Sentinelle.
+/// La même barre latérale que sur le Mac : la rubrique ouverte est une capsule grise, chaque icône a sa couleur.
 private struct Sidebar: View {
     @EnvironmentObject var model: AppModel
     @AppStorage("sidebarVaultsOpen") private var vaultsOpen = true
@@ -132,22 +131,22 @@ private struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    tab("Accueil", "house", .home)
-                    tab("Rechercher", "magnifyingglass", .search)
-                    row("Tous les éléments", "square.grid.2x2", .all)
-                    row("Favoris", "star", .favorites)
-                    tab("Sentinelle", "shield", .sentinel)
+                    tab("Accueil", "house", .home, Theme.hueHome)
+                    tab("Rechercher", "magnifyingglass", .search, Theme.hueOther)
+                    row("Tous les éléments", "square.grid.2x2", .all, Theme.hueAll)
+                    row("Favoris", "star", .favorites, Theme.hueFavorites)
+                    tab("Sentinelle", "shield", .sentinel, Theme.hueSentinel)
                     section("Coffres", open: $vaultsOpen, add: model.offline ? nil : { managing = ManagedVault(id: "") })
                     if vaultsOpen, let all = model.vault?.vaults {
                         ForEach(all.filter { !$0.shared } + all.filter(\.shared)) { vaultRow($0) }
                     }
                     if !model.tags.isEmpty {
                         section("Tags", open: $tagsOpen)
-                        if tagsOpen { ForEach(model.tags, id: \.self) { row($0, "tag", .tag($0)) } }
+                        if tagsOpen { ForEach(Array(model.tags.enumerated()), id: \.element) { i, t in row(t, "tag", .tag(t), Theme.cycle(i)) } }
                     }
                     // Dans la partie qui défile : en paysage, elles cacheraient les tags.
-                    row("Archives", "archivebox", .archive).padding(.top, 14)
-                    row("Corbeille", "trash", .trash)
+                    row("Archives", "archivebox", .archive, Theme.hueArchive).padding(.top, 14)
+                    row("Corbeille", "trash", .trash, Theme.hueTrash)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
@@ -162,9 +161,9 @@ private struct Sidebar: View {
                         .accessibilityLabel("Fermer").accessibilityAddTraits(.isButton)
                 }
                 if model.openPill == .account {
-                    ActionPill(rows: PillAction.account(model).map { a in a.after { withAnimation(Motion.pop) { model.openPill = nil } } }.rows(of: 2))
-                        .transition(Motion.popping(from: .bottomLeading))
-                        .padding(.leading, 12).padding(.bottom, 12 + SideAccount.height + 8)
+                    ActionList(rows: MenuRow.account(model)) { withAnimation(Motion.pop) { model.openPill = nil } }
+                        .transition(Motion.reduced ? AnyTransition.opacity : AnyTransition.opacity.combined(with: .offset(y: 8)))
+                        .padding(.horizontal, 12).padding(.bottom, 12 + SideAccount.height + 8)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
@@ -175,10 +174,10 @@ private struct Sidebar: View {
 
     // MARK: Lignes
 
-    private func tab(_ title: String, _ symbol: String, _ t: AppModel.TabID) -> some View {
+    private func tab(_ title: String, _ symbol: String, _ t: AppModel.TabID, _ hue: UInt32) -> some View {
         let alerts = t == .sentinel ? model.alertIds.count : 0
         return line(on: model.tab == t) { model.go(t) } label: {
-            Image(systemName: symbol).frame(width: 30)
+            Image(systemName: symbol).fontWeight(.medium).foregroundStyle(Theme.glyph(hue)).frame(width: 30)
             Text(title)
             Spacer(minLength: 4)
             if alerts > 0 {
@@ -189,9 +188,9 @@ private struct Sidebar: View {
         .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
     }
 
-    private func row(_ title: String, _ symbol: String, _ f: Filter) -> some View {
+    private func row(_ title: String, _ symbol: String, _ f: Filter, _ hue: UInt32) -> some View {
         line(on: isOpen(f)) { model.go(f) } label: {
-            Image(systemName: symbol).frame(width: 30)
+            Image(systemName: symbol).fontWeight(.medium).foregroundStyle(Theme.glyph(hue)).frame(width: 30)
             Text(title)
             Spacer(minLength: 4)
         }
@@ -257,34 +256,37 @@ private struct Sidebar: View {
     }
 }
 
-/// Le compte, en bas de la barre latérale : photo et nom dans une pilule violette, qui ouvre ses actions au-dessus d'elle.
+/// Le compte, en bas de la barre latérale : photo, nom et état de la synchronisation. Il ouvre sa liste au-dessus de lui.
 private struct SideAccount: View {
     @EnvironmentObject var model: AppModel
     static let height: CGFloat = 54
 
     var body: some View {
         let name = model.vault?.profileName ?? "", open = model.openPill == .account
-        let state = model.offline ? "Hors ligne" : model.pendingSave ? "Enregistrement en attente" : nil
+        let waits = model.offline || model.pendingSave
+        let state = model.offline ? "Hors ligne" : model.pendingSave ? "Enregistrement en attente" : model.syncing ? "Synchronisation…" : "Synchronisé"
         Button { model.toggle(.account) } label: {
             HStack(spacing: 10) {
                 Avatar(name: name, photo: model.vault?.profilePhoto, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(name.isEmpty ? "Mon compte" : name).font(.subheadline.weight(.semibold))
-                    if let state { Text(state).font(.caption).foregroundStyle(Theme.idMuted) }
+                    HStack(spacing: 5) {
+                        Circle().fill(waits ? Theme.waiting : Theme.stepPasskey).frame(width: 7, height: 7)
+                        Text(state).font(.caption).foregroundStyle(Theme.quiet)
+                    }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.up").font(.caption.weight(.bold)).foregroundStyle(Theme.idMuted).rotationEffect(.degrees(open ? 180 : 0))
+                Image(systemName: "chevron.up").font(.caption.weight(.bold)).foregroundStyle(Theme.quiet).rotationEffect(.degrees(open ? 180 : 0))
             }
-            .foregroundStyle(Theme.idInk)
             .padding(.leading, 7).padding(.trailing, 16)
             .frame(height: Self.height)
-            .background(Capsule().fill(Theme.idFill))
-            .contentShape(Capsule())
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.primary.opacity(open ? 0.1 : 0)))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel("Compte, générateur et réglages")
-        .accessibilityValue(state ?? "")
+        .accessibilityValue(state)
     }
 }

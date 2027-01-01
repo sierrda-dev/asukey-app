@@ -2,14 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>INAlternativeAppNames</key>
-	<array>
-		<dict>
-			<key>INAlternativeAppName</key>
-			<string>Suki</string>
-			<key>INAlternativeAppNamePronunciationHint</key>
-			<string>souki</string>
-		</dict>
-	</array>
+	<!-- Siri : le deuxième nom « Suki » (INAlternativeAppNames, prononcé « souki ») reviendra avec elle. -->
 </dict>
 </plist>
