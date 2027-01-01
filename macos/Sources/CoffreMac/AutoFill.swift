@@ -158,6 +158,7 @@ struct AutoFillSettings: View {
                 }
             } footer: {
                 Text(L("macOS connaît seulement les sites et les noms d'utilisateur à proposer. Les mots de passe restent chiffrés jusqu'au déverrouillage."))
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             .task { await autoFill.check() }
         } else {

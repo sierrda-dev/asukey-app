@@ -35,7 +35,7 @@ enum Captures {
             model.lockPhoto = theme == "light" ? portrait() : ""
             await shot(main, out, "\(theme)-1-verrouillage")
             if theme == "light" {
-                model.show("Sauvegarde restaurée")
+                model.show(L("Sauvegarde restaurée"))
                 await shot(main, out, "\(theme)-1-message")
                 model.dismissToast()
             }
@@ -165,7 +165,7 @@ enum Captures {
                 model.breached = [bad.id]
                 await shot(main, out, "\(theme)-13-suki-fuite")
                 model.breached = nil
-                model.copy("exemple", secret: true, what: "Mot de passe copié")
+                model.copy("exemple", secret: true, what: L("Mot de passe copié"))
                 await shot(main, out, "\(theme)-13-suki-copie")
                 try? await Task.sleep(nanoseconds: 1_500_000_000)
             }
@@ -185,7 +185,7 @@ enum Captures {
                 ProfileFooter.openSettings(tab: "securite")
                 settings.makeKeyAndOrderFront(nil)
                 try? await Task.sleep(nanoseconds: 600_000_000)
-                model.show("Mot de passe maître changé")
+                model.show(L("Mot de passe maître changé"))
                 print("Message dans les Réglages : \(model.toastInSettings ? "ok" : "raté")")
                 await shot(settings, out, "\(theme)-6-reglages-message")
                 model.dismissToast()
@@ -314,7 +314,7 @@ enum Captures {
             await picture("mission-3")
             suki.close()
             suki.call()
-            check("changement à reprendre", suki.answer.rows.first?.title == "Finir le changement")
+            check("changement à reprendre", suki.answer.rows.first?.title == L("Finir le changement"))
             await picture("reprendre")
             suki.answer.rows.first?.run()
             await pause(300)
@@ -403,7 +403,7 @@ enum Captures {
         model.trash(item)
         print("Fiche d'à côté : \(model.openId == order[at + 1] ? "ok" : "raté")")
         await shot(main, out, "\(theme)-14-corbeille")
-        model.show("Copié")
+        model.show(L("Copié"))
         try? await Task.sleep(nanoseconds: 3_200_000_000)
         print("Annuler revient : \(model.toastUndo != nil ? "ok" : "raté")")
         let undo = model.toastUndo
@@ -441,7 +441,7 @@ enum Captures {
         model.go(.home)
         await shot(main, out, "\(theme)-2-accueil")
         if let first = pins.first {
-            model.copy(first.value, secret: true, what: "Mot de passe copié", mark: first.id)
+            model.copy(first.value, secret: true, what: L("Mot de passe copié"), mark: first.id)
             await shot(main, out, "\(theme)-2-accueil-copie")
             model.dismissToast()
         }
@@ -483,7 +483,7 @@ enum Captures {
         model.breached = nil
         if let key = model.items.first(where: { $0.isActive && !$0.passkeys.isEmpty }) {
             model.selections = [key.id]
-            model.copy("exemple", secret: true, what: "Mot de passe copié", mark: HomeLayout.pin(key.id, "password"))
+            model.copy("exemple", secret: true, what: L("Mot de passe copié"), mark: HomeLayout.pin(key.id, "password"))
             await shot(main, out, "\(theme)-13-cle-dacces")
             model.dismissToast()
         } else { print("Aucune clé d'accès dans le coffre d'exemple") }
@@ -563,7 +563,7 @@ enum Captures {
 
         if model.vault?.hasRecovery == false { _ = try? model.vault?.setupRecovery() }
         await panel(RecoverySheet(file: vault).environmentObject(model), out, "\(theme)-16-recuperation")
-        await panel(MasterPasswordSheet(title: "Changer le mot de passe maître", detail: "La clé de récupération reste valable.", action: "Changer",
+        await panel(MasterPasswordSheet(title: L("Changer le mot de passe maître"), detail: L("La clé de récupération reste valable."), action: L("Changer"),
                                         asksCurrent: true) { _, _, _ in }, out, "\(theme)-16-mot-de-passe-maitre")
         await panel(OpenSendSheet().environmentObject(model), out, "\(theme)-16-envoi-recu")
         await panel(GeneratorView { _ in }.environmentObject(model), out, "\(theme)-16-generateur")
@@ -598,12 +598,12 @@ enum Captures {
         await g.create(model, at: folder.appendingPathComponent("accueil-\(theme).vault"))
         print("Coffre de l'accueil : \(model.vault == nil ? "raté" : "ok")")
         await page("kit")
-        g.note("Enregistré"); await page("kit-fait")
+        g.note(L("Enregistré")); await page("kit-fait")
         g.next(); await page("touch-id")
         g.next(); await page("import")
-        g.note("42 éléments importés"); await page("import-fait")
+        g.note(N(42, "\(42) élément importé", "\(42) éléments importés")); await page("import-fait")
         g.next(); await page("logos")
-        g.note("Affichés"); g.next(); await page("fin")
+        g.note(L("Affichés")); g.next(); await page("fin")
         if theme == "dark", let main {
             let frame = main.frame
             main.setFrame(NSRect(x: frame.minX, y: frame.minY, width: 640, height: 552), display: true)

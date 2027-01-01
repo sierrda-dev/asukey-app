@@ -94,7 +94,7 @@ struct Sidebar: View {
         return Button { open(f) } label: {
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.glyph(hue(f))).frame(width: 20)
-                Text(title).font(.system(size: rowFont, weight: model.filter == f ? .semibold : .regular)).lineLimit(1)
+                Text(title).font(.system(size: rowFont, weight: model.filter == f ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
                 if alerts > 0 {
                     AlertBadge(count: alerts)

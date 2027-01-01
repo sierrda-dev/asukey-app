@@ -337,7 +337,7 @@ extension AppModel {
             guard let first = list.first else { return SukiAdvice(mood: .happy, title: L("Rien n'expire bientôt"), detail: L("Cartes, pièces d'identité, documents et clés d'API sont à jour.")) }
             let id = first.id
             return SukiAdvice(mood: .curious, title: list.count == 1 ? L("Un élément expire bientôt") : L("\(list.count) éléments expirent bientôt"),
-                              detail: Sentinel.expiryText(of: first).map { "\(first.title) : \($0.prefix(1).lowercased())\($0.dropFirst())." },
+                              detail: Sentinel.expiryText(of: first).map { L("\(first.title) : \($0.prefix(1).lowercased() + $0.dropFirst()).") },
                               action: L("Voir"), go: { [weak self] in self?.selection = id })
         case .favorites where count(.favorites) == 0 && count(.all) > 0:
             return SukiAdvice(mood: .calm, title: L("Pas encore de favoris"), detail: L("L'étoile d'une fiche la range ici."))

@@ -88,7 +88,7 @@ struct GeneratePasswordIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let model = try await SystemReach.shared.started()
         let password = Generator.generate(model.generator)
-        model.copy(password, secret: true, what: "Mot de passe copié", announced: true)
+        model.copy(password, secret: true, what: L("Mot de passe copié"), announced: true)
         if model.clipboardSeconds > 0 {
             return .result(dialog: "Mot de passe de \(password.count) caractères copié, effacé dans \(model.clipboardSeconds) s.")
         }

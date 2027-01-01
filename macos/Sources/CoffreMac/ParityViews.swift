@@ -528,6 +528,7 @@ struct PrivacyTab: View {
                 }
             } header: { Text(L("Ce qui peut sortir de ce Mac")) } footer: {
                 Text(L("asukey n'a ni compte en ligne ni statistiques d'utilisation."))
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section {
                 Toggle(isOn: $spotlightItems) {
@@ -537,6 +538,7 @@ struct PrivacyTab: View {
                 .onChange(of: spotlightItems) { _ in SystemReach.shared.settingChanged() }
             } header: { Text(L("Ce que macOS connaît")) } footer: {
                 Text(L("Ces titres sont alors gardés par macOS hors du coffre chiffré. Coupe le réglage pour les effacer."))
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             Section(L("Envoi sécurisé")) {
                 LabeledContent {
@@ -576,6 +578,7 @@ struct BrowserTab: View {
                 } icon: { Image(systemName: "menubar.rectangle").foregroundStyle(.secondary) }
             } footer: {
                 Text(L("L'extension Chrome, Edge et Firefox fonctionne pour l'instant avec la version Windows."))
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -610,6 +613,7 @@ struct ShortcutsTab: View {
                 Button(L("Ouvrir Raccourcis")) { if let url = URL(string: "shortcuts://") { NSWorkspace.shared.open(url) } }
             } header: { Text(L("Avec Siri, Spotlight et Raccourcis")) } footer: {
                 Text(L("Pour dire le nom d'une fiche, active « Mes fiches dans Spotlight et Siri » dans Confidentialité. Un secret ne s'affiche jamais hors d'asukey."))
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

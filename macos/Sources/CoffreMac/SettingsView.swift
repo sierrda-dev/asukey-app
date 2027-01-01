@@ -93,7 +93,7 @@ struct SettingsView: View {
         return Button { focused = true; tab = p.id } label: {
             HStack(spacing: 9) {
                 Image(systemName: p.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.glyph(Theme.cycle(at))).frame(width: 20)
-                Text(p.title).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
+                Text(p.title).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.85)
             }
         }
         .buttonStyle(SideRowStyle(selected: false, height: density == "compact" ? 24 : 28))

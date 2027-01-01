@@ -140,7 +140,7 @@ extension SukiAnywhere {
         else if has(model.report.reused) { why = L("il sert aussi sur un autre site") }
         else if has(model.report.weak) { why = L("il est facile à deviner") }
         else { why = L("en quelques clics") }
-        return SukiRow(id: id, icon: .item(item), title: started ? L("Finir le changement") : L("Changer le mot de passe"), detail: "\(name) : \(why)",
+        return SukiRow(id: id, icon: .item(item), title: started ? L("Finir le changement") : L("Changer le mot de passe"), detail: L("\(name) : \(why)"),
                        action: started ? L("Reprendre") : Suki.present ? L("On y va") : L("Commencer"), item: item) { [weak self] in self?.begin(item) }
     }
 

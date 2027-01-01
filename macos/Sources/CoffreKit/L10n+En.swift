@@ -1582,6 +1582,8 @@ let englishTable = #"""
 "{0} éléments supprimés": "{0} items deleted",
 "{0} événements": "{0} events",
 "{0} → {1} Mio": "{0} → {1} MiB",
+"{0} : {1}": "{0}: {1}",
+"{0} : {1}.": "{0}: {1}.",
 "{0}, coffre ouvert": "{0}, vault open",
 "{0}, coffre verrouillé": "{0}, vault locked",
 "{0}, effacé dans {1} s": "{0}, cleared in {1} s",
