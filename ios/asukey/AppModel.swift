@@ -109,6 +109,10 @@ final class AppModel: ObservableObject {
     @Published var breached: Set<String>? { didSet { analyse() } }
     /// Rapport de la Sentinelle, recalculé quand le coffre change et non à chaque affichage.
     @Published private(set) var sentinel = SentinelReport()
+    /// En un mot, ce que la Sentinelle signale sur un élément : pour les listes.
+    private(set) var issues: [String: ListIssue] = [:]
+    @Published private(set) var copied: CopiedMark?
+    private var copiedTask: Task<Void, Never>?
     /// Éléments à changer (fuite, réutilisé, faible), et ceux qui expirent bientôt.
     private(set) var alertIds = Set<String>()
     private(set) var expiringIds = Set<String>()
@@ -138,6 +142,8 @@ final class AppModel: ObservableObject {
     /// Champs épinglés à l'accueil (« idÉlément|clé ») et éléments ouverts récemment : identifiants seulement, jamais
     /// de valeur, gardés sur cet iPhone.
     @Published private(set) var pinned: [String] { didSet { UserDefaults.standard.set(pinned, forKey: "pinnedFields") } }
+    /// Favoris rangés à la main sur l'accueil : des identifiants tirés au hasard, comme ci-dessus.
+    @Published private(set) var favoriteOrder: [String] { didSet { UserDefaults.standard.set(favoriteOrder, forKey: "favoriteOrder") } }
     @Published private(set) var recent: [String] { didSet { UserDefaults.standard.set(recent, forKey: "recentItems") } }
     /// Nombre d'ouvertures par élément (« Fréquemment utilisé »), sur cet iPhone.
     @Published private(set) var usage: [String: Int] { didSet { UserDefaults.standard.set(usage, forKey: "itemUsage") } }
@@ -166,6 +172,7 @@ final class AppModel: ObservableObject {
         clipboardSeconds = d.object(forKey: "clipboardSeconds") as? Int ?? 60
         breachCheck = d.bool(forKey: "breachCheck")
         pinned = d.stringArray(forKey: "pinnedFields") ?? []
+        favoriteOrder = d.stringArray(forKey: "favoriteOrder") ?? []
         recent = d.stringArray(forKey: "recentItems") ?? []
         usage = d.dictionary(forKey: "itemUsage") as? [String: Int] ?? [:]
         autoBackup = d.object(forKey: "autoBackup") as? Bool ?? true
@@ -478,6 +485,7 @@ final class AppModel: ObservableObject {
         sukiQuery = ""
         sukiOpen = nil
         dismissToast()
+        copiedTask?.cancel(); copied = nil
         Strength.clearCache()
         phase = .locked
     }
@@ -702,7 +710,13 @@ final class AppModel: ObservableObject {
         else { pinned.append(k); show("Épinglé à l'accueil") }
     }
 
-    func movePinned(from: IndexSet, to: Int) { pinned.move(fromOffsets: from, toOffset: to) }
+    /// Les champs affichés dans leur nouvel ordre ; ceux d'un élément archivé ou d'un coffre absent gardent leur place.
+    func movePinned(from: IndexSet, to: Int) {
+        var shown = pinnedFields.map(\.key), keys = pinned
+        shown.move(fromOffsets: from, toOffset: to)
+        HomeLayout.arrange(&keys, shown)
+        pinned = keys
+    }
 
     struct PinnedField: Identifiable {
         let key: String
@@ -737,7 +751,7 @@ final class AppModel: ObservableObject {
     func viewed(_ item: Item) {
         var r = recent.filter { $0 != item.id }
         r.insert(item.id, at: 0)
-        recent = Array(r.prefix(12))
+        recent = Array(r.prefix(200))
         var u = usage
         u[item.id, default: 0] += 1
         if u.count > 300 { u = Dictionary(uniqueKeysWithValues: u.sorted { $0.value > $1.value }.prefix(200).map { ($0.key, $0.value) }) }
@@ -749,7 +763,51 @@ final class AppModel: ObservableObject {
         usage.filter { $0.value >= 2 }.sorted { $0.value > $1.value }.compactMap { item($0.key) }.filter { $0.isActive }
     }
 
-    var recentItems: [Item] { recent.compactMap { item($0) }.filter { $0.isActive } }
+    var recentItems: [Item] { Array(recent.lazy.compactMap { self.item($0) }.filter(\.isActive).prefix(12)) }
+
+    /// Ce qui a été ouvert sur cet appareil, pour les tris « Fréquemment utilisé » et « Récemment utilisé ».
+    var seen: HomeLayout {
+        var h = HomeLayout()
+        h.recentItems = recent; h.usage = usage; h.favoriteOrder = favoriteOrder
+        return h
+    }
+
+    /// Favoris dans l'ordre choisi sur l'accueil, puis par nom.
+    var homeFavorites: [Item] { seen.items(.favorites, items, most: .max) }
+
+    /// Met `id` à la place de `target`, sur l'accueil.
+    func moveFavorite(_ id: String, onto target: String) {
+        var ids = homeFavorites.map(\.id)
+        guard Self.move(&ids, id, onto: target) else { return }
+        withAnimation(Motion.move) { favoriteOrder = ids }
+    }
+
+    func movePin(_ key: String, onto target: String) {
+        var keys = pinned
+        guard Self.move(&keys, key, onto: target) else { return }
+        withAnimation(Motion.move) { pinned = keys }
+    }
+
+    func moveFavorites(from: IndexSet, to: Int) {
+        var ids = homeFavorites.map(\.id)
+        ids.move(fromOffsets: from, toOffset: to)
+        favoriteOrder = ids
+    }
+
+    private static func move(_ list: inout [String], _ value: String, onto target: String) -> Bool {
+        guard value != target, let from = list.firstIndex(of: value), let to = list.firstIndex(of: target) else { return false }
+        list.remove(at: from)
+        list.insert(value, at: to)
+        return true
+    }
+
+    func meets(_ it: Item, _ need: ListNeed) -> Bool {
+        switch need {
+        case .passkey: return !it.passkeys.isEmpty
+        case .totp: return !SukiAsk.totp(of: it).isEmpty
+        case .change: return it.isActive && (it.pendingPassword != nil || alertIds.contains(it.id))
+        }
+    }
 
     /// Efface les éléments consultés récemment, sur cet iPhone seulement.
     func clearRecentItems() { recent = [] }
@@ -820,6 +878,13 @@ final class AppModel: ObservableObject {
         if let b = breached { r.breached = items.filter { $0.isActive && b.contains($0.id) } }
         sentinel = r
         alertIds = Set((r.breached + r.reused + r.weak).map(\.id))
+        // La raison la plus grave gagne : la dernière écrite.
+        var words: [String: ListIssue] = [:]
+        for (list, word, color) in [(r.expiring, "Expire bientôt", Theme.warn), (r.insecure, "À corriger", Theme.warn), (r.weak, "Faible", Theme.alert),
+                                    (r.reused, "Réutilisé", Theme.alert), (r.breached, "Fuite", Theme.alert)] {
+            for it in list { words[it.id] = ListIssue(word: word, color: color) }
+        }
+        issues = words
         expiringIds = Set(r.expiring.map(\.id))
         // Un conseil ouvert suit le coffre.
         if let open = sukiOpen {
@@ -843,13 +908,23 @@ final class AppModel: ObservableObject {
 
     /// Copie ; une valeur secrète expire du presse-papiers après le délai choisi et n'est pas envoyée aux autres
     /// appareils Apple (presse-papiers universel).
-    func copy(_ value: String, secret: Bool, what: String = "Copié") {
+    /// `mark` : champ copié (`pinKey`), dont la ligne montre la coche.
+    func copy(_ value: String, secret: Bool, what: String = "Copié", mark: String? = nil) {
         var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: secret]
         if secret && clipboardSeconds > 0 { options[.expirationDate] = Date().addingTimeInterval(TimeInterval(clipboardSeconds)) }
         UIPasteboard.general.setItems([["public.utf8-plain-text": value]], options: options)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what)
         toastSecret = secret
+        guard let mark else { return }
+        let seconds = secret ? clipboardSeconds : 0, now = CopiedMark(key: mark, seconds: seconds)
+        withAnimation(Motion.pop) { copied = now }
+        copiedTask?.cancel()
+        copiedTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(max(2, seconds)) * 1_000_000_000)
+            guard !Task.isCancelled, self?.copied == now else { return }
+            withAnimation(Motion.pop) { self?.copied = nil }
+        }
     }
 
     func show(_ message: String, undo: (() -> Void)? = nil) {

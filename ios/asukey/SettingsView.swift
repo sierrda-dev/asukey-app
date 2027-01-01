@@ -3,25 +3,25 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Réglages de cet iPhone, en pages. Le profil, le générateur et le verrouillage sont dans la pilule du compte.
+/// Réglages de cet iPhone, en pages. Le profil, le générateur et le verrouillage sont dans la liste du compte.
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
         List {
             Section {
-                page("Apparence", "circle.lefthalf.filled") { AppearanceSettings() }
-                page("Sécurité", "lock") { SecuritySettings() }
-                page("Confidentialité", "hand.raised") { PrivacySettings() }
-                page("Remplissage automatique", "rectangle.and.pencil.and.ellipsis") { AutoFillSettings() }
-                page("Alias e-mail", "envelope") { AliasSettings() }
+                page("Sécurité", "lock", 0) { SecuritySettings() }
+                page("Confidentialité", "hand.raised", 1) { PrivacySettings() }
+                page("Remplissage automatique", "rectangle.and.pencil.and.ellipsis", 2) { AutoFillSettings() }
+                page("Apparence", "paintpalette", 3) { AppearanceSettings() }
             }
             Section {
-                page("Synchronisation", "arrow.triangle.2.circlepath") { SyncSettings() }
-                page("Coffres et partage", "person.2") { VaultsSettings() }
-                page("Données", "externaldrive") { DataSettings() }
-            }
-            Section { page("À propos", "info.circle") { AboutSettings() } }
+                page("Synchronisation", "arrow.triangle.2.circlepath", 4) { SyncSettings() }
+                page("Coffres et partage", "person.2", 5) { VaultsSettings() }
+                page("Données", "externaldrive", 6) { DataSettings() }
+            } header: { GroupTitle("Compte et données") }
+            Section { page("Alias e-mail", "envelope", 7) { AliasSettings() } } header: { GroupTitle("Outils") }
+            Section { page("À propos", "info.circle", 8) { AboutSettings() } }
         }
         .listStyle(.plain)
         .listSectionSpacing(14)
@@ -31,14 +31,14 @@ struct SettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func page<D: View>(_ title: String, _ symbol: String, @ViewBuilder _ dest: @escaping () -> D) -> some View {
+    private func page<D: View>(_ title: String, _ symbol: String, _ rank: Int, @ViewBuilder _ dest: @escaping () -> D) -> some View {
         NavigationLink {
             dest()
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
         } label: {
             HStack(spacing: 14) {
-                SoftIcon(symbol: symbol)
+                SoftIcon(symbol: symbol, hue: Theme.cycle(rank))
                 Text(title)
             }
             .frame(minHeight: 44)
@@ -53,7 +53,7 @@ struct SettingsView: View {
 private struct AppearanceSettings: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(SiteLogos.settingKey) private var logos = true
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     @State private var cleared = false
     @State private var customize = false
     var body: some View {
@@ -63,11 +63,11 @@ private struct AppearanceSettings: View {
             } footer: {
                 Text("Choisis les rubriques de l'accueil et leur ordre.")
             }
-            Section {
+            if Suki.available { Section {
                 Toggle("Suki", isOn: Binding { suki != Suki.never } set: { suki = $0 ? Suki.always : Suki.never })
             } footer: {
                 Text("Suki surveille depuis l'accueil, et te dit ce qui ne va pas sur une fiche. Ses conseils restent sur cet appareil.")
-            }
+            } }
             Section {
                 Toggle("Logos des sites", isOn: $logos)
                 Button(cleared ? "Logos effacés" : "Effacer les logos gardés") {

@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Accueil du premier démarrage : ce que Suki demande, ce qui a été répondu. Mêmes questions que sur Mac, avec
+/// Accueil du premier démarrage : ce qu'asukey demande, ce qui a été répondu. Mêmes questions que sur Mac, avec
 /// Face ID et l'app Fichiers.
 @MainActor
 final class Guide: ObservableObject {
@@ -91,7 +91,7 @@ final class Guide: ObservableObject {
             try await model.create(password: password, firstName: name, photo: photo)
             password = ""; again = ""
             next()
-        } catch { remark = .failed("Je n'arrive pas à créer ton coffre.", error.readable) }
+        } catch { remark = .failed("Ton coffre n'a pas pu être créé.", error.readable) }
     }
 
     func open(_ model: AppModel) async {
@@ -116,9 +116,9 @@ final class Guide: ObservableObject {
     func fail(_ why: String) {
         switch step {
         case .open: remark = .wrong(why)
-        case .importing: remark = .failed("Je n'arrive pas à lire ce fichier.", why)
-        case .place: remark = .failed("Je n'arrive pas à lire ce coffre.", why)
-        case .kit: remark = .failed("Je n'arrive pas à créer ton kit.", why)
+        case .importing: remark = .failed("Ce fichier est illisible.", why)
+        case .place: remark = .failed("Ce coffre n'a pas pu être lu.", why)
+        case .kit: remark = .failed("Ton kit n'a pas pu être créé.", why)
         default: remark = .failed("Ça n'a pas marché.", why)
         }
     }
@@ -127,41 +127,40 @@ final class Guide: ObservableObject {
         if case .failed(let title, let why) = remark, !busy { return say(.worried, title, why) }
         switch step {
         case .hello:
-            return say(awake ? .calm : .asleep, "Bonjour, moi c'est Suki.", "Je veille sur tes mots de passe. Tu as déjà un coffre asukey ?")
+            return say(awake ? .calm : .asleep, "Bienvenue dans asukey.", "Tu as déjà un coffre asukey ?")
         case .name:
-            return remark == .empty ? say(.curious, "Je n'ai pas entendu ton prénom.", "Un surnom me va aussi. Il reste dans ton coffre.")
+            return remark == .empty ? say(.curious, "Il manque ton prénom.", "Un surnom convient aussi. Il reste dans ton coffre.")
                 : say(.curious, "Comment tu t'appelles ?", "Ton prénom et ta photo restent dans ton coffre, sur cet appareil.")
         case .password:
             switch remark {
-            case .short: return say(.worried, "Un peu court.", "Il me faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent.")
+            case .short: return say(.worried, "Un peu court.", "Il faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent.")
             case .weak: return say(.worried, "Trop facile à deviner.", "Allonge-le : quelques mots sans rapport entre eux suffisent.")
             case .idea: return say(.wink, "Cinq mots au hasard.", "Facile à retenir pour toi, très long à deviner pour les autres.")
-            default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Enchantée !" : "Enchantée, \(name).") + " Quel sera ton mot de passe maître ?",
-                             "Le seul à retenir. Tape-le, je regarde ailleurs.")
+            default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Bonjour !" : "Bonjour \(name).") + " Quel sera ton mot de passe maître ?",
+                             "Le seul à retenir. Quelques mots sans rapport entre eux font très bien l'affaire.")
             }
         case .again:
-            if busy { return say(.focused, "Je crée ton coffre.", "Je le chiffre avec ton mot de passe maître.") }
+            if busy { return say(.focused, "Ton coffre se prépare.", "Il est chiffré sur cet appareil. Ça prend quelques secondes.") }
             return remark == .different ? say(.worried, "Ce n'est pas le même.", "Retape-le doucement, ou reviens en arrière pour en changer.")
-                : say(.away, "Tu peux me le redire ?", "Je ne le garde nulle part : autant être sûrs.")
+                : say(.away, "Retape-le pour confirmer.", "Il n'est enregistré nulle part : autant éviter une faute de frappe.")
         case .kit:
             return remark == .answered ? say(.happy, "Ton kit d'urgence est prêt.", "Imprime-le et range-le chez toi, puis supprime le fichier.")
                 : say(.calm, "Ton coffre est créé. Et si tu oublies ton mot de passe maître ?", "Seul un kit d'urgence peut alors rouvrir ton coffre.")
         case .faceID:
-            return remark == .answered ? say(.happy, "\(Keychain.biometryName) est activé.", Keychain.biometrySymbol == "touchid" ? "Pose ton doigt, et j'ouvre." : "Un regard, et j'ouvre.")
+            return remark == .answered ? say(.happy, "\(Keychain.biometryName) est activé.", Keychain.biometrySymbol == "touchid" ? "Pose ton doigt, et ton coffre s'ouvre." : "Un regard, et ton coffre s'ouvre.")
                 : say(.curious, "Tu veux ouvrir asukey sans tout retaper ?", "Avec \(Keychain.biometryName).")
         case .importing:
             let check = warnings.isEmpty ? "" : "À vérifier : " + warnings.prefix(3).joined(separator: " ; ") + (warnings.count > 3 ? " (et \(warnings.count - 3) autres)" : "") + "\n"
             return remark == .answered ? say(warnings.isEmpty ? .happy : .curious, "\(results[.importing] ?? "").", check + "Supprime le fichier exporté : tes mots de passe y sont en clair.")
-                : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "Je les récupère à partir d'un fichier exporté.")
-        case .logos: return say(.curious, "J'affiche les logos des sites ?", "Pour les télécharger, j'envoie seulement le nom du site.")
+                : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "asukey les récupère à partir d'un fichier exporté.")
+        case .logos: return say(.curious, "Afficher les logos des sites ?", "Pour les télécharger, asukey envoie seulement le nom du site.")
         case .done:
-            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), Suki.present ? "Je serai dans la pilule de l'accueil. Touche-moi pour me demander quelque chose."
-                : "Je reste cachée. Tu peux me rappeler dans Réglages › Apparence.")
-        case .place: return busy ? say(.focused, "Je vais le chercher.", "Ton service le télécharge sur cet appareil.")
+            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), "Tout se retrouve plus tard dans les Réglages.")
+        case .place: return busy ? say(.focused, "Ton coffre arrive.", "Ton service le télécharge sur cet appareil.")
             : say(.curious, "Où est ton coffre ?", "Dans Fichiers, choisis ton fichier .vault. Installe d'abord l'app de ton service : OneDrive, pCloud, Dropbox…")
         case .open:
-            if case .wrong(let why) = remark { return say(.worried, "Je n'arrive pas à l'ouvrir.", why) }
-            return busy ? say(.focused, "Je l'ouvre.", "Un instant.")
+            if case .wrong(let why) = remark { return say(.worried, "Ce coffre n'a pas pu être ouvert.", why) }
+            return busy ? say(.focused, "Ton coffre s'ouvre.", "Un instant.")
                 : say(.away, "Il est là. Ouvre-le.", "Avec le même mot de passe maître que sur ton autre appareil.")
         }
     }
@@ -176,8 +175,8 @@ final class Guide: ObservableObject {
     }
 }
 
-/// Premier démarrage : Suki, en entier, pose ses questions une à une ; les réponses sont dessous. À la fin, elle se pose dans la
-/// pilule de l'accueil. La réponse conseillée est en bleu.
+/// Premier démarrage : les questions une à une, sous le logo ; les réponses sont dessous. Avec Suki, c'est elle qui les pose, puis
+/// elle rejoint la pilule de l'accueil. La réponse conseillée est en bleu.
 struct WelcomeView: View {
     @EnvironmentObject var model: AppModel
     @AppStorage(SiteLogos.settingKey) private var siteLogos = true
@@ -199,11 +198,11 @@ struct WelcomeView: View {
     var body: some View {
         FoldAware { GeometryReader { g in
             let short = g.size.height < 520   // clavier ouvert, iPhone Duo fermé
-            let width: CGFloat = short ? 84 : Suki.large, top = short ? 4 : max(16, (g.size.height - 620) * 0.4)
+            let width: CGFloat = Suki.present ? (short ? 84 : Suki.large) : short ? 56 : 92, top = short ? 4 : max(16, (g.size.height - 620) * 0.4)
             ZStack(alignment: .top) {
                 if guide.wide {
                     VStack(spacing: 0) {
-                        Color.clear.frame(height: top + width * 104 / 120)
+                        Color.clear.frame(height: top + (Suki.present ? width * 104 / 120 : width))
                         ScrollView {
                             VStack(spacing: short ? 14 : 26) {
                                 speech(short)
@@ -221,7 +220,8 @@ struct WelcomeView: View {
                     }
                     .opacity(gliding ? 0 : 1)
                 }
-                walker(g.frame(in: .global), top: top, width: width)
+                if Suki.present { walker(g.frame(in: .global), top: top, width: width) }
+                else { LogoMark(size: width).padding(.top, top).accessibilityHidden(true) }
             }
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
             .animation(Motion.reduced ? nil : .easeOut(duration: 0.28), value: guide.step)
@@ -249,7 +249,7 @@ struct WelcomeView: View {
             Guide.current = guide
             #endif
             guard !guide.wide else { return }
-            if Motion.reduced { guide.awake = true; guide.wide = true; return }
+            if Motion.reduced || !Suki.present { guide.awake = true; guide.wide = true; return }   // rien à réveiller
             await Motion.wait(0.9)
             guide.awake = true
             await Motion.wait(0.6)
@@ -279,7 +279,7 @@ struct WelcomeView: View {
                     guide.remark = nil
                 } else {
                     picked = nil
-                    guide.remark = .failed("Je n'arrive pas à lire cette photo.", "Choisis-en une autre, ou continue sans photo.")
+                    guide.remark = .failed("Cette photo n'a pas pu être lue.", "Choisis-en une autre, ou continue sans photo.")
                 }
             }
         }

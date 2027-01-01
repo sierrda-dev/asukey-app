@@ -160,7 +160,7 @@ enum SentinelKind: String, CaseIterable, Identifiable {
     }
 }
 
-/// Sentinelle : Suki dit combien de comptes sont en ordre, puis viennent les mots de passe à changer avec la raison de chacun.
+/// Sentinelle : combien de comptes sont en ordre, puis viennent les mots de passe à changer avec la raison de chacun.
 /// Les autres points attendent dans « Quand tu auras le temps ». Tout est calculé sur l'appareil ; seule la vérification des
 /// fuites (option) interroge Have I Been Pwned, par k-anonymat.
 struct SentinelView: View {
@@ -169,7 +169,7 @@ struct SentinelView: View {
     @State private var confirmKit = false
     @State private var owner: OwnerRequest?
     @State private var kit: SharedFile?
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
 
     /// Au-delà, « Tout afficher » : la page reste lisible avec un coffre fraîchement importé.
     private static let limit = 8
@@ -186,7 +186,6 @@ struct SentinelView: View {
                     header(r, alerts)
                 }
             }
-            .opacity(model.openPill == nil ? 1 : 0)   // un menu ouvert prend sa place
             .listRowSeparator(.hidden).listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 10, trailing: 16))
             if !alerts.isEmpty {
