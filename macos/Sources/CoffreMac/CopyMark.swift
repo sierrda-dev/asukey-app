@@ -25,8 +25,8 @@ struct CopyMark: View {
             DispatchQueue.main.async { withAnimation(.linear(duration: rest)) { left = 0 } }
         }
         .id(mark.id)
-        .help(mark.seconds > 0 ? "Copié, effacé dans \(mark.seconds) secondes" : "Copié")
-        .accessibilityLabel("Copié")
+        .help(mark.seconds > 0 ? L("Copié, effacé dans \(mark.seconds) secondes") : L("Copié"))
+        .accessibilityLabel(L("Copié"))
     }
 }
 

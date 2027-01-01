@@ -1,0 +1,6 @@
+/* Textes d'Info.plist : demandes d'autorisation et type de fichier. */
+"NSFaceIDUsageDescription" = "asukey uses Touch ID to unlock without typing the master password.";
+"NSLocalNetworkUsageDescription" = "asukey syncs your encrypted vault directly with your other devices, on your local network.";
+"NSCameraUsageDescription" = "asukey reads the QR code shown by your other device to receive your vault.";
+"Coffre chiffré asukey" = "asukey encrypted vault";
+"Coffre chiffré asukey (ancien)" = "asukey encrypted vault (old)";

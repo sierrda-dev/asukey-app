@@ -4,6 +4,12 @@ name: Captures Mac
 
 on:
   workflow_dispatch:
+    inputs:
+      language:
+        description: Langue des captures
+        type: choice
+        options: [fr, en, es]
+        default: fr
   pull_request:
     paths: ['macos/**', '.github/workflows/mac-captures.yml']
 
@@ -29,6 +35,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Compiler et capturer
+        env:
+          ASUKEY_LANG: ${{ inputs.language || 'fr' }}
         run: macos/scripts/captures.sh captures
       - uses: actions/upload-artifact@v7
         if: always()

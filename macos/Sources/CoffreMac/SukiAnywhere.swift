@@ -120,7 +120,7 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
         button.image = Self.statusImage(unlocked: unlocked)
         let name = Suki.present ? "Suki" : "asukey"
         button.toolTip = SukiShortcut.current.map { "\(name) (\($0.label))" } ?? name
-        button.setAccessibilityLabel(unlocked ? "\(name), coffre ouvert" : "\(name), coffre verrouillé")
+        button.setAccessibilityLabel(unlocked ? L("\(name), coffre ouvert") : L("\(name), coffre verrouillé"))
     }
 
     /// Sa pilule et son visage en réserve : macOS la peint en noir ou en blanc selon la barre des menus.
@@ -164,11 +164,11 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
             item.target = self
             menu.addItem(item)
         }
-        add("Ouvrir asukey", #selector(menuOpen))
-        add("Réglages…", #selector(menuSettings))
-        add("Verrouiller", #selector(menuLock), enabled: model?.phase == .unlocked)
+        add(L("Ouvrir asukey"), #selector(menuOpen))
+        add(L("Réglages…"), #selector(menuSettings))
+        add(L("Verrouiller"), #selector(menuLock), enabled: model?.phase == .unlocked)
         menu.addItem(.separator())
-        add("Quitter asukey", #selector(menuQuit))
+        add(L("Quitter asukey"), #selector(menuQuit))
         status?.menu = menu
         status?.button?.performClick(nil)
         status?.menu = nil
@@ -416,7 +416,7 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
     func copy(_ value: String, secret: Bool, what: String) {
         guard let model, !value.isEmpty else { return }
         model.copy(value, secret: secret, what: what, announced: true)
-        let text = secret && model.clipboardSeconds > 0 ? "\(what), effacé dans \(model.clipboardSeconds) s" : what
+        let text = secret && model.clipboardSeconds > 0 ? L("\(what), effacé dans \(model.clipboardSeconds) s") : what
         query = ""; password = ""
         show(.copied(text), keyed: false)
         say(text)
@@ -428,19 +428,19 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
 
     func copyUser(_ item: Item) {
         let user = item.field("username").isEmpty ? item.field("email") : item.field("username")
-        guard !user.isEmpty else { notice = "Pas de nom d'utilisateur pour « \(item.title) »."; return }
-        copy(user, secret: false, what: "Nom d'utilisateur copié")
+        guard !user.isEmpty else { notice = L("Pas de nom d'utilisateur pour « \(item.title) »."); return }
+        copy(user, secret: false, what: L("Nom d'utilisateur copié"))
     }
 
     func copyCode(_ item: Item) {
         let key = SukiAsk.totp(of: item)
-        guard !key.isEmpty else { notice = "Pas de code 2FA pour « \(item.title) »."; return }
-        guard let code = try? Totp.code(key).code else { notice = "La clé 2FA de « \(item.title) » est illisible."; return }
-        copy(code, secret: true, what: "Code copié")
+        guard !key.isEmpty else { notice = L("Pas de code 2FA pour « \(item.title) »."); return }
+        guard let code = try? Totp.code(key).code else { notice = L("La clé 2FA de « \(item.title) » est illisible."); return }
+        copy(code, secret: true, what: L("Code copié"))
     }
 
     func openSite(_ item: Item) {
-        guard let url = CoffreMacApp.siteURL(item) else { notice = "Aucun site pour « \(item.title) »."; return }
+        guard let url = CoffreMacApp.siteURL(item) else { notice = L("Aucun site pour « \(item.title) »."); return }
         close()
         NSWorkspace.shared.open(url)
     }
@@ -461,7 +461,7 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
     /// Depuis la pilule : la page du site s'ouvre, et la pilule reste au-dessus.
     func begin(_ item: Item) {
         guard let model, model.vault?.canEdit(item.vaultId) == true else { return }
-        if let why = model.unsaved { notice = "\(why) Réessaie quand ce sera enregistré."; return }
+        if let why = model.unsaved { notice = L("\(why) Réessaie quand ce sera enregistré."); return }
         mission = Mission(itemId: item.id, proposed: item.pendingPassword ?? Generator.generate(model.generator))
         query = ""; password = ""
         show(.mission, keyed: false)
@@ -481,13 +481,13 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
         guard let model, let mission, let item = missionItem else { return }
         notice = nil
         switch field {
-        case .old: model.copy(item.field("password"), secret: true, what: "Ancien mot de passe copié", announced: true)
+        case .old: model.copy(item.field("password"), secret: true, what: L("Ancien mot de passe copié"), announced: true)
         case .new:
             guard keep(item, mission.proposed) else { return }
-            model.copy(mission.proposed, secret: true, what: "Nouveau mot de passe copié", announced: true)
+            model.copy(mission.proposed, secret: true, what: L("Nouveau mot de passe copié"), announced: true)
         }
         self.mission?.copied = field
-        say(field == .old ? "Ancien mot de passe copié" : "Nouveau mot de passe copié")
+        say(field == .old ? L("Ancien mot de passe copié") : L("Nouveau mot de passe copié"))
         // Le clavier retourne au site, pour y coller.
         if panel?.isKeyWindow == true { show(.mission, keyed: false) }
     }
@@ -496,7 +496,7 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
     private func keep(_ item: Item, _ proposed: String) -> Bool {
         guard let model else { return false }
         if item.pendingPassword == proposed && model.unsaved == nil { return true }
-        guard model.run(nil, { try $0.setPendingPassword(item.id, proposed) }) else { notice = "Le nouveau mot de passe n'a pas pu être gardé."; return false }
+        guard model.run(nil, { try $0.setPendingPassword(item.id, proposed) }) else { notice = L("Le nouveau mot de passe n'a pas pu être gardé."); return false }
         if let why = model.unsaved { notice = why; return false }
         return true
     }
@@ -511,7 +511,7 @@ final class SukiAnywhere: NSObject, ObservableObject, NSWindowDelegate {
         model.breached?.remove(item.id)
         notice = model.unsaved
         show(.done, keyed: false)
-        say("C'est fait. Ta fiche a le nouveau mot de passe.")
+        say(L("C'est fait. Ta fiche a le nouveau mot de passe."))
     }
 
     /// Confirmé dans la fenêtre ou sur un autre appareil, ou élément supprimé : elle n'a plus rien à suivre.

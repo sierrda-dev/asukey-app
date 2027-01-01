@@ -15,7 +15,7 @@ public final class MasterKey: @unchecked Sendable {
     deinit { Bytes.wipe(&bytes) }
 
     static func derive(_ password: String) throws -> MasterKey {
-        guard password.count >= 10 else { throw VaultError("PASSWORD_SHORT", "Choisis un mot de passe maître d'au moins 10 caractères") }
+        guard password.count >= 10 else { throw VaultError("PASSWORD_SHORT", L("Choisis un mot de passe maître d'au moins 10 caractères")) }
         let salt = Bytes.random(16)
         let kdf = Kdf.target
         return MasterKey(kdf: kdf, saltB64: Bytes.base64(salt), bytes: try kdf.derive(password: password, salt: salt))

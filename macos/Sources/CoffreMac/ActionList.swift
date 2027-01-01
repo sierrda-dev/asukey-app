@@ -175,7 +175,7 @@ struct PillLayer: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let open = model.openPill {
-                Button("Fermer") { close() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                Button(L("Fermer")) { close() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                 Color.clear.contentShape(Rectangle()).onTapGesture { close() }.accessibilityHidden(true)
                 let rows = self.rows(open), place = self.place(open, rows)
                 ActionList(rows: rows)
@@ -220,21 +220,21 @@ struct PillLayer: View {
     /// Rien ici qui soit déjà dans la barre latérale.
     private var account: [MenuRow] {
         [
-            .action("Gérer le compte…", symbol: "person.crop.circle", note: "⇧⌘,") { ProfileFooter.openSettings(tab: "compte") },
-            .action("Coffres et partage…", symbol: "person.2") { ProfileFooter.openSettings(tab: "coffres") },
-            .action("Ouvrir un autre coffre…", symbol: "arrow.left.arrow.right") { model.forgetVault() },
+            .action(L("Gérer le compte…"), symbol: "person.crop.circle", note: "⇧⌘,") { ProfileFooter.openSettings(tab: "compte") },
+            .action(L("Coffres et partage…"), symbol: "person.2") { ProfileFooter.openSettings(tab: "coffres") },
+            .action(L("Ouvrir un autre coffre…"), symbol: "arrow.left.arrow.right") { model.forgetVault() },
             .rule,
-            .action("Réglages", symbol: "gearshape", note: "⌘,") { ProfileFooter.openSettings(tab: "securite") },
-            .action("Raccourcis clavier", symbol: "command") { ProfileFooter.openSettings(tab: "raccourcis") },
-            .action("À propos", symbol: "info.circle") { ProfileFooter.openSettings(tab: "apropos") },
+            .action(L("Réglages"), symbol: "gearshape", note: "⌘,") { ProfileFooter.openSettings(tab: "securite") },
+            .action(L("Raccourcis clavier"), symbol: "command") { ProfileFooter.openSettings(tab: "raccourcis") },
+            .action(L("À propos"), symbol: "info.circle") { ProfileFooter.openSettings(tab: "apropos") },
             .rule,
-            .action("Verrouiller", symbol: "lock", note: "⇧⌘L") { model.lock() },
-            .action("Quitter asukey", symbol: "power", note: "⌘Q") { NSApp.terminate(nil) },
+            .action(L("Verrouiller"), symbol: "lock", note: "⇧⌘L") { model.lock() },
+            .action(L("Quitter asukey"), symbol: "power", note: "⌘Q") { NSApp.terminate(nil) },
         ]
     }
 
-    private var back: MenuRow { .action("Retour", symbol: "chevron.left", stay: true) { more = false } }
-    private var others: MenuRow { .action("Autres catégories", symbol: "ellipsis", stay: true) { more = true } }
+    private var back: MenuRow { .action(L("Retour"), symbol: "chevron.left", stay: true) { more = false } }
+    private var others: MenuRow { .action(L("Autres catégories"), symbol: "ellipsis", stay: true) { more = true } }
 
     private var categories: [MenuRow] {
         let main: [Category] = [.login, .card, .identity, .note, .wifi]
@@ -258,10 +258,10 @@ struct PillLayer: View {
             .action(c.label, symbol: Theme.symbol(c), note: "\(counts[c, default: 0])", on: chosen == c) { withAnimation(Motion.move) { model.listCategory = c } }
         }
         if more { return [back, .rule] + present.filter { !shown.contains($0) }.map(pick) }
-        var out: [MenuRow] = [.action("Toutes les catégories", symbol: "square.grid.2x2", note: "\(list.count)", on: chosen == nil) { withAnimation(Motion.move) { model.listCategory = nil } }]
+        var out: [MenuRow] = [.action(L("Toutes les catégories"), symbol: "square.grid.2x2", note: "\(list.count)", on: chosen == nil) { withAnimation(Motion.move) { model.listCategory = nil } }]
         out += present.filter { shown.contains($0) }.map(pick)
         if shown.count < present.count { out.append(others) }
-        out += [.rule, .header("Seulement")]
+        out += [.rule, .header(L("Seulement"))]
         out += ListNeed.allCases.map { need in
             let on = model.listNeed == need
             return .action(need.label, symbol: need.symbol, note: "\(list.filter { model.meets($0, need) }.count)", on: on) {
@@ -276,17 +276,17 @@ struct PillLayer: View {
         func by(_ s: ItemSort, _ label: String, _ symbol: String) -> MenuRow { .action(label, symbol: symbol, on: s == now, stay: true) { sort = s.rawValue } }
         let ways: (String, String)
         switch now {
-        case .title: ways = ("De A à Z", "De Z à A")
-        case .frequent: ways = ("Le plus utilisé en premier", "Le moins utilisé en premier")
-        default: ways = ("Le plus récent en premier", "Le plus ancien en premier")
+        case .title: ways = (L("De A à Z"), L("De Z à A"))
+        case .frequent: ways = (L("Le plus utilisé en premier"), L("Le moins utilisé en premier"))
+        default: ways = (L("Le plus récent en premier"), L("Le plus ancien en premier"))
         }
         return [
-            .header(n == 1 ? "1 élément classé par" : "\(n) éléments classés par"),
-            by(.title, "Titre", "textformat"),
-            by(.created, "Date de création", "calendar"),
-            by(.updated, "Date de modification", "clock.arrow.circlepath"),
-            by(.frequent, "Fréquemment utilisé", "chart.bar"),
-            by(.recent, "Récemment utilisé", "clock"),
+            .header(n == 1 ? L("1 élément classé par") : L("\(n) éléments classés par")),
+            by(.title, L("Titre"), "textformat"),
+            by(.created, L("Date de création"), "calendar"),
+            by(.updated, L("Date de modification"), "clock.arrow.circlepath"),
+            by(.frequent, L("Fréquemment utilisé"), "chart.bar"),
+            by(.recent, L("Récemment utilisé"), "clock"),
             .rule,
             .action(ways.0, symbol: "arrow.down", on: !reverse, stay: true) { reverse = false },
             .action(ways.1, symbol: "arrow.up", on: reverse, stay: true) { reverse = true },
@@ -298,20 +298,20 @@ struct PillLayer: View {
         let editable = model.vault?.canEdit(item.vaultId) ?? false
         var out: [MenuRow] = []
         if editable && item.pendingPassword == nil && !item.field("password").isEmpty {
-            out.append(.action("Changer le mot de passe", symbol: "arrow.triangle.2.circlepath") { model.startPasswordChange(item.id) })
+            out.append(.action(L("Changer le mot de passe"), symbol: "arrow.triangle.2.circlepath") { model.startPasswordChange(item.id) })
         }
-        out.append(.action("Envoi sécurisé…", symbol: "paperplane") { model.secureSendItem = item })
+        out.append(.action(L("Envoi sécurisé…"), symbol: "paperplane") { model.secureSendItem = item })
         if editable {
-            out.append(.action("Ajouter une pièce jointe…", symbol: "paperclip") { model.addAttachment(to: item) })
-            out.append(.action("Dupliquer", symbol: "plus.square.on.square") { model.duplicate(item) })
+            out.append(.action(L("Ajouter une pièce jointe…"), symbol: "paperclip") { model.addAttachment(to: item) })
+            out.append(.action(L("Dupliquer"), symbol: "plus.square.on.square") { model.duplicate(item) })
         }
         if !(item.json["versions"]?.array ?? []).isEmpty {
-            out.append(.action("Historique des versions…", symbol: "clock.arrow.circlepath") { model.versionsFor = item })
+            out.append(.action(L("Historique des versions…"), symbol: "clock.arrow.circlepath") { model.versionsFor = item })
         }
         if editable {
-            out.append(.action(item.archived ? "Sortir des archives" : "Archiver", symbol: "archivebox") { model.archive(item, !item.archived) })
+            out.append(.action(item.archived ? L("Sortir des archives") : L("Archiver"), symbol: "archivebox") { model.archive(item, !item.archived) })
             out.append(.rule)
-            out.append(.action("Mettre à la corbeille", symbol: "trash", danger: true) { model.trash(item) })
+            out.append(.action(L("Mettre à la corbeille"), symbol: "trash", danger: true) { model.trash(item) })
         }
         return out
     }

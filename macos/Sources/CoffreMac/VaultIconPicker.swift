@@ -24,7 +24,7 @@ struct VaultIconPicker: View {
                 Button { choose("") } label: {
                     HStack(spacing: 10) {
                         VaultPill(name: name, color: color, icon: "", height: 20)
-                        Text("Première lettre du nom").font(.system(size: 13, weight: .medium))
+                        Text(L("Première lettre du nom")).font(.system(size: 13, weight: .medium))
                         Spacer(minLength: 0)
                         if chosen.isEmpty { Image(systemName: "checkmark").font(.system(size: 12, weight: .semibold)) }
                     }

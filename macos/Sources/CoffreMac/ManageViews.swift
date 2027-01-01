@@ -20,8 +20,8 @@ struct VersionsView: View {
     var body: some View {
         let rows = Array((item.json["versions"]?.array ?? []).enumerated().map { Row(id: $0.offset, json: $0.element) }.reversed())
         let canEdit = model.vault?.canEdit(item.vaultId) ?? false
-        SheetLayout(title: "Historique de « \(item.title) »",
-                    detail: "asukey garde les 20 dernières versions de chaque élément. Remettre une ancienne version garde la version actuelle dans l'historique.",
+        SheetLayout(title: L("Historique de « \(item.title) »"),
+                    detail: L("asukey garde les 20 dernières versions de chaque élément. Remettre une ancienne version garde la version actuelle dans l'historique."),
                     width: Theme.sheetWide) {
             List(rows) { r in
                 let snap = Item(json: r.json["item"] ?? .object([:]))
@@ -32,7 +32,7 @@ struct VersionsView: View {
                     }
                     Spacer()
                     if canEdit {
-                        Button("Remettre cette version") { restoring = r.id }.buttonStyle(SoftPillButton())
+                        Button(L("Remettre cette version")) { restoring = r.id }.buttonStyle(SoftPillButton())
                     }
                 }
                 .padding(.vertical, 3)
@@ -40,22 +40,22 @@ struct VersionsView: View {
             }
             .listStyle(.plain).scrollContentBackground(.hidden) // pas de boîte blanche au milieu de la feuille
         } actions: {
-            Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(L("Fermer")) { dismiss() }.keyboardShortcut(.cancelAction)
         }
         .frame(height: room)
-        .confirmationDialog("Remettre cette version ?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { index in
-            Button("Remettre") { if model.run("Version remise", { try $0.restoreVersion(item.id, index: index) }) { dismiss() } }
-            Button("Annuler", role: .cancel) {}
+        .confirmationDialog(L("Remettre cette version ?"), isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring) { index in
+            Button(L("Remettre")) { if model.run(L("Version remise"), { try $0.restoreVersion(item.id, index: index) }) { dismiss() } }
+            Button(L("Annuler"), role: .cancel) {}
         } message: { _ in
-            Text("La version actuelle est conservée dans l'historique.")
+            Text(L("La version actuelle est conservée dans l'historique."))
         }
     }
 
     private func details(_ snap: Item) -> String {
-        var parts = ["« \(snap.title) »"]
-        if let by = snap.json["by"]?.string, !by.isEmpty { parts.append("par \(by)") }
-        if snap.field("password") != item.field("password") && !snap.field("password").isEmpty { parts.append("autre mot de passe") }
-        if snap.field("username") != item.field("username") { parts.append("autre identifiant") }
+        var parts = [L("« \(snap.title) »")]
+        if let by = snap.json["by"]?.string, !by.isEmpty { parts.append(L("par \(by)")) }
+        if snap.field("password") != item.field("password") && !snap.field("password").isEmpty { parts.append(L("autre mot de passe")) }
+        if snap.field("username") != item.field("username") { parts.append(L("autre identifiant")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -96,8 +96,8 @@ struct Swatches: View {
                 ColorPicker("", selection: Binding(get: { selection.isEmpty ? fallback : Theme.hex(selection) }, set: { selection = Theme.hexString($0) }),
                             supportsOpacity: false)
                     .labelsHidden()
-                    .help("Couleur personnalisée")
-                    .accessibilityLabel("Couleur personnalisée")
+                    .help(L("Couleur personnalisée"))
+                    .accessibilityLabel(L("Couleur personnalisée"))
             }
         }
     }
@@ -107,7 +107,7 @@ struct LockedPlaceholder: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "lock").font(.system(size: 30)).foregroundStyle(.tertiary)
-            Text("Déverrouille ton coffre pour voir ces réglages.").foregroundStyle(.secondary)
+            Text(L("Déverrouille ton coffre pour voir ces réglages.")).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -132,18 +132,18 @@ struct VaultSheet: View {
         VStack(spacing: 0) {
             if let v = model.vault, let ref {
                 Form {
-                    Section("Coffre") {
-                        TextField("Nom", text: $name)
-                        LabeledContent("Couleur") { Swatches(selection: $color, presets: Theme.vaultChoices(ref.color), custom: false) }
-                        LabeledContent("Icône") { iconChoice(ref) }
+                    Section(L("Coffre")) {
+                        TextField(L("Nom"), text: $name)
+                        LabeledContent(L("Couleur")) { Swatches(selection: $color, presets: Theme.vaultChoices(ref.color), custom: false) }
+                        LabeledContent(L("Icône")) { iconChoice(ref) }
                         if !ref.shared || v.canEdit(ref.id) {
                             HStack {
                                 Spacer()
-                                Button("Enregistrer le nom et la couleur") { _ = model.run("Coffre modifié") { try $0.renameVault(vaultId, name: name, color: color) } }
+                                Button(L("Enregistrer le nom et la couleur")) { _ = model.run(L("Coffre modifié")) { try $0.renameVault(vaultId, name: name, color: color) } }
                                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || (name == ref.name && color.lowercased() == ref.color.lowercased()))
                             }
                         }
-                        Toggle("Sûr pour le voyage (reste sur ce Mac en Mode voyage)", isOn: Binding(
+                        Toggle(L("Sûr pour le voyage (reste sur ce Mac en Mode voyage)"), isOn: Binding(
                             get: { v.isSafeForTravel(vaultId) },
                             set: { on in _ = model.run { try $0.setSafeForTravel(vaultId, on) } }))
                             .disabled(v.isTravelMode)
@@ -152,10 +152,10 @@ struct VaultSheet: View {
                 }
                 .formStyle(.grouped)
             } else {
-                Text("Ce coffre n'existe plus.").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(L("Ce coffre n'existe plus.")).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             Divider()
-            SheetFooter { Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction) }
+            SheetFooter { Button(L("Fermer")) { dismiss() }.keyboardShortcut(.cancelAction) }
                 .padding(.horizontal, Theme.sheetPadding).padding(.vertical, 16)
         }
         .buttonStyle(SoftPillButton())
@@ -168,20 +168,20 @@ struct VaultSheet: View {
     private func iconChoice(_ ref: Vault.VaultRef) -> some View {
         HStack(spacing: 10) {
             VaultPill(name: name, color: color, icon: ref.icon, height: 22)
-            Button("Choisir…") { pickingIcon = true }
+            Button(L("Choisir…")) { pickingIcon = true }
                 .popover(isPresented: $pickingIcon, arrowEdge: .bottom) { VaultIconPicker(vaultId: vaultId, name: name, color: color) }
         }
     }
 
     @ViewBuilder
     private func personalSections(_ ref: Vault.VaultRef) -> some View {
-        Section("Partage") {
-            Text("Partage ce coffre avec ta famille ou ton équipe : il est chiffré pour chaque membre et enregistré dans un fichier .coffre-partage, dans un dossier synchronisé que tous voient (iCloud Drive, OneDrive, Dropbox…). Aucun serveur n'est utilisé.")
+        Section(L("Partage")) {
+            Text(L("Partage ce coffre avec ta famille ou ton équipe : il est chiffré pour chaque membre et enregistré dans un fichier .coffre-partage, dans un dossier synchronisé que tous voient (iCloud Drive, OneDrive, Dropbox…). Aucun serveur n'est utilisé."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Partager ce coffre…") { model.shareVault(vaultId, name: ref.name) }
+            Button(L("Partager ce coffre…")) { model.shareVault(vaultId, name: ref.name) }
         }
         Section {
-            Button("Supprimer ce coffre…", role: .destructive) { if model.deleteVault(vaultId, name: ref.name) { dismiss() } }
+            Button(L("Supprimer ce coffre…"), role: .destructive) { if model.deleteVault(vaultId, name: ref.name) { dismiss() } }
         }
     }
 
@@ -189,36 +189,36 @@ struct VaultSheet: View {
     private func sharedSections(_ v: Vault, _ ref: Vault.VaultRef) -> some View {
         let owner = v.isOwner(vaultId)
         let members = v.members(vaultId)
-        Section("Partage") {
-            LabeledContent("Propriétaire", value: owner ? "Toi" : (v.ownerName(vaultId) ?? "—"))
-            LabeledContent("Ton rôle", value: Vault.roleLabels[members.first { $0.isMe }?.role ?? ""] ?? "—")
+        Section(L("Partage")) {
+            LabeledContent(L("Propriétaire"), value: owner ? L("Toi") : (v.ownerName(vaultId) ?? "—"))
+            LabeledContent(L("Ton rôle"), value: Vault.roleLabels[members.first { $0.isMe }?.role ?? ""] ?? "—")
             if let url = v.sharedFileURL(vaultId) {
-                LabeledContent("Fichier") {
+                LabeledContent(L("Fichier")) {
                     Text(url.path).lineLimit(2).truncationMode(.middle).textSelection(.enabled).font(.caption)
                 }
-                Button("Afficher dans le Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                Button(L("Afficher dans le Finder")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             }
             if ref.status == "missing" || ref.status == "invalid" {
-                Text(ref.status == "missing" ? "Fichier partagé introuvable sur ce Mac." : "Fichier partagé illisible.").foregroundStyle(Theme.warn)
-                Button("Choisir le fichier partagé…") { model.chooseSharedFile(vaultId) }
+                Text(ref.status == "missing" ? L("Fichier partagé introuvable sur ce Mac.") : L("Fichier partagé illisible.")).foregroundStyle(Theme.warn)
+                Button(L("Choisir le fichier partagé…")) { model.chooseSharedFile(vaultId) }
             }
         }
         if !members.isEmpty {
-            Section("Membres (\(members.count))") {
+            Section(L("Membres (\(members.count))")) {
                 ForEach(members) { m in
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(m.name + (m.isMe ? " (toi)" : "")).font(.body.weight(.medium))
-                            Text("Empreinte \(m.fingerprint)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(m.name + (m.isMe ? L(" (toi)") : "")).font(.body.weight(.medium))
+                            Text(L("Empreinte \(m.fingerprint)")).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
                         }
                         Spacer()
                         if owner && !m.isMe && m.role != "owner" {
-                            Picker("", selection: Binding(get: { m.role }, set: { r in _ = model.run("Rôle modifié") { try $0.setRole(vaultId, memberId: m.id, role: r) } })) {
-                                Text("Éditeur").tag("editor"); Text("Lecteur").tag("viewer")
+                            Picker("", selection: Binding(get: { m.role }, set: { r in _ = model.run(L("Rôle modifié")) { try $0.setRole(vaultId, memberId: m.id, role: r) } })) {
+                                Text(L("Éditeur")).tag("editor"); Text(L("Lecteur")).tag("viewer")
                             }
                             .labelsHidden().frame(width: 110)
                             Button { model.removeMember(vaultId, m) } label: { Image(systemName: "person.badge.minus") }
-                                .buttonStyle(.borderless).help("Retirer \(m.name)")
+                                .buttonStyle(.borderless).help(L("Retirer \(m.name)"))
                         } else {
                             Text(Vault.roleLabels[m.role] ?? m.role).foregroundStyle(.secondary)
                         }
@@ -227,25 +227,25 @@ struct VaultSheet: View {
             }
         }
         if owner {
-            Section("Inviter quelqu'un") {
-                TextField("Code de partage (COFFRE1-…)", text: $code)
+            Section(L("Inviter quelqu'un")) {
+                TextField(L("Code de partage (COFFRE1-…)"), text: $code)
                 Picker("Rôle", selection: $role) {
-                    Text("Éditeur : peut ajouter et modifier").tag("editor")
-                    Text("Lecteur : peut seulement voir et copier").tag("viewer")
+                    Text(L("Éditeur : peut ajouter et modifier")).tag("editor")
+                    Text(L("Lecteur : peut seulement voir et copier")).tag("viewer")
                 }
                 HStack {
-                    Text("La personne t'envoie son code (Réglages › Coffres et partage), puis ouvre ce fichier partagé avec « Rejoindre un coffre partagé ».")
+                    Text(L("La personne t'envoie son code (Réglages › Coffres et partage), puis ouvre ce fichier partagé avec « Rejoindre un coffre partagé »."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Spacer()
-                    Button("Inviter") {
-                        if model.run(nil, { let p = try $0.invite(vaultId, code: code, role: role); model.show("\(p.name) invité · empreinte \(p.fingerprint)") }) { code = "" }
+                    Button(L("Inviter")) {
+                        if model.run(nil, { let p = try $0.invite(vaultId, code: code, role: role); model.show(L("\(p.name) invité · empreinte \(p.fingerprint)")) }) { code = "" }
                     }
                     .disabled(!code.contains("COFFRE1-"))
                 }
             }
-            Section { Button("Arrêter le partage…", role: .destructive) { model.stopSharing(vaultId, name: ref.name); if model.vault?.vaults.first(where: { $0.id == vaultId })?.shared != true { dismiss() } } }
+            Section { Button(L("Arrêter le partage…"), role: .destructive) { model.stopSharing(vaultId, name: ref.name); if model.vault?.vaults.first(where: { $0.id == vaultId })?.shared != true { dismiss() } } }
         } else {
-            Section { Button("Quitter ce coffre…", role: .destructive) { model.leaveShared(vaultId, name: ref.name); if model.vault?.vaults.contains(where: { $0.id == vaultId }) == false { dismiss() } } }
+            Section { Button(L("Quitter ce coffre…"), role: .destructive) { model.leaveShared(vaultId, name: ref.name); if model.vault?.vaults.contains(where: { $0.id == vaultId }) == false { dismiss() } } }
         }
     }
 }
@@ -263,63 +263,63 @@ struct AccountTab: View {
     var body: some View {
         if model.vault != nil {
             Form {
-                Section("Profil") {
+                Section(L("Profil")) {
                     HStack(spacing: 16) {
                         Avatar(name: displayName, photo: photo, size: 56)
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Button("Choisir une photo…") { if let p = model.pickPhoto() { photo = p } }
+                                Button(L("Choisir une photo…")) { if let p = model.pickPhoto() { photo = p } }
                                 if let photo, !photo.isEmpty {
-                                    Button("Retirer", role: .destructive) { self.photo = "" }
+                                    Button(L("Retirer"), role: .destructive) { self.photo = "" }
                                 }
                             }
-                            Text("La photo s'affiche sur l'écran de verrouillage si tu l'actives dans Sécurité.")
+                            Text(L("La photo s'affiche sur l'écran de verrouillage si tu l'actives dans Sécurité."))
                                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .padding(.vertical, 4)
-                    TextField("Prénom", text: $firstName)
-                    TextField("Nom", text: $lastName)
+                    TextField(L("Prénom"), text: $firstName)
+                    TextField(L("Nom"), text: $lastName)
                     HStack {
                         Spacer()
-                        Button("Enregistrer le profil") { saveProfile() }
+                        Button(L("Enregistrer le profil")) { saveProfile() }
                             .disabled(!profileDirty)
                     }
                 }
-                Section("Coffre sur ce Mac") {
-                    LabeledContent("Fichier") {
-                        Text(model.vaultPath.isEmpty ? "Aucun" : model.vaultPath)
+                Section(L("Coffre sur ce Mac")) {
+                    LabeledContent(L("Fichier")) {
+                        Text(model.vaultPath.isEmpty ? L("Aucun") : model.vaultPath)
                             .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                     }
                     HStack {
-                        Button("Afficher dans le Finder") {
+                        Button(L("Afficher dans le Finder")) {
                             if let u = model.vaultURL { NSWorkspace.shared.activateFileViewerSelecting([u]) }
                         }.disabled(model.vaultURL == nil)
-                        Button("Ouvrir un autre coffre…") { model.forgetVault() }
+                        Button(L("Ouvrir un autre coffre…")) { model.forgetVault() }
                     }
-                    Text("Place le fichier dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour le retrouver sur Windows : les modifications des deux côtés sont fusionnées automatiquement.")
+                    Text(L("Place le fichier dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour le retrouver sur Windows : les modifications des deux côtés sont fusionnées automatiquement."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                Section("Remplissage par défaut") {
-                    Text("L'identité et la carte proposées en premier dans les formulaires.")
+                Section(L("Remplissage par défaut")) {
+                    Text(L("L'identité et la carte proposées en premier dans les formulaires."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Picker("Identité", selection: defaultIdentityBinding) {
-                        Text("Aucune").tag("")
+                    Picker(L("Identité"), selection: defaultIdentityBinding) {
+                        Text(L("Aucune")).tag("")
                         ForEach(identities) { it in
                             Text(it.title.isEmpty ? it.subtitle : it.title).tag(it.id)
                         }
                     }
-                    Picker("Carte bancaire", selection: defaultCardBinding) {
-                        Text("Aucune").tag("")
+                    Picker(L("Carte bancaire"), selection: defaultCardBinding) {
+                        Text(L("Aucune")).tag("")
                         ForEach(cards) { it in
                             Text(it.title.isEmpty ? it.subtitle : it.title).tag(it.id)
                         }
                     }
                     if let id = model.vault?.defaultFill(category: .identity) {
-                        Button("Copier l'identité par défaut") { copyIdentity(id) }
+                        Button(L("Copier l'identité par défaut")) { copyIdentity(id) }
                     }
                     if let card = model.vault?.defaultFill(category: .card) {
-                        Button("Copier la carte par défaut") { copyCard(card) }
+                        Button(L("Copier la carte par défaut")) { copyCard(card) }
                     }
                 }
             }
@@ -360,12 +360,12 @@ struct AccountTab: View {
             "\(it.field("firstName")) \(it.field("lastName"))".trimmingCharacters(in: .whitespaces),
             it.field("email"), it.field("phone"), it.field("address"),
         ].filter { !$0.isEmpty }
-        model.copy(parts.joined(separator: "\n"), secret: false, what: "Identité copiée")
+        model.copy(parts.joined(separator: "\n"), secret: false, what: L("Identité copiée"))
     }
 
     private func copyCard(_ it: Item) {
         let parts = [it.field("holder"), it.field("number"), it.field("expiry"), it.field("cvc")].filter { !$0.isEmpty }
-        model.copy(parts.joined(separator: "\t"), secret: true, what: "Carte copiée")
+        model.copy(parts.joined(separator: "\t"), secret: true, what: L("Carte copiée"))
     }
 
     private var displayName: String {
@@ -396,7 +396,7 @@ struct AccountTab: View {
         let nextPhoto: String?
         if let photo { nextPhoto = photo }
         else { nextPhoto = nil }
-        guard model.run("Profil enregistré", { try $0.updateProfile(firstName: firstName, lastName: lastName, photo: nextPhoto) }) else { return }
+        guard model.run(L("Profil enregistré"), { try $0.updateProfile(firstName: firstName, lastName: lastName, photo: nextPhoto) }) else { return }
         if lockShowPhoto { model.lockPhoto = photo ?? "" }
     }
 }
@@ -417,44 +417,44 @@ struct AppearanceTab: View {
             Section {
                 // HStack : LabeledContent colle un libellé d'une ligne en haut quand le contrôle est plus haut que lui.
                 HStack {
-                    Text("Thème")
+                    Text(L("Thème"))
                     Spacer()
-                    PillSegments(label: "Thème", selection: $theme, options: [("system", "Comme macOS"), ("light", "Clair"), ("dark", "Sombre")])
+                    PillSegments(label: L("Thème"), selection: $theme, options: [("system", L("Comme macOS")), ("light", L("Clair")), ("dark", L("Sombre"))])
                         .onChange(of: theme) { Theme.applyAppearance($0) }
                 }
                 LabeledContent {
-                    PillSegments(label: "Densité", selection: $density, options: [("comfortable", "Confortable"), ("compact", "Compact")])
+                    PillSegments(label: L("Densité"), selection: $density, options: [("comfortable", L("Confortable")), ("compact", L("Compact"))])
                 } label: {
-                    Text("Densité")
-                    Text("Compact : lignes plus basses dans la liste, la barre latérale et les Réglages.")
+                    Text(L("Densité"))
+                    Text(L("Compact : lignes plus basses dans la liste, la barre latérale et les Réglages."))
                 }
                 if Suki.available {
                     LabeledContent {
-                        PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, "Toujours"), (Suki.onClick, "Sur demande"), (Suki.never, "Jamais")])
+                        PillSegments(label: "Suki", selection: $suki, options: [(Suki.always, L("Toujours")), (Suki.onClick, L("Sur demande")), (Suki.never, L("Jamais"))])
                     } label: {
                         Text("Suki")
-                        Text("Ses conseils sont calculés sur ce Mac. « Toujours » : elle parle d'elle-même pour une fuite.")
+                        Text(L("Ses conseils sont calculés sur ce Mac. « Toujours » : elle parle d'elle-même pour une fuite."))
                     }
                 }
             }
-            Section("Barre latérale") {
-                Toggle("Afficher les tags", isOn: $showTags)
-                Toggle("Afficher le nombre d'éléments", isOn: $showCounts)
+            Section(L("Barre latérale")) {
+                Toggle(L("Afficher les tags"), isOn: $showTags)
+                Toggle(L("Afficher le nombre d'éléments"), isOn: $showCounts)
                 HStack {
-                    Text("Couleur")
+                    Text(L("Couleur"))
                     Spacer()
                     Swatches(selection: $sidebarColor, presets: Theme.sidebarPresets, fallback: Color(nsColor: .windowBackgroundColor), fallbackMark: .primary)
                 }
             }
-            Section("Couleur d'accent") {
+            Section(L("Couleur d'accent")) {
                 Swatches(selection: $accent, presets: Theme.accentPresets, fallback: Theme.asukeyBlue)
-                Text("« Nouvel élément », élément ouvert et liens.").font(.caption).foregroundStyle(.secondary)
+                Text(L("« Nouvel élément », élément ouvert et liens.")).font(.caption).foregroundStyle(.secondary)
             }
             // Aperçu live des pastilles (wave 3) : mini-liste qui suit accent / barre latérale / densité.
-            Section("Aperçu") {
+            Section(L("Aperçu")) {
                 AppearanceListPreview(accentHex: accent, sidebarHex: sidebarColor, density: density, theme: theme)
                     .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                Text("La sélection et la barre latérale se mettent à jour dès que tu changes une pastille.")
+                Text(L("La sélection et la barre latérale se mettent à jour dès que tu changes une pastille."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -486,12 +486,12 @@ struct AppearanceListPreview: View {
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: compact ? 6 : 8) {
-                Label("Tous les éléments", systemImage: "square.grid.2x2").lineLimit(1)
+                Label(L("Tous les éléments"), systemImage: "square.grid.2x2").lineLimit(1)
                     .padding(.horizontal, 6).padding(.vertical, 4)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Capsule().fill(Color.primary.opacity(0.1)))
-                Label("Favoris", systemImage: "star").padding(.horizontal, 6)
-                Label("Sentinelle", systemImage: "shield").padding(.horizontal, 6)
+                Label(L("Favoris"), systemImage: "star").padding(.horizontal, 6)
+                Label(L("Sentinelle"), systemImage: "shield").padding(.horizontal, 6)
             }
             .font(.caption)
             .foregroundStyle(.primary)
@@ -504,9 +504,9 @@ struct AppearanceListPreview: View {
             Divider()
 
             VStack(spacing: 0) {
-                previewRow(title: "Banque en ligne", subtitle: "camille@exemple.fr", selected: true)
-                previewRow(title: "Messagerie", subtitle: "camille", selected: false)
-                previewRow(title: "Vidéo à la demande", subtitle: "camille@exemple.fr", selected: false)
+                previewRow(title: L("Banque en ligne"), subtitle: "camille@exemple.fr", selected: true)
+                previewRow(title: L("Messagerie"), subtitle: "camille", selected: false)
+                previewRow(title: L("Vidéo à la demande"), subtitle: "camille@exemple.fr", selected: false)
             }
             .padding(6)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -522,7 +522,7 @@ struct AppearanceListPreview: View {
         .animation(.easeOut(duration: 0.18), value: density)
         .animation(.easeOut(duration: 0.18), value: theme)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Aperçu de la liste avec la couleur d'accent et la barre latérale choisies")
+        .accessibilityLabel(L("Aperçu de la liste avec la couleur d'accent et la barre latérale choisies"))
     }
 
     private func previewRow(title: String, subtitle: String, selected: Bool) -> some View {
@@ -555,7 +555,7 @@ struct VaultsTab: View {
     var body: some View {
         if let v = model.vault {
             Form {
-                Section("Coffres") {
+                Section(L("Coffres")) {
                     ForEach(v.vaults) { ref in
                         HStack {
                             VaultPill(ref: ref, height: 20)
@@ -564,33 +564,33 @@ struct VaultsTab: View {
                                 Image(systemName: "person.2").foregroundStyle(.secondary)
                                 Text(Vault.roleLabels[v.members(ref.id).first { $0.isMe }?.role ?? ""] ?? "").font(.caption).foregroundStyle(.secondary)
                             }
-                            if v.isSafeForTravel(ref.id) { Image(systemName: "airplane").foregroundStyle(.secondary).help("Sûr pour le voyage") }
+                            if v.isSafeForTravel(ref.id) { Image(systemName: "airplane").foregroundStyle(.secondary).help(L("Sûr pour le voyage")) }
                             Spacer()
-                            Button("Gérer…") { managing = ManagedVault(id: ref.id) }
+                            Button(L("Gérer…")) { managing = ManagedVault(id: ref.id) }
                         }
                     }
                     HStack {
-                        TextField("Nouveau coffre", text: $newName)
-                        Button("Créer") {
-                            if model.run("Coffre créé", { try $0.addVault(name: newName, color: Vault.distinctColor(from: Theme.vaultPresets.map(\.hex), used: v.vaults.map(\.color))) }) { newName = "" }
+                        TextField(L("Nouveau coffre"), text: $newName)
+                        Button(L("Créer")) {
+                            if model.run(L("Coffre créé"), { try $0.addVault(name: newName, color: Vault.distinctColor(from: Theme.vaultPresets.map(\.hex), used: v.vaults.map(\.color))) }) { newName = "" }
                         }
                         .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
-                Section("Mon code de partage") {
+                Section(L("Mon code de partage")) {
                     Text(code.isEmpty ? "…" : code).font(.caption.monospaced()).textSelection(.enabled).lineLimit(4)
                     HStack {
-                        Button("Copier le code") { model.copy(code, secret: false, what: "Code de partage copié") }.disabled(code.isEmpty)
+                        Button(L("Copier le code")) { model.copy(code, secret: false, what: L("Code de partage copié")) }.disabled(code.isEmpty)
                         Spacer()
-                        if let fp = v.myFingerprint { Text("Empreinte \(fp)").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
+                        if let fp = v.myFingerprint { Text(L("Empreinte \(fp)")).font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled) }
                     }
-                    Text("Envoie ce code au propriétaire d'un coffre pour qu'il t'invite. Il ne contient que tes clés publiques : il ne permet pas d'ouvrir ton coffre.")
+                    Text(L("Envoie ce code au propriétaire d'un coffre pour qu'il t'invite. Il ne contient que tes clés publiques : il ne permet pas d'ouvrir ton coffre."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                Section("Rejoindre un coffre partagé") {
-                    Text("Une fois invité, ouvre le fichier .coffre-partage que le propriétaire a placé dans votre dossier synchronisé commun.")
+                Section(L("Rejoindre un coffre partagé")) {
+                    Text(L("Une fois invité, ouvre le fichier .coffre-partage que le propriétaire a placé dans votre dossier synchronisé commun."))
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button("Ouvrir un fichier .coffre-partage…") { model.joinShared() }
+                    Button(L("Ouvrir un fichier .coffre-partage…")) { model.joinShared() }
                 }
             }
             .formStyle(.grouped)
@@ -612,22 +612,22 @@ struct ImportTab: View {
     var body: some View {
         if let v = model.vault {
             Form {
-                Section("Importer") {
-                    Picker("Depuis", selection: $format) { ForEach(Importers.Format.allCases) { f in Text(f.label).tag(f) } }
-                    Picker("Dans le coffre", selection: $target) {
+                Section(L("Importer")) {
+                    Picker(L("Depuis"), selection: $format) { ForEach(Importers.Format.allCases) { f in Text(f.label).tag(f) } }
+                    Picker(L("Dans le coffre"), selection: $target) {
                         ForEach(v.vaults.filter { v.canEdit($0.id) }) { r in Text(r.name).tag(r.id) }
                     }
                     HStack {
-                        Text("Exporte d'abord tes données depuis l'autre gestionnaire, puis supprime le fichier après l'import.").font(.caption).foregroundStyle(.secondary)
+                        Text(L("Exporte d'abord tes données depuis l'autre gestionnaire, puis supprime le fichier après l'import.")).font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Choisir le fichier…") { model.importFile(format, into: target.isEmpty ? v.defaultVaultId : target) }
+                        Button(L("Choisir le fichier…")) { model.importFile(format, into: target.isEmpty ? v.defaultVaultId : target) }
                     }
                 }
-                Section("Exporter") {
+                Section(L("Exporter")) {
                     HStack {
-                        Text("Identifiants et mots de passe au format CSV (lisible par les navigateurs et la plupart des gestionnaires), en clair.").font(.caption).foregroundStyle(.secondary)
+                        Text(L("Identifiants et mots de passe au format CSV (lisible par les navigateurs et la plupart des gestionnaires), en clair.")).font(.caption).foregroundStyle(.secondary)
                         Spacer()
-                        Button("Exporter en CSV…") { model.exportCSV() }
+                        Button(L("Exporter en CSV…")) { model.exportCSV() }
                     }
                 }
             }
@@ -647,14 +647,14 @@ struct BackupsTab: View {
             let _ = model.revision
             Form {
                 Section {
-                    Toggle("Sauvegarder automatiquement chaque jour (au déverrouillage)", isOn: $autoBackup)
-                    LabeledContent("Dossier") {
+                    Toggle(L("Sauvegarder automatiquement chaque jour (au déverrouillage)"), isOn: $autoBackup)
+                    LabeledContent(L("Dossier")) {
                         Text(model.backupURL?.path ?? "—").font(.caption).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                     }
                     HStack {
-                        Button("Changer de dossier…") { model.chooseBackupFolder() }
+                        Button(L("Changer de dossier…")) { model.chooseBackupFolder() }
                         Spacer()
-                        Button("Sauvegarder maintenant") { model.backupNow() }
+                        Button(L("Sauvegarder maintenant")) { model.backupNow() }
                     }
                     if let folder = model.backupURL {
                         ForEach(Backups.list(folder).prefix(8)) { b in
@@ -662,15 +662,15 @@ struct BackupsTab: View {
                                 Text(Theme.date(b.date))
                                 Text(ByteCountFormatter.string(fromByteCount: Int64(b.size), countStyle: .file)).foregroundStyle(.secondary)
                                 Spacer()
-                                Button("Restaurer…") {
-                                    if Panels.confirm("Restaurer cette sauvegarde ?", "Le coffre est verrouillé puis remplacé par la sauvegarde du \(Theme.date(b.date)). Le coffre actuel est gardé à côté (.avant-restauration).", "Restaurer", destructive: true) {
+                                Button(L("Restaurer…")) {
+                                    if Panels.confirm(L("Restaurer cette sauvegarde ?"), L("Le coffre est verrouillé puis remplacé par la sauvegarde du \(Theme.date(b.date)). Le coffre actuel est gardé à côté (.avant-restauration)."), L("Restaurer"), destructive: true) {
                                         model.restoreBackup(b.url)
                                     }
                                 }
                             }
                         }
                     }
-                    Text("Les sauvegardes sont chiffrées comme le coffre. Choisis de préférence un dossier sur un autre disque ou dans le cloud ; les 30 plus récentes sont gardées.")
+                    Text(L("Les sauvegardes sont chiffrées comme le coffre. Choisis de préférence un dossier sur un autre disque ou dans le cloud ; les 30 plus récentes sont gardées."))
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -689,19 +689,19 @@ struct TravelTab: View {
             Form {
                 Section {
                     if v.isTravelMode {
-                        Text("Activé. Hors de ce Mac : \(v.travelVaults.joined(separator: ", ")).").fixedSize(horizontal: false, vertical: true)
-                        Button("Réintégrer l'archive de voyage…") { model.endTravel() }
+                        Text(L("Activé. Hors de ce Mac : \(v.travelVaults.joined(separator: ", ")).")).fixedSize(horizontal: false, vertical: true)
+                        Button(L("Réintégrer l'archive de voyage…")) { model.endTravel() }
                     } else {
-                        Text("Avant de passer une frontière, retire de ce Mac les coffres non marqués « sûrs pour le voyage » : ils partent dans une archive chiffrée que tu ranges ailleurs, puis tu la réintègres au retour.")
+                        Text(L("Avant de passer une frontière, retire de ce Mac les coffres non marqués « sûrs pour le voyage » : ils partent dans une archive chiffrée que tu ranges ailleurs, puis tu la réintègres au retour."))
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 if !v.isTravelMode {
-                    Section("Coffres sûrs pour le voyage") {
+                    Section(L("Coffres sûrs pour le voyage")) {
                         ForEach(v.vaults) { ref in
                             Toggle(ref.name, isOn: Binding(get: { v.isSafeForTravel(ref.id) }, set: { on in _ = model.run { try $0.setSafeForTravel(ref.id, on) } }))
                         }
-                        Button("Activer le Mode voyage…") { model.startTravel() }
+                        Button(L("Activer le Mode voyage…")) { model.startTravel() }
                     }
                 }
             }
@@ -721,10 +721,10 @@ struct JournalTab: View {
             Form {
                 Section {
                     LabeledContent {
-                        Button("Exporter en CSV…") { model.exportAudit() }
+                        Button(L("Exporter en CSV…")) { model.exportAudit() }
                     } label: {
-                        Text("\(log.count) événements")
-                        Text("Les 40 derniers sont affichés ici.")
+                        Text(L("\(log.count) événements"))
+                        Text(L("Les 40 derniers sont affichés ici."))
                     }
                 }
                 Section {

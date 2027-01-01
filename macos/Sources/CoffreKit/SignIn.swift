@@ -40,17 +40,17 @@ public struct SignInSecurity: Equatable {
 
     public var title: String {
         switch level {
-        case .maximal: return "Connexion maximale"
-        case .reinforced: return "Connexion renforcée"
-        case .simple: return "Connexion simple"
+        case .maximal: return L("Connexion maximale")
+        case .reinforced: return L("Connexion renforcée")
+        case .simple: return L("Connexion simple")
         }
     }
 
     public var line: String {
         switch level {
-        case .maximal: return "La clé d'accès suffit, rien à retenir ni à voler."
-        case .reinforced: return "Un code à usage unique protège ton mot de passe."
-        case .simple: return "Seul le mot de passe protège ce compte."
+        case .maximal: return L("La clé d'accès suffit, rien à retenir ni à voler.")
+        case .reinforced: return L("Un code à usage unique protège ton mot de passe.")
+        case .simple: return L("Seul le mot de passe protège ce compte.")
         }
     }
 }
@@ -175,12 +175,12 @@ public enum SearchText {
         var free: [String] = []
         for token in raw.split(whereSeparator: { $0.isWhitespace }) {
             let s = String(token)
-            if let v = value(after: "tag:", in: s) { tag = v; continue }
-            if let v = value(after: "catégorie:", in: s) ?? value(after: "categorie:", in: s) ?? value(after: "cat:", in: s) {
+            if let v = value(after: "tag:", in: s) ?? value(after: "etiqueta:", in: s) { tag = v; continue }
+            if let v = value(after: "catégorie:", in: s) ?? value(after: "categorie:", in: s) ?? value(after: "category:", in: s) ?? value(after: "cat:", in: s) {
                 category = resolveCategory(v)
                 continue
             }
-            if let v = value(after: "coffre:", in: s) { vault = v; continue }
+            if let v = value(after: "coffre:", in: s) ?? value(after: "vault:", in: s) ?? value(after: "caja:", in: s) { vault = v; continue }
             free.append(s)
         }
         return SearchQuery(text: free.joined(separator: " "), tag: tag, category: category, vault: vault)

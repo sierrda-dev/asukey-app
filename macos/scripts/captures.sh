@@ -1,7 +1,7 @@
 #!/bin/bash
 # Captures des écrans de l'app Mac, en clair et en sombre, avec le coffre d'exemple (données inventées).
 #
-#   scripts/captures.sh [dossier]     (par défaut : dist/captures)
+#   scripts/captures.sh [dossier]     (par défaut : dist/captures) ; ASUKEY_LANG=en ou es pour une autre langue que le français
 #
 # L'app est compilée avec -DCAPTURES dans un dossier à part (.build-captures) : ce mode n'existe pas dans l'app distribuée.
 # Sur ton Mac, le Terminal doit avoir l'autorisation « Enregistrement de l'écran ».
@@ -9,6 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 OUT="${1:-dist/captures}"
+export ASUKEY_LANG="${ASUKEY_LANG:-fr}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 WORK=$(mktemp -d)
@@ -27,6 +28,7 @@ cp "$BIN" "$APP/Contents/MacOS/asukey"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier dev.sierrda.asukey.captures" "$APP/Contents/Info.plist"
+cp -R Resources/en.lproj Resources/es.lproj "$APP/Contents/Resources/"
 scripts/app-intents.sh "$APP"
 codesign --force --sign - "$APP"
 

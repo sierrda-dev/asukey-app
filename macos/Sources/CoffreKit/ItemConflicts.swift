@@ -139,8 +139,8 @@ public extension Item {
         func add(_ id: String, _ label: String, _ a: String, _ b: String, secret: Bool = false) {
             if a != b { out.append(ItemDifference(id: id, label: label, mine: a, other: b, secret: secret)) }
         }
-        add("title", "nom", title, other.title)
-        add("category", "catégorie", category.label, other.category.label)
+        add("title", L("Nom").lowercased(), title, other.title)
+        add("category", L("catégorie"), category.label, other.category.label)
         for f in category.fields { add("field." + f.key, f.label, field(f.key), other.field(f.key), secret: f.secret) }
         let listed = Set(category.fields.map(\.key))
         let extra = Set((json["fields"]?.object ?? [:]).keys).union((other.json["fields"]?.object ?? [:]).keys).subtracting(listed)
@@ -148,13 +148,13 @@ public extension Item {
         var seen = Set<String>()
         for c in custom + other.custom where seen.insert(c.id).inserted {
             let a = custom.first { $0.id == c.id }, b = other.custom.first { $0.id == c.id }
-            add("custom." + c.id, c.label.isEmpty ? "champ" : c.label, a?.value ?? "", b?.value ?? "", secret: a?.isSecret == true || b?.isSecret == true || c.type == "totp")
+            add("custom." + c.id, c.label.isEmpty ? L("champ") : c.label, a?.value ?? "", b?.value ?? "", secret: a?.isSecret == true || b?.isSecret == true || c.type == "totp")
         }
-        add("pending", "nouveau mot de passe proposé", pendingPassword ?? "", other.pendingPassword ?? "", secret: true)
-        add("notes", "notes", notes, other.notes)
-        add("tags", "tags", tags.joined(separator: ", "), other.tags.joined(separator: ", "))
-        add("passkeys", "clés d'accès", passkeys.map(\.rpId).joined(separator: ", "), other.passkeys.map(\.rpId).joined(separator: ", "))
-        add("attachments", "pièces jointes", attachments.map(\.name).joined(separator: ", "), other.attachments.map(\.name).joined(separator: ", "))
+        add("pending", L("nouveau mot de passe proposé"), pendingPassword ?? "", other.pendingPassword ?? "", secret: true)
+        add("notes", L("notes"), notes, other.notes)
+        add("tags", L("tags"), tags.joined(separator: ", "), other.tags.joined(separator: ", "))
+        add("passkeys", L("clés d'accès"), passkeys.map(\.rpId).joined(separator: ", "), other.passkeys.map(\.rpId).joined(separator: ", "))
+        add("attachments", L("pièces jointes"), attachments.map(\.name).joined(separator: ", "), other.attachments.map(\.name).joined(separator: ", "))
         return out
     }
 }

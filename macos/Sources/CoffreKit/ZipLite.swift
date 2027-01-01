@@ -30,7 +30,7 @@ enum ZipLite {
         let (time, date) = dosStamp(Date())
         for f in files {
             let content = try Data(contentsOf: f.url)
-            guard content.count < Int(UInt32.max), out.count < Int(UInt32.max) else { throw VaultError("ZIP", "Archive trop volumineuse") }
+            guard content.count < Int(UInt32.max), out.count < Int(UInt32.max) else { throw VaultError("ZIP", L("Archive trop volumineuse")) }
             let name = Data(f.name.utf8)
             let crc = crc32(content)
             let offset = UInt32(out.count)
@@ -61,7 +61,7 @@ enum ZipLite {
 
     static func extract(_ zip: URL, to dir: URL) throws {
         let bytes = [UInt8](try Data(contentsOf: zip))
-        func bad() -> VaultError { VaultError("ZIP", "Archive zip illisible") }
+        func bad() -> VaultError { VaultError("ZIP", L("Archive zip illisible")) }
         func u16(_ o: Int) throws -> Int {
             guard o >= 0, o + 2 <= bytes.count else { throw bad() }
             return Int(bytes[o]) | Int(bytes[o + 1]) << 8
@@ -110,9 +110,9 @@ enum ZipLite {
             switch method {
             case 0: content = packed
             case 8: content = try inflate(packed, size: usize)
-            default: throw VaultError("ZIP", "Méthode de compression non prise en charge (\(method))")
+            default: throw VaultError("ZIP", L("Méthode de compression non prise en charge (\(method))"))
             }
-            guard content.count == usize, crc32(Data(content)) == crc else { throw VaultError("ZIP", "Archive zip abîmée (\(name))") }
+            guard content.count == usize, crc32(Data(content)) == crc else { throw VaultError("ZIP", L("Archive zip abîmée (\(name))")) }
             try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data(content).write(to: target, options: [.atomic])
         }
@@ -128,10 +128,10 @@ enum ZipLite {
                 compression_decode_buffer(d.baseAddress!, size, s.baseAddress!, src.count, nil, COMPRESSION_ZLIB)
             }
         }
-        guard n == size else { throw VaultError("ZIP", "Archive zip abîmée (décompression)") }
+        guard n == size else { throw VaultError("ZIP", L("Archive zip abîmée (décompression)")) }
         return dst
         #else
-        throw VaultError("ZIP", "Décompression non disponible sur cet appareil")
+        throw VaultError("ZIP", L("Décompression non disponible sur cet appareil"))
         #endif
     }
 

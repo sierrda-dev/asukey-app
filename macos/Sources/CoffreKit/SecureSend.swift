@@ -24,7 +24,7 @@ public enum SecureSend {
             return Field(label: f.label.prefix(1).uppercased() + f.label.dropFirst(), value: value, secret: f.secret)
         }
         let extra = item.custom.filter { !$0.value.isEmpty && $0.type != "totp" }
-            .map { Field(label: $0.label.isEmpty ? "Champ" : $0.label, value: $0.value, secret: $0.isSecret) }
+            .map { Field(label: $0.label.isEmpty ? L("Champ") : $0.label, value: $0.value, secret: $0.isSecret) }
         return own + extra
     }
 
@@ -75,16 +75,22 @@ public enum SecureSend {
             "exp": .number(Double(expMs)),
             "keys": .array(keys),
         ])
+        let script = scriptTexts.reduce(Self.script) { $0.replacingOccurrences(of: "%\($1.0)%", with: JSON.string($1.1).serialized()) }
         let hash = Data(SHA256.hash(data: Data(script.utf8))).base64EncodedString()
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "d MMMM yyyy 'à' HH:mm"
+        formatter.locale = Lang.locale
+        formatter.dateFormat = L("d MMMM yyyy 'à' HH:mm")
+        let until = formatter.string(from: expires)
         let html = template
             .replacingOccurrences(of: "%%CSP%%", with: hash)
             .replacingOccurrences(of: "%%SCRIPT%%", with: script)
             .replacingOccurrences(of: "%%BLOB%%", with: blob.serialized())
-            .replacingOccurrences(of: "%%EXP%%", with: formatter.string(from: expires))
-            .replacingOccurrences(of: "%%SENDER%%", with: htmlEscape(sender))
+            .replacingOccurrences(of: "%%LANG%%", with: Lang.current)
+            .replacingOccurrences(of: "%%TITLE%%", with: L("Envoi sécurisé asukey"))
+            .replacingOccurrences(of: "%%HEAD%%", with: L("Envoi sécurisé"))
+            .replacingOccurrences(of: "%%CODE%%", with: L("Code"))
+            .replacingOccurrences(of: "%%OPEN%%", with: L("Déchiffrer"))
+            .replacingOccurrences(of: "%%INTRO%%", with: L("De la part de \(htmlEscape(sender)). Disponible jusqu'au \(until). Saisis le code reçu séparément."))
         return Package(html: html, codes: codes, expires: expires)
     }
 
@@ -96,7 +102,7 @@ public enum SecureSend {
     public static func open(html: String, code: String) throws -> JSON {
         let marker = "id=\"blob\" type=\"application/json\">"
         guard let start = html.range(of: marker), let end = html.range(of: "</script>", range: start.upperBound..<html.endIndex) else {
-            throw VaultError("FORMAT", "Ce fichier n'est pas un envoi asukey")
+            throw VaultError("FORMAT", L("Ce fichier n'est pas un envoi asukey"))
         }
         let blob = try JSON.parse(String(html[start.upperBound..<end.lowerBound]))
         let iterations = blob["it"]?.int ?? 0
@@ -118,7 +124,7 @@ public enum SecureSend {
                     return result
                 } catch { continue }
             }
-            throw VaultError("PASSWORD", "Code incorrect")
+            throw VaultError("PASSWORD", L("Code incorrect"))
         }
         guard let salt = b64(blob["salt"]) else { throw VaultError("FORMAT") }
         var key = try pbkdf2(secret, salt: Array(salt), iterations: iterations)
@@ -128,7 +134,7 @@ public enum SecureSend {
             let plain = try AES.GCM.open(box, using: SymmetricKey(data: key), authenticating: Data("coffre-send-v1".utf8))
             return try JSON.parse(plain)
         } catch {
-            throw VaultError("PASSWORD", "Code incorrect")
+            throw VaultError("PASSWORD", L("Code incorrect"))
         }
     }
 
@@ -153,7 +159,7 @@ public enum SecureSend {
                 }
             }
         }
-        guard status == kCCSuccess else { throw VaultError("CRYPTO", "Dérivation de clé impossible") }
+        guard status == kCCSuccess else { throw VaultError("CRYPTO", L("Dérivation de clé impossible")) }
         return out
     }
 
@@ -169,33 +175,46 @@ public enum SecureSend {
             .replacingOccurrences(of: "\"", with: "&quot;")
     }
 
+    /// Textes du script, entre « % » dans `script` : la page est dans la langue de l'expéditeur.
+    private static var scriptTexts: [(String, String)] {
+        [("Cet envoi a expiré. Demande un nouvel envoi à l'expéditeur.", L("Cet envoi a expiré. Demande un nouvel envoi à l'expéditeur.")),
+         ("Déchiffrement…", L("Déchiffrement…")),
+         ("Code incorrect.", L("Code incorrect.")),
+         ("Copie ces informations dans ton gestionnaire de mots de passe, puis supprime ce fichier.", L("Copie ces informations dans ton gestionnaire de mots de passe, puis supprime ce fichier.")),
+         ("Afficher", L("Afficher")),
+         ("Masquer", L("Masquer")),
+         ("Copier", L("Copier")),
+         ("Copié", L("Copié")),
+         ("Copie impossible", L("Copie impossible"))]
+    }
+
     private static let script = """
 (()=>{const B=JSON.parse(document.getElementById('blob').textContent);const $=id=>document.getElementById(id);
 const u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));const te=new TextEncoder();
 $('f').addEventListener('submit',async ev=>{ev.preventDefault();$('e').textContent='';
-if(Date.now()>B.exp){$('e').textContent="Cet envoi a expiré. Demande un nouvel envoi à l'expéditeur.";return;}
-const code=$('c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');$('e').textContent='Déchiffrement…';
+if(Date.now()>B.exp){$('e').textContent=%Cet envoi a expiré. Demande un nouvel envoi à l'expéditeur.%;return;}
+const code=$('c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');$('e').textContent=%Déchiffrement…%;
 try{const k0=await crypto.subtle.importKey('raw',te.encode(code),'PBKDF2',false,['deriveKey']);
 let p=null;for(const K of B.keys){try{const kk=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:u(K.salt),iterations:B.it},k0,{name:'AES-GCM',length:256},false,['decrypt']);
 const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(K.iv),additionalData:te.encode('coffre-send-key')},kk,u(K.wk));
 const ck=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
 p=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(B.iv),additionalData:te.encode('coffre-send-v2')},ck,u(B.ct));break;}catch(_){}}
 if(!p)throw new Error('code');
-show(JSON.parse(new TextDecoder().decode(p)));}catch(_){$('e').textContent='Code incorrect.';}});
+show(JSON.parse(new TextDecoder().decode(p)));}catch(_){$('e').textContent=%Code incorrect.%;}});
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
-function show(d){const m=$('app');m.replaceChildren(el('h1',null,d.title),el('p',null,'Copie ces informations dans ton gestionnaire de mots de passe, puis supprime ce fichier.'));
+function show(d){const m=$('app');m.replaceChildren(el('h1',null,d.title),el('p',null,%Copie ces informations dans ton gestionnaire de mots de passe, puis supprime ce fichier.%));
 for(const f of d.fields){const b=el('div','f');const c=el('code',null,f.secret?'••••••••':f.value);b.append(el('small',null,f.label),c);
-if(f.secret){const r=el('button',null,'Afficher');r.type='button';r.onclick=()=>{const v=c.textContent===f.value;c.textContent=v?'••••••••':f.value;r.textContent=v?'Afficher':'Masquer';};b.append(r,' ');}
-const cp=el('button',null,'Copier');cp.type='button';cp.onclick=()=>navigator.clipboard.writeText(f.value).then(()=>{cp.textContent='Copié';setTimeout(()=>cp.textContent='Copier',1500);},()=>{cp.textContent='Copie impossible';});b.append(cp);m.append(b);}
+if(f.secret){const r=el('button',null,%Afficher%);r.type='button';r.onclick=()=>{const v=c.textContent===f.value;c.textContent=v?'••••••••':f.value;r.textContent=v?%Afficher%:%Masquer%;};b.append(r,' ');}
+const cp=el('button',null,%Copier%);cp.type='button';cp.onclick=()=>navigator.clipboard.writeText(f.value).then(()=>{cp.textContent=%Copié%;setTimeout(()=>cp.textContent=%Copier%,1500);},()=>{cp.textContent=%Copie impossible%;});b.append(cp);m.append(b);}
 if(d.note)m.append(el('div','f note',d.note));}})();
 """
 
     private static let template = """
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="%%LANG%%"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%CSP%%'; style-src 'unsafe-inline'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
-<title>Envoi sécurisé Coffre</title>
+<title>%%TITLE%%</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f7fb;--card:#fff;--fg:#14161c;--mut:#667;--acc:#1a6ef5;--bd:#e3e5ec}
 @media(prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--fg:#eceef3;--mut:#9aa;--bd:#2a2e38}}
@@ -207,8 +226,8 @@ button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:10px;backg
 .f{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}.f small{color:var(--mut);display:block}.f code{font:15px ui-monospace,Consolas,monospace;word-break:break-all}
 .f button{width:auto;margin:6px 0 0;padding:5px 12px;font-size:13px}.err{color:#d33;margin-top:10px;min-height:1.4em}.note{white-space:pre-wrap;color:inherit}
 </style></head><body><main id="app">
-<h1>Envoi sécurisé</h1><p>De la part de %%SENDER%%. Disponible jusqu'au %%EXP%%. Saisis le code reçu séparément.</p>
-<form id="f"><label for="c">Code</label><input id="c" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>Déchiffrer</button><div class="err" id="e" role="alert"></div></form>
+<h1>%%HEAD%%</h1><p>%%INTRO%%</p>
+<form id="f"><label for="c">%%CODE%%</label><input id="c" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>%%OPEN%%</button><div class="err" id="e" role="alert"></div></form>
 </main>
 <script id="blob" type="application/json">%%BLOB%%</script>
 <script>%%SCRIPT%%</script>

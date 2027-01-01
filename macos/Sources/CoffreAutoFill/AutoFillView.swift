@@ -22,11 +22,11 @@ public struct AutoFillView: View {
         VStack(spacing: 0) {
             header
             if !model.hasVault {
-                message("lock.rectangle.stack", "Aucun coffre à remplir", "Ouvre asukey et déverrouille ton coffre une fois, puis reviens ici.")
+                message("lock.rectangle.stack", L("Aucun coffre à remplir"), L("Ouvre asukey et déverrouille ton coffre une fois, puis reviens ici."))
             } else if !model.unlocked {
                 lock
             } else if case .register = model.request {
-                message("person.badge.key", "Clé d'accès non créée", model.error ?? "")
+                message("person.badge.key", L("Clé d'accès non créée"), model.error ?? "")
             } else if let risky {
                 confirm(risky)
             } else {
@@ -40,9 +40,9 @@ public struct AutoFillView: View {
     private var title: String {
         let site = model.site
         switch model.request {
-        case .register: return "Nouvelle clé d'accès"
-        case .code: return site.isEmpty ? "Choisir un code" : "Code pour \(site)"
-        default: return site.isEmpty ? "Remplir avec asukey" : "Connexion à \(site)"
+        case .register: return L("Nouvelle clé d'accès")
+        case .code: return site.isEmpty ? L("Choisir un code") : L("Code pour \(site)")
+        default: return site.isEmpty ? L("Remplir avec asukey") : L("Connexion à \(site)")
         }
     }
 
@@ -51,7 +51,7 @@ public struct AutoFillView: View {
             Image(nsImage: Self.icon).resizable().frame(width: 26, height: 26).accessibilityHidden(true)
             Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
-            Button("Annuler") { model.cancel() }
+            Button(L("Annuler")) { model.cancel() }
                 .buttonStyle(.plain).foregroundStyle(.secondary).font(.system(size: 13))
                 .keyboardShortcut(.cancelAction)
         }
@@ -77,15 +77,15 @@ public struct AutoFillView: View {
             Text(lockText).font(.system(size: 15, weight: .medium)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 10) {
                 if model.canUseBiometry {
-                    Button("Utiliser Touch ID") { Task { await model.unlockWithBiometry() } }.buttonStyle(PillButton(main: true))
+                    Button(L("Utiliser Touch ID")) { Task { await model.unlockWithBiometry() } }.buttonStyle(PillButton(main: true))
                 }
                 HStack(spacing: 8) {
-                    SecureField("Mot de passe maître", text: $password).focused($focused).modifier(PillInput(focused: focused)).onSubmit(unlock)
+                    SecureField(L("Mot de passe maître"), text: $password).focused($focused).modifier(PillInput(focused: focused)).onSubmit(unlock)
                     Button(action: unlock) {
                         if model.busy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.right") }
                     }
                     .buttonStyle(PillButton(main: !model.canUseBiometry)).disabled(model.busy || password.isEmpty)
-                    .accessibilityLabel("Déverrouiller")
+                    .accessibilityLabel(L("Déverrouiller"))
                 }
             }
             .frame(width: 320).padding(.top, 6)
@@ -98,8 +98,8 @@ public struct AutoFillView: View {
     }
 
     private var lockText: String {
-        guard case .register(let c) = model.request else { return "Déverrouille asukey pour remplir" }
-        return c.userName.isEmpty ? "asukey va garder une clé d'accès pour \(c.rpId)" : "asukey va garder une clé d'accès pour \(c.userName) sur \(c.rpId)"
+        guard case .register(let c) = model.request else { return L("Déverrouille asukey pour remplir") }
+        return c.userName.isEmpty ? L("asukey va garder une clé d'accès pour \(c.rpId)") : L("asukey va garder une clé d'accès pour \(c.userName) sur \(c.rpId)")
     }
 
     private func unlock() {
@@ -121,14 +121,14 @@ public struct AutoFillView: View {
         let keys = model.passkeys
         let found = model.logins(query)
         return VStack(spacing: 10) {
-            TextField("Rechercher", text: $query).focused($focused).modifier(PillInput(focused: focused)).padding(.horizontal, 18)
+            TextField(L("Rechercher"), text: $query).focused($focused).modifier(PillInput(focused: focused)).padding(.horizontal, 18)
                 .onSubmit { if keys.isEmpty || !query.isEmpty, let first = found.suggested.first { pick(first) } }
             errorText.padding(.horizontal, 18)
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
                     if let hit = model.lookalike { alert(hit) }
                     if !keys.isEmpty && query.isEmpty {
-                        section("Clés d'accès")
+                        section(L("Clés d'accès"))
                         ForEach(keys) { key in
                             Row(title: key.record.userName.isEmpty ? key.item.title : key.record.userName, detail: key.record.rpId, symbol: "person.badge.key.fill") {
                                 model.sign(key.record)
@@ -136,15 +136,15 @@ public struct AutoFillView: View {
                         }
                     }
                     if !found.suggested.isEmpty {
-                        section(model.hosts.first.map { "Pour \($0)" } ?? "Suggestions")
+                        section(model.hosts.first.map { L("Pour \($0)") } ?? L("Suggestions"))
                         ForEach(found.suggested) { row($0) }
                     }
                     if !found.others.isEmpty {
-                        section(found.suggested.isEmpty && keys.isEmpty ? "Tous tes identifiants" : "Autres identifiants")
+                        section(found.suggested.isEmpty && keys.isEmpty ? L("Tous tes identifiants") : L("Autres identifiants"))
                         ForEach(found.others) { row($0) }
                     }
                     if keys.isEmpty && found.suggested.isEmpty && found.others.isEmpty {
-                        Text(query.isEmpty ? "Rien dans ton coffre pour ce site." : "Aucun résultat pour « \(query) ».")
+                        Text(query.isEmpty ? L("Rien dans ton coffre pour ce site.") : L("Aucun résultat pour « \(query) »."))
                             .font(.system(size: 13)).foregroundStyle(.secondary).padding(18)
                     }
                 }
@@ -171,8 +171,8 @@ public struct AutoFillView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Look.alert)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Site peut-être trompeur").font(.system(size: 13, weight: .semibold))
-                Text("\(hit.message) Ne remplis rien si tu n'es pas sûr de l'adresse.")
+                Text(L("Site peut-être trompeur")).font(.system(size: 13, weight: .semibold))
+                Text(L("\(hit.message) Ne remplis rien si tu n'es pas sûr de l'adresse."))
                     .font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -185,12 +185,12 @@ public struct AutoFillView: View {
         VStack(spacing: 12) {
             Spacer()
             Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 34)).foregroundStyle(Look.alert).accessibilityHidden(true)
-            Text("Remplir sur ce site ?").font(.system(size: 16, weight: .semibold))
-            Text("« \(item.title) » est enregistré pour \(item.host.isEmpty ? "un autre usage" : item.host), pas pour \(model.site). Un site qui en imite un autre sert souvent à voler des mots de passe.")
+            Text(L("Remplir sur ce site ?")).font(.system(size: 16, weight: .semibold))
+            Text(L("« \(item.title) » est enregistré pour \(item.host.isEmpty ? L("un autre usage") : item.host), pas pour \(model.site). Un site qui en imite un autre sert souvent à voler des mots de passe."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Button("Remplir quand même") { model.choose(item) }.buttonStyle(PillButton())
-                Button("Ne pas remplir") { risky = nil }.buttonStyle(PillButton(main: true))
+                Button(L("Remplir quand même")) { model.choose(item) }.buttonStyle(PillButton())
+                Button(L("Ne pas remplir")) { risky = nil }.buttonStyle(PillButton(main: true))
             }
             .padding(.top, 6)
             Spacer(); Spacer()

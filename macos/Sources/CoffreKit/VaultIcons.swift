@@ -14,35 +14,35 @@ extension Vault {
     /// Toutes les icônes, par thème. Windows a les mêmes (VaultLook.IconGroups) ; Android n'en connaît que douze et affiche
     /// un cadenas à la place des autres. Ne jamais changer une clé : elle est dans les coffres.
     public static let vaultIconGroups: [(title: String, icons: [VaultIcon])] = [
-        ("Essentiels", [
-            VaultIcon("lock", "Cadenas", "lock.fill"), VaultIcon("key", "Clé", "key.fill"), VaultIcon("shield", "Bouclier", "shield.fill"),
-            VaultIcon("star", "Étoile", "star.fill"), VaultIcon("heart", "Cœur", "heart.fill"), VaultIcon("flag", "Drapeau", "flag.fill"),
-            VaultIcon("bookmark", "Signet", "bookmark.fill"), VaultIcon("tag", "Étiquette", "tag.fill"), VaultIcon("bell", "Cloche", "bell.fill"),
-            VaultIcon("bolt", "Éclair", "bolt.fill"), VaultIcon("flame", "Flamme", "flame.fill"), VaultIcon("crown", "Couronne", "crown.fill"),
+        (L("Essentiels"), [
+            VaultIcon("lock", L("Cadenas"), "lock.fill"), VaultIcon("key", L("Clé"), "key.fill"), VaultIcon("shield", L("Bouclier"), "shield.fill"),
+            VaultIcon("star", L("Étoile"), "star.fill"), VaultIcon("heart", L("Cœur"), "heart.fill"), VaultIcon("flag", L("Drapeau"), "flag.fill"),
+            VaultIcon("bookmark", L("Signet"), "bookmark.fill"), VaultIcon("tag", L("Étiquette"), "tag.fill"), VaultIcon("bell", L("Cloche"), "bell.fill"),
+            VaultIcon("bolt", L("Éclair"), "bolt.fill"), VaultIcon("flame", L("Flamme"), "flame.fill"), VaultIcon("crown", L("Couronne"), "crown.fill"),
         ]),
-        ("Maison et proches", [
-            VaultIcon("home", "Maison", "house.fill"), VaultIcon("person", "Personne", "person.fill"), VaultIcon("people", "Personnes", "person.2.fill"),
-            VaultIcon("group", "Groupe", "person.3.fill"), VaultIcon("pet", "Animal", "pawprint.fill"), VaultIcon("bed", "Chambre", "bed.double.fill"),
-            VaultIcon("food", "Repas", "fork.knife"), VaultIcon("cup", "Café", "cup.and.saucer.fill"), VaultIcon("leaf", "Nature", "leaf.fill"),
-            VaultIcon("light", "Ampoule", "lightbulb.fill"), VaultIcon("tools", "Bricolage", "wrench.and.screwdriver.fill"), VaultIcon("gift", "Cadeau", "gift.fill"),
+        (L("Maison et proches"), [
+            VaultIcon("home", L("Maison"), "house.fill"), VaultIcon("person", L("Personne"), "person.fill"), VaultIcon("people", L("Personnes"), "person.2.fill"),
+            VaultIcon("group", L("Groupe"), "person.3.fill"), VaultIcon("pet", L("Animal"), "pawprint.fill"), VaultIcon("bed", L("Chambre"), "bed.double.fill"),
+            VaultIcon("food", L("Repas"), "fork.knife"), VaultIcon("cup", L("Café"), "cup.and.saucer.fill"), VaultIcon("leaf", L("Nature"), "leaf.fill"),
+            VaultIcon("light", L("Ampoule"), "lightbulb.fill"), VaultIcon("tools", L("Bricolage"), "wrench.and.screwdriver.fill"), VaultIcon("gift", L("Cadeau"), "gift.fill"),
         ]),
-        ("Travail et argent", [
-            VaultIcon("briefcase", "Travail", "briefcase.fill"), VaultIcon("building", "Entreprise", "building.2.fill"), VaultIcon("card", "Carte bancaire", "creditcard.fill"),
-            VaultIcon("bank", "Banque", "building.columns.fill"), VaultIcon("cash", "Argent", "banknote.fill"), VaultIcon("chart", "Graphique", "chart.bar.fill"),
-            VaultIcon("cart", "Courses", "cart.fill"), VaultIcon("bag", "Achats", "bag.fill"), VaultIcon("folder", "Dossier", "folder.fill"),
-            VaultIcon("document", "Document", "doc.text.fill"), VaultIcon("mail", "Courrier", "envelope.fill"), VaultIcon("phone", "Téléphone", "phone.fill"),
+        (L("Travail et argent"), [
+            VaultIcon("briefcase", L("Travail"), "briefcase.fill"), VaultIcon("building", L("Entreprise"), "building.2.fill"), VaultIcon("card", L("Carte bancaire"), "creditcard.fill"),
+            VaultIcon("bank", L("Banque"), "building.columns.fill"), VaultIcon("cash", L("Argent"), "banknote.fill"), VaultIcon("chart", L("Graphique"), "chart.bar.fill"),
+            VaultIcon("cart", L("Courses"), "cart.fill"), VaultIcon("bag", L("Achats"), "bag.fill"), VaultIcon("folder", L("Dossier"), "folder.fill"),
+            VaultIcon("document", L("Document"), "doc.text.fill"), VaultIcon("mail", L("Courrier"), "envelope.fill"), VaultIcon("phone", L("Téléphone"), "phone.fill"),
         ]),
-        ("Études et informatique", [
-            VaultIcon("school", "Études", "graduationcap.fill"), VaultIcon("book", "Livre", "book.fill"), VaultIcon("pencil", "Crayon", "pencil"),
-            VaultIcon("globe", "Web", "globe"), VaultIcon("code", "Code", "chevron.left.forwardslash.chevron.right"), VaultIcon("terminal", "Terminal", "terminal.fill"),
-            VaultIcon("computer", "Ordinateur", "desktopcomputer"), VaultIcon("laptop", "Portable", "laptopcomputer"), VaultIcon("server", "Serveur", "server.rack"),
-            VaultIcon("cloud", "Nuage", "cloud.fill"), VaultIcon("wifi", "Wi-Fi", "wifi"), VaultIcon("chip", "Processeur", "cpu.fill"),
+        (L("Études et informatique"), [
+            VaultIcon("school", L("Études"), "graduationcap.fill"), VaultIcon("book", L("Livre"), "book.fill"), VaultIcon("pencil", L("Crayon"), "pencil"),
+            VaultIcon("globe", L("Web"), "globe"), VaultIcon("code", L("Code"), "chevron.left.forwardslash.chevron.right"), VaultIcon("terminal", L("Terminal"), "terminal.fill"),
+            VaultIcon("computer", L("Ordinateur"), "desktopcomputer"), VaultIcon("laptop", L("Portable"), "laptopcomputer"), VaultIcon("server", L("Serveur"), "server.rack"),
+            VaultIcon("cloud", L("Nuage"), "cloud.fill"), VaultIcon("wifi", L("Wi-Fi"), "wifi"), VaultIcon("chip", L("Processeur"), "cpu.fill"),
         ]),
-        ("Loisirs, voyage et santé", [
-            VaultIcon("game", "Jeux", "gamecontroller.fill"), VaultIcon("music", "Musique", "music.note"), VaultIcon("tv", "Télévision", "tv.fill"),
-            VaultIcon("film", "Cinéma", "film.fill"), VaultIcon("camera", "Photo", "camera.fill"), VaultIcon("paint", "Dessin", "paintbrush.fill"),
-            VaultIcon("ticket", "Billet", "ticket.fill"), VaultIcon("plane", "Voyage", "airplane"), VaultIcon("map", "Carte", "map.fill"),
-            VaultIcon("car", "Voiture", "car.fill"), VaultIcon("bike", "Vélo", "bicycle"), VaultIcon("health", "Santé", "cross.case.fill"),
+        (L("Loisirs, voyage et santé"), [
+            VaultIcon("game", L("Jeux"), "gamecontroller.fill"), VaultIcon("music", L("Musique"), "music.note"), VaultIcon("tv", L("Télévision"), "tv.fill"),
+            VaultIcon("film", L("Cinéma"), "film.fill"), VaultIcon("camera", L("Photo"), "camera.fill"), VaultIcon("paint", L("Dessin"), "paintbrush.fill"),
+            VaultIcon("ticket", L("Billet"), "ticket.fill"), VaultIcon("plane", L("Voyage"), "airplane"), VaultIcon("map", "Carte", "map.fill"),
+            VaultIcon("car", L("Voiture"), "car.fill"), VaultIcon("bike", L("Vélo"), "bicycle"), VaultIcon("health", L("Santé"), "cross.case.fill"),
         ]),
     ]
 

@@ -44,19 +44,19 @@ public struct ReleaseManifest: Sendable {
     public static func verified(_ data: Data, signature: String?, publicKey: String = ReleaseKey.publicKey) throws -> ReleaseManifest {
         var signed = false
         if !publicKey.isEmpty {
-            guard let signature, !signature.isEmpty else { throw VaultError("UPDATE_SIGNATURE", "version.json n'est pas signé") }
+            guard let signature, !signature.isEmpty else { throw VaultError("UPDATE_SIGNATURE", L("version.json n'est pas signé")) }
             // Octets exacts, ou mêmes octets aux fins de ligne près (conversion par Git) : la signature reste exigée.
             let lf = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\r\n", with: "\n").utf8)
             let crlf = Data(String(decoding: lf, as: UTF8.self).replacingOccurrences(of: "\n", with: "\r\n").utf8)
             guard ReleaseSignature.verify(data, signatureB64: signature, publicKey: publicKey)
                     || ReleaseSignature.verify(lf, signatureB64: signature, publicKey: publicKey)
                     || ReleaseSignature.verify(crlf, signatureB64: signature, publicKey: publicKey) else {
-                throw VaultError("UPDATE_SIGNATURE", "La signature de version.json ne correspond pas à l'éditeur d'asukey")
+                throw VaultError("UPDATE_SIGNATURE", L("La signature de version.json ne correspond pas à l'éditeur d'asukey"))
             }
             signed = true
         }
         guard let o = try JSONSerialization.jsonObject(with: data) as? [String: Any], let v = o["version"] as? String else {
-            throw VaultError("FORMAT", "version.json illisible")
+            throw VaultError("FORMAT", L("version.json illisible"))
         }
         func list(_ key: String) -> [String] { (o[key] as? [String] ?? []).filter { !$0.isEmpty } }
         let macNotes = list("macNotes")

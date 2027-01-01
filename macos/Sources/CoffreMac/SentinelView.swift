@@ -11,31 +11,31 @@ enum SentinelKind: String, Identifiable {
 
     var title: String {
         switch self {
-        case .breached: return "Mots de passe compromis"
-        case .reused: return "Mots de passe réutilisés"
-        case .weak: return "Mots de passe faibles"
-        case .insecure: return "Sites non sécurisés"
-        case .duplicate: return "Doublons"
-        case .passkey: return "Clés d'accès possibles"
-        case .twofa: return "2FA disponible"
-        case .expiring: return "Expirent bientôt"
-        case .old: return "Mots de passe anciens"
-        case .ignored: return "Alertes ignorées"
+        case .breached: return L("Mots de passe compromis")
+        case .reused: return L("Mots de passe réutilisés")
+        case .weak: return L("Mots de passe faibles")
+        case .insecure: return L("Sites non sécurisés")
+        case .duplicate: return L("Doublons")
+        case .passkey: return L("Clés d'accès possibles")
+        case .twofa: return L("2FA disponible")
+        case .expiring: return L("Expirent bientôt")
+        case .old: return L("Mots de passe anciens")
+        case .ignored: return L("Alertes ignorées")
         }
     }
 
     var line: String {
         switch self {
-        case .breached: return "Apparus dans des fuites de données. Change-les en priorité."
-        case .reused: return "Utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques."
-        case .weak: return "Faciles à deviner. Remplace-les par des mots de passe robustes."
-        case .insecure: return "Sites en http:// : ce que tu y saisis circule en clair."
-        case .duplicate: return "Éléments identiques. Supprime ceux qui sont en trop."
-        case .passkey: return "Ces sites acceptent les clés d'accès, plus sûres que les mots de passe."
-        case .twofa: return "Ces sites proposent la 2FA, pas encore configurée."
-        case .expiring: return "Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."
-        case .old: return "Inchangés depuis plus d'un an."
-        case .ignored: return "Problèmes que tu as choisi de ne plus signaler."
+        case .breached: return L("Apparus dans des fuites de données. Change-les en priorité.")
+        case .reused: return L("Utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques.")
+        case .weak: return L("Faciles à deviner. Remplace-les par des mots de passe robustes.")
+        case .insecure: return L("Sites en http:// : ce que tu y saisis circule en clair.")
+        case .duplicate: return L("Éléments identiques. Supprime ceux qui sont en trop.")
+        case .passkey: return L("Ces sites acceptent les clés d'accès, plus sûres que les mots de passe.")
+        case .twofa: return L("Ces sites proposent la 2FA, pas encore configurée.")
+        case .expiring: return L("Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés.")
+        case .old: return L("Inchangés depuis plus d'un an.")
+        case .ignored: return L("Problèmes que tu as choisi de ne plus signaler.")
         }
     }
 
@@ -90,8 +90,8 @@ struct SentinelView: View {
             Group {
                 if let kind {
                     VStack(alignment: .leading, spacing: 18) {
-                        Button { self.kind = nil } label: { Label("Sentinelle", systemImage: "chevron.left").foregroundStyle(Theme.link) }
-                            .buttonStyle(.plain).help("Retour à la Sentinelle")
+                        Button { self.kind = nil } label: { Label(L("Sentinelle"), systemImage: "chevron.left").foregroundStyle(Theme.link) }
+                            .buttonStyle(.plain).help(L("Retour à la Sentinelle"))
                         SentinelList(kind: kind)
                     }
                 } else {
@@ -111,11 +111,11 @@ struct SentinelView: View {
     @ViewBuilder
     private func overview(_ r: SentinelReport) -> some View {
         if r.total == 0 && model.reportPending {
-            PillHero(mood: .focused, title: "Analyse en cours", detail: suki == Suki.never ? "asukey regarde tes mots de passe, sur ce Mac." : "Je regarde tes mots de passe, sur ce Mac.")
+            PillHero(mood: .focused, title: L("Analyse en cours"), detail: suki == Suki.never ? L("asukey regarde tes mots de passe, sur ce Mac.") : L("Je regarde tes mots de passe, sur ce Mac."))
         } else if r.total == 0 {
-            PillHero(mood: .calm, title: "Rien à surveiller pour l'instant",
-                     detail: suki == Suki.never ? "Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer." : "Ajoute ou importe des identifiants : je te dirai lesquels changer.",
-                     action: "Ajouter un identifiant") { model.newItem(.login) }
+            PillHero(mood: .calm, title: L("Rien à surveiller pour l'instant"),
+                     detail: suki == Suki.never ? L("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer.") : L("Ajoute ou importe des identifiants : je te dirai lesquels changer."),
+                     action: L("Ajouter un identifiant")) { model.newItem(.login) }
         } else {
             let alerts = Self.alerts(r)
             VStack(alignment: .leading, spacing: 40) {
@@ -132,25 +132,25 @@ struct SentinelView: View {
         let ok = max(0, r.total - alerts.count)
         let first = PasswordChangeFlow(report: r) { model.vault?.canEdit($0.vaultId) ?? false }.step.flatMap { s in model.items.first { $0.id == s.id } }
         let voice = suki != Suki.never
-        let detail = alerts.isEmpty ? (voice ? "Aucun mot de passe à changer. Je te préviens si ça change." : "Aucun mot de passe à changer.")
-            : first.map { voice ? "On commence par \($0.title) ?" : "Commence par \($0.title)." } ?? "Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe."
+        let detail = alerts.isEmpty ? (voice ? L("Aucun mot de passe à changer. Je te préviens si ça change.") : L("Aucun mot de passe à changer."))
+            : first.map { voice ? L("On commence par \($0.title) ?") : L("Commence par \($0.title).") } ?? L("Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.")
         return VStack(spacing: 18) {
             PillHero(mood: alerts.isEmpty ? .happy : r.breached.isEmpty ? .curious : .worried,
-                     title: alerts.isEmpty ? "Tout est en ordre" : "\(ok) compte\(ok > 1 ? "s" : "") sur \(r.total) en ordre",
-                     detail: detail, action: alerts.isEmpty || first == nil ? nil : "Commencer") { model.startPasswordChange() }
+                     title: alerts.isEmpty ? L("Tout est en ordre") : N(ok, "\(ok) compte sur \(r.total) en ordre", "\(ok) comptes sur \(r.total) en ordre"),
+                     detail: detail, action: alerts.isEmpty || first == nil ? nil : L("Commencer")) { model.startPasswordChange() }
             AccountBlocks(ok: ok, total: r.total)
         }
     }
 
     private func toChange(_ r: SentinelReport, _ alerts: [Alert]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            groupTitle("À changer")
+            groupTitle(L("À changer"))
             ForEach(showAll ? alerts : Array(alerts.prefix(Self.limit))) { a in
                 SentinelRow(item: a.item, kind: a.kind.rawValue, ignored: false, reason: Self.reason(a.item, a.kind, r))
                 CardDivider(inset: 0)
             }
             if alerts.count > Self.limit && !showAll {
-                Button("Tout afficher (\(alerts.count))") { showAll = true }.buttonStyle(SoftPillButton()).padding(.top, 14)
+                Button(L("Tout afficher (\(alerts.count))")) { showAll = true }.buttonStyle(SoftPillButton()).padding(.top, 14)
             }
         }
     }
@@ -161,13 +161,13 @@ struct SentinelView: View {
         let noKit = model.vault?.hasRecovery == false
         if noKit || !others.isEmpty || !model.breachCheck {
             VStack(alignment: .leading, spacing: 0) {
-                groupTitle("Quand tu auras le temps")
+                groupTitle(L("Quand tu auras le temps"))
                 if noKit {
-                    SentinelLink(symbol: "cross.case", title: "Créer ton kit d'urgence", line: "Pour retrouver ton coffre si tu oublies le mot de passe maître", count: nil) { model.makeEmergencyKit() }
+                    SentinelLink(symbol: "cross.case", title: L("Créer ton kit d'urgence"), line: L("Pour retrouver ton coffre si tu oublies le mot de passe maître"), count: nil) { model.makeEmergencyKit() }
                 }
                 if !model.breachCheck {
-                    SentinelLink(symbol: "magnifyingglass", title: "Chercher tes mots de passe dans les fuites connues",
-                                 line: "Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe.", count: nil) {
+                    SentinelLink(symbol: "magnifyingglass", title: L("Chercher tes mots de passe dans les fuites connues"),
+                                 line: L("Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe."), count: nil) {
                         model.breachCheck = true
                         Task { await model.checkBreaches() }
                     }
@@ -188,13 +188,13 @@ struct SentinelView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 if model.breachCheck {
-                    Button("Vérifier les fuites maintenant") { Task { await model.checkBreaches() } }.disabled(model.breachStatus == "Vérification…")
+                    Button(L("Vérifier les fuites maintenant")) { Task { await model.checkBreaches() } }.disabled(model.breachStatus == L("Vérification…"))
                 }
-                if !r.ignored.isEmpty { Button("Afficher les alertes ignorées (\(r.ignored.count))") { kind = .ignored } }
+                if !r.ignored.isEmpty { Button(L("Afficher les alertes ignorées (\(r.ignored.count))")) { kind = .ignored } }
             }
             .buttonStyle(SoftPillButton())
             if let status = model.breachStatus { Text(status) }
-            Text("L'analyse est faite sur ce Mac.")
+            Text(L("L'analyse est faite sur ce Mac."))
         }
         .font(.system(size: 12)).foregroundStyle(.secondary)
     }
@@ -206,12 +206,13 @@ struct SentinelView: View {
 
     private static func reason(_ item: Item, _ kind: SentinelKind, _ r: SentinelReport) -> String {
         switch kind {
-        case .breached: return "Trouvé dans une fuite de données"
+        case .breached: return L("Trouvé dans une fuite de données")
         case .reused:
             let same = r.reused.filter { $0.id != item.id && $0.field("password") == item.field("password") }
-            guard let first = same.first else { return "Mot de passe utilisé sur plusieurs sites" }
-            return same.count == 1 ? "Même mot de passe que \(first.title)" : "Même mot de passe que \(first.title) et \(same.count - 1) autre\(same.count > 2 ? "s" : "")"
-        default: return "Facile à deviner"
+            guard let first = same.first else { return L("Mot de passe utilisé sur plusieurs sites") }
+            return same.count == 1 ? L("Même mot de passe que \(first.title)") : N(same.count - 1, "Même mot de passe que \(first.title) et \(same.count - 1) autre",
+                                                                                                  "Même mot de passe que \(first.title) et \(same.count - 1) autres")
+        default: return L("Facile à deviner")
         }
     }
 }
@@ -300,26 +301,26 @@ private struct SentinelRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Ouvre la fiche")
+            .accessibilityHint(L("Ouvre la fiche"))
             if ignored {
-                Button("Ne plus ignorer") { _ = model.run(nil) { try $0.setAlertIgnored(item.id, kind, false) } }.disabled(!editable)
+                Button(L("Ne plus ignorer")) { _ = model.run(nil) { try $0.setAlertIgnored(item.id, kind, false) } }.disabled(!editable)
             } else if editable {
-                Button("Ignorer") { model.ignoreSuggestion(item, kind) }.buttonStyle(BarButton(tint: .secondary))
-                    .fixedSize().help("Ne plus signaler ce problème pour cet élément").accessibilityLabel("Ignorer pour \(item.title)")
+                Button(L("Ignorer")) { model.ignoreSuggestion(item, kind) }.buttonStyle(BarButton(tint: .secondary))
+                    .fixedSize().help(L("Ne plus signaler ce problème pour cet élément")).accessibilityLabel(L("Ignorer pour \(item.title)"))
             }
             // De l'alerte à l'action en un clic : le changement pas à pas. Un clic sur la ligne ouvre la fiche.
             if !ignored && editable && ["breached", "reused", "weak", "old"].contains(kind) {
-                Button(item.pendingPassword == nil ? "Changer" : "Reprendre") { model.startPasswordChange(item.id) }
-                    .help("Changer ce mot de passe pas à pas")
+                Button(item.pendingPassword == nil ? L("Changer") : L("Reprendre")) { model.startPasswordChange(item.id) }
+                    .help(L("Changer ce mot de passe pas à pas"))
             } else {
-                Button("Voir la fiche", action: open)
+                Button(L("Voir la fiche"), action: open)
             }
         }
         .buttonStyle(SoftPillButton(height: 32))
         .contentShape(Rectangle())
         .contextMenu {
             if !ignored && editable {
-                Button("Ignorer cette alerte", systemImage: "eye.slash") { model.ignoreSuggestion(item, kind) }
+                Button(L("Ignorer cette alerte"), systemImage: "eye.slash") { model.ignoreSuggestion(item, kind) }
                 Divider()
             }
             ItemMenu(item: item)

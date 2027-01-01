@@ -90,11 +90,11 @@ public final class Vault: @unchecked Sendable {
     /// La clé de récupération reste valable. Une clé secrète exigée est gardée, sauf `dropSecretKey`.
     public static func recover(url: URL, code: String, newPassword: String, secretKey: String? = nil,
                                dropSecretKey: Bool = false, allowOlder: Bool = false) async throws -> Vault {
-        guard newPassword.count >= 10 else { throw VaultError("PASSWORD_SHORT", "Choisis un mot de passe maître d'au moins 10 caractères") }
+        guard newPassword.count >= 10 else { throw VaultError("PASSWORD_SHORT", L("Choisis un mot de passe maître d'au moins 10 caractères")) }
         return try await Task.detached(priority: .userInitiated) {
             let file = try VaultFile.parse(try FileIO.read(url))
             guard let block = file.recovery, block.object != nil else {
-                throw VaultError("NO_RECOVERY", "Aucune clé de récupération n'a été créée pour ce coffre")
+                throw VaultError("NO_RECOVERY", L("Aucune clé de récupération n'a été créée pour ce coffre"))
             }
             var key = try Vault.unwrapRecovery(block, code: code)
             defer { Bytes.wipe(&key) }
@@ -146,7 +146,7 @@ public final class Vault: @unchecked Sendable {
         try saveOrRevert {
             wrap = newWrap
             kdfJSON = kdf.json(saltB64: saltB64)
-            audit("kdf_upgrade", detail: "\(before / 1024) → \(kdf.memory / 1024) Mio")
+            audit("kdf_upgrade", detail: L("\(before / 1024) → \(kdf.memory / 1024) Mio"))
         }
     }
 
@@ -165,7 +165,7 @@ public final class Vault: @unchecked Sendable {
 
     /// Nouveau coffre vide, avec le profil donné. Les clés de partage seront créées par la version Windows au besoin.
     public static func create(url: URL, password: String, firstName: String = "", lastName: String = "") async throws -> Vault {
-        guard password.count >= 10 else { throw VaultError("PASSWORD_SHORT", "Choisis un mot de passe maître d'au moins 10 caractères") }
+        guard password.count >= 10 else { throw VaultError("PASSWORD_SHORT", L("Choisis un mot de passe maître d'au moins 10 caractères")) }
         return try await Task.detached(priority: .userInitiated) {
             let salt = Bytes.random(16)
             let saltB64 = Bytes.base64(salt)
@@ -178,7 +178,7 @@ public final class Vault: @unchecked Sendable {
             let data: JSON = .object([
                 "version": .number(2), "created": .number(now), "updated": .number(now),
                 "profile": .object(["firstName": .string(firstName), "lastName": .string(lastName), "phone": .string(""), "created": .number(now), "updated": .number(now)]),
-                "vaults": .array([.object(["id": .string(Bytes.newId()), "name": .string("Personnel"), "color": .string("#1a6ef5")])]),
+                "vaults": .array([.object(["id": .string(Bytes.newId()), "name": .string(L("Personnel")), "color": .string("#1a6ef5")])]),
                 "items": .array([]), "sharedFavs": .array([]),
                 "migrations": .object(["v21": .number(now), "v004": .number(now)]),
                 "audit": .array([.object(["t": .number(now), "a": .string("create"), "dev": .string(Vault.deviceName)])]),
@@ -222,7 +222,7 @@ public final class Vault: @unchecked Sendable {
             let sh = j["share"] != nil && j["share"] != .null
             var status: String?
             if sh, let sv = shared[id] { status = sv.status == "ok" && sv.state?.role == "viewer" ? "readonly" : sv.status }
-            return VaultRef(id: id, name: j["name"]?.string ?? "Coffre", color: j["color"]?.string ?? "#1a6ef5", shared: sh,
+            return VaultRef(id: id, name: j["name"]?.string ?? L("Coffre"), color: j["color"]?.string ?? "#1a6ef5", shared: sh,
                             icon: j["icon"]?.string ?? "", status: status)
         }
     }
@@ -279,11 +279,11 @@ public final class Vault: @unchecked Sendable {
     /// Identité ou carte par défaut pour le remplissage (même clés de profil que Windows).
     public func setDefaultFill(category: Category, itemId: String?) throws {
         guard category == .identity || category == .card else {
-            throw VaultError("NOT_FOUND", "Seules une identité ou une carte peuvent être choisies par défaut")
+            throw VaultError("NOT_FOUND", L("Seules une identité ou une carte peuvent être choisies par défaut"))
         }
         if let itemId {
             guard let it = item(itemId), it.category == category, it.isActive else {
-                throw VaultError("NOT_FOUND", "Élément introuvable")
+                throw VaultError("NOT_FOUND", L("Élément introuvable"))
             }
         }
         let now = Double(Bytes.nowMs())
@@ -327,7 +327,7 @@ public final class Vault: @unchecked Sendable {
         }
         if !canEdit(item.vaultId) || (old != nil && !canEdit(old!.vaultId)) { throw ShareError("READ_ONLY") }
         let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        item.title = title.isEmpty ? (item.host.isEmpty ? "Sans titre" : item.host) : String(title.prefix(300))
+        item.title = title.isEmpty ? (item.host.isEmpty ? L("Sans titre") : item.host) : String(title.prefix(300))
         if var fields = item.json["fields"]?.object {
             for (k, v) in fields where (v.string ?? "").isEmpty { fields.removeValue(forKey: k) }
             item.json["fields"] = .object(fields)
@@ -810,7 +810,7 @@ public final class Vault: @unchecked Sendable {
     private func mergeDisk(_ file: VaultFile, _ remote: JSON, _ now: (date: Date, size: Int)) throws -> Bool {
         guard Vault.travelKey(data) == Vault.travelKey(remote) else {
             travelConflict = true
-            throw WriteRefused("TRAVEL_CONFLICT", "Le Mode voyage a changé sur un autre appareil : asukey n'écrase pas ce fichier.")
+            throw WriteRefused("TRAVEL_CONFLICT", L("Le Mode voyage a changé sur un autre appareil : asukey n'écrase pas ce fichier."))
         }
         let remoteNewer = (remote["updated"]?.int64 ?? 0) > seenUpdated
         let keysChanged = adoptKeys(file, remote: remote, remoteNewer: remoteNewer)
@@ -820,10 +820,10 @@ public final class Vault: @unchecked Sendable {
     }
 
     private func readDisk() throws -> (VaultFile, JSON) {
-        let unreadable = WriteRefused("UNREADABLE", "Le fichier du coffre a changé et ne peut pas être lu : asukey ne l'écrase pas.")
+        let unreadable = WriteRefused("UNREADABLE", L("Le fichier du coffre a changé et ne peut pas être lu : asukey ne l'écrase pas."))
         guard let bytes = try? FileIO.read(url), let file = try? VaultFile.parse(bytes) else { throw unreadable }
         guard let plain = try? file.decrypt(dataKey: dek) else {
-            throw WriteRefused("SYNC_OTHER", "Un autre coffre a pris la place de ce fichier : asukey ne l'écrase pas.")
+            throw WriteRefused("SYNC_OTHER", L("Un autre coffre a pris la place de ce fichier : asukey ne l'écrase pas."))
         }
         guard let remote = try? JSON.parse(plain), remote.object != nil else { throw unreadable }
         return (file, remote)
@@ -845,11 +845,11 @@ public final class Vault: @unchecked Sendable {
     func mergeDirect(_ bytes: Data) throws -> Bool {
         let local = try mergeIfChangedOnDisk()
         let file = try VaultFile.parse(bytes)
-        guard let plain = try? file.decrypt(dataKey: dek) else { throw VaultError("SYNC_OTHER", "L'autre appareil a un autre coffre.") }
+        guard let plain = try? file.decrypt(dataKey: dek) else { throw VaultError("SYNC_OTHER", L("L'autre appareil a un autre coffre.")) }
         guard let remote = try? JSON.parse(plain), remote.object != nil else { throw VaultError("FORMAT") }
         let newer = (remote["updated"]?.int64 ?? 0) > seenUpdated
         if newer && Vault.travelKey(data) != Vault.travelKey(remote) {
-            throw VaultError("TRAVEL_CONFLICT", "Le Mode voyage a changé sur l'autre appareil : la synchronisation directe attend qu'il soit dans le même état ici.")
+            throw VaultError("TRAVEL_CONFLICT", L("Le Mode voyage a changé sur l'autre appareil : la synchronisation directe attend qu'il soit dans le même état ici."))
         }
         let keys = adoptKeys(file, remote: remote, remoteNewer: newer)
         guard Merge.merge(local: &data, remote: remote, remoteNewer: newer) || keys || local else { return false }
@@ -971,10 +971,10 @@ public final class Vault: @unchecked Sendable {
         let saltB64 = key.saltB64, kdf = key.kdf
         var kek = key.take()
         defer { Bytes.wipe(&kek) }
-        guard !kek.isEmpty else { throw VaultError("KEY", "Clé déjà utilisée") }
+        guard !kek.isEmpty else { throw VaultError("KEY", L("Clé déjà utilisée")) }
         var newWrap: JSON
         if !dropSecretKey, let skId = wrap["sk"]?.string {
-            guard let sk = secretKey else { throw VaultError("SECRET_KEY", "Ce coffre demande aussi la clé secrète") }
+            guard let sk = secretKey else { throw VaultError("SECRET_KEY", L("Ce coffre demande aussi la clé secrète")) }
             var combined = try SecretKey.combine(passwordKey: kek, secretKey: sk)
             defer { Bytes.wipe(&combined) }
             newWrap = try VaultFile.wrapDek(dek, kek: combined, saltB64: saltB64)
@@ -1085,7 +1085,7 @@ public final class Vault: @unchecked Sendable {
         guard let me else { throw ShareError("INVALID") }
         let text = try FileIO.text(url)
         guard ShareCrypto.vaultId(ofFile: text) == vaultId else {
-            throw VaultError("SHARE_FILE", "Ce fichier n'est pas celui de ce coffre partagé")
+            throw VaultError("SHARE_FILE", L("Ce fichier n'est pas celui de ce coffre partagé"))
         }
         _ = try ShareCrypto.decode(text, me: me, pin: pin(vaultId))
         Vault.sharedLocations?.set(vaultId, url.path)
@@ -1152,7 +1152,7 @@ public final class Vault: @unchecked Sendable {
         _ = loadOne(sv)
         guard let st = sv.state else { throw ShareError("NOT_OWNER") }
         if sv.status != "ok", let u = sv.url, FileManager.default.fileExists(atPath: u.path) {
-            throw WriteRefused("SHARED_INVALID", "Le fichier du coffre partagé ne peut pas être lu : asukey ne l'écrase pas.")
+            throw WriteRefused("SHARED_INVALID", L("Le fichier du coffre partagé ne peut pas être lu : asukey ne l'écrase pas."))
         }
         return st
     }
@@ -1314,7 +1314,7 @@ public final class Vault: @unchecked Sendable {
         var journal: [(url: URL, previous: Data?, written: Data)] = []
         // Le contenu d'avant est lu avant la fusion : s'il change avant l'écriture, on s'arrête au lieu de l'écraser.
         func unchanged(_ u: URL, _ previous: Data?) throws {
-            guard (try? FileIO.read(u)) == previous else { throw VaultError("CHANGED", "Le fichier a été modifié ailleurs pendant l'enregistrement. Réessaie.") }
+            guard (try? FileIO.read(u)) == previous else { throw VaultError("CHANGED", L("Le fichier a été modifié ailleurs pendant l'enregistrement. Réessaie.")) }
         }
         func putMain() throws {
             let previous = try? FileIO.read(url)
@@ -1553,11 +1553,11 @@ public enum SaveErrors {
         func has(_ cocoa: [Int], _ posix: [Int32]) -> Bool {
             codes.contains { $0.domain == NSCocoaErrorDomain ? cocoa.contains($0.code) : $0.domain == NSPOSIXErrorDomain && posix.contains(Int32($0.code)) }
         }
-        if has([640], [ENOSPC, EDQUOT]) { return "Il n'y a plus de place sur le disque." }
+        if has([640], [ENOSPC, EDQUOT]) { return L("Il n'y a plus de place sur le disque.") }
         if !FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path) || has([4, 260], [ENOENT]) {
-            return "Le dossier du coffre est introuvable. Rebranche le disque ou vérifie ton dossier synchronisé."
+            return L("Le dossier du coffre est introuvable. Rebranche le disque ou vérifie ton dossier synchronisé.")
         }
-        if has([513, 642], [EACCES, EPERM, EROFS]) { return "L'accès au fichier est refusé. Vérifie qu'il n'est pas en lecture seule." }
+        if has([513, 642], [EACCES, EPERM, EROFS]) { return L("L'accès au fichier est refusé. Vérifie qu'il n'est pas en lecture seule.") }
         return error.localizedDescription
     }
 }
@@ -1579,7 +1579,7 @@ public extension VaultSeenStore {
 public struct VaultRollbackError: Error, LocalizedError {
     public let fileUpdated: Int64
     public let lastSeen: Int64
-    public var errorDescription: String? { "Ce fichier est une version plus ancienne du coffre que celle déjà vue sur cet appareil" }
+    public var errorDescription: String? { L("Ce fichier est une version plus ancienne du coffre que celle déjà vue sur cet appareil") }
 }
 
 /// Magasin en mémoire (tests).

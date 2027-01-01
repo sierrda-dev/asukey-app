@@ -39,7 +39,7 @@ public enum EmailAliases {
         let raw = (custom ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let text = raw.isEmpty ? defaultServer(service) : raw.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         guard let url = URL(string: text), url.scheme == "https", url.host != nil else {
-            throw VaultError("SERVER", "L'adresse du serveur d'alias doit commencer par https://")
+            throw VaultError("SERVER", L("L'adresse du serveur d'alias doit commencer par https://"))
         }
         return url
     }
@@ -52,14 +52,14 @@ public enum EmailAliases {
 
     public static func create(service: String, token: String, site: String?, domain: String? = nil, server custom: String? = nil) async throws -> String {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw VaultError("TOKEN", "Ajoute ton jeton d'API dans Réglages › Générateur.") }
+        guard !trimmed.isEmpty else { throw VaultError("TOKEN", L("Ajoute ton jeton d'API dans Réglages › Générateur.")) }
         let host = Self.site(of: site)
         let base = try server(service, custom: custom)
         switch service {
         case simpleLogin: return try await simpleLoginAlias(base, token: trimmed, host: host)
         case addy: return try await addyAlias(base, token: trimmed, host: host, domain: domain)
         case fastmail: return try await fastmailAlias(base, token: trimmed, host: host)
-        default: throw VaultError("SERVICE", "Choisis un service d'alias dans Réglages › Générateur.")
+        default: throw VaultError("SERVICE", L("Choisis un service d'alias dans Réglages › Générateur."))
         }
     }
 
@@ -96,7 +96,7 @@ public enum EmailAliases {
         let session = try await send(sessionReq, service: fastmail)
         let cap = "https://www.fastmail.com/dev/maskedemail"
         guard let accounts = session["primaryAccounts"] as? [String: Any], let account = accounts[cap] as? String else {
-            throw VaultError("TOKEN", "Ce jeton Fastmail n'autorise pas les adresses masquées.")
+            throw VaultError("TOKEN", L("Ce jeton Fastmail n'autorise pas les adresses masquées."))
         }
         let api: URL
         if let raw = session["apiUrl"] as? String, let u = URL(string: raw, relativeTo: base)?.absoluteURL, u.scheme == "https", u.host == base.host {
@@ -122,7 +122,7 @@ public enum EmailAliases {
               let payload = first[1] as? [String: Any],
               let created = payload["created"] as? [String: Any],
               let item = created["a"] as? [String: Any] else {
-            throw VaultError("RESPONSE", "Réponse inattendue de Fastmail.")
+            throw VaultError("RESPONSE", L("Réponse inattendue de Fastmail."))
         }
         return try email(item["email"] as? String, service: fastmail)
     }
@@ -133,10 +133,10 @@ public enum EmailAliases {
         request.timeoutInterval = 20
         let (data, response) = try await URLSession.shared.data(for: request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if code == 401 || code == 403 { throw VaultError("TOKEN", "\(label(service)) refuse le jeton d'API : vérifie-le dans Réglages › Générateur.") }
-        if code == 429 { throw VaultError("LIMIT", "\(label(service)) limite le nombre d'alias : réessaie plus tard.") }
+        if code == 401 || code == 403 { throw VaultError("TOKEN", L("\(label(service)) refuse le jeton d'API : vérifie-le dans Réglages › Générateur.")) }
+        if code == 429 { throw VaultError("LIMIT", L("\(label(service)) limite le nombre d'alias : réessaie plus tard.")) }
         guard (200..<300).contains(code), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw VaultError("HTTP", "\(label(service)) : erreur \(code)")
+            throw VaultError("HTTP", L("\(label(service)) : erreur \(code)"))
         }
         return json
     }
@@ -144,7 +144,7 @@ public enum EmailAliases {
     private static func email(_ raw: String?, service: String) throws -> String {
         let e = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard let at = e.firstIndex(of: "@"), at != e.startIndex, at != e.index(before: e.endIndex), e.count <= 254, !e.contains(where: \.isWhitespace) else {
-            throw VaultError("RESPONSE", "Réponse inattendue de \(label(service)).")
+            throw VaultError("RESPONSE", L("Réponse inattendue de \(label(service))."))
         }
         return e
     }

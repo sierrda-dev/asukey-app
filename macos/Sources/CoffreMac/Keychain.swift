@@ -75,7 +75,7 @@ enum Keychain {
     /// Demande Touch ID (ou, à défaut, le mot de passe de la session macOS).
     static func authenticate(reason: String) async -> Bool {
         let ctx = LAContext()
-        ctx.localizedFallbackTitle = "Utiliser le mot de passe maître"
+        ctx.localizedFallbackTitle = L("Utiliser le mot de passe maître")
         do { return try await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) }
         catch { return false }
     }
@@ -89,7 +89,7 @@ enum Keychain {
 
     static func dataKey(for url: URL) async -> [UInt8]? {
         guard let d = get(kind: "dek", key: vaultKey(url)) else { return nil }
-        guard await authenticate(reason: "déverrouiller asukey") else { return nil }
+        guard await authenticate(reason: L("déverrouiller asukey")) else { return nil }
         return [UInt8](d)
     }
 
@@ -97,7 +97,7 @@ enum Keychain {
     static func confirmedDataKey(for url: URL, reason: String) async -> [UInt8]? {
         guard let d = get(kind: "dek", key: vaultKey(url)) else { return nil }
         let ctx = LAContext()
-        ctx.localizedFallbackTitle = "Utiliser le mot de passe maître"
+        ctx.localizedFallbackTitle = L("Utiliser le mot de passe maître")
         guard (try? await ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason)) == true else { return nil }
         return [UInt8](d)
     }

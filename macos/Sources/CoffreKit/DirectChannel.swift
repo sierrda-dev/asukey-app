@@ -7,10 +7,10 @@ public struct DirectError: LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch code {
-        case "NOT_FOUND": return "Aucun appareil ne répond à ce code. Vérifie que les deux sont sur le même réseau et que le code est toujours affiché."
-        case "HANDSHAKE": return "L'autre appareil a refusé la connexion."
-        case "CLOSED": return "L'autre appareil a fermé la connexion avant la fin."
-        default: return "L'échange avec l'autre appareil s'est mal passé. Réessaie."
+        case "NOT_FOUND": return L("Aucun appareil ne répond à ce code. Vérifie que les deux sont sur le même réseau et que le code est toujours affiché.")
+        case "HANDSHAKE": return L("L'autre appareil a refusé la connexion.")
+        case "CLOSED": return L("L'autre appareil a fermé la connexion avant la fin.")
+        default: return L("L'échange avec l'autre appareil s'est mal passé. Réessaie.")
         }
     }
 }

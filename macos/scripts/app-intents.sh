@@ -53,17 +53,23 @@ for action in $(sed -nE 's/^struct ([A-Za-z]+Intent): .*/\1/p' Sources/CoffreMac
   echo "  $action"
 done
 
-# Phrases de Siri : les mêmes, déclarées en français (langue unique de l'app Mac), puis préparées pour être reconnues hors ligne.
+# Phrases de Siri : en français, celles du code ; en anglais et en espagnol, celles de Resources/<langue>.lproj (copiées par
+# build-app.sh). Chacune doit être traduite, puis toutes sont préparées pour être reconnues hors ligne.
 RES="$APP/Contents/Resources"
 mkdir -p "$RES/fr.lproj"
-xcrun python3 -I - "$DATA" > "$RES/fr.lproj/AppShortcuts.strings" <<'PY'
+xcrun python3 -I - "$DATA" "$RES/en.lproj/AppShortcuts.strings" "$RES/es.lproj/AppShortcuts.strings" > "$RES/fr.lproj/AppShortcuts.strings" <<'PY'
 import json, sys
+known = [open(path, encoding="utf-8").read() for path in sys.argv[2:]]
 for shortcut in json.load(open(sys.argv[1], encoding="utf-8"))["autoShortcuts"]:
     for phrase in shortcut["phraseTemplates"]:
         text = json.dumps(phrase["key"], ensure_ascii=False)
+        for path, table in zip(sys.argv[2:], known):
+            if text + " = " not in table: sys.exit(f"Phrase de Siri sans traduction dans {path} : {text}")
         sys.stdout.buffer.write(f"{text} = {text};\n".encode())
 PY
-plutil -lint -s "$RES/fr.lproj/AppShortcuts.strings"
-xcrun appintentsnltrainingprocessor --infoplist-path "$APP/Contents/Info.plist" --bundle-id "$ID" --temp-dir-path "$WORK/ssu" \
-  --product-path "$RES" --extracted-metadata-path "$RES/Metadata.appintents" \
-  --source-file "$RES/fr.lproj/AppShortcuts.strings" --archive-ssu-assets
+for lang in fr en es; do
+  plutil -lint -s "$RES/$lang.lproj/AppShortcuts.strings"
+  xcrun appintentsnltrainingprocessor --infoplist-path "$APP/Contents/Info.plist" --bundle-id "$ID" --temp-dir-path "$WORK/ssu-$lang" \
+    --product-path "$RES" --extracted-metadata-path "$RES/Metadata.appintents" \
+    --source-file "$RES/$lang.lproj/AppShortcuts.strings" --archive-ssu-assets
+done

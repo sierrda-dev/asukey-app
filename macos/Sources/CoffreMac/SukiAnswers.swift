@@ -33,16 +33,16 @@ extension SukiAnywhere {
         switch text.count > 2 ? SukiAsk.understand(text, items: model.items) : .nothing {
         case .code(let id):
             guard let it = item(id) else { break }
-            return ("Voilà ton code", [codeRow(it), openRow(it)])
+            return (L("Voilà ton code"), [codeRow(it), openRow(it)])
         case .password(let id), .item(let id):
             guard let it = item(id) else { break }
-            return ("Le voilà", mainAction(it) == nil ? [openRow(it)] : [itemRow(it), openRow(it)])
+            return (L("Le voilà"), mainAction(it) == nil ? [openRow(it)] : [itemRow(it), openRow(it)])
         case .noCode(let id):
             guard let it = item(id) else { break }
-            return ("\(it.title) n'a pas de code", [openRow(it, detail: "Active la 2FA sur le site, puis ajoute la clé ici")])
+            return (L("\(it.title) n'a pas de code"), [openRow(it, detail: L("Active la 2FA sur le site, puis ajoute la clé ici"))])
         case .several(let ids):
             let found = ids.compactMap(item)
-            return (voice ? "J'en ai trouvé \(found.count)" : "\(found.count) éléments", found.map { it in
+            return (voice ? L("J'en ai trouvé \(found.count)") : L("\(found.count) éléments"), found.map { it in
                 switch SukiAsk.choose(it, for: text) {
                 case .code: return codeRow(it)
                 case .change: return changeRow(it, model)
@@ -50,46 +50,46 @@ extension SukiAnywhere {
                 }
             })
         case .create(let c):
-            return one(SukiRow(id: "create", icon: .symbol(Theme.symbol(c)), title: "Ajouter : \(c.label)",
-                               detail: voice ? "Je prépare la fiche, tu n'as plus qu'à la remplir" : "La fiche s'ouvre, prête à remplir", action: "Préparer") { [weak self] in
+            return one(SukiRow(id: "create", icon: .symbol(Theme.symbol(c)), title: L("Ajouter : \(c.label)"),
+                               detail: voice ? L("Je prépare la fiche, tu n'as plus qu'à la remplir") : L("La fiche s'ouvre, prête à remplir"), action: L("Préparer")) { [weak self] in
                 self?.inMain { $0.newItem(c) }
-            }, voice ? "Je m'en occupe ?" : "Nouvel élément")
+            }, voice ? L("Je m'en occupe ?") : L("Nouvel élément"))
         case .expiring:
             let list = model.report.expiring
-            return (list.isEmpty ? "Rien n'expire bientôt" : list.count == 1 ? "Un élément expire bientôt" : "\(list.count) éléments expirent bientôt",
+            return (list.isEmpty ? L("Rien n'expire bientôt") : list.count == 1 ? L("Un élément expire bientôt") : L("\(list.count) éléments expirent bientôt"),
                     list.map { openRow($0, detail: Sentinel.expiryText(of: $0) ?? "") })
         case .generate:
-            return ("Un mot de passe neuf", [
-                SukiRow(id: "new", icon: .symbol("key"), title: password, detail: "\(password.count) caractères, jamais utilisé", action: "Copier", mono: true) { [weak self] in
-                    if let self { copy(password, secret: true, what: "Mot de passe copié") }
+            return (L("Un mot de passe neuf"), [
+                SukiRow(id: "new", icon: .symbol("key"), title: password, detail: L("\(password.count) caractères, jamais utilisé"), action: L("Copier"), mono: true) { [weak self] in
+                    if let self { copy(password, secret: true, what: L("Mot de passe copié")) }
                 },
-                SukiRow(id: "other", icon: .symbol("arrow.triangle.2.circlepath"), title: "Un autre", detail: "Selon les réglages du générateur") { [weak self] in
+                SukiRow(id: "other", icon: .symbol("arrow.triangle.2.circlepath"), title: L("Un autre"), detail: L("Selon les réglages du générateur")) { [weak self] in
                     self?.password = Generator.generate(model.generator)
                 },
             ])
         case .change(let id?):
             guard let it = item(id) else { break }
-            return one(changeRow(it, model), voice ? "On le fait ensemble ?" : "Changer un mot de passe")
+            return one(changeRow(it, model), voice ? L("On le fait ensemble ?") : L("Changer un mot de passe"))
         case .change(nil):
             let list = toChange(model)
-            return (list.isEmpty ? "Aucun mot de passe à changer" : voice ? "On le fait ensemble ?" : "À changer", list.map { changeRow($0, model) })
+            return (list.isEmpty ? L("Aucun mot de passe à changer") : voice ? L("On le fait ensemble ?") : L("À changer"), list.map { changeRow($0, model) })
         case .lock:
-            return one(SukiRow(id: "lock", icon: .symbol("lock"), title: "Verrouiller asukey",
-                               detail: voice ? "Je me rendors jusqu'à ton retour" : "Le coffre se referme", action: "Verrouiller") { model.lock() },
-                       voice ? "Je peux le faire tout de suite" : "Verrouiller")
+            return one(SukiRow(id: "lock", icon: .symbol("lock"), title: L("Verrouiller asukey"),
+                               detail: voice ? L("Je me rendors jusqu'à ton retour") : L("Le coffre se referme"), action: L("Verrouiller")) { model.lock() },
+                       voice ? L("Je peux le faire tout de suite") : L("Verrouiller"))
         case .nothing: break
         }
         let found = model.quickResults(text)
-        if !found.isEmpty { return (found.count > 1 ? voice ? "J'en ai trouvé \(found.count)" : "\(found.count) éléments" : "Le voilà", found.map(itemRow)) }
-        return (voice ? "Je n'ai rien trouvé. Essaie plutôt :" : "Aucun résultat. Essaie plutôt :", examples(model))
+        if !found.isEmpty { return (found.count > 1 ? voice ? L("J'en ai trouvé \(found.count)") : L("\(found.count) éléments") : L("Le voilà"), found.map(itemRow)) }
+        return (voice ? L("Je n'ai rien trouvé. Essaie plutôt :") : L("Aucun résultat. Essaie plutôt :"), examples(model))
     }
 
     /// Avant la première lettre : le changement commencé, les favoris et les derniers ouverts, puis un mot de passe à changer.
     private func atHand(_ model: AppModel) -> (String, [SukiRow]) {
         let active = model.items.filter(\.isActive)
         guard !active.isEmpty else {
-            return ("Ton coffre est vide", [SukiRow(id: "first", icon: .symbol("plus"), title: "Ajouter un premier identifiant", detail: "La fiche s'ouvre dans asukey",
-                                                    action: "Ajouter") { [weak self] in self?.inMain { $0.newItem(.login) } }])
+            return (L("Ton coffre est vide"), [SukiRow(id: "first", icon: .symbol("plus"), title: L("Ajouter un premier identifiant"), detail: L("La fiche s'ouvre dans asukey"),
+                                                    action: L("Ajouter")) { [weak self] in self?.inMain { $0.newItem(.login) } }])
         }
         var seen = Set<String>()
         let recent = model.recentIds.compactMap { id in active.first { $0.id == id } }
@@ -98,7 +98,7 @@ extension SukiAnywhere {
         var rows = near.map(itemRow)
         if let started { rows.insert(changeRow(started, model), at: 0) }
         else if let next = toChange(model).first { rows.append(changeRow(next, model)) }
-        return ("À portée de main", rows)
+        return (L("À portée de main"), rows)
     }
 
     private func toChange(_ model: AppModel) -> [Item] {
@@ -117,12 +117,12 @@ extension SukiAnywhere {
     }
 
     private func openRow(_ item: Item, detail: String? = nil) -> SukiRow {
-        SukiRow(id: "open-\(item.id)", icon: detail == nil ? .symbol("arrow.up.forward.app") : .item(item), title: detail == nil ? "Ouvrir la fiche" : title(item),
-                detail: detail ?? title(item), action: detail == nil ? "" : "Ouvrir la fiche", item: item) { [weak self] in self?.openItem(item) }
+        SukiRow(id: "open-\(item.id)", icon: detail == nil ? .symbol("arrow.up.forward.app") : .item(item), title: detail == nil ? L("Ouvrir la fiche") : title(item),
+                detail: detail ?? title(item), action: detail == nil ? "" : L("Ouvrir la fiche"), item: item) { [weak self] in self?.openItem(item) }
     }
 
     private func codeRow(_ item: Item) -> SukiRow {
-        SukiRow(id: "code-\(item.id)", icon: .item(item), title: title(item), detail: title(item), action: "Copier", code: SukiAsk.totp(of: item), item: item) { [weak self] in
+        SukiRow(id: "code-\(item.id)", icon: .item(item), title: title(item), detail: title(item), action: L("Copier"), code: SukiAsk.totp(of: item), item: item) { [weak self] in
             self?.copyCode(item)
         }
     }
@@ -130,23 +130,23 @@ extension SukiAnywhere {
     private func changeRow(_ item: Item, _ model: AppModel) -> SukiRow {
         let id = "change-\(item.id)", name = title(item)
         guard model.vault?.canEdit(item.vaultId) == true else {
-            return SukiRow(id: id, icon: .item(item), title: name, detail: "Coffre en lecture seule : son propriétaire peut le changer", item: item) {}
+            return SukiRow(id: id, icon: .item(item), title: name, detail: L("Coffre en lecture seule : son propriétaire peut le changer"), item: item) {}
         }
         let started = item.pendingPassword != nil
         func has(_ list: [Item]) -> Bool { list.contains { $0.id == item.id } }
         let why: String
-        if started { why = "le nouveau attend d'être confirmé" }
-        else if has(model.report.breached) { why = "il a fuité" }
-        else if has(model.report.reused) { why = "il sert aussi sur un autre site" }
-        else if has(model.report.weak) { why = "il est facile à deviner" }
-        else { why = "en quelques clics" }
-        return SukiRow(id: id, icon: .item(item), title: started ? "Finir le changement" : "Changer le mot de passe", detail: "\(name) : \(why)",
-                       action: started ? "Reprendre" : Suki.present ? "On y va" : "Commencer", item: item) { [weak self] in self?.begin(item) }
+        if started { why = L("le nouveau attend d'être confirmé") }
+        else if has(model.report.breached) { why = L("il a fuité") }
+        else if has(model.report.reused) { why = L("il sert aussi sur un autre site") }
+        else if has(model.report.weak) { why = L("il est facile à deviner") }
+        else { why = L("en quelques clics") }
+        return SukiRow(id: id, icon: .item(item), title: started ? L("Finir le changement") : L("Changer le mot de passe"), detail: "\(name) : \(why)",
+                       action: started ? L("Reprendre") : Suki.present ? L("On y va") : L("Commencer"), item: item) { [weak self] in self?.begin(item) }
     }
 
     private func examples(_ model: AppModel) -> [SukiRow] {
         let coded = model.items.filter { $0.isActive && !SukiAsk.totp(of: $0).isEmpty }
-        let list = [(coded.first(where: \.fav) ?? coded.first).map { "Code \($0.title)" }, "Un mot de passe solide", "Qu'est-ce qui expire bientôt ?"].compactMap { $0 }
+        let list = [(coded.first(where: \.fav) ?? coded.first).map { L("Code \($0.title)") }, L("Un mot de passe solide"), L("Qu'est-ce qui expire bientôt ?")].compactMap { $0 }
         return list.map { text in SukiRow(id: text, icon: .symbol("text.bubble"), title: text) { [weak self] in self?.query = text } }
     }
 
@@ -156,7 +156,7 @@ extension SukiAnywhere {
 
     private func detail(_ item: Item) -> String {
         let text = item.subtitle
-        return text == "Sans identifiant" || text.isEmpty ? (item.host.isEmpty ? item.category.label : item.host) : text
+        return text == L("Sans identifiant") || text.isEmpty ? (item.host.isEmpty ? item.category.label : item.host) : text
     }
 
     /// Le champ principal de chaque catégorie ; nil si la fiche n'a rien à copier.
@@ -164,14 +164,14 @@ extension SukiAnywhere {
         let user = item.field("username").isEmpty ? item.field("email") : item.field("username")
         let out: (label: String, value: String, secret: Bool, what: String)
         switch item.category {
-        case .card: out = ("Copier le numéro", item.field("number"), true, "Numéro copié")
-        case .bank: out = ("Copier l'IBAN", item.field("iban"), true, "IBAN copié")
-        case .apikey: out = ("Copier la clé", item.field("credential"), true, "Clé copiée")
-        case .sshkey: out = ("Copier la clé publique", item.field("publicKey"), false, "Clé publique copiée")
-        case .note: out = ("Copier la note", item.notes, true, "Note copiée")
+        case .card: out = (L("Copier le numéro"), item.field("number"), true, L("Numéro copié"))
+        case .bank: out = (L("Copier l'IBAN"), item.field("iban"), true, L("IBAN copié"))
+        case .apikey: out = (L("Copier la clé"), item.field("credential"), true, L("Clé copiée"))
+        case .sshkey: out = (L("Copier la clé publique"), item.field("publicKey"), false, L("Clé publique copiée"))
+        case .note: out = (L("Copier la note"), item.notes, true, L("Note copiée"))
         default:
-            out = item.field("password").isEmpty ? ("Copier l'identifiant", user, false, "Nom d'utilisateur copié")
-                : ("Copier le mot de passe", item.field("password"), true, "Mot de passe copié")
+            out = item.field("password").isEmpty ? (L("Copier l'identifiant"), user, false, L("Nom d'utilisateur copié"))
+                : (L("Copier le mot de passe"), item.field("password"), true, L("Mot de passe copié"))
         }
         return out.value.isEmpty ? nil : out
     }

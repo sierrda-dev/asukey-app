@@ -77,7 +77,7 @@ public enum SecretKey {
         if !s.hasPrefix(prefix) { s = prefix + s }
         let body = Array(s.dropFirst(2))
         guard s.count == 28, body.allSatisfy({ alphabet.contains($0) }) else {
-            throw VaultError("SECRET_KEY_WRONG", "Clé secrète invalide (format C7-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX)")
+            throw VaultError("SECRET_KEY_WRONG", L("Clé secrète invalide (format C7-XXXXXX-XXXXX-XXXXX-XXXXX-XXXXX)"))
         }
         return s
     }

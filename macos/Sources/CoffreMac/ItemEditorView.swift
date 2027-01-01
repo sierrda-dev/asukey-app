@@ -65,30 +65,30 @@ struct ItemEditorView: View {
                 if item.category == .login, let sec = SignInSecurity(draftItem) {
                     Section {
                         SignInPath(item: draftItem, security: sec, canEdit: false)
-                            .accessibilityLabel("Aperçu Parcours : \(sec.title)")
+                            .accessibilityLabel(L("Aperçu Parcours : \(sec.title)"))
                     }
                 }
                 Section {
                     ForEach(Array(item.category.fields.enumerated()), id: \.offset) { _, f in
                         if f.key == "password" {
                             SecureOrPlainField(label: caps(f.label), text: binding(f.key), extra: AnyView(
-                                IconButton("key.viewfinder", "Créer un nouveau mot de passe") { showGenerator = true }
+                                IconButton("key.viewfinder", L("Créer un nouveau mot de passe")) { showGenerator = true }
                                     .popover(isPresented: $showGenerator, arrowEdge: .bottom) {
                                         GeneratorView { pw in fieldValues["password"] = pw; showGenerator = false }.environmentObject(model)
                                     }
                             ))
-                            if let pw = fieldValues["password"], !pw.isEmpty { LabeledContent("Robustesse") { StrengthBadge(password: pw) } }
+                            if let pw = fieldValues["password"], !pw.isEmpty { LabeledContent(L("Robustesse")) { StrengthBadge(password: pw) } }
                         } else if f.key == "totp" {
                             SecureOrPlainField(label: caps(f.label), text: binding(f.key), extra: AnyView(
-                                IconButton("qrcode.viewfinder", "Lire le QR code affiché à l'écran") { Task { await scan() } }.disabled(scanning)
+                                IconButton("qrcode.viewfinder", L("Lire le QR code affiché à l'écran")) { Task { await scan() } }.disabled(scanning)
                             ))
                             if let scanNote {
                                 HStack(spacing: 8) {
                                     Text(scanNote).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
-                                    if let offered { Button("Utiliser ce QR code") { fieldValues["totp"] = offered; self.offered = nil; self.scanNote = Self.read(offered) } }
+                                    if let offered { Button(L("Utiliser ce QR code")) { fieldValues["totp"] = offered; self.offered = nil; self.scanNote = Self.read(offered) } }
                                     if refused {
-                                        Button("Ouvrir les Réglages Système") {
+                                        Button(L("Ouvrir les Réglages Système")) {
                                             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { NSWorkspace.shared.open(url) }
                                         }
                                     }
@@ -98,13 +98,13 @@ struct ItemEditorView: View {
                             if let raw = fieldValues["totp"], !raw.isEmpty, (try? Totp.code(raw)) != nil {
                                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                                     if let code = try? Totp.code(raw, at: ctx.date) {
-                                        LabeledContent("Code actuel") { HStack(spacing: 8) {
+                                        LabeledContent(L("Code actuel")) { HStack(spacing: 8) {
                                             Text(TotpRow.spaced(code.code))
                                                 .font(.body.weight(.medium)).monospacedDigit().foregroundStyle(.primary)
-                                            Text("\(code.secondsLeft) s").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                            Text(L("\(code.secondsLeft) s")).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                                                 .frame(minWidth: 26, alignment: .trailing)
                                         } }
-                                        .accessibilityLabel("Aperçu du code 2FA : \(code.code), \(code.secondsLeft) secondes")
+                                        .accessibilityLabel(L("Aperçu du code 2FA : \(code.code), \(code.secondsLeft) secondes"))
                                     }
                                 }
                             }
@@ -113,37 +113,37 @@ struct ItemEditorView: View {
                         } else if f.secret {
                             SecureOrPlainField(label: caps(f.label), text: binding(f.key))
                         } else if f.key == "address" || f.key == "publicKey" {
-                            TextField(caps(f.label), text: binding(f.key), prompt: Text("Facultatif"), axis: .vertical).lineLimit(2...6)
+                            TextField(caps(f.label), text: binding(f.key), prompt: Text(L("Facultatif")), axis: .vertical).lineLimit(2...6)
                         } else {
-                            TextField(caps(f.label), text: binding(f.key), prompt: Text("Facultatif"))
+                            TextField(caps(f.label), text: binding(f.key), prompt: Text(L("Facultatif")))
                         }
                     }
                 }
-                Section("Champs personnalisés") {
+                Section(L("Champs personnalisés")) {
                     ForEach($custom) { $c in
                         HStack {
-                            TextField("Libellé", text: $c.label, prompt: Text("Libellé")).labelsHidden().frame(width: compact ? 120 : 160)
-                            if c.isSecret { SecureOrPlainField(label: "Valeur", text: $c.value, bare: true) }
-                            else { TextField("Valeur", text: $c.value, prompt: Text("Valeur")).labelsHidden() }
+                            TextField(L("Libellé"), text: $c.label, prompt: Text(L("Libellé"))).labelsHidden().frame(width: compact ? 120 : 160)
+                            if c.isSecret { SecureOrPlainField(label: L("Valeur"), text: $c.value, bare: true) }
+                            else { TextField(L("Valeur"), text: $c.value, prompt: Text(L("Valeur"))).labelsHidden() }
                             Button { custom.removeAll { $0.id == c.id } } label: { Image(systemName: "minus.circle.fill") }
-                                .buttonStyle(.borderless).foregroundStyle(Theme.alert).help("Retirer ce champ").accessibilityLabel("Retirer ce champ")
+                                .buttonStyle(.borderless).foregroundStyle(Theme.alert).help(L("Retirer ce champ")).accessibilityLabel(L("Retirer ce champ"))
                         }
                     }
-                    Menu("Ajouter un champ") {
-                        Button("Texte") { custom.append(CustomField(label: "", value: "", type: "text")) }
-                        Button("Secret (masqué)") { custom.append(CustomField(label: "", value: "", type: "secret")) }
-                        Button("Site web") { custom.append(CustomField(label: "site web", value: "", type: "url")) }
+                    Menu(L("Ajouter un champ")) {
+                        Button(L("Texte")) { custom.append(CustomField(label: "", value: "", type: "text")) }
+                        Button(L("Secret (masqué)")) { custom.append(CustomField(label: "", value: "", type: "secret")) }
+                        Button(L("Site web")) { custom.append(CustomField(label: L("site web"), value: "", type: "url")) }
                     }
                     .fixedSize()
                 }
-                Section("Notes") {
+                Section(L("Notes")) {
                     TextEditor(text: $item.notes).font(.body).scrollContentBackground(.hidden).frame(minHeight: compact ? 64 : 90)
                 }
                 Section {
-                    TextField("Tags", text: $tagsText, prompt: Text("Séparés par des virgules"))
+                    TextField(L("Tags"), text: $tagsText, prompt: Text(L("Séparés par des virgules")))
                     if let v = model.vault, v.vaults.filter({ v.canEdit($0.id) }).count > 1 {
-                        Picker("Coffre", selection: $item.vaultId) {
-                            ForEach(v.vaults.filter { v.canEdit($0.id) }) { ref in Text(ref.shared ? "\(ref.name) (partagé)" : ref.name).tag(ref.id) }
+                        Picker(L("Coffre"), selection: $item.vaultId) {
+                            ForEach(v.vaults.filter { v.canEdit($0.id) }) { ref in Text(ref.shared ? L("\(ref.name) (partagé)") : ref.name).tag(ref.id) }
                         }
                     }
                 }
@@ -160,20 +160,20 @@ struct ItemEditorView: View {
                 if confirmDiscard {
                     HStack(spacing: 10) {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Theme.warn)
-                        Text(isNew ? "Abandonner ce nouvel élément ?" : "Abandonner tes modifications ?").font(.body.weight(.semibold))
+                        Text(isNew ? L("Abandonner ce nouvel élément ?") : L("Abandonner tes modifications ?")).font(.body.weight(.semibold))
                         Spacer()
-                        Button("Continuer la saisie") { withAnimation(.easeOut(duration: 0.15)) { confirmDiscard = false } }
+                        Button(L("Continuer la saisie")) { withAnimation(.easeOut(duration: 0.15)) { confirmDiscard = false } }
                             .keyboardShortcut(.cancelAction)
-                        Button("Abandonner", role: .destructive) { dismiss() }
+                        Button(L("Abandonner"), role: .destructive) { dismiss() }
                     }
                 } else {
                     HStack {
                         if !isNew {
-                            Button("Mettre à la corbeille", role: .destructive) { model.trash(original); dismiss() }
+                            Button(L("Mettre à la corbeille"), role: .destructive) { model.trash(original); dismiss() }
                         }
                         Spacer()
-                        Button("Annuler") { cancel() }.keyboardShortcut(.cancelAction)
-                        Button("Enregistrer") { save() }.keyboardShortcut("s").buttonStyle(PillButton())
+                        Button(L("Annuler")) { cancel() }.keyboardShortcut(.cancelAction)
+                        Button(L("Enregistrer")) { save() }.keyboardShortcut("s").buttonStyle(PillButton())
                     }
                 }
             }
@@ -188,7 +188,7 @@ struct ItemEditorView: View {
 
     private static func read(_ uri: String) -> String {
         let who = OtpScan.owner(uri)
-        return who.isEmpty ? "QR code lu. Enregistre pour le garder." : "QR code lu : \(who). Enregistre pour le garder."
+        return who.isEmpty ? L("QR code lu. Enregistre pour le garder.") : L("QR code lu : \(who). Enregistre pour le garder.")
     }
 
     /// QR code du site : à l'écran d'abord ; une image copiée ne sert que si l'écran n'en a pas, et après accord.
@@ -198,25 +198,25 @@ struct ItemEditorView: View {
         let screen = await OtpScan.screen()
         switch screen {
         case .found(let uri): fieldValues["totp"] = uri; scanNote = Self.read(uri); return
-        case .several: scanNote = "Plusieurs QR codes 2FA sont à l'écran. Garde seulement celui de ce compte, puis réessaie."; return
-        case .export: scanNote = "Ce QR code est un export de Google Authenticator. Affiche plutôt celui du site, dans ses réglages de sécurité."; return
+        case .several: scanNote = L("Plusieurs QR codes 2FA sont à l'écran. Garde seulement celui de ce compte, puis réessaie."); return
+        case .export: scanNote = L("Ce QR code est un export de Google Authenticator. Affiche plutôt celui du site, dans ses réglages de sécurité."); return
         case .none, .refused: break
         }
         switch await OtpScan.pasteboard() {
         case .found(let uri):
             let who = OtpScan.owner(uri)
             offered = uri
-            scanNote = "L'image copiée contient un QR code 2FA" + (who.isEmpty ? "." : " : \(who).")
-        case .several: scanNote = "L'image copiée contient plusieurs QR codes 2FA. Copie seulement celui de ce compte, puis réessaie."
-        case .export: scanNote = "L'image copiée est un export de Google Authenticator. Copie plutôt le QR code du site."
+            scanNote = L("L'image copiée contient un QR code 2FA") + (who.isEmpty ? "." : " : \(who).")
+        case .several: scanNote = L("L'image copiée contient plusieurs QR codes 2FA. Copie seulement celui de ce compte, puis réessaie.")
+        case .export: scanNote = L("L'image copiée est un export de Google Authenticator. Copie plutôt le QR code du site.")
         case .none, .refused:
             if screen == .refused {
                 refused = true
-                scanNote = "Autorise asukey dans « Enregistrement de l'écran », ou copie l'image du QR code, puis réessaie."
+                scanNote = L("Autorise asukey dans « Enregistrement de l'écran », ou copie l'image du QR code, puis réessaie.")
             } else if #available(macOS 14.0, *) {
-                scanNote = "Aucun QR code 2FA trouvé. Affiche celui du site en entier à l'écran, puis réessaie."
+                scanNote = L("Aucun QR code 2FA trouvé. Affiche celui du site en entier à l'écran, puis réessaie.")
             } else {
-                scanNote = "Copie l'image du QR code (⌃⇧⌘4), puis réessaie."
+                scanNote = L("Copie l'image du QR code (⌃⇧⌘4), puis réessaie.")
             }
         }
     }
@@ -260,7 +260,7 @@ struct SecureOrPlainField: View {
     @State private var visible = false
 
     var body: some View {
-        let prompt = Text(bare ? label : "Facultatif")
+        let prompt = Text(bare ? label : L("Facultatif"))
         HStack(spacing: 4) {
             Group {
                 if visible { TextField(label, text: $text, prompt: prompt).font(.system(.body, design: .monospaced)) }
@@ -269,7 +269,7 @@ struct SecureOrPlainField: View {
             .modifier(HiddenLabel(on: bare))
             HStack(spacing: 0) {
                 if let extra { extra }
-                IconButton(visible ? "eye.slash" : "eye", visible ? "Masquer" : "Afficher") { visible.toggle() }
+                IconButton(visible ? "eye.slash" : "eye", visible ? L("Masquer") : L("Afficher")) { visible.toggle() }
             }
             .frame(height: 18)
         }
@@ -286,11 +286,11 @@ private struct SecretLinesField: View {
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).count
         HStack(alignment: .top, spacing: 4) {
             if visible || text.isEmpty {
-                TextField(label, text: $text, prompt: Text("Facultatif"), axis: .vertical).lineLimit(1...8).font(.system(.body, design: .monospaced))
+                TextField(label, text: $text, prompt: Text(L("Facultatif")), axis: .vertical).lineLimit(1...8).font(.system(.body, design: .monospaced))
             } else {
-                LabeledContent(label) { Text("••••••••" + (lines > 1 ? " · \(lines) lignes" : "")) }
+                LabeledContent(label) { Text("••••••••" + (lines > 1 ? L(" · \(lines) lignes") : "")) }
             }
-            if !text.isEmpty { IconButton(visible ? "eye.slash" : "eye", visible ? "Masquer" : "Afficher") { visible.toggle() }.frame(height: 18) }
+            if !text.isEmpty { IconButton(visible ? "eye.slash" : "eye", visible ? L("Masquer") : L("Afficher")) { visible.toggle() }.frame(height: 18) }
         }
         // Première saisie : le texte collé reste visible jusqu'à ce qu'on le masque.
         .onChange(of: text) { [text] now in if text.isEmpty && !now.isEmpty { visible = true } }
@@ -315,11 +315,11 @@ struct GeneratorView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Button("Annuler") { dismiss() }
+                Button(L("Annuler")) { dismiss() }
                 Spacer()
-                Button("Utiliser") { model.generator = options; use(value) }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction)
+                Button(L("Utiliser")) { model.generator = options; use(value) }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction)
             }
-            .overlay { IconButton("arrow.clockwise", "Générer un autre") { regenerate() } }
+            .overlay { IconButton("arrow.clockwise", L("Générer un autre")) { regenerate() } }
             VStack(alignment: .leading, spacing: 0) {
                 FieldRow.colored(value).font(.system(size: 16, design: .monospaced)).textSelection(.enabled)
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -333,28 +333,28 @@ struct GeneratorView: View {
             .background(Color(nsColor: .textBackgroundColor))
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.secondary.opacity(0.25)))
-            Text("\(Strength.evaluate(value).label) · \(Strength.evaluate(value).bits) bits").font(.caption).foregroundStyle(.secondary)
+            Text(L("\(Strength.evaluate(value).label) · \(Strength.evaluate(value).bits) bits")).font(.caption).foregroundStyle(.secondary)
 
-            Picker("Type", selection: $options.mode) {
-                Text("Mot de passe aléatoire").tag("random")
-                Text("Mémorisable").tag("memorable")
-                Text("Code PIN").tag("pin")
+            Picker(L("Type"), selection: $options.mode) {
+                Text(L("Mot de passe aléatoire")).tag("random")
+                Text(L("Mémorisable")).tag("memorable")
+                Text(L("Code PIN")).tag("pin")
             }
             switch options.mode {
             case "memorable":
-                Stepper(value: $options.words, in: 3...10) { Text("Mots : \(options.words)").frame(maxWidth: .infinity, alignment: .leading) }
-                Toggle(isOn: $options.capitalize) { Text("Majuscules").frame(maxWidth: .infinity, alignment: .leading) }
-                Toggle(isOn: $options.addNumber) { Text("Ajouter un nombre").frame(maxWidth: .infinity, alignment: .leading) }
+                Stepper(value: $options.words, in: 3...10) { Text(L("Mots : \(options.words)")).frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: $options.capitalize) { Text(L("Majuscules")).frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: $options.addNumber) { Text(L("Ajouter un nombre")).frame(maxWidth: .infinity, alignment: .leading) }
             case "pin":
-                Stepper(value: $options.pinLength, in: 4...12) { Text("Chiffres : \(options.pinLength)").frame(maxWidth: .infinity, alignment: .leading) }
+                Stepper(value: $options.pinLength, in: 4...12) { Text(L("Chiffres : \(options.pinLength)")).frame(maxWidth: .infinity, alignment: .leading) }
             default:
                 HStack {
-                    Text("Caractères")
+                    Text(L("Caractères"))
                     Slider(value: Binding(get: { Double(options.length) }, set: { options.length = Int($0) }), in: 8...64, step: 1)
                     Text("\(options.length)").monospacedDigit().frame(width: 28, alignment: .trailing)
                 }
-                Toggle(isOn: $options.digits) { Text("Chiffres").frame(maxWidth: .infinity, alignment: .leading) }
-                Toggle(isOn: $options.symbols) { Text("Symboles").frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: $options.digits) { Text(L("Chiffres")).frame(maxWidth: .infinity, alignment: .leading) }
+                Toggle(isOn: $options.symbols) { Text(L("Symboles")).frame(maxWidth: .infinity, alignment: .leading) }
             }
         }
         .toggleStyle(.switch)

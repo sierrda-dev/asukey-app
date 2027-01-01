@@ -8,11 +8,11 @@ public enum Importers {
         public var id: String { rawValue }
         public var label: String {
             switch self {
-            case .csv: return "CSV (navigateurs et exports courants)"
-            case .bitwarden: return "JSON non chiffré (.json)"
-            case .onePux: return "Archive .1pux"
-            case .proton: return "Proton Pass (.zip ou data.json)"
-            case .cxf: return "Format d'échange CXF (.json)"
+            case .csv: return L("CSV (navigateurs et exports courants)")
+            case .bitwarden: return L("JSON non chiffré (.json)")
+            case .onePux: return L("Archive .1pux")
+            case .proton: return L("Proton Pass (.zip ou data.json)")
+            case .cxf: return L("Format d'échange CXF (.json)")
             }
         }
         public var fileExtension: String {
@@ -30,7 +30,7 @@ public enum Importers {
         let now = Double(Bytes.nowMs())
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return .object([
-            "id": .string(Bytes.newId()), "category": .string(category), "title": .string(t.isEmpty ? "Sans titre" : t),
+            "id": .string(Bytes.newId()), "category": .string(category), "title": .string(t.isEmpty ? L("Sans titre") : t),
             "created": .number(now), "updated": .number(now), "pwChanged": .number(now), "tags": .array([.string("importé")]),
             "fields": .object([:]), "custom": .array([]), "notes": .string(""), "history": .array([]), "fav": .bool(false),
         ])
@@ -62,7 +62,7 @@ public enum Importers {
         case .csv:
             let raw = try Data(contentsOf: file)
             guard let text = String(data: raw, encoding: .utf8) ?? String(data: raw, encoding: .isoLatin1) else {
-                throw VaultError("IMPORT", "Fichier CSV illisible")
+                throw VaultError("IMPORT", L("Fichier CSV illisible"))
             }
             return try csv(text)
         case .bitwarden, .cxf:
@@ -74,7 +74,7 @@ public enum Importers {
             let dir = try Zip.extract(file)
             defer { try? FileManager.default.removeItem(at: dir) }
             guard let d = try? Data(contentsOf: dir.appendingPathComponent("export.data")) else {
-                throw VaultError("IMPORT", "Fichier .1pux invalide (export.data absent)")
+                throw VaultError("IMPORT", L("Fichier .1pux invalide (export.data absent)"))
             }
             return try onePux(d)
         case .proton:
@@ -109,14 +109,14 @@ public enum Importers {
 
     static func csv(_ text: String) throws -> ImportResult {
         let rows = parseCSV(text)
-        guard rows.count >= 2 else { throw VaultError("IMPORT", "Fichier CSV vide") }
+        guard rows.count >= 2 else { throw VaultError("IMPORT", L("Fichier CSV vide")) }
         let h = rows[0].map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         func col(_ names: String...) -> Int { for n in names { if let i = h.firstIndex(of: n) { return i } }; return -1 }
         let iT = col("name", "title", "nom", "account", "titre"), iU = col("url", "login_uri", "website", "site", "web site", "urls", "login url"),
             iL = col("username", "login_username", "login", "user name", "email", "identifiant", "username2"), iP = col("password", "login_password", "mot de passe"),
             iN = col("notes", "note", "extra", "comments", "comment"), iO = col("otpauth", "totp", "login_totp", "otp", "one-time password", "otpsecret", "otp secret"),
             iG = col("grouping", "folder", "group", "category", "dossier"), iF = col("fav", "favorite", "favourite")
-        guard iP >= 0 else { throw VaultError("IMPORT", "Colonne « password » introuvable") }
+        guard iP >= 0 else { throw VaultError("IMPORT", L("Colonne « password » introuvable")) }
         var r = ImportResult(source: "CSV")
         func g(_ row: [String], _ i: Int) -> String { i >= 0 && i < row.count ? row[i].trimmingCharacters(in: .whitespacesAndNewlines) : "" }
         for row in rows.dropFirst() {
@@ -128,7 +128,7 @@ public enum Importers {
             set(&it, "username", g(row, iL)); set(&it, "password", pw); set(&it, "url", url)
             let otp = g(row, iO)
             if !otp.isEmpty {
-                if (try? Totp.parse(otp)) != nil { set(&it, "totp", otp) } else { r.warnings.append("\(it["title"]?.string ?? "") : clé 2FA ignorée") }
+                if (try? Totp.parse(otp)) != nil { set(&it, "totp", otp) } else { r.warnings.append(L("\(it["title"]?.string ?? "") : clé 2FA ignorée")) }
             }
             it["notes"] = .string(g(row, iN)); tag(&it, g(row, iG)); it["fav"] = .bool(["1", "true"].contains(g(row, iF)))
             r.items.append(it)
@@ -139,8 +139,8 @@ public enum Importers {
     // MARK: Bitwarden
 
     static func bitwarden(_ data: Data) throws -> ImportResult {
-        guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", "Fichier Bitwarden illisible") }
-        if root["encrypted"]?.bool == true { throw VaultError("IMPORT", "Exporte Bitwarden en JSON non chiffré, puis supprime le fichier après l'import") }
+        guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", L("Fichier Bitwarden illisible")) }
+        if root["encrypted"]?.bool == true { throw VaultError("IMPORT", L("Exporte Bitwarden en JSON non chiffré, puis supprime le fichier après l'import")) }
         var folders: [String: String] = [:]
         for f in root["folders"]?.array ?? [] { if let id = f["id"]?.string { folders[id] = f["name"]?.string ?? "" } }
         var r = ImportResult(source: "Bitwarden")
@@ -153,7 +153,7 @@ public enum Importers {
             if let l = o["login"], l.object != nil {
                 set(&it, "username", l["username"]?.string); set(&it, "password", l["password"]?.string); set(&it, "totp", l["totp"]?.string)
                 set(&it, "url", l["uris"]?.array?.first?["uri"]?.string)
-                if !(l["fido2Credentials"]?.array ?? []).isEmpty { r.warnings.append("\(it["title"]?.string ?? "") : la passkey Bitwarden ne peut pas être exportée, recrée-la") }
+                if !(l["fido2Credentials"]?.array ?? []).isEmpty { r.warnings.append(L("\(it["title"]?.string ?? "") : la passkey Bitwarden ne peut pas être exportée, recrée-la")) }
             }
             if let c = o["card"], c.object != nil {
                 set(&it, "holder", c["cardholderName"]?.string); set(&it, "number", c["number"]?.string); set(&it, "cvc", c["code"]?.string)
@@ -180,9 +180,9 @@ public enum Importers {
     // MARK: Archive .1pux
 
     static func onePux(_ data: Data) throws -> ImportResult {
-        guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", "Fichier .1pux illisible") }
+        guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", L("Fichier .1pux illisible")) }
         let cats = ["002": "card", "003": "note", "004": "identity", "005": "password", "109": "wifi", "101": "bank", "114": "sshkey", "112": "apikey", "006": "document"]
-        var r = ImportResult(source: "archive .1pux")
+        var r = ImportResult(source: L("archive .1pux"))
         for acc in root["accounts"]?.array ?? [] {
             for vault in acc["vaults"]?.array ?? [] {
                 let vaultName = vault["attrs"]?["name"]?.string
@@ -234,7 +234,7 @@ public enum Importers {
                             else { custom(&it, label: title, value: text, type: kind == "concealed" ? "secret" : kind == "url" ? "url" : kind == "email" ? "email" : "text") }
                         }
                     }
-                    if d["passkey"] != nil { r.warnings.append("\(it["title"]?.string ?? "") : les clés d'accès de cette archive ne sont pas exportables, recrée-les") }
+                    if d["passkey"] != nil { r.warnings.append(L("\(it["title"]?.string ?? "") : les clés d'accès de cette archive ne sont pas exportables, recrée-les")) }
                     r.items.append(it)
                 }
             }
@@ -253,14 +253,14 @@ public enum Importers {
             guard let found = findDataJSON(dir) else {
                 let pgp = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.contains { ($0 as? URL)?.pathExtension.lowercased() == "pgp" } ?? false
                 throw VaultError("IMPORT", pgp
-                    ? "Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import"
-                    : "Archive Proton Pass invalide (data.json absent)")
+                    ? L("Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import")
+                    : L("Archive Proton Pass invalide (data.json absent)"))
             }
             json = try Data(contentsOf: found)
         } else {
             let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             if text.hasPrefix("-----BEGIN PGP") {
-                throw VaultError("IMPORT", "Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import")
+                throw VaultError("IMPORT", L("Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import"))
             }
             json = data
         }
@@ -274,11 +274,11 @@ public enum Importers {
     }
 
     static func protonJSON(_ data: Data) throws -> ImportResult {
-        guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", "Fichier Proton Pass illisible") }
+        guard let root = try? JSON.parse(data), root.object != nil else { throw VaultError("IMPORT", L("Fichier Proton Pass illisible")) }
         if root["encrypted"]?.bool == true {
-            throw VaultError("IMPORT", "Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import")
+            throw VaultError("IMPORT", L("Export Proton Pass chiffré : exporte-le sans chiffrement (format .zip), puis supprime le fichier après l'import"))
         }
-        guard let vaults = root["vaults"]?.object else { throw VaultError("IMPORT", "Ce fichier n'est pas un export Proton Pass") }
+        guard let vaults = root["vaults"]?.object else { throw VaultError("IMPORT", L("Ce fichier n'est pas un export Proton Pass")) }
         var r = ImportResult(source: "Proton Pass")
         var passkeysSkipped = 0
         for vault in vaults.values {
@@ -313,10 +313,10 @@ public enum Importers {
                     set(&it, "password", content["password"]?.string)
                     let urls = (content["urls"]?.array ?? []).compactMap(\.string).filter { !$0.isEmpty }
                     if let first = urls.first { set(&it, "url", first) }
-                    for u in urls.dropFirst() { custom(&it, label: "Site web", value: u, type: "url") }
+                    for u in urls.dropFirst() { custom(&it, label: L("Site web"), value: u, type: "url") }
                     if let otp = content["totpUri"]?.string, !otp.isEmpty {
                         if (try? Totp.parse(otp)) != nil { set(&it, "totp", otp) }
-                        else { r.warnings.append("\(it["title"]?.string ?? "") : clé 2FA ignorée") }
+                        else { r.warnings.append(L("\(it["title"]?.string ?? "") : clé 2FA ignorée")) }
                     }
                     passkeysSkipped += content["passkeys"]?.array?.count ?? 0
                 case "alias":
@@ -365,12 +365,12 @@ public enum Importers {
                         set(&it, "totp", value); continue
                     }
                     let label = f["fieldName"]?.string ?? ""
-                    custom(&it, label: label.isEmpty ? "Champ" : label, value: value, type: kind == "hidden" || kind == "totp" ? "secret" : "text")
+                    custom(&it, label: label.isEmpty ? L("Champ") : label, value: value, type: kind == "hidden" || kind == "totp" ? "secret" : "text")
                 }
                 let fieldsEmpty = it["fields"]?.object?.isEmpty ?? true
                 let customEmpty = it["custom"]?.array?.isEmpty ?? true
                 if fieldsEmpty && customEmpty && (it["notes"]?.string ?? "").isEmpty { continue }
-                if (it["title"]?.string ?? "") == "Sans titre" {
+                if (it["title"]?.string ?? "") == L("Sans titre") {
                     let host = Sentinel.host(of: it["fields"]?["url"]?.string ?? "")
                     if !host.isEmpty { it["title"] = .string(host) }
                 }
@@ -378,7 +378,7 @@ public enum Importers {
             }
         }
         if passkeysSkipped > 0 {
-            r.warnings.append("\(passkeysSkipped) clé(s) d'accès Proton Pass non reprise(s) : l'export ne les fournit pas dans un format standard. Recrée-les dans asukey.")
+            r.warnings.append(L("\(passkeysSkipped) clé(s) d'accès Proton Pass non reprise(s) : l'export ne les fournit pas dans un format standard. Recrée-les dans asukey."))
         }
         return r
     }
@@ -411,7 +411,7 @@ extension Vault {
             return it
         }
         let count = incoming.count
-        let detail = "\(count) éléments (\(r.source))"
+        let detail = L("\(count) éléments (\(r.source))")
         if isShared(vaultId) {
             try batch {
                 for it in incoming { try upsert(Item(json: it)) }

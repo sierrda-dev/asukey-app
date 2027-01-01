@@ -15,21 +15,21 @@ public struct AuditEntry: Identifiable, Hashable {
 
     /// Mêmes libellés que la version Windows.
     public static let labels: [String: String] = [
-        "unlock": "Déverrouillage", "unlock_recovery": "Déverrouillage par clé de récupération", "create": "Création", "update": "Modification",
-        "delete": "Mise à la corbeille", "trash": "Mise à la corbeille", "restore": "Restauration", "purge": "Suppression définitive",
-        "copy": "Copie", "reveal": "Affichage", "autofill": "Remplissage navigateur", "passkey": "Connexion par clé d'accès",
-        "password_change": "Changement du mot de passe maître", "recovery_setup": "Nouvelle clé de récupération", "export": "Export",
-        "import": "Import", "backup": "Sauvegarde", "send": "Envoi sécurisé", "ssh_sign": "Signature SSH", "ssh_refused": "Signature SSH refusée",
-        "hello_enable": "Windows Hello activé", "hello_disable": "Windows Hello désactivé", "share_create": "Coffre partagé créé",
-        "share_invite": "Membre invité", "share_role": "Rôle d'un membre modifié", "share_remove": "Membre retiré",
-        "share_join": "Coffre partagé rejoint", "share_leave": "Coffre partagé quitté", "share_stop": "Partage arrêté",
-        "secret_key_enable": "Clé secrète activée", "secret_key_disable": "Clé secrète désactivée", "travel_on": "Mode voyage activé",
-        "travel_off": "Mode voyage désactivé", "travel_safe": "Coffre sûr pour le voyage", "cli_read": "Lu par la ligne de commande",
-        "cli_refused": "Ligne de commande refusée", "autotype": "Saisie automatique", "large_type": "Affiché en grand",
-        "pw_change_start": "Changement de mot de passe commencé", "pw_change_cancel": "Changement de mot de passe abandonné", "conflict_resolve": "Conflit de synchronisation réglé",
-        "alert_ignore": "Alerte Sentinelle ignorée", "alert_restore": "Alerte Sentinelle rétablie", "archive": "Archivage", "unarchive": "Sorti des archives",
-        "vault_create": "Coffre créé", "vault_rename": "Coffre renommé", "vault_delete": "Coffre supprimé", "kdf_upgrade": "Protection du mot de passe renforcée",
-        "restore_backup": "Sauvegarde restaurée",
+        "unlock": L("Déverrouillage"), "unlock_recovery": L("Déverrouillage par clé de récupération"), "create": L("Création"), "update": L("Modification"),
+        "delete": L("Mise à la corbeille"), "trash": L("Mise à la corbeille"), "restore": L("Restauration"), "purge": L("Suppression définitive"),
+        "copy": L("Copie"), "reveal": L("Affichage"), "autofill": L("Remplissage navigateur"), "passkey": L("Connexion par clé d'accès"),
+        "password_change": L("Changement du mot de passe maître"), "recovery_setup": L("Nouvelle clé de récupération"), "export": L("Export"),
+        "import": L("Import"), "backup": L("Sauvegarde"), "send": L("Envoi sécurisé"), "ssh_sign": L("Signature SSH"), "ssh_refused": L("Signature SSH refusée"),
+        "hello_enable": L("Windows Hello activé"), "hello_disable": L("Windows Hello désactivé"), "share_create": L("Coffre partagé créé"),
+        "share_invite": L("Membre invité"), "share_role": L("Rôle d'un membre modifié"), "share_remove": L("Membre retiré"),
+        "share_join": L("Coffre partagé rejoint"), "share_leave": L("Coffre partagé quitté"), "share_stop": L("Partage arrêté"),
+        "secret_key_enable": L("Clé secrète activée"), "secret_key_disable": L("Clé secrète désactivée"), "travel_on": L("Mode voyage activé"),
+        "travel_off": L("Mode voyage désactivé"), "travel_safe": L("Coffre sûr pour le voyage"), "cli_read": L("Lu par la ligne de commande"),
+        "cli_refused": L("Ligne de commande refusée"), "autotype": L("Saisie automatique"), "large_type": L("Affiché en grand"),
+        "pw_change_start": L("Changement de mot de passe commencé"), "pw_change_cancel": L("Changement de mot de passe abandonné"), "conflict_resolve": L("Conflit de synchronisation réglé"),
+        "alert_ignore": L("Alerte Sentinelle ignorée"), "alert_restore": L("Alerte Sentinelle rétablie"), "archive": L("Archivage"), "unarchive": L("Sorti des archives"),
+        "vault_create": L("Coffre créé"), "vault_rename": L("Coffre renommé"), "vault_delete": L("Coffre supprimé"), "kdf_upgrade": L("Protection du mot de passe renforcée"),
+        "restore_backup": L("Sauvegarde restaurée"),
     ]
 }
 
@@ -57,7 +57,7 @@ extension Vault {
     public func addVault(name: String, color: String) throws -> String {
         let id = Bytes.newId()
         let n = trim(name, 80)
-        edit { d in d["vaults"] = .array((d["vaults"]?.array ?? []) + [.object(["id": .string(id), "name": .string(n.isEmpty ? "Coffre" : n), "color": .string(Vault.validColor(color))])]) }
+        edit { d in d["vaults"] = .array((d["vaults"]?.array ?? []) + [.object(["id": .string(id), "name": .string(n.isEmpty ? L("Coffre") : n), "color": .string(Vault.validColor(color))])]) }
         audit("vault_create", detail: n)
         try save()
         return id
@@ -84,10 +84,10 @@ extension Vault {
 
     /// Supprime un coffre personnel : ses éléments passent dans la corbeille d'un autre coffre personnel.
     public func deleteVault(_ id: String) throws {
-        if isShared(id) { throw VaultError("SHARED", "Quitte ou arrête le partage de ce coffre d'abord") }
+        if isShared(id) { throw VaultError("SHARED", L("Quitte ou arrête le partage de ce coffre d'abord")) }
         let personal = vaults.filter { !$0.shared }
         guard personal.count >= 2, let target = personal.first(where: { $0.id != id }) else {
-            throw VaultError("LAST", "Il faut garder au moins un coffre personnel")
+            throw VaultError("LAST", L("Il faut garder au moins un coffre personnel"))
         }
         let name = vaults.first { $0.id == id }?.name
         let now = Double(Bytes.nowMs())
@@ -112,7 +112,7 @@ extension Vault {
     }
 
     public func setSafeForTravel(_ id: String, _ safe: Bool) throws {
-        if isTravelMode { throw VaultError("TRAVEL_ON", "Désactive le Mode voyage avant de changer ce réglage") }
+        if isTravelMode { throw VaultError("TRAVEL_ON", L("Désactive le Mode voyage avant de changer ce réglage")) }
         var name = ""
         edit { d in
             var vaults = d["vaults"]?.array ?? []
@@ -184,10 +184,10 @@ extension Vault {
     /// Crée l'archive de voyage, la vérifie, puis retire de ce Mac les coffres non marqués « sûrs pour le voyage ».
     public func enableTravel(archive: URL) throws {
         try mergeDiskChanges()
-        if isTravelMode { throw VaultError("TRAVEL_ON", "Le Mode voyage est déjà activé") }
+        if isTravelMode { throw VaultError("TRAVEL_ON", L("Le Mode voyage est déjà activé")) }
         let plan = travelPreview()
-        if plan.leaving.isEmpty { throw VaultError("TRAVEL_NOTHING", "Tous les coffres sont marqués sûrs pour le voyage : rien à retirer") }
-        if plan.keeping.isEmpty { throw VaultError("TRAVEL_NONE_SAFE", "Marque au moins un coffre « sûr pour le voyage »") }
+        if plan.leaving.isEmpty { throw VaultError("TRAVEL_NOTHING", L("Tous les coffres sont marqués sûrs pour le voyage : rien à retirer")) }
+        if plan.keeping.isEmpty { throw VaultError("TRAVEL_NONE_SAFE", L("Marque au moins un coffre « sûr pour le voyage »")) }
         let ids = Set(plan.leaving.map(\.id))
         let refs = (data["vaults"]?.array ?? []).filter { ids.contains($0["id"]?.string ?? "") }
         let mine = (data["items"]?.array ?? []).filter { ids.contains($0["vaultId"]?.string ?? "") }
@@ -219,7 +219,7 @@ extension Vault {
         // Vérification avant tout retrait : l'archive doit se relire entièrement.
         let check = try readTravel(tmp)
         try? FileManager.default.removeItem(at: check.folder)
-        guard check.items.count == mine.count else { throw VaultError("TRAVEL_VERIFY", "Vérification de l'archive impossible") }
+        guard check.items.count == mine.count else { throw VaultError("TRAVEL_VERIFY", L("Vérification de l'archive impossible")) }
         try? FileManager.default.removeItem(at: archive)
         try FileManager.default.moveItem(at: tmp, to: archive)
 
@@ -231,7 +231,7 @@ extension Vault {
                 d["travel"] = .object(["archiveId": .string(archiveId), "since": .number(Double(Bytes.nowMs())), "items": .number(Double(plan.items)),
                                        "vaults": .array(plan.leaving.map { .string($0.name) })])
             }
-            audit("travel_on", detail: "\(plan.leaving.count) coffres, \(plan.items) éléments")
+            audit("travel_on", detail: L("\(plan.leaving.count) coffres, \(plan.items) éléments"))
         }
         for v in plan.leaving where v.shared { forgetShared(v.id) }
         for id in attachmentIds { try? FileManager.default.removeItem(at: pj.appendingPathComponent(id + ".bin")) }
@@ -246,7 +246,7 @@ extension Vault {
                   let id = h["id"]?.string, let w = h["wrap"],
                   let wiv = Data(base64Encoded: w["iv"]?.string ?? ""), let wct = Data(base64Encoded: w["ct"]?.string ?? ""),
                   let iv = Data(base64Encoded: h["iv"]?.string ?? ""), let ct = Data(base64Encoded: h["ct"]?.string ?? "") else {
-                throw VaultError("FORMAT", "Ce fichier n'est pas une archive de voyage asukey")
+                throw VaultError("FORMAT", L("Ce fichier n'est pas une archive de voyage asukey"))
             }
             let plain: Data
             do {
@@ -254,7 +254,7 @@ extension Vault {
                 defer { Bytes.wipe(&key) }
                 plain = try Vault.gcmOpen(iv: iv, ctAndTag: ct, key: key, aad: "coffre-voyage|" + id)
             } catch {
-                throw VaultError("TRAVEL_FOREIGN", "Cette archive appartient à un autre coffre ou a été modifiée")
+                throw VaultError("TRAVEL_FOREIGN", L("Cette archive appartient à un autre coffre ou a été modifiée"))
             }
             let p = try JSON.parse(plain)
             return (id, p["vaults"]?.array ?? [], p["items"]?.array ?? [], p["favs"]?.array ?? [], dir)
@@ -267,10 +267,10 @@ extension Vault {
     /// Fin du voyage : réintègre l'archive. Renvoie le nombre d'éléments réintégrés.
     @discardableResult
     public func disableTravel(archive: URL) throws -> Int {
-        guard isTravelMode, let archiveId = data["travel"]?["archiveId"]?.string else { throw VaultError("TRAVEL_OFF", "Le Mode voyage n'est pas activé") }
+        guard isTravelMode, let archiveId = data["travel"]?["archiveId"]?.string else { throw VaultError("TRAVEL_OFF", L("Le Mode voyage n'est pas activé")) }
         let c = try readTravel(archive)
         defer { try? FileManager.default.removeItem(at: c.folder) }
-        guard c.id == archiveId else { throw VaultError("TRAVEL_OTHER", "Ce n'est pas l'archive de ce voyage (une archive plus récente existe)") }
+        guard c.id == archiveId else { throw VaultError("TRAVEL_OTHER", L("Ce n'est pas l'archive de ce voyage (une archive plus récente existe)")) }
         let fm = FileManager.default
         let src = c.folder.appendingPathComponent("pj")
         let pj = url.appendingPathExtension("pj")
@@ -292,7 +292,7 @@ extension Vault {
                     d["travel"] = nil
                 }
                 loadShared()
-                audit("travel_off", detail: "\(c.items.count) éléments réintégrés")
+                audit("travel_off", detail: L("\(c.items.count) éléments réintégrés"))
             }
         } catch {
             for id in Array(shared.keys) where !isShared(id) { forgetShared(id) }
@@ -342,7 +342,7 @@ extension Vault {
 
     /// Vérifie un code de récupération sur ce coffre (sans rien modifier).
     static func unwrapRecovery(_ block: JSON, code: String) throws -> [UInt8] {
-        guard normalizeRecovery(code).count == 25 else { throw VaultError("RECOVERY_CODE", "Clé de récupération incomplète") }
+        guard normalizeRecovery(code).count == 25 else { throw VaultError("RECOVERY_CODE", L("Clé de récupération incomplète")) }
         guard let salt = Data(base64Encoded: block["salt"]?.string ?? ""), let iv = Data(base64Encoded: block["iv"]?.string ?? ""),
               let tag = Data(base64Encoded: block["tag"]?.string ?? ""), let ct = Data(base64Encoded: block["ct"]?.string ?? "") else {
             throw VaultError("FORMAT")
@@ -350,7 +350,7 @@ extension Vault {
         do {
             let box = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: iv), ciphertext: ct, tag: tag)
             return [UInt8](try AES.GCM.open(box, using: recoveryKey(code, salt: salt), authenticating: Data("coffre-recovery".utf8)))
-        } catch { throw VaultError("RECOVERY_CODE", "Clé de récupération incorrecte") }
+        } catch { throw VaultError("RECOVERY_CODE", L("Clé de récupération incorrecte")) }
     }
 }
 
@@ -366,7 +366,7 @@ public enum Backups {
     @discardableResult
     public static func run(vault: URL, folder: URL, keep: Int = 30, attachments: URL? = nil) throws -> BackupInfo {
         let fm = FileManager.default
-        guard fm.fileExists(atPath: vault.path) else { throw VaultError("MISSING", "Fichier du coffre introuvable") }
+        guard fm.fileExists(atPath: vault.path) else { throw VaultError("MISSING", L("Fichier du coffre introuvable")) }
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
@@ -398,7 +398,7 @@ public enum Backups {
         let dir = try Zip.extract(zip)
         defer { try? FileManager.default.removeItem(at: dir) }
         guard let d = try? Data(contentsOf: dir.appendingPathComponent("Coffre.vault")) else {
-            throw VaultError("FORMAT", "Sauvegarde sans fichier de coffre")
+            throw VaultError("FORMAT", L("Sauvegarde sans fichier de coffre"))
         }
         _ = try VaultFile.parse(d)
     }

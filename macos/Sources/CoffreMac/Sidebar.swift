@@ -22,17 +22,17 @@ struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    row("Accueil", "house", .home)
-                    row("Tous les éléments", "square.grid.2x2", .all)
-                    row("Favoris", "star", .favorites)
-                    row("Sentinelle", "shield", .sentinel)
+                    row(L("Accueil"), "house", .home)
+                    row(L("Tous les éléments"), "square.grid.2x2", .all)
+                    row(L("Favoris"), "star", .favorites)
+                    row(L("Sentinelle"), "shield", .sentinel)
                     if let v = model.vault {
-                        SidebarSection(title: "Coffres", open: $vaultsOpen, addLabel: "Nouveau coffre…", add: { ProfileFooter.openSettings(tab: "coffres") }) {
+                        SidebarSection(title: L("Coffres"), open: $vaultsOpen, addLabel: L("Nouveau coffre…"), add: { ProfileFooter.openSettings(tab: "coffres") }) {
                             ForEach(v.vaults.filter { !$0.shared } + v.vaults.filter(\.shared)) { vaultRow($0) }
                         }
                     }
                     if showTags && !model.tags.isEmpty {
-                        SidebarSection(title: "Tags", open: $tagsOpen) {
+                        SidebarSection(title: L("Tags"), open: $tagsOpen) {
                             ForEach(model.tags, id: \.self) { row($0, "tag", .tag($0)) }
                         }
                     }
@@ -41,8 +41,8 @@ struct Sidebar: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, 10).padding(.bottom, 6)
-                row("Archives", "archivebox", .archive)
-                row("Corbeille", "trash", .trash)
+                row(L("Archives"), "archivebox", .archive)
+                row(L("Corbeille"), "trash", .trash)
                 account
             }
             .padding(.horizontal, 10).padding(.top, 6)
@@ -53,7 +53,7 @@ struct Sidebar: View {
         .focused($focused)
         .onMoveCommand { move($0) }
         .contextMenu {
-            Button("Nouveau coffre…", systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
+            Button(L("Nouveau coffre…"), systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
         }
     }
 
@@ -62,11 +62,11 @@ struct Sidebar: View {
         if let v = model.vault {
             if v.isTravelMode {
                 Button { ProfileFooter.openSettings(tab: "voyage") } label: {
-                    Label("Mode voyage activé", systemImage: "airplane").font(.callout.weight(.medium)).foregroundStyle(Theme.warn)
+                    Label(L("Mode voyage activé"), systemImage: "airplane").font(.callout.weight(.medium)).foregroundStyle(Theme.warn)
                         .padding(.horizontal, 12).padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
-                .help(v.travelVaults.count > 1 ? "\(v.travelVaults.count) coffres retirés de ce Mac. Clique pour les réintégrer." : "1 coffre retiré de ce Mac. Clique pour le réintégrer.")
+                .help(v.travelVaults.count > 1 ? L("\(v.travelVaults.count) coffres retirés de ce Mac. Clique pour les réintégrer.") : L("1 coffre retiré de ce Mac. Clique pour le réintégrer."))
             }
             ProfileFooter(name: v.profileName, photo: v.profilePhoto)
                 .padding(.top, 6).padding(.bottom, Theme.dockBottom)
@@ -102,7 +102,7 @@ struct Sidebar: View {
             }
         }
         .buttonStyle(SideRowStyle(selected: model.filter == f, height: rowHeight))
-        .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
+        .accessibilityLabel(alerts > 0 ? N(alerts, "Sentinelle, \(alerts) mot de passe à changer", "Sentinelle, \(alerts) mots de passe à changer") : title)
         .accessibilityAddTraits(model.filter == f ? .isSelected : [])
     }
 
@@ -125,13 +125,13 @@ struct Sidebar: View {
             }
         }
         .buttonStyle(SideRowStyle(selected: model.filter == f, height: rowHeight))
-        .help("Clic droit : couleur et icône du coffre")
+        .help(L("Clic droit : couleur et icône du coffre"))
         .accessibilityAddTraits(model.filter == f ? .isSelected : [])
         .popover(isPresented: Binding(get: { pickingIcon == ref.id }, set: { if !$0 { pickingIcon = nil } }), arrowEdge: .trailing) {
             VaultIconPicker(vaultId: ref.id, name: ref.name, color: ref.color)
         }
         .contextMenu {
-            Button(ref.shared ? "Gérer le coffre partagé…" : "Gérer le coffre…", systemImage: "slider.horizontal.3") { model.managedVault = ManagedVault(id: ref.id) }
+            Button(ref.shared ? L("Gérer le coffre partagé…") : L("Gérer le coffre…"), systemImage: "slider.horizontal.3") { model.managedVault = ManagedVault(id: ref.id) }
             if model.vault?.canEdit(ref.id) == true {
                 Menu {
                     ForEach(Theme.vaultChoices(ref.color), id: \.self) { p in
@@ -139,14 +139,14 @@ struct Sidebar: View {
                             Label { Text(p.name) } icon: { Image(nsImage: Self.swatch(p.hex)) }
                         }
                     }
-                } label: { Label("Couleur", systemImage: "paintpalette") }
+                } label: { Label(L("Couleur"), systemImage: "paintpalette") }
             }
             // Après la fermeture du menu : macOS refermerait la grille avec lui.
-            Button("Icône…", systemImage: "square.grid.2x2") { DispatchQueue.main.async { pickingIcon = ref.id } }
+            Button(L("Icône…"), systemImage: "square.grid.2x2") { DispatchQueue.main.async { pickingIcon = ref.id } }
             Divider()
-            if ref.shared { Button("Choisir le fichier partagé…", systemImage: "folder") { model.chooseSharedFile(ref.id) } }
+            if ref.shared { Button(L("Choisir le fichier partagé…"), systemImage: "folder") { model.chooseSharedFile(ref.id) } }
             Divider()
-            Button("Nouveau coffre…", systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
+            Button(L("Nouveau coffre…"), systemImage: "plus") { ProfileFooter.openSettings(tab: "coffres") }
         }
     }
 }
@@ -244,7 +244,7 @@ struct SidebarSection<Content: View>: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(title)
-                .accessibilityValue(open ? "déplié" : "replié")
+                .accessibilityValue(open ? L("déplié") : L("replié"))
                 Spacer(minLength: 0)
                 if let add {
                     Button(action: add) { Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).frame(width: 20, height: 20).contentShape(Rectangle()) }
@@ -274,11 +274,11 @@ struct ProfileFooter: View {
             HStack(spacing: 10) {
                 Avatar(name: name, photo: photo, size: 38)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name.isEmpty ? "Mon compte" : name).font(.system(size: 13.5, weight: .semibold))
+                    Text(name.isEmpty ? L("Mon compte") : name).font(.system(size: 13.5, weight: .semibold))
                     HStack(spacing: 5) {
                         // Vert : dans un dossier synchronisé ; orange : pas encore enregistré ; gris : sur ce Mac seulement.
                         Circle().fill(model.unsaved != nil ? Theme.warn : place == Self.local ? Color.secondary.opacity(0.6) : Theme.stepPasskey).frame(width: 7, height: 7)
-                        Text(model.unsaved == nil ? place : "Pas encore enregistré").font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        Text(model.unsaved == nil ? place : L("Pas encore enregistré")).font(.system(size: 11.5)).foregroundStyle(.secondary)
                     }
                 }
                 .lineLimit(1)
@@ -293,20 +293,20 @@ struct ProfileFooter: View {
         .buttonStyle(.plain)
         .onHover { hover = $0 }
         .opensMenu(.account)
-        .help("Compte, partage, réglages, verrouillage")
-        .accessibilityLabel("Compte de \(name.isEmpty ? "ce coffre" : name), \(place)")
+        .help(L("Compte, partage, réglages, verrouillage"))
+        .accessibilityLabel(L("Compte de \(name.isEmpty ? L("ce coffre") : name), \(place)"))
     }
 
     /// Dossier où se trouve le coffre, d'après son chemin.
     private var place: String {
         let path = model.vaultPath
-        for (part, label) in [("/Mobile Documents/", "Dans iCloud Drive"), ("OneDrive", "Dans OneDrive"), ("Dropbox", "Dans Dropbox"),
-                              ("GoogleDrive", "Dans Google Drive"), ("Google Drive", "Dans Google Drive"), ("pCloud", "Dans pCloud")] where path.contains(part) {
+        for (part, label) in [("/Mobile Documents/", L("Dans iCloud Drive")), ("OneDrive", L("Dans OneDrive")), ("Dropbox", L("Dans Dropbox")),
+                              ("GoogleDrive", L("Dans Google Drive")), ("Google Drive", L("Dans Google Drive")), ("pCloud", L("Dans pCloud"))] where path.contains(part) {
             return label
         }
         return Self.local
     }
-    private static let local = "Sur ce Mac"
+    private static let local = L("Sur ce Mac")
 
     @MainActor static var opener: (() -> Void)?
 
@@ -327,11 +327,11 @@ struct SharedBadge: View {
 
     var body: some View {
         switch status {
-        case "ok": Image(systemName: "person.2").foregroundStyle(.secondary).help("Coffre partagé")
-        case "readonly": Image(systemName: "person.2").foregroundStyle(.secondary).help("Coffre partagé, en lecture seule pour toi")
-        case "revoked": Image(systemName: "person.2.slash").foregroundStyle(.secondary).help("Tu ne fais plus partie de ce coffre partagé")
-        case "invalid": Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn).help("Fichier partagé illisible : clic droit › Choisir le fichier partagé…")
-        default: Image(systemName: "questionmark.folder").foregroundStyle(Theme.warn).help("Fichier partagé introuvable sur ce Mac : clic droit › Choisir le fichier partagé…")
+        case "ok": Image(systemName: "person.2").foregroundStyle(.secondary).help(L("Coffre partagé"))
+        case "readonly": Image(systemName: "person.2").foregroundStyle(.secondary).help(L("Coffre partagé, en lecture seule pour toi"))
+        case "revoked": Image(systemName: "person.2.slash").foregroundStyle(.secondary).help(L("Tu ne fais plus partie de ce coffre partagé"))
+        case "invalid": Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.warn).help(L("Fichier partagé illisible : clic droit › Choisir le fichier partagé…"))
+        default: Image(systemName: "questionmark.folder").foregroundStyle(Theme.warn).help(L("Fichier partagé introuvable sur ce Mac : clic droit › Choisir le fichier partagé…"))
         }
     }
 }

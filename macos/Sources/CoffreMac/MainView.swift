@@ -196,10 +196,10 @@ struct DetailBar: View {
         let editable = live && (model.vault?.canEdit(item.vaultId) ?? false)
         HStack(spacing: 4) {
             if let back {
-                IconButton("chevron.left", "Revenir à la liste (Échap)", tint: Theme.link, action: back)
+                IconButton("chevron.left", L("Revenir à la liste (Échap)"), tint: Theme.link, action: back)
                     .background {
                         if model.openPill == nil && !model.sukiTalking {
-                            Button("Revenir à la liste", action: back).keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
+                            Button(L("Revenir à la liste"), action: back).keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true)
                         }
                     }
             }
@@ -207,35 +207,35 @@ struct DetailBar: View {
             if !live {
                 let canEdit = model.vault?.canEdit(item.vaultId) ?? false
                 HStack(spacing: 8) {
-                    Button("Supprimer définitivement", role: .destructive) { confirmPurge = true }
-                    Button("Restaurer") { model.restore(item) }
+                    Button(L("Supprimer définitivement"), role: .destructive) { confirmPurge = true }
+                    Button(L("Restaurer")) { model.restore(item) }
                 }
                 .buttonStyle(SoftPillButton())
                 .disabled(!canEdit)
             }
             if live {
-                IconButton(item.fav ? "star.fill" : "star", item.fav ? "Retirer des favoris (⌘D)" : "Ajouter aux favoris (⌘D)",
+                IconButton(item.fav ? "star.fill" : "star", item.fav ? L("Retirer des favoris (⌘D)") : L("Ajouter aux favoris (⌘D)"),
                            tint: item.fav ? Theme.hex("#F5B301") : .secondary) { model.toggleFavorite(item) }
-                QuietButton("Modifier") { model.openPill = nil; model.edit(item) }
+                QuietButton(L("Modifier")) { model.openPill = nil; model.edit(item) }
                     .disabled(!editable)
-                    .help(editable ? "Modifier (⌘E)" : "Coffre partagé en lecture seule pour toi")
+                    .help(editable ? L("Modifier (⌘E)") : L("Coffre partagé en lecture seule pour toi"))
             }
             if live {
                 let open = model.openPill == .options
-                Button("Options") { withAnimation(Motion.pop) { model.openPill = open ? nil : .options } }
+                Button(L("Options")) { withAnimation(Motion.pop) { model.openPill = open ? nil : .options } }
                     .buttonStyle(BarButton(on: open))
                     .opensMenu(.options)
-                    .help(open ? "Refermer les options" : "Changer, envoyer, joindre un fichier, dupliquer, archiver, supprimer")
-                    .accessibilityValue(open ? "ouvert" : "fermé")
+                    .help(open ? L("Refermer les options") : L("Changer, envoyer, joindre un fichier, dupliquer, archiver, supprimer"))
+                    .accessibilityValue(open ? L("ouvert") : L("fermé"))
             }
         }
         .padding(.horizontal, Theme.gutter)
         .frame(height: ListHeader.height)
-        .confirmationDialog("Supprimer « \(item.title) » définitivement ?", isPresented: $confirmPurge) {
-            Button("Supprimer", role: .destructive) { model.purge(item) }
-            Button("Annuler", role: .cancel) {}
+        .confirmationDialog(L("Supprimer « \(item.title) » définitivement ?"), isPresented: $confirmPurge) {
+            Button(L("Supprimer"), role: .destructive) { model.purge(item) }
+            Button(L("Annuler"), role: .cancel) {}
         } message: {
-            Text("Il sera supprimé de ce coffre et de tes autres appareils. Action irréversible.")
+            Text(L("Il sera supprimé de ce coffre et de tes autres appareils. Action irréversible."))
         }
     }
 }
@@ -246,9 +246,9 @@ struct NewItemMenu: View {
 
     var body: some View {
         // Bouton dessiné par nous : la barre d'outils ramène les styles pleins du système à des boutons ordinaires.
-        Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } } label: { Label("Nouvel élément", systemImage: "plus") }
+        Button { withAnimation(Motion.pop) { model.openPill = model.openPill == .newItem ? nil : .newItem } } label: { Label(L("Nouvel élément"), systemImage: "plus") }
             .buttonStyle(FilledToolbarButton())
-            .help("Nouvel élément (⌘N : identifiant)")
+            .help(L("Nouvel élément (⌘N : identifiant)"))
     }
 }
 
@@ -259,12 +259,12 @@ struct NarrowNav: View {
     var body: some View {
         let list = model.filter != .home && model.filter != .sentinel
         HStack(spacing: 4) {
-            tab("Accueil", "house", .home, on: model.filter == .home)
-            tab("Liste", "square.grid.2x2", .all, on: list)
-            tab("Sentinelle", "shield", .sentinel, on: model.filter == .sentinel, alerts: model.alertIds.count)
+            tab(L("Accueil"), "house", .home, on: model.filter == .home)
+            tab(L("Liste"), "square.grid.2x2", .all, on: list)
+            tab(L("Sentinelle"), "shield", .sentinel, on: model.filter == .sentinel, alerts: model.alertIds.count)
         }
         .padding(.horizontal, 8).padding(.bottom, 8)
-        .accessibilityElement(children: .contain).accessibilityLabel("Pages")
+        .accessibilityElement(children: .contain).accessibilityLabel(L("Pages"))
     }
 
     private func tab(_ title: String, _ symbol: String, _ to: Filter, on: Bool, alerts: Int = 0) -> some View {
@@ -280,7 +280,7 @@ struct NarrowNav: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(alerts > 0 ? "\(title), \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
+        .accessibilityLabel(alerts > 0 ? title + ", " + N(alerts, "\(alerts) mot de passe à changer", "\(alerts) mots de passe à changer") : title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -330,14 +330,14 @@ struct EmptyDetail: View {
     private var choose: some View {
         let recent = model.home.items(.recent, model.items, most: 4)
         return VStack(spacing: 18) {
-            Text("Sélectionne un élément").font(.system(size: 18, weight: .semibold))
+            Text(L("Sélectionne un élément")).font(.system(size: 18, weight: .semibold))
             HStack(spacing: 8) {
-                shortcut("⌘N", "Nouvel identifiant") { model.newItem(.login) }
-                shortcut("⌘F", "Rechercher") { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
+                shortcut("⌘N", L("Nouvel identifiant")) { model.newItem(.login) }
+                shortcut("⌘F", L("Rechercher")) { NotificationCenter.default.post(name: .asukeySearch, object: nil) }
             }
             if !recent.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Ouverts récemment").font(.system(size: 12)).foregroundStyle(.secondary).padding(.leading, 10).padding(.bottom, 4)
+                    Text(L("Ouverts récemment")).font(.system(size: 12)).foregroundStyle(.secondary).padding(.leading, 10).padding(.bottom, 4)
                     ForEach(recent) { item in
                         Button { model.selection = item.id } label: {
                             HStack(spacing: 12) {
@@ -382,18 +382,18 @@ struct BulkPill: View {
             .shadow(color: .black.opacity(0.18), radius: 14, y: 5)
             .background {
                 // Échap : comme « Fermer », sauf quand une pilule ouverte le prend déjà.
-                if model.openPill == nil { Button("Fermer") { close() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
+                if model.openPill == nil { Button(L("Fermer")) { close() }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) }
             }
-            .alert("Ajouter un tag", isPresented: $tagging) {
-                TextField("Tag", text: $tag)
-                Button("Ajouter") { model.bulkAddTag(tag); tag = "" }
-                Button("Annuler", role: .cancel) { tag = "" }
+            .alert(L("Ajouter un tag"), isPresented: $tagging) {
+                TextField(L("Tag"), text: $tag)
+                Button(L("Ajouter")) { model.bulkAddTag(tag); tag = "" }
+                Button(L("Annuler"), role: .cancel) { tag = "" }
             }
-            .confirmationDialog(editable.count == 1 ? "Supprimer 1 élément définitivement ?" : "Supprimer \(editable.count) éléments définitivement ?", isPresented: $confirmPurge) {
-                Button("Supprimer", role: .destructive) { model.bulkPurge() }
-                Button("Annuler", role: .cancel) {}
+            .confirmationDialog(editable.count == 1 ? L("Supprimer 1 élément définitivement ?") : L("Supprimer \(editable.count) éléments définitivement ?"), isPresented: $confirmPurge) {
+                Button(L("Supprimer"), role: .destructive) { model.bulkPurge() }
+                Button(L("Annuler"), role: .cancel) {}
             } message: {
-                Text("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible.")
+                Text(L("Ils seront supprimés de ce coffre et de tes autres appareils. Action irréversible."))
             }
     }
 
@@ -405,25 +405,25 @@ struct BulkPill: View {
         let locked = items.count - editable.count
         let targets = (model.vault?.vaults ?? []).filter { model.vault?.canEdit($0.id) ?? false }
         if moving {
-            return [.action("Retour", tip: "Retour", symbol: "chevron.left", stay: true) { withAnimation(Motion.pop) { moving = false } }, .rule]
-                + targets.map { v in .action(v.name, tip: "Déplacer dans \(v.name)", symbol: Theme.vaultSymbol(v)) { moving = false; model.bulkMove(to: v.id, name: v.name) } }
+            return [.action(L("Retour"), tip: L("Retour"), symbol: "chevron.left", stay: true) { withAnimation(Motion.pop) { moving = false } }, .rule]
+                + targets.map { v in .action(v.name, tip: L("Déplacer dans \(v.name)"), symbol: Theme.vaultSymbol(v)) { moving = false; model.bulkMove(to: v.id, name: v.name) } }
         }
-        var out: [PillPart] = [.caption(items.count == 1 ? "1 élément" : "\(items.count) éléments", detail: locked > 0 ? "dont \(locked) en lecture seule" : nil)]
+        var out: [PillPart] = [.caption(items.count == 1 ? L("1 élément") : L("\(items.count) éléments"), detail: locked > 0 ? L("dont \(locked) en lecture seule") : nil)]
         if editable.isEmpty {
             // Rien à modifier : seulement « Fermer ».
         } else if items.allSatisfy({ $0.deletedAt != nil }) {
-            out.append(.action("Restaurer", tip: "Les éléments reviennent dans leur coffre", symbol: "arrow.uturn.backward") { model.bulkRestore() })
-            out.append(.action("Supprimer", tip: "Supprimer définitivement", symbol: "trash", danger: true) { confirmPurge = true })
+            out.append(.action(L("Restaurer"), tip: L("Les éléments reviennent dans leur coffre"), symbol: "arrow.uturn.backward") { model.bulkRestore() })
+            out.append(.action(L("Supprimer"), tip: L("Supprimer définitivement"), symbol: "trash", danger: true) { confirmPurge = true })
         } else {
             let fav = editable.allSatisfy(\.fav), archived = editable.allSatisfy(\.archived)
-            if targets.count > 1 { out.append(.action("Déplacer", tip: "Déplacer vers un autre coffre", symbol: "folder", stay: true) { withAnimation(Motion.pop) { moving = true } }) }
-            out.append(.action("Tag", tip: "Ajouter un tag", symbol: "tag") { tagging = true })
-            out.append(.action("Favoris", tip: fav ? "Retirer des favoris" : "Ajouter aux favoris", symbol: fav ? "star.slash" : "star") { model.bulkFavorite(!fav) })
-            out.append(.action(archived ? "Désarchiver" : "Archiver", tip: "Les éléments archivés restent dans le coffre", symbol: "archivebox") { model.bulkArchive(!archived) })
-            out.append(.action("Corbeille", tip: "Mettre à la corbeille", symbol: "trash", danger: true) { model.bulkTrash() })
+            if targets.count > 1 { out.append(.action(L("Déplacer"), tip: L("Déplacer vers un autre coffre"), symbol: "folder", stay: true) { withAnimation(Motion.pop) { moving = true } }) }
+            out.append(.action(L("Tag"), tip: L("Ajouter un tag"), symbol: "tag") { tagging = true })
+            out.append(.action(L("Favoris"), tip: fav ? L("Retirer des favoris") : L("Ajouter aux favoris"), symbol: fav ? "star.slash" : "star") { model.bulkFavorite(!fav) })
+            out.append(.action(archived ? L("Désarchiver") : L("Archiver"), tip: L("Les éléments archivés restent dans le coffre"), symbol: "archivebox") { model.bulkArchive(!archived) })
+            out.append(.action(L("Corbeille"), tip: L("Mettre à la corbeille"), symbol: "trash", danger: true) { model.bulkTrash() })
         }
         out.append(.rule)
-        out.append(.action("Fermer", tip: "Tout désélectionner (Échap)", symbol: "xmark") { close() })
+        out.append(.action(L("Fermer"), tip: L("Tout désélectionner (Échap)"), symbol: "xmark") { close() })
         return out
     }
 }
@@ -435,35 +435,35 @@ struct ItemMenu: View {
 
     var body: some View {
         if item.deletedAt != nil {
-            Button("Restaurer", systemImage: "arrow.uturn.backward") { model.restore(item) }
-            Button("Supprimer définitivement", systemImage: "trash", role: .destructive) { model.purge(item) }
+            Button(L("Restaurer"), systemImage: "arrow.uturn.backward") { model.restore(item) }
+            Button(L("Supprimer définitivement"), systemImage: "trash", role: .destructive) { model.purge(item) }
         } else {
-            if !item.field("username").isEmpty { Button("Copier le nom d'utilisateur", systemImage: "person") { model.copy(item.field("username"), secret: false, what: "Nom d'utilisateur copié") } }
-            if !item.field("password").isEmpty { Button("Copier le mot de passe", systemImage: "key") { model.copy(item.field("password"), secret: true, what: "Mot de passe copié") } }
-            if let code = try? Totp.code(item.field("totp")).code { Button("Copier le code 2FA", systemImage: "clock") { model.copy(code, secret: true, what: "Code copié") } }
+            if !item.field("username").isEmpty { Button(L("Copier le nom d'utilisateur"), systemImage: "person") { model.copy(item.field("username"), secret: false, what: L("Nom d'utilisateur copié")) } }
+            if !item.field("password").isEmpty { Button(L("Copier le mot de passe"), systemImage: "key") { model.copy(item.field("password"), secret: true, what: L("Mot de passe copié")) } }
+            if let code = try? Totp.code(item.field("totp")).code { Button(L("Copier le code 2FA"), systemImage: "clock") { model.copy(code, secret: true, what: L("Code copié")) } }
             if let u = CoffreMacApp.siteURL(item) {
-                Button("Ouvrir le site", systemImage: "safari") { NSWorkspace.shared.open(u) }
+                Button(L("Ouvrir le site"), systemImage: "safari") { NSWorkspace.shared.open(u) }
             }
             if !item.field("password").isEmpty && ChangePasswordPage.canOpen(item.field("url")) {
-                Button("Changer le mot de passe sur le site", systemImage: "arrow.triangle.2.circlepath") { model.openChangePassword(item) }
+                Button(L("Changer le mot de passe sur le site"), systemImage: "arrow.triangle.2.circlepath") { model.openChangePassword(item) }
             }
             if model.vault?.canEdit(item.vaultId) ?? false {
-                Button("Ajouter une pièce jointe…", systemImage: "paperclip") { model.addAttachment(to: item) }
+                Button(L("Ajouter une pièce jointe…"), systemImage: "paperclip") { model.addAttachment(to: item) }
             }
-            Button("Envoi sécurisé…", systemImage: "square.and.arrow.up") { model.secureSendItem = item }
+            Button(L("Envoi sécurisé…"), systemImage: "square.and.arrow.up") { model.secureSendItem = item }
             Divider()
-            Button(item.fav ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: item.fav ? "star.slash" : "star") { model.toggleFavorite(item) }
+            Button(item.fav ? L("Retirer des favoris") : L("Ajouter aux favoris"), systemImage: item.fav ? "star.slash" : "star") { model.toggleFavorite(item) }
             if model.vault?.canEdit(item.vaultId) ?? false {
-                Button("Modifier", systemImage: "pencil") { model.edit(item) }
-                Button("Dupliquer", systemImage: "plus.square.on.square") { model.duplicate(item) }
-                Button(item.archived ? "Sortir des archives" : "Archiver", systemImage: "archivebox") { model.archive(item, !item.archived) }
+                Button(L("Modifier"), systemImage: "pencil") { model.edit(item) }
+                Button(L("Dupliquer"), systemImage: "plus.square.on.square") { model.duplicate(item) }
+                Button(item.archived ? L("Sortir des archives") : L("Archiver"), systemImage: "archivebox") { model.archive(item, !item.archived) }
             }
             if !(item.json["versions"]?.array ?? []).isEmpty {
-                Button("Historique des versions…", systemImage: "clock.arrow.circlepath") { model.versionsFor = item }
+                Button(L("Historique des versions…"), systemImage: "clock.arrow.circlepath") { model.versionsFor = item }
             }
             if model.vault?.canEdit(item.vaultId) ?? false {
                 Divider()
-                Button("Mettre à la corbeille", systemImage: "trash", role: .destructive) { model.trash(item) }
+                Button(L("Mettre à la corbeille"), systemImage: "trash", role: .destructive) { model.trash(item) }
             }
         }
     }

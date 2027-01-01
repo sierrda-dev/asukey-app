@@ -19,17 +19,17 @@ enum ListNeed: CaseIterable {
     /// Nom sur le bouton « Filtrer ».
     var short: String {
         switch self {
-        case .passkey: return "Clé d'accès"
+        case .passkey: return L("Clé d'accès")
         case .totp: return "2FA"
-        case .change: return "À changer"
+        case .change: return L("À changer")
         }
     }
 
     var label: String {
         switch self {
-        case .passkey: return "Avec une clé d'accès"
-        case .totp: return "Avec un code 2FA"
-        case .change: return "À changer"
+        case .passkey: return L("Avec une clé d'accès")
+        case .totp: return L("Avec un code 2FA")
+        case .change: return L("À changer")
         }
     }
 
@@ -275,7 +275,7 @@ final class AppModel: ObservableObject {
         let v: Vault
         do { v = try await Vault.open(url: url, password: password, secretKey: sk) }
         catch let e as VaultRollbackError {
-            guard confirmOlder(e) else { throw VaultError("ROLLBACK", "Ancienne version du coffre : non ouverte.") }
+            guard confirmOlder(e) else { throw VaultError("ROLLBACK", L("Ancienne version du coffre : non ouverte.")) }
             v = try await Vault.open(url: url, password: password, secretKey: sk, allowOlder: true)
         }
         if let sk, !sk.isEmpty, let id = Vault.secretKeyId(of: url) { Keychain.storeSecretKey(sk, id: id) }
@@ -298,7 +298,7 @@ final class AppModel: ObservableObject {
         let v: Vault
         do { v = try await attempt(false) }
         catch let e as VaultRollbackError {
-            guard confirmOlder(e) else { throw VaultError("ROLLBACK", "Ancienne version du coffre : non ouverte.") }
+            guard confirmOlder(e) else { throw VaultError("ROLLBACK", L("Ancienne version du coffre : non ouverte.")) }
             v = try await attempt(true)
         }
         if !dropSecretKey, let sk, let skId { Keychain.storeSecretKey(sk, id: skId) }
@@ -307,7 +307,7 @@ final class AppModel: ObservableObject {
         if touchIDEnabled { Keychain.storeDataKey(v.dataKeyForKeychain, for: url) }
         opened(v)
         if file != nil { finishGuide() }
-        show("Accès rétabli. Ta clé de récupération reste valable.")
+        show(L("Accès rétabli. Ta clé de récupération reste valable."))
     }
 
     func unlockWithTouchID() async {
@@ -326,23 +326,23 @@ final class AppModel: ObservableObject {
         }
         catch where [NSCocoaErrorDomain, NSPOSIXErrorDomain].contains((error as NSError).domain) {
             // Disque débranché, fichier pas encore synchronisé : la clé reste bonne.
-            self.error = "Le coffre n'a pas pu être lu. \(SaveErrors.explain(error, url: url))"
+            self.error = L("Le coffre n'a pas pu être lu. \(SaveErrors.explain(error, url: url))")
         }
-        catch { self.error = "Touch ID n'a pas pu ouvrir le coffre : saisis ton mot de passe maître." ; Keychain.removeDataKey(for: url) }
+        catch { self.error = L("Touch ID n'a pas pu ouvrir le coffre : saisis ton mot de passe maître.") ; Keychain.removeDataKey(for: url) }
     }
 
     /// Fichier plus ancien que la dernière version vue sur ce Mac (0.1.5) : ancienne copie remise à la place du
     /// coffre (dossier synchronisé compromis, historique d'iCloud…). Ouvert seulement avec l'accord explicite.
     private func confirmOlder(_ e: VaultRollbackError) -> Bool {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR"); f.dateStyle = .long; f.timeStyle = .short
+        f.locale = Lang.locale; f.dateStyle = .long; f.timeStyle = .short
         func when(_ ms: Int64) -> String { f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000)) }
         let alert = NSAlert()
         alert.alertStyle = .critical
-        alert.messageText = "Ce coffre est une ancienne version"
-        alert.informativeText = "Le fichier date du \(when(e.fileUpdated)), alors que ce Mac a déjà ouvert une version plus récente (du \(when(e.lastSeen))).\n\nSi tu n'as pas restauré toi-même une ancienne copie, quelqu'un l'a peut-être mise à la place de ton coffre, par exemple avec un ancien mot de passe maître. N'ouvre pas ce fichier : regarde l'historique des versions de ton dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour retrouver la plus récente."
-        alert.addButton(withTitle: "Ne pas ouvrir")
-        alert.addButton(withTitle: "Ouvrir quand même")
+        alert.messageText = L("Ce coffre est une ancienne version")
+        alert.informativeText = L("Le fichier date du \(when(e.fileUpdated)), alors que ce Mac a déjà ouvert une version plus récente (du \(when(e.lastSeen))).\n\nSi tu n'as pas restauré toi-même une ancienne copie, quelqu'un l'a peut-être mise à la place de ton coffre, par exemple avec un ancien mot de passe maître. N'ouvre pas ce fichier : regarde l'historique des versions de ton dossier synchronisé (iCloud Drive, OneDrive, Dropbox…) pour retrouver la plus récente.")
+        alert.addButton(withTitle: L("Ne pas ouvrir"))
+        alert.addButton(withTitle: L("Ouvrir quand même"))
         return alert.runModal() == .alertSecondButtonReturn
     }
 
@@ -427,12 +427,12 @@ final class AppModel: ObservableObject {
             guard r.changed else { return }
             self.refresh()
             let now = self.conflictKeys(v)
-            self.show(now.isSubset(of: self.directKnown) ? "Ton coffre a été mis à jour depuis \(r.device.isEmpty ? "un autre appareil" : r.device)" : Self.twoVersions)
+            self.show(now.isSubset(of: self.directKnown) ? L("Ton coffre a été mis à jour depuis \(r.device.isEmpty ? L("un autre appareil") : r.device)") : Self.twoVersions)
             self.directKnown = now
         }
         d.onJoined = { [weak self] name in
             self?.directJoined += 1
-            self?.show(name.isEmpty ? "Ton coffre est arrivé sur le nouvel appareil" : "Ton coffre est arrivé sur \(name)")
+            self?.show(name.isEmpty ? L("Ton coffre est arrivé sur le nouvel appareil") : L("Ton coffre est arrivé sur \(name)"))
         }
         d.onFailed = { [weak self] e in self?.directError = (e as? LocalizedError)?.errorDescription ?? e.localizedDescription }
         direct = d
@@ -444,7 +444,7 @@ final class AppModel: ObservableObject {
         directDevices = [:]; directError = nil
     }
 
-    private static let twoVersions = "Une fiche a été modifiée sur deux appareils : asukey garde les deux versions"
+    private static let twoVersions = L("Une fiche a été modifiée sur deux appareils : asukey garde les deux versions")
 
     // MARK: Sauvegardes
 
@@ -466,7 +466,7 @@ final class AppModel: ObservableObject {
             try Backups.run(vault: url, folder: folder)
             lastBackup = Date().timeIntervalSince1970
             run { try $0.recordBackup() }
-            show("Sauvegarde créée")
+            show(L("Sauvegarde créée"))
         } catch { report(error) }
     }
 
@@ -478,8 +478,8 @@ final class AppModel: ObservableObject {
         do {
             try Backups.restore(zip, to: url)
             if let seen { Vault.seenStore?.forget(seen) } // plus ancienne, et voulue : pas d'alerte au déverrouillage
-            show("Sauvegarde restaurée : déverrouille ton coffre")
-        } catch { self.error = "La sauvegarde n'a pas pu être restaurée. \((error as? VaultError)?.message ?? SaveErrors.explain(error, url: url))" }
+            show(L("Sauvegarde restaurée : déverrouille ton coffre"))
+        } catch { self.error = L("La sauvegarde n'a pas pu être restaurée. \((error as? VaultError)?.message ?? SaveErrors.explain(error, url: url))") }
     }
 
     func lock() {
@@ -487,7 +487,7 @@ final class AppModel: ObservableObject {
         wakeTask?.cancel(); waking = nil; guiding = false
         if let v = vault, v.unsaved != nil {
             try? v.save()
-            if let why = v.unsaved { error = "Les dernières modifications n'ont pas pu être enregistrées. \(why)" }
+            if let why = v.unsaved { error = L("Les dernières modifications n'ont pas pu être enregistrées. \(why)") }
         }
         stopDirect()
         Self.eraseOpenedAttachments()
@@ -531,41 +531,41 @@ final class AppModel: ObservableObject {
 
     func addAttachment(to item: Item) {
         let panel = NSOpenPanel()
-        panel.title = "Ajouter une pièce jointe"
-        panel.message = "Fichier de 50 Mo au plus, chiffré comme le reste du coffre."
+        panel.title = L("Ajouter une pièce jointe")
+        panel.message = L("Fichier de 50 Mo au plus, chiffré comme le reste du coffre.")
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url) else {
-            error = "Impossible de lire ce fichier."
+            error = L("Impossible de lire ce fichier.")
             return
         }
         guard data.count <= Vault.maxAttachmentBytes else {
-            error = "Fichier trop volumineux (50 Mo maximum)."
+            error = L("Fichier trop volumineux (50 Mo maximum).")
             return
         }
         let mime = mimeType(for: url)
-        _ = run("Pièce jointe ajoutée") { try $0.addAttachment(itemId: item.id, name: url.lastPathComponent, content: data, mime: mime) }
+        _ = run(L("Pièce jointe ajoutée")) { try $0.addAttachment(itemId: item.id, name: url.lastPathComponent, content: data, mime: mime) }
     }
 
     func exportAttachment(_ item: Item, _ att: AttachmentRef) {
         guard let data = try? vault?.readAttachment(itemId: item.id, attachmentId: att.id) else {
-            error = "Pièce jointe introuvable ou illisible."
+            error = L("Pièce jointe introuvable ou illisible.")
             return
         }
         let panel = NSSavePanel()
-        panel.title = "Enregistrer la pièce jointe"
+        panel.title = L("Enregistrer la pièce jointe")
         panel.nameFieldStringValue = att.name
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try data.write(to: url, options: .atomic)
-            show("Pièce jointe enregistrée")
+            show(L("Pièce jointe enregistrée"))
         } catch { report(error) }
     }
 
     func openAttachment(_ item: Item, _ att: AttachmentRef) {
         guard let data = try? vault?.readAttachment(itemId: item.id, attachmentId: att.id) else {
-            error = "Pièce jointe introuvable ou illisible."
+            error = L("Pièce jointe introuvable ou illisible.")
             return
         }
         let dir = Self.openedAttachments.appendingPathComponent(UUID().uuidString)
@@ -585,13 +585,13 @@ final class AppModel: ObservableObject {
 
     func removeAttachment(_ item: Item, _ att: AttachmentRef) {
         let alert = NSAlert()
-        alert.messageText = "Retirer « \(att.name) » ?"
-        alert.informativeText = "La pièce jointe sera effacée de tous tes appareils."
+        alert.messageText = L("Retirer « \(att.name) » ?")
+        alert.informativeText = L("La pièce jointe sera effacée de tous tes appareils.")
         alert.alertStyle = .warning
-        alert.addButton(withTitle: "Retirer")
-        alert.addButton(withTitle: "Annuler")
+        alert.addButton(withTitle: L("Retirer"))
+        alert.addButton(withTitle: L("Annuler"))
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        _ = run("Pièce jointe retirée") { try $0.removeAttachment(itemId: item.id, attachmentId: att.id) }
+        _ = run(L("Pièce jointe retirée")) { try $0.removeAttachment(itemId: item.id, attachmentId: att.id) }
     }
 
     private func mimeType(for url: URL) -> String {
@@ -614,21 +614,21 @@ final class AppModel: ObservableObject {
         if v.unsaved != nil {
             try? v.save()
             refusalsSeen = v.refusedWrites
-            if v.unsaved == nil { refresh(); show("C'est enregistré") } else { unsaved = v.unsaved }
+            if v.unsaved == nil { refresh(); show(L("C'est enregistré")) } else { unsaved = v.unsaved }
             askTravel(v)
             return
         }
         let known = conflictKeys(v)
         if (try? v.syncFromDisk()) == true {
             refresh()
-            show(conflictKeys(v).isSubset(of: known) ? "Ton coffre a été mis à jour depuis un autre appareil" : Self.twoVersions)
+            show(conflictKeys(v).isSubset(of: known) ? L("Ton coffre a été mis à jour depuis un autre appareil") : Self.twoVersions)
         }
         directKnown = conflictKeys(v)
         refusalsSeen = v.refusedWrites
         askTravel(v)
         guard vault === v else { return }
         let keys = AutoFill.shared.adopt(into: v)
-        if keys > 0 { refresh(); show(keys == 1 ? "Clé d'accès ajoutée à ton coffre" : "\(keys) clés d'accès ajoutées à ton coffre") }
+        if keys > 0 { refresh(); show(keys == 1 ? L("Clé d'accès ajoutée à ton coffre") : L("\(keys) clés d'accès ajoutées à ton coffre")) }
     }
 
     private func conflictKeys(_ v: Vault) -> Set<String> {
@@ -646,29 +646,29 @@ final class AppModel: ObservableObject {
         defer { if vault === v { refusalsSeen = v.refusedWrites } }
         if !v.travelConflict {
             let b = NSAlert()
-            b.messageText = "Le fichier du coffre ne peut pas être lu"
-            b.informativeText = "Tes modifications attendent d'être enregistrées. Tu peux attendre que la synchronisation se termine, ou mettre ce fichier de côté et enregistrer l'état de cet appareil."
-            b.addButton(withTitle: "Attendre")
-            b.addButton(withTitle: "Mettre de côté et enregistrer").hasDestructiveAction = true
+            b.messageText = L("Le fichier du coffre ne peut pas être lu")
+            b.informativeText = L("Tes modifications attendent d'être enregistrées. Tu peux attendre que la synchronisation se termine, ou mettre ce fichier de côté et enregistrer l'état de cet appareil.")
+            b.addButton(withTitle: L("Attendre"))
+            b.addButton(withTitle: L("Mettre de côté et enregistrer")).hasDestructiveAction = true
             let pick = b.runModal()
             guard vault === v, pick == .alertSecondButtonReturn else { return }
             var aside: URL?
             if run(nil, { aside = try $0.setAsideAndSave() }) {
-                show(aside.map { "L'ancien fichier est gardé sous « \($0.lastPathComponent) »" } ?? "C'est enregistré")
+                show(aside.map { L("L'ancien fichier est gardé sous « \($0.lastPathComponent) »") } ?? L("C'est enregistré"))
             }
             return
         }
         let a = NSAlert()
-        a.messageText = "Le Mode voyage a changé ailleurs"
-        a.informativeText = "Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder."
-        a.addButton(withTitle: "Reprendre l'autre appareil")
-        a.addButton(withTitle: "Garder cet appareil").hasDestructiveAction = true
-        a.addButton(withTitle: "Plus tard")
+        a.messageText = L("Le Mode voyage a changé ailleurs")
+        a.informativeText = L("Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder.")
+        a.addButton(withTitle: L("Reprendre l'autre appareil"))
+        a.addButton(withTitle: L("Garder cet appareil")).hasDestructiveAction = true
+        a.addButton(withTitle: L("Plus tard"))
         let answer = a.runModal()
         guard vault === v else { return }
         switch answer {
-        case .alertFirstButtonReturn: run("État de l'autre appareil repris") { try $0.adoptDisk() }
-        case .alertSecondButtonReturn: run("État de cet appareil gardé") { try $0.keepOverTravelConflict() }
+        case .alertFirstButtonReturn: run(L("État de l'autre appareil repris")) { try $0.adoptDisk() }
+        case .alertSecondButtonReturn: run(L("État de cet appareil gardé")) { try $0.keepOverTravelConflict() }
         default: break
         }
     }
@@ -738,12 +738,12 @@ final class AppModel: ObservableObject {
         expiringIds = Set(r.expiring.map(\.id))
         // La raison la plus grave gagne : la dernière écrite.
         var words: [String: ListIssue] = [:]
-        for (list, word, color) in [(r.expiring, "Expire bientôt", Theme.warn), (r.insecure, "À corriger", Theme.warn), (r.weak, "Faible", Theme.alert),
-                                    (r.reused, "Réutilisé", Theme.alert), (r.breached, "Fuite", Theme.alert)] {
+        for (list, word, color) in [(r.expiring, L("Expire bientôt"), Theme.warn), (r.insecure, L("À corriger"), Theme.warn), (r.weak, L("Faible"), Theme.alert),
+                                    (r.reused, L("Réutilisé"), Theme.alert), (r.breached, L("Fuite"), Theme.alert)] {
             for it in list { words[it.id] = ListIssue(word: word, color: color) }
         }
         // Deux versions à départager : passe avant le reste, l'analyse porte peut-être sur le mauvais mot de passe.
-        for it in items where it.isActive && !it.conflicts.isEmpty { words[it.id] = ListIssue(word: "2 versions", color: Theme.warn) }
+        for it in items where it.isActive && !it.conflicts.isEmpty { words[it.id] = ListIssue(word: L("2 versions"), color: Theme.warn) }
         issues = words
         cache.dropExpiring()
         if listNeed == .change { cache.dropShown() }
@@ -770,20 +770,20 @@ final class AppModel: ObservableObject {
         defer { deriving = false }
         let check = v.passwordCheck
         guard try await check.verify(current, secretKey: secretKey) else {
-            throw VaultError("PASSWORD", "Mot de passe actuel incorrect.")
+            throw VaultError("PASSWORD", L("Mot de passe actuel incorrect."))
         }
         let key = try await MasterKey.prepare(password)
         guard vault === v else {
-            error = "Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé."
+            error = L("Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé.")
             return
         }
         if (try? v.syncFromDisk()) == true { refresh() }
         guard v.passwordCheck == check else {
-            throw VaultError("CHANGED", "Le mot de passe maître vient de changer sur un autre appareil. Réessaie.")
+            throw VaultError("CHANGED", L("Le mot de passe maître vient de changer sur un autre appareil. Réessaie."))
         }
         do { try v.changeMasterPassword(key, secretKey: secretKey) } catch { refresh(); throw error }
         refresh()
-        show("Mot de passe maître changé")
+        show(L("Mot de passe maître changé"))
     }
 
     /// Écrit la copie d'un accès d'urgence, hors du fil principal.
@@ -792,7 +792,7 @@ final class AppModel: ObservableObject {
         deriving = true
         defer { deriving = false }
         _ = try await Vault.openEmergencyInBackground(package: package, contact: contact, destination: destination, newPassword: newPassword)
-        show("Copie enregistrée. Ouvre-la avec « Ouvrir un autre coffre ».")
+        show(L("Copie enregistrée. Ouvre-la avec « Ouvrir un autre coffre »."))
     }
 
     func report(_ error: Error) { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
@@ -820,7 +820,7 @@ final class AppModel: ObservableObject {
 
     /// Nom court du filtre en place, sur le bouton « Filtrer ».
     var filterName: String? {
-        if listCategory != nil && listNeed != nil { return "2 filtres" }
+        if listCategory != nil && listNeed != nil { return L("2 filtres") }
         return listCategory?.label ?? listNeed?.short
     }
 
@@ -912,13 +912,13 @@ final class AppModel: ObservableObject {
     /// Titre de la fenêtre : la rubrique affichée.
     var filterTitle: String {
         switch filter {
-        case .home: return "Accueil"
-        case .all: return "Tous les éléments"
-        case .favorites: return "Favoris"
-        case .trash: return "Corbeille"
-        case .sentinel: return "Sentinelle"
-        case .expiring: return "Expire bientôt"
-        case .archive: return "Archives"
+        case .home: return L("Accueil")
+        case .all: return L("Tous les éléments")
+        case .favorites: return L("Favoris")
+        case .trash: return L("Corbeille")
+        case .sentinel: return L("Sentinelle")
+        case .expiring: return L("Expire bientôt")
+        case .archive: return L("Archives")
         case .category(let c): return c.label
         case .vault(let id): return vault?.vaults.first { $0.id == id }?.name ?? "asukey"
         case .tag(let t): return t
@@ -1081,7 +1081,7 @@ final class AppModel: ObservableObject {
 
     func togglePin(_ pin: String) {
         HomeLayout.flip(&home.pins, pin)
-        show(home.isPinned(pin) ? "Épinglé sur l'accueil" : "Retiré de l'accueil")
+        show(home.isPinned(pin) ? L("Épinglé sur l'accueil") : L("Retiré de l'accueil"))
     }
 
     /// Entrée dans la recherche : le premier résultat s'ouvre.
@@ -1119,12 +1119,12 @@ final class AppModel: ObservableObject {
     func chooseSharedFile(_ vaultId: String) {
         guard let v = vault else { return }
         let panel = NSOpenPanel()
-        panel.title = "Fichier du coffre partagé"
-        panel.message = "Choisis le fichier .coffre-partage de ce coffre (dans le dossier synchronisé où il est partagé)."
+        panel.title = L("Fichier du coffre partagé")
+        panel.message = L("Choisis le fichier .coffre-partage de ce coffre (dans le dossier synchronisé où il est partagé).")
         panel.allowedContentTypes = [UTType(filenameExtension: "coffre-partage") ?? .data]
         panel.allowsOtherFileTypes = true
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try v.setSharedFile(vaultId, url: url); refresh(); show("Coffre partagé ouvert") }
+        do { try v.setSharedFile(vaultId, url: url); refresh(); show(L("Coffre partagé ouvert")) }
         catch { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
     }
 
@@ -1136,15 +1136,15 @@ final class AppModel: ObservableObject {
     }
 
     func duplicate(_ item: Item) {
-        let copy = item.duplicate(title: "\(item.title) (copie)")
-        guard run("Copie créée", { try $0.upsert(copy) }) else { return }
+        let copy = item.duplicate(title: L("\(item.title) (copie)"))
+        guard run(L("Copie créée"), { try $0.upsert(copy) }) else { return }
         if filter == .home { openFromHome(copy.id) } else { picking = false; selections = [copy.id] }
     }
 
     func toggleFavorite(_ item: Item) { perform { try $0.setFavorite(item.id, !item.fav) } }
     func trash(_ item: Item) {
         guard removing({ try $0.moveToTrash(item.id) }) else { return }
-        show("Élément dans la corbeille", undo: ToastAction(label: "Annuler") { [weak self] in
+        show(L("Élément dans la corbeille"), undo: ToastAction(label: L("Annuler")) { [weak self] in
             if self?.run(nil, { try $0.restore(item.id) }) == true { self?.reopen(item.id) }
         })
     }
@@ -1165,7 +1165,7 @@ final class AppModel: ObservableObject {
     }
     func archive(_ item: Item, _ on: Bool) {
         guard removing({ try $0.setArchived(item.id, on) }) else { return }
-        show(on ? "Élément archivé" : "Élément sorti des archives", undo: on ? ToastAction(label: "Annuler") { [weak self] in
+        show(on ? L("Élément archivé") : L("Élément sorti des archives"), undo: on ? ToastAction(label: L("Annuler")) { [weak self] in
             if self?.run(nil, { try $0.setArchived(item.id, false) }) == true { self?.reopen(item.id) }
         } : nil)
     }
@@ -1181,7 +1181,7 @@ final class AppModel: ObservableObject {
         let list = editable(selectedItems)
         guard !list.isEmpty else { return }
         guard bulk({ v in for it in list { try v.setFavorite(it.id, on) } }) else { return }
-        show(on ? "Ajoutés aux favoris" : "Retirés des favoris")
+        show(on ? L("Ajoutés aux favoris") : L("Retirés des favoris"))
     }
 
     func bulkTrash() {
@@ -1189,7 +1189,7 @@ final class AppModel: ObservableObject {
         guard !list.isEmpty else { return }
         let ids = list.map(\.id)
         guard removing({ v in try v.batch { for id in ids { try v.moveToTrash(id) } } }) else { return }
-        show(ids.count == 1 ? "Élément dans la corbeille" : "\(ids.count) éléments dans la corbeille", undo: ToastAction(label: "Annuler") { [weak self] in
+        show(ids.count == 1 ? L("Élément dans la corbeille") : L("\(ids.count) éléments dans la corbeille"), undo: ToastAction(label: L("Annuler")) { [weak self] in
             self?.bulk { v in for id in ids { try v.restore(id) } }
         })
     }
@@ -1198,7 +1198,7 @@ final class AppModel: ObservableObject {
         let list = editable(selectedItems.filter { $0.deletedAt != nil })
         guard !list.isEmpty else { return }
         guard removing({ v in try v.batch { for it in list { try v.restore(it.id) } } }) else { return }
-        show(list.count == 1 ? "Élément restauré" : "\(list.count) éléments restaurés")
+        show(list.count == 1 ? L("Élément restauré") : L("\(list.count) éléments restaurés"))
     }
 
     func bulkPurge() {
@@ -1206,7 +1206,7 @@ final class AppModel: ObservableObject {
         guard !list.isEmpty else { return }
         let ids = list.map(\.id)
         guard removing({ v in try v.batch { for id in ids { try v.purge(id) } } }) else { return }
-        show(ids.count == 1 ? "Élément supprimé" : "\(ids.count) éléments supprimés")
+        show(ids.count == 1 ? L("Élément supprimé") : L("\(ids.count) éléments supprimés"))
     }
 
     func bulkArchive(_ on: Bool) {
@@ -1214,7 +1214,7 @@ final class AppModel: ObservableObject {
         guard !list.isEmpty else { return }
         let ids = list.map(\.id)
         guard removing({ v in try v.batch { for id in ids { try v.setArchived(id, on) } } }) else { return }
-        show(on ? "Éléments archivés" : "Éléments sortis des archives", undo: on ? ToastAction(label: "Annuler") { [weak self] in
+        show(on ? L("Éléments archivés") : L("Éléments sortis des archives"), undo: on ? ToastAction(label: L("Annuler")) { [weak self] in
             self?.bulk { v in for id in ids { try v.setArchived(id, false) } }
         } : nil)
     }
@@ -1229,7 +1229,7 @@ final class AppModel: ObservableObject {
                 try v.upsert(moved)
             }
         }
-        if ok { show(list.count == 1 ? "Élément déplacé dans \(name)" : "\(list.count) éléments déplacés dans \(name)") }
+        if ok { show(list.count == 1 ? L("Élément déplacé dans \(name)") : L("\(list.count) éléments déplacés dans \(name)")) }
     }
 
     func bulkAddTag(_ tag: String) {
@@ -1244,7 +1244,7 @@ final class AppModel: ObservableObject {
                 try v.upsert(copy)
             }
         }) else { return }
-        show("Tag « \(clean) » ajouté")
+        show(L("Tag « \(clean) » ajouté"))
     }
 
     /// Plusieurs modifications, enregistrées en une seule fois.
@@ -1257,7 +1257,7 @@ final class AppModel: ObservableObject {
 
     /// Copie ; une valeur secrète est effacée du presse-papiers après le délai choisi (si elle y est encore).
     /// `announced` : la pilule de Suki le dit déjà au-dessus des autres apps, la fenêtre ne le répète pas.
-    func copy(_ value: String, secret: Bool, what: String = "Copié", announced: Bool = false, mark: String? = nil) {
+    func copy(_ value: String, secret: Bool, what: String = L("Copié"), announced: Bool = false, mark: String? = nil) {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(value, forType: .string)
@@ -1272,7 +1272,7 @@ final class AppModel: ObservableObject {
                 if self?.copied?.id == now.id { self?.copied = nil }
             }
         }
-        if !announced { show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what, secret: secret) }
+        if !announced { show(secret && clipboardSeconds > 0 ? L("\(what) · effacé dans \(clipboardSeconds) s") : what, secret: secret) }
         guard secret, clipboardSeconds > 0 else { return }
         let change = clipboardChange
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(clipboardSeconds)) {
@@ -1317,7 +1317,7 @@ final class AppModel: ObservableObject {
     func openChangePassword(_ item: Item) {
         let url = item.field("url")
         guard ChangePasswordPage.canOpen(url) else { return }
-        if ChangePasswordPage.knownFor(url) == nil { show("Recherche de la page du site…") }
+        if ChangePasswordPage.knownFor(url) == nil { show(L("Recherche de la page du site…")) }
         Task {
             guard let page = await ChangePasswordPage.resolve(url) else { return }
             NSWorkspace.shared.open(page)
@@ -1329,7 +1329,7 @@ final class AppModel: ObservableObject {
         let id = item.id
         guard run(nil, { try $0.setAlertIgnored(id, kind, true) }) else { return }
         let leaked = kind == "breached" && breached?.remove(id) != nil
-        show(kind == "twofa" || kind == "passkey" ? "Suggestion ignorée" : "Alerte ignorée", undo: ToastAction(label: "Annuler") { [weak self] in
+        show(kind == "twofa" || kind == "passkey" ? L("Suggestion ignorée") : L("Alerte ignorée"), undo: ToastAction(label: L("Annuler")) { [weak self] in
             self?.run(nil) { try $0.setAlertIgnored(id, kind, false) }
             if leaked { self?.breached?.insert(id) }
         })
@@ -1341,12 +1341,12 @@ final class AppModel: ObservableObject {
         switch key {
         case "totp":
             let raw = it.field("totp").isEmpty ? (it.custom.first { $0.type == "totp" }?.value ?? "") : it.field("totp")
-            if let code = try? Totp.code(raw).code { copy(code, secret: true, what: "Code copié") }
+            if let code = try? Totp.code(raw).code { copy(code, secret: true, what: L("Code copié")) }
         case "password":
-            if !it.field("password").isEmpty { copy(it.field("password"), secret: true, what: "Mot de passe copié") }
+            if !it.field("password").isEmpty { copy(it.field("password"), secret: true, what: L("Mot de passe copié")) }
         default:
             let v = it.field("username").isEmpty ? it.field("email") : it.field("username")
-            if !v.isEmpty { copy(v, secret: false, what: "Nom d'utilisateur copié") }
+            if !v.isEmpty { copy(v, secret: false, what: L("Nom d'utilisateur copié")) }
         }
     }
 
@@ -1355,7 +1355,7 @@ final class AppModel: ObservableObject {
     /// Vérifie les fuites (Have I Been Pwned, k-anonymat) si l'option est activée.
     func checkBreaches() async {
         guard breachCheck, phase == .unlocked else { return }
-        breachStatus = "Vérification…"
+        breachStatus = L("Vérification…")
         let started = session
         let task = Pwned.startCheck(items)
         breachTask?.cancel()
@@ -1368,7 +1368,7 @@ final class AppModel: ObservableObject {
             breached = found
             breachStatus = nil
         case .failure(let error):
-            breachStatus = "Service indisponible : \(error.localizedDescription)"
+            breachStatus = L("Service indisponible : \(error.localizedDescription)")
         }
     }
 
@@ -1381,12 +1381,12 @@ final class AppModel: ObservableObject {
             let info = try await UpdateInfo.fetch()
             // Une version sans dmg Mac (publiée pour Windows seulement) n'est pas proposée ici.
             if UpdateInfo.isNewer(info.version, than: UpdateInfo.current) && info.manifest.mac != nil { update = info }
-            else if manual { show("asukey \(UpdateInfo.current) est à jour") }
+            else if manual { show(L("asukey \(UpdateInfo.current) est à jour")) }
         } catch let e as VaultError where e.code == "UPDATE_SIGNATURE" {
             // Annonce non signée ou mal signée (0.1.5) : rien n'est proposé ni téléchargé.
-            if manual { self.error = "Le site d'asukey annonce une version qui n'est pas signée par l'éditeur d'asukey : elle a été ignorée et rien n'a été téléchargé. Réessaie plus tard ; si le message persiste, ne télécharge rien depuis ce site." }
+            if manual { self.error = L("Le site d'asukey annonce une version qui n'est pas signée par l'éditeur d'asukey : elle a été ignorée et rien n'a été téléchargé. Réessaie plus tard ; si le message persiste, ne télécharge rien depuis ce site.") }
         } catch {
-            if manual { self.error = "Impossible de joindre le site d'asukey : \(error.localizedDescription)" }
+            if manual { self.error = L("Impossible de joindre le site d'asukey : \(error.localizedDescription)") }
         }
     }
 }

@@ -256,7 +256,7 @@ struct PillHero: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 19, weight: .semibold)).modifier(RollingDigits(value: title))
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(step > 0 ? "Étape \(step) sur 3, en cours : \(title)" : title)
+                    .accessibilityLabel(step > 0 ? L("Étape \(step) sur 3, en cours : \(title)") : title)
                 Text(detail).font(.system(size: 14))
                 if step > 0 {
                     HStack(spacing: 4) {
@@ -311,7 +311,7 @@ struct AccountBlocks: View {
         .animation(Motion.move, value: ok)
         .padding(.horizontal, 6)
         .accessibilityElement()
-        .accessibilityLabel("Comptes en ordre : \(ok) sur \(total).")
+        .accessibilityLabel(L("Comptes en ordre : \(ok) sur \(total)."))
     }
 }
 

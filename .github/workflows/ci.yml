@@ -80,6 +80,8 @@ jobs:
     needs: core
     steps:
       - uses: actions/checkout@v7
+      - name: Textes traduits en anglais et en espagnol
+        run: python3 tools/l10n/check-mac.py
       - name: Tests de CoffreKit (format du coffre, partage, vecteurs communs avec Windows)
         working-directory: macos
         run: swift test

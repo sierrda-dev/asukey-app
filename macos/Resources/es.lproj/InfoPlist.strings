@@ -1,0 +1,6 @@
+/* Textes d'Info.plist : demandes d'autorisation et type de fichier. */
+"NSFaceIDUsageDescription" = "asukey usa Touch ID para desbloquearse sin escribir la contraseña maestra.";
+"NSLocalNetworkUsageDescription" = "asukey sincroniza tu caja fuerte cifrada directamente con tus otros dispositivos, en tu red local.";
+"NSCameraUsageDescription" = "asukey lee el código QR de tu otro dispositivo para recibir tu caja fuerte.";
+"Coffre chiffré asukey" = "Caja fuerte cifrada de asukey";
+"Coffre chiffré asukey (ancien)" = "Caja fuerte cifrada de asukey (antigua)";

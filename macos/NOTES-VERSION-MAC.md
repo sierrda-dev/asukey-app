@@ -13,6 +13,7 @@
   - Les deux appareils doivent être sur le même réseau, avec asukey ouvert et déverrouillé.
   - **Ajouter un appareil** : le nouvel appareil reçoit ton coffre avec un code valable cinq minutes, une seule fois. Un Mac peut scanner le QR code avec sa caméra.
   - Ton mot de passe maître n’est jamais envoyé. Les fichiers des coffres partagés restent dans votre dossier commun.
+- **En anglais et en espagnol** : asukey suit la langue du Mac, ou celle que tu choisis dans Réglages › Général. Le remplissage dans Safari, le kit d’urgence, la page d’envoi sécurisé, Siri et les Raccourcis suivent aussi.
 
 ## 1.0.1
 

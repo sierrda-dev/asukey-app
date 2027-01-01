@@ -12,9 +12,9 @@ public struct LookalikeHit: Equatable {
     /// Phrase de l'alerte, la même partout (remplissage iPhone, Mac, extension).
     public var message: String {
         switch reason {
-        case "lookalike": return "Cette adresse imite \(site) avec des lettres trompeuses."
-        case "inside": return "Cette adresse reprend le nom de \(site) mais n'est pas ce site."
-        default: return "Cette adresse ressemble à \(site), à une lettre près."
+        case "lookalike": return L("Cette adresse imite \(site) avec des lettres trompeuses.")
+        case "inside": return L("Cette adresse reprend le nom de \(site) mais n'est pas ce site.")
+        default: return L("Cette adresse ressemble à \(site), à une lettre près.")
         }
     }
 }

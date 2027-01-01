@@ -41,14 +41,14 @@ struct UpdateInfo: Identifiable, Sendable {
 
     /// Télécharge le dmg dans Téléchargements, vérifie son empreinte, puis l'ouvre dans le Finder.
     func downloadAndOpen() async throws -> URL {
-        guard let link = manifest.mac else { throw VaultError("UPDATE", "Cette version n'a pas encore de version Mac") }
+        guard let link = manifest.mac else { throw VaultError("UPDATE", L("Cette version n'a pas encore de version Mac")) }
         let expected = manifest.macSha256
-        if ReleaseSignature.configured && expected == nil { throw VaultError("UPDATE_SIGNATURE", "Empreinte du fichier Mac absente de l'annonce signée") }
+        if ReleaseSignature.configured && expected == nil { throw VaultError("UPDATE_SIGNATURE", L("Empreinte du fichier Mac absente de l'annonce signée")) }
         let (tmp, resp) = try await URLSession.shared.download(from: link)
         defer { try? FileManager.default.removeItem(at: tmp) }
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         if let expected, try ReleaseSignature.sha256(fileAt: tmp) != expected {
-            throw VaultError("UPDATE_SIGNATURE", "Le fichier téléchargé ne correspond pas à l'empreinte signée : il a été supprimé")
+            throw VaultError("UPDATE_SIGNATURE", L("Le fichier téléchargé ne correspond pas à l'empreinte signée : il a été supprimé"))
         }
         let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
         let dest = downloads.appendingPathComponent(link.lastPathComponent)

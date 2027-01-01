@@ -156,12 +156,12 @@ enum Theme {
         init(_ hex: String, _ name: String) { self.hex = hex; self.name = name }
     }
     static let sidebarPresets: [Preset] = [
-        Preset("", "Par défaut"), Preset("#E8EEF6", "Brume"), Preset("#ECE8F7", "Lavande"), Preset("#E3F2EC", "Menthe"), Preset("#F3EDE3", "Sable"),
-        Preset("#F8E8EE", "Pétale"), Preset("#2B3240", "Ardoise"), Preset("#111827", "Nuit"), Preset("#3B2346", "Prune"), Preset("#1F3A32", "Forêt"),
+        Preset("", L("Par défaut")), Preset("#E8EEF6", L("Brume")), Preset("#ECE8F7", L("Lavande")), Preset("#E3F2EC", L("Menthe")), Preset("#F3EDE3", L("Sable")),
+        Preset("#F8E8EE", L("Pétale")), Preset("#2B3240", L("Ardoise")), Preset("#111827", L("Nuit")), Preset("#3B2346", L("Prune")), Preset("#1F3A32", L("Forêt")),
     ]
     static let accentPresets: [Preset] = [
-        Preset("", "Bleu asukey"), Preset("#7C3AED", "Violet"), Preset("#DB2777", "Rose"), Preset("#DC2626", "Rouge"), Preset("#EA580C", "Orange"),
-        Preset("#CA8A04", "Ambre"), Preset("#16A34A", "Vert"), Preset("#0D9488", "Turquoise"), Preset("#475569", "Graphite"),
+        Preset("", L("Bleu asukey")), Preset("#7C3AED", L("Violet")), Preset("#DB2777", L("Rose")), Preset("#DC2626", L("Rouge")), Preset("#EA580C", L("Orange")),
+        Preset("#CA8A04", L("Ambre")), Preset("#16A34A", L("Vert")), Preset("#0D9488", L("Turquoise")), Preset("#475569", L("Graphite")),
     ]
     /// Couleurs des coffres : la palette commune à Windows et à l'iPhone.
     static let vaultPresets: [Preset] = Vault.vaultPalette.map { Preset($0.hex, $0.name) }
@@ -169,14 +169,14 @@ enum Theme {
     /// Même palette, avec la couleur actuelle d'un coffre quand elle n'en fait pas partie.
     static func vaultChoices(_ current: String) -> [Preset] {
         current.isEmpty || vaultPresets.contains { $0.hex.caseInsensitiveCompare(current) == .orderedSame }
-            ? vaultPresets : vaultPresets + [Preset(current, "Couleur actuelle")]
+            ? vaultPresets : vaultPresets + [Preset(current, L("Couleur actuelle"))]
     }
 
     static func date(_ ms: Int64) -> String { date(Date(timeIntervalSince1970: Double(ms) / 1000)) }
 
     static func date(_ d: Date) -> String {
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR"); f.dateStyle = .medium; f.timeStyle = .short
+        f.locale = Lang.locale; f.dateStyle = .medium; f.timeStyle = .short
         return f.string(from: d)
     }
 
@@ -396,9 +396,9 @@ struct StrengthBadge: View {
         .padding(.horizontal, 10).padding(.vertical, 4)
         .background(Capsule().fill(tint.opacity(0.11)))
         .fixedSize()
-        .help("\(s.label) · \(s.bits) bits d'entropie")
+        .help(L("\(s.label) · \(s.bits) bits d'entropie"))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Robustesse : \(s.label)")
+        .accessibilityLabel(L("Robustesse : \(s.label)"))
     }
 }
 

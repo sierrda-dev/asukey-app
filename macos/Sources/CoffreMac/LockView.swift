@@ -87,7 +87,7 @@ struct LockView: View {
                 if let photo {
                     Image(nsImage: photo).resizable().scaledToFill().frame(width: 96, height: 96)
                         .clipShape(Circle())
-                        .accessibilityLabel("Photo du profil")
+                        .accessibilityLabel(L("Photo du profil"))
                 } else {
                     LogoTile(size: 96).accessibilityLabel("asukey")
                 }
@@ -103,21 +103,21 @@ struct LockView: View {
             portrait
             Group {
             VStack(spacing: 4) {
-                Text(pose.up ? "asukey déverrouillé" : "asukey est verrouillé").font(.title2.weight(.semibold))
-                Text("Déverrouille pour accéder à tes éléments").foregroundStyle(.secondary).opacity(bare ? 0 : 1).accessibilityHidden(bare)
+                Text(pose.up ? L("asukey déverrouillé") : L("asukey est verrouillé")).font(.title2.weight(.semibold))
+                Text(L("Déverrouille pour accéder à tes éléments")).foregroundStyle(.secondary).opacity(bare ? 0 : 1).accessibilityHidden(bare)
             }
             .padding(.bottom, 6)
 
             VStack(spacing: 10) {
                 if model.canUseTouchID {
                     Button { Task { await touch() } } label: {
-                        Label("Déverrouiller avec Touch ID", systemImage: "touchid")
+                        Label(L("Déverrouiller avec Touch ID"), systemImage: "touchid")
                     }
                     .buttonStyle(PillButton(height: 42))
-                    HStack { line; Text("ou").font(.caption).foregroundStyle(.secondary); line }
+                    HStack { line; Text(L("ou")).font(.caption).foregroundStyle(.secondary); line }
                 }
                 HStack(spacing: 0) {
-                    SecureField("Mot de passe maître", text: $password)
+                    SecureField(L("Mot de passe maître"), text: $password)
                         .textFieldStyle(.plain).withoutFocusRing().padding(.leading, 18).padding(.trailing, 12)
                         .focused($focused)
                         .onSubmit { Task { if password.isEmpty && model.canUseTouchID { await touch() } else { await unlock() } } }
@@ -128,9 +128,9 @@ struct LockView: View {
                         }
                         .frame(width: 48, height: 42).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(Theme.link).accessibilityLabel("Déverrouiller")
+                    .buttonStyle(.plain).foregroundStyle(Theme.link).accessibilityLabel(L("Déverrouiller"))
                     .disabled(busy || password.isEmpty)
-                    .help("Déverrouiller (Entrée)")
+                    .help(L("Déverrouiller (Entrée)"))
                 }
                 .frame(height: 42)
                 .background(Capsule().fill(Color(nsColor: .textBackgroundColor)))
@@ -138,7 +138,7 @@ struct LockView: View {
                 .offset(x: shake)
 
                 if model.needsSecretKey() {
-                    TextField("Clé secrète (C7-…), depuis ton kit d'urgence", text: $secretKey)
+                    TextField(L("Clé secrète (C7-…), depuis ton kit d'urgence"), text: $secretKey)
                         .modifier(PillField(height: 42)).font(.system(.body, design: .monospaced))
                 }
                 // L'erreur ou Verr. Maj, juste sous le champ : elle pousse le lien vers le bas, le bloc ne bouge pas (hauteur fixe).
@@ -147,11 +147,11 @@ struct LockView: View {
                         if let message {
                             Text(message).foregroundStyle(Theme.alert)
                         } else if capsLock && focused {
-                            Text("Verr. Maj est activée").foregroundStyle(Theme.warn)
+                            Text(L("Verr. Maj est activée")).foregroundStyle(Theme.warn)
                         }
                     }
                     .font(.callout).multilineTextAlignment(.center).lineLimit(2)
-                    Button("Mot de passe oublié ?") { recovering = true }
+                    Button(L("Mot de passe oublié ?")) { recovering = true }
                         .buttonStyle(.plain).foregroundStyle(Theme.link)
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -172,7 +172,7 @@ struct LockView: View {
         .toolbarBackground(.hidden, for: .windowToolbar)
         .navigationTitle("")
         .overlay(alignment: .bottom) {
-            Text(model.autoLockMinutes > 0 ? "Verrouillé automatiquement après \(model.autoLockMinutes) min d'inactivité · ⌘Q pour quitter" : "⌘Q pour quitter")
+            Text(model.autoLockMinutes > 0 ? L("Verrouillé automatiquement après \(model.autoLockMinutes) min d'inactivité · ⌘Q pour quitter") : L("⌘Q pour quitter"))
                 .font(.caption).foregroundStyle(.secondary).padding(.bottom, 14).opacity(gliding ? 0 : 1)
         }
         // Dans la barre d'outils : la fenêtre en a une partout, ses trois boutons ne sautent plus à l'ouverture du coffre.
@@ -183,12 +183,12 @@ struct LockView: View {
                 if #available(macOS 26, *) { ToolbarSpacer(.flexible) } else { ToolbarItem { Spacer() } }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("Mot de passe oublié…", systemImage: "key") { recovering = true }.disabled(busy)
-                        Button("Ouvrir un autre coffre…", systemImage: "folder") { model.forgetVault() }
-                        Button("Rechercher une mise à jour…", systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
+                        Button(L("Mot de passe oublié…"), systemImage: "key") { recovering = true }.disabled(busy)
+                        Button(L("Ouvrir un autre coffre…"), systemImage: "folder") { model.forgetVault() }
+                        Button(L("Rechercher une mise à jour…"), systemImage: "arrow.down.circle") { Task { await model.checkForUpdates(manual: true) } }
                     } label: { Image(systemName: "ellipsis").font(.system(size: 14, weight: .medium)) }
                     .menuStyle(.borderlessButton).tint(.secondary).menuIndicator(.hidden).fixedSize().padding(.trailing, 6)
-                    .accessibilityLabel("Menu")
+                    .accessibilityLabel(L("Menu"))
                     .opacity(bare ? 0 : 1).disabled(bare)
                 }
                 .plain()

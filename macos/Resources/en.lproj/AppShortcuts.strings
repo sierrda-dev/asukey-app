@@ -1,0 +1,10 @@
+/* Phrases à dire à Siri (AsukeyShortcuts dans Intents.swift). */
+"Ouvre ${target} dans ${applicationName}" = "Open ${target} in ${applicationName}";
+"Ouvre ma fiche ${target} dans ${applicationName}" = "Open my ${target} item in ${applicationName}";
+"Ouvre une fiche dans ${applicationName}" = "Open an item in ${applicationName}";
+"Demande à ${applicationName}" = "Ask ${applicationName}";
+"Cherche dans ${applicationName}" = "Search in ${applicationName}";
+"Génère un mot de passe avec ${applicationName}" = "Generate a password with ${applicationName}";
+"Nouveau mot de passe avec ${applicationName}" = "New password with ${applicationName}";
+"Verrouille ${applicationName}" = "Lock ${applicationName}";
+"Verrouille mon coffre ${applicationName}" = "Lock my ${applicationName} vault";

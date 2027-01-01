@@ -47,10 +47,10 @@ enum Zip {
         p.waitUntilExit()
         guard p.terminationStatus == 0 else {
             let msg = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            throw VaultError("ZIP", msg.isEmpty ? "Archive zip illisible ou impossible à écrire" : "Archive zip : \(msg)")
+            throw VaultError("ZIP", msg.isEmpty ? L("Archive zip illisible ou impossible à écrire") : L("Archive zip : \(msg)"))
         }
         #else
-        throw VaultError("ZIP", "Les archives zip ne sont pas encore disponibles sur cet appareil")
+        throw VaultError("ZIP", L("Les archives zip ne sont pas encore disponibles sur cet appareil"))
         #endif
     }
 }

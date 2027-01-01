@@ -11,7 +11,7 @@ struct SukiShortcut: Equatable {
 
     static let key = "sukiShortcut"
     static let off = "off"
-    static let standard = SukiShortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey), name: "Espace")
+    static let standard = SukiShortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey), name: L("Espace"))
 
     /// Raccourci en vigueur ; nil : désactivé.
     static var current: SukiShortcut? {
@@ -53,7 +53,7 @@ struct SukiShortcut: Equatable {
     }
 
     private static let namedKeys: [Int: String] = [
-        kVK_Space: "Espace", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_ForwardDelete: "⌦",
+        kVK_Space: L("Espace"), kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_ForwardDelete: "⌦",
         kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
         kVK_Home: "↖", kVK_End: "↘", kVK_PageUp: "⇞", kVK_PageDown: "⇟",
     ]
@@ -101,17 +101,17 @@ struct SukiShortcutField: View {
         let current = raw == SukiShortcut.off ? nil : SukiShortcut(raw) ?? SukiShortcut.standard
         LabeledContent {
             HStack(spacing: 8) {
-                Button(monitor != nil ? "Tape le raccourci…" : current?.label ?? "Aucun") { monitor == nil ? record() : stop() }
-                    .accessibilityLabel(monitor != nil ? "Tape le nouveau raccourci, Échap pour annuler" : "Raccourci : \(current?.label ?? "aucun")")
-                if current != nil && monitor == nil { Button("Retirer") { set(SukiShortcut.off) } }
-                if current != SukiShortcut.standard && monitor == nil { Button("Rétablir \(SukiShortcut.standard.label)") { set("") } }
+                Button(monitor != nil ? L("Tape le raccourci…") : current?.label ?? L("Aucun")) { monitor == nil ? record() : stop() }
+                    .accessibilityLabel(monitor != nil ? L("Tape le nouveau raccourci, Échap pour annuler") : L("Raccourci : \(current?.label ?? "aucun")"))
+                if current != nil && monitor == nil { Button(L("Retirer")) { set(SukiShortcut.off) } }
+                if current != SukiShortcut.standard && monitor == nil { Button(L("Rétablir \(SukiShortcut.standard.label)")) { set("") } }
             }
             .buttonStyle(SoftPillButton())
         } label: {
-            Text(mode == Suki.never ? "Raccourci depuis toutes les apps" : "Appeler Suki depuis toutes les apps")
+            Text(mode == Suki.never ? L("Raccourci depuis toutes les apps") : L("Appeler Suki depuis toutes les apps"))
             if let hint { Text(hint) }
-            else if suki.shortcutRefused { Text("macOS réserve déjà ce raccourci : choisis-en un autre.").foregroundStyle(Theme.alert) }
-            else { Text("Si une autre app utilise le même raccourci, choisis-en un autre ici.") }
+            else if suki.shortcutRefused { Text(L("macOS réserve déjà ce raccourci : choisis-en un autre.")).foregroundStyle(Theme.alert) }
+            else { Text(L("Si une autre app utilise le même raccourci, choisis-en un autre ici.")) }
         }
         .onDisappear { stop() }
     }
@@ -123,11 +123,11 @@ struct SukiShortcutField: View {
     }
 
     private func record() {
-        hint = "Échap pour annuler."
+        hint = L("Échap pour annuler.")
         suki.pauseShortcut() // sinon l'ancien raccourci ouvrirait Suki pendant qu'on le retape
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             if event.keyCode == UInt16(kVK_Escape) { stop(); return nil }
-            guard let next = SukiShortcut(event) else { hint = "Ajoute ⌘, ⌥ ou ⌃."; return nil }
+            guard let next = SukiShortcut(event) else { hint = L("Ajoute ⌘, ⌥ ou ⌃."); return nil }
             raw = next.stored
             stop()
             return nil

@@ -95,7 +95,7 @@ final class Guide: ObservableObject {
             try await model.create(at: url, password: password, firstName: name, photo: photo)
             password = ""; again = ""
             next()
-        } catch { remark = .failed("Ton coffre n'a pas pu être créé.", (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
+        } catch { remark = .failed(L("Ton coffre n'a pas pu être créé."), (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
     }
 
     func open(_ model: AppModel) async {
@@ -120,7 +120,7 @@ final class Guide: ObservableObject {
     func receive() async {
         guard !busy else { return }
         guard let typed = PairInvite.normalize(code) else { remark = .short; return }
-        guard let folder = Panels.folder(title: "Où ranger ton coffre sur ce Mac ?") else { return }
+        guard let folder = Panels.folder(title: L("Où ranger ton coffre sur ce Mac ?")) else { return }
         busy = true
         defer { busy = false }
         let known = invite.flatMap { $0.code == typed ? $0 : nil } ?? PairInvite(code: typed, port: 1, addresses: [])
@@ -129,7 +129,7 @@ final class Guide: ObservableObject {
             file = got.url; received = true
             code = ""; invite = nil; password = ""; secretKey = ""
             go(.open)
-        } catch { remark = .failed("Ton coffre n'est pas arrivé.", (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
+        } catch { remark = .failed(L("Ton coffre n'est pas arrivé."), (error as? LocalizedError)?.errorDescription ?? error.localizedDescription) }
     }
 
     // MARK: Ce que dit Suki
@@ -147,53 +147,53 @@ final class Guide: ObservableObject {
         if case .failed(let title, let why) = remark, !busy { return say(.worried, title, why) }
         switch step {
         case .hello:
-            return say(awake ? .calm : .asleep, "Bienvenue dans asukey.", "Tu as déjà un coffre asukey ?")
+            return say(awake ? .calm : .asleep, L("Bienvenue dans asukey."), L("Tu as déjà un coffre asukey ?"))
         case .name:
-            return remark == .empty ? say(.curious, "Il manque ton prénom.", "Un surnom convient aussi. Il reste dans ton coffre.")
-                : say(.curious, "Comment tu t'appelles ?", "Ton prénom et ta photo restent dans ton coffre, sur ce Mac.")
+            return remark == .empty ? say(.curious, L("Il manque ton prénom."), L("Un surnom convient aussi. Il reste dans ton coffre."))
+                : say(.curious, L("Comment tu t'appelles ?"), L("Ton prénom et ta photo restent dans ton coffre, sur ce Mac."))
         case .password:
             switch remark {
-            case .short: return say(.worried, "Un peu court.", "Il faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent.")
-            case .weak: return say(.worried, "Trop facile à deviner.", "Allonge-le : quelques mots sans rapport entre eux suffisent.")
-            case .idea: return say(.wink, "Cinq mots au hasard.", "Facile à retenir pour toi, très long à deviner pour les autres.")
-            default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? "Bonjour !" : "Bonjour \(name).") + " Quel sera ton mot de passe maître ?",
-                             "Le seul à retenir. Quelques mots sans rapport entre eux font très bien l'affaire.")
+            case .short: return say(.worried, L("Un peu court."), L("Il faut au moins 10 caractères. Quelques mots sans rapport entre eux suffisent."))
+            case .weak: return say(.worried, L("Trop facile à deviner."), L("Allonge-le : quelques mots sans rapport entre eux suffisent."))
+            case .idea: return say(.wink, L("Cinq mots au hasard."), L("Facile à retenir pour toi, très long à deviner pour les autres."))
+            default: return say(password.isEmpty ? .calm : .away, (name.count > 14 ? L("Bonjour !") : L("Bonjour \(name).")) + L(" Quel sera ton mot de passe maître ?"),
+                             L("Le seul à retenir. Quelques mots sans rapport entre eux font très bien l'affaire."))
             }
         case .again:
-            if busy { return say(.focused, "Ton coffre se prépare.", "Il est chiffré sur ce Mac. Ça prend quelques secondes.") }
-            return remark == .different ? say(.worried, "Ce n'est pas le même.", "Retape-le doucement, ou reviens en arrière pour en changer.")
-                : say(.away, "Retape-le pour confirmer.", "Il n'est enregistré nulle part : autant éviter une faute de frappe. Tu choisiras ensuite où ranger ton coffre.")
+            if busy { return say(.focused, L("Ton coffre se prépare."), L("Il est chiffré sur ce Mac. Ça prend quelques secondes.")) }
+            return remark == .different ? say(.worried, L("Ce n'est pas le même."), L("Retape-le doucement, ou reviens en arrière pour en changer."))
+                : say(.away, L("Retape-le pour confirmer."), L("Il n'est enregistré nulle part : autant éviter une faute de frappe. Tu choisiras ensuite où ranger ton coffre."))
         case .kit:
-            return remark == .answered ? say(.happy, "Ton kit d'urgence est enregistré.", "Imprime-le et range-le chez toi, puis supprime le fichier.")
-                : say(.calm, "Ton coffre est créé. Et si tu oublies ton mot de passe maître ?", "Seul un kit d'urgence peut alors rouvrir ton coffre.")
+            return remark == .answered ? say(.happy, L("Ton kit d'urgence est enregistré."), L("Imprime-le et range-le chez toi, puis supprime le fichier."))
+                : say(.calm, L("Ton coffre est créé. Et si tu oublies ton mot de passe maître ?"), L("Seul un kit d'urgence peut alors rouvrir ton coffre."))
         case .touchID:
-            return remark == .answered ? say(.happy, "Touch ID est activé.", "Pose ton doigt, et ton coffre s'ouvre.")
-                : say(.curious, "Tu veux ouvrir asukey sans tout retaper ?", "Avec ton empreinte, grâce à Touch ID.")
+            return remark == .answered ? say(.happy, L("Touch ID est activé."), L("Pose ton doigt, et ton coffre s'ouvre."))
+                : say(.curious, L("Tu veux ouvrir asukey sans tout retaper ?"), L("Avec ton empreinte, grâce à Touch ID."))
         case .importing:
-            let check = warnings.isEmpty ? "" : "À vérifier : " + warnings.prefix(3).joined(separator: " ; ") + (warnings.count > 3 ? " (et \(warnings.count - 3) autres)" : "") + "\n"
-            return remark == .answered ? say(warnings.isEmpty ? .happy : .curious, "\(results[.importing] ?? "").", check + "Supprime le fichier exporté : tes mots de passe y sont en clair.")
-                : say(.curious, "Où sont tes mots de passe aujourd'hui ?", "asukey les récupère à partir d'un fichier exporté.")
-        case .logos: return say(.curious, "Afficher les logos des sites ?", "Pour les télécharger, asukey envoie seulement le nom du site.")
+            let check = warnings.isEmpty ? "" : L("À vérifier : ") + warnings.prefix(3).joined(separator: " ; ") + (warnings.count > 3 ? L(" (et \(warnings.count - 3) autres)") : "") + "\n"
+            return remark == .answered ? say(warnings.isEmpty ? .happy : .curious, "\(results[.importing] ?? "").", check + L("Supprime le fichier exporté : tes mots de passe y sont en clair."))
+                : say(.curious, L("Où sont tes mots de passe aujourd'hui ?"), L("asukey les récupère à partir d'un fichier exporté."))
+        case .logos: return say(.curious, L("Afficher les logos des sites ?"), L("Pour les télécharger, asukey envoie seulement le nom du site."))
         case .done:
-            return say(.happy, "C'est prêt" + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), "Tout se retrouve plus tard dans les Réglages.")
-        case .place: return say(.curious, "Où est ton coffre ?", "Choisis le dossier synchronisé où il est rangé, ou reçois-le de ton autre appareil par le réseau local.")
+            return say(.happy, L("C'est prêt") + (name.isEmpty || name.count > 20 ? "." : ", \(name)."), L("Tout se retrouve plus tard dans les Réglages."))
+        case .place: return say(.curious, L("Où est ton coffre ?"), L("Choisis le dossier synchronisé où il est rangé, ou reçois-le de ton autre appareil par le réseau local."))
         case .nearby:
-            if busy { return say(.focused, "asukey cherche ton autre appareil.", "Garde le code affiché là-bas jusqu'à l'arrivée du coffre.") }
-            return remark == .short ? say(.worried, "Ce code n'est pas complet.", "Il fait 16 caractères, affichés par quatre.")
-                : say(.curious, "Quel code affiche ton autre appareil ?", "Là-bas, ouvre les Réglages, « Appareils » (« Synchronisation » sous Windows), puis « Ajouter un appareil ». Les deux doivent être sur le même réseau.")
+            if busy { return say(.focused, L("asukey cherche ton autre appareil."), L("Garde le code affiché là-bas jusqu'à l'arrivée du coffre.")) }
+            return remark == .short ? say(.worried, L("Ce code n'est pas complet."), L("Il fait 16 caractères, affichés par quatre."))
+                : say(.curious, L("Quel code affiche ton autre appareil ?"), L("Là-bas, ouvre les Réglages, « Appareils » (« Synchronisation » sous Windows), puis « Ajouter un appareil ». Les deux doivent être sur le même réseau."))
         case .open:
-            if case .wrong(let why) = remark { return say(.worried, "Ce coffre n'a pas pu être ouvert.", why) }
-            return busy ? say(.focused, "Ton coffre s'ouvre.", "Un instant.")
-                : say(.away, "Il est là. Ouvre-le.", "Avec le même mot de passe maître que sur ton autre appareil.")
+            if case .wrong(let why) = remark { return say(.worried, L("Ce coffre n'a pas pu être ouvert."), why) }
+            return busy ? say(.focused, L("Ton coffre s'ouvre."), L("Un instant."))
+                : say(.away, L("Il est là. Ouvre-le."), L("Avec le même mot de passe maître que sur ton autre appareil."))
         }
     }
 
     /// Bilan : ce qui est fait, et ce qui attend dans les Réglages.
     var summary: [(label: String, result: String?)] {
-        var out: [(label: String, result: String?)] = [("Kit d'urgence", results[.kit])]
+        var out: [(label: String, result: String?)] = [(L("Kit d'urgence"), results[.kit])]
         if hasTouchID { out.append(("Touch ID", results[.touchID])) }
-        out.append(("Mots de passe importés", results[.importing]))
-        out.append(("Logos des sites", results[.logos]))
+        out.append((L("Mots de passe importés"), results[.importing]))
+        out.append((L("Logos des sites"), results[.logos]))
         return out
     }
 }
@@ -333,45 +333,45 @@ struct WelcomeView: View {
 
     @ViewBuilder
     private var answers: some View {
-        if guide.remark == .answered { choices { main("Continuer") { guide.next() } } }
+        if guide.remark == .answered { choices { main(L("Continuer")) { guide.next() } } }
         else {
             switch guide.step {
             case .hello:
                 choices {
-                    main("Non, je commence") { guide.go(.name) }
-                    Button("Oui, sur un autre appareil") { guide.go(.place) }
+                    main(L("Non, je commence")) { guide.go(.name) }
+                    Button(L("Oui, sur un autre appareil")) { guide.go(.place) }
                 }
             case .name: nameAnswer
             case .password: passwordAnswer
             case .again:
                 VStack(spacing: 20) {
-                    field("Le même mot de passe") { SecureField("", text: $guide.again).focused($focus, equals: .again) }
-                    choices { main("Créer mon coffre…", create) }
+                    field(L("Le même mot de passe")) { SecureField("", text: $guide.again).focused($focus, equals: .again) }
+                    choices { main(L("Créer mon coffre…"), create) }
                 }
             case .kit:
                 choices {
-                    main("Enregistrer mon kit d'urgence…") {
+                    main(L("Enregistrer mon kit d'urgence…")) {
                         model.makeEmergencyKit(explained: true)
-                        if model.error != nil { guide.fail("Ton kit n'a pas pu être enregistré.", from: model) }
-                        else if model.vault?.hasRecovery == true { guide.note("Enregistré") }
+                        if model.error != nil { guide.fail(L("Ton kit n'a pas pu être enregistré."), from: model) }
+                        else if model.vault?.hasRecovery == true { guide.note(L("Enregistré")) }
                     }
-                    Button("Plus tard") { guide.next() }
+                    Button(L("Plus tard")) { guide.next() }
                 }
             case .touchID:
                 choices {
-                    main("Oui, avec Touch ID") {
+                    main(L("Oui, avec Touch ID")) {
                         guard let url = model.vaultURL, let v = model.vault else { return }
                         model.touchIDEnabled = true
                         Keychain.storeDataKey(v.dataKeyForKeychain, for: url)
-                        guide.note("Activé")
+                        guide.note(L("Activé"))
                     }
-                    Button("Non merci") { guide.next() }
+                    Button(L("Non merci")) { guide.next() }
                 }
             case .importing: importAnswer
             case .logos:
                 choices {
-                    main("Oui, affiche-les") { siteLogos = true; guide.note("Affichés"); guide.next() }
-                    Button("Non, sans logos") { siteLogos = false; guide.next() }
+                    main(L("Oui, affiche-les")) { siteLogos = true; guide.note(L("Affichés")); guide.next() }
+                    Button(L("Non, sans logos")) { siteLogos = false; guide.next() }
                 }
             case .done: summary
             case .place: placeAnswer
@@ -385,36 +385,36 @@ struct WelcomeView: View {
         VStack(spacing: 20) {
             HStack(spacing: 14) {
                 Avatar(name: guide.name, photo: guide.photo, size: 68).accessibilityHidden(true)
-                Button(guide.photo == nil ? "Ajouter une photo…" : "Retirer la photo") {
+                Button(guide.photo == nil ? L("Ajouter une photo…") : L("Retirer la photo")) {
                     guide.photo = guide.photo == nil ? model.pickPhoto() : nil
                     if guide.photo != nil { guide.remark = nil }
-                    guide.fail("Cette image est illisible.", from: model)
+                    guide.fail(L("Cette image est illisible."), from: model)
                 }
                 .buttonStyle(LinkButton())
             }
-            field("Ton prénom") { TextField("", text: $guide.firstName).focused($focus, equals: .name) }
-            choices { main("C'est moi") { guide.checkName() } }
+            field(L("Ton prénom")) { TextField("", text: $guide.firstName).focused($focus, equals: .name) }
+            choices { main(L("C'est moi")) { guide.checkName() } }
         }
     }
 
     private var passwordAnswer: some View {
         VStack(spacing: 20) {
             VStack(spacing: 10) {
-                field("Mot de passe maître") { SecureField("", text: $guide.password).focused($focus, equals: .password) }
+                field(L("Mot de passe maître")) { SecureField("", text: $guide.password).focused($focus, equals: .password) }
                 StrengthBadge(password: guide.password).opacity(guide.password.isEmpty ? 0 : 1).accessibilityHidden(guide.password.isEmpty)
             }
             if !guide.phrase.isEmpty {
                 VStack(spacing: 4) {
                     Text(guide.phrase).font(.system(size: 17, weight: .semibold)).textSelection(.enabled)
-                    Text("Note-la sur papier, puis tape-la ici.").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                    Text(L("Note-la sur papier, puis tape-la ici.")).font(.system(size: 12.5)).foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 24).padding(.vertical, 14)
                 .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.primary.opacity(0.06)))
             }
             choices {
-                Button("Une idée ?") { guide.suggest(); focus = .password }
-                main("Continuer") { guide.checkPassword() }
+                Button(L("Une idée ?")) { guide.suggest(); focus = .password }
+                main(L("Continuer")) { guide.checkPassword() }
             }
         }
     }
@@ -423,13 +423,13 @@ struct WelcomeView: View {
         let rows: [[(String, Importers.Format)]] = [
             [("Safari", .csv), ("Chrome", .csv), ("Firefox", .csv), ("Edge", .csv)],
             [("1Password", .onePux), ("Bitwarden", .bitwarden), ("Proton Pass", .proton)],
-            [("KeePass", .csv), ("LastPass", .csv), ("Autre fichier CSV", .csv)],
+            [("KeePass", .csv), ("LastPass", .csv), (L("Autre fichier CSV"), .csv)],
         ]
         return VStack(spacing: 10) {
             ForEach(rows.indices, id: \.self) { i in
                 choices { ForEach(rows[i], id: \.0) { row in Button(row.0) { bring(row.1) } } }
             }
-            Button("Nulle part, je pars de zéro") { guide.next() }.buttonStyle(LinkButton()).padding(.top, 4)
+            Button(L("Nulle part, je pars de zéro")) { guide.next() }.buttonStyle(LinkButton()).padding(.top, 4)
         }
     }
 
@@ -438,20 +438,20 @@ struct WelcomeView: View {
         return VStack(spacing: 10) {
             if !places.isEmpty { choices { ForEach(places, id: \.name) { p in Button(p.name + "…") { find(in: p.folder) } } } }
             choices {
-                Button("Choisir un fichier…") { find(in: nil) }
-                Button("En Wi-Fi, avec un code") { guide.go(.nearby) }
+                Button(L("Choisir un fichier…")) { find(in: nil) }
+                Button(L("En Wi-Fi, avec un code")) { guide.go(.nearby) }
             }
         }
     }
 
     private var nearbyAnswer: some View {
         VStack(spacing: 20) {
-            field("Code affiché par l'autre appareil") {
+            field(L("Code affiché par l'autre appareil")) {
                 TextField("ABCD-EFGH-JKLM-NPQR", text: $guide.code).font(.system(size: 15, design: .monospaced)).focused($focus, equals: .code)
             }
             choices {
-                if PairScanner.available { Button("Scanner le QR code…") { scanning = true } }
-                main("Recevoir mon coffre…") { Task { await guide.receive() } }
+                if PairScanner.available { Button(L("Scanner le QR code…")) { scanning = true } }
+                main(L("Recevoir mon coffre…")) { Task { await guide.receive() } }
             }
         }
         .sheet(isPresented: $scanning) { PairScanner { guide.scanned($0) }.modifier(AccentTint()) }
@@ -459,15 +459,15 @@ struct WelcomeView: View {
 
     private var openAnswer: some View {
         VStack(spacing: 20) {
-            field(guide.file?.lastPathComponent ?? "Mot de passe maître") {
-                SecureField("Mot de passe maître", text: $guide.password).focused($focus, equals: .open)
+            field(guide.file?.lastPathComponent ?? L("Mot de passe maître")) {
+                SecureField(L("Mot de passe maître"), text: $guide.password).focused($focus, equals: .open)
             }
             if let id = guide.file.flatMap({ Vault.secretKeyId(of: $0) }), Keychain.secretKey(id: id) == nil {
-                field("Clé secrète, depuis ton kit d'urgence") { TextField("C7-…", text: $guide.secretKey).font(.system(.body, design: .monospaced)) }
+                field(L("Clé secrète, depuis ton kit d'urgence")) { TextField("C7-…", text: $guide.secretKey).font(.system(.body, design: .monospaced)) }
             }
             choices {
-                Button("Mot de passe oublié ?") { recovering = true }
-                main("Ouvrir mon coffre") { Task { await guide.open(model); if guide.remark != nil { focus = .open } } }
+                Button(L("Mot de passe oublié ?")) { recovering = true }
+                main(L("Ouvrir mon coffre")) { Task { await guide.open(model); if guide.remark != nil { focus = .open } } }
             }
         }
     }
@@ -481,7 +481,7 @@ struct WelcomeView: View {
                     HStack {
                         Text(rows[i].label)
                         Spacer()
-                        Text(rows[i].result ?? "Dans les Réglages").font(.system(size: 13, weight: rows[i].result == nil ? .regular : .semibold))
+                        Text(rows[i].result ?? L("Dans les Réglages")).font(.system(size: 13, weight: rows[i].result == nil ? .regular : .semibold))
                             .foregroundStyle(rows[i].result == nil ? Color.secondary : Theme.good)
                     }
                     .font(.system(size: 14)).frame(height: 42)
@@ -491,7 +491,7 @@ struct WelcomeView: View {
             .padding(.horizontal, 26).padding(.vertical, 5)
             .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.primary.opacity(0.05)))
             .frame(width: 460)
-            choices { main("Ouvrir asukey") { model.finishGuide() } }
+            choices { main(L("Ouvrir asukey")) { model.finishGuide() } }
         }
     }
 
@@ -499,7 +499,7 @@ struct WelcomeView: View {
 
     private var footer: some View {
         HStack {
-            HStack { if guide.canGoBack { Button("Retour") { guide.back() }.buttonStyle(LinkButton()) } }
+            HStack { if guide.canGoBack { Button(L("Retour")) { guide.back() }.buttonStyle(LinkButton()) } }
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let n = guide.number {
                 VStack(spacing: 7) {
@@ -509,10 +509,10 @@ struct WelcomeView: View {
                         }
                     }
                     .accessibilityHidden(true)
-                    Text("Question \(n) sur \(guide.total)").font(.system(size: 12.5)).foregroundStyle(.secondary)
+                    Text(L("Question \(n) sur \(guide.total)")).font(.system(size: 12.5)).foregroundStyle(.secondary)
                 }
             }
-            HStack { if guide.canSkip { Button("Passer la suite") { guide.go(.done) }.buttonStyle(LinkButton()) } }
+            HStack { if guide.canSkip { Button(L("Passer la suite")) { guide.go(.done) }.buttonStyle(LinkButton()) } }
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(height: 44)
@@ -543,26 +543,25 @@ struct WelcomeView: View {
 
     private func create() {
         guard guide.again == guide.password else { guide.again = ""; guide.remark = .different; focus = .again; return }
-        guard let url = Panels.save("asukey.vault", ext: "vault", title: "Ranger ton coffre",
-                                    message: "Dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…), tu le retrouves sur tes autres appareils.") else { return }
+        guard let url = Panels.save("asukey.vault", ext: "vault", title: L("Ranger ton coffre"),
+                                    message: L("Dans un dossier synchronisé (iCloud Drive, OneDrive, Dropbox…), tu le retrouves sur tes autres appareils.")) else { return }
         Task { await guide.create(model, at: url) }
     }
 
     private func bring(_ format: Importers.Format) {
         guard let v = model.vault else { return }
         guard let done = model.readImport(format, into: v.defaultVaultId) else {
-            guide.fail("Ce fichier est illisible.", from: model)
+            guide.fail(L("Ce fichier est illisible."), from: model)
             return
         }
-        let s = done.count > 1 ? "s" : ""
         guide.warnings = done.warnings
-        guide.note("\(done.count) élément\(s) importé\(s)")
+        guide.note(N(done.count, "\(done.count) élément importé", "\(done.count) éléments importés"))
     }
 
     private func find(in folder: URL?) {
         let panel = NSOpenPanel()
-        panel.title = "Ouvrir un coffre"
-        panel.message = "Choisis ton fichier .vault. Tes coffres partagés s'ouvrent ensuite avec lui."
+        panel.title = L("Ouvrir un coffre")
+        panel.message = L("Choisis ton fichier .vault. Tes coffres partagés s'ouvrent ensuite avec lui.")
         panel.allowedContentTypes = [UTType(filenameExtension: "vault") ?? .data]
         panel.allowsMultipleSelection = false
         if let folder { panel.directoryURL = folder }

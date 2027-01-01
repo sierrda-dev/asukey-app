@@ -115,15 +115,17 @@ public struct PasswordChangeFlow {
 
     public static func why(_ item: Item, kind: String, items: [Item]) -> String {
         switch kind {
-        case "breached": return "Ce mot de passe est apparu dans une fuite de données. Change-le avant les autres."
+        case "breached": return L("Ce mot de passe est apparu dans une fuite de données. Change-le avant les autres.")
         case "reused":
             let same = Sentinel.samePassword(items, as: item)
-            guard let first = same.first else { return "Ce mot de passe a servi sur plusieurs sites. Donne à celui-ci le sien." }
-            if same.count == 1 { return "\(first.title) utilise le même mot de passe. Si l'un des deux fuit, l'autre tombe aussi." }
-            return "\(first.title) et \(same.count - 1) autre\(same.count > 2 ? "s" : "") utilisent le même mot de passe. Si l'un fuit, tous tombent."
-        case "weak": return "Ce mot de passe est facile à deviner."
-        case "old": return "Ce mot de passe n'a pas changé depuis plus d'un an."
-        default: return "Donne un nouveau mot de passe à ce compte."
+            guard let first = same.first else { return L("Ce mot de passe a servi sur plusieurs sites. Donne à celui-ci le sien.") }
+            if same.count == 1 { return L("\(first.title) utilise le même mot de passe. Si l'un des deux fuit, l'autre tombe aussi.") }
+            let others = same.count - 1
+            return N(others, "\(first.title) et \(others) autre utilisent le même mot de passe. Si l'un fuit, tous tombent.",
+                     "\(first.title) et \(others) autres utilisent le même mot de passe. Si l'un fuit, tous tombent.")
+        case "weak": return L("Ce mot de passe est facile à deviner.")
+        case "old": return L("Ce mot de passe n'a pas changé depuis plus d'un an.")
+        default: return L("Donne un nouveau mot de passe à ce compte.")
         }
     }
 
@@ -131,23 +133,23 @@ public struct PasswordChangeFlow {
     public static func words(_ stage: Stage, hasSite: Bool) -> (title: String, detail: String, action: String) {
         switch stage {
         case .copy:
-            return ("Copie le nouveau mot de passe", "asukey le garde de côté dans la fiche. Tu le colleras ensuite \(hasSite ? "sur le site" : "là où il sert").", "Copier")
+            return (L("Copie le nouveau mot de passe"), L("asukey le garde de côté dans la fiche. Tu le colleras ensuite \(hasSite ? L("sur le site") : L("là où il sert"))."), L("Copier"))
         case .site:
-            return ("Change-le sur le site", "asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.", "Ouvrir le site")
+            return (L("Change-le sur le site"), L("asukey ouvre la page de changement. Le site te demandera sans doute l'ancien."), L("Ouvrir le site"))
         case .confirm:
             return hasSite
-                ? ("C'est changé sur le site ?", "Confirme seulement quand le site a accepté le nouveau mot de passe.", "Oui, c'est changé")
-                : ("Change-le là où il sert, puis confirme", "Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.", "C'est changé")
+                ? (L("C'est changé sur le site ?"), L("Confirme seulement quand le site a accepté le nouveau mot de passe."), L("Oui, c'est changé"))
+                : (L("Change-le là où il sert, puis confirme"), L("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site."), L("C'est changé"))
         }
     }
 
     public static func changedText(_ n: Int) -> String {
-        n == 0 ? "Aucun mot de passe n'a été changé." : n == 1 ? "1 mot de passe changé." : "\(n) mots de passe changés."
+        n == 0 ? L("Aucun mot de passe n'a été changé.") : n == 1 ? L("1 mot de passe changé.") : L("\(n) mots de passe changés.")
     }
 
     /// « Comptes en ordre : 24 sur 28. »
     public static func inOrder(_ r: SentinelReport) -> String {
         let toChange = Set((r.breached + r.reused + r.weak).map(\.id)).count
-        return "Comptes en ordre : \(r.total - toChange) sur \(r.total)."
+        return L("Comptes en ordre : \(r.total - toChange) sur \(r.total).")
     }
 }

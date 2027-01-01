@@ -7,7 +7,7 @@ public enum Bytes {
     public static func random(_ count: Int) -> [UInt8] {
         var out = [UInt8](repeating: 0, count: count)
         let status = SecRandomCopyBytes(kSecRandomDefault, count, &out)
-        precondition(status == errSecSuccess, "Générateur aléatoire indisponible")
+        precondition(status == errSecSuccess, L("Générateur aléatoire indisponible"))
         return out
     }
 
@@ -56,12 +56,12 @@ public struct VaultError: Error, LocalizedError, Equatable {
 
     static func defaultMessage(_ code: String) -> String {
         switch code {
-        case "PASSWORD": return "Mot de passe incorrect"
-        case "FORMAT": return "Ce fichier n'est pas un coffre asukey lisible"
-        case "KDF": return "Paramètres de dérivation refusés"
-        case "SECRET_KEY": return "Ce coffre est protégé par une clé secrète : saisis-la depuis ton kit d'urgence"
-        case "SECRET_KEY_WRONG": return "Cette clé secrète ne correspond pas à ce coffre"
-        case "VERSION": return "Ce coffre a été créé par une version trop ancienne d'asukey : ouvre-le d'abord une fois sous Windows"
+        case "PASSWORD": return L("Mot de passe incorrect")
+        case "FORMAT": return L("Ce fichier n'est pas un coffre asukey lisible")
+        case "KDF": return L("Paramètres de dérivation refusés")
+        case "SECRET_KEY": return L("Ce coffre est protégé par une clé secrète : saisis-la depuis ton kit d'urgence")
+        case "SECRET_KEY_WRONG": return L("Cette clé secrète ne correspond pas à ce coffre")
+        case "VERSION": return L("Ce coffre a été créé par une version trop ancienne d'asukey : ouvre-le d'abord une fois sous Windows")
         default: return code
         }
     }

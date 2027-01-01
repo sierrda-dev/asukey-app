@@ -89,7 +89,7 @@ public enum PasskeyCrypto {
     public static func create(rpId rawRp: String, userHandle: Data, userName: String, userDisplayName: String = "") throws -> Registration {
         let rpId = rawRp.trimmingCharacters(in: .whitespaces).lowercased()
         guard rpId == "localhost" || rpId.contains("."), !userHandle.isEmpty else {
-            throw VaultError("PASSKEY", "Ce site demande une clé d'accès incomplète.")
+            throw VaultError("PASSKEY", L("Ce site demande une clé d'accès incomplète."))
         }
         let key = P256.Signing.PrivateKey()
         let point = [UInt8](key.publicKey.rawRepresentation) // X puis Y, 32 octets chacun
@@ -112,10 +112,10 @@ public enum PasskeyCrypto {
     public static func assert(record: PasskeyRecord, clientDataHash: Data, rpId: String? = nil) throws -> Assertion {
         let rp = rpId ?? record.rpId
         guard !rp.isEmpty, record.rpId == rp || rpId == nil else {
-            throw VaultError("RPID", "Cette clé d'accès ne correspond pas à ce site")
+            throw VaultError("RPID", L("Cette clé d'accès ne correspond pas à ce site"))
         }
         guard let pkcs8 = Bytes.unBase64(record.privateKey), !pkcs8.isEmpty else {
-            throw VaultError("PASSKEY", "Clé d'accès illisible")
+            throw VaultError("PASSKEY", L("Clé d'accès illisible"))
         }
         let key = try P256.Signing.PrivateKey(derRepresentation: pkcs8)
         let ad = authData(rpId: record.rpId)

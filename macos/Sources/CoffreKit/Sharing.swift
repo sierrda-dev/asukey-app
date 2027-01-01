@@ -41,18 +41,18 @@ public struct ShareError: Error, LocalizedError, Equatable {
     public init(_ code: String) { self.code = code }
     public var errorDescription: String? {
         switch code {
-        case "REVOKED": return "Tu ne fais plus partie de ce coffre partagé"
-        case "READ_ONLY": return "Ce coffre partagé est en lecture seule pour toi"
-        case "ROLLBACK": return "Ce fichier partagé est une version plus ancienne que celle déjà vue"
-        case "FORMAT": return "Ce fichier n'est pas un coffre partagé d'asukey"
-        case "CODE": return "Code de partage invalide : il commence par COFFRE1-"
-        case "NOT_OWNER": return "Seul le propriétaire du coffre peut gérer ses membres"
-        case "SELF": return "C'est ton propre code de partage"
-        case "ALREADY": return "Cette personne fait déjà partie du coffre"
-        case "NOT_MEMBER": return "Tu ne fais pas partie de ce coffre partagé : envoie ton code de partage à son propriétaire"
-        case "JOINED": return "Ce coffre partagé est déjà dans ton coffre"
-        case "OWNER": return "Tu es propriétaire de ce coffre : arrête le partage au lieu de le quitter"
-        default: return "Ce coffre partagé est illisible ou a été modifié par quelqu'un d'autre que ses membres"
+        case "REVOKED": return L("Tu ne fais plus partie de ce coffre partagé")
+        case "READ_ONLY": return L("Ce coffre partagé est en lecture seule pour toi")
+        case "ROLLBACK": return L("Ce fichier partagé est une version plus ancienne que celle déjà vue")
+        case "FORMAT": return L("Ce fichier n'est pas un coffre partagé d'asukey")
+        case "CODE": return L("Code de partage invalide : il commence par COFFRE1-")
+        case "NOT_OWNER": return L("Seul le propriétaire du coffre peut gérer ses membres")
+        case "SELF": return L("C'est ton propre code de partage")
+        case "ALREADY": return L("Cette personne fait déjà partie du coffre")
+        case "NOT_MEMBER": return L("Tu ne fais pas partie de ce coffre partagé : envoie ton code de partage à son propriétaire")
+        case "JOINED": return L("Ce coffre partagé est déjà dans ton coffre")
+        case "OWNER": return L("Tu es propriétaire de ce coffre : arrête le partage au lieu de le quitter")
+        default: return L("Ce coffre partagé est illisible ou a été modifié par quelqu'un d'autre que ses membres")
         }
     }
 }
@@ -257,7 +257,7 @@ public enum ShareCrypto {
         while b64.count % 4 != 0 { b64 += "=" }
         guard let d = Data(base64Encoded: b64), let o = try? JSON.parse(d), let x = o["x"]?.string, let s = o["s"]?.string,
               (try? rawPublic(x)) != nil, (try? rawPublic(s)) != nil else { throw ShareError("CODE") }
-        let name = o["n"]?.string ?? "Sans nom"
+        let name = o["n"]?.string ?? L("Sans nom")
         return Person(id: idOf(spub: s, xpub: x), name: String(name.prefix(60)), xpub: x, spub: s)
     }
 
@@ -310,7 +310,7 @@ public enum ShareCrypto {
 
     public static func normalize(_ p: JSON) -> JSON {
         var meta = p["meta"]?.object ?? [:]
-        if meta["name"] == nil { meta["name"] = .string("Coffre partagé") }
+        if meta["name"] == nil { meta["name"] = .string(L("Coffre partagé")) }
         if meta["color"] == nil { meta["color"] = .string("#1a6ef5") }
         if meta["updated"] == nil { meta["updated"] = .number(0) }
         return .object(["meta": .object(meta), "items": .array(p["items"]?.array ?? []), "tombs": .object(p["tombs"]?.object ?? [:])])

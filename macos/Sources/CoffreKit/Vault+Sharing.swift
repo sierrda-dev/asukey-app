@@ -27,7 +27,7 @@ public struct JoinPreview: Identifiable {
 /// Gestion du partage (SharedVaults.cs) : créer un coffre partagé, inviter, rôles, retirer, rejoindre, quitter.
 /// Les fichiers .coffre-partage écrits ici sont lisibles par la version Windows, et inversement.
 extension Vault {
-    public static let roleLabels = ["owner": "Propriétaire", "editor": "Éditeur", "viewer": "Lecteur"]
+    public static let roleLabels = ["owner": L("Propriétaire"), "editor": L("Éditeur"), "viewer": L("Lecteur")]
 
     /// Identité de partage du coffre, créée au besoin (la version Windows la crée à l'ouverture).
     @discardableResult
@@ -74,7 +74,7 @@ extension Vault {
 
     /// Nom de fichier libre dans `folder` pour un nouveau coffre partagé.
     public static func freeSharedFile(in folder: URL, name: String) -> URL {
-        freeFile(in: folder, name: name, fallback: "Coffre partagé", ext: ShareCrypto.fileExtension)
+        freeFile(in: folder, name: name, fallback: L("Coffre partagé"), ext: ShareCrypto.fileExtension)
     }
 
     /// Nom de fichier libre dans `folder` : le nom nettoyé, suivi d'un numéro s'il est déjà pris.
@@ -100,11 +100,11 @@ extension Vault {
         let me = try ensureIdentity()
         try mergeDiskChanges()
         guard let ref = (data["vaults"]?.array ?? []).first(where: { $0["id"]?.string == vaultId }), !isShared(vaultId) else {
-            throw VaultError("NOT_FOUND", "Coffre introuvable ou déjà partagé")
+            throw VaultError("NOT_FOUND", L("Coffre introuvable ou déjà partagé"))
         }
         let url = file.pathExtension == ShareCrypto.fileExtension ? file : file.appendingPathExtension(ShareCrypto.fileExtension)
         guard !FileManager.default.fileExists(atPath: url.path) else {
-            throw VaultError("EXISTS", "Un fichier porte déjà ce nom : choisis-en un autre.")
+            throw VaultError("EXISTS", L("Un fichier porte déjà ce nom : choisis-en un autre."))
         }
         let mine = (data["items"]?.array ?? []).filter { $0["vaultId"]?.string == vaultId }
         var favs = data["sharedFavs"]?.array ?? []
@@ -116,7 +116,7 @@ extension Vault {
             items.append(it)
         }
         let payload: JSON = .object([
-            "meta": .object(["name": ref["name"] ?? .string("Coffre partagé"), "color": ref["color"] ?? .string("#1a6ef5"), "updated": .number(Double(Bytes.nowMs()))]),
+            "meta": .object(["name": ref["name"] ?? .string(L("Coffre partagé")), "color": ref["color"] ?? .string("#1a6ef5"), "updated": .number(Double(Bytes.nowMs()))]),
             "items": .array(items), "tombs": .object([:]),
         ])
         let st = try ShareCrypto.newSharedVault(me, vaultId: vaultId, payload: payload)
@@ -197,7 +197,7 @@ extension Vault {
         do { st = try ShareCrypto.decode(text, me: me) }
         catch let e as ShareError where e.code == "REVOKED" { throw ShareError("NOT_MEMBER") }
         let meta = st.payload["meta"]
-        return JoinPreview(vaultId: vid, name: meta?["name"]?.string ?? "Coffre partagé", color: meta?["color"]?.string ?? "#1a6ef5",
+        return JoinPreview(vaultId: vid, name: meta?["name"]?.string ?? L("Coffre partagé"), color: meta?["color"]?.string ?? "#1a6ef5",
                            owner: st.owner["name"]?.string ?? "",
                            ownerFingerprint: ShareCrypto.fingerprintDisplay(spub: st.owner["spub"]?.string ?? "", xpub: st.owner["xpub"]?.string ?? ""),
                            role: st.role, count: st.payload["items"]?.array?.count ?? 0, members: st.members.count, url: url, state: st)

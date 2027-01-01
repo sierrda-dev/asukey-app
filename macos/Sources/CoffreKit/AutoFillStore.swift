@@ -46,7 +46,7 @@ public struct AutoFillStore: Sendable {
     public func addPending(_ record: PasskeyRecord, dataKey: [UInt8]) throws {
         let box = try AES.GCM.seal(Data(record.json.serialized().utf8), using: SymmetricKey(data: dataKey),
                                    nonce: AES.GCM.Nonce(data: Data(Bytes.random(12))), authenticating: Self.aad)
-        guard let sealed = box.combined else { throw VaultError("PASSKEY", "La clé d'accès n'a pas pu être enregistrée.") }
+        guard let sealed = box.combined else { throw VaultError("PASSKEY", L("La clé d'accès n'a pas pu être enregistrée.")) }
         try put(sealed, inbox.appendingPathComponent(Bytes.newId() + ".cle"))
     }
 

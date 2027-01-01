@@ -17,7 +17,7 @@ public enum Totp {
         var secret = raw, alg = "SHA1", issuer = "", account = ""
         var digits = 6, period = 30
         if raw.lowercased().hasPrefix("otpauth://") {
-            guard let c = URLComponents(string: raw), c.host?.lowercased() == "totp" else { throw VaultError("TOTP", "Seuls les codes TOTP sont pris en charge") }
+            guard let c = URLComponents(string: raw), c.host?.lowercased() == "totp" else { throw VaultError("TOTP", L("Seuls les codes TOTP sont pris en charge")) }
             let q = Dictionary((c.queryItems ?? []).map { ($0.name.lowercased(), $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
             secret = q["secret"] ?? ""
             if let d = Int(q["digits"] ?? ""), (6...10).contains(d) { digits = d }
@@ -32,8 +32,8 @@ public enum Totp {
         }
         let cleaned = secret.uppercased().filter { !$0.isWhitespace && $0 != "-" && $0 != "=" }
         let bytes = try base32(cleaned)
-        guard bytes.count >= 10 else { throw VaultError("TOTP", "Clé 2FA trop courte") }
-        guard ["SHA1", "SHA256", "SHA512"].contains(alg) else { throw VaultError("TOTP", "Algorithme 2FA inconnu") }
+        guard bytes.count >= 10 else { throw VaultError("TOTP", L("Clé 2FA trop courte")) }
+        guard ["SHA1", "SHA256", "SHA512"].contains(alg) else { throw VaultError("TOTP", L("Algorithme 2FA inconnu")) }
         return Config(secret: bytes, digits: digits, period: period, algorithm: alg, issuer: issuer, account: account)
     }
 
@@ -42,7 +42,7 @@ public enum Totp {
         var bits = 0, value = 0
         var out: [UInt8] = []
         for ch in s {
-            guard let v = alphabet.firstIndex(of: ch) else { throw VaultError("TOTP", "Clé 2FA invalide (base32 attendu)") }
+            guard let v = alphabet.firstIndex(of: ch) else { throw VaultError("TOTP", L("Clé 2FA invalide (base32 attendu)")) }
             value = (value << 5) | v; bits += 5
             if bits >= 8 { out.append(UInt8((value >> (bits - 8)) & 255)); bits -= 8 }
             value &= 0xFFFF
@@ -127,7 +127,7 @@ public enum Generator {
 public struct StrengthResult: Equatable, Sendable {
     public let score: Int   // 0 (très faible) à 4 (excellent)
     public let bits: Int
-    public var label: String { ["Très faible", "Faible", "Correct", "Fort", "Excellent"][score] }
+    public var label: String { [L("Très faible"), L("Faible"), L("Correct"), L("Fort"), L("Excellent")][score] }
 }
 
 public enum Strength {

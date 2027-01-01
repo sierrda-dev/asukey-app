@@ -76,19 +76,19 @@ struct ItemList: View {
         var out: [ItemGroup] = []
         let sort = ItemSort(rawValue: sort) ?? .updated, opened = model.displayedOpened
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "LLLL yyyy"
+        f.locale = Lang.locale
+        f.dateFormat = L("LLLL yyyy")
         for item in l {
             let key: String
             if sort == .title {
                 let first = item.title.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).first
                 key = first.map { $0.isLetter ? String($0).uppercased() : "#" } ?? "#"
             } else if sort == .frequent || sort == .recent {
-                key = !opened.contains(item.id) ? "Jamais ouverts sur ce Mac" : sort == .recent ? "Récemment utilisés" : "Fréquemment utilisés"
+                key = !opened.contains(item.id) ? L("Jamais ouverts sur ce Mac") : sort == .recent ? L("Récemment utilisés") : L("Fréquemment utilisés")
             } else {
                 let ms = sort == .created ? item.created : item.updated
                 let month = f.string(from: Date(timeIntervalSince1970: Double(ms) / 1000))
-                key = ms > 0 ? month.prefix(1).uppercased() + month.dropFirst() : "Sans date"
+                key = ms > 0 ? month.prefix(1).uppercased() + month.dropFirst() : L("Sans date")
             }
             if out.last?.id == key { out[out.count - 1].items.append(item) } else { out.append(ItemGroup(id: key, items: [item])) }
         }
@@ -215,8 +215,8 @@ struct ItemRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .help(checked ? "Retirer de la sélection" : checking ? "Ajouter à la sélection" : "Sélectionner cet élément")
-        .accessibilityLabel(checked ? "Retirer \(item.title) de la sélection" : "Sélectionner \(item.title)")
+        .help(checked ? L("Retirer de la sélection") : checking ? L("Ajouter à la sélection") : L("Sélectionner cet élément"))
+        .accessibilityLabel(checked ? L("Retirer \(item.title) de la sélection") : L("Sélectionner \(item.title)"))
     }
 }
 
@@ -231,18 +231,18 @@ struct ListHeader: View {
         HStack(spacing: 8) {
             Text(model.filterTitle).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.85).layoutPriority(1)
                 .accessibilityAddTraits(.isHeader)
-                .help("\(count) élément\(count > 1 ? "s" : "")")
+                .help(N(count, "\(count) élément", "\(count) éléments"))
             Spacer(minLength: 0)
-            Button(model.filterName ?? "Filtrer") { toggle(.filter) }
+            Button(model.filterName ?? L("Filtrer")) { toggle(.filter) }
                 .buttonStyle(BarButton(on: model.openPill == .filter, tint: model.filterName == nil ? .primary : Theme.link))
                 .opensMenu(.filter)
                 .modifier(Capped(120))
-                .help("Filtrer")
-                .accessibilityLabel(model.filterName.map { "Filtre : \($0)" } ?? "Filtrer")
+                .help(L("Filtrer"))
+                .accessibilityLabel(model.filterName.map { L("Filtre : \($0)") } ?? L("Filtrer"))
             Button { toggle(.sort) } label: { Image(systemName: "arrow.up.arrow.down").font(.system(size: 12.5, weight: .medium)) }
                 .buttonStyle(BarButton(on: model.openPill == .sort))
                 .opensMenu(.sort)
-                .help("Trier la liste").accessibilityLabel("Trier la liste")
+                .help(L("Trier la liste")).accessibilityLabel(L("Trier la liste"))
                 .padding(.leading, -6)
         }
         .padding(.horizontal, Theme.gutter)
@@ -267,15 +267,15 @@ struct SearchFilterBar: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 if let tag = q.tag {
-                    chip("tag:\(tag)", systemImage: "tag") { removeToken(prefix: "tag:") }
+                    chip("tag:\(tag)", systemImage: "tag") { removeToken(prefixes: ["tag:", "etiqueta:"]) }
                 }
                 if let cat = q.category {
                     chip("cat:\(cat.label.lowercased())", systemImage: Theme.symbol(cat)) {
-                        removeToken(prefixes: ["catégorie:", "categorie:", "cat:"])
+                        removeToken(prefixes: ["catégorie:", "categorie:", "category:", "categoría:", "categoria:", "cat:"])
                     }
                 }
                 if let vault = q.vault {
-                    chip("coffre:\(vault)", systemImage: "archivebox") { removeToken(prefix: "coffre:") }
+                    chip("coffre:\(vault)", systemImage: "archivebox") { removeToken(prefixes: ["coffre:", "vault:", "caja:"]) }
                 }
             }
             .padding(.horizontal, Theme.gutter).padding(.bottom, 8)
@@ -290,11 +290,9 @@ struct SearchFilterBar: View {
                 .background(Capsule().fill(Color.primary.opacity(0.08)))
         }
         .buttonStyle(.plain)
-        .help("Retirer ce filtre")
-        .accessibilityLabel("Filtre \(title), retirer")
+        .help(L("Retirer ce filtre"))
+        .accessibilityLabel(L("Filtre \(title), retirer"))
     }
-
-    private func removeToken(prefix: String) { removeToken(prefixes: [prefix]) }
 
     private func removeToken(prefixes: [String]) {
         let parts = model.search.split(whereSeparator: { $0.isWhitespace }).filter { token in
@@ -328,15 +326,15 @@ struct EmptyList: View {
     @ViewBuilder
     private var actions: some View {
         if !model.search.isEmpty {
-            Button("Effacer la recherche") { model.search = "" }
-            if model.filter != .all { Button("Chercher partout") { model.filter = .all } }
+            Button(L("Effacer la recherche")) { model.search = "" }
+            if model.filter != .all { Button(L("Chercher partout")) { model.filter = .all } }
         } else if model.filterName != nil {
-            Button("Retirer le filtre") { withAnimation(Motion.move) { model.listCategory = nil; model.listNeed = nil } }
+            Button(L("Retirer le filtre")) { withAnimation(Motion.move) { model.listCategory = nil; model.listNeed = nil } }
         } else if case .category(let c) = model.filter {
-            Button("Nouveau : \(c.label.lowercased())") { model.newItem(c) }.buttonStyle(PillButton())
+            Button(L("Nouveau : \(c.label.lowercased())")) { model.newItem(c) }.buttonStyle(PillButton())
         } else if model.filter == .all || model.filter == .favorites || isVaultOrTag {
-            Button("Nouvel identifiant") { model.newItem(.login) }.buttonStyle(PillButton())
-            Menu("Autre élément") {
+            Button(L("Nouvel identifiant")) { model.newItem(.login) }.buttonStyle(PillButton())
+            Menu(L("Autre élément")) {
                 ForEach(Category.allCases.filter { $0 != .login }) { c in
                     Button { model.newItem(c) } label: { Label(c.label, systemImage: Theme.symbol(c)) }
                 }
@@ -361,26 +359,26 @@ struct EmptyList: View {
     }
 
     static func title(_ model: AppModel) -> String {
-        if !model.search.isEmpty { return "Aucun résultat pour « \(model.search.trimmingCharacters(in: .whitespaces)) »" }
-        if model.filterName != nil { return "Rien ne correspond à ce filtre" }
+        if !model.search.isEmpty { return L("Aucun résultat pour « \(model.search.trimmingCharacters(in: .whitespaces)) »") }
+        if model.filterName != nil { return L("Rien ne correspond à ce filtre") }
         switch model.filter {
-        case .trash: return "La corbeille est vide"
-        case .archive: return "Aucun élément archivé"
-        case .favorites: return "Aucun favori"
-        case .expiring: return "Rien n'expire bientôt"
-        case .all: return "Ton coffre est vide"
-        default: return "Aucun élément ici"
+        case .trash: return L("La corbeille est vide")
+        case .archive: return L("Aucun élément archivé")
+        case .favorites: return L("Aucun favori")
+        case .expiring: return L("Rien n'expire bientôt")
+        case .all: return L("Ton coffre est vide")
+        default: return L("Aucun élément ici")
         }
     }
 
     private var line: String? {
-        if !model.search.isEmpty { return model.filter == .all ? "Essaie un autre mot : la recherche ignore les accents et les majuscules." : "La recherche ne porte que sur cette rubrique." }
+        if !model.search.isEmpty { return model.filter == .all ? L("Essaie un autre mot : la recherche ignore les accents et les majuscules.") : L("La recherche ne porte que sur cette rubrique.") }
         if model.filterName != nil { return nil }
         switch model.filter {
-        case .trash: return "Les éléments supprimés restent ici jusqu'à ce que tu les supprimes définitivement."
-        case .archive: return "Archiver un élément le retire des listes sans le supprimer."
-        case .favorites: return "Ajoute un élément aux favoris avec ⌘D pour le retrouver ici."
-        case .all: return "Crée ton premier élément, ou importe tes mots de passe depuis Réglages › Importer et exporter."
+        case .trash: return L("Les éléments supprimés restent ici jusqu'à ce que tu les supprimes définitivement.")
+        case .archive: return L("Archiver un élément le retire des listes sans le supprimer.")
+        case .favorites: return L("Ajoute un élément aux favoris avec ⌘D pour le retrouver ici.")
+        case .all: return L("Crée ton premier élément, ou importe tes mots de passe depuis Réglages › Importer et exporter.")
         default: return nil
         }
     }

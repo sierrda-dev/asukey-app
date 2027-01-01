@@ -210,10 +210,10 @@ public enum Cxf {
     private static func int(_ n: Any?, _ fallback: Int) -> Int { num(n).flatMap { $0 > 0 && $0 < 100_000 ? Int($0) : nil } ?? fallback }
 
     public static func read(_ data: Data) throws -> ImportResult {
-        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw VaultError("IMPORT", "Fichier CXF illisible") }
-        guard let accounts = root["accounts"] as? [Any] else { throw VaultError("IMPORT", "Ce fichier n'est pas au format CXF") }
+        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw VaultError("IMPORT", L("Fichier CXF illisible")) }
+        guard let accounts = root["accounts"] as? [Any] else { throw VaultError("IMPORT", L("Ce fichier n'est pas au format CXF")) }
         if let ver = root["version"] as? [String: Any], int(ver["major"], 1) > 1 {
-            throw VaultError("IMPORT", "Fichier CXF d'une version plus récente : mets asukey à jour.")
+            throw VaultError("IMPORT", L("Fichier CXF d'une version plus récente : mets asukey à jour."))
         }
         var r = ImportResult()
         let from = str(root["exporterDisplayName"])
@@ -257,7 +257,7 @@ public enum Cxf {
             types.contains("totp") ? .login : .note
         let now = Bytes.nowMs()
         let rawTitle = str(o["title"]).trimmingCharacters(in: .whitespacesAndNewlines)
-        var title = rawTitle.isEmpty ? "Sans titre" : rawTitle
+        var title = rawTitle.isEmpty ? L("Sans titre") : rawTitle
         let created = long(o["creationAt"])
         var fields: [String: JSON] = [:]
         var custom: [JSON] = []
@@ -273,7 +273,7 @@ public enum Cxf {
         let urls = (((o["scope"] as? [String: Any])?["urls"] as? [Any]) ?? []).map(str).filter { !$0.isEmpty }
         let mainURL = category == .login || category == .apikey
         if mainURL, let first = urls.first { set("url", first) }
-        for u in urls.dropFirst(mainURL ? 1 : 0) { addCustom("Site web", u, "url") }
+        for u in urls.dropFirst(mainURL ? 1 : 0) { addCustom(L("Site web"), u, "url") }
 
         for c in creds {
             switch str(c["type"]) {
@@ -286,7 +286,7 @@ public enum Cxf {
                     passkeys.append(pk)
                     set("url", "https://" + (pk["rpId"]?.string ?? ""))
                 } else {
-                    r.warnings.append("\(title) : passkey d'un type non pris en charge, ignorée")
+                    r.warnings.append(L("\(title) : passkey d'un type non pris en charge, ignorée"))
                 }
             case "totp":
                 let secret = str(c["secret"]).replacingOccurrences(of: " ", with: "")
@@ -297,7 +297,7 @@ public enum Cxf {
                 let label = esc(issuer.isEmpty ? title : issuer) + (account.isEmpty ? "" : ":" + esc(account))
                 let uri = "otpauth://totp/\(label)?secret=\(secret)&period=\(int(c["period"], 30))&digits=\(int(c["digits"], 6))&algorithm=\(alg.isEmpty ? "SHA1" : alg)"
                     + (issuer.isEmpty ? "" : "&issuer=" + esc(issuer))
-                if (try? Totp.parse(uri)) != nil { set("totp", uri) } else { r.warnings.append("\(title) : clé 2FA ignorée") }
+                if (try? Totp.parse(uri)) != nil { set("totp", uri) } else { r.warnings.append(L("\(title) : clé 2FA ignorée")) }
             case "note":
                 let text = val(c["content"])
                 if !text.isEmpty { notes = notes.isEmpty ? text : notes + "\n\n" + text }
@@ -316,7 +316,7 @@ public enum Cxf {
             case "api-key":
                 set("credential", val(c["key"])); set(category == .apikey ? "url" : "apiUrl", val(c["url"])); set("expires", val(c["expiryDate"]))
                 let u = val(c["username"])
-                if !u.isEmpty { addCustom("Nom d'utilisateur", u) }
+                if !u.isEmpty { addCustom(L("Nom d'utilisateur"), u) }
             case "ssh-key":
                 let der = str(c["privateKey"])
                 if !der.isEmpty {
@@ -324,12 +324,12 @@ public enum Cxf {
                         let b64 = Data(bytes).base64EncodedString(options: [.lineLength64Characters, .endLineWithLineFeed])
                         set("privateKey", "-----BEGIN PRIVATE KEY-----\n\(b64)\n-----END PRIVATE KEY-----")
                     } else {
-                        r.warnings.append("\(title) : clé SSH illisible")
+                        r.warnings.append(L("\(title) : clé SSH illisible"))
                     }
                 }
                 set("keyType", str(c["keyType"]))
                 let comment = str(c["keyComment"])
-                if !comment.isEmpty { addCustom("Commentaire", comment) }
+                if !comment.isEmpty { addCustom(L("Commentaire"), comment) }
             case "address":
                 let city = [val(c["postalCode"]), val(c["city"])].filter { !$0.isEmpty }.joined(separator: " ")
                 set("address", [val(c["streetAddress"]), city, val(c["country"])].filter { !$0.isEmpty }.joined(separator: "\n"))
@@ -358,14 +358,14 @@ public enum Cxf {
                     case "date": type = "date"
                     default: type = "text"
                     }
-                    addCustom(name.isEmpty ? "Champ" : name, value, type)
+                    addCustom(name.isEmpty ? L("Champ") : name, value, type)
                 }
             default:
                 break
             }
         }
         if fields.isEmpty && custom.isEmpty && notes.isEmpty && passkeys.isEmpty { return nil }
-        if title == "Sans titre", let u = fields["url"]?.string, !Sentinel.host(of: u).isEmpty { title = Sentinel.host(of: u) }
+        if title == L("Sans titre"), let u = fields["url"]?.string, !Sentinel.host(of: u).isEmpty { title = Sentinel.host(of: u) }
         var item: [String: JSON] = [
             "id": .string(Bytes.newId()), "category": .string(category.rawValue), "title": .string(title),
             "created": .number(Double(created > 0 ? created * 1000 : now)), "updated": .number(Double(now)), "pwChanged": .number(Double(now)),

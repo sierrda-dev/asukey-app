@@ -60,20 +60,20 @@ struct NewPasswordFields: View {
 
     /// Ce qui empêche de garder ce mot de passe, ou nil s'il convient.
     static func problem(_ password: String, _ confirmation: String) -> String? {
-        if password.count < 10 { return "Choisis un mot de passe maître d'au moins 10 caractères." }
-        if Strength.evaluate(password).score <= 1 { return "Trop facile à deviner. Allonge-le : quelques mots sans rapport entre eux suffisent." }
-        if password != confirmation { return "Les deux mots de passe ne correspondent pas." }
+        if password.count < 10 { return L("Choisis un mot de passe maître d'au moins 10 caractères.") }
+        if Strength.evaluate(password).score <= 1 { return L("Trop facile à deviner. Allonge-le : quelques mots sans rapport entre eux suffisent.") }
+        if password != confirmation { return L("Les deux mots de passe ne correspondent pas.") }
         return nil
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SheetField(label: "Nouveau mot de passe maître") {
-                SecureField("Nouveau mot de passe maître", text: $password, prompt: Text("Au moins 10 caractères"))
+            SheetField(label: L("Nouveau mot de passe maître")) {
+                SecureField(L("Nouveau mot de passe maître"), text: $password, prompt: Text(L("Au moins 10 caractères")))
             }
             if !password.isEmpty { StrengthBadge(password: password) }
-            SheetField(label: "Confirme le nouveau mot de passe") {
-                SecureField("Confirme le nouveau mot de passe", text: $confirmation, prompt: Text("Encore une fois")).onSubmit(submit)
+            SheetField(label: L("Confirme le nouveau mot de passe")) {
+                SecureField(L("Confirme le nouveau mot de passe"), text: $confirmation, prompt: Text(L("Encore une fois"))).onSubmit(submit)
             }
         }
     }
@@ -105,13 +105,13 @@ struct MasterPasswordSheet: View {
         SheetLayout(title: title, detail: detail) {
             VStack(alignment: .leading, spacing: 12) {
                 if asksCurrent {
-                    SheetField(label: "Mot de passe actuel") {
-                        SecureField("Mot de passe actuel", text: $current, prompt: Text("Mot de passe maître"))
+                    SheetField(label: L("Mot de passe actuel")) {
+                        SecureField(L("Mot de passe actuel"), text: $current, prompt: Text(L("Mot de passe maître")))
                     }
                 }
                 if missingSecretKey {
-                    SheetField(label: "Clé secrète") {
-                        TextField("Clé secrète", text: $secretKey, prompt: Text("C7-…, depuis ton kit d'urgence")).font(.system(.body, design: .monospaced))
+                    SheetField(label: L("Clé secrète")) {
+                        TextField(L("Clé secrète"), text: $secretKey, prompt: Text(L("C7-…, depuis ton kit d'urgence"))).font(.system(.body, design: .monospaced))
                     }
                 }
                 NewPasswordFields(password: $next, confirmation: $confirmation) { Task { await run() } }
@@ -120,7 +120,7 @@ struct MasterPasswordSheet: View {
             .disabled(busy)
         } actions: {
             if busy { ProgressView().controlSize(.small).padding(.trailing, 4) }
-            Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+            Button(L("Annuler")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
             Button(action) { Task { await run() } }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction).disabled(!ready)
         }
         .interactiveDismissDisabled(busy)
@@ -167,11 +167,11 @@ struct RecoverySheet: View {
     var body: some View {
         Group {
             if available == false {
-                SheetLayout(title: "Mot de passe oublié",
-                            detail: "Aucun kit d'urgence n'a été créé pour ce coffre. Sans le mot de passe maître, personne ne peut l'ouvrir, pas même asukey.") {
+                SheetLayout(title: L("Mot de passe oublié"),
+                            detail: L("Aucun kit d'urgence n'a été créé pour ce coffre. Sans le mot de passe maître, personne ne peut l'ouvrir, pas même asukey.")) {
                     EmptyView()
                 } actions: {
-                    Button("Fermer") { dismiss() }.buttonStyle(PillButton()).keyboardShortcut(.cancelAction)
+                    Button(L("Fermer")) { dismiss() }.buttonStyle(PillButton()).keyboardShortcut(.cancelAction)
                 }
             } else {
                 form
@@ -186,22 +186,22 @@ struct RecoverySheet: View {
     }
 
     private var form: some View {
-        SheetLayout(title: "Mot de passe oublié",
-                    detail: "Saisis la clé de récupération de ton kit d'urgence, puis choisis un nouveau mot de passe maître. Ta clé de récupération restera valable.") {
+        SheetLayout(title: L("Mot de passe oublié"),
+                    detail: L("Saisis la clé de récupération de ton kit d'urgence, puis choisis un nouveau mot de passe maître. Ta clé de récupération restera valable.")) {
             VStack(alignment: .leading, spacing: 12) {
-                SheetField(label: "Clé de récupération") {
-                    TextField("Clé de récupération", text: $code, prompt: Text("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"))
+                SheetField(label: L("Clé de récupération")) {
+                    TextField(L("Clé de récupération"), text: $code, prompt: Text("XXXXX-XXXXX-XXXXX-XXXXX-XXXXX"))
                         .font(.system(.body, design: .monospaced)).autocorrectionDisabled()
                 }
                 if asksSecretKey {
-                    SheetField(label: "Clé secrète") {
-                        TextField("Clé secrète", text: $secretKey, prompt: Text("C7-…, depuis ton kit d'urgence"))
+                    SheetField(label: L("Clé secrète")) {
+                        TextField(L("Clé secrète"), text: $secretKey, prompt: Text(L("C7-…, depuis ton kit d'urgence")))
                             .font(.system(.body, design: .monospaced)).autocorrectionDisabled()
                     }
                     .disabled(dropSecretKey)
-                    Toggle("Je n'ai plus ma clé secrète : la retirer de ce coffre", isOn: $dropSecretKey).toggleStyle(.checkbox).tint(Theme.control)
+                    Toggle(L("Je n'ai plus ma clé secrète : la retirer de ce coffre"), isOn: $dropSecretKey).toggleStyle(.checkbox).tint(Theme.control)
                     if dropSecretKey {
-                        Text("Le coffre ne sera plus protégé que par son mot de passe maître.").font(.callout).foregroundStyle(Theme.warn)
+                        Text(L("Le coffre ne sera plus protégé que par son mot de passe maître.")).font(.callout).foregroundStyle(Theme.warn)
                     }
                 }
                 NewPasswordFields(password: $next, confirmation: $confirmation) { Task { await run() } }
@@ -210,8 +210,8 @@ struct RecoverySheet: View {
             .disabled(busy)
         } actions: {
             if busy { ProgressView().controlSize(.small).padding(.trailing, 4) }
-            Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
-            Button("Rétablir l'accès") { Task { await run() } }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction).disabled(!ready)
+            Button(L("Annuler")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
+            Button(L("Rétablir l'accès")) { Task { await run() } }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction).disabled(!ready)
         }
     }
 
@@ -265,7 +265,7 @@ struct SettingsFeedback: ViewModifier {
             }
             .animation(Motion.pop, value: model.toastInSettings ? model.toast : nil)
             .alert("asukey", isPresented: Binding(get: { model.errorInSettings && model.error != nil }, set: { if !$0 && model.errorInSettings { model.error = nil } })) {
-                Button("OK", role: .cancel) {}
+                Button(L("OK"), role: .cancel) {}
             } message: { Text(model.error ?? "") }
             .sheet(item: Binding(get: { model.updateInSettings ? model.update : nil }, set: { if $0 == nil && model.updateInSettings { model.update = nil } })) { info in
                 UpdateSheet(info: info).modifier(AccentTint())

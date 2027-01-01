@@ -21,8 +21,8 @@ struct ConflictBlock: View {
 
     private var text: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Cette fiche a deux versions").font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            Text("\(ConflictView.when(conflict.id, conflict.by)). " + (canEdit ? "asukey garde les deux jusqu'à ton choix." : "Coffre en lecture seule : son propriétaire peut choisir."))
+            Text(L("Cette fiche a deux versions")).font(.system(size: 17, weight: .semibold)).accessibilityAddTraits(.isHeader)
+            Text("\(ConflictView.when(conflict.id, conflict.by)). " + (canEdit ? L("asukey garde les deux jusqu'à ton choix.") : L("Coffre en lecture seule : son propriétaire peut choisir.")))
                 .font(.system(size: 13.5))
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -30,7 +30,7 @@ struct ConflictBlock: View {
 
     @ViewBuilder
     private var button: some View {
-        if canEdit { Button("Comparer") { model.conflictFor = item }.buttonStyle(PillButton(height: 36, inverted: true)) }
+        if canEdit { Button(L("Comparer")) { model.conflictFor = item }.buttonStyle(PillButton(height: 36, inverted: true)) }
     }
 }
 
@@ -45,19 +45,19 @@ struct ConflictView: View {
 
     /// « Modifiée le 1 janv. 2027 par Camille ».
     static func when(_ t: Int64, _ by: String?) -> String {
-        let date = "Modifiée le \(Theme.date(t))"
+        let date = L("Modifiée le \(Theme.date(t))")
         guard let by, !by.isEmpty else { return date }
-        return "\(date) par \(by)"
+        return L("\(date) par \(by)")
     }
 
     var body: some View {
         let rows = item.differences(with: conflict.item)
-        SheetLayout(title: "Deux versions de « \(item.title) »", detail: detail, width: Theme.sheetWide) {
+        SheetLayout(title: L("Deux versions de « \(item.title) »"), detail: detail, width: Theme.sheetWide) {
             VStack(alignment: .leading, spacing: 0) {
                 columns {
-                    head("Version actuelle", item.updated, item.json["by"]?.string)
+                    head(L("Version actuelle"), item.updated, item.json["by"]?.string)
                 } other: {
-                    head("Autre version", conflict.id, conflict.by)
+                    head(L("Autre version"), conflict.id, conflict.by)
                 }
                 .padding(.bottom, 10)
                 ScrollView {
@@ -74,26 +74,26 @@ struct ConflictView: View {
                 }
                 HStack(spacing: 16) {
                     if rows.contains(where: \.secret) {
-                        Button(reveal ? "Masquer les valeurs" : "Afficher les valeurs masquées") { reveal.toggle() }
+                        Button(reveal ? L("Masquer les valeurs") : L("Afficher les valeurs masquées")) { reveal.toggle() }
                     }
-                    Button("Garder les deux fiches") {
-                        settle("Les deux fiches sont gardées") { try $0.keepBothVersions(item.id, conflict: conflict.id, title: "\(conflict.item.title) (autre version)") }
+                    Button(L("Garder les deux fiches")) {
+                        settle(L("Les deux fiches sont gardées")) { try $0.keepBothVersions(item.id, conflict: conflict.id, title: L("\(conflict.item.title) (autre version)")) }
                     }
                 }
                 .buttonStyle(.link).padding(.top, 10)
             }
         } actions: {
-            Button("Plus tard") { dismiss() }.keyboardShortcut(.cancelAction)
-            Button("Prendre l'autre") { settle("L'autre version est en place") { try $0.useOtherVersion(item.id, conflict: conflict.id) } }
-            Button("Garder l'actuelle") { settle("Version actuelle gardée") { try $0.keepCurrentVersion(item.id, conflict: conflict.id) } }
+            Button(L("Plus tard")) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(L("Prendre l'autre")) { settle(L("L'autre version est en place")) { try $0.useOtherVersion(item.id, conflict: conflict.id) } }
+            Button(L("Garder l'actuelle")) { settle(L("Version actuelle gardée")) { try $0.keepCurrentVersion(item.id, conflict: conflict.id) } }
         }
         .frame(height: room)
     }
 
     private var detail: String {
-        let text = "Cette fiche a été modifiée sur deux appareils avant leur synchronisation. La version que tu ne gardes pas reste dans l'historique."
+        let text = L("Cette fiche a été modifiée sur deux appareils avant leur synchronisation. La version que tu ne gardes pas reste dans l'historique.")
         let left = item.conflicts.count - 1
-        return left > 0 ? text + " Il restera \(left) autre\(left > 1 ? "s" : "") version\(left > 1 ? "s" : "") à comparer ensuite." : text
+        return left > 0 ? text + " " + N(left, "Il restera \(left) autre version à comparer ensuite.", "Il restera \(left) autres versions à comparer ensuite.") : text
     }
 
     private func settle(_ done: String, _ action: (Vault) throws -> Void) {
@@ -117,9 +117,9 @@ struct ConflictView: View {
     @ViewBuilder
     private func value(_ text: String, _ secret: Bool) -> some View {
         if text.isEmpty {
-            Text("vide").foregroundStyle(.secondary)
+            Text(L("vide")).foregroundStyle(.secondary)
         } else if secret && !reveal {
-            Text("••••••••").accessibilityLabel("masqué")
+            Text("••••••••").accessibilityLabel(L("masqué"))
         } else {
             Text(text).textSelection(.enabled).lineLimit(8)
         }

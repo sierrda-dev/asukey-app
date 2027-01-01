@@ -149,23 +149,23 @@ struct AutoFillSettings: View {
         if autoFill.available {
             Section {
                 LabeledContent {
-                    if autoFill.enabled { Text("Activé").foregroundStyle(Theme.good) }
-                    else { Button("Activer…") { Task { await autoFill.turnOn() } } }
+                    if autoFill.enabled { Text(L("Activé")).foregroundStyle(Theme.good) }
+                    else { Button(L("Activer…")) { Task { await autoFill.turnOn() } } }
                 } label: {
-                    Text("Remplissage dans Safari et les apps")
-                    Text(autoFill.enabled ? "Mots de passe, clés d'accès et codes 2FA. \(touchID ? "Touch ID" : "Ton mot de passe maître") est demandé à chaque fois."
-                         : "Dans les Réglages Système, active asukey sous « Remplissage automatique et mots de passe ».")
+                    Text(L("Remplissage dans Safari et les apps"))
+                    Text(autoFill.enabled ? L("Mots de passe, clés d'accès et codes 2FA. \(touchID ? "Touch ID" : L("Ton mot de passe maître")) est demandé à chaque fois.")
+                         : L("Dans les Réglages Système, active asukey sous « Remplissage automatique et mots de passe »."))
                 }
             } footer: {
-                Text("macOS connaît seulement les sites et les noms d'utilisateur à proposer. Les mots de passe restent chiffrés jusqu'au déverrouillage.")
+                Text(L("macOS connaît seulement les sites et les noms d'utilisateur à proposer. Les mots de passe restent chiffrés jusqu'au déverrouillage."))
             }
             .task { await autoFill.check() }
         } else {
             Section {
                 Label {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Remplissage dans Safari et les apps")
-                        Text("Absent de cette version d'essai : il demande l'app signée par Apple.")
+                        Text(L("Remplissage dans Safari et les apps"))
+                        Text(L("Absent de cette version d'essai : il demande l'app signée par Apple."))
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 } icon: { Image(systemName: "safari").foregroundStyle(.secondary) }

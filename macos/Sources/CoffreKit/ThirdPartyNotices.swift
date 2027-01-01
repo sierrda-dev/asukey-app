@@ -4,7 +4,7 @@ import Foundation
 /// d'Apple intégrée (`ChangePasswordURLs`). Le texte est celui de tools/apple/LICENSE-apple-password-manager-resources.md.
 public enum ThirdPartyNotices {
     public static let privacyURL = URL(string: "https://sierrda-dev.github.io/asukey/confidentialite.html")!
-    public static let appleResourcesTitle = "Pages de changement de mot de passe : password-manager-resources d'Apple (licence MIT)"
+    public static let appleResourcesTitle = L("Pages de changement de mot de passe : password-manager-resources d'Apple (licence MIT)")
     public static let appleResourcesURL = URL(string: "https://github.com/apple/password-manager-resources")!
     public static let appleResourcesLicense = """
     Copyright 2020 - 2026 Apple Inc.

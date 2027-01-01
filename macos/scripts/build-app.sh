@@ -99,6 +99,10 @@ else
   cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 fi
 printf 'APPL????' > "$APP/Contents/PkgInfo"
+# Français : textes du code et d'Info.plist. Les dossiers .lproj déclarent aussi les langues à macOS (menus, autorisations).
+mkdir -p "$APP/Contents/Resources/fr.lproj"
+for lang in en es; do cp -R "Resources/$lang.lproj" "$APP/Contents/Resources/"; done
+python3 ../tools/l10n/check-mac.py
 scripts/app-intents.sh "$APP"
 
 # Le profil doit être celui d'une distribution Developer ID, pour le bon identifiant, avec le droit de remplissage :

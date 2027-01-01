@@ -35,7 +35,7 @@ extension Vault {
     public func createEmergencyAccess(contactShareCode: String, note: String = "") throws -> String {
         let contact = try ShareCrypto.parseShareCode(contactShareCode)
         let identity = try ensureIdentity()
-        if contact.id == identity.id { throw VaultError("SELF", "C'est ton propre code de partage : demande celui de ton contact") }
+        if contact.id == identity.id { throw VaultError("SELF", L("C'est ton propre code de partage : demande celui de ton contact")) }
         try save()
         let keyId = Bytes.newId()
         let owner = profileName.isEmpty ? identity.name : profileName
@@ -70,7 +70,7 @@ extension Vault {
     public static func peekEmergency(_ text: String) throws -> EmergencyPeek {
         guard let o = try? JSON.parse(text), o["type"]?.string == "coffre-secours",
               let owner = o["owner"]?.string, let contactId = o["contact"]?["id"]?.string, let created = o["created"]?.int64 else {
-            throw VaultError("FORMAT", "Ce fichier n'est pas un accès d'urgence asukey")
+            throw VaultError("FORMAT", L("Ce fichier n'est pas un accès d'urgence asukey"))
         }
         return EmergencyPeek(owner: owner, ownerFingerprint: o["ownerFingerprint"]?.string ?? "", contactId: contactId,
                              contactName: o["contact"]?["name"]?.string ?? "", created: created, note: o["note"]?.string ?? "")
@@ -93,18 +93,18 @@ extension Vault {
 
     private static func openEmergency(package: String, identity: ShareIdentity?, destination: URL, newPassword: String, liveVault: URL?) throws -> Vault {
         let info = try peekEmergency(package)
-        guard let me = identity else { throw VaultError("IDENTITY", "Crée d'abord ton code de partage (Réglages › Partage)") }
+        guard let me = identity else { throw VaultError("IDENTITY", L("Crée d'abord ton code de partage (Réglages › Partage)")) }
         if info.contactId != me.id {
-            throw VaultError("NOT_FOR_YOU", "Cet accès d'urgence a été créé pour « \(info.contactName) », pas pour toi")
+            throw VaultError("NOT_FOR_YOU", L("Cet accès d'urgence a été créé pour « \(info.contactName) », pas pour toi"))
         }
         let pkg = try JSON.parse(package)
-        guard let keyId = pkg["id"]?.string, let wrapped = pkg["key"] else { throw VaultError("FORMAT", "Ce fichier n'est pas un accès d'urgence asukey") }
+        guard let keyId = pkg["id"]?.string, let wrapped = pkg["key"] else { throw VaultError("FORMAT", L("Ce fichier n'est pas un accès d'urgence asukey")) }
         var dek: [UInt8]
         do { dek = try ShareCrypto.unwrapKey(wrapped, xpriv: me.xpriv, ctx: "secours|\(keyId)|\(me.id)") }
-        catch { throw VaultError("NOT_FOR_YOU", "Impossible d'ouvrir cet accès avec ton identité") }
+        catch { throw VaultError("NOT_FOR_YOU", L("Impossible d'ouvrir cet accès avec ton identité")) }
         defer { Bytes.wipe(&dek) }
         if FileManager.default.fileExists(atPath: destination.path) {
-            throw VaultError("EXISTS", "Un fichier existe déjà à cet emplacement")
+            throw VaultError("EXISTS", L("Un fichier existe déjà à cet emplacement"))
         }
         var text = pkg["vault"]?.string ?? ""
         if let liveVault {
@@ -114,7 +114,7 @@ extension Vault {
                 _ = try file.decrypt(dataKey: dek)
                 text = live
             } catch {
-                throw VaultError("SYNC_OTHER", "Le fichier choisi n'est pas le coffre de \(info.owner)")
+                throw VaultError("SYNC_OTHER", L("Le fichier choisi n'est pas le coffre de \(info.owner)"))
             }
         }
         try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)

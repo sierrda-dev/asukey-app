@@ -48,13 +48,13 @@ struct SukiAnywhereView: View {
         switch page {
         case .ask: SukiAskView(suki: suki, face: face)
         case .welcome:
-            sleeping("Choisis d'abord ton coffre", "Ça se passe dans la fenêtre d'asukey.", "Ouvrir asukey") { suki.close(); suki.showMain() }
+            sleeping(L("Choisis d'abord ton coffre"), L("Ça se passe dans la fenêtre d'asukey."), L("Ouvrir asukey")) { suki.close(); suki.showMain() }
         case .locked:
             let touch = model.canUseTouchID
-            sleeping("Ton coffre est verrouillé",
-                     suki.notice ?? (touch ? (face ? "Réveille-moi avec Touch ID." : "Ouvre-le avec Touch ID.")
-                                        : face ? "Réveille-moi avec ton mot de passe maître." : "Ouvre-le avec ton mot de passe maître."),
-                     touch ? "Touch ID" : "Ouvrir asukey") { suki.wake() }
+            sleeping(L("Ton coffre est verrouillé"),
+                     suki.notice ?? (touch ? (face ? L("Réveille-moi avec Touch ID.") : L("Ouvre-le avec Touch ID."))
+                                        : face ? L("Réveille-moi avec ton mot de passe maître.") : L("Ouvre-le avec ton mot de passe maître.")),
+                     touch ? "Touch ID" : L("Ouvrir asukey")) { suki.wake() }
         case .copied(let text):
             HStack(spacing: 6) {
                 if face { SukiFace(mood: .away, width: 70) }
@@ -89,31 +89,31 @@ struct SukiAnywhereView: View {
 
     private func change(_ item: Item, _ mission: SukiAnywhere.Mission) -> some View {
         let site = ChangePasswordPage.canOpen(item.field("url"))
-        let place = site ? "sur le site" : "là où il sert"
+        let place = site ? L("sur le site") : L("là où il sert")
         let text: String
         switch mission.copied {
-        case nil: text = "Copie l'ancien, puis colle-le \(place)."
-        case .old: text = "Colle-le \(place), puis copie le nouveau."
-        case .new: text = site ? "Colle-le deux fois, puis enregistre sur le site." : "Colle-le, puis enregistre."
+        case nil: text = L("Copie l'ancien, puis colle-le \(place).")
+        case .old: text = L("Colle-le \(place), puis copie le nouveau.")
+        case .new: text = site ? L("Colle-le deux fois, puis enregistre sur le site.") : L("Colle-le, puis enregistre.")
         }
         return VStack(alignment: .leading, spacing: 0) {
-            heading(face ? "On le change ensemble" : "Changer le mot de passe", item.title, .curious) {
+            heading(face ? L("On le change ensemble") : L("Changer le mot de passe"), item.title, .curious) {
                 if site {
                     Button { suki.missionSite() } label: {
                         Image(systemName: "safari").font(.system(size: 17, weight: .medium)).frame(width: 40, height: 40).contentShape(Circle())
                     }
-                    .buttonStyle(.plain).help("Rouvrir la page du site").accessibilityLabel("Rouvrir la page du site")
+                    .buttonStyle(.plain).help(L("Rouvrir la page du site")).accessibilityLabel(L("Rouvrir la page du site"))
                 }
             }
             Text(suki.notice ?? text).font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 6).padding(.vertical, 12)
-            field("Ancien mot de passe", "••••••••••", copied: mission.copied == .old, main: mission.copied == nil, spoken: "l'ancien mot de passe") { suki.missionCopy(.old) }
-            field("Nouveau mot de passe", mission.proposed, copied: mission.copied == .new, main: mission.copied == .old, spoken: "le nouveau mot de passe") { suki.missionCopy(.new) }
+            field(L("Ancien mot de passe"), "••••••••••", copied: mission.copied == .old, main: mission.copied == nil, spoken: L("l'ancien mot de passe")) { suki.missionCopy(.old) }
+            field(L("Nouveau mot de passe"), mission.proposed, copied: mission.copied == .new, main: mission.copied == .old, spoken: L("le nouveau mot de passe")) { suki.missionCopy(.new) }
             HStack(spacing: 8) {
-                Button("Plus tard") { suki.close() }.buttonStyle(WideButton())
-                    .help("Le changement reste à finir : tu le retrouveras ici et dans la fiche.")
-                Button("C'est changé") { suki.missionDone() }.buttonStyle(WideButton(main: mission.copied == .new))
-                    .help("Seulement quand le site a accepté le nouveau mot de passe.")
+                Button(L("Plus tard")) { suki.close() }.buttonStyle(WideButton())
+                    .help(L("Le changement reste à finir : tu le retrouveras ici et dans la fiche."))
+                Button(L("C'est changé")) { suki.missionDone() }.buttonStyle(WideButton(main: mission.copied == .new))
+                    .help(L("Seulement quand le site a accepté le nouveau mot de passe."))
             }
             .padding(.top, 4)
         }
@@ -123,12 +123,12 @@ struct SukiAnywhereView: View {
 
     private var done: some View {
         VStack(alignment: .leading, spacing: 0) {
-            heading(face ? "C'est fait, bravo !" : "Mot de passe changé", suki.missionItem?.title ?? "", .happy) { EmptyView() }
-            Text(suki.notice.map { "Pas encore enregistré. \($0) asukey réessaie tout seul." }
-                 ?? "Ta fiche a le nouveau mot de passe. L'ancien reste dans son historique.")
+            heading(face ? L("C'est fait, bravo !") : L("Mot de passe changé"), suki.missionItem?.title ?? "", .happy) { EmptyView() }
+            Text(suki.notice.map { L("Pas encore enregistré. \($0) asukey réessaie tout seul.") }
+                 ?? L("Ta fiche a le nouveau mot de passe. L'ancien reste dans son historique."))
                 .font(.system(size: 14)).fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 6).padding(.vertical, 12)
-            Button("Terminer") { suki.close() }.buttonStyle(WideButton(main: true))
+            Button(L("Terminer")) { suki.close() }.buttonStyle(WideButton(main: true))
         }
         .padding(.horizontal, 18).padding(.vertical, 16)
         .frame(width: 392)
@@ -156,9 +156,9 @@ struct SukiAnywhereView: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            Button(copied ? "Copié" : "Copier", action: run)
+            Button(copied ? L("Copié") : L("Copier"), action: run)
                 .buttonStyle(WideButton(main: main, wide: false))
-                .accessibilityLabel(copied ? "Copié. Copier à nouveau \(spoken)" : "Copier \(spoken)")
+                .accessibilityLabel(copied ? L("Copié. Copier à nouveau \(spoken)") : L("Copier \(spoken)"))
         }
         .padding(.leading, 18).padding(.trailing, 6).frame(height: 56)
         .background(Capsule().fill(Self.cell))
@@ -200,7 +200,7 @@ private struct SukiAskView: View {
                 else { Image(systemName: "magnifyingglass").font(.system(size: 18, weight: .medium)).frame(width: 34).padding(.leading, 12) }
                 ZStack(alignment: .leading) {
                     if suki.query.isEmpty {
-                        Text(face ? "Demande à Suki…" : "Demande quelque chose…").foregroundStyle(Theme.pillInk.opacity(0.72)).allowsHitTesting(false).accessibilityHidden(true)
+                        Text(face ? L("Demande à Suki…") : L("Demande quelque chose…")).foregroundStyle(Theme.pillInk.opacity(0.72)).allowsHitTesting(false).accessibilityHidden(true)
                     }
                     TextField("", text: $suki.query)
                         .textFieldStyle(.plain)
@@ -208,13 +208,13 @@ private struct SukiAskView: View {
                         .foregroundStyle(Color.primary).tint(Color.primary)
                         // Le champ est posé sur l'inverse du thème : son curseur et sa sélection aussi.
                         .environment(\.colorScheme, scheme == .dark ? .light : .dark)
-                        .accessibilityLabel(face ? "Demander à Suki" : "Demander quelque chose")
+                        .accessibilityLabel(face ? L("Demander à Suki") : L("Demander quelque chose"))
                 }
                 .font(.system(size: 19))
                 Button { suki.close() } label: {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).frame(width: 44, height: 44).contentShape(Circle())
                 }
-                .buttonStyle(.plain).help("Fermer (Échap)").accessibilityLabel("Fermer")
+                .buttonStyle(.plain).help(L("Fermer (Échap)")).accessibilityLabel(L("Fermer"))
             }
             .padding(.leading, 10).padding(.trailing, 14).frame(height: 64)
             Text(line).font(.system(size: 13)).foregroundStyle(Theme.pillInk.opacity(0.74)).lineLimit(1)
@@ -253,10 +253,10 @@ private struct SukiAskView: View {
 
     @ViewBuilder
     private func more(_ item: Item) -> some View {
-        if !item.field("username").isEmpty || !item.field("email").isEmpty { Button("Copier le nom d'utilisateur") { suki.copyUser(item) } }
-        if !SukiAsk.totp(of: item).isEmpty { Button("Copier le code 2FA") { suki.copyCode(item) } }
-        if CoffreMacApp.siteURL(item) != nil { Button("Ouvrir le site") { suki.openSite(item) } }
-        Button("Ouvrir la fiche") { suki.openItem(item) }
+        if !item.field("username").isEmpty || !item.field("email").isEmpty { Button(L("Copier le nom d'utilisateur")) { suki.copyUser(item) } }
+        if !SukiAsk.totp(of: item).isEmpty { Button(L("Copier le code 2FA")) { suki.copyCode(item) } }
+        if CoffreMacApp.siteURL(item) != nil { Button(L("Ouvrir le site")) { suki.openSite(item) } }
+        Button(L("Ouvrir la fiche")) { suki.openItem(item) }
     }
 }
 
@@ -269,7 +269,7 @@ private struct SukiRowView: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let now = try? Totp.code(key, at: context.date)
                 line(now.map { TotpRow.spaced($0.code) } ?? row.title,
-                     now.map { "Code \(row.detail), encore \($0.secondsLeft) seconde\($0.secondsLeft > 1 ? "s" : "")" } ?? "Sa clé 2FA est illisible", digits: true)
+                     now.map { N($0.secondsLeft, "Code \(row.detail), encore \($0.secondsLeft) seconde", "Code \(row.detail), encore \($0.secondsLeft) secondes") } ?? L("Sa clé 2FA est illisible"), digits: true)
             }
         } else { line(row.title, row.detail, digits: false) }
     }

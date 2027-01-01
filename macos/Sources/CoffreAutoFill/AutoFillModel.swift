@@ -96,8 +96,8 @@ public final class AutoFillModel: ObservableObject {
 
     private var reason: String {
         switch request {
-        case .register: return "créer une clé d'accès pour \(site)"
-        default: return site.isEmpty ? "remplir avec asukey" : "te connecter à \(site)"
+        case .register: return L("créer une clé d'accès pour \(site)")
+        default: return site.isEmpty ? L("remplir avec asukey") : L("te connecter à \(site)")
         }
     }
 
@@ -109,7 +109,7 @@ public final class AutoFillModel: ObservableObject {
         do {
             let v = try await Vault.openInBackground(url: url, dataKey: key, allowOlder: true)
             if !unlocked { opened(v) }
-        } catch { self.error = "Touch ID n'a pas pu ouvrir le coffre. Saisis ton mot de passe maître." }
+        } catch { self.error = L("Touch ID n'a pas pu ouvrir le coffre. Saisis ton mot de passe maître.") }
     }
 
     public func unlock(password: String) async {
@@ -156,7 +156,7 @@ public final class AutoFillModel: ObservableObject {
             if let it = items.first(where: { $0.id == id }) { fillCode(it) }
         case .passkey(_, let wanted?):
             if let hit = passkeys.first(where: { $0.record.credentialID == wanted }) { sign(hit.record) }
-            else { error = "Cette clé d'accès n'est plus dans ton coffre." }
+            else { error = L("Cette clé d'accès n'est plus dans ton coffre.") }
         case .register(let creation): register(creation)
         default: break
         }
@@ -210,13 +210,13 @@ public final class AutoFillModel: ObservableObject {
     }
 
     private func register(_ c: PasskeyCreation) {
-        guard c.supported else { error = "Ce site demande un type de clé d'accès qu'asukey ne sait pas créer."; return }
+        guard c.supported else { error = L("Ce site demande un type de clé d'accès qu'asukey ne sait pas créer."); return }
         let mine = Set(items.flatMap { $0.passkeyRecords.compactMap(\.credentialID) })
         guard mine.isDisjoint(with: c.excluded) else { answer(.alreadyRegistered); return }
         do {
             let made = try PasskeyCrypto.create(rpId: c.rpId, userHandle: c.userHandle, userName: c.userName)
             // Déposée avant de répondre au site : une clé que le site connaît est toujours gardée.
-            guard let store else { throw VaultError("PASSKEY", "La clé d'accès n'a pas pu être enregistrée.") }
+            guard let store else { throw VaultError("PASSKEY", L("La clé d'accès n'a pas pu être enregistrée.")) }
             try store.addPending(made.record, dataKey: dataKey)
             answer(.registration(made, clientDataHash: c.clientDataHash))
         } catch { self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }

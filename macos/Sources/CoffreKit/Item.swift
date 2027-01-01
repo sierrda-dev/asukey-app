@@ -7,34 +7,34 @@ public enum Category: String, CaseIterable, Identifiable {
 
     public var label: String {
         switch self {
-        case .login: return "Identifiant"
-        case .password: return "Mot de passe"
-        case .card: return "Carte bancaire"
-        case .identity: return "Identité"
-        case .note: return "Note sécurisée"
-        case .wifi: return "Wi-Fi"
-        case .bank: return "Compte bancaire"
-        case .apikey: return "Clé d'API"
-        case .sshkey: return "Clé SSH"
-        case .environment: return "Environnement"
-        case .document: return "Document"
+        case .login: return L("Identifiant")
+        case .password: return L("Mot de passe")
+        case .card: return L("Carte bancaire")
+        case .identity: return L("Identité")
+        case .note: return L("Note sécurisée")
+        case .wifi: return L("Wi-Fi")
+        case .bank: return L("Compte bancaire")
+        case .apikey: return L("Clé d'API")
+        case .sshkey: return L("Clé SSH")
+        case .environment: return L("Environnement")
+        case .document: return L("Document")
         }
     }
 
     /// Champs principaux de la catégorie : (clé, libellé, secret), dans l'ordre de l'éditeur Windows (FieldDefs.cs).
     public var fields: [(key: String, label: String, secret: Bool)] {
         switch self {
-        case .login: return [("signin", "se connecte avec", false), ("username", "nom d'utilisateur", false), ("email", "adresse e-mail", false), ("password", "mot de passe", true), ("url", "site web", false), ("totp", "code 2FA (TOTP)", true)]
-        case .password: return [("password", "mot de passe", true), ("url", "site web", false)]
-        case .card: return [("holder", "titulaire", false), ("number", "numéro", true), ("expiry", "expiration (MM/AA)", false), ("cvc", "cryptogramme", true), ("pin", "code PIN", true)]
-        case .identity: return [("firstName", "prénom", false), ("lastName", "nom", false), ("birthDate", "date de naissance", false), ("email", "adresse e-mail", false), ("phone", "téléphone", false), ("address", "adresse", false), ("idNumber", "n° de pièce d'identité", true), ("idExpires", "expiration de la pièce (AAAA-MM-JJ)", false)]
+        case .login: return [("signin", L("se connecte avec"), false), ("username", L("nom d'utilisateur"), false), ("email", L("adresse e-mail"), false), ("password", L("mot de passe"), true), ("url", L("site web"), false), ("totp", L("code 2FA (TOTP)"), true)]
+        case .password: return [("password", L("mot de passe"), true), ("url", L("site web"), false)]
+        case .card: return [("holder", L("titulaire"), false), ("number", L("numéro"), true), ("expiry", L("expiration (MM/AA)"), false), ("cvc", L("cryptogramme"), true), ("pin", L("code PIN"), true)]
+        case .identity: return [("firstName", L("prénom"), false), ("lastName", L("nom"), false), ("birthDate", L("date de naissance"), false), ("email", L("adresse e-mail"), false), ("phone", L("téléphone"), false), ("address", L("adresse"), false), ("idNumber", L("n° de pièce d'identité"), true), ("idExpires", L("expiration de la pièce (AAAA-MM-JJ)"), false)]
         case .note: return []
-        case .wifi: return [("ssid", "nom du réseau", false), ("password", "mot de passe", true), ("security", "sécurité (WPA2, WPA3…)", false)]
-        case .bank: return [("bank", "banque", false), ("holder", "titulaire", false), ("iban", "IBAN", true), ("bic", "BIC", false), ("pin", "code", true)]
-        case .apikey: return [("service", "service", false), ("credential", "clé", true), ("secret", "secret", true), ("url", "adresse", false), ("expires", "expiration (AAAA-MM-JJ)", false)]
-        case .sshkey: return [("publicKey", "clé publique", false), ("fingerprint", "empreinte", false), ("keyType", "type", false), ("privateKey", "clé privée", true)]
-        case .environment: return [("project", "projet ou service", false), ("stage", "environnement (dev, préprod, prod…)", false)]
-        case .document: return [("expires", "expiration (AAAA-MM-JJ)", false)]
+        case .wifi: return [("ssid", L("nom du réseau"), false), ("password", L("mot de passe"), true), ("security", L("sécurité (WPA2, WPA3…)"), false)]
+        case .bank: return [("bank", L("banque"), false), ("holder", L("titulaire"), false), ("iban", L("IBAN"), true), ("bic", L("BIC"), false), ("pin", L("code"), true)]
+        case .apikey: return [("service", L("service"), false), ("credential", L("clé"), true), ("secret", L("secret"), true), ("url", L("adresse"), false), ("expires", L("expiration (AAAA-MM-JJ)"), false)]
+        case .sshkey: return [("publicKey", L("clé publique"), false), ("fingerprint", L("empreinte"), false), ("keyType", L("type"), false), ("privateKey", L("clé privée"), true)]
+        case .environment: return [("project", L("projet ou service"), false), ("stage", L("environnement (dev, préprod, prod…)"), false)]
+        case .document: return [("expires", L("expiration (AAAA-MM-JJ)"), false)]
         }
     }
 }
@@ -118,8 +118,8 @@ public struct Item: Identifiable, Equatable, Sendable {
         if !field("email").isEmpty { return field("email") }
         if category == .card, field("number").count >= 4 { return "•••• " + field("number").suffix(4) }
         if category == .identity { return "\(field("firstName")) \(field("lastName"))".trimmingCharacters(in: .whitespaces) }
-        if !field("signin").isEmpty { return "Se connecte avec \(field("signin"))" }
-        return category == .login || category == .password ? "Sans identifiant" : category.label
+        if !field("signin").isEmpty { return L("Se connecte avec \(field("signin"))") }
+        return category == .login || category == .password ? L("Sans identifiant") : category.label
     }
 
     public var host: String { Sentinel.host(of: field("url")) }

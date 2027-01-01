@@ -12,7 +12,7 @@ extension Vault {
     public static let vaultColors = ["#1a6ef5", "#7c4dff", "#e5484d", "#f5a623", "#1fa463", "#00a3bf", "#d6409f", "#596273"]
 
     /// La même palette avec un nom pour chaque couleur : le Mac et l'iPhone proposent celle-ci.
-    public static let vaultPalette: [(hex: String, name: String)] = zip(vaultColors, ["Bleu", "Violet", "Rouge", "Orange", "Vert", "Turquoise", "Rose", "Graphite"]).map { ($0, $1) }
+    public static let vaultPalette: [(hex: String, name: String)] = zip(vaultColors, [L("Bleu"), L("Violet"), L("Rouge"), L("Orange"), L("Vert"), L("Turquoise"), L("Rose"), L("Graphite")]).map { ($0, $1) }
 
     /// Icône d'un coffre : propre à chaque utilisateur, même pour un coffre partagé (comme sous Windows).
     public func setVaultIcon(_ id: String, icon: String) throws {
@@ -178,10 +178,10 @@ extension Sentinel {
     public static func expiryText(of it: Item, now: Date = Date()) -> String? {
         guard let d = expiry(of: it) else { return nil }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "fr_FR")
-        f.dateFormat = "d MMMM yyyy"
+        f.locale = Lang.locale
+        f.dateFormat = L("d MMMM yyyy")
         let past = d < Calendar.current.startOfDay(for: now)
-        return (past ? "Expiré le " : "Expire le ") + f.string(from: d)
+        return (past ? L("Expiré le ") : L("Expire le ")) + f.string(from: d)
     }
 
     public static func parseDate(_ raw: String) -> Date? {
@@ -244,7 +244,7 @@ extension Backups {
         let dir = try Zip.extract(zip)
         defer { try? fm.removeItem(at: dir) }
         guard let data = try? Data(contentsOf: dir.appendingPathComponent("Coffre.vault")) else {
-            throw VaultError("FORMAT", "Sauvegarde sans fichier de coffre")
+            throw VaultError("FORMAT", L("Sauvegarde sans fichier de coffre"))
         }
         _ = try VaultFile.parse(data)
         let src = dir.appendingPathComponent("asukey.vault.pj")

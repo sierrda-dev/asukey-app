@@ -1,0 +1,20 @@
+/* Textes de Intents.swift, lus par macOS dans Spotlight, Raccourcis et Siri. */
+"Fiche" = "Item";
+"Ouvrir une fiche" = "Open an item";
+"Ouvre une fiche dans asukey. Si le coffre est verrouillé, elle s'ouvre après le déverrouillage." = "Opens an item in asukey. If the vault is locked, it opens after unlocking.";
+"Quelle fiche ?" = "Which item?";
+"Ouvrir ${target}" = "Open ${target}";
+"Demander à asukey" = "Ask asukey";
+"Ouvre la recherche d'asukey avec ta demande, par exemple « code Netflix ». La réponse s'affiche dans asukey seulement." = "Opens asukey's search with your request, for example “Netflix code”. The answer only appears in asukey.";
+"Demande" = "Request";
+"Que cherches-tu ?" = "What are you looking for?";
+"Demander ${request} à asukey" = "Ask asukey for ${request}";
+"Générer un mot de passe" = "Generate a password";
+"Copie un mot de passe neuf, selon les réglages du générateur. Il ne s'affiche pas et s'efface du presse-papiers après le délai choisi." = "Copies a new password, following the generator settings. It isn't shown and is cleared from the clipboard after the chosen delay.";
+"Copier un mot de passe neuf" = "Copy a new password";
+"Mot de passe de %lld caractères copié, effacé dans %lld s." = "%lld-character password copied, cleared in %lld s.";
+"Mot de passe de %lld caractères copié." = "%lld-character password copied.";
+"Verrouiller asukey" = "Lock asukey";
+"Verrouiller" = "Lock";
+"Referme le coffre." = "Closes the vault.";
+"Ton coffre est verrouillé." = "Your vault is locked.";

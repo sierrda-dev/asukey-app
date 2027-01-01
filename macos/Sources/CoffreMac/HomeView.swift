@@ -28,9 +28,9 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 10) {
-                    Text("Accueil").font(.system(size: 26, weight: .semibold)).accessibilityAddTraits(.isHeader)
+                    Text(L("Accueil")).font(.system(size: 26, weight: .semibold)).accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
-                    Button("Personnaliser") { customising = true }.buttonStyle(BarButton(tint: Theme.link)).help("Choisir ce que montre l'accueil")
+                    Button(L("Personnaliser")) { customising = true }.buttonStyle(BarButton(tint: Theme.link)).help(L("Choisir ce que montre l'accueil"))
                 }
                 if !model.items.contains(where: { $0.deletedAt == nil }) {
                     empty.modifier(Posed(at: 0, on: posed))
@@ -41,7 +41,7 @@ struct HomeView: View {
                     toChange.modifier(Posed(at: 1, on: posed))
                     tip.modifier(Posed(at: 1, on: posed))
                     if cards.isEmpty && pins.isEmpty {
-                        Text("Tes favoris et les éléments que tu ouvres apparaîtront ici.").font(.system(size: 14)).foregroundStyle(.secondary).padding(.top, 8)
+                        Text(L("Tes favoris et les éléments que tu ouvres apparaîtront ici.")).font(.system(size: 14)).foregroundStyle(.secondary).padding(.top, 8)
                     }
                     HStack(alignment: .top, spacing: Self.gap) {
                         ForEach(0..<columns, id: \.self) { c in
@@ -78,11 +78,11 @@ struct HomeView: View {
 
     private var empty: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Ton coffre est vide").font(.system(size: 18, weight: .semibold))
-            Text("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire.").font(.system(size: 14)).foregroundStyle(.secondary)
+            Text(L("Ton coffre est vide")).font(.system(size: 18, weight: .semibold))
+            Text(L("Crée un élément ou importe tes mots de passe depuis un autre gestionnaire.")).font(.system(size: 14)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                Button("Nouvel identifiant") { model.newItem(.login) }.buttonStyle(PillButton())
-                Button("Importer…") { ProfileFooter.openSettings(tab: "import") }.buttonStyle(SoftPillButton(height: 32))
+                Button(L("Nouvel identifiant")) { model.newItem(.login) }.buttonStyle(PillButton())
+                Button(L("Importer…")) { ProfileFooter.openSettings(tab: "import") }.buttonStyle(SoftPillButton(height: 32))
             }
             .padding(.top, 6)
         }
@@ -94,8 +94,8 @@ struct HomeView: View {
         if n > 0 {
             HStack(spacing: 12) {
                 Circle().fill(Theme.alert).frame(width: 8, height: 8).accessibilityHidden(true)
-                Text(n == 1 ? "1 mot de passe à changer" : "\(n) mots de passe à changer").font(.system(size: 14, weight: .medium))
-                Button("Voir") { model.go(.sentinel) }.buttonStyle(SoftPillButton()).help("Ouvrir la Sentinelle")
+                Text(n == 1 ? L("1 mot de passe à changer") : L("\(n) mots de passe à changer")).font(.system(size: 14, weight: .medium))
+                Button(L("Voir")) { model.go(.sentinel) }.buttonStyle(SoftPillButton()).help(L("Ouvrir la Sentinelle"))
             }
         }
     }
@@ -107,15 +107,15 @@ struct HomeView: View {
             HStack(spacing: 14) {
                 Image(systemName: "safari").font(.system(size: 20, weight: .medium))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Conseil").font(.system(size: 12, weight: .medium)).opacity(0.85)
-                    Text("Active asukey dans Safari et les apps").font(.system(size: 15, weight: .semibold))
-                    Text("Tes mots de passe se remplissent sans rien copier.").font(.system(size: 13)).opacity(0.9)
+                    Text(L("Conseil")).font(.system(size: 12, weight: .medium)).opacity(0.85)
+                    Text(L("Active asukey dans Safari et les apps")).font(.system(size: 15, weight: .semibold))
+                    Text(L("Tes mots de passe se remplissent sans rien copier.")).font(.system(size: 13)).opacity(0.9)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Button("Activer") { Task { await autoFill.turnOn() } }.buttonStyle(CardButton())
+                Button(L("Activer")) { Task { await autoFill.turnOn() } }.buttonStyle(CardButton())
                 Button { model.home.tipClosed = true } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).frame(width: 28, height: 28).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).help("Fermer ce conseil").accessibilityLabel("Fermer ce conseil")
+                    .buttonStyle(.plain).help(L("Fermer ce conseil")).accessibilityLabel(L("Fermer ce conseil"))
             }
             .foregroundStyle(.white)
             .padding(.horizontal, 18).padding(.vertical, 14)
@@ -157,11 +157,11 @@ struct HomeView: View {
 
     static func title(_ s: HomeLayout.Section) -> String {
         switch s {
-        case .pinned: return "Champs épinglés"
-        case .favorites: return "Favoris"
-        case .recent: return "Récents"
-        case .frequent: return "Souvent utilisés"
-        case .created: return "Créés récemment"
+        case .pinned: return L("Champs épinglés")
+        case .favorites: return L("Favoris")
+        case .recent: return L("Récents")
+        case .frequent: return L("Souvent utilisés")
+        case .created: return L("Créés récemment")
         }
     }
 
@@ -193,7 +193,7 @@ struct HomeView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Self.title(section)).accessibilityValue(folded ? "replié" : "déplié")
+            .accessibilityLabel(Self.title(section)).accessibilityValue(folded ? L("replié") : L("déplié"))
             if !folded {
                 VStack(spacing: 0) {
                     ForEach(list) { item in
@@ -273,7 +273,7 @@ private struct PinCard: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         let name = pin.item.title.isEmpty ? pin.item.category.label : pin.item.title
-        let label = pin.totp ? "Code à usage unique" : pin.label.prefix(1).uppercased() + pin.label.dropFirst()
+        let label = pin.totp ? L("Code à usage unique") : pin.label.prefix(1).uppercased() + pin.label.dropFirst()
         ZStack(alignment: .bottomLeading) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 9) {
@@ -304,16 +304,16 @@ private struct PinCard: View {
         .background(Button(action: copy) { Color.clear }.buttonStyle(.plain).accessibilityHidden(true))
         .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hover = inside } }
         .onTapGesture(perform: copy)
-        .help("Copier. Glisse la carte pour la ranger ailleurs.")
+        .help(L("Copier. Glisse la carte pour la ranger ailleurs."))
         .contextMenu {
-            Button("Copier", systemImage: "doc.on.doc", action: copy)
-            Button("Ouvrir la fiche", systemImage: "arrow.up.right") { model.openFromHome(pin.item.id) }
+            Button(L("Copier"), systemImage: "doc.on.doc", action: copy)
+            Button(L("Ouvrir la fiche"), systemImage: "arrow.up.right") { model.openFromHome(pin.item.id) }
             Divider()
-            Button("Retirer de l'accueil", systemImage: "pin.slash") { withAnimation(Motion.move) { HomeLayout.flip(&model.home.pins, pin.id) } }
+            Button(L("Retirer de l'accueil"), systemImage: "pin.slash") { withAnimation(Motion.move) { HomeLayout.flip(&model.home.pins, pin.id) } }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name), \(label)")
-        .accessibilityHint("Appuie pour copier")
+        .accessibilityHint(L("Appuie pour copier"))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { copy() }
     }
@@ -322,7 +322,7 @@ private struct PinCard: View {
     private var value: some View {
         if pin.totp {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                let code = (try? Totp.code(pin.value, at: ctx.date).code).map(TotpRow.spaced) ?? "Clé illisible"
+                let code = (try? Totp.code(pin.value, at: ctx.date).code).map(TotpRow.spaced) ?? L("Clé illisible")
                 Text(code).font(.system(size: 20, weight: .semibold)).monospacedDigit().lineLimit(1).modifier(RollingDigits(value: code))
             }
         } else {
@@ -345,9 +345,9 @@ private struct PinCard: View {
 
     private func copy() {
         if pin.totp {
-            if let code = try? Totp.code(pin.value).code { model.copy(code, secret: true, what: "Code copié", mark: pin.id) }
+            if let code = try? Totp.code(pin.value).code { model.copy(code, secret: true, what: L("Code copié"), mark: pin.id) }
         } else {
-            model.copy(pin.value, secret: pin.secret, what: "\(pin.label.prefix(1).uppercased() + String(pin.label.dropFirst())) copié", mark: pin.id)
+            model.copy(pin.value, secret: pin.secret, what: L("\(pin.label.prefix(1).uppercased() + String(pin.label.dropFirst())) copié"), mark: pin.id)
         }
     }
 }
@@ -387,7 +387,7 @@ struct HomeSettings: View {
 
     var body: some View {
         let pins = model.home.pinned(model.items)
-        SheetLayout(title: "Personnaliser l'accueil", detail: "Rubriques affichées, et dans quel ordre.") {
+        SheetLayout(title: L("Personnaliser l'accueil"), detail: L("Rubriques affichées, et dans quel ordre.")) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(model.home.order.enumerated()), id: \.element) { at, section in
@@ -396,16 +396,16 @@ struct HomeSettings: View {
                                 Label(HomeView.title(section), systemImage: HomeView.symbol(section)).frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .toggleStyle(.switch)
-                            IconButton("chevron.up", "Monter \(HomeView.title(section))") { withAnimation(Motion.move) { _ = HomeLayout.move(&model.home.order, section, by: -1) } }.disabled(at == 0)
-                            IconButton("chevron.down", "Descendre \(HomeView.title(section))") { withAnimation(Motion.move) { _ = HomeLayout.move(&model.home.order, section, by: 1) } }
+                            IconButton("chevron.up", L("Monter \(HomeView.title(section))")) { withAnimation(Motion.move) { _ = HomeLayout.move(&model.home.order, section, by: -1) } }.disabled(at == 0)
+                            IconButton("chevron.down", L("Descendre \(HomeView.title(section))")) { withAnimation(Motion.move) { _ = HomeLayout.move(&model.home.order, section, by: 1) } }
                                 .disabled(at == model.home.order.count - 1)
                         }
                         .frame(height: 40)
                         CardDivider(inset: 0)
                     }
-                    Text("Champs épinglés").font(.system(size: 14, weight: .semibold)).padding(.top, 18).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
+                    Text(L("Champs épinglés")).font(.system(size: 14, weight: .semibold)).padding(.top, 18).padding(.bottom, 6).accessibilityAddTraits(.isHeader)
                     if pins.isEmpty {
-                        Text("Pour copier un champ depuis l'accueil, ouvre une fiche, passe la souris sur le champ et clique sur l'épingle.")
+                        Text(L("Pour copier un champ depuis l'accueil, ouvre une fiche, passe la souris sur le champ et clique sur l'épingle."))
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(Array(pins.enumerated()), id: \.element.id) { at, pin in
@@ -416,9 +416,9 @@ struct HomeSettings: View {
                                 Text(pin.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer(minLength: 0)
-                            IconButton("chevron.up", "Monter") { swap(pins, at, -1) }.disabled(at == 0)
-                            IconButton("chevron.down", "Descendre") { swap(pins, at, 1) }.disabled(at == pins.count - 1)
-                            IconButton("pin.slash", "Retirer de l'accueil") { withAnimation(Motion.move) { HomeLayout.flip(&model.home.pins, pin.id) } }
+                            IconButton("chevron.up", L("Monter")) { swap(pins, at, -1) }.disabled(at == 0)
+                            IconButton("chevron.down", L("Descendre")) { swap(pins, at, 1) }.disabled(at == pins.count - 1)
+                            IconButton("pin.slash", L("Retirer de l'accueil")) { withAnimation(Motion.move) { HomeLayout.flip(&model.home.pins, pin.id) } }
                         }
                         .frame(height: 44)
                     }
@@ -429,10 +429,10 @@ struct HomeSettings: View {
             .frame(height: min(440, CGFloat(model.home.order.count) * 41 + 48 + max(44, CGFloat(pins.count) * 44)))
             .tint(Theme.control)
         } actions: {
-            Button("Oublier les éléments ouverts récemment") { withAnimation(Motion.move) { model.home.forgetViewed() } }
+            Button(L("Oublier les éléments ouverts récemment")) { withAnimation(Motion.move) { model.home.forgetViewed() } }
                 .disabled(model.home.recentItems.isEmpty && model.home.usage.isEmpty)
             Spacer()
-            Button("Terminer") { dismiss() }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction)
+            Button(L("Terminer")) { dismiss() }.buttonStyle(PillButton()).keyboardShortcut(.defaultAction)
         }
     }
 

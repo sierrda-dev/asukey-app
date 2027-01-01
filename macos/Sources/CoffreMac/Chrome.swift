@@ -56,15 +56,15 @@ struct TopBar: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            IconButton("sidebar.left", sidebarShown ? "Masquer la barre latérale" : "Afficher la barre latérale") {
+            IconButton("sidebar.left", sidebarShown ? L("Masquer la barre latérale") : L("Afficher la barre latérale")) {
                 sidebarShown.toggle()
             }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
-                SearchField(text: $model.search, focused: $searching, prompt: "Rechercher") { model.openFirstResult() }
+                SearchField(text: $model.search, focused: $searching, prompt: L("Rechercher")) { model.openFirstResult() }
                 if !model.search.isEmpty {
                     Button { model.search = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain).help("Effacer la recherche").accessibilityLabel("Effacer la recherche")
+                        .buttonStyle(.plain).help(L("Effacer la recherche")).accessibilityLabel(L("Effacer la recherche"))
                 }
             }
                 .padding(.leading, 12).padding(.trailing, 10)

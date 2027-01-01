@@ -13,31 +13,31 @@ struct DevicesTab: View {
             Form {
                 Section {
                     Toggle(isOn: Binding(get: { model.directSync }, set: { model.setDirectSync($0) })) {
-                        Text("Synchroniser par le réseau local")
-                        Text("Tes appareils s'envoient le coffre chiffré en direct, sans cloud ni serveur. Ils doivent être sur le même réseau, avec asukey ouvert et déverrouillé.")
+                        Text(L("Synchroniser par le réseau local"))
+                        Text(L("Tes appareils s'envoient le coffre chiffré en direct, sans cloud ni serveur. Ils doivent être sur le même réseau, avec asukey ouvert et déverrouillé."))
                     }
                 }
                 if model.directSync {
-                    Section("Appareils synchronisés") {
+                    Section(L("Appareils synchronisés")) {
                         if model.directDevices.isEmpty {
-                            Text("Aucun pour l'instant depuis l'ouverture du coffre.").foregroundStyle(.secondary)
+                            Text(L("Aucun pour l'instant depuis l'ouverture du coffre.")).foregroundStyle(.secondary)
                         }
                         ForEach(model.directDevices.keys.sorted(), id: \.self) { name in
-                            LabeledContent(name.isEmpty ? "Appareil sans nom" : name) {
-                                Text("À jour à \((model.directDevices[name] ?? Date()).formatted(date: .omitted, time: .shortened))")
+                            LabeledContent(name.isEmpty ? L("Appareil sans nom") : name) {
+                                Text(L("À jour à \((model.directDevices[name] ?? Date()).formatted(date: .omitted, time: .shortened))"))
                             }
                         }
                         if let why = model.directError { Text(why).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                     }
                     Section {
                         LabeledContent {
-                            Button("Ajouter un appareil…") { adding = true }
+                            Button(L("Ajouter un appareil…")) { adding = true }
                         } label: {
-                            Text("Nouvel appareil")
-                            Text("Il reçoit une copie de ton coffre avec un code à usage unique.")
+                            Text(L("Nouvel appareil"))
+                            Text(L("Il reçoit une copie de ton coffre avec un code à usage unique."))
                         }
                     } footer: {
-                        Text("Les fichiers des coffres partagés ne passent pas par ici : ils restent dans votre dossier commun.")
+                        Text(L("Les fichiers des coffres partagés ne passent pas par ici : ils restent dans votre dossier commun."))
                     }
                 }
             }
@@ -57,36 +57,36 @@ struct PairView: View {
     @State private var tried = false
 
     var body: some View {
-        SheetLayout(title: "Ajouter un appareil", detail: "Sur l'autre appareil, ouvre asukey pour la première fois, réponds « Oui, sur un autre appareil », puis « En Wi-Fi, avec un code ».", width: 480) {
+        SheetLayout(title: L("Ajouter un appareil"), detail: L("Sur l'autre appareil, ouvre asukey pour la première fois, réponds « Oui, sur un autre appareil », puis « En Wi-Fi, avec un code »."), width: 480) {
             VStack(spacing: 18) {
                 if let invite {
                     if let qr = Self.qr(invite.uri) {
                         Image(nsImage: qr).interpolation(.none).resizable().frame(width: 200, height: 200)
                             .padding(14)
                             .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.white))
-                            .accessibilityLabel("QR code d'association")
+                            .accessibilityLabel(L("QR code d'association"))
                     }
                     Text(invite.display).font(.system(size: 21, weight: .semibold, design: .monospaced)).textSelection(.enabled)
-                        .accessibilityLabel("Code : " + invite.code.map(String.init).joined(separator: " "))
+                        .accessibilityLabel(L("Code : ") + invite.code.map(String.init).joined(separator: " "))
                     TimelineView(.periodic(from: .now, by: 1)) { t in
                         let left = max(0, Int(until.timeIntervalSince(t.date)))
-                        Text(left == 0 ? "Ce code a expiré." : "Valable encore \(left / 60):\(String(format: "%02d", left % 60)), une seule fois.")
+                        Text(left == 0 ? L("Ce code a expiré.") : L("Valable encore \(left / 60):\(String(format: "%02d", left % 60)), une seule fois."))
                             .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                     }
                 } else if tried {
-                    Text("Ce Mac n'arrive pas à écouter le réseau local. Vérifie l'autorisation dans Réglages Système › Confidentialité et sécurité › Réseau local.")
+                    Text(L("Ce Mac n'arrive pas à écouter le réseau local. Vérifie l'autorisation dans Réglages Système › Confidentialité et sécurité › Réseau local."))
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else {
                     ProgressView().controlSize(.small)
                 }
-                Text("Ne montre ce code à personne : il donne ton coffre chiffré. Ton mot de passe maître reste nécessaire pour l'ouvrir et n'est jamais envoyé.")
+                Text(L("Ne montre ce code à personne : il donne ton coffre chiffré. Ton mot de passe maître reste nécessaire pour l'ouvrir et n'est jamais envoyé."))
                     .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity)
         } actions: {
-            Button("Nouveau code") { Task { await renew() } }.disabled(!tried)
+            Button(L("Nouveau code")) { Task { await renew() } }.disabled(!tried)
             Spacer()
-            Button("Fermer") { dismiss() }.keyboardShortcut(.defaultAction)
+            Button(L("Fermer")) { dismiss() }.keyboardShortcut(.defaultAction)
         }
         .task { if invite == nil { await renew() } else { until = Date().addingTimeInterval(DirectService.pairLifetime); tried = true } }
         .onDisappear { model.direct?.endPairing() }
@@ -121,7 +121,7 @@ struct PairScanner: View {
     static var available: Bool { AVCaptureDevice.default(for: .video) != nil }
 
     var body: some View {
-        SheetLayout(title: "Scanner le QR code", detail: "Montre à la caméra le QR code affiché par ton autre appareil.", width: 520) {
+        SheetLayout(title: L("Scanner le QR code"), detail: L("Montre à la caméra le QR code affiché par ton autre appareil."), width: 520) {
             Group {
                 if allowed == true {
                     CameraView { text in
@@ -130,7 +130,7 @@ struct PairScanner: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 } else if allowed == false {
-                    Text("asukey n'a pas accès à la caméra. Autorise-la dans Réglages Système › Confidentialité et sécurité › Caméra, ou recopie le code.")
+                    Text(L("asukey n'a pas accès à la caméra. Autorise-la dans Réglages Système › Confidentialité et sécurité › Caméra, ou recopie le code."))
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else {
                     Color.clear
@@ -139,7 +139,7 @@ struct PairScanner: View {
             .frame(maxWidth: .infinity).frame(height: 300)
         } actions: {
             Spacer()
-            Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(L("Annuler")) { dismiss() }.keyboardShortcut(.cancelAction)
         }
         .task { allowed = await AVCaptureDevice.requestAccess(for: .video) }
     }

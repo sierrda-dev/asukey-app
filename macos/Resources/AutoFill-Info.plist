@@ -8,6 +8,7 @@
 	<key>CFBundleName</key><string>asukey</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundleDevelopmentRegion</key><string>fr</string>
+	<key>CFBundleLocalizations</key><array><string>fr</string><string>en</string><string>es</string></array>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
 	<key>LSMinimumSystemVersion</key><string>13.0</string>
 	<key>CFBundlePackageType</key><string>XPC!</string>

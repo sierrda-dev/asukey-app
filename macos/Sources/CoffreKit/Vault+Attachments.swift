@@ -107,13 +107,13 @@ extension Vault {
     @discardableResult
     public func addAttachment(itemId: String, name: String, content: Data, mime: String = "application/octet-stream") throws -> AttachmentRef {
         guard content.count <= Self.maxAttachmentBytes else {
-            throw VaultError("TOO_BIG", "Pièce jointe limitée à 50 Mo")
+            throw VaultError("TOO_BIG", L("Pièce jointe limitée à 50 Mo"))
         }
         guard var it = item(itemId) else { throw VaultError("NOT_FOUND") }
         if !canEdit(it.vaultId) { throw ShareError("READ_ONLY") }
         if isShared(it.vaultId) {
             guard let f = shared[it.vaultId]?.url, FileManager.default.fileExists(atPath: f.path) else {
-                throw VaultError("MISSING", "Le fichier du coffre partagé est introuvable")
+                throw VaultError("MISSING", L("Le fichier du coffre partagé est introuvable"))
             }
         }
         let id = Bytes.newId()
@@ -148,18 +148,18 @@ extension Vault {
     public func readAttachment(itemId: String, attachmentId: String) throws -> Data {
         guard let it = item(itemId) else { throw VaultError("NOT_FOUND") }
         guard let att = it.attachments.first(where: { $0.id == attachmentId }) else { throw VaultError("NOT_FOUND") }
-        guard Vault.isAttachmentId(att.id) else { throw VaultError("INVALID", "Pièce jointe illisible") }
+        guard Vault.isAttachmentId(att.id) else { throw VaultError("INVALID", L("Pièce jointe illisible")) }
         guard let file = attachmentFile(it.vaultId, att.id) else {
-            throw VaultError("MISSING", "Fichier de la pièce jointe introuvable")
+            throw VaultError("MISSING", L("Fichier de la pièce jointe introuvable"))
         }
         let all = try FileIO.read(file)
         guard all.count >= 28, let key = Bytes.unBase64(att.key), key.count == 32 else {
-            throw VaultError("INVALID", "Pièce jointe illisible")
+            throw VaultError("INVALID", L("Pièce jointe illisible"))
         }
         do {
             return try Self.attachmentOpen(all, key: key, aad: att.id)
         } catch {
-            throw VaultError("INVALID", "Pièce jointe altérée")
+            throw VaultError("INVALID", L("Pièce jointe altérée"))
         }
     }
 
