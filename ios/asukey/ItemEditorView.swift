@@ -1,4 +1,5 @@
 import CoffreKit
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -228,7 +229,10 @@ struct ItemEditorView: View {
             VStack(alignment: .leading, spacing: 8) {
                 SecureOrPlainField(label: "code 2FA (clé ou lien otpauth://)", text: binding(f.key))
                 TotpPreview(raw: fieldValues[f.key] ?? "")
+                TotpScan(uri: binding(f.key))
             }
+        } else if f.key == "privateKey" {
+            SecretLinesField(label: f.label, text: binding(f.key))
         } else if f.secret {
             SecureOrPlainField(label: f.label, text: binding(f.key))
         } else if f.key == "address" || f.key == "publicKey" {
@@ -334,6 +338,107 @@ struct SecureOrPlainField: View {
                     .buttonStyle(.borderless)
                     .accessibilityLabel(visible ? "Masquer" : "Afficher")
             }
+        }
+    }
+}
+
+/// Secret sur plusieurs lignes (clé SSH privée) : un champ masqué d'iOS n'en garderait qu'une.
+private struct SecretLinesField: View {
+    @EnvironmentObject var model: AppModel
+    let label: String
+    @Binding var text: String
+    @State private var visible = false
+
+    var body: some View {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).count
+        HStack(alignment: .top) {
+            if (visible || text.isEmpty) && !model.hidesSecrets {
+                TextField(label, text: $text, axis: .vertical).lineLimit(1...8).font(.system(.body, design: .monospaced))
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            } else {
+                LabeledContent(Theme.capitalized(label)) { Text("••••••••" + (lines > 1 ? " · \(lines) lignes" : "")) }
+            }
+            if !text.isEmpty && !model.hidesSecrets {
+                Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(Theme.quiet) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(visible ? "Masquer" : "Afficher")
+            }
+        }
+        // Première saisie : le texte collé reste visible jusqu'à ce qu'on le masque.
+        .onChange(of: text) { old, now in if old.isEmpty && !now.isEmpty { visible = true } }
+    }
+}
+
+/// Lit le code QR du site : avec l'appareil photo, dans une photo ou une capture d'écran, ou dans une image copiée.
+private struct TotpScan: View {
+    @Binding var uri: String
+    @State private var camera = false
+    @State private var photos = false
+    @State private var picked: PhotosPickerItem?
+    @State private var note: String?
+    @State private var refused = false
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Menu {
+                if CodeScanner.supported { Button("Viser avec l'appareil photo", systemImage: "camera", action: aim) }
+                Button("Dans une photo ou une capture", systemImage: "photo") { photos = true }
+                if UIPasteboard.general.hasImages { Button("Dans l'image copiée", systemImage: "doc.on.clipboard") { Task { await paste() } } }
+            } label: { Label("Lire le code QR du site", systemImage: "qrcode.viewfinder") }
+                .menuStyle(.button).buttonStyle(SoftPillButton())
+            if let note { Text(note).font(.footnote).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true) }
+            if refused {
+                Button("Ouvrir les Réglages d'iOS") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.borderless).font(.footnote)
+            }
+        }
+        .fullScreenCover(isPresented: $camera) {
+            CodeScanner(read: { texts in
+                let result = OtpScan.pick(texts)
+                took(result)
+                if case .found = result { return true }
+                return false
+            }, hint: note)
+        }
+        .photosPicker(isPresented: $photos, selection: $picked, matching: .images)
+        .onChange(of: picked) { _, photo in
+            guard let photo else { return }
+            picked = nil
+            Task {
+                guard let data = try? await photo.loadTransferable(type: Data.self) else { note = "Cette image n'a pas pu être lue."; return }
+                let result = await OtpScan.read(data)
+                took(result)
+                if result == .none { note = "Aucun code QR 2FA dans cette image. Choisis-en une où il est entier." }
+            }
+        }
+    }
+
+    private func aim() {
+        note = nil; refused = false
+        Task {
+            if await CodeScanner.allowed() { camera = true }
+            else { refused = true; note = "Autorise l'appareil photo pour asukey, ou choisis une capture d'écran du code QR." }
+        }
+    }
+
+    private func paste() async {
+        refused = false
+        guard let data = UIPasteboard.general.image?.pngData() else { note = "L'image copiée n'a pas pu être lue."; return }
+        let result = await OtpScan.read(data)
+        took(result)
+        if result == .none { note = "Aucun code QR 2FA dans l'image copiée." }
+    }
+
+    private func took(_ result: OtpScan.Result) {
+        switch result {
+        case .none: break
+        case .found(let code):
+            uri = code
+            let who = OtpScan.owner(code)
+            note = who.isEmpty ? "Code QR lu. Enregistre pour le garder." : "Code QR lu : \(who). Enregistre pour le garder."
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .several: note = "Plusieurs codes QR 2FA à la fois. Montre seulement celui de ce compte."
+        case .export: note = "Ce code QR est un export de Google Authenticator. Prends plutôt celui du site, dans ses réglages de sécurité."
         }
     }
 }

@@ -1,10 +1,8 @@
 import CoffreKit
 import SwiftUI
 
-/// Pilule ouverte sous la barre du haut : une seule à la fois. « Filtrer » et « Options » appartiennent à leur écran.
-enum OpenPill { case account, newItem, filter, options }
-
-/// Une action d'une pilule : une icône et un mot.
+/// Une action d'une pilule : une icône et un mot. Les menus sont des listes (`ActionList`) ; une pilule porte les actions d'une
+/// sélection, et celles de Suki quand elle est là.
 struct PillAction {
     let label: String
     let symbol: String
@@ -32,10 +30,10 @@ struct PillAction {
 }
 
 extension AppModel {
-    /// Ouvre ou ferme une pilule de la barre du haut. Sur l'accueil, tant que la pilule de Suki est à l'écran, c'est elle qui
+    /// Ouvre ou ferme une liste de la barre du haut. Avec Suki, sur l'accueil, tant que la pilule de Suki est à l'écran, c'est elle qui
     /// s'ouvre avec ces actions : une seconde pilule noire la recouvrirait.
     func toggle(_ pill: OpenPill) {
-        if pill == .newItem || pill == .account && !sidebar, sukiInReach { sukiPage = pill == .account ? .account : .add; return }
+        if Suki.present, pill == .newItem || pill == .account && !sidebar, sukiInReach { sukiPage = pill == .account ? .account : .add; return }
         withAnimation(Motion.pop) { openPill = openPill == pill ? nil : pill }
     }
 
@@ -96,64 +94,6 @@ extension Array {
     func rows(of n: Int) -> [[Element]] { stride(from: 0, to: count, by: n).map { Array(self[$0..<Swift.min($0 + n, count)]) } }
 }
 
-/// Pilules posées sous la barre du haut : compte, « Nouvel élément », et celle de l'écran (« Filtrer » ou « Options »).
-/// Un toucher ailleurs les ferme.
-private struct PillLayer: ViewModifier {
-    @EnvironmentObject var model: AppModel
-    @Environment(\.column) private var column
-    @Environment(\.barEdge) private var barEdge
-    let own: OpenPill?
-    let rows: [[PillAction]]
-
-    func body(content: Content) -> some View {
-        content.overlay {
-            let open = visible
-            ZStack {
-                if model.openPill != nil {   // ouverte dans l'autre colonne : un toucher ici la ferme aussi
-                    Theme.page.opacity(0.8).contentShape(Rectangle()).ignoresSafeArea()   // écarte ce qui est noir dessous (Sentinelle)
-                        .onTapGesture { close() }
-                        .accessibilityLabel("Fermer").accessibilityAddTraits(.isButton)
-                }
-                if let open {
-                    // Sous son bouton : du côté de la barre quand iPhone Duo la dresse sur le côté.
-                    let edge = column == .list ? nil : barEdge
-                    let left = edge.map { $0 == .leading } ?? (open == .account)
-                    ActionPill(rows: actions(open).map { $0.map { $0.after(close) } })
-                        .transition(Motion.popping(from: left ? .topLeading : .topTrailing))
-                        .padding(.horizontal, 12).padding(.top, 6)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .topLeading : .topTrailing)
-                }
-            }
-            .animation(Motion.pop, value: open)
-        }
-        .onDisappear { if model.openPill == own, own != nil { model.openPill = nil } }
-    }
-
-    private var visible: OpenPill? {
-        guard let open = model.openPill else { return nil }
-        // En deux colonnes, le compte et « Nouvel élément » sont au-dessus de la liste ; avec la barre latérale, le compte y est.
-        return open == own || column != .detail && (open == .account && !model.sidebar || open == .newItem) ? open : nil
-    }
-
-    private func close() { withAnimation(Motion.pop) { model.openPill = nil } }
-
-    private func actions(_ open: OpenPill) -> [[PillAction]] {
-        switch open {
-        case .account: return [PillAction.account(model)]
-        case .newItem:
-            return Category.allCases.map { c in
-                PillAction(label: c.short, symbol: Theme.symbol(c), spoken: c.label) { model.newItem(c) }
-            }.rows(of: 4)
-        case .filter, .options: return rows
-        }
-    }
-}
-
-extension View {
-    /// Compte et « Nouvel élément », plus la pilule propre à l'écran s'il en a une.
-    func pills(_ own: OpenPill? = nil, _ rows: [[PillAction]] = []) -> some View { modifier(PillLayer(own: own, rows: rows)).readsBarEdge() }
-}
-
 extension Category {
     /// Mot assez court pour une pilule.
     var short: String {
@@ -189,7 +129,7 @@ struct OnPillButton: ButtonStyle {
 /// En tête de la Sentinelle et du changement pas à pas : les yeux de Suki, ce qu'il faut faire, et le bouton.
 /// `step` : étape en cours sur trois.
 struct PillHero: View {
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     let mood: Mood
     let title: String
     let detail: String

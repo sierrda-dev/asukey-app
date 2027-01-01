@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 /// « Options » sont en haut à droite.
 struct ItemDetailView: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     let itemId: String
     @State private var preview: URL?
     @State private var opening: String?
@@ -51,7 +51,7 @@ struct ItemDetailView: View {
         }
         .background(Theme.page)
         .navigationBarTitleDisplayMode(.inline)
-        .pills(.options, options(item, live: live, canEdit: canEdit))
+        .pills([.options]) { _ in options(item, live: live, canEdit: canEdit) }
         .quickLookPreview($preview)
         .onChange(of: preview) { old, new in if new == nil { AppModel.eraseTemporary(old) } }
         .fileImporter(isPresented: $pickFile, allowedContentTypes: [.item]) { result in
@@ -83,7 +83,7 @@ struct ItemDetailView: View {
                 }
             }
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Options", systemImage: "ellipsis") { withAnimation(Motion.pop) { model.openPill = model.openPill == .options ? nil : .options } }
+                Button("Options", systemImage: "ellipsis") { model.toggle(.options) }
             }
         }
     }
@@ -94,27 +94,31 @@ struct ItemDetailView: View {
         return url.isEmpty ? item.title : "\(item.title)\n\(url)"
     }
 
-    private func options(_ item: Item, live: Bool, canEdit: Bool) -> [[PillAction]] {
-        var out = [PillAction(label: "Partager", symbol: "square.and.arrow.up", spoken: "Partager le nom et le site") { sharing = true }]
-        if live && canEdit {
-            out.append(PillAction(label: "Dupliquer", symbol: "plus.square.on.square") { model.duplicate(item) })
-            out.append(PillAction(label: "Fichier", symbol: "paperclip", spoken: "Joindre un fichier") { pickFile = true })
-            out.append(PillAction(label: "Photo", symbol: "photo", spoken: "Joindre une photo") { showPhotoPicker = true })
-            if !item.field("password").isEmpty && item.category != .wifi {
-                out.append(PillAction(label: "Changer", symbol: "key", spoken: "Changer le mot de passe") { model.passwordChange = PasswordChangeRequest(itemId: item.id) })
-            }
+    private func options(_ item: Item, live: Bool, canEdit: Bool) -> [MenuRow] {
+        var out: [MenuRow] = []
+        if live && canEdit && !item.field("password").isEmpty && item.category != .wifi && item.pendingPassword == nil {
+            out.append(.action("Changer le mot de passe", symbol: "arrow.triangle.2.circlepath") { model.passwordChange = PasswordChangeRequest(itemId: item.id) })
         }
         if item.category == .wifi && !item.field("ssid").isEmpty {
-            out.append(PillAction(label: "Code QR", symbol: "qrcode", spoken: "Partager le Wi-Fi par code QR", disabled: model.hidesSecrets) { wifiQR = true })
+            out.append(.action("Partager par code QR", symbol: "qrcode", disabled: model.hidesSecrets) { wifiQR = true })
+        }
+        out.append(.action("Partager le nom et le site", symbol: "square.and.arrow.up") { sharing = true })
+        if live && canEdit {
+            out.append(.action("Joindre un fichier…", symbol: "paperclip") { pickFile = true })
+            out.append(.action("Joindre une photo…", symbol: "photo") { showPhotoPicker = true })
+            out.append(.action("Dupliquer", symbol: "plus.square.on.square") { model.duplicate(item) })
+        }
+        if !(item.json["versions"]?.array ?? []).isEmpty && !model.offline {
+            out.append(.action("Historique des versions…", symbol: "clock.arrow.circlepath") { model.versionsFor = item })
         }
         if canEdit {
-            out.append(PillAction(label: item.archived ? "Sortir" : "Archiver", symbol: "archivebox", spoken: item.archived ? "Sortir des archives" : "Archiver") { model.archive(item, !item.archived) })
-            out.append(PillAction(label: "Corbeille", symbol: "trash", spoken: "Mettre à la corbeille", danger: true) { model.trash(item) })
+            out.append(.action(item.archived ? "Sortir des archives" : "Archiver", symbol: "archivebox") { model.archive(item, !item.archived) })
+            out += [.rule, .action("Mettre à la corbeille", symbol: "trash", danger: true) { model.trash(item) }]
         } else if !live && model.canEdit(item) {
-            out.append(PillAction(label: "Restaurer", symbol: "arrow.uturn.backward") { model.restore(item) })
-            out.append(PillAction(label: "Supprimer", symbol: "trash.slash", spoken: "Supprimer définitivement", danger: true) { model.purge(item) })
+            out += [.rule, .action("Restaurer", symbol: "arrow.uturn.backward") { model.restore(item) },
+                    .action("Supprimer définitivement", symbol: "trash.slash", danger: true) { model.purge(item) }]
         }
-        return out.rows(of: 4)
+        return out
     }
 
     // MARK: En-tête
@@ -155,8 +159,7 @@ struct ItemDetailView: View {
 
     // MARK: Ce qui ne va pas
 
-    /// Un seul bloc noir, d'où dépassent les yeux de Suki : le problème le plus grave d'abord, les autres en dessous, et ce qu'on
-    /// peut y faire. Un changement de mot de passe commencé passe devant.
+    /// Un seul bloc noir : ce qu'il faut faire, pourquoi, et le bouton. Avec Suki, ses yeux en dépassent. Un changement de mot de passe commencé passe devant.
     @ViewBuilder
     private func notices(_ item: Item) -> some View {
         let r = model.sentinel, editable = model.canEdit(item), kinds = model.troubles(item)
@@ -164,12 +167,23 @@ struct ItemDetailView: View {
             // Sa tête est déjà dans la colonne de gauche : un seul visage à la fois.
             let face = suki != Suki.never && !model.sukiInList
             let resume = item.pendingPassword != nil && editable
-            let title = resume ? "Changement de mot de passe commencé" : kinds.first?.reason(item, r) ?? ""
-            let details = resume ? ["Cette fiche garde l'ancien jusqu'à ta confirmation."] : kinds.dropFirst().map { $0.reason(item, r) }
+            let change = kinds.contains(where: \.urgent)
+            // Un seul conseil sans urgence se suffit à lui-même ; sinon, les raisons sont dessous.
+            let alone = !resume && !change && kinds.count == 1
+            let title = resume ? "Changement commencé, à confirmer" : change ? "Mot de passe à changer" : alone ? kinds.first?.reason(item, r) ?? "" : "À corriger dans cette fiche"
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.body.weight(.semibold))
-                    ForEach(details, id: \.self) { Text($0).font(.subheadline).opacity(0.8) }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(title).font(.title3.weight(.semibold))
+                    if resume { Text("Cette fiche garde l'ancien mot de passe en attendant.").font(.subheadline) }
+                    else if !alone {
+                        ForEach(kinds) { k in
+                            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                                Circle().fill(Theme.pillInk.opacity(0.7)).frame(width: 5, height: 5).offset(y: -3).accessibilityHidden(true)
+                                Text(k.reason(item, r)).font(.subheadline)
+                            }
+                        }
+                    }
+                    if !editable { Text(model.readOnlyText).font(.subheadline).opacity(0.8) }
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
@@ -181,7 +195,9 @@ struct ItemDetailView: View {
                             Button("Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }.buttonStyle(CardButton(main: true))
                         } else {
                             if kinds.contains(where: \.changesPassword) {
-                                Button("Changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }.buttonStyle(CardButton(main: true))
+                                Button("Le changer") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }.buttonStyle(CardButton(main: true))
+                            } else if !kinds.allSatisfy({ $0 == .duplicate }) {
+                                Button("Corriger") { model.edit(item) }.buttonStyle(CardButton(main: true))
                             }
                             if let only = kinds.first, kinds.count == 1 {
                                 Button("Ignorer") { model.setIgnored(item, kind: only.rawValue, true) }.buttonStyle(CardButton())
@@ -332,54 +348,45 @@ private struct ModifiedFooter: View {
     }
 }
 
-/// Sécurité de connexion d'un identifiant, dans une carte : mot de passe, 2FA, clé d'accès. Une étape faite est une pastille
-/// violette avec une coche ; ce que le site permet d'ajouter est un « + », et le reste un rond en pointillé.
+/// Sécurité de connexion d'un identifiant : une carte claire à trois colonnes, mot de passe, code 2FA, clé d'accès. Une étape en
+/// place prend sa couleur ; ce que le site permet d'ajouter est un lien.
 struct SignInPath: View {
     @EnvironmentObject var model: AppModel
     let item: Item
     let security: SignInSecurity
     let canEdit: Bool
-    @State private var detail = false
     @Environment(\.openURL) private var openURL
 
-    private struct Step { let label: String; let on: Bool; let state: String }
+    private struct Step { let label: String; let symbol: String; let on: Bool; let color: Color; let state: String; let spoken: String }
 
     var body: some View {
         let offer = canEdit ? security.offer(ignored: item.ignored, passkeyFirst: true) : .nothing
         let steps = [
-            Step(label: "Mot de passe", on: security.hasPassword,
-                 state: security.hasPassword ? "Mot de passe enregistré" : "Pas de mot de passe"),
-            Step(label: "2FA", on: security.hasTwoFactor,
-                 state: security.hasTwoFactor ? "2FA activée" : offer == .twoFactor ? "2FA possible sur ce site" : "2FA non configurée"),
-            Step(label: "Clé d'accès", on: security.hasPasskey,
-                 state: security.hasPasskey ? "Clé d'accès enregistrée" : offer == .passkey ? "Clé d'accès possible sur ce site" : "Pas de clé d'accès"),
+            Step(label: "Mot de passe", symbol: "key.fill", on: security.hasPassword, color: Theme.stepPassword, state: security.hasPassword ? "En place" : "Aucun",
+                 spoken: security.hasPassword ? "Mot de passe : enregistré" : "Mot de passe : aucun"),
+            Step(label: "Code 2FA", symbol: "clock.fill", on: security.hasTwoFactor, color: Theme.stepTwoFactor,
+                 state: security.hasTwoFactor ? "En place" : security.twoFactorPossible ? "Possible ici" : "Aucun",
+                 spoken: security.hasTwoFactor ? "2FA : activée" : security.twoFactorPossible ? "2FA : possible sur ce site" : "2FA : non configurée"),
+            Step(label: "Clé d'accès", symbol: "person.badge.key.fill", on: security.hasPasskey, color: Theme.stepPasskey,
+                 state: security.hasPasskey ? "En place" : security.passkeyPossible ? "Possible ici" : "Aucune",
+                 spoken: security.hasPasskey ? "Clé d'accès : enregistrée" : security.passkeyPossible ? "Clé d'accès : possible sur ce site" : "Clé d'accès : aucune"),
         ]
-        VStack(alignment: .leading, spacing: 12) {
-            Button { withAnimation(.snappy) { detail.toggle() } } label: {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(security.title).font(.body.weight(.semibold))
-                        Spacer(minLength: 8)
-                        Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(Theme.quiet).rotationEffect(.degrees(detail ? 180 : 0))
-                    }
-                    if detail {
-                        Text(offer == .twoFactor ? "Ce site propose un code à usage unique : ajoute-le pour renforcer la connexion."
-                             : offer == .passkey ? "Ce site accepte les clés d'accès : crée-la dans ses réglages, rien à retenir ni à voler." : security.line)
-                            .font(.subheadline).foregroundStyle(Theme.quiet)
-                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .contentShape(Rectangle())
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(security.title).font(.body.weight(.semibold))
+                Text(offer == .passkey ? "Ce site accepte les clés d'accès : rien à retenir, rien à voler." : security.line).font(.subheadline).foregroundStyle(Theme.quiet)
             }
-            .buttonStyle(.plain)
-            HStack(alignment: .top, spacing: 6) {
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            HStack(alignment: .top, spacing: 12) {
                 step(steps[0], action: false)
                 step(steps[1], action: offer == .twoFactor)
                 step(steps[2], action: offer == .passkey, passkey: true)
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
-        .padding(16)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .card()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Sécurité de connexion : \(security.title)")
@@ -390,26 +397,25 @@ struct SignInPath: View {
         if ChangePasswordPage.canOpen(raw), let url = URL(string: raw.contains("://") ? raw : "https://" + raw) { openURL(url) }
     }
 
+    /// Barre de couleur, icône, nom et état.
     @ViewBuilder
     private func step(_ s: Step, action: Bool, passkey: Bool = false) -> some View {
-        let column = VStack(spacing: 7) {
-            ZStack {
-                if s.on {
-                    Circle().fill(Theme.idFill)
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-                } else {
-                    Circle().strokeBorder(action ? Theme.accent : Theme.quiet.opacity(0.7), style: StrokeStyle(lineWidth: 1.8, dash: [4, 3.5]))
-                    if action { Image(systemName: "plus").font(.system(size: 13, weight: .bold)).foregroundStyle(Theme.accent) }
-                }
+        let column = VStack(alignment: .leading, spacing: 10) {
+            Capsule().fill(s.on ? s.color : Theme.idleBar).frame(height: 4)
+            Image(systemName: s.symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(s.on ? Theme.stepInk : Theme.quiet)
+                .frame(width: 36, height: 36)
+                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(s.on ? s.color : Color.primary.opacity(0.07)))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(s.label).font(.footnote.weight(.semibold)).minimumScaleFactor(0.8)
+                Text(action ? "Ajouter" : s.state).font(.footnote.weight(action ? .semibold : .regular)).foregroundStyle(action ? Theme.accent : Theme.quiet).minimumScaleFactor(0.8)
             }
-            .frame(width: 30, height: 30)
-            Text(s.label).font(.footnote.weight(s.on || action ? .medium : .regular))
-                .foregroundStyle(s.on ? Color.primary : action ? Theme.accent : Theme.quiet).lineLimit(1).minimumScaleFactor(0.8)
+            .lineLimit(1)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
 
         if action && passkey {
-            Button(action: openSite) { column.frame(minHeight: 44).contentShape(Rectangle()) }
+            Button(action: openSite) { column }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Ajouter une clé d'accès")
                 .accessibilityHint("Ouvre le site : la clé d'accès se crée dans ses réglages de sécurité.")
@@ -418,7 +424,7 @@ struct SignInPath: View {
                     Button("Ne plus proposer", systemImage: "eye.slash") { model.setIgnored(item, kind: "passkey", true) }
                 }
         } else if action {
-            Button { model.edit(item) } label: { column.frame(minHeight: 44).contentShape(Rectangle()) }
+            Button { model.edit(item) } label: { column }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Activer la 2FA")
                 .accessibilityHint("Active la 2FA dans les réglages du site, puis ajoute son code dans cet élément.")
@@ -427,7 +433,7 @@ struct SignInPath: View {
                     Button("Ne plus proposer", systemImage: "eye.slash") { model.setIgnored(item, kind: "twofa", true) }
                 }
         } else {
-            column.accessibilityElement(children: .ignore).accessibilityLabel(s.state)
+            column.accessibilityElement(children: .ignore).accessibilityLabel(s.spoken)
         }
     }
 }
@@ -470,21 +476,20 @@ struct FieldRow: View {
     var isURL = false
     var strength = false
     @State private var revealed = false
-    /// « Copié » à la place du libellé pendant 1,5 s.
-    @State private var copied = false
 
+    private var key: String { model.pinKey(item.id, field) }
     private var url: URL? { isURL ? URL(string: value.contains("://") ? value : "https://" + value) : nil }
     private var hidden: Bool { secret && (!revealed || model.hidesSecrets) }
 
     var body: some View {
-        FieldFrame(label: label, copied: copied) { text } trailing: {
+        FieldFrame(label: label, copied: model.copied?.key == key) { text } trailing: {
             if strength && hidden { StrengthBadge(password: value) }   // affiché, le mot de passe a besoin de la place
             if secret && !model.hidesSecrets {
                 Button(revealed ? "Masquer" : "Afficher", systemImage: revealed ? "eye.slash" : "eye") { withAnimation(.snappy) { revealed.toggle() } }
                     .labelStyle(.iconOnly).foregroundStyle(Theme.quiet).buttonStyle(.plain)
                     .frame(width: 36, height: 44).contentShape(Rectangle())
             }
-            if url == nil { Image(systemName: "square.on.square").foregroundStyle(Theme.accent).frame(width: 32, height: 44).accessibilityHidden(true) }
+            if url == nil { CopyHint(key: key) }
         }
         .onTapGesture(perform: act)
         .contextMenu {
@@ -513,11 +518,7 @@ struct FieldRow: View {
 
     private func act() { if let url { openURL(url) } else { copy() } }
 
-    private func copy() {
-        model.copy(value, secret: secret, what: "\(Theme.capitalized(label)) copié")
-        withAnimation(.snappy) { copied = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { withAnimation(.snappy) { copied = false } }
-    }
+    private func copy() { model.copy(value, secret: secret, what: "\(Theme.capitalized(label)) copié", mark: key) }
 }
 
 private struct PinButton: View {
@@ -552,12 +553,13 @@ struct PasskeyRow: View {
                 if editable {
                     Menu {
                         Button("Supprimer la clé d'accès…", systemImage: "trash", role: .destructive) { confirm = true }
-                    } label: { Image(systemName: "person.badge.key").foregroundStyle(Theme.quiet).frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    } label: { Image(systemName: "person.badge.key.fill").foregroundStyle(Theme.passkeyInk).frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Options de la clé d'accès")
                 } else {
-                    Image(systemName: "person.badge.key").foregroundStyle(Theme.quiet).frame(width: 40).accessibilityHidden(true)
+                    Image(systemName: "person.badge.key.fill").foregroundStyle(Theme.passkeyInk).frame(width: 40).accessibilityHidden(true)
                 }
             }
+            .background(Theme.passkeyGlow.padding(.leading, -16).padding(.trailing, -10))
             .confirmationDialog("Supprimer la clé d'accès ?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("Supprimer", role: .destructive, action: remove)
             } message: { Text("Tu ne pourras plus te connecter à \(key.rpId) avec cette clé. Retire-la aussi dans les réglages du site.") }
@@ -586,9 +588,10 @@ struct TotpRow: View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let r = try? Totp.code(raw, at: ctx.date)
             let period = (try? Totp.parse(raw).period) ?? 30
-            FieldFrame(label: label) {
+            FieldFrame(label: label, copied: model.copied?.key == key) {
                 if let r {
-                    Text(model.hidesSecrets ? "••• •••" : Theme.spaced(r.code)).font(.system(.title3, design: .monospaced).weight(.semibold))
+                    Text(model.hidesSecrets ? "••• •••" : Theme.spaced(r.code)).font(.title3.weight(.semibold)).monospacedDigit().tracking(0.6)
+                        .modifier(RollingDigits(value: r.code))
                 } else {
                     Text("Clé 2FA illisible").foregroundStyle(Theme.alert)
                 }
@@ -601,9 +604,10 @@ struct TotpRow: View {
                             .rotationEffect(.degrees(-90))
                         Text("\(r.secondsLeft)").font(.caption2.monospacedDigit())
                     }
-                    .frame(width: 30, height: 30).padding(.trailing, 5)
+                    .frame(width: 30, height: 30)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(r.secondsLeft) secondes restantes")
+                    CopyHint(key: key)
                 }
             }
             .onTapGesture { copy() }
@@ -618,7 +622,8 @@ struct TotpRow: View {
         .accessibilityAction(named: "Copier", copy)
     }
 
-    private func copy() { if let now = try? Totp.code(raw) { model.copy(now.code, secret: true, what: "Code copié") } }
+    private var key: String { model.pinKey(item.id, field) }
+    private func copy() { if let now = try? Totp.code(raw) { model.copy(now.code, secret: true, what: "Code copié", mark: key) } }
 }
 
 /// Valeur en grand, caractère par caractère numéroté (chiffres en bleu, symboles en rouge), comme « Afficher en

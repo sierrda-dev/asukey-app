@@ -46,6 +46,45 @@ enum Theme {
     static let warn = dynamic(light: 0xA86400, dark: 0xF0A72E)
     static let good = dynamic(light: 0x1A8A2E, dark: 0x3CC56E)
 
+    // Couleurs de la 1.0.1, les mêmes que sous Windows et sur Mac : une teinte par rubrique, éclaircie en sombre.
+    static let hueHome: UInt32 = 0x0570EB, hueAll: UInt32 = 0x6A45F5, hueFavorites: UInt32 = 0xE08600, hueSentinel: UInt32 = 0x12924A
+    static let hueArchive: UInt32 = 0xB4581B, hueTrash: UInt32 = 0xD92D3A, hueOther: UInt32 = 0x0A8AA6
+    private static let hues: [UInt32] = [0x0570EB, 0x6A45F5, 0x12924A, 0xE08600, 0xD6336C, 0x0A8AA6, 0xB4581B]
+    static func cycle(_ i: Int) -> UInt32 { hues[((i % hues.count) + hues.count) % hues.count] }
+
+    /// Icône posée sur la page : la teinte, mêlée d'un tiers de blanc en sombre.
+    static func glyph(_ hue: UInt32) -> Color { dynamic(light: hue, dark: mix(hue, 0xFFFFFF, 0.35)) }
+
+    /// `part` de `other` dans `base`.
+    static func mix(_ base: UInt32, _ other: UInt32, _ part: Double) -> UInt32 {
+        var out: UInt32 = 0
+        for shift in [UInt32(16), 8, 0] {
+            let a = Double((base >> shift) & 0xff), b = Double((other >> shift) & 0xff)
+            out |= UInt32((a + (b - a) * part).rounded()) << shift
+        }
+        return out
+    }
+
+    static let menuPlate = dynamic(light: 0xFFFFFF, dark: 0x2C2D31)
+    static let menuLine = dynamic(light: 0xD9DDE6, dark: 0x45474E)
+    /// Temps restant d'un code 2FA épinglé.
+    static let spark = hex("#FFD21F")
+    /// Champ épinglé : le bleu d'asukey, un rien plus sombre pour le texte blanc.
+    static let pinFill = hex("#0567D8")
+
+    // Les trois étapes de la sécurité de connexion.
+    static let stepPassword = hex("#F08C1A")
+    static let stepTwoFactor = hex("#F2C230")
+    static let stepPasskey = hex("#3CB867")
+    static let stepInk = hex("#1F1604")
+    static let idleBar = dynamic(light: 0xB4B8C0, dark: 0x5E626B)
+    /// Lueur rose puis violette, à droite d'une clé d'accès.
+    static let passkeyGlow = LinearGradient(stops: [
+        .init(color: tile, location: 0.3), .init(color: dynamic(light: 0xFFEDF3, dark: 0x3C2D36), location: 0.62),
+        .init(color: dynamic(light: 0xE4DEFF, dark: 0x382B6D), location: 1),
+    ], startPoint: .leading, endPoint: .trailing)
+    static let passkeyInk = dynamic(light: 0x6A45F5, dark: 0xB3A2FF)
+
     /// Pastille posée sur le compte : hors ligne, ou enregistrement en attente.
     static let waiting = hex("#F08C1A")
 
@@ -124,22 +163,39 @@ enum Theme {
     static func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
 
     /// Teinte stable tirée d'un nom, la même que sous Windows (Theme.FromText) : un site garde sa couleur partout.
-    static func ink(from text: String) -> Color {
+    private static func base(_ text: String) -> UInt32 {
         var h: Int32 = 0
         for u in text.lowercased().utf16 { h = h &* 31 &+ Int32(u) }
-        let hue = Double(abs(Int(h) % 360)) / 360
-        return Color(uiColor: UIColor { t in
-            t.userInterfaceStyle == .dark ? UIColor(hue: hue, saturation: 0.35, brightness: 0.92, alpha: 1)
-                : UIColor(hue: hue, saturation: 0.75, brightness: 0.45, alpha: 1)
-        })
+        let deg = Double(abs(Int(h) % 360))
+        let c = (1 - abs(2 * 0.48 - 1)) * 0.55
+        let x = c * (1 - abs((deg / 60).truncatingRemainder(dividingBy: 2) - 1))
+        let m = 0.48 - c / 2
+        let rgb: [Double]
+        switch deg {
+        case ..<60: rgb = [c, x, 0]
+        case ..<120: rgb = [x, c, 0]
+        case ..<180: rgb = [0, c, x]
+        case ..<240: rgb = [0, x, c]
+        case ..<300: rgb = [x, 0, c]
+        default: rgb = [c, 0, x]
+        }
+        var out: UInt32 = 0
+        for v in rgb { out = (out << 8) | UInt32(((v + m) * 255).rounded()) }
+        return out
     }
 
-    /// Deux premières lettres du titre (« Je » pour Jellyfin), comme 1Password.
+    /// Tuile d'un élément sans logo : fond léger et encre plus foncée (plus claire en sombre), tirés de son nom.
+    static func tint(from text: String) -> (fill: Color, ink: Color) {
+        let b = base(text)
+        return (dynamic(light: mix(b, 0xFFFFFF, 0.84), dark: mix(b, 0x1B1C21, 0.68)), dynamic(light: mix(b, 0x000000, 0.28), dark: mix(b, 0xFFFFFF, 0.5)))
+    }
+
+    /// Initiales de deux mots (« NM » pour Nébula Mail), sinon les deux premières lettres (« Je » pour Jellyfin).
     static func initials(_ title: String) -> String {
-        let letters = title.filter { $0.isLetter || $0.isNumber }
-        guard let first = letters.first else { return "?" }
-        let second = letters.dropFirst().first.map { String($0).lowercased() } ?? ""
-        return String(first).uppercased() + second
+        let words = title.replacingOccurrences(of: "www.", with: "").split { !$0.isLetter && !$0.isNumber }
+        guard let first = words.first, let a = first.first else { return "?" }
+        if words.count > 1, let b = words[1].first { return String(a).uppercased() + String(b).uppercased() }
+        return String(a).uppercased() + first.dropFirst().prefix(1).lowercased()
     }
 }
 
@@ -149,12 +205,11 @@ extension EnvironmentValues {
 }
 
 /// Tuile d'un élément : logo du site quand il est connu (téléchargé depuis le site lui-même), sinon deux lettres ou
-/// l'icône de la catégorie sur une tuile neutre. La couleur vient des logos.
+/// l'icône de la catégorie, sur une tuile teintée d'après le nom.
 struct ItemIcon: View {
     let item: Item
     var size: CGFloat = 40
     @State private var logo: UIImage?
-    @Environment(\.onCard) private var onCard
     @AppStorage(SiteLogos.settingKey) private var logosOn = true
 
     var body: some View {
@@ -165,13 +220,14 @@ struct ItemIcon: View {
                     .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous).strokeBorder(Theme.hairline, lineWidth: 0.5))
             } else if item.category == .login || item.category == .password {
+                let tint = Theme.tint(from: item.title)
                 RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-                    .fill(onCard ? Theme.inset : Theme.tile)
+                    .fill(tint.fill)
                     .frame(width: size, height: size)
                     .overlay {
                         Text(Theme.initials(item.title))
-                            .font(.system(size: size * 0.36, weight: .semibold))
-                            .foregroundStyle(Theme.ink(from: item.title))
+                            .font(.system(size: size * 0.38, weight: .semibold))
+                            .foregroundStyle(tint.ink)
                     }
             } else {
                 CategoryIcon(category: item.category, size: size)
@@ -187,15 +243,17 @@ struct ItemIcon: View {
     }
 }
 
-/// Icône d'une rubrique ou d'un réglage : symbole sur un rond gris, sans couleur.
+/// Icône d'une rubrique ou d'un réglage : symbole sur un rond, gris ou dans sa teinte.
 struct SoftIcon: View {
     let symbol: String
     var size: CGFloat = 36
+    var hue: UInt32?
 
     var body: some View {
-        Circle().fill(Color.primary.opacity(0.07))
+        let tint = hue.map(Theme.glyph)
+        Circle().fill(tint?.opacity(0.13) ?? Color.primary.opacity(0.07))
             .frame(width: size, height: size)
-            .overlay(Image(systemName: symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(Color.primary))
+            .overlay(Image(systemName: symbol).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(tint ?? Color.primary))
             .accessibilityHidden(true)
     }
 }
@@ -261,16 +319,16 @@ struct StrengthBadge: View {
     }
 }
 
-/// Tuile d'une catégorie : neutre, comme les tuiles d'éléments.
+/// Tuile d'une catégorie, dans sa teinte.
 struct CategoryIcon: View {
     let category: Category
     var size: CGFloat = 30
-    @Environment(\.onCard) private var onCard
     var body: some View {
+        let tint = Theme.tint(from: category.label)
         RoundedRectangle(cornerRadius: Theme.tileRadius(size), style: .continuous)
-            .fill(onCard ? Theme.inset : Theme.tile)
+            .fill(tint.fill)
             .frame(width: size, height: size)
-            .overlay(Image(systemName: Theme.symbol(category)).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(Color.primary))
+            .overlay(Image(systemName: Theme.symbol(category)).font(.system(size: size * 0.42, weight: .medium)).foregroundStyle(tint.ink))
     }
 }
 

@@ -117,8 +117,15 @@ extension AppModel {
     // MARK: Sentinelle : alertes ignorées
 
     func setIgnored(_ item: Item, kind: String, _ on: Bool) {
-        if on && kind == "breached" { breached?.remove(item.id) }
-        perform(on ? "Alerte ignorée pour « \(item.title) »" : "Alerte de nouveau signalée") { try $0.setIgnored(item.id, kind: kind, on) }
+        let id = item.id
+        guard on else { perform("Alerte de nouveau signalée") { try $0.setIgnored(id, kind: kind, false) }; return }
+        guard perform(nil, { try $0.setIgnored(id, kind: kind, true) }) else { return }
+        let leaked = kind == "breached" && breached?.remove(id) != nil
+        guard !pendingSave else { return }   // « Pas encore enregistré » est déjà affiché
+        show(kind == "twofa" || kind == "passkey" ? "Suggestion ignorée" : "Alerte ignorée", undo: { [weak self] in
+            self?.perform(nil) { try $0.setIgnored(id, kind: kind, false) }
+            if leaked { self?.breached?.insert(id) }
+        })
     }
 
     // MARK: Changer un mot de passe pas à pas

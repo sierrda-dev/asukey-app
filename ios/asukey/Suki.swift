@@ -205,6 +205,10 @@ private struct SukiMouth: View {
 
 /// Réglages › Apparence › Suki : là, ou jamais.
 enum Suki {
+    /// Faux depuis la 1.0.1 (comme sur Mac et Windows) : ni visage, ni nom, ni réglage. Son code reste là pour une prochaine
+    /// version ; `true` la remet partout, les textes du premier démarrage restent neutres. Siri : son nom est à remettre dans
+    /// Config/asukey-Info.plist (INAlternativeAppNames).
+    static let available = false
     static let key = "suki"
     /// Avant la 1.0.1, il y avait aussi « click » (sur demande) : elle est là, comme avec « always ».
     static let always = "always", never = "never"
@@ -222,13 +226,23 @@ enum Suki {
     static func overhang(_ width: CGFloat) -> CGFloat { width * 14.7 / 120 }
 
     /// Réglage en vigueur.
-    static var mode: String { UserDefaults.standard.string(forKey: key) ?? always }
+    static var mode: String { available ? UserDefaults.standard.string(forKey: key) ?? always : never }
     /// Faux quand Suki est masquée : les textes ne parlent plus à la première personne.
     static var present: Bool { mode != never }
 
     /// Sur iPhone, la barre d'onglets est en bas ; sur iPad, en haut ; sur iPhone Duo, elle peut être sur le côté.
     static func dockBottom(_ h: UserInterfaceSizeClass?, _ v: UserInterfaceSizeClass?, _ bar: HorizontalEdge?) -> CGFloat {
         bar == nil && (h == .compact || v == .compact) ? 64 : 18
+    }
+}
+
+/// Réglage en vigueur, suivi par les vues.
+@propertyWrapper
+struct SukiMode: DynamicProperty {
+    @AppStorage(Suki.key) private var stored = Suki.always
+    var wrappedValue: String {
+        get { Suki.available ? stored : Suki.never }
+        nonmutating set { stored = newValue }
     }
 }
 
@@ -277,7 +291,7 @@ struct SukiAdvice: Equatable {
 /// qui restent sans visage quand elle n'est pas là. Un seul visage à la fois.
 struct SukiDock: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var mode = Suki.always
+    @SukiMode private var mode
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
     @Environment(\.barEdge) private var bar
