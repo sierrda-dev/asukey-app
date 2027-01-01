@@ -42,6 +42,7 @@ public static class Runner
     public static async Task<int> Main(string[] args)
     {
         var filter = args.FirstOrDefault();
+        Asukey.Core.L10n.Strings.Language = "fr"; // textes attendus par les tests, quelle que soit la langue de la machine
         // Dérivations au réglage de base (64 Mio) : sinon chaque coffre de test coûterait jusqu'à 256 Mio (0.1.5).
         Asukey.Core.Vault.Kdf.TargetOverride = Asukey.Core.Vault.Kdf.Default;
         var tests = typeof(Runner).Assembly.GetTypes()

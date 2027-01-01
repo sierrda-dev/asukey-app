@@ -1,9 +1,9 @@
-using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Asukey.Core.Crypto;
+using Asukey.Core.L10n;
 using Asukey.Core.Vault;
 
 namespace Asukey.Core.Tools;
@@ -58,12 +58,19 @@ public static class SecureSend
         }
         CryptographicOperations.ZeroMemory(contentKey);
         var blob = new JsonObject { ["v"] = 2, ["it"] = Iterations, ["iv"] = Enc.B64(iv), ["ct"] = Enc.B64([.. ct, .. tag]), ["exp"] = expires.ToUnixTimeMilliseconds(), ["keys"] = keys };
+        // La page est dans la langue de l'expéditeur : empreinte du script recalculée, donc.
+        var script = ScriptTexts.Aggregate(Script, (s, fr) => s.Replace("%" + fr + "%", JsonSerializer.Serialize(Strings.T(fr)), StringComparison.Ordinal));
+        var until = expires.ToLocalTime().ToString(Strings.T("d MMMM yyyy 'à' HH:mm"), Strings.Culture);
         var html = Template
-            .Replace("%%CSP%%", ScriptHash, StringComparison.Ordinal)
-            .Replace("%%SCRIPT%%", Script, StringComparison.Ordinal)
+            .Replace("%%CSP%%", Convert.ToBase64String(SHA256.HashData(Enc.Utf8(script))), StringComparison.Ordinal)
+            .Replace("%%SCRIPT%%", script, StringComparison.Ordinal)
+            .Replace("%%LANG%%", Strings.Language, StringComparison.Ordinal)
+            .Replace("%%TITLE%%", Strings.T("Envoi sécurisé asukey"), StringComparison.Ordinal)
+            .Replace("%%HEAD%%", Strings.T("Envoi sécurisé"), StringComparison.Ordinal)
+            .Replace("%%CODE%%", Strings.T("Code"), StringComparison.Ordinal)
+            .Replace("%%OPEN%%", Strings.T("Déchiffrer"), StringComparison.Ordinal)
             .Replace("%%BLOB%%", blob.ToJsonString(), StringComparison.Ordinal)
-            .Replace("%%EXP%%", expires.ToLocalTime().ToString("d MMMM yyyy 'à' HH:mm", new CultureInfo("fr-FR")), StringComparison.Ordinal)
-            .Replace("%%SENDER%%", WebUtility.HtmlEncode(sender), StringComparison.Ordinal);
+            .Replace("%%INTRO%%", Strings.T("De la part de {0}. Disponible jusqu'au {1}. Saisis le code reçu séparément.", WebUtility.HtmlEncode(sender), until), StringComparison.Ordinal);
         return new SendPackage(html, codes, expires);
     }
 
@@ -113,35 +120,41 @@ public static class SecureSend
         return JsonNode.Parse(plain, documentOptions: new JsonDocumentOptions())!.AsObject();
     }
 
-    private static readonly string ScriptHash = Convert.ToBase64String(SHA256.HashData(Enc.Utf8(Script)));
+    /// <summary>Textes du script, entre « % » dans <see cref="Script"/> ; remplacés par une chaîne JavaScript échappée.</summary>
+    private static readonly string[] ScriptTexts =
+    [
+        "Cet envoi a expiré. Demande un nouvel envoi à l'expéditeur.", "Déchiffrement…", "Code incorrect.",
+        "Copie ces informations dans ton gestionnaire de mots de passe, puis supprime ce fichier.",
+        "Afficher", "Masquer", "Copier", "Copié", "Copie impossible",
+    ];
 
     private const string Script = """
 (()=>{const B=JSON.parse(document.getElementById('blob').textContent);const $=id=>document.getElementById(id);
 const u=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));const te=new TextEncoder();
 $('f').addEventListener('submit',async ev=>{ev.preventDefault();$('e').textContent='';
-if(Date.now()>B.exp){$('e').textContent="Cet envoi a expiré. Demande un nouvel envoi à l'expéditeur.";return;}
-const code=$('c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');$('e').textContent='Déchiffrement…';
+if(Date.now()>B.exp){$('e').textContent=%Cet envoi a expiré. Demande un nouvel envoi à l'expéditeur.%;return;}
+const code=$('c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');$('e').textContent=%Déchiffrement…%;
 try{const k0=await crypto.subtle.importKey('raw',te.encode(code),'PBKDF2',false,['deriveKey']);
 let p=null;for(const K of B.keys){try{const kk=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:u(K.salt),iterations:B.it},k0,{name:'AES-GCM',length:256},false,['decrypt']);
 const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(K.iv),additionalData:te.encode('coffre-send-key')},kk,u(K.wk));
 const ck=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
 p=await crypto.subtle.decrypt({name:'AES-GCM',iv:u(B.iv),additionalData:te.encode('coffre-send-v2')},ck,u(B.ct));break;}catch(_){}}
 if(!p)throw new Error('code');
-show(JSON.parse(new TextDecoder().decode(p)));}catch(_){$('e').textContent='Code incorrect.';}});
+show(JSON.parse(new TextDecoder().decode(p)));}catch(_){$('e').textContent=%Code incorrect.%;}});
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;};
-function show(d){const m=$('app');m.replaceChildren(el('h1',null,d.title),el('p',null,'Copie ces informations dans ton gestionnaire de mots de passe, puis supprime ce fichier.'));
+function show(d){const m=$('app');m.replaceChildren(el('h1',null,d.title),el('p',null,%Copie ces informations dans ton gestionnaire de mots de passe, puis supprime ce fichier.%));
 for(const f of d.fields){const b=el('div','f');const c=el('code',null,f.secret?'••••••••':f.value);b.append(el('small',null,f.label),c);
-if(f.secret){const r=el('button',null,'Afficher');r.type='button';r.onclick=()=>{const v=c.textContent===f.value;c.textContent=v?'••••••••':f.value;r.textContent=v?'Afficher':'Masquer';};b.append(r,' ');}
-const cp=el('button',null,'Copier');cp.type='button';cp.onclick=()=>navigator.clipboard.writeText(f.value).then(()=>{cp.textContent='Copié';setTimeout(()=>cp.textContent='Copier',1500);},()=>{cp.textContent='Copie impossible';});b.append(cp);m.append(b);}
+if(f.secret){const r=el('button',null,%Afficher%);r.type='button';r.onclick=()=>{const v=c.textContent===f.value;c.textContent=v?'••••••••':f.value;r.textContent=v?%Afficher%:%Masquer%;};b.append(r,' ');}
+const cp=el('button',null,%Copier%);cp.type='button';cp.onclick=()=>navigator.clipboard.writeText(f.value).then(()=>{cp.textContent=%Copié%;setTimeout(()=>cp.textContent=%Copier%,1500);},()=>{cp.textContent=%Copie impossible%;});b.append(cp);m.append(b);}
 if(d.note)m.append(el('div','f note',d.note));}})();
 """;
 
     private const string Template = """
 <!DOCTYPE html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="%%LANG%%"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-%%CSP%%'; style-src 'unsafe-inline'">
 <meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
-<title>Envoi sécurisé asukey</title>
+<title>%%TITLE%%</title>
 <style>
 :root{color-scheme:light dark;--bg:#f6f7fb;--card:#fff;--fg:#14161c;--mut:#667;--acc:#1a6ef5;--bd:#e3e5ec}
 @media(prefers-color-scheme:dark){:root{--bg:#111318;--card:#1a1d24;--fg:#eceef3;--mut:#9aa;--bd:#2a2e38}}
@@ -153,8 +166,8 @@ button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:10px;backg
 .f{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-bottom:10px}.f small{color:var(--mut);display:block}.f code{font:15px ui-monospace,Consolas,monospace;word-break:break-all}
 .f button{width:auto;margin:6px 0 0;padding:5px 12px;font-size:13px}.err{color:#d33;margin-top:10px;min-height:1.4em}.note{white-space:pre-wrap;color:inherit}
 </style></head><body><main id="app">
-<h1>Envoi sécurisé</h1><p>De la part de %%SENDER%%. Disponible jusqu'au %%EXP%%. Saisis le code reçu séparément.</p>
-<form id="f"><label for="c">Code</label><input id="c" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>Déchiffrer</button><div class="err" id="e" role="alert"></div></form>
+<h1>%%HEAD%%</h1><p>%%INTRO%%</p>
+<form id="f"><label for="c">%%CODE%%</label><input id="c" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button>%%OPEN%%</button><div class="err" id="e" role="alert"></div></form>
 </main>
 <script id="blob" type="application/json">%%BLOB%%</script>
 <script>%%SCRIPT%%</script>

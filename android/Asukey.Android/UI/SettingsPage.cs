@@ -610,10 +610,10 @@ sealed class SettingsPage
         }
         Toggle(look, T("Logos des sites"), T("Téléchargés depuis chaque site, sans service tiers"), Resource.Drawable.ms_language_fill, App.Settings.SiteLogos,
             on => { App.Settings.SiteLogos = on; App.SaveSettings(); if (!on) SiteLogos.Clear(); App.RaiseChanged(); }, Tint.Look);
-        look.Add(Ui.Row(c, T("Langue"), App.Settings.Language switch { "fr" => "Français", "en" => "English", _ => T("Selon le système") }, Resource.Drawable.ms_translate_fill, null, async () =>
+        look.Add(Ui.Row(c, T("Langue"), App.Settings.Language switch { "fr" => "Français", "en" => "English", "es" => "Español", _ => T("Selon le système") }, Resource.Drawable.ms_translate_fill, null, async () =>
         {
-            var opts = new[] { "", "fr", "en" };
-            var i = await Ui.ChoiceAsync(c, T("Langue"), [T("Selon le système"), "Français", "English"], Array.IndexOf(opts, App.Settings.Language));
+            var opts = new[] { "", "fr", "en", "es" };
+            var i = await Ui.ChoiceAsync(c, T("Langue"), [T("Selon le système"), "Français", "English", "Español"], Array.IndexOf(opts, App.Settings.Language));
             if (i < 0) return;
             App.Settings.Language = opts[i]; App.SaveSettings();
             L10n.Apply(App.Settings.Language);

@@ -35,16 +35,18 @@ $gecko = $firefox.browser_specific_settings.gecko
 if (-not $gecko.id -or $gecko.id -like '*.local') { Problem 'manifest.firefox.json : identifiant Firefox (gecko.id) définitif requis.' }
 if (-not $gecko.data_collection_permissions) { Problem 'manifest.firefox.json : data_collection_permissions obligatoire pour une nouvelle extension Firefox.' }
 
-# Traductions : mêmes clés en français et en anglais, et chaque __MSG_xxx__ des manifestes existe.
+# Traductions : mêmes clés en français, en anglais et en espagnol, et chaque __MSG_xxx__ des manifestes existe.
 $fr = Get-Content (Join-Path $ext '_locales\fr\messages.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $en = Get-Content (Join-Path $ext '_locales\en\messages.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$es = Get-Content (Join-Path $ext '_locales\es\messages.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $frKeys = @($fr.PSObject.Properties.Name); $enKeys = @($en.PSObject.Properties.Name)
-$missing = @($frKeys | Where-Object { $enKeys -notcontains $_ }) + @($enKeys | Where-Object { $frKeys -notcontains $_ })
+$esKeys = @($es.PSObject.Properties.Name)
+$missing = @($frKeys | Where-Object { $enKeys -notcontains $_ -or $esKeys -notcontains $_ }) + @(@($enKeys) + @($esKeys) | Where-Object { $frKeys -notcontains $_ })
 if ($missing.Count) { Problem "Traductions incomplètes : $($missing -join ', ')" }
 foreach ($k in [regex]::Matches((Get-Content (Join-Path $ext 'manifest.json') -Raw), '__MSG_(\w+)__') | ForEach-Object { $_.Groups[1].Value }) {
     if ($frKeys -notcontains $k) { Problem "Message $k absent des traductions." }
 }
-foreach ($lang in @(@{ n = 'fr'; d = $fr }, @{ n = 'en'; d = $en })) {
+foreach ($lang in @(@{ n = 'fr'; d = $fr }, @{ n = 'en'; d = $en }, @{ n = 'es'; d = $es })) {
     if ($lang.d.extName.message.Length -gt 75) { Problem "Nom de l'extension ($($lang.n)) : 75 caractères au plus." }
     if ($lang.d.extDesc.message.Length -gt 132) { Problem "Description ($($lang.n)) : 132 caractères au plus." }
 }

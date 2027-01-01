@@ -5,27 +5,28 @@ namespace Asukey.Droid;
 
 /// <summary>
 /// Textes de l'interface : la même table que Windows (Asukey.Core › Strings, clé = texte français tel qu'écrit dans
-/// le code), complétée par les quelques textes propres à Android (<see cref="AndroidEn"/>). Un texte sans
+/// le code), complétée par les quelques textes propres à Android (<see cref="AndroidEn"/>, <see cref="AndroidEs"/>). Un texte sans
 /// traduction reste en français, comme sur Windows.
 /// </summary>
 static partial class L10n
 {
     public static string T(string fr)
     {
-        if (Strings.Language != "en") return fr;
-        if (Strings.HasEnglish(fr)) return Strings.T(fr);
-        return AndroidEn.TryGetValue(fr, out var en) ? en : fr;
+        if (Strings.Language == "fr") return fr;
+        var spanish = Strings.Language == "es";
+        // Le texte propre à Android d'abord : la table commune peut porter la même clé avec un autre sens.
+        if ((spanish ? AndroidEs : AndroidEn).TryGetValue(fr, out var own)) return own;
+        return (spanish ? Strings.HasSpanish(fr) : Strings.HasEnglish(fr)) ? Strings.T(fr) : fr;
     }
 
     public static string T(string fr, params object[] args) => string.Format(Strings.Culture, T(fr), args);
 
     public static CultureInfo Culture => Strings.Culture;
 
-    /// <summary>Langue de l'app : celle choisie dans Réglages, sinon celle du téléphone (français ou anglais).</summary>
+    /// <summary>Langue de l'app : celle choisie dans Réglages, sinon celle du téléphone (français, espagnol, sinon anglais).</summary>
     public static void Apply(string? setting)
     {
-        var lang = string.IsNullOrEmpty(setting) ? Java.Util.Locale.Default.Language : setting;
-        Strings.Language = lang == "fr" ? "fr" : "en";
+        Strings.Language = Strings.For(string.IsNullOrEmpty(setting) ? Java.Util.Locale.Default.Language : setting);
     }
 
     public static string Date(long unixMs) => unixMs <= 0 ? "—" :

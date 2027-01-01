@@ -15,10 +15,10 @@ public static class HotKeyText
             switch (raw.ToUpperInvariant())
             {
                 case "CTRL": case "CONTROL": mods |= Control; break;
-                case "SHIFT": case "MAJ": mods |= Shift; break;
+                case "SHIFT": case "MAJ": case "MAYÚS": case "MAYUS": mods |= Shift; break;
                 case "ALT": mods |= Alt; break;
                 case "WIN": mods |= Win; break;
-                case "SPACE": case "ESPACE": vk = 0x20; break;
+                case "SPACE": case "ESPACE": case "ESPACIO": vk = 0x20; break;
                 case var k when k.Length == 1 && char.IsAsciiLetterOrDigit(k[0]): vk = k[0]; break;
                 default: return null;
             }
@@ -39,11 +39,15 @@ public static class HotKeyText
         return string.Join('+', parts);
     }
 
-    /// <summary>Raccourci tel qu'on le lit sur le clavier : « Ctrl+Maj+Espace » en français, « Ctrl+Shift+Space » en anglais.</summary>
+    /// <summary>Raccourci tel qu'on le lit sur le clavier : « Ctrl+Maj+Espace » en français, « Ctrl+Shift+Space » en anglais, « Ctrl+Mayús+Espacio » en espagnol.</summary>
     public static string Display(string text, string language)
     {
         var keys = Normalize(text) ?? text;
-        return language == "en" ? keys
-            : keys.Replace("Shift", "Maj", StringComparison.Ordinal).Replace("Space", "Espace", StringComparison.Ordinal);
+        return language switch
+        {
+            "en" => keys,
+            "es" => keys.Replace("Shift", "Mayús", StringComparison.Ordinal).Replace("Space", "Espacio", StringComparison.Ordinal),
+            _ => keys.Replace("Shift", "Maj", StringComparison.Ordinal).Replace("Space", "Espace", StringComparison.Ordinal),
+        };
     }
 }

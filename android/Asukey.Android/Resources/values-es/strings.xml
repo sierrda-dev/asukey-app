@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="provider_subtitle">Contraseñas y passkeys</string>
+  <string name="tile_generator">Contraseña</string>
+  <string name="tile_generate">Generar</string>
+</resources>

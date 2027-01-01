@@ -182,9 +182,8 @@ internal sealed partial class SukiWindow
     {
         var text = _box?.Text.Trim() ?? "";
         if (text.Length == 0) return AtHand(s);
-        var english = Language == "en";
         // Une ou deux lettres : la recherche ordinaire suffit.
-        var ask = text.Length > 2 ? SukiAsk.Understand(text, s.Items, english) : null;
+        var ask = text.Length > 2 ? SukiAsk.Understand(text, s.Items, Language) : null;
         var one = ask is { Ids.Count: 1 } ? s.Get(ask.Ids[0]) : null;
         switch (ask?.Intent)
         {
@@ -193,7 +192,7 @@ internal sealed partial class SukiWindow
             case SukiIntent.NoCode when one != null: return (T("{0} n'a pas de code", TitleOf(one)), [OpenRow(one, T("Active la 2FA sur le site, puis ajoute la clé ici"))]);
             case SukiIntent.Several:
                 var found = ask.Ids.Select(s.Get).OfType<VaultItem>().ToList();
-                return (Count(found.Count), [.. found.Select(it => SukiAsk.Choose(it, text, english).Intent switch
+                return (Count(found.Count), [.. found.Select(it => SukiAsk.Choose(it, text, Language).Intent switch
                 {
                     SukiIntent.Code => CodeRow(it),
                     SukiIntent.Change => ChangeRow(s, it),

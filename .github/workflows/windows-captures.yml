@@ -5,6 +5,12 @@ name: Captures Windows
 
 on:
   workflow_dispatch:
+    inputs:
+      language:
+        description: Langue de l'app dans les captures
+        type: choice
+        options: [fr, en, es]
+        default: fr
   pull_request:
     paths: ['src/Asukey.App/**', '.github/workflows/windows-captures.yml']
 
@@ -37,11 +43,13 @@ jobs:
           Start-Sleep 2; Get-DisplayResolution
       - name: Capturer en clair et en sombre
         shell: pwsh
+        env:
+          CAPTURE_LANGUAGE: ${{ inputs.language || 'fr' }}
         run: |
           foreach ($theme in 'light', 'dark') {
             $dir = "$PWD\out\captures\$theme"; New-Item -ItemType Directory -Force $dir | Out-Null
             $settings = "$PWD\out\reglages-$theme.json"
-            '{"theme":"' + $theme + '","language":"fr","browserBridge":false,"navTipsShown":true,"backupFrequency":"off","siteLogos":false,"hideFromCapture":false,"autoLockMinutes":0,"lockOnSessionLock":false}' | Set-Content $settings -Encoding utf8
+            '{"theme":"' + $theme + '","language":"' + $env:CAPTURE_LANGUAGE + '","browserBridge":false,"navTipsShown":true,"backupFrequency":"off","siteLogos":false,"hideFromCapture":false,"autoLockMinutes":0,"lockOnSessionLock":false}' | Set-Content $settings -Encoding utf8
             $env:ASUKEY_SETTINGS = $settings; $env:ASUKEY_CAPTURES = $dir
             $p = Start-Process out\captures-app\asukey.exe -PassThru; $null = $p.Handle
             $ended = $p.WaitForExit(420000)

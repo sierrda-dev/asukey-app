@@ -1,0 +1,573 @@
+{
+  "extName": {
+    "message": "asukey: gestor de contraseñas"
+  },
+  "extDesc": {
+    "message": "Rellena tus credenciales, guarda tus cuentas nuevas y usa tus passkeys con la aplicación asukey para Windows."
+  },
+  "badgeTitle": {
+    "message": "Rellenar con asukey"
+  },
+  "notPaired": {
+    "message": "Vincula este navegador en asukey"
+  },
+  "notRunning": {
+    "message": "asukey no está abierto"
+  },
+  "locked": {
+    "message": "asukey está bloqueado"
+  },
+  "unlockToFill": {
+    "message": "Desbloquea asukey para rellenar este formulario."
+  },
+  "cancel": {
+    "message": "Cancelar"
+  },
+  "open": {
+    "message": "Abrir asukey"
+  },
+  "generate": {
+    "message": "Generar una contraseña"
+  },
+  "fillTitle": {
+    "message": "Rellenar con asukey"
+  },
+  "noLogin": {
+    "message": "Ninguna credencial para $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noLoginText": {
+    "message": "asukey te propondrá guardar la credencial cuando inicies sesión."
+  },
+  "fillFailed": {
+    "message": "No se ha podido rellenar"
+  },
+  "otpTitle": {
+    "message": "Código de verificación"
+  },
+  "noOtp": {
+    "message": "Ningún código 2FA para este sitio"
+  },
+  "generated": {
+    "message": "Contraseña generada. Se te propondrá guardarla."
+  },
+  "updateTitle": {
+    "message": "¿Actualizar la contraseña?"
+  },
+  "saveTitle": {
+    "message": "¿Guardar en asukey?"
+  },
+  "notNow": {
+    "message": "Ahora no"
+  },
+  "update": {
+    "message": "Actualizar"
+  },
+  "save": {
+    "message": "Guardar"
+  },
+  "saved": {
+    "message": "Guardado en asukey"
+  },
+  "saveFailed": {
+    "message": "No se ha podido guardar"
+  },
+  "popupChecking": {
+    "message": "Comprobando…"
+  },
+  "popupConnected": {
+    "message": "Conectado a asukey"
+  },
+  "popupLocked": {
+    "message": "asukey está bloqueado"
+  },
+  "popupUnpaired": {
+    "message": "Navegador sin vincular"
+  },
+  "popupOffline": {
+    "message": "asukey no está abierto"
+  },
+  "popupPairHelp": {
+    "message": "En asukey, abre Ajustes › Navegador y haz clic en «Generar un código»."
+  },
+  "popupPair": {
+    "message": "Vincular este navegador"
+  },
+  "popupCodeBad": {
+    "message": "Código incorrecto."
+  },
+  "popupCodeExpired": {
+    "message": "Código caducado. Genera uno nuevo en asukey."
+  },
+  "popupUnreachable": {
+    "message": "No se puede contactar con asukey."
+  },
+  "popupUnpair": {
+    "message": "Desvincular este navegador"
+  },
+  "popupForSite": {
+    "message": "Para este sitio"
+  },
+  "popupNone": {
+    "message": "Ninguna credencial guardada para este sitio."
+  },
+  "popupGenerate": {
+    "message": "Generar"
+  },
+  "popupOpen": {
+    "message": "Abrir asukey"
+  },
+  "popupFill": {
+    "message": "Rellenar"
+  },
+  "pkUnlockSave": {
+    "message": "Desbloquea asukey para guardar tu passkey."
+  },
+  "pkUnlockUse": {
+    "message": "Desbloquea asukey para usar tu passkey."
+  },
+  "pkOther": {
+    "message": "Otro método"
+  },
+  "pkNotOpen": {
+    "message": "asukey no está abierto"
+  },
+  "pkPairHelp": {
+    "message": "Vincula este navegador en asukey (Ajustes › Navegador) y haz clic en el icono de asukey."
+  },
+  "pkLaunch": {
+    "message": "Abre asukey para guardar esta passkey."
+  },
+  "pkRetry": {
+    "message": "Reintentar"
+  },
+  "pkWaiting": {
+    "message": "Esperando a asukey…"
+  },
+  "pkWaitingText": {
+    "message": "Desbloquea asukey. La página continuará automáticamente."
+  },
+  "pkSaveTitle": {
+    "message": "¿Guardar una passkey?"
+  },
+  "pkSave": {
+    "message": "Guardar en asukey"
+  },
+  "pkExists": {
+    "message": "Ya existe una passkey para esta cuenta"
+  },
+  "pkFailed": {
+    "message": "asukey no ha podido guardar la passkey"
+  },
+  "pkSaved": {
+    "message": "Passkey guardada en asukey"
+  },
+  "pkAvailable": {
+    "message": "Passkey disponible"
+  },
+  "pkSignInTo": {
+    "message": "Iniciar sesión en $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "pkCanSignIn": {
+    "message": "asukey puede iniciar tu sesión en $HOST$.",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "pkChoose": {
+    "message": "Elige la cuenta que quieres usar."
+  },
+  "genUser": {
+    "message": "Generar un nombre de usuario"
+  },
+  "genAlias": {
+    "message": "Crear un alias de correo"
+  },
+  "aliasCreating": {
+    "message": "Creando el alias…"
+  },
+  "aliasCreated": {
+    "message": "Alias creado: $ALIAS$",
+    "placeholders": {
+      "alias": {
+        "content": "$1"
+      }
+    }
+  },
+  "aliasFailed": {
+    "message": "Alias no creado: consulta asukey"
+  },
+  "noCard": {
+    "message": "Ninguna tarjeta bancaria en asukey"
+  },
+  "noIdentity": {
+    "message": "Ninguna identidad en asukey"
+  },
+  "cardTitle": {
+    "message": "Rellenar con una tarjeta"
+  },
+  "identityTitle": {
+    "message": "Rellenar con una identidad"
+  },
+  "continueTitle": {
+    "message": "¿Continuar el inicio de sesión?"
+  },
+  "fillPassword": {
+    "message": "Rellenar la contraseña"
+  },
+  "saveNotPaired": {
+    "message": "Vincula la extensión a asukey para guardar tus credenciales."
+  },
+  "saveNotRunning": {
+    "message": "asukey no está abierto. Credencial no guardada."
+  },
+  "saveLockedHint": {
+    "message": "asukey se abrirá para que lo desbloquees."
+  },
+  "unlockAndSave": {
+    "message": "Desbloquear y guardar"
+  },
+  "waitUnlock": {
+    "message": "Desbloquea asukey para guardar la credencial."
+  },
+  "popupLockedHelp": {
+    "message": "Desbloquea asukey y vuelve a abrir esta ventana."
+  },
+  "popupAll": {
+    "message": "Todo"
+  },
+  "popupFavorites": {
+    "message": "Favoritos"
+  },
+  "popupNoResult": {
+    "message": "Ningún resultado."
+  },
+  "popupEmpty": {
+    "message": "Ninguna credencial."
+  },
+  "popupPick": {
+    "message": "Selecciona una credencial"
+  },
+  "popupClickCopy": {
+    "message": "Clic para copiar"
+  },
+  "popupPassword": {
+    "message": "Contraseña"
+  },
+  "popupTotp": {
+    "message": "Código 2FA"
+  },
+  "popupWebsite": {
+    "message": "Sitio web"
+  },
+  "popupCopyFailed": {
+    "message": "No se ha podido copiar"
+  },
+  "popupNoField": {
+    "message": "No hay campos de inicio de sesión en esta página"
+  },
+  "popupFillFailed": {
+    "message": "No se ha podido rellenar"
+  },
+  "popupSearch": {
+    "message": "Buscar en asukey"
+  },
+  "popupNewItem": {
+    "message": "Nuevo elemento (abre asukey)"
+  },
+  "popupRegenerate": {
+    "message": "Otra"
+  },
+  "popupCopy": {
+    "message": "Copiar"
+  },
+  "popupUsername": {
+    "message": "Nombre de usuario"
+  },
+  "popupOtherSite": {
+    "message": "Esta credencial no está guardada para el sitio abierto"
+  },
+  "popupOfflineHelp": {
+    "message": "La extensión solo funciona cuando asukey está abierto en tu ordenador."
+  },
+  "frameNote": {
+    "message": "Formulario integrado de $FRAME$ en la página $PAGE$.",
+    "placeholders": {
+      "frame": {
+        "content": "$1"
+      },
+      "page": {
+        "content": "$2"
+      }
+    }
+  },
+  "otpContinueTitle": {
+    "message": "¿Rellenar el código de verificación?"
+  },
+  "fillOtp": {
+    "message": "Rellenar el código"
+  },
+  "defaultPmText": {
+    "message": "El gestor de contraseñas del navegador también está activo. Verás dos propuestas en cada inicio de sesión."
+  },
+  "defaultPmMaybe": {
+    "message": "Para evitar dos propuestas en cada inicio de sesión, asukey puede desactivar el gestor de contraseñas del navegador."
+  },
+  "otherPmText": {
+    "message": "Otro gestor de contraseñas también está activo. Verás dos propuestas en cada inicio de sesión."
+  },
+  "otherPmYes": {
+    "message": "Abrir las extensiones"
+  },
+  "otherPmFirefox": {
+    "message": "Abre Complementos y temas (Ctrl+Mayús+A) para desactivar el otro gestor."
+  },
+  "defaultPmYes": {
+    "message": "Usar solo asukey"
+  },
+  "defaultPmNo": {
+    "message": "Más tarde"
+  },
+  "defaultPmDone": {
+    "message": "asukey es ahora el único gestor de contraseñas de este navegador."
+  },
+  "defaultPmFailed": {
+    "message": "El navegador ha rechazado el cambio. Puede que este ajuste esté impuesto."
+  },
+  "ssoVia": {
+    "message": "Inicia sesión con $PROVIDER$",
+    "placeholders": {
+      "provider": {
+        "content": "$1"
+      }
+    }
+  },
+  "ssoUpdateTitle": {
+    "message": "¿Anotar el servicio de inicio de sesión?"
+  },
+  "cmdFill": {
+    "message": "Rellenar con asukey"
+  },
+  "ctxFill": {
+    "message": "Rellenar con asukey"
+  },
+  "ctxGenerate": {
+    "message": "Generar una contraseña"
+  },
+  "ctxUser": {
+    "message": "Generar un nombre de usuario"
+  },
+  "lookTitle": {
+    "message": "Atención: sitio desconocido"
+  },
+  "lookText": {
+    "message": "Esta página ($PAGE$) no es $SITE$, pero su dirección se parece. Si creías estar en $TITLE$, no escribas tu contraseña aquí.",
+    "placeholders": {
+      "page": {
+        "content": "$1"
+      },
+      "site": {
+        "content": "$2"
+      },
+      "title": {
+        "content": "$3"
+      }
+    }
+  },
+  "lookTrust": {
+    "message": "Es el sitio correcto"
+  },
+  "lookGo": {
+    "message": "Ir a $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "lookSave": {
+    "message": "Atención: esta página no es $SITE$, pero su dirección se parece.",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "generatedRules": {
+    "message": "Contraseña generada según las reglas del sitio. Se te propondrá guardarla."
+  },
+  "badgeLocked": {
+    "message": "asukey está bloqueado: haz clic para desbloquear"
+  },
+  "generateSub": {
+    "message": "Según las reglas del sitio, se guarda tras el registro"
+  },
+  "menuFor": {
+    "message": "asukey · $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "unlock": {
+    "message": "Desbloquear"
+  },
+  "unlockSub": {
+    "message": "Windows Hello o contraseña maestra"
+  },
+  "unlocking": {
+    "message": "Desbloqueando en asukey…"
+  },
+  "unlockingText": {
+    "message": "Confirma con Windows Hello o escribe tu contraseña maestra en asukey. Tus credenciales aparecerán aquí."
+  },
+  "neverSite": {
+    "message": "Nunca en este sitio"
+  },
+  "neverSaved": {
+    "message": "asukey no volverá a proponer guardar en este sitio."
+  },
+  "popupConnect": {
+    "message": "Conectar con asukey"
+  },
+  "popupConnectHelp": {
+    "message": "asukey te pedirá que autorices este navegador."
+  },
+  "popupConnectWait": {
+    "message": "Haz clic en «Autorizar» en asukey."
+  },
+  "popupConnectDenied": {
+    "message": "Rechazado en asukey."
+  },
+  "popupConnectBusy": {
+    "message": "Ya hay una solicitud en curso. Inténtalo de nuevo en unos segundos."
+  },
+  "popupConnectOld": {
+    "message": "Actualiza asukey para conectarte con un clic, o usa un código."
+  },
+  "popupConnectOther": {
+    "message": "Responde una versión antigua de asukey. Ciérrala (icono junto al reloj) o usa un código."
+  },
+  "popupUseCode": {
+    "message": "Tengo un código de vinculación"
+  },
+  "popupLockedHelp2": {
+    "message": "Desbloquea asukey con Windows Hello o tu contraseña maestra."
+  },
+  "toolOne": {
+    "message": "1 credencial para $HOST$",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "toolCount": {
+    "message": "$COUNT$ credenciales para $HOST$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "host": {
+        "content": "$2"
+      }
+    }
+  },
+  "popupThisSite": {
+    "message": "Este sitio"
+  },
+  "popupClose": {
+    "message": "Cerrar"
+  },
+  "popupCopiedUser": {
+    "message": "Usuario copiado"
+  },
+  "popupCopiedPassword": {
+    "message": "Contraseña copiada"
+  },
+  "popupCopiedTotp": {
+    "message": "Código 2FA copiado"
+  },
+  "sukiFold": {
+    "message": "Plegar a Suki"
+  },
+  "sukiAsk": {
+    "message": "Pedir un consejo a Suki"
+  },
+  "sukiPending": {
+    "message": "Cambio empezado, por confirmar"
+  },
+  "sukiPendingText": {
+    "message": "Mientras tanto, tu ficha conserva la contraseña anterior."
+  },
+  "sukiResume": {
+    "message": "Retomar"
+  },
+  "sukiLeak": {
+    "message": "Esta contraseña se ha filtrado"
+  },
+  "sukiLeakText": {
+    "message": "Cámbiala ahora mismo."
+  },
+  "sukiChange": {
+    "message": "Cambiarla"
+  },
+  "sukiReused": {
+    "message": "La misma contraseña que $TITLE$",
+    "placeholders": {
+      "title": {
+        "content": "$1"
+      }
+    }
+  },
+  "sukiReusedMany": {
+    "message": "Contraseña usada en varios sitios"
+  },
+  "sukiReusedText": {
+    "message": "Si uno de los sitios sufre una filtración, los demás caen con él."
+  },
+  "sukiWeak": {
+    "message": "Esta contraseña es fácil de adivinar"
+  },
+  "sukiWeakText": {
+    "message": "asukey puede proponerte una segura."
+  },
+  "sukiOk": {
+    "message": "Sin novedades por aquí"
+  },
+  "sukiOkText": {
+    "message": "Ningún problema detectado en esta credencial."
+  },
+  "issueBreached": {
+    "message": "Filtrada"
+  },
+  "issueReused": {
+    "message": "Reutilizada"
+  },
+  "issueWeak": {
+    "message": "Débil"
+  },
+  "popupPasskey": {
+    "message": "Passkey"
+  },
+  "popupCreated": {
+    "message": "creada el $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  }
+}

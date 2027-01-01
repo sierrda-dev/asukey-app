@@ -170,7 +170,7 @@ public static class ToolTests
         Assert.Equal("PASSWORD", bad.Code);
     }
 
-    [Test("traductions : chaque texte T(\"…\") de l'application Windows a sa version anglaise")]
+    [Test("traductions : chaque texte T(\"…\") de l'application Windows a ses versions anglaise et espagnole")]
     public static void L10n()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -183,20 +183,29 @@ public static class ToolTests
             {
                 count++;
                 var key = System.Text.RegularExpressions.Regex.Unescape(m.Groups[1].Value);
-                if (!Strings.HasEnglish(key)) missing.Add(key);
+                if (!Strings.HasEnglish(key) || !Strings.HasSpanish(key)) missing.Add(key);
             }
         // Plural(n, "un", "plusieurs") : les deux formes.
         var plural = new System.Text.RegularExpressions.Regex("\\bPlural\\([^\"]*\"((?:[^\"\\\\]|\\\\.)*)\",\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
         foreach (var f in Directory.EnumerateFiles(Path.Combine(dir.FullName, "src", "Asukey.App"), "*.cs", SearchOption.AllDirectories))
             foreach (System.Text.RegularExpressions.Match m in plural.Matches(File.ReadAllText(f)))
                 foreach (var key in new[] { m.Groups[1].Value, m.Groups[2].Value })
-                    if (!Strings.HasEnglish(key)) missing.Add(key);
+                    if (!Strings.HasEnglish(key) || !Strings.HasSpanish(key)) missing.Add(key);
         Assert.True(count > 300, "textes trouvés : " + count);
         Assert.Equal(0, missing.Count, "traductions manquantes : " + string.Join(" | ", missing.Distinct().Take(10)));
-        foreach (var label in new[] { "Très faible", "Faible", "Correct", "Fort", "Excellent" }) Assert.True(Strings.HasEnglish(label), label);
+        foreach (var label in new[] { "Très faible", "Faible", "Correct", "Fort", "Excellent" }) Assert.True(Strings.HasEnglish(label) && Strings.HasSpanish(label), label);
         Strings.Language = "en";
         try { Assert.Equal("Unlock", Strings.T("Déverrouiller")); Assert.Equal("PIN copied", Strings.T("{0} copié", "PIN")); }
         finally { Strings.Language = "fr"; }
+        Strings.Language = "es";
+        try
+        {
+            Assert.Equal("Desbloquear", Strings.T("Déverrouiller")); Assert.Equal("0 elementos", Strings.Plural(0, "{0} élément", "{0} éléments"));
+            Assert.Equal("«Wi-Fi» caduca pronto", Strings.T("« {0} » expire bientôt", "Wi-Fi"));
+            Assert.Equal("es-ES", Strings.Culture.Name);
+        }
+        finally { Strings.Language = "fr"; }
+        Assert.Equal("es", Strings.For("es")); Assert.Equal("en", Strings.For("de")); Assert.Equal("fr", Strings.For("fr"));
         Assert.Equal("Déverrouiller", Strings.T("Déverrouiller"));
         // Singulier, pluriel et espaces insécables (1.0.2).
         Assert.Equal("0 élément", Strings.Plural(0, "{0} élément", "{0} éléments"));

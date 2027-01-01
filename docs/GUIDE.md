@@ -64,7 +64,7 @@ Opera, Vivaldi et les autres navigateurs basés sur Chrome utilisent l’extensi
 
 Avec Windows 11 à jour (mise à jour de sécurité de novembre 2025 ou plus récente), asukey peut devenir le gestionnaire de passkeys de Windows. Les sites, dans tous les navigateurs, et les applications peuvent alors enregistrer et utiliser leurs passkeys dans asukey, avec Windows Hello.
 
-1. **Réglages › Clés d’accès › Gestionnaire de passkeys de Windows** : active l’option.
+1. **Réglages › Clés d’accès › Gestionnaire de clés d’accès de Windows** : active l’option.
 2. Windows ouvre **Paramètres › Comptes › Passkeys › Options avancées** : active **asukey**.
 3. Sur un site, choisis « Créer une passkey ». Windows propose asukey. Si le coffre est verrouillé, asukey s’ouvre et attend ton mot de passe ou Windows Hello.
 
@@ -83,7 +83,7 @@ Un coffre partagé est un fichier chiffré rangé dans un **dossier synchronisé
 
 Dès que la personne a tapé le code, asukey l’ajoute au coffre à ta prochaine ouverture. Tu vois alors un message du type « Marie a rejoint « Famille » ».
 
-Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : bouton **Options** de la fiche › **Envoyer**. L’envoi sécurisé crée une page chiffrée pour une personne, avec un code à transmettre à part.
+Pour partager un coffre que tu as déjà : clic droit sur le coffre › **Partager ce coffre…**. Pour partager un seul élément : bouton **Options** de la fiche › **Envoi sécurisé…**. Il crée une page chiffrée pour une personne, avec un code à transmettre à part.
 
 ### La personne invitée
 
@@ -97,7 +97,9 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 
 ## 6. Plusieurs ordinateurs et accès d’urgence
 
-- **Synchroniser** : **Réglages › Synchronisation**. Tu peux connecter OneDrive, Google Drive ou Dropbox, indiquer un serveur WebDAV, ou déplacer le coffre dans un dossier déjà synchronisé. Sur l’autre ordinateur : écran de verrouillage › **⋯** › **Ouvrir un autre coffre…**, puis le même mot de passe maître (et la clé secrète, si tu en as une). Les modifications faites d’un côté apparaissent de l’autre. Si les deux ont changé en même temps, asukey fusionne élément par élément.
+- **Synchroniser par un service** : **Réglages › Synchronisation**. Tu peux connecter OneDrive, Google Drive ou Dropbox, indiquer un serveur WebDAV, ou déplacer le coffre dans un dossier déjà synchronisé. Sur l’autre ordinateur, au premier lancement : **Oui, sur un autre appareil**, puis le même service et le même mot de passe maître (et la clé secrète, si tu en as une). Les modifications faites d’un côté apparaissent de l’autre.
+- **Synchroniser sans cloud** : **Réglages › Synchronisation › Directement entre tes appareils**. Tes appareils s’envoient le coffre chiffré par le réseau local, sans cloud ni serveur. Active **Synchroniser par le réseau local**, puis **Ajouter un appareil…** affiche un code. Sur le nouvel appareil : **Oui, sur un autre appareil › En Wi-Fi, avec un code**. Les deux doivent être sur le même réseau, avec asukey ouvert et déverrouillé.
+- **Si la même fiche est modifiée sur deux appareils** avant leur synchronisation, asukey garde les deux versions et te laisse choisir.
 - **Accès d’urgence** : un proche qui utilise asukey te donne son code de partage. **Réglages › Accès d’urgence › Ajouter…** crée un fichier `.coffre-secours` que lui seul peut ouvrir. Remets-le comme une enveloppe scellée. Le jour venu, il choisit **Réglages › Accès d’urgence › Ouvrir un accès d’urgence reçu** et obtient une copie de ton coffre (sans les pièces jointes), protégée par son propre mot de passe.
 
 ## 7. Bon à savoir
@@ -108,7 +110,7 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 - **L’icône près de l’heure** (parfois derrière la flèche) : un clic ouvre la recherche rapide, un clic droit permet d’ouvrir, de verrouiller ou de quitter asukey. Tant qu’elle est affichée, fermer la fenêtre laisse asukey ouverte. **Réglages › Apparence › Icône près de l’heure** la retire.
 - **Clic droit** sur un élément de la liste : copier, ouvrir le site, **afficher en grand** (pour recopier un mot de passe sur une télé ou une console).
 - **Windows Hello** (visage, empreinte, code PIN) : **Réglages › Sécurité**. Une clé de sécurité USB peut aussi déverrouiller asukey, si tu en ajoutes une.
-- La **Sentinelle** signale les mots de passe faibles, réutilisés ou apparus dans des fuites. Le bouton « Réparer N alerte(s) » ouvre le parcours « Réparer ma sécurité », qui te guide pour les corriger, un par un.
+- La **Sentinelle** signale les mots de passe faibles, réutilisés ou apparus dans des fuites. Elle te guide ensuite pour les changer, un par un.
 - Un **code 2FA** est un nombre qui change toutes les 30 secondes. asukey peut le ranger à côté de l’identifiant et le remplir dans le navigateur. Pour l’ajouter : affiche le QR code du site, clique sur **Modifier**, ajoute le champ **Code 2FA** s’il n’y est pas, puis clique sur son icône de QR code. asukey le lit à l’écran.
 - **Au clavier**, dans une fiche ouverte : **Ctrl+C** copie l’identifiant, **Ctrl+Maj+C** le mot de passe, **Ctrl+Alt+C** le code 2FA, **Ctrl+E** modifie. **Maj+F1** montre tous les raccourcis.
 - asukey se verrouille tout seul après un temps d’inactivité, et quand tu verrouilles Windows.
@@ -119,5 +121,3 @@ Les modifications de chacun se fusionnent automatiquement, même si deux personn
 asukey n’a pas encore fait l’objet d’un audit de sécurité indépendant. Un audit est une relecture du code par des spécialistes extérieurs. Garde une autre copie de tes mots de passe importants (export de ton ancien gestionnaire, kit d’urgence imprimé) le temps de t’assurer que tout fonctionne pour toi.
 
 Sans serveur, deux choses restent impossibles : retirer à distance un accès d’urgence déjà remis, et imposer un délai d’attente avant son utilisation.
-
-Les versions Mac et iPhone ne sont pas publiées. L’application Android n’est pas encore sur le Play Store.

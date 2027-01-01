@@ -12,9 +12,10 @@ namespace Asukey.App.Views;
 /// </summary>
 internal static class GuideDialog
 {
-    public static async Task ShowAsync(string file = "GUIDE.md")
+    public static async Task ShowAsync()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "docs", file);
+        // GUIDE.en.md, GUIDE.es.md : même guide, dans la langue d'asukey (1.0.2).
+        var path = Path.Combine(AppContext.BaseDirectory, "docs", Language == "fr" ? "GUIDE.md" : $"GUIDE.{Language}.md");
         var text = File.Exists(path) ? await File.ReadAllTextAsync(path) : T("Le guide est introuvable dans le dossier d'asukey.");
         var panel = new StackPanel { Spacing = 6, MaxWidth = 640 };
         foreach (var raw in text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))

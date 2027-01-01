@@ -11,6 +11,8 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
   - Les deux appareils doivent être sur le même réseau, avec asukey ouvert et déverrouillé.
   - **Ajouter un appareil** : le nouvel appareil reçoit ton coffre avec un code valable cinq minutes, une seule fois, à scanner depuis un Mac ou à recopier.
   - Ton mot de passe maître n’est jamais envoyé. Les fichiers des coffres partagés restent dans votre dossier commun.
+- **En espagnol** : asukey, l’extension du navigateur, le guide de démarrage et le kit d’urgence sont maintenant en français, en anglais et en espagnol. La langue suit celle de Windows, ou se choisit dans Réglages › Apparence.
+  - Le kit d’urgence et la page d’envoi sécurisé étaient toujours en français : ils suivent maintenant la langue de l’app.
 - **Licence** : le code reste en GPLv3, avec une permission en plus pour que l’éditeur puisse le proposer dans les boutiques d’applications.
 
 ## 1.0.1

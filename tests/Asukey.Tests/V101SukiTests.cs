@@ -20,7 +20,7 @@ public static class V101SukiTests
     ];
 
     private static string Show(SukiAsk a) => $"{a.Intent}:{string.Join(',', a.Ids)}{a.Category}";
-    private static string Ask(string q, List<VaultItem>? items = null, bool english = false) => Show(SukiAsk.Understand(q, items ?? Items(), english));
+    private static string Ask(string q, List<VaultItem>? items = null, bool english = false) => Show(SukiAsk.Understand(q, items ?? Items(), english ? "en" : "fr"));
 
     [Test("Accueil : rubriques, éléments ouverts et champs épinglés")]
     public static void Home()
