@@ -190,11 +190,16 @@ public sealed partial class VaultSession
     /// Fusionne un autre exemplaire du même coffre (par exemple téléchargé d'un service cloud, 0.1.5.1) puis enregistre
     /// si des données ont changé. Lève SYNC_OTHER si le fichier appartient à un autre coffre.
     /// </summary>
-    public bool MergeFrom(string path) => WithWriteLock(() =>
+    public bool MergeFrom(string path) => MergeFromText(() => File.ReadAllText(path));
+
+    /// <summary>Même fusion, pour un exemplaire reçu directement d'un autre appareil (1.0.2).</summary>
+    internal bool MergeFromBytes(byte[] file) => MergeFromText(() => System.Text.Encoding.UTF8.GetString(file));
+
+    private bool MergeFromText(Func<string> read) => WithWriteLock(() =>
     {
         var local = MergeIfChangedOnDisk();
         bool remote;
-        try { remote = MergeFile(path, adoptKeys: true, disk: false); }
+        try { remote = MergeText(read(), adoptKeys: true, disk: false); }
         catch { if (local) Unsaved = true; throw; }
         if (!local && !remote) return false;
         WriteMerged();
@@ -217,6 +222,40 @@ public sealed partial class VaultSession
         }
         catch (VaultException) { return false; }
     });
+
+    /* ================= Synchronisation directe (1.0.2) ================= */
+
+    /// <summary>Clé qui prouve à un autre appareil que celui-ci a le même coffre ouvert. Voir <see cref="Sync.DirectChannel"/>.</summary>
+    internal byte[] DirectKey() => WithWriteLock(() => Sync.DirectChannel.SyncKey(_dek));
+
+    /// <summary>
+    /// Le coffre chiffré tel qu'il est maintenant, même si son fichier attend d'être écrit, et l'empreinte de ses dates :
+    /// deux appareils qui ont la même n'ont rien à s'envoyer.
+    /// </summary>
+    internal (byte[] File, string Digest) DirectSnapshot() => WithWriteLock(() =>
+    {
+        try { MergeIfChangedOnDisk(); } catch (VaultWriteRefusedException) { } // l'état en mémoire reste bon à envoyer
+        var json = JsonSerializer.SerializeToUtf8Bytes(Data, Canon.Options);
+        try { return (System.Text.Encoding.UTF8.GetBytes(VaultFile.Encrypt(json, _dek, _salt, _kdf, _wrap, _recovery)), DirectDigest()); }
+        finally { CryptographicOperations.ZeroMemory(json); }
+    });
+
+    private string DirectDigest()
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var lines = new List<string> { "u|" + Data.Updated.ToString(inv) };
+        foreach (var i in Data.Items) lines.Add(string.Create(inv, $"i|{i.Id}|{i.Updated}|{string.Join(',', (i.Conflicts ?? []).Select(c => c.T.ToString(inv)))}"));
+        foreach (var (id, t) in Data.Tombs ?? []) lines.Add(string.Create(inv, $"t|{id}|{t}"));
+        foreach (var v in Data.Vaults) lines.Add("v|" + v.Id);
+        lines.Sort(StringComparer.Ordinal);
+        return Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', lines))));
+    }
+
+    /// <summary>Pièces jointes des coffres personnels ; celles d'un coffre partagé restent à côté de son propre fichier.</summary>
+    internal List<string> PersonalAttachments() => WithWriteLock(() =>
+        Data.Items.SelectMany(i => i.Attachments ?? []).Select(a => a.Id).Where(IsAttachmentId).Distinct().ToList());
+
+    internal List<string> MissingAttachments() => [.. PersonalAttachments().Where(id => !File.Exists(Path.Combine(FilePath + ".pj", id + ".bin")))];
 
     /// <summary>Même fusion que <see cref="MergeFrom"/>, hors du fil appelant.</summary>
     public Task<bool> MergeFromAsync(string path) => Task.Run(() => MergeFrom(path));
@@ -288,9 +327,10 @@ public sealed partial class VaultSession
     private static bool SameTravel(VaultData a, VaultData b) => (a.Travel?.ArchiveId) == (b.Travel?.ArchiveId) && (a.Travel == null) == (b.Travel == null);
 
     /// <summary>Fusionne un fichier de coffre (même clé des données) dans la session. Faux s'il n'apporte rien.</summary>
-    private bool MergeFile(string path, bool adoptKeys, bool disk = false)
+    private bool MergeFile(string path, bool adoptKeys, bool disk = false) => MergeText(File.ReadAllText(path), adoptKeys, disk);
+
+    private bool MergeText(string text, bool adoptKeys, bool disk)
     {
-        var text = File.ReadAllText(path);
         var f = VaultFile.Parse(text);
         if (f.Version != 3)
         {
