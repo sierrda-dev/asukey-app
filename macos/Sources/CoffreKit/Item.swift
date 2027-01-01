@@ -1,7 +1,7 @@
 import Foundation
 
 /// Catégories d'éléments (mêmes identifiants que la version Windows).
-public enum Category: String, CaseIterable, Identifiable {
+public enum Category: String, CaseIterable, Identifiable, Sendable {
     case login, password, card, identity, note, wifi, bank, apikey, sshkey, environment, document
     public var id: String { rawValue }
 
