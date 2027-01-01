@@ -541,6 +541,24 @@ enum Captures {
         model.versionsFor = nil
         try? await Task.sleep(nanoseconds: 700_000_000)
 
+        // Fiche modifiée sur deux appareils : la saisie part d'une version que l'autre a déjà remplacée.
+        if let base = model.vault?.item(item.id) {
+            var first = base, second = base
+            first.setField("password", "Autre-Version-2027!"); first.notes = "Dossier de juillet"
+            second.setField("username", "camille.voyages")
+            try? model.vault?.upsert(first); try? model.vault?.upsert(second)
+            model.refresh(); model.selections = [item.id]
+            await model.analysed()
+            await shot(main, out, "\(theme)-16-deux-versions")
+            model.conflictFor = model.vault?.item(item.id)
+            await shot(main, out, "\(theme)-16-comparer", sheetOf: main)
+            model.conflictFor = nil
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            for c in model.vault?.item(item.id)?.conflicts ?? [] { try? model.vault?.keepCurrentVersion(item.id, conflict: c.id) }
+            try? model.vault?.upsert(base)
+            model.refresh(); model.selections = []
+        }
+
         if model.vault?.hasRecovery == false { _ = try? model.vault?.setupRecovery() }
         await panel(RecoverySheet(file: vault).environmentObject(model), out, "\(theme)-16-recuperation")
         await panel(MasterPasswordSheet(title: "Changer le mot de passe maître", detail: "La clé de récupération reste valable.", action: "Changer",

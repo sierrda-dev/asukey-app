@@ -529,7 +529,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         "secret_key_enable" => T("Clé secrète activée"), "secret_key_disable" => T("Clé secrète désactivée"), "travel_on" => T("Mode voyage activé"), "travel_off" => T("Mode voyage désactivé"),
         "travel_safe" => T("Coffre sûr pour le voyage"), "cli_read" => T("Lu par la ligne de commande"), "cli_refused" => T("Ligne de commande refusée"),
         "autotype" => T("Saisie automatique"), "large_type" => T("Affiché en grand"), "alert_ignore" => T("Alerte Sentinelle ignorée"), "alert_restore" => T("Alerte Sentinelle rétablie"),
-        "pw_change_start" => T("Changement de mot de passe commencé"), "pw_change_cancel" => T("Changement de mot de passe abandonné"), _ => a,
+        "pw_change_start" => T("Changement de mot de passe commencé"), "pw_change_cancel" => T("Changement de mot de passe abandonné"), "conflict_resolve" => T("Conflit de synchronisation réglé"), _ => a,
     };
 
     private async Task RestoreAsync()

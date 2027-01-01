@@ -135,6 +135,8 @@ public sealed class VaultItem
     public List<PasskeyRecord>? Passkeys { get; set; }
     public List<AttachmentRef>? Attachments { get; set; }
     public List<ItemVersion>? Versions { get; set; }
+    /// <summary>Versions modifiées ailleurs en même temps, gardées jusqu'au choix de l'utilisateur (1.0.2). Voir <c>ItemConflicts</c>.</summary>
+    public List<ItemVersion>? Conflicts { get; set; }
     public long Created { get; set; }
     public long Updated { get; set; }
     public long? PwChanged { get; set; }

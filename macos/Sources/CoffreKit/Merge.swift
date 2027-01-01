@@ -16,7 +16,7 @@ enum Merge {
         let limit = Bytes.nowMs() - 180 * 86_400_000
         tombs = tombs.filter { $0.value >= limit }
 
-        // Éléments : le plus récent gagne ; une pierre tombale plus récente que l'élément le supprime.
+        // Éléments : le plus récent gagne, l'autre version est gardée en cas de conflit ; une pierre tombale plus récente que l'élément le supprime.
         var map: [String: JSON] = [:]
         var order: [String] = []
         for it in local["items"]?.array ?? [] {
@@ -27,7 +27,7 @@ enum Merge {
         for it in remote["items"]?.array ?? [] {
             guard let id = it["id"]?.string else { continue }
             if let cur = map[id] {
-                if (it["updated"]?.int64 ?? 0) > (cur["updated"]?.int64 ?? 0) { map[id] = it }
+                map[id] = ItemConflicts.merge(cur, it)
             } else {
                 map[id] = it; order.append(id)
             }

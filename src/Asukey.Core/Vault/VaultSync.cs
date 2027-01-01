@@ -11,7 +11,7 @@ namespace Asukey.Core.Vault;
 /// Synchronisation du coffre personnel entre appareils (0.1.1), sans serveur : le fichier du coffre est placé dans
 /// un dossier synchronisé (OneDrive, Dropbox, Google Drive, NAS). Avant chaque écriture, et toutes les quelques
 /// secondes, Coffre regarde si un autre appareil a modifié le fichier ; si oui, il fusionne élément par élément
-/// (le plus récent gagne, les suppressions laissent une « pierre tombale »). Les copies en conflit créées par
+/// (le plus récent gagne, l'autre version est gardée en cas de conflit, les suppressions laissent une « pierre tombale »). Les copies en conflit créées par
 /// OneDrive ou Dropbox sont fusionnées puis renommées. Le contenu reste chiffré avec la même clé des données :
 /// tous les appareils utilisent le même mot de passe maître (et la même clé secrète, le cas échéant).
 /// </summary>
@@ -351,7 +351,7 @@ public sealed partial class VaultSession
         foreach (var it in remote.Items)
         {
             if (!map.TryGetValue(it.Id, out var cur)) { map[it.Id] = it; order.Add(it.Id); }
-            else if (it.Updated > cur.Updated) map[it.Id] = it;
+            else map[it.Id] = ItemConflicts.Merge(cur, it);
         }
         local.Items = order.Select(id => map[id]).Where(i => !(tombs.TryGetValue(i.Id, out var t) && t >= i.Updated)).ToList();
 

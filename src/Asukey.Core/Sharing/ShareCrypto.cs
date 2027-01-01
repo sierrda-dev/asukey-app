@@ -5,6 +5,7 @@ using System.Text.Json.Nodes;
 using Asukey.Core.Crypto;
 using Asukey.Core.Json;
 using Asukey.Core.Model;
+using Asukey.Core.Vault;
 
 namespace Asukey.Core.Sharing;
 
@@ -309,7 +310,7 @@ public static class ShareCrypto
         {
             var id = it!["id"]!.GetValue<string>();
             if (!map.TryGetValue(id, out var cur)) { order.Add(id); map[id] = (JsonObject)it.DeepClone(); }
-            else if (Num(it["updated"]) > Num(cur["updated"])) map[id] = (JsonObject)it.DeepClone();
+            else if (ItemConflicts.Merge(cur, (JsonObject)it) is var m && !ReferenceEquals(m, cur)) map[id] = (JsonObject)m.DeepClone();
         }
         var items = new JsonArray();
         foreach (var id in order) { var it = map[id]; if (!(tombs[id] != null && Num(tombs[id]) >= Num(it["updated"]))) items.Add(it); }

@@ -642,7 +642,7 @@ sealed class ItemDetailPage
             case 2: ItemActions.Edit(a, it.Id); break;
             case 3:
                 var c = it.Clone();
-                c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
+                c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Conflicts = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
                 S.Upsert(c);
                 ItemActions.OpenItem(a, c.Id);
                 break;

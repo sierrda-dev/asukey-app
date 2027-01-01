@@ -313,13 +313,17 @@ public final class Vault: @unchecked Sendable {
 
     /// Crée ou met à jour un élément (mêmes règles que Upsert côté Windows : titre par défaut, champs vides retirés,
     /// historique des mots de passe, versions précédentes, journal), puis enregistre.
-    public func upsert(_ input: Item) throws {
+    public func upsert(_ input: Item) throws { try upsert(input, settling: false) }
+
+    /// `settling` : règlement d'un conflit, la fiche dit elle-même quels conflits restent.
+    private func upsert(_ input: Item, settling: Bool) throws {
         var item = input
-        let now = Bytes.nowMs()
         let old = self.item(item.id)
+        // Toujours après la version remplacée, même si l'horloge d'un autre appareil avance (sinon la fusion la ferait revenir).
+        let now = max(Bytes.nowMs(), (old?.updated ?? 0) + 1)
         // Déplacement vers ou depuis un coffre partagé : la destination est écrite avant le retrait de l'origine.
         if !batching, let old, old.vaultId != item.vaultId, isShared(old.vaultId) || isShared(item.vaultId) {
-            return try batch { try upsert(input) }
+            return try batch { try upsert(input, settling: settling) }
         }
         if !canEdit(item.vaultId) || (old != nil && !canEdit(old!.vaultId)) { throw ShareError("READ_ONLY") }
         let title = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -338,14 +342,25 @@ public final class Vault: @unchecked Sendable {
                 item.json["pwChanged"] = .number(Double(now))
                 item.json["pending"] = nil // mot de passe changé, par le parcours ou autrement : plus rien en attente
             }
-            var snap = old.json
-            snap["versions"] = nil
-            snap["pending"] = nil // revenir à une version ne ressuscite pas un changement en cours
+            var previous = ItemConflicts.entry(old.json)
+            let meanwhile = !settling && ItemConflicts.editedMeanwhile(current: old.json, edited: item.json)
             var versions = item.json["versions"]?.array ?? []
-            var version: [String: JSON] = ["t": .number(Double(old.updated)), "item": snap]
-            if let by = old.json["by"] { version["by"] = by }
-            versions.append(.object(version))
-            item.json["versions"] = .array(Array(versions.suffix(20)))
+            if !settling {
+                // Conflits arrivés pendant la saisie : l'éditeur ne les connaît pas, ils restent à régler.
+                let conflicts = ItemConflicts.union(item.json["conflicts"]?.array ?? [], (old.json["conflicts"]?.array ?? []) + (meanwhile ? [previous] : []),
+                                                    ItemConflicts.maxConflicts)
+                item.json["conflicts"] = conflicts.isEmpty ? nil : .array(conflicts)
+            }
+            if meanwhile {
+                versions = ItemConflicts.union(versions, old.json["versions"]?.array ?? [], ItemConflicts.maxVersions)
+            } else {
+                if var snap = previous["item"] {
+                    snap["pending"] = nil // revenir à une version ne ressuscite pas un changement en cours
+                    previous["item"] = snap
+                }
+                versions.append(previous)
+            }
+            item.json["versions"] = .array(Array(versions.suffix(ItemConflicts.maxVersions)))
         } else {
             if item.created == 0 { item.json["created"] = .number(Double(now)) }
             if !item.field("password").isEmpty { item.json["pwChanged"] = .number(Double(now)) }
@@ -481,10 +496,71 @@ public final class Vault: @unchecked Sendable {
               let snap = versions[index]["item"], snap.object != nil else { throw VaultError("NOT_FOUND") }
         var restored = Item(json: snap)
         restored.json["versions"] = .array(versions)
+        restored.json["conflicts"] = cur.json["conflicts"]
+        restored.updated = cur.updated
         restored.json["id"] = .string(itemId)
         restored.vaultId = cur.vaultId
         restored.json["deletedAt"] = nil
         try upsert(restored)
+    }
+
+    // MARK: Conflits de synchronisation (1.0.2)
+
+    private func conflict(_ itemId: String, _ t: Int64) throws -> (item: Item, other: JSON) {
+        guard let it = item(itemId) else { throw VaultError("NOT_FOUND") }
+        if !canEdit(it.vaultId) { throw ShareError("READ_ONLY") }
+        guard let other = (it.json["conflicts"]?.array ?? []).first(where: { $0["t"]?.int64 == t && $0["item"]?.object != nil }) else { throw VaultError("NOT_FOUND") }
+        return (it, other)
+    }
+
+    /// L'autre version quitte les conflits pour l'historique : rien n'est effacé.
+    private func settle(_ it: inout Item, _ other: JSON) {
+        let left = (it.json["conflicts"]?.array ?? []).filter { $0["t"]?.int64 != other["t"]?.int64 }
+        it.json["conflicts"] = left.isEmpty ? nil : .array(left)
+        var kept = other
+        if var snap = other["item"] { snap["pending"] = nil; kept["item"] = snap }
+        it.json["versions"] = .array(ItemConflicts.union(it.json["versions"]?.array ?? [], [kept], ItemConflicts.maxVersions))
+    }
+
+    /// Conflit réglé : la fiche reste telle qu'elle est.
+    public func keepCurrentVersion(_ itemId: String, conflict t: Int64) throws {
+        let (it, other) = try conflict(itemId, t)
+        try mutate(itemId) { settle(&$0, other) }
+        log("conflict_resolve", it)
+        try save()
+    }
+
+    /// Conflit réglé : l'autre version devient la fiche ; celle d'avant rejoint l'historique.
+    public func useOtherVersion(_ itemId: String, conflict t: Int64) throws {
+        let (it, other) = try conflict(itemId, t)
+        var settled = it
+        settle(&settled, other)
+        var back = Item(json: other["item"] ?? .object([:]))
+        for key in ["id", "vaultId", "created", "updated", "fav", "archived", "deletedAt", "ignore"] { back.json[key] = it.json[key] }
+        back.json["versions"] = settled.json["versions"]
+        back.json["conflicts"] = settled.json["conflicts"]
+        try upsert(back, settling: true)
+    }
+
+    /// Conflit réglé : l'autre version devient une deuxième fiche nommée `title`. Les pièces jointes restent à la première, et
+    /// une clé d'accès n'est pas copiée si elle y est déjà. Renvoie l'identifiant de la nouvelle fiche.
+    @discardableResult
+    public func keepBothVersions(_ itemId: String, conflict t: Int64, title: String) throws -> String {
+        let (it, other) = try conflict(itemId, t)
+        var copy = Item(json: other["item"] ?? .object([:]))
+        copy.json["id"] = .string(Bytes.newId())
+        copy.vaultId = it.vaultId
+        copy.title = title
+        copy.fav = false
+        for key in ["created", "attachments", "archived", "deletedAt"] { copy.json[key] = nil }
+        let mine = Set((it.json["passkeys"]?.array ?? []).compactMap { $0["id"]?.string })
+        let keys = (copy.json["passkeys"]?.array ?? []).filter { !mine.contains($0["id"]?.string ?? "") }
+        copy.json["passkeys"] = keys.isEmpty ? nil : .array(keys)
+        try batch {
+            try upsert(copy)
+            try keepCurrentVersion(itemId, conflict: t)
+        }
+        return copy.id
     }
 
     /// Suppression définitive : l'élément laisse une pierre tombale pour ne pas revenir depuis un autre appareil.

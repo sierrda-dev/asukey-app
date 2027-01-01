@@ -64,6 +64,7 @@ struct MainView: View {
             ItemEditorView(original: item, isNew: model.editingIsNew)
         }
         .sheet(item: $model.versionsFor) { item in VersionsView(item: item) }
+        .sheet(item: $model.conflictFor) { item in if let conflict = item.conflicts.last { ConflictView(item: item, conflict: conflict) } }
         .sheet(item: $model.managedVault) { m in VaultSheet(vaultId: m.id) }
         .sheet(item: $model.secureSendItem) { item in SecureSendSheet(item: item) }
         .onAppear {

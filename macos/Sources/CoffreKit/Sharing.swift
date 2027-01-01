@@ -331,7 +331,7 @@ public enum ShareCrypto {
         }
         for it in b["items"]?.array ?? [] {
             guard let id = it["id"]?.string else { continue }
-            if let cur = map[id] { if num(it["updated"]) > num(cur["updated"]) { map[id] = it } }
+            if let cur = map[id] { map[id] = ItemConflicts.merge(cur, it) }
             else { order.append(id); map[id] = it }
         }
         var items: [JSON] = []

@@ -15,7 +15,10 @@ struct ItemDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 header(canEdit)
-                if !live { Text("Cet élément est dans la corbeille.").font(.system(size: 14)).foregroundStyle(.secondary) } else { passwordNotice(canEdit) }
+                if !live { Text("Cet élément est dans la corbeille.").font(.system(size: 14)).foregroundStyle(.secondary) } else {
+                    if let conflict = item.conflicts.last { ConflictBlock(item: item, conflict: conflict, canEdit: canEdit) }
+                    passwordNotice(canEdit)
+                }
                 VStack(alignment: .leading, spacing: 0) {
                     fields
                     if !item.notes.isEmpty { notes }

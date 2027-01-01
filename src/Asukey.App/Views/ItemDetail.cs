@@ -146,6 +146,9 @@ public sealed class ItemDetail : Grid
         Grid.SetColumn(titles, 1); hero.Children.Add(titles);
         body.Children.Add(hero);
 
+        // Modifiée sur deux appareils en même temps (1.0.2) : avant tout le reste, l'un des deux mots de passe n'est pas le bon.
+        if (it.Conflicts is { Count: > 0 } conflicts) body.Children.Add(ConflictBlock(conflicts[^1], canEdit));
+
         // Le problème de la fiche, dit par Suki (1.0.1, comme sur iPhone).
         if (it.DeletedAt == null && ProblemBlock(canEdit) is { } problem) body.Children.Add(problem);
 
@@ -413,6 +416,26 @@ public sealed class ItemDetail : Grid
         block.Pill.Child = text;
         block.Loaded += (_, _) => { if (App.Window.Suki.TakeReturn() && face) Motion.Pop(block, open: true, 60, fromLeft: true); };
         return block;
+    }
+
+    /// <summary>Bloc noir en tête de la fiche : une autre version attend un choix.</summary>
+    private Border ConflictBlock(ItemVersion other, bool canEdit)
+    {
+        TextBlock Line(string text, double size, bool strong) => new()
+        {
+            Text = text, FontSize = size, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+        };
+        var text = Ui.V(3, Line(T("Cette fiche a deux versions"), 17, true),
+            Line(ConflictDialog.When(other.T, other.By) + ". " + (canEdit ? T("asukey garde les deux jusqu'à ton choix.") : T("Coffre en lecture seule : son propriétaire peut choisir.")), Theme.Body, false));
+        AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        if (canEdit)
+        {
+            var id = _it.Id;
+            var compare = Suki.PillButton(T("Comparer"), () => _host.Run(ConflictDialog.ShowAsync(_host, id)), height: 36);
+            compare.HorizontalAlignment = HorizontalAlignment.Left; compare.Margin = new Thickness(0, 11, 0, 1);
+            text.Children.Add(compare);
+        }
+        return new Border { Background = Theme.PillFill, CornerRadius = new CornerRadius(30), Padding = new Thickness(26, 18, 24, 18), Margin = new Thickness(0, 0, 0, 22), Child = text };
     }
 
     private Button IgnoreButton(List<string> problems)
@@ -837,7 +860,7 @@ public sealed class ItemDetail : Grid
             pill.Add(T("Ajouter un fichier…"), "\uE723", () => _host.Run(AddFileAsync())); // sur tout élément, pas seulement les documents (0.1.5)
             pill.Add(T("Dupliquer"), "\uE8C8", () =>
             {
-                var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
+                var c = _it.Clone(); c.Id = Asukey.Core.Crypto.Enc.Id(); c.Title = T("{0} (copie)", _it.Title); c.History.Clear(); c.Pending = null; c.Versions = null; c.Conflicts = null; c.Attachments = null; c.Passkeys = null; c.Created = 0;
                 _host.Run(DuplicateAsync(c));
             });
             if (_it.Archived == true) pill.Add(T("Désarchiver"), "\uE7B8", () => _host.Run(ArchiveAsync(false)));

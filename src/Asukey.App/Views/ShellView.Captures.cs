@@ -116,6 +116,15 @@ public sealed partial class ShellView
         var keyed = S.Get(Id("Nébula Mail"))!.Clone(); keyed.Passkeys = [new PasskeyRecord { Id = "cap", RpId = "nebula.example", UserName = "camille", Created = DateTimeOffset.UtcNow.AddDays(-2).ToUnixTimeMilliseconds() }];
         await _host.VaultAsync(() => S.Upsert(keyed)); Select(keyed.Id); await Shot("fiche-cle-acces");
         var plain = keyed.Clone(); plain.Passkeys = null; await _host.VaultAsync(() => S.Upsert(plain)); Select(plain.Id);
+        // Fiche modifiée sur deux appareils : la saisie part d'une version que l'autre a déjà remplacée.
+        var stale = S.Get(Id("Voyages Alizé"))!.Clone(); var meanwhile = stale.Clone();
+        meanwhile.Fields["password"] = "Autre-Version-2027!"; meanwhile.Notes = "Dossier de juillet";
+        stale.Fields["username"] = "camille.voyages";
+        await _host.VaultAsync(() => { S.Upsert(meanwhile); S.Upsert(stale); }); Select(stale.Id); await Shot("fiche-deux-versions");
+        var compare = ConflictDialog.ShowAsync(_host, stale.Id); await Task.Delay(700); await ScreenAsync(window, "comparer-versions");
+        await _host.VaultAsync(() => S.KeepCurrentVersion(stale.Id, S.Get(stale.Id)!.Conflicts![0].T));
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)) if (popup.Child is ContentDialog dialog) dialog.Hide();
+        await compare; Select(stale.Id);
         _filterButton.Flyout.ShowAt(_filterButton);
         if ((_filterButton.Flyout as Flyout)?.Content is ActionList filters && filters.TryPress(T("Autres catégories"))) await ScreenAsync(window, "filtrer-autres");
         _filterButton.Flyout.Hide(); await Task.Delay(300);

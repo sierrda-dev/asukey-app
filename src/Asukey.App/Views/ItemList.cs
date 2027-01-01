@@ -117,6 +117,8 @@ internal sealed class RowView
         _dotColor = sev.Any(x => x is "breached" or "weak" or "reused") ? Theme.Bad : Theme.Warn;
         _dot.Background = _onAccent ? Theme.OnAccentFill : _dotColor;
         var word = ListIssues.Word(sev);
+        // Deux versions à départager (1.0.2) : passe avant le reste, l'analyse porte peut-être sur le mauvais mot de passe.
+        if (Item?.Conflicts is { Count: > 0 }) { word = "2 versions"; _dot.Visibility = Visibility.Visible; _dotColor = Theme.Warn; _dot.Background = _onAccent ? Theme.OnAccentFill : _dotColor; }
         _issue.Text = word == null ? "" : T(word);
         _issue.Visibility = word == null ? Visibility.Collapsed : Visibility.Visible;
         _issue.Foreground = _onAccent ? Theme.OnAccentFill : _dotColor;

@@ -361,6 +361,7 @@ public sealed partial class VaultSession : IDisposable
             foreach (var a in it.Attachments) { a.Id ??= ""; a.Name ??= ""; a.Mime ??= "application/octet-stream"; a.Key ??= ""; }
         }
         if (it.Versions != null) { Clean(it.Versions); it.Versions.RemoveAll(v => v.Item is null); }
+        if (it.Conflicts != null) { Clean(it.Conflicts); it.Conflicts.RemoveAll(v => v.Item is null); if (it.Conflicts.Count == 0) it.Conflicts = null; }
         if (it.Ignore != null) Clean(it.Ignore);
         if (string.IsNullOrEmpty(it.Pending?.V)) it.Pending = null;
         return it;

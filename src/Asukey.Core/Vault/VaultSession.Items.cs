@@ -32,11 +32,13 @@ public sealed partial class VaultSession
     /// <summary>Crée ou met à jour un élément : historique des mots de passe, versions précédentes, journal.</summary>
     public void Upsert(VaultItem item) => WithWriteLock(() => UpsertLocked(item));
 
-    private void UpsertLocked(VaultItem item)
+    /// <param name="settling">Règlement d'un conflit : la fiche dit elle-même quels conflits restent.</param>
+    private void UpsertLocked(VaultItem item, bool settling = false)
     {
         if (!CanEdit(item.VaultId)) throw new VaultException("READ_ONLY", "Ce coffre est en lecture seule");
-        var now = Clock.Now();
         var old = Get(item.Id);
+        // Toujours après la version remplacée, même si l'horloge d'un autre appareil avance (sinon la fusion la ferait revenir).
+        var now = Math.Max(Clock.Now(), (old?.Updated ?? 0) + 1);
         item.Title = string.IsNullOrWhiteSpace(item.Title) ? (Watchtower.HostOf(item.Field("url")) is { Length: > 0 } h ? h : "Sans titre") : Trim(item.Title, 300);
         foreach (var k in item.Fields.Where(kv => string.IsNullOrEmpty(kv.Value)).Select(kv => kv.Key).ToList()) item.Fields.Remove(k);
         item.Custom.RemoveAll(c => string.IsNullOrEmpty(c.Value) && string.IsNullOrEmpty(c.Label));
@@ -56,12 +58,22 @@ public sealed partial class VaultSession
                 item.PwChanged = now;
                 item.Pending = null; // mot de passe changé, par le parcours ou autrement : plus rien en attente
             }
-            var snap = JsonSerializer.SerializeToNode(old, Canon.Options)!.AsObject();
-            snap.Remove("versions");
-            snap.Remove("pending"); // revenir à une version ne ressuscite pas un changement en cours
-            item.Versions ??= [];
-            item.Versions.Add(new ItemVersion { T = old.Updated, By = old.By, Item = snap });
-            if (item.Versions.Count > 20) item.Versions.RemoveRange(0, item.Versions.Count - 20);
+            var previous = Snapshot(old);
+            var meanwhile = !settling && ItemConflicts.EditedMeanwhile(old, item);
+            if (meanwhile) item.Versions = ItemConflicts.Union(item.Versions, old.Versions, ItemConflicts.MaxVersions);
+            if (!settling && (meanwhile || old.Conflicts != null))
+            {
+                // Conflits arrivés pendant la saisie : l'éditeur ne les connaît pas, ils restent à régler.
+                item.Conflicts = ItemConflicts.Union(item.Conflicts, old.Conflicts, ItemConflicts.MaxConflicts);
+                if (meanwhile) item.Conflicts = ItemConflicts.Union(item.Conflicts, [previous], ItemConflicts.MaxConflicts);
+            }
+            if (!meanwhile)
+            {
+                previous.Item.Remove("pending"); // revenir à une version ne ressuscite pas un changement en cours
+                item.Versions ??= [];
+                item.Versions.Add(previous);
+                if (item.Versions.Count > ItemConflicts.MaxVersions) item.Versions.RemoveRange(0, item.Versions.Count - ItemConflicts.MaxVersions);
+            }
         }
         item.Updated = now;
         item.By = Data.Identity?.Name;
@@ -174,6 +186,8 @@ public sealed partial class VaultSession
         catch (JsonException) { throw new VaultException("INVALID"); }
         restored.Id = it.Id;
         restored.Versions = it.Versions;
+        restored.Conflicts = it.Conflicts;
+        restored.Updated = it.Updated;
         restored.VaultId = it.VaultId;
         UpsertLocked(restored);
     });
@@ -209,7 +223,7 @@ public sealed partial class VaultSession
         var it = Get(id) ?? throw new VaultException("NOT_FOUND");
         if (!CanEdit(it.VaultId)) throw new VaultException("READ_ONLY");
         change(it);
-        if (touch) it.Updated = Clock.Now();
+        if (touch) it.Updated = Math.Max(Clock.Now(), it.Updated);
         PutInStore(it);
         Log(action, it);
         SaveCore();

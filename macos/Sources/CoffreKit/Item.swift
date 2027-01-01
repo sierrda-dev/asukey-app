@@ -61,7 +61,7 @@ public struct Item: Identifiable, Equatable, Sendable {
         copy.json["id"] = .string(Bytes.newId())
         copy.title = title
         copy.json["history"] = .array([])
-        for key in ["pending", "versions", "attachments", "passkeys"] { copy.json[key] = nil }
+        for key in ["pending", "versions", "conflicts", "attachments", "passkeys"] { copy.json[key] = nil }
         copy.json["created"] = .number(Double(Bytes.nowMs()))
         return copy
     }

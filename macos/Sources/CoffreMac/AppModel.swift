@@ -173,6 +173,8 @@ final class AppModel: ObservableObject {
     @Published var passwordChange: PasswordChangeRequest?
     /// Historique des versions affiché (fiche).
     @Published var versionsFor: Item?
+    /// Fiche dont les deux versions sont comparées (1.0.2).
+    @Published var conflictFor: Item?
     /// Coffre dont la fenêtre de gestion est ouverte (nom, couleur, partage).
     @Published var managedVault: ManagedVault?
     /// Élément dont la feuille d'envoi sécurisé est ouverte.
@@ -459,7 +461,7 @@ final class AppModel: ObservableObject {
         Strength.clearCache()
         Pwned.clearCache()
         SiteLogos.shared.suspend()
-        versionsFor = nil; managedVault = nil; secureSendItem = nil
+        versionsFor = nil; conflictFor = nil; managedVault = nil; secureSendItem = nil
         search = ""; filter = .all; listCategory = nil; listNeed = nil
         passwordChange = nil
         // Les phrases de Suki et les messages peuvent nommer un élément : rien n'en reste une fois verrouillé.
@@ -568,12 +570,20 @@ final class AppModel: ObservableObject {
             askTravel(v)
             return
         }
-        if (try? v.syncFromDisk()) == true { refresh(); show("Ton coffre a été mis à jour depuis un autre appareil") }
+        let known = conflictKeys(v)
+        if (try? v.syncFromDisk()) == true {
+            refresh()
+            show(conflictKeys(v).isSubset(of: known) ? "Ton coffre a été mis à jour depuis un autre appareil" : "Une fiche a été modifiée sur deux appareils : asukey garde les deux versions")
+        }
         refusalsSeen = v.refusedWrites
         askTravel(v)
         guard vault === v else { return }
         let keys = AutoFill.shared.adopt(into: v)
         if keys > 0 { refresh(); show(keys == 1 ? "Clé d'accès ajoutée à ton coffre" : "\(keys) clés d'accès ajoutées à ton coffre") }
+    }
+
+    private func conflictKeys(_ v: Vault) -> Set<String> {
+        Set(v.items.flatMap { it in it.conflicts.map { "\(it.id) \($0.id)" } })
     }
 
     private var travelAsked = false
@@ -683,6 +693,8 @@ final class AppModel: ObservableObject {
                                     (r.reused, "Réutilisé", Theme.alert), (r.breached, "Fuite", Theme.alert)] {
             for it in list { words[it.id] = ListIssue(word: word, color: color) }
         }
+        // Deux versions à départager : passe avant le reste, l'analyse porte peut-être sur le mauvais mot de passe.
+        for it in items where it.isActive && !it.conflicts.isEmpty { words[it.id] = ListIssue(word: "2 versions", color: Theme.warn) }
         issues = words
         cache.dropExpiring()
         if listNeed == .change { cache.dropShown() }
