@@ -166,7 +166,7 @@ Le détail technique est dans [docs/SECURITY.md](docs/SECURITY.md). asukey n’a
 
 ## Licence
 
-asukey est un logiciel libre sous licence **GNU GPL version 3** ([LICENSE](LICENSE)). Tu peux l’utiliser, l’étudier, le modifier et le redistribuer, à condition que les versions redistribuées restent sous la même licence avec leur code source. Composants tiers : [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Le nom et le logo « asukey » ne sont pas couverts : une version modifiée doit porter un autre nom.
+asukey est un logiciel libre sous licence **GNU GPL version 3** ([LICENSE](LICENSE)). Tu peux l’utiliser, l’étudier, le modifier et le redistribuer, à condition que les versions redistribuées restent sous la même licence avec leur code source. Une [permission additionnelle](LICENSE-STORES.md) permet à l’éditeur de le distribuer par les boutiques d’applications. Composants tiers : [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Le nom et le logo « asukey » ne sont pas couverts : une version modifiée doit porter un autre nom.
 
 ## Contribuer, ou signaler une faille
 

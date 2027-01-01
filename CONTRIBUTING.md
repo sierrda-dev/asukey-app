@@ -32,6 +32,6 @@ Toute modification du chiffrement, du format du coffre ou du pont avec l'extensi
 
 ## Licence de ta contribution
 
-En proposant une modification, tu acceptes qu'elle soit publiée sous la licence du projet (GPLv3) et tu certifies
-en avoir le droit, selon le [Developer Certificate of Origin](https://developercertificate.org/). Signe chaque
+En proposant une modification, tu acceptes qu'elle soit publiée sous la licence du projet (GPLv3, avec la
+[permission pour les boutiques d'applications](LICENSE-STORES.md)) et tu certifies en avoir le droit, selon le [Developer Certificate of Origin](https://developercertificate.org/). Signe chaque
 commit avec `git commit -s` (ligne `Signed-off-by:`).
