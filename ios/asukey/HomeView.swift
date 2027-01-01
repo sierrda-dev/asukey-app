@@ -390,8 +390,9 @@ private struct PinnedFieldCard: View {
                     }
                     HStack(alignment: .bottom, spacing: 6) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(Theme.capitalized(label)).font(.caption.weight(.medium)).opacity(0.88)
-                            Group {
+                            Text(isTotp && label.hasPrefix("Code 2FA") ? "Code 2FA" : Theme.capitalized(label)).font(.caption.weight(.medium)).opacity(0.88)
+                            ZStack(alignment: .leading) {
+                                Text("0").font(.title3.weight(.semibold)).hidden()   // toutes les cartes ont la hauteur d'un code
                                 if let code { Text(model.hidesSecrets ? "••• •••" : Theme.spaced(code)).modifier(RollingDigits(value: code)) }
                                 else if isTotp { Text("Clé illisible") }
                                 else if item.category == .card && field == "number" { Text(item.subtitle) }   // les quatre derniers chiffres

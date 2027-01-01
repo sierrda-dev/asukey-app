@@ -480,7 +480,7 @@ struct ItemListView: View {
 
     private var title: String {
         if case .vault(let id) = filter { return model.vaultRef(id)?.name ?? "Coffre" }
-        return filter.title
+        return filter == .all ? "Éléments" : filter.title   // « Tous les éléments » serait coupé à côté du tri
     }
 
     private var visibleItems: [Item] {
