@@ -38,6 +38,8 @@ struct DevicesTab: View {
                         }
                     } footer: {
                         Text(L("Les fichiers des coffres partagés ne passent pas par ici : ils restent dans votre dossier commun."))
+                            .font(.callout).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
             }

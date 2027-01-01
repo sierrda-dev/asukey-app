@@ -22,7 +22,7 @@ public enum SukiAsk: Equatable {
     private static let strongWords: Set<String> = ["solide", "robuste", "aleatoire"]
 
     /// Mots en plus quand asukey est en anglais ou en espagnol (sans accents, comme `tokens`). Mêmes listes que SukiAsk.cs.
-    private struct Words {
+    private struct Words: Sendable {
         var code: Set<String> = [], new: Set<String> = [], strong: Set<String> = [], change: Set<String> = [], password: Set<String> = [], filler: Set<String> = []
         var lock: [String] = [], expiring: [String] = []
         var category: [(Set<String>, Category)] = []
