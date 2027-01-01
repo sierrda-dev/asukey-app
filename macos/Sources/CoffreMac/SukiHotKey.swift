@@ -1,3 +1,4 @@
+import CoffreKit
 import AppKit
 import Carbon.HIToolbox
 import SwiftUI

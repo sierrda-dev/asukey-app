@@ -1,3 +1,4 @@
+import CoffreKit
 import AppKit
 
 /// Kit d'urgence : PDF A4 d'une page à imprimer (même contenu que la version Windows), avec la clé de récupération,

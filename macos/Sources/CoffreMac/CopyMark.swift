@@ -1,3 +1,4 @@
+import CoffreKit
 import SwiftUI
 
 /// Coche dans un anneau après une copie (1.0.1, CopyMark.cs) : l'anneau se vide jusqu'à l'effacement du presse-papiers.
