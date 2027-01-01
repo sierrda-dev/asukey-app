@@ -203,10 +203,10 @@ public sealed partial class SettingsView : UserControl
             Ui.Button(T("Choisir un dossier…"), () => _host.Run(MoveVaultAsync())));
         // Sans cloud (1.0.2) : en plus ou à la place d'un service.
         SubTitle(T("Directement entre tes appareils"));
-        var direct = _host.Settings.DirectSync;
+        var nearby = _host.Settings.DirectSync;
         Row(T("Synchroniser par le réseau local"), T("Tes appareils s'envoient le coffre chiffré en direct, sans cloud ni serveur. Ils doivent être sur le même réseau, avec asukey ouvert et déverrouillé."),
-            Ui.Toggle(direct, on => { _host.SetDirectSync(on); Build(); }));
-        if (direct)
+            Ui.Toggle(nearby, on => { _host.SetDirectSync(on); Build(); }));
+        if (nearby)
         {
             Row(T("Nouvel appareil"), T("Il reçoit une copie de ton coffre avec un code à usage unique."),
                 Ui.Button(T("Ajouter un appareil…"), () => _host.Run(PairDialog.ShowAsync(_host))));

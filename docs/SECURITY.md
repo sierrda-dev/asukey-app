@@ -46,6 +46,7 @@ Le contenu du coffre (éléments, pièces jointes, profil, journal) contre : le 
 | Partage | identités X25519 (chiffrement) + Ed25519 (signature), clé de coffre enveloppée par membre (HKDF), liste des membres signée par le propriétaire, numéro de révision contre les restaurations malveillantes, rotation de la clé au retrait d'un membre |
 | Pièces jointes | fichiers séparés, clé propre à chaque pièce, chiffrée dans le coffre |
 | Passkeys | ECDSA P-256 (ES256), clé privée stockée dans le coffre, rpId vérifié contre l'origine fournie par le navigateur |
+| Synchronisation directe (1.0.2) | preuve de la clé du coffre ou du code d'association (HMAC-SHA256), clés X25519 jetables, HKDF-SHA256, blocs AES-256-GCM numérotés ; réseau privé seulement ; détail dans `SYNCHRO-DIRECTE.md` |
 | Envoi sécurisé | PBKDF2-SHA256 (600 000 itérations) + AES-256-GCM, code de ~99 bits transmis à part |
 | Écriture | fichier temporaire + remplacement atomique + copie .bak |
 | Retour en arrière (0.1.5) | chaque appareil retient la date `updated` (chiffrée) de la version la plus récente vue de chaque coffre ; un fichier plus ancien n'est ouvert qu'après confirmation, et une ancienne enveloppe (ancien mot de passe) n'est jamais adoptée à la synchronisation |

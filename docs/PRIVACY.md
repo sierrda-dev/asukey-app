@@ -1,6 +1,6 @@
 ﻿# Politique de confidentialité — asukey
 
-*Modèle à adapter et à faire relire par un juriste avant publication.* Dernière mise à jour : 30 décembre 2026.
+*Modèle à adapter et à faire relire par un juriste avant publication.* Dernière mise à jour : 1er janvier 2027.
 
 **Responsable** : sierrda-dev (éditeur d’asukey). Contact : hello@asukey.com ou https://github.com/sierrda-dev/asukey/issues
 
@@ -30,6 +30,7 @@ Certaines fonctions peuvent se connecter à Internet. Elles sont listées plus b
 | Changer le mot de passe sur le site | le site de l’identifiant (page d’accueil ou `/.well-known/change-password`) | aucune donnée du coffre : seulement la demande de l’adresse de la page de changement, sans cookie ni identifiant | seulement quand tu cliques « Changer sur le site » |
 | Extension du navigateur | 127.0.0.1 (ton ordinateur uniquement) | adresse du site visité, identifiants demandés | après association |
 | Synchronisation | OneDrive, Google Drive, Dropbox, le serveur WebDAV que tu indiques, ou tout dossier déjà synchronisé | le fichier du coffre déjà chiffré, et ses pièces jointes chiffrées. Le service ne peut pas les lire. Les jetons de connexion et le mot de passe WebDAV restent sur l’ordinateur, protégés par Windows (DPAPI) | seulement si tu connectes un compte ou un dossier (**Réglages › Synchronisation**). Tu peux te déconnecter à tout moment |
+| Synchronisation directe | tes autres appareils, sur le réseau local uniquement, sans passer par Internet ni par un serveur | le fichier du coffre déjà chiffré, ses pièces jointes chiffrées et le nom de l’appareil, dans une liaison elle-même chiffrée. Le mot de passe maître n’est jamais envoyé. Les autres appareils du réseau peuvent voir qu’asukey est utilisé, sous un nom tiré au hasard | désactivée par défaut (**Réglages › Synchronisation**). Elle s’active aussi sur un nouvel appareil quand tu y reçois ton coffre avec un code |
 
 ## Mac et iPhone : données sur ton appareil
 
@@ -42,6 +43,7 @@ Ce qui est propre aux applications Mac et iPhone. L’éditeur ne reçoit aucune
 - **Sauvegardes** : Une sauvegarde chiffrée est créée au plus une fois par jour au déverrouillage. Sur Mac, elle va par défaut dans un dossier `Sauvegardes` à côté du coffre (Réglages › Sauvegardes). Sur iPhone, elle va dans Sur mon iPhone › asukey › Sauvegardes (Réglages › Données). Désactivable sur les deux.
 - **Remplissage automatique** : Une fois asukey activé comme fournisseur de remplissage dans les réglages du système, asukey confie à macOS ou à iOS la liste des sites et des noms d’utilisateur à proposer, ainsi que les identifiants de tes clés d’accès, **sans mot de passe, sans code 2FA et sans clé privée**. Si un nom d’utilisateur manque, le titre de la fiche peut le remplacer. Sur Mac, l’app laisse aussi à son extension de remplissage une copie chiffrée réduite aux identifiants, dans un dossier partagé entre les deux. Les clés d’accès créées depuis le remplissage attendent, chiffrées, d’être rangées dans le coffre. « Ouvrir un autre coffre » demande au système d’effacer la liste.
 - **Spotlight, Raccourcis et Siri** : Désactivé par défaut. Si tu actives « Mes fiches dans Spotlight et Siri » (Réglages › Confidentialité), asukey confie au système le titre, le site et la catégorie de tes fiches actives, et en garde une liste hors du coffre sur l’appareil. Cette liste reste disponible quand le coffre est verrouillé. Désactiver le réglage l’efface. Même quand ce réglage est coupé, une recherche de fiche dans Raccourcis peut renvoyer le titre et le site des fiches tant que le coffre est ouvert. Les actions de Raccourcis et de Siri ne renvoient aucun mot de passe ni code du coffre. Sur Mac, « Générer un mot de passe » copie un mot de passe neuf dans le presse-papiers.
+- **Caméra (Mac)** : Utilisée seulement quand tu cliques sur « Scanner le QR code », pour lire le code affiché par ton autre appareil. L’image n’est ni enregistrée ni envoyée.
 - **Presse-papiers** : Un secret copié est effacé du presse-papiers après le délai choisi dans Réglages › Sécurité, sauf si tu as choisi « Jamais ». Sur iPhone, il reste sur cet appareil. Sur Mac, il est marqué confidentiel pour les gestionnaires de presse-papiers qui respectent cette convention, et l’effacement n’a lieu que si asukey est encore ouvert à la fin du délai.
 - **Rappels d’échéance (iPhone)** : Désactivés par défaut (Réglages › Confidentialité). Ce sont des notifications locales qui indiquent seulement la catégorie de l’élément concerné.
 
@@ -57,6 +59,7 @@ Les connexions de ces applications, et ce qu’elles envoient. Quand tu ouvres u
 | Alias e-mail | SimpleLogin, addy.io, Fastmail, ou ton serveur auto-hébergé. | Le nom du site et ton jeton d’API ; rien d’autre du coffre. Sur iPhone, le jeton est gardé dans le trousseau. Sur Mac, il est gardé dans les réglages de l’application. | Seulement si tu choisis un service (Réglages › Générateur et alias sur Mac, Réglages › Alias e-mail sur iPhone), et seulement quand tu demandes un alias. |
 | Changer le mot de passe sur le site | Le site de l’identifiant. | Aucune donnée du coffre. Pour les sites connus d’une liste intégrée à l’application, la page s’ouvre directement. Sinon, asukey demande au site, sans cookie, l’adresse `/.well-known/change-password` et une adresse de contrôle. | Seulement quand tu demandes à changer le mot de passe sur le site. |
 | Synchronisation | Le service de synchronisation que tu utilises déjà : un dossier synchronisé sur Mac, ou l’emplacement choisi dans l’app Fichiers sur iPhone. | Le fichier du coffre, déjà chiffré. C’est ce service qui le transmet ; asukey ne s’y connecte pas lui-même. | Seulement si tu places le coffre dans un emplacement synchronisé. |
+| Synchronisation directe (Mac) | Tes autres appareils, sur le réseau local uniquement, sans passer par Internet ni par un serveur. | Le fichier du coffre déjà chiffré, ses pièces jointes chiffrées et le nom du Mac, dans une liaison elle-même chiffrée. Le mot de passe maître n’est jamais envoyé. Les autres appareils du réseau peuvent voir qu’asukey est utilisé, sous un nom tiré au hasard. | Désactivée par défaut (Réglages › Appareils). Elle s’active aussi sur un nouveau Mac quand tu y reçois ton coffre avec un code. |
 
 ## Partage et urgence
 

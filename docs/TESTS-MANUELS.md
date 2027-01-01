@@ -57,6 +57,9 @@ Cocher chaque ligne ; noter la version et la date en bas.
 ## 5. Synchronisation et sauvegardes
 - [ ] OneDrive et Google Drive : connexion, synchronisation, déconnexion ; l'adresse e-mail n'apparaît nulle part.
 - [ ] Google Drive (1.0.1) : détecté en mode « diffuser » (lecteur G:) et en mode « dupliquer » (dossier du PC) ; installé mais déconnecté → « Ouvrir Google Drive », puis la ligne change toute seule après la connexion.
+- [ ] Synchro directe (1.0.2), un PC et un Mac sur le même Wi-Fi, dans les deux sens : Ajouter un appareil, code recopié puis QR code scanné par le Mac ; le coffre s'ouvre avec le mot de passe habituel, pièces jointes comprises.
+- [ ] Synchro directe (1.0.2) : une modification arrive sur l'autre en moins de 5 secondes ; accepter puis refuser la question du pare-feu de Windows ; refuser le réseau local sur Mac ; code expiré ; un appareil verrouillé.
+- [ ] Fiche modifiée sur deux appareils sans réseau, puis synchronisée (1.0.2) : les deux versions sont proposées, et chacun des trois choix se retrouve sur l'autre appareil.
 - [ ] Deux appareils : modification sur l'un, visible sur l'autre ; modification simultanée fusionnée.
 - [ ] Sauvegarde puis restauration.
 - [ ] Export chiffré, puis import dans un autre coffre ; import CSV (navigateur).

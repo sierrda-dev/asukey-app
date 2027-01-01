@@ -4,6 +4,16 @@
 
 Écris chaque nouvelle version en tête, sous un titre de la forme « ## x.y.z ». Sans section pour la version publiée, le Mac affiche les nouveautés de `docs/CHANGELOG.md`.
 
+## 1.0.2
+
+- **Deux modifications de la même fiche sont gardées** : si tu changes une fiche sur deux appareils avant qu’ils se synchronisent, asukey ne jette plus la plus ancienne. Il te le dit en tête de la fiche.
+  - « Comparer » montre ce qui change, côte à côte. Garde la version actuelle, prends l’autre, ou garde les deux fiches.
+  - La version que tu ne gardes pas reste dans l’historique des modifications.
+- **Synchronisation directe, sans cloud** : tes appareils s’envoient le coffre chiffré par le réseau local. Désactivée par défaut, à activer dans Réglages › Appareils.
+  - Les deux appareils doivent être sur le même réseau, avec asukey ouvert et déverrouillé.
+  - **Ajouter un appareil** : le nouvel appareil reçoit ton coffre avec un code valable cinq minutes, une seule fois. Un Mac peut scanner le QR code avec sa caméra.
+  - Ton mot de passe maître n’est jamais envoyé. Les fichiers des coffres partagés restent dans votre dossier commun.
+
 ## 1.0.1
 
 - **asukey arrive sur Mac** : une application native pour macOS 13 ou plus récent, sur Apple Silicon et Intel. Elle ouvre le même fichier `.vault` que la version Windows, avec le même mot de passe maître.

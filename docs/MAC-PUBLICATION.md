@@ -139,7 +139,7 @@ Le script part du `version.json` en ligne, dont il vérifie la signature, garde 
 
 ## 5. Jour J : version + journal
 
-Info.plist Mac et produit Windows sont en **1.0.1**. Les nouveautés Mac sont dans la section `## 1.0.1` de `macos/NOTES-VERSION-MAC.md`.
+Info.plist Mac et produit Windows sont en **1.0.2**. Les nouveautés Mac sont dans la section `## 1.0.2` de `macos/NOTES-VERSION-MAC.md`.
 
 Checklist sortie :
 

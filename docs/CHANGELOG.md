@@ -2,6 +2,17 @@
 
 Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus récente est en haut. Les phrases en gras indiquent ce que tu peux faire, ou ce qui a été corrigé.
 
+## 1.0.2
+
+- **Deux modifications de la même fiche sont gardées** : si tu changes une fiche sur deux appareils avant qu’ils se synchronisent, asukey ne jette plus la plus ancienne. Il te le dit en tête de la fiche.
+  - « Comparer » montre ce qui change, côte à côte. Garde la version actuelle, prends l’autre, ou garde les deux fiches.
+  - La version que tu ne gardes pas reste dans l’historique des modifications.
+- **Synchronisation directe, sans cloud** : tes appareils s’envoient le coffre chiffré par le réseau local. Désactivée par défaut, à activer dans Réglages › Synchronisation.
+  - Les deux appareils doivent être sur le même réseau, avec asukey ouvert et déverrouillé.
+  - **Ajouter un appareil** : le nouvel appareil reçoit ton coffre avec un code valable cinq minutes, une seule fois, à scanner depuis un Mac ou à recopier.
+  - Ton mot de passe maître n’est jamais envoyé. Les fichiers des coffres partagés restent dans votre dossier commun.
+- **Licence** : le code reste en GPLv3, avec une permission en plus pour que l’éditeur puisse le proposer dans les boutiques d’applications.
+
 ## 1.0.1
 
 - **Rien ne se perd en silence** : si le fichier du coffre ne peut pas être écrit (disque plein, fichier pris par OneDrive ou un antivirus, accès refusé), asukey te le dit, garde ta modification et réessaie tout seul jusqu’à ce que ce soit enregistré.
