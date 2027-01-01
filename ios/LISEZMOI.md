@@ -1,28 +1,30 @@
 # asukey pour iPhone, iPad et iPhone Duo — 1.0.1
 
-Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le style de Windows et Mac 1.0.0. L'app tourne sur iPhone, iPad et iPhone Duo, en portrait et en paysage, et se redimensionne quand la fenêtre change ou quand iPhone Duo se plie. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
+Le même coffre que sur le PC, ouvert depuis pCloud, OneDrive, Dropbox ou iCloud Drive, avec Face ID et le style de Windows et Mac 1.0.1. L'app tourne sur iPhone, iPad et iPhone Duo, en portrait et en paysage, et se redimensionne quand la fenêtre change ou quand iPhone Duo se plie. Première version utilisable au quotidien : consultation, création, modification, synchronisation avec le PC et accès hors ligne.
 Le cœur (chiffrement, format du coffre, synchronisation) est le module CoffreKit de `../macos`, compatible octet pour octet avec la version Windows.
 
 ## Interface
 
-Le même style que Windows et Mac 1.0.0. Les formes sont des pilules ; sur iPhone et iPad, les pages sont gris clair (presque noires en sombre) et le contenu est dans des cartes blanches. Chaque couleur a un seul rôle :
+Le même style que Windows et Mac 1.0.1. Les formes sont des pilules ; sur iPhone et iPad, les pages sont gris clair (presque noires en sombre) et le contenu est dans des cartes blanches. Chaque couleur a un seul rôle :
 
-- **Noir en clair, blanc en sombre** : Suki et les pilules d'actions.
-- **Violet du logo** (#6A45F5) : le compte, les libellés des champs et la sécurité de connexion (mot de passe, 2FA, clé d'accès).
-- **Bleu d'asukey** (#0570EB) : « Nouvel élément », la réponse conseillée et les liens.
+- **Bleu d'asukey** (#0570EB) : « Nouvel élément », les champs épinglés, la réponse conseillée et les liens.
+- **Violet du logo** (#6A45F5) : le compte, les libellés des champs et les clés d'accès.
+- **Sept teintes** pour les icônes des menus, des rubriques et des réglages, les mêmes que sous Windows et sur Mac. Un élément sans logo a une tuile de la couleur de son nom.
+- **Noir en clair, blanc en sombre** : le bloc qui dit ce qui ne va pas, et les actions d'une sélection.
 - **Rouge et orange** : seulement ce qui demande d'agir.
 
 Le verre d'iOS 26 reste à la navigation : barre d'onglets et barres du haut.
 
-**Suki** a un nouveau visage : deux gros yeux ronds qui dépassent du bord de sa pilule, et une dent. Au premier lancement, elle est là en entier et pose les questions une à une : prénom et photo, mot de passe maître, kit d'urgence, Face ID, import, logos des sites. À la fin, elle se pose dans la pilule de l'accueil, d'où elle surveille : seuls ses yeux bougent. Un toucher ouvre cette pilule. Sur une fiche, elle est en bas à droite et donne un conseil si tu la touches ; si quelque chose ne va pas, elle passe dans un bloc noir qui dit quoi, avec « Changer » et « Ignorer ». **Elle n'est pas sur l'écran verrouillé** : iOS anime déjà Face ID juste au-dessus. Le mot de passe et le bouton n'y apparaissent que si Face ID échoue. Réglages › Apparence › Suki la cache partout. Elle disparaît pendant que les Réglages sont ouverts, et revient quand tu les refermes. Quand iOS réduit les animations, elle ne bouge plus.
+**Suki n'est pas dans la 1.0.1**, comme sous Windows et sur Mac. Son code reste là : `Suki.available` dans `asukey/Suki.swift`.
 
-- **Accueil** : la pilule de Suki, les champs épinglés à copier, puis une carte par rubrique (favoris, récents, souvent utilisés, coffres), à replier d'un toucher. Tant que le remplissage n'est pas activé dans iOS, une carte propose de le faire. Sur iPad, il prend toute la largeur à côté de la barre latérale, où sont déjà les coffres.
-- **Compte** (en haut à gauche) : une pilule avec le compte, le générateur, les réglages et le verrouillage. Un verrouillage à la main ne relance pas Face ID tout seul.
-- **Nouvel élément** (en haut à droite) : une pilule avec les catégories.
-- Sur l'accueil, ces deux boutons ouvrent la pilule de Suki elle-même, avec leurs actions : jamais deux pilules noires l'une sur l'autre. Ailleurs, leur pilule se pose sous la barre, le reste de l'écran s'efface, et le bloc de Suki en tête de la Sentinelle lui laisse la place.
-- **Filtrer** et **options** d'une fiche : des pilules aussi. En sélection multiple, les actions sont dans une pilule en bas.
-- **Pilule de Suki**, sur l'accueil : le conseil du moment, les actions de base (ajouter, générateur, synchroniser, compte, réglages, verrouiller) et deux choses en plus. **Demande à Suki** : « code Netflix », « ajoute une carte », « qu'est-ce qui expire bientôt ? » ; elle comprend des mots-clés, sur l'iPhone (`SukiAsk.swift`), et rien ne se copie ni ne s'ouvre sans un bouton. **Réparer** : un mot de passe à changer à la fois, en trois étapes, avec la même logique que le changement pas à pas (`PasswordChangeFlow`).
-- **Sentinelle** : Suki dit combien de comptes sont en ordre, avec un bloc par compte, puis viennent les mots de passe à changer avec la raison de chacun. Le reste attend dans « Quand tu auras le temps ». Il n'y a plus de score sur 100.
+- **Premier démarrage** : les questions une à une, sous le logo : prénom et photo, mot de passe maître, kit d'urgence, Face ID, import, logos des sites.
+- **Accueil** : ce qui est à changer, les champs épinglés à copier, puis une carte par rubrique (favoris, récents, souvent utilisés, coffres), à replier d'un toucher. Les champs épinglés et les favoris se rangent en les faisant glisser, ou dans « Personnaliser l'accueil ». Une ligne jaune montre le temps restant d'un code 2FA. Tant que le remplissage n'est pas activé dans iOS, une carte propose de le faire.
+- **Menus** : une liste claire sous son bouton, avec une icône en couleur par ligne (`ActionList.swift`). La page ne bouge pas. Compte en haut à gauche (en bas de la barre latérale sur iPad), « Nouvel élément » en haut à droite, « Filtrer » et « Trier » dans une rubrique, « Options » sur une fiche.
+- **Trier** : titre, création, modification, fréquemment ou récemment utilisé, chacun dans les deux sens. **Filtrer** : par catégorie, et seulement ce qui a une clé d'accès, un code 2FA ou un mot de passe à changer. Un filtre en place s'affiche en tête de liste, un toucher le retire.
+- **Listes** : ce que la Sentinelle signale est nommé sur la ligne (Fuite, Réutilisé, Faible, À corriger, Expire bientôt).
+- **Fiche** : un problème est dit en tête, avec « Le changer » et « Ignorer » (qui s'annule). Après une copie, un anneau se vide jusqu'à l'effacement du presse-papiers. La sécurité de connexion tient dans une carte à trois colonnes.
+- **2FA par code QR** : dans l'éditeur, avec l'appareil photo, dans une photo ou une capture d'écran, ou dans une image copiée. Tout est lu sur l'appareil.
+- **Sentinelle** : combien de comptes sont en ordre, avec un bloc par compte, puis viennent les mots de passe à changer avec la raison de chacun. Le reste attend dans « Quand tu auras le temps ». Il n'y a plus de score sur 100.
 - **Changer un mot de passe** : une étape à la fois. L'ancien reste dans la fiche jusqu'à la confirmation.
 - Pendant un enregistrement ou un partage d'écran, asukey masque tous les secrets. Il n'y a plus de mode présentation à activer.
 - Sur iPhone et sur l'écran extérieur d'iPhone Duo, un écran à la fois. Sur l'écran intérieur d'iPhone Duo, la liste reste à gauche et la fiche s'ouvre à droite. Sur iPad, trois colonnes comme sur le Mac : une barre latérale avec les rubriques, les coffres dans leur couleur, les tags, les archives, la corbeille et le compte, puis la liste, puis la fiche (`SideMain.swift`) ; en portrait, la barre latérale s'ouvre d'un bouton. Une fenêtre étroite reprend les onglets de l'iPhone. Plier, déplier ou redimensionner la fenêtre garde la rubrique et la fiche ouvertes (`Columns.swift`).
@@ -36,7 +38,7 @@ Cette version n'est pas publiée : elle s'installe sans Mac avec TestFlight ([ma
 ## Nouveautés de 1.0.1
 
 - **iPad et iPhone Duo** : la liste et la fiche côte à côte, barres verticales d'iPhone Duo, Touch ID.
-- **Spotlight, Raccourcis et Siri** : ouvrir une fiche, demander à Suki, générer un mot de passe, verrouiller. « Mes fiches dans Spotlight et Siri » (Réglages › Confidentialité) est coupé au départ, car le nom et le site des fiches sortent alors du coffre chiffré. Aucune action ne renvoie un secret.
+- **Spotlight, Raccourcis et Siri** : ouvrir une fiche, demander à asukey (« code Netflix »), générer un mot de passe, verrouiller. « Mes fiches dans Spotlight et Siri » (Réglages › Confidentialité) est coupé au départ, car le nom et le site des fiches sortent alors du coffre chiffré. Aucune action ne renvoie un secret.
 - **Mot de passe oublié ?** sur l'écran verrouillé et pendant l'accueil : la clé du kit d'urgence rouvre le coffre et pose un nouveau mot de passe maître. Réglages › Sécurité permet aussi de le changer.
 - **Remplissage** : clés d'accès, création comprise, et codes 2FA, en plus des mots de passe. Une clé créée dans Safari est déposée chiffrée, puis rangée dans le coffre à la prochaine ouverture d'asukey.
 - **60 icônes** de coffre par thème, **code 2FA en direct** sous la clé pendant la saisie, clé d'accès proposée quand le site l'accepte.

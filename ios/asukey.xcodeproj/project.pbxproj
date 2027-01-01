@@ -370,6 +370,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = asukey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "asukey utilise l'appareil photo pour lire le code QR qu'un site affiche quand tu actives la double authentification. Aucune image n'est gardée.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "asukey utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -404,6 +405,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = asukey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "asukey utilise l'appareil photo pour lire le code QR qu'un site affiche quand tu actives la double authentification. Aucune image n'est gardée.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "asukey utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -439,6 +441,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = asukey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "asukey utilise l'appareil photo pour lire le code QR qu'un site affiche quand tu actives la double authentification. Aucune image n'est gardée.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "asukey utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -475,6 +478,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = asukey;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "asukey utilise l'appareil photo pour lire le code QR qu'un site affiche quand tu actives la double authentification. Aucune image n'est gardée.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "asukey utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;

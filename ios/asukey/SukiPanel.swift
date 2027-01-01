@@ -40,7 +40,7 @@ struct SukiWatcher: View {
 /// Suki s'y pose à la fin du premier démarrage (`AppModel.sukiLanding`).
 struct SukiBar: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
 
     static let height: CGFloat = 64
     /// Elle sourit en revenant des Réglages, puis se remet à surveiller.
@@ -126,7 +126,7 @@ private struct SukiBarLabel: View {
 /// La pilule ouverte, au-dessus de tout l'écran : elle part de sa place sur l'accueil et s'agrandit. Un toucher ailleurs la referme.
 struct SukiPanel: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     @State private var open = false
     @State private var tall: CGFloat = 0
     @State private var flow: PasswordChangeFlow?
@@ -139,7 +139,10 @@ struct SukiPanel: View {
     var body: some View {
         if let page = model.sukiPage {
             GeometryReader { g in
-                let area = g.frame(in: .global), from = model.sukiFrame
+                let area = g.frame(in: .global)
+                // Sans Suki, pas de pilule sur l'accueil : celle d'une demande à Siri s'ouvre en haut de l'écran.
+                let wide = min(area.width - 32, 480)
+                let from = Suki.available ? model.sukiFrame : CGRect(x: area.midX - wide / 2, y: area.minY + 6, width: wide, height: SukiBar.height)
                 let width = open ? min(from.width, 480) : from.width
                 let room = max(120, area.height - SukiBar.height - 20)
                 let height = SukiBar.height + (open ? min(tall, room) : 0)
@@ -223,7 +226,7 @@ struct SukiPanel: View {
 
     private func field(_ page: SukiPage) -> some View {
         HStack(spacing: 0) {
-            if page == .ask {
+            if page == .ask && Suki.available {
                 Button { typing = false; model.sukiPage = .menu } label: { Image(systemName: "chevron.left").font(.body.weight(.semibold)).frame(width: 44, height: 48).contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityLabel("Retour")
             }
@@ -232,7 +235,7 @@ struct SukiPanel: View {
                 .submitLabel(.done)
                 .autocorrectionDisabled()
                 .tint(Theme.pillInk)
-                .padding(.leading, page == .ask ? 4 : 18).padding(.trailing, 18)
+                .padding(.leading, page == .ask && Suki.available ? 4 : 18).padding(.trailing, 18)
                 .frame(minHeight: 48)
         }
         .background(Capsule().fill(Theme.pillInk.opacity(0.13)))
@@ -483,7 +486,7 @@ private struct PillGrid: View {
 /// La réponse à la phrase en cours. Rien ne se copie et rien ne s'ouvre sans un bouton.
 private struct SukiAnswer: View {
     @EnvironmentObject var model: AppModel
-    @AppStorage(Suki.key) private var suki = Suki.always
+    @SukiMode private var suki
     @Binding var query: String
     @Binding var password: String
     let mission: (String?) -> Void
