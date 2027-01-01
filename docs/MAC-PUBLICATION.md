@@ -43,7 +43,7 @@ base64 -i asukey.p12 | pbcopy   # le contenu à coller dans ASUKEY_MAC_CERT_P12
 
 Colle-le dans le secret, puis supprime le fichier `.p12`.
 
-Dans le dépôt `sierrda-dev/asukey-app` › Settings › Secrets and variables › Actions,
+Dans le dépôt `sierrda-dev/asukey` › Settings › Secrets and variables › Actions,
 crée (noms exacts) :
 
 | Secret | Contenu |
@@ -121,7 +121,7 @@ Ensuite, le script :
 - vérifie que `version.json` contient ce que le site attend pour afficher le Mac : `mac` égal à `https://github.com/sierrda-dev/asukey/releases/download/v<version>/asukey-<version>-mac.dmg` et l’empreinte SHA-256 de ce fichier ;
 - met à jour les éventuels liens `asukey-*-mac.dmg` écrits en dur dans les pages du site.
 
-Le site est géré dans le dépôt `sierrda-dev/asukey` : `release.ps1 -Publish` garde ses pages. La page d’accueil lit `version.json` et affiche d’elle-même le bouton Mac, la plateforme, la feuille de route et la FAQ quand le dmg de la version est annoncé. Ces textes se modifient dans ce dépôt. Le bouton `{{MAC}}` de `packaging/index.html` ne sert que si le dépôt du site n’a pas de page d’accueil. Si la page en ligne ne prévoit aucun lien Mac, le script l’indique par un avertissement.
+Le site est géré sur la branche `site` du dépôt `sierrda-dev/asukey` : `release.ps1 -Publish` garde ses pages. La page d’accueil lit `version.json` et affiche d’elle-même le bouton Mac, la plateforme, la feuille de route et la FAQ quand le dmg de la version est annoncé. Ces textes se modifient sur cette branche. Le bouton `{{MAC}}` de `packaging/index.html` ne sert que si cette branche n’a pas de page d’accueil. Si la page en ligne ne prévoit aucun lien Mac, le script l’indique par un avertissement.
 
 Le client Mac (`UpdateInfo`) n’offre une mise à jour que si `mac` est présent et que le SHA
 correspond. Il affiche `macNotes` quand ce champ existe, sinon les nouveautés communes.
@@ -146,7 +146,7 @@ Checklist sortie :
 1. `macos/scripts/sync-version.sh` → Info.plist = `Directory.Build.props`.
 2. Écris la section `## <version>` de `macos/NOTES-VERSION-MAC.md` (12 points de premier niveau au plus).
 3. Construis le dmg depuis le commit final : workflow « DMG macOS » sur `main`, ou `scripts/build-app.sh --publication`.
-4. Vérifie que `index.html` du dépôt `sierrda-dev/asukey` prévoit le lien Mac (`data-mac-ready` et `data-mac-link`).
+4. Vérifie que `index.html`, sur la branche `site`, prévoit le lien Mac (`data-mac-ready` et `data-mac-link`).
 5. `tools\release.ps1 -Publish -RequireMac`.
 6. `tools\verifier-publication.ps1`, qui contrôle aussi le nom du dmg annoncé.
 7. Sur un Mac vierge : télécharge le dmg depuis le site, ouvre sans « Ouvrir quand même »,

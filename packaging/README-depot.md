@@ -44,6 +44,6 @@ Les paquets Windows sont signés par le certificat [asukey.cer]({{SITE}}/asukey.
 
 Politique de confidentialité : [confidentialite.html](confidentialite.html) · Conditions : [CONDITIONS.md](CONDITIONS.md).
 
-Ce dépôt contient le site de téléchargement et des mises à jour. Il est publié par `tools/release.ps1 -Publish`.
+Cette branche (`site`) contient le site de téléchargement et des mises à jour. Le code est sur la branche `main`. Il est publié par `tools/release.ps1 -Publish`.
 
-**Code source** (licence GPLv3) : [sierrda-dev/asukey-app](https://github.com/sierrda-dev/asukey-app). Signaler une faille : [politique de sécurité](https://github.com/sierrda-dev/asukey-app/security/policy).
+**Code source** (licence GPLv3) : [sierrda-dev/asukey](https://github.com/sierrda-dev/asukey). Signaler une faille : [politique de sécurité](https://github.com/sierrda-dev/asukey/security/policy).

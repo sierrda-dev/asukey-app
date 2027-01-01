@@ -11,6 +11,7 @@ param([string]$MacDmg, [switch]$Publish)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $repo = 'sierrda-dev/asukey'
+$siteBranch = 'site'   # GitHub Pages sert cette branche ; main contient le code
 $siteUrl = 'https://sierrda-dev.github.io/asukey'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 . "$PSScriptRoot\signing-key.ps1"
@@ -72,8 +73,8 @@ try {
     # ---------- Site préparé avant tout envoi ----------
     $pages = Join-Path $work 'pages'
     gh auth setup-git | Out-Null
-    git -c core.autocrlf=false clone --depth 1 "https://github.com/$repo.git" $pages
-    if ($LASTEXITCODE -ne 0) { throw "Impossible de cloner $repo." }
+    git -c core.autocrlf=false clone --depth 1 --branch $siteBranch "https://github.com/$repo.git" $pages
+    if ($LASTEXITCODE -ne 0) { throw "Impossible de cloner la branche $siteBranch de $repo." }
     git -C $pages config core.autocrlf false
     [IO.File]::WriteAllBytes("$pages\version.json", $bytes)
     [IO.File]::WriteAllText("$pages\version.sig", $signature, $utf8)
@@ -118,7 +119,7 @@ try {
     $served = Join-Path $work 'verif'
     gh release download "v$version" --repo $repo --pattern $name --dir $served
     if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath (Join-Path $served $name) -Algorithm SHA256).Hash.ToLower() -cne $dmgHash) { throw "Le dmg en ligne ne correspond pas au fichier envoyé. Le site n'a pas été touché." }
-    git -C $pages push origin HEAD:main
+    git -C $pages push origin "HEAD:$siteBranch"
     if ($LASTEXITCODE -ne 0) { throw "L'envoi du site a échoué. Relance ce script : le dmg sera simplement remplacé par lui-même." }
 
     # ---------- Notes de la version GitHub ----------

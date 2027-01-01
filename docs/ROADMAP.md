@@ -2,7 +2,7 @@
 
 Cette page dit où en est asukey, puis rappelle les versions déjà livrées. asukey reste local : pas de serveur asukey, pas de compte à créer.
 
-Le détail de chaque version publiée est dans le [journal des versions](CHANGELOG.md).
+Le détail de chaque version publiée est dans le [journal des versions](../CHANGELOG.md).
 
 ## Aujourd’hui
 
@@ -107,6 +107,6 @@ Les titres ci-dessous sont l’historique. « Livrée » veut dire : cette étap
 
 ## Après la 0.1.8
 
-Les versions 0.2 à 0.4.3 sont décrites dans le [journal](CHANGELOG.md). L’état actuel est en tête de cette page.
+Les versions 0.2 à 0.4.3 sont décrites dans le [journal](../CHANGELOG.md). L’état actuel est en tête de cette page.
 
 Hors périmètre (cela demanderait un serveur ou des fonctions d’entreprise) : comptes et facturation, administration d’équipe, rôles fins et groupes, connexion unique d’entreprise, annuaires d’entreprise, journaux d’audit centralisés, comptes de service, alias d’e-mail hébergés par asukey, synchronisation en temps réel par un serveur asukey, délai et révocation d’un accès d’urgence.

@@ -80,9 +80,9 @@ public static class V101PublicationTests
         var root = SourceRoot();
         if (root == null) { Console.WriteLine("     (ignoré : sources absentes)"); return; }
         var version = UpdateInfo.Current;
-        var changelog = Read(root, "docs/CHANGELOG.md");
+        var changelog = Read(root, "CHANGELOG.md");
         var count = TopLevel(Section(changelog, version));
-        Assert.True(count is > 0 and <= 12, $"docs/CHANGELOG.md : {count} points pour {version}, 12 au plus");
+        Assert.True(count is > 0 and <= 12, $"CHANGELOG.md : {count} points pour {version}, 12 au plus");
         Assert.Equal(count, UpdateInfo.ChangelogNotes(changelog, version).Count, "tous les points sont lus");
         var mac = TopLevel(Section(Read(root, "macos/NOTES-VERSION-MAC.md"), version));
         Assert.True(mac <= 12, $"macos/NOTES-VERSION-MAC.md : {mac} points, 12 au plus");
@@ -97,7 +97,7 @@ public static class V101PublicationTests
         var body = updates[start..updates.IndexOf("CheckAsync", start, StringComparison.Ordinal)];
         Assert.False(body.Contains("FetchAsync", StringComparison.Ordinal) || body.Contains("Http", StringComparison.Ordinal), "nouveautés sans connexion au site");
         Assert.True(body.Contains("UpdateInfo.ChangelogNotes", StringComparison.Ordinal) && body.Contains("CHANGELOG.md", StringComparison.Ordinal), "nouveautés lues dans le journal livré");
-        Assert.True(Regex.IsMatch(Read(root, "src/Asukey.App/Asukey.App.csproj"), @"docs\\(\*|CHANGELOG)\.md"), "journal livré avec l'application");
+        Assert.True(Regex.IsMatch(Read(root, "src/Asukey.App/Asukey.App.csproj"), @"Include=""[^""]*\.\.\\CHANGELOG\.md[^""]*"" Link=""docs\\"), "journal livré avec l'application");
     }
 
     [Test("Store : nouveautés de 1 500 caractères au plus par langue")]

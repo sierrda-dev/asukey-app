@@ -187,7 +187,7 @@ Encrypted sync between your PCs
 
 ### Nouveautés à soumettre (chaque mise à jour Store)
 
-Un texte court tiré de `docs/CHANGELOG.md`, 1 500 caractères au plus par langue. Pour la **1.0.1** :
+Un texte court tiré de `CHANGELOG.md`, 1 500 caractères au plus par langue. Pour la **1.0.1** :
 
 FR :
 • Un accueil : tes favoris, tes éléments récents et les champs que tu épingles, à copier d'un clic et à ranger en les glissant.

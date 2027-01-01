@@ -242,7 +242,7 @@ struct AboutSettingsTab: View {
                 .multilineTextAlignment(.center).foregroundStyle(.secondary)
                 .frame(maxWidth: 360)
             HStack(spacing: 16) {
-                Link("Code source (GPLv3)", destination: URL(string: "https://github.com/sierrda-dev/asukey-app")!)
+                Link("Code source (GPLv3)", destination: URL(string: "https://github.com/sierrda-dev/asukey")!)
                 Link("Notes de version", destination: UpdateInfo.releasesURL)
                 Link("Politique de confidentialité", destination: ThirdPartyNotices.privacyURL)
             }

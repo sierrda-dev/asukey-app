@@ -5,7 +5,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Publish   # + publie la version sur GitHub (0.1.2)
 #
 # Mises à jour : le script prépare aussi
-#   release\site\              à mettre à la racine du dépôt sierrda-dev/asukey (GitHub Pages) : version.json signé,
+#   release\site\              à mettre à la racine de la branche « site » de sierrda-dev/asukey (GitHub Pages) : version.json signé,
 #                               asukey.cer, index.html, journal, confidentialité
 #   release\github-release\    fichiers de la version GitHub v<version> : l'installateur EXE (seul fichier Windows
 #                               public) et le dmg Mac s'il est présent. version.json porte « setup »,
@@ -50,8 +50,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $version = ([xml](Get-Content "$root\Directory.Build.props")).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 # Les nouveautés de la version doivent être écrites avant de publier (affichées dans asukey et sur GitHub).
-if (-not (Select-String -Path "$root\docs\CHANGELOG.md" -Pattern "^## $([regex]::Escape($version))\b" -Quiet)) {
-    throw "docs\CHANGELOG.md n'a pas de section « ## $version » : écris les nouveautés de la version avant de lancer ce script."
+if (-not (Select-String -Path "$root\CHANGELOG.md" -Pattern "^## $([regex]::Escape($version))\b" -Quiet)) {
+    throw "CHANGELOG.md n'a pas de section « ## $version » : écris les nouveautés de la version avant de lancer ce script."
 }
 # Version du paquet MSIX alignée sur Directory.Build.props (0.1.3) : une seule version à changer.
 # Version du paquet en 4 chiffres : 0.1.5 → 0.1.5.0 ; un correctif 0.1.5.1 garde son quatrième chiffre (0.1.5.1).
@@ -233,6 +233,7 @@ if (-not (Test-Path "$out\asukey-$version-setup.exe")) { throw "L'installateur E
 # ---------- Mises à jour : site (GitHub Pages) et fichiers de la version GitHub (0.1.2) ----------
 Step "Site des mises à jour"
 $repo = 'sierrda-dev/asukey'
+$siteBranch = 'site'   # GitHub Pages sert cette branche ; main contient le code
 $siteUrl = 'https://sierrda-dev.github.io/asukey'
 $releaseUrl = "https://github.com/$repo/releases/download/v$version"
 $site = Join-Path $out 'site'
@@ -261,7 +262,7 @@ if (-not $storeUrl) { Write-Warning "packaging\microsoft-store.txt vide : pas de
 Copy-Item "$payload\fichiers\asukey.cer" $site
 Copy-Item "$payload\fichiers\asukey.cer" (Join-Path $site 'Coffre.cer') # ancien nom : liens déjà publiés
 
-# Nouveautés : les points de la section de cette version dans docs\CHANGELOG.md.
+# Nouveautés : les points de la section de cette version dans CHANGELOG.md.
 # Texte entier : plus de coupe à 280 caractères (la page et version.json gardaient « … »).
 # Dans version.json, un lien Markdown devient « libellé (adresse) » : l'app affiche du texte brut.
 # Sur la page, le même lien devient un vrai lien HTML.
@@ -283,7 +284,7 @@ function Note-Html([string]$t) {
     return $out.ToString()
 }
 $notes = @(); $noteRaws = @(); $inSection = $false
-foreach ($line in (Get-Content "$root\docs\CHANGELOG.md" -Encoding UTF8)) {
+foreach ($line in (Get-Content "$root\CHANGELOG.md" -Encoding UTF8)) {
     if ($line -match '^## ') { if ($inSection) { break }; $inSection = $line -match "^## $([regex]::Escape($version))\b"; continue }
     if ($inSection -and $line -match '^- (.+)$') {
         $t = ($Matches[1] -replace '\*\*|`', '').Trim()
@@ -293,12 +294,12 @@ foreach ($line in (Get-Content "$root\docs\CHANGELOG.md" -Encoding UTF8)) {
 }
 # Section complète du journal (avec les sous-points), pour la version GitHub et le README du site.
 $section = @(); $inSection = $false
-foreach ($line in (Get-Content "$root\docs\CHANGELOG.md" -Encoding UTF8)) {
+foreach ($line in (Get-Content "$root\CHANGELOG.md" -Encoding UTF8)) {
     if ($line -match '^## ') { if ($inSection) { break }; $inSection = $line -match "^## $([regex]::Escape($version))\b"; continue }
     if ($inSection) { $section += $line }
 }
 $sectionMd = ($section -join "`n").Trim()
-if (-not $sectionMd) { throw "docs\CHANGELOG.md n'a pas de section « ## $version » : écris les nouveautés avant de publier." }
+if (-not $sectionMd) { throw "CHANGELOG.md n'a pas de section « ## $version » : écris les nouveautés avant de publier." }
 $info = [ordered]@{
     version = $version; date = (Get-Date -Format 'yyyy-MM-dd'); notes = $notes
     setup = "$releaseUrl/asukey-$version-setup.exe"; download = "https://github.com/$repo/releases/latest"; minimum = ''
@@ -313,7 +314,7 @@ if ($macAssetName) {
         $info.macNotes = [string[]]$macNotes
         $macSectionMd = ($macSection -join "`n").Trim()
     }
-    else { Write-Warning "macos\NOTES-VERSION-MAC.md n'a pas de section « ## $version » : le Mac affichera les nouveautés de docs\CHANGELOG.md." }
+    else { Write-Warning "macos\NOTES-VERSION-MAC.md n'a pas de section « ## $version » : le Mac affichera les nouveautés de CHANGELOG.md." }
 }
 # Empreinte SHA-256 de chaque fichier publié (0.1.5) : couverte par la signature.
 $hashes = [ordered]@{}
@@ -343,9 +344,9 @@ $page = $page.Replace('{{VERSION}}', $version).Replace('{{RELEASE}}', $releaseUr
 # Git ne doit modifier aucun fichier du site (fins de ligne) : version.json est servi tel qu'il a été signé.
 [IO.File]::WriteAllText("$site\.gitattributes", "* -text`n", $utf8)
 # Page d'accueil du dépôt GitHub et journal complet (0.1.3).
-Copy-Item "$root\docs\CHANGELOG.md" "$site\CHANGELOG.md"
+Copy-Item "$root\CHANGELOG.md" "$site\CHANGELOG.md"
 Copy-Item "$root\packaging\confidentialite.html" "$site\confidentialite.html"   # adresse demandée par le Microsoft Store
-Copy-Item "$root\docs\TERMS.md" "$site\CONDITIONS.md"   # lien « Conditions d'utilisation » de Réglages › À propos (0.1.6)
+Copy-Item "$root\CONDITIONS.md" "$site\CONDITIONS.md"   # lien « Conditions d'utilisation » de Réglages › À propos (0.1.6)
 $readme = Get-Content "$root\packaging\README-depot.md" -Raw -Encoding UTF8
 $macReadme = if ($macAssetName) { "- **macOS** : [asukey $version pour Mac]($releaseUrl/$macAssetName) (`.dmg` notarisé, macOS 13 ou plus récent)" } else { '' }
 $macNotesMd = if ($macSectionMd) { "## Nouveautés sur Mac`n`n$macSectionMd" } else { '' }
@@ -359,6 +360,9 @@ if ($Publish) {
     Step "Publication sur GitHub ($repo)"
     if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw "GitHub CLI introuvable : winget install GitHub.cli, puis gh auth login." }
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "Git introuvable : winget install Git.Git." }
+    # Avant de créer la version : la branche du site doit exister, sinon les apps installées ne verraient rien.
+    git ls-remote --exit-code --heads "https://github.com/$repo.git" "refs/heads/$siteBranch" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "La branche « $siteBranch » de $repo est introuvable : rien n'a été publié." }
     # Notes de la version GitHub : nouveautés complètes, installation, empreintes des fichiers.
     $sums = (Get-ChildItem $assets | ForEach-Object { "| ``$($_.Name)`` | ``$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())`` |" }) -join "`n"
     $body = @"
@@ -399,9 +403,9 @@ Annonce de version signée (``version.sig``, ECDSA P-256) : asukey 0.1.5 et plus
     Write-Host "Version GitHub v$version publiée." -ForegroundColor Green
     $pages = Join-Path $work 'pages'
     gh auth setup-git | Out-Null   # git utilise la connexion de gh pour envoyer le site
-    git clone --depth 1 "https://github.com/$repo.git" $pages
-    if ($LASTEXITCODE -ne 0) { throw "Impossible de cloner $repo." }
-    # Le dépôt contient aussi la refonte du site (styles, images, polices, 404…) : rien n'y est supprimé (1.0.1).
+    git clone --depth 1 --branch $siteBranch "https://github.com/$repo.git" $pages
+    if ($LASTEXITCODE -ne 0) { throw "Impossible de cloner la branche $siteBranch de $repo." }
+    # La branche contient aussi la refonte du site (styles, images, polices, 404…) : rien n'y est supprimé (1.0.1).
     # Les pages déjà en ligne sont gardées, seuls leurs liens vers l'installateur passent à cette version.
     # Les pages de packaging\ ne servent que si le dépôt n'en a pas.
     $ownPages = 'index.html', 'confidentialite.html'
@@ -432,7 +436,7 @@ Annonce de version signée (``version.sig``, ECDSA P-256) : asukey 0.1.5 et plus
     git -C $pages config user.email "$login@users.noreply.github.com"
     git -C $pages add -A
     git -C $pages commit -m "asukey $version"
-    git -C $pages push origin HEAD:main
+    git -C $pages push origin "HEAD:$siteBranch"
     if ($LASTEXITCODE -ne 0) { throw "L'envoi du site a échoué (voir le message de git ci-dessus)." }
     Write-Host "Publié : $siteUrl (les utilisateurs verront la mise à jour d'ici quelques minutes)" -ForegroundColor Green
     Write-Host "Dans 5 minutes, vérifie ce qui est en ligne : powershell -ExecutionPolicy Bypass -File tools\verifier-publication.ps1" -ForegroundColor Cyan
@@ -452,6 +456,6 @@ if ($macAssetName) { Write-Host "dmg Mac prêt : $assets\$macAssetName" -Foregro
 if (-not $Publish) {
     Write-Host ""
     Write-Host "Mises à jour : crée sur GitHub une version « v$version » avec les fichiers de release\github-release," -ForegroundColor Yellow
-    Write-Host "puis dépose le contenu de release\site à la racine du dépôt (ou relance avec -Publish)." -ForegroundColor Yellow
+    Write-Host "puis dépose le contenu de release\site à la racine de la branche $siteBranch (ou relance avec -Publish)." -ForegroundColor Yellow
 }
 Start-Process explorer.exe $out

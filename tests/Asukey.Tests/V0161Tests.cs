@@ -215,6 +215,12 @@ public static class V0161Tests
         Assert.True(File.Exists(Path.Combine(root, "tools/setup/Make-SetupExe.ps1")), "enveloppe EXE");
         Assert.True(File.Exists(Path.Combine(root, "tools/setup/SetupStub.cs")), "programme extrait par l'installateur EXE");
         Assert.False(Regex.IsMatch(script, @"\$pages[^\n]*Remove-Item"), "la publication n'efface pas les fichiers du site déjà en ligne");
+        // Un dépôt pour tout : main porte le code, GitHub Pages sert la branche site lue par les apps installées.
+        foreach (var s in new[] { script, File.ReadAllText(Path.Combine(root, "tools/publier-mac.ps1")) })
+        {
+            Assert.True(s.Contains("$siteBranch = 'site'", StringComparison.Ordinal) && s.Contains("push origin \"HEAD:$siteBranch\"", StringComparison.Ordinal), "le site est envoyé sur la branche site");
+            Assert.False(s.Contains("HEAD:main", StringComparison.Ordinal), "rien n'est envoyé sur main");
+        }
         var site = File.ReadAllText(Path.Combine(root, "packaging/index.html"));
         Assert.False(site.Contains("kit.zip", StringComparison.OrdinalIgnoreCase), "la page du site ne propose plus le zip");
         Assert.True(site.Contains("setup.exe", StringComparison.OrdinalIgnoreCase), "la page du site propose l'installateur");
@@ -267,7 +273,7 @@ public static class V0161Tests
         Assert.Equal(version, JsonVersion("extension/manifest.json"), "extension Chrome/Edge");
         Assert.Equal(version, JsonVersion("extension/manifest.firefox.json"), "extension Firefox");
         Assert.True(Read("README.md").StartsWith("# asukey " + version + "\n", StringComparison.Ordinal) || Read("README.md").StartsWith("# asukey " + version + "\r", StringComparison.Ordinal), "titre du README");
-        Assert.True(Regex.IsMatch(Read("docs/CHANGELOG.md"), "^## " + Regex.Escape(version) + "\\b", RegexOptions.Multiline), "section du journal des versions");
+        Assert.True(Regex.IsMatch(Read("CHANGELOG.md"), "^## " + Regex.Escape(version) + "\\b", RegexOptions.Multiline), "section du journal des versions");
         Assert.Equal(version, Asukey.Core.Tools.UpdateInfo.Current, "version de l'assemblage");
     }
 

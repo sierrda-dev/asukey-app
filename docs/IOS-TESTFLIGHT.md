@@ -16,12 +16,12 @@ Les testeurs internes (jusqu'à 100, dont le titulaire du compte) n'attendent pa
    iOS, identifiant de lot `dev.sierrda.asukey`, SKU `asukey`. Rien n'est publié.
 3. **Clé API avec le rôle Admin** : [Utilisateurs et accès › Intégrations](https://appstoreconnect.apple.com/access/integrations/api).
    Si la clé du Mac est déjà Admin, il n'y a rien à faire. Sinon, crée une clé Admin et ajoute deux
-   [secrets GitHub](https://github.com/sierrda-dev/asukey-app/settings/secrets/actions) : `ASUKEY_IOS_API_KEY_ID` (son
+   [secrets GitHub](https://github.com/sierrda-dev/asukey/settings/secrets/actions) : `ASUKEY_IOS_API_KEY_ID` (son
    identifiant) et `ASUKEY_IOS_API_KEY_P8` (le contenu du fichier `.p8`). Ne les colle jamais ailleurs.
 
 ## À chaque version
 
-1. [Actions › TestFlight](https://github.com/sierrda-dev/asukey-app/actions/workflows/testflight.yml) › **Run workflow**.
+1. [Actions › TestFlight](https://github.com/sierrda-dev/asukey/actions/workflows/testflight.yml) › **Run workflow**.
 2. Dans App Store Connect › asukey › **TestFlight**, attends la fin du traitement, puis réponds à la question sur le chiffrement :
    asukey utilise des algorithmes standard, dont un (Argon2id) qui n'est pas fourni par iOS.
 3. La première fois, crée un groupe de **tests internes** et ajoute-toi.

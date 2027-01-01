@@ -2,7 +2,7 @@
 
 `tools/release.ps1` lit la section de la version publiée et l’ajoute à `version.json` dans le champ `macNotes`, signé avec le reste. Les points de premier niveau (« - … », 12 au plus) s’affichent dans la fenêtre de mise à jour du Mac. La section entière rejoint les notes GitHub et le README du site.
 
-Écris chaque nouvelle version en tête, sous un titre de la forme « ## x.y.z ». Sans section pour la version publiée, le Mac affiche les nouveautés de `docs/CHANGELOG.md`.
+Écris chaque nouvelle version en tête, sous un titre de la forme « ## x.y.z ». Sans section pour la version publiée, le Mac affiche les nouveautés de `CHANGELOG.md`.
 
 ## 1.0.1
 
