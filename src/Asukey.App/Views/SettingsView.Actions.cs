@@ -201,6 +201,21 @@ public sealed partial class SettingsView : UserControl
         }
         Row(T("Autre dossier"), T("Syncthing, NAS ou tout autre dossier synchronisé sur ce PC."),
             Ui.Button(T("Choisir un dossier…"), () => _host.Run(MoveVaultAsync())));
+        // Sans cloud (1.0.2) : en plus ou à la place d'un service.
+        SubTitle(T("Directement entre tes appareils"));
+        var direct = _host.Settings.DirectSync;
+        Row(T("Synchroniser par le réseau local"), T("Tes appareils s'envoient le coffre chiffré en direct, sans cloud ni serveur. Ils doivent être sur le même réseau, avec asukey ouvert et déverrouillé."),
+            Ui.Toggle(direct, on => { _host.SetDirectSync(on); Build(); }));
+        if (direct)
+        {
+            Row(T("Nouvel appareil"), T("Il reçoit une copie de ton coffre avec un code à usage unique."),
+                Ui.Button(T("Ajouter un appareil…"), () => _host.Run(PairDialog.ShowAsync(_host))));
+            var seen = _host.Direct?.Devices.OrderBy(x => x.Key, StringComparer.CurrentCultureIgnoreCase).ToList() ?? [];
+            foreach (var (name, at) in seen)
+                Row(name.Length > 0 ? name : T("Appareil sans nom"), T("À jour à {0}", at.ToLocalTime().ToString("t", Culture)), new Border());
+            if (seen.Count == 0) Row(T("Appareils synchronisés"), T("Aucun pour l'instant depuis l'ouverture du coffre."), new Border());
+            if (_host.DirectError is { } why) Row(T("Dernier essai"), why, new Border());
+        }
         SubTitle(T("Fichier du coffre"));
         Row(T("Sur ce PC"), S.FilePath + (S.MergedConflicts > 0 ? " · " + Plural(S.MergedConflicts, "{0} copie en conflit fusionnée", "{0} copies en conflit fusionnées") : ""), new Border());
     }
@@ -228,8 +243,12 @@ public sealed partial class SettingsView : UserControl
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // lecteur débranché pendant la recherche
             finally { _syncChecking = false; }
         };
-        Loaded += (_, _) => timer.Start();
-        Unloaded += (_, _) => timer.Stop();
+        // Une seule reconstruction quand la liste change vraiment : pas de sursaut à chaque échange.
+        string Shown() => string.Join('|', _host.Direct?.Devices.Keys.Order(StringComparer.Ordinal) ?? Enumerable.Empty<string>()) + _host.DirectError;
+        var shown = "";
+        void Direct() { if (Shown() is var now && now != shown && _current == T("Synchronisation") && _host.Session != null) { shown = now; Build(); } }
+        Loaded += (_, _) => { timer.Start(); shown = Shown(); _host.DirectChanged += Direct; };
+        Unloaded += (_, _) => { timer.Stop(); _host.DirectChanged -= Direct; };
     }
 
     private static async Task OpenProgramAsync(string exe)

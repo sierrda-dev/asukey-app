@@ -159,6 +159,9 @@ public static class V102DirectTests
         var p = PairInvite.Parse(i.ToUri())!;
         Assert.Equal(i.ToUri(), p.ToUri(), "aller-retour");
         Assert.Equal(i.Code, PairInvite.Normalize(" " + i.Display.ToLowerInvariant() + " "), "code tapé");
+        var (pixels, size) = QrImage.Draw(i.ToUri(), 6);
+        var read = new ZXing.QrCode.QRCodeReader().decode(new ZXing.BinaryBitmap(new ZXing.Common.HybridBinarizer(new ZXing.RGBLuminanceSource(pixels, size, size, ZXing.RGBLuminanceSource.BitmapFormat.BGRA32))));
+        Assert.Equal(i.ToUri(), read.Text, "QR code relu");
         foreach (var bad in new[] { null, "", "https://exemple.fr", "asukey://pair?c=ABC&p=1", "asukey://pair?c=" + i.Code + "&p=99999" }) Assert.True(PairInvite.Parse(bad) == null, "refusé : " + bad);
         Assert.Equal(0, PairInvite.Parse("asukey://pair?c=" + i.Code + "&p=80&a=exemple.fr")!.Addresses.Count, "adresses seulement");
         Assert.True(DirectService.IsLocal(IPAddress.Parse("192.168.0.9")) && DirectService.IsLocal(IPAddress.Parse("172.20.0.1")) && !DirectService.IsLocal(IPAddress.Parse("8.8.8.8")) && !DirectService.IsLocal(IPAddress.Parse("172.32.0.1")), "réseau privé");

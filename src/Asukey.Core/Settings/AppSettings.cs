@@ -83,6 +83,7 @@ public sealed class AppSettings
     }
     public int AutoLockMinutes { get; set; } = 10;
     public bool LockOnSessionLock { get; set; } = true;
+    public bool DirectSync { get; set; }                         // synchronisation directe par le réseau local (1.0.2)
     public bool LockOnMinimize { get; set; }
     public int ClipboardSeconds { get; set; } = 30;
     public bool HideFromCapture { get; set; } = true;

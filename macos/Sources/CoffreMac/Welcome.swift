@@ -180,7 +180,7 @@ final class Guide: ObservableObject {
         case .nearby:
             if busy { return say(.focused, "asukey cherche ton autre appareil.", "Garde le code affiché là-bas jusqu'à l'arrivée du coffre.") }
             return remark == .short ? say(.worried, "Ce code n'est pas complet.", "Il fait 16 caractères, affichés par quatre.")
-                : say(.curious, "Quel code affiche ton autre appareil ?", "Là-bas, ouvre les Réglages, « Appareils », puis « Ajouter un appareil ». Les deux doivent être sur le même réseau.")
+                : say(.curious, "Quel code affiche ton autre appareil ?", "Là-bas, ouvre les Réglages, « Appareils » (« Synchronisation » sous Windows), puis « Ajouter un appareil ». Les deux doivent être sur le même réseau.")
         case .open:
             if case .wrong(let why) = remark { return say(.worried, "Ce coffre n'a pas pu être ouvert.", why) }
             return busy ? say(.focused, "Ton coffre s'ouvre.", "Un instant.")

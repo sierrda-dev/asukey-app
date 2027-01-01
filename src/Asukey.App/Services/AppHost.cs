@@ -266,6 +266,7 @@ public sealed partial class AppHost : IBridgeHost
         SaveSettings();
         if (viaPassword) { Settings.HelloPasswordCheckedAt = Clock.Now(); SaveSettings(); }
         StartSsh();
+        StartDirect();
         _ = BackupIfDueAsync();
         Unlocked?.Invoke();
         ReturnToBrowser();
@@ -352,6 +353,7 @@ public sealed partial class AppHost : IBridgeHost
         RememberLockPhoto();
         try { Locking?.Invoke(); } catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); } // rien ne doit empêcher de verrouiller
         _sshCts?.Cancel(); _sshCts = null;
+        StopDirect();
         var s = Session;
         Session = null;
         Breaches = null;
@@ -440,11 +442,10 @@ public sealed partial class AppHost : IBridgeHost
         try
         {
             if (s == null) return;
-            HashSet<(string, long)> Conflicts() => [.. s.Items.SelectMany(i => (i.Conflicts ?? []).Select(c => (i.Id, c.T)))];
-            var known = Conflicts();
+            var known = Conflicts(s);
             var disk = await Task.Run(() => s.SyncFromDisk());
             if (!ReferenceEquals(Session, s)) return;
-            if (disk) Toast?.Invoke(Conflicts().IsSubsetOf(known) ? T("Ton coffre a été mis à jour depuis un autre appareil") : T("Une fiche a été modifiée sur deux appareils : asukey garde les deux versions."));
+            if (disk) Toast?.Invoke(Conflicts(s).IsSubsetOf(known) ? T("Ton coffre a été mis à jour depuis un autre appareil") : T("Une fiche a été modifiée sur deux appareils : asukey garde les deux versions."));
             if (s.TravelConflict && !ReferenceEquals(_travelAsked, s)) { _travelAsked = s; Run(ResolveTravelConflictAsync(s)); }
             else if (s.WriteBlocked && !ReferenceEquals(_travelAsked, s)) { _travelAsked = s; Run(ResolveBlockedWriteAsync(s)); }
             var (changes, any) = await Task.Run(() => s.Shared.Tick());

@@ -255,7 +255,7 @@ public sealed partial class OnboardingView : Grid
         }
         var places = CloudApps.Direct.Where(CloudApps.Configured).Select(id =>
             (UIElement)Choice(CloudApps.Name(id), () => _ = CloudDialogs.ConnectAsync(_host, id, newDevice: true), ServiceLogo.Tile(CloudApps.Name(id), 20, id == "webdav" ? "\uE774" : "\uE753")));
-        var elsewhere = Row([.. places, Choice(T("Choisir un fichier…"), PickFile)]);
+        var elsewhere = Row([.. places, Choice(T("Choisir un fichier…"), PickFile), Choice(T("En Wi-Fi, avec un code"), () => AskCode())]);
         var all = Ui.V(20);
         if (found.Count > 0)
         {
@@ -267,11 +267,50 @@ public sealed partial class OnboardingView : Grid
         all.Children.Add(elsewhere);
         var (mood, title, detail) = found.Count switch
         {
-            0 => (Mood.Curious, T("Où est ton coffre ?"), T("Aucun coffre sur ce PC. Choisis où il est synchronisé, ou attends que la synchronisation finisse.")),
+            0 => (Mood.Curious, T("Où est ton coffre ?"), T("Aucun coffre sur ce PC. Choisis où il est synchronisé, ou reçois-le de ton autre appareil par le réseau local.")),
             1 => (Mood.Happy, T("Un coffre est déjà sur ce PC."), T("C'est celui-ci ?")),
             _ => (Mood.Happy, T("Plusieurs coffres sont déjà sur ce PC."), T("Lequel est le tien ?")),
         };
         Show(null, mood, title, detail, all, first ?? (Control)elsewhere.Children[0], Welcome);
+    }
+
+    /// <summary>Coffre reçu en direct d'un autre appareil (1.0.2), avec le code qu'il affiche. L'écran de verrouillage l'ouvre ensuite.</summary>
+    private void AskCode()
+    {
+        var code = new TextBox { PlaceholderText = "ABCD-EFGH-JKLM-NPQR", MaxLength = 30, FontFamily = Theme.Mono, IsSpellCheckEnabled = false };
+        var ring = new ProgressRing { IsActive = false, Visibility = Visibility.Collapsed, Width = 24, Height = 24, VerticalAlignment = VerticalAlignment.Center };
+        async void Receive()
+        {
+            if (PairInvite.Normalize(code.Text) is not { } typed)
+            {
+                _suki.Say(Mood.Worried, T("Ce code n'est pas complet."), T("Il fait 16 caractères, affichés par quatre."));
+                code.Focus(FocusState.Programmatic); return;
+            }
+            string? file = null;
+            await RunAsync(async () =>
+            {
+                ring.IsActive = true; ring.Visibility = Visibility.Visible; code.IsEnabled = false;
+                _suki.Say(Mood.Focused, T("asukey cherche ton autre appareil."), T("Garde le code affiché là-bas jusqu'à l'arrivée du coffre."));
+                try
+                {
+                    await _host.WhenLockFinished;
+                    var folder = Path.GetDirectoryName(_host.Settings.VaultPath)!;
+                    using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+                    file = (await Task.Run(() => DirectService.JoinAsync(typed, [], folder, Environment.MachineName, true, limit.Token))).Path;
+                }
+                catch (Exception e) when (e is DirectException or IOException or UnauthorizedAccessException or VaultException or OperationCanceledException or System.Net.Sockets.SocketException or System.Security.Cryptography.CryptographicException or System.Text.Json.JsonException or FormatException or InvalidOperationException)
+                {
+                    Diagnostics.Log("Coffre reçu en direct : " + e.Message);
+                    _suki.Say(Mood.Worried, T("Ton coffre n'est pas arrivé."), e is UnauthorizedAccessException ? SaveErrors.Explain(e) : AppHost.DirectMessage((e as DirectException)?.Code ?? "IO"));
+                }
+                finally { ring.IsActive = false; ring.Visibility = Visibility.Collapsed; code.IsEnabled = true; }
+            });
+            if (file == null) { code.Focus(FocusState.Programmatic); return; }
+            _host.Settings.VaultPath = file; _host.Settings.DirectSync = true; _host.SaveSettings();
+            _window.ShowLockScreen();
+        }
+        Show(null, Mood.Curious, T("Quel code affiche ton autre appareil ?"), T("Là-bas, ouvre les Réglages, « Synchronisation » (« Appareils » sur Mac), puis « Ajouter un appareil ». Les deux doivent être sur le même réseau."),
+            Ui.V(20, Field(T("Code affiché par l'autre appareil"), code, Free(Receive)), Row(Primary(T("Recevoir mon coffre"), Receive), ring)), code, Join);
     }
 
     /* ---------------- Questions ---------------- */

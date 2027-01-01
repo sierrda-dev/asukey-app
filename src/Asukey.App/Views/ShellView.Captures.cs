@@ -125,6 +125,9 @@ public sealed partial class ShellView
         await _host.VaultAsync(() => S.KeepCurrentVersion(stale.Id, S.Get(stale.Id)!.Conflicts![0].T));
         foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)) if (popup.Child is ContentDialog dialog) dialog.Hide();
         await compare; Select(stale.Id);
+        var pair = PairDialog.ShowAsync(_host, new Asukey.Core.Sync.PairInvite("ABCDEFGHJKLMNPQR", 47923, ["192.168.1.20"])); await Task.Delay(700); await ScreenAsync(window, "associer");
+        foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot)) if (popup.Child is ContentDialog dialog) dialog.Hide();
+        await pair;
         _filterButton.Flyout.ShowAt(_filterButton);
         if ((_filterButton.Flyout as Flyout)?.Content is ActionList filters && filters.TryPress(T("Autres catégories"))) await ScreenAsync(window, "filtrer-autres");
         _filterButton.Flyout.Hide(); await Task.Delay(300);
@@ -504,7 +507,7 @@ public sealed partial class OnboardingView
         void Press(string label) => Click(Buttons(this).First(b => AutomationProperties.GetName(b) == label || b.Content as string == label || (b.Content as TextBlock)?.Text == label));
         return
         [
-            ("ailleurs", Join), ("prenom", () => { _profile.FirstName = "Camille"; AskName(); }), ("prenom-vide", () => { Find<TextBox>().Text = ""; Press(T("C'est moi")); }),
+            ("ailleurs", Join), ("code", AskCode), ("prenom", () => { _profile.FirstName = "Camille"; AskName(); }), ("prenom-vide", () => { Find<TextBox>().Text = ""; Press(T("C'est moi")); }),
             ("mot-de-passe", AskPassword), ("mot-de-passe-saisi", () => Find<PasswordBox>().Password = "violon marée cactus"), ("mot-de-passe-idee", () => Press(T("Une idée ?"))),
             ("mot-de-passe-faible", () => Find<PasswordBox>().Password = "soleil"), ("mot-de-passe-refuse", () => Press(T("Continuer"))), ("mot-de-passe-encore", () => AskAgain("a")),
             ("mot-de-passe-different", () => { Find<PasswordBox>().Password = "b"; Press(T("Créer mon coffre")); }),
