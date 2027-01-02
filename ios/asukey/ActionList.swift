@@ -15,12 +15,12 @@ enum MenuRow {
 
     @MainActor static func account(_ model: AppModel) -> [MenuRow] {
         [
-            .action("Mon compte", symbol: "person.crop.circle") { model.showProfile = true },
-            .action("Générateur de mots de passe", symbol: "wand.and.sparkles") { model.showGenerator = true },
-            .action("Synchroniser", symbol: "arrow.triangle.2.circlepath", disabled: model.syncing) { Task { await model.sync(quiet: false, fetch: true) } },
-            .action("Réglages", symbol: "gearshape") { model.showSettings = true },
+            .action(L("Mon compte"), symbol: "person.crop.circle") { model.showProfile = true },
+            .action(L("Générateur de mots de passe"), symbol: "wand.and.sparkles") { model.showGenerator = true },
+            .action(L("Synchroniser"), symbol: "arrow.triangle.2.circlepath", disabled: model.syncing) { Task { await model.sync(quiet: false, fetch: true) } },
+            .action(L("Réglages"), symbol: "gearshape") { model.showSettings = true },
             .rule,
-            .action("Verrouiller", symbol: "lock") { model.lock(byHand: true) },
+            .action(L("Verrouiller"), symbol: "lock") { model.lock(byHand: true) },
         ]
     }
 }
@@ -119,7 +119,7 @@ private struct PillLayer: ViewModifier {
                 if model.openPill != nil {   // ouverte dans l'autre colonne : un toucher ici la ferme aussi
                     Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                         .onTapGesture { close() }
-                        .accessibilityLabel("Fermer").accessibilityAddTraits(.isButton)
+                        .accessibilityLabel(L("Fermer")).accessibilityAddTraits(.isButton)
                 }
                 if let open {
                     // Sous son bouton : du côté de la barre quand iPhone Duo la dresse sur le côté.
@@ -158,9 +158,9 @@ private struct PillLayer: ViewModifier {
         let main: [Category] = [.login, .card, .identity, .note, .wifi]
         func add(_ c: Category) -> MenuRow { .action(c.label, symbol: Theme.symbol(c)) { model.newItem(c) } }
         if more {
-            return [.action("Retour", symbol: "chevron.left", stay: true) { more = false }, .rule] + Category.allCases.filter { !main.contains($0) }.map(add)
+            return [.action(L("Retour"), symbol: "chevron.left", stay: true) { more = false }, .rule] + Category.allCases.filter { !main.contains($0) }.map(add)
         }
-        return main.map(add) + [.action("Autres catégories", symbol: "ellipsis", stay: true) { more = true }]
+        return main.map(add) + [.action(L("Autres catégories"), symbol: "ellipsis", stay: true) { more = true }]
     }
 }
 

@@ -36,8 +36,8 @@ struct LockView: View {
                     Spacer(minLength: short ? 0 : 16)
                     portrait
                     VStack(spacing: 6) {
-                        Text("asukey est verrouillé").font(.title.weight(.bold))
-                        Text("Déverrouille pour accéder à tes éléments").foregroundStyle(Theme.quiet).opacity(bare ? 0 : 1).accessibilityHidden(bare)
+                        Text(L("asukey est verrouillé")).font(.title.weight(.bold))
+                        Text(L("Déverrouille pour accéder à tes éléments")).foregroundStyle(Theme.quiet).opacity(bare ? 0 : 1).accessibilityHidden(bare)
                     }
                     .multilineTextAlignment(.center)
                     .padding(.top, short ? 0 : 14)
@@ -57,10 +57,10 @@ struct LockView: View {
         .sheet(isPresented: $recovering) { RecoverySheet().environmentObject(model) }
         .background(Theme.page.ignoresSafeArea())
         .allowsHitTesting(model.phase == .locked)
-        .confirmationDialog("Ouvrir un autre coffre ?", isPresented: $confirmForget, titleVisibility: .visible) {
-            Button("Choisir un autre fichier", role: .destructive) { model.forgetVault() }
+        .confirmationDialog(L("Ouvrir un autre coffre ?"), isPresented: $confirmForget, titleVisibility: .visible) {
+            Button(L("Choisir un autre fichier"), role: .destructive) { model.forgetVault() }
         } message: {
-            Text("asukey oublie ce coffre sur cet appareil (le fichier n'est pas supprimé) et te propose d'en choisir un autre.")
+            Text(L("asukey oublie ce coffre sur cet appareil (le fichier n'est pas supprimé) et te propose d'en choisir un autre."))
         }
         .task {
             needsSecretKey = model.needsSecretKey()
@@ -89,7 +89,7 @@ struct LockView: View {
             if let photo {
                 Image(uiImage: photo).resizable().scaledToFill().frame(width: Self.side, height: Self.side)
                     .clipShape(RoundedRectangle(cornerRadius: Theme.tileRadius(Self.side), style: .continuous))
-                    .accessibilityLabel("Photo du profil")
+                    .accessibilityLabel(L("Photo du profil"))
             } else {
                 LogoMark(size: Self.side)
             }
@@ -101,18 +101,18 @@ struct LockView: View {
 
     private var menu: some View {
         Menu {
-            Button("Ouvrir un autre coffre…", systemImage: "folder") { confirmForget = true }
+            Button(L("Ouvrir un autre coffre…"), systemImage: "folder") { confirmForget = true }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.medium)).foregroundStyle(Theme.quiet).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .padding(.trailing, 12).padding(.top, 4)
-        .accessibilityLabel("Plus d'options")
+        .accessibilityLabel(L("Plus d'options"))
     }
 
     private var panel: some View {
         VStack(spacing: 14) {
             HStack(spacing: 0) {
-                SecureField("Mot de passe maître", text: $password)
+                SecureField(L("Mot de passe maître"), text: $password)
                     .textContentType(.password)
                     .submitLabel(.go)
                     .focused($focused)
@@ -127,12 +127,12 @@ struct LockView: View {
                 .buttonStyle(.plain)
                 .disabled(password.isEmpty)
                 .padding(.trailing, -15)
-                .accessibilityLabel("Déverrouiller")
+                .accessibilityLabel(L("Déverrouiller"))
             }
             .modifier(PillField(on: focused, failed: failed))
             .offset(x: shake)
             if needsSecretKey {
-                TextField("Clé secrète, depuis ton kit d'urgence", text: $secretKey)
+                TextField(L("Clé secrète, depuis ton kit d'urgence"), text: $secretKey)
                     .font(.system(.body, design: .monospaced))
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
@@ -140,14 +140,14 @@ struct LockView: View {
             }
             if model.canUseBiometry {
                 Button { Task { await model.unlockWithBiometry() } } label: {
-                    Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
+                    Label(L("Déverrouiller avec \(Keychain.biometryName)"), systemImage: Keychain.biometrySymbol)
                 }
                 .buttonStyle(AnswerButton(dark: true))
             }
             if let message {
                 Text(message).font(.callout).foregroundStyle(Theme.alert).multilineTextAlignment(.center)
             }
-            Button { recovering = true } label: { Text("Mot de passe oublié ?").foregroundStyle(Theme.accent).frame(minHeight: 44).contentShape(Rectangle()) }
+            Button { recovering = true } label: { Text(L("Mot de passe oublié ?")).foregroundStyle(Theme.accent).frame(minHeight: 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
         }
         .disabled(busy || bare)

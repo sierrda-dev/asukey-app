@@ -53,7 +53,7 @@ struct ItemEditorView: View {
                 // Création assistée (Windows 0.1.9) : services connus, ou adresse tapée (« exemple.fr »).
                 let suggestions = catalogSuggestions
                 if !suggestions.isEmpty {
-                    Section("Suggestions") {
+                    Section(L("Suggestions")) {
                         ForEach(suggestions) { e in
                             Button { apply(e) } label: {
                                 HStack(spacing: 12) {
@@ -78,36 +78,36 @@ struct ItemEditorView: View {
                     }
                 }
 
-                Section("Champs personnalisés") {
+                Section(L("Champs personnalisés")) {
                     ForEach($custom) { $c in
                         VStack(alignment: .leading, spacing: 6) {
-                            TextField("libellé", text: $c.label).font(.footnote).foregroundStyle(Theme.quiet)
-                            if c.isSecret { SecureOrPlainField(label: "valeur", text: $c.value) }
-                            else { TextField("valeur", text: $c.value).textInputAutocapitalization(.never).autocorrectionDisabled() }
+                            TextField(L("libellé"), text: $c.label).font(.footnote).foregroundStyle(Theme.quiet)
+                            if c.isSecret { SecureOrPlainField(label: L("valeur"), text: $c.value) }
+                            else { TextField(L("valeur"), text: $c.value).textInputAutocapitalization(.never).autocorrectionDisabled() }
                         }
                     }
                     .onDelete { custom.remove(atOffsets: $0) }
                     Menu {
-                        Button("Texte", systemImage: "textformat") { custom.append(CustomField(label: "", value: "", type: "text")) }
-                        Button("Secret (masqué)", systemImage: "eye.slash") { custom.append(CustomField(label: "", value: "", type: "secret")) }
-                        Button("Site web", systemImage: "globe") { custom.append(CustomField(label: "site web", value: "", type: "url")) }
-                        Button("Code 2FA (TOTP)", systemImage: "clock.badge.checkmark") { custom.append(CustomField(label: "code 2FA", value: "", type: "totp")) }
+                        Button(L("Texte"), systemImage: "textformat") { custom.append(CustomField(label: "", value: "", type: "text")) }
+                        Button(L("Secret (masqué)"), systemImage: "eye.slash") { custom.append(CustomField(label: "", value: "", type: "secret")) }
+                        Button(L("Site web"), systemImage: "globe") { custom.append(CustomField(label: L("site web"), value: "", type: "url")) }
+                        Button(L("Code 2FA (TOTP)"), systemImage: "clock.badge.checkmark") { custom.append(CustomField(label: L("code 2FA"), value: "", type: "totp")) }
                     } label: {
-                        Label("Ajouter un champ", systemImage: "plus")
+                        Label(L("Ajouter un champ"), systemImage: "plus")
                     }
                 }
 
-                Section("Notes") {
-                    TextField("Notes", text: $item.notes, axis: .vertical).lineLimit(4...12)
+                Section(L("Notes")) {
+                    TextField(L("Notes"), text: $item.notes, axis: .vertical).lineLimit(4...12)
                 }
 
                 Section {
-                    TextField("tags (séparés par des virgules)", text: $tagsText)
+                    TextField(L("tags (séparés par des virgules)"), text: $tagsText)
                         .textInputAutocapitalization(.never)
                     if let v = model.vault, v.vaults.filter({ v.canEdit($0.id) }).count > 1 {
-                        Picker("Coffre", selection: $item.vaultId) {
+                        Picker(L("Coffre"), selection: $item.vaultId) {
                             ForEach(v.vaults.filter { v.canEdit($0.id) }) { ref in
-                                Text(ref.shared ? "\(ref.name) (partagé)" : ref.name).tag(ref.id)
+                                Text(ref.shared ? L("\(ref.name) (partagé)") : ref.name).tag(ref.id)
                             }
                         }
                     }
@@ -115,49 +115,49 @@ struct ItemEditorView: View {
 
                 if !isNew {
                     Section {
-                        Button("Mettre à la corbeille", role: .destructive) { confirmTrash = true }
+                        Button(L("Mettre à la corbeille"), role: .destructive) { confirmTrash = true }
                             .frame(maxWidth: .infinity)
                     }
                 }
             }
             .scrollDismissesKeyboard(.interactively)
-            .navigationTitle(isNew ? "Nouvel élément" : "Modifier")
+            .navigationTitle(isNew ? L("Nouvel élément") : L("Modifier"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Annuler", role: .cancel) { if hasChanges { confirmDiscard = true } else { dismiss() } }
+                    Button(L("Annuler"), role: .cancel) { if hasChanges { confirmDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) {
                         if missingUser { confirmNoUser = true } else { save() }
-                    } label: { Text("Enregistrer").foregroundStyle(.white) }
+                    } label: { Text(L("Enregistrer")).foregroundStyle(.white) }
                     .buttonStyle(.glassProminent).tint(Theme.accentFill).foregroundStyle(.white)
                 }
             }
             .sheet(isPresented: $showGenerator) {
                 NavigationStack {
                     GeneratorPanel(onUse: { pw in fieldValues["password"] = pw; showGenerator = false })
-                        .navigationTitle("Nouveau mot de passe")
+                        .navigationTitle(L("Nouveau mot de passe"))
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { showGenerator = false } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Annuler"), role: .cancel) { showGenerator = false } } }
                 }
                 .presentationDetents(GeneratorPanel.detents)
                 .environmentObject(model)
             }
-            .confirmationDialog("Mettre cet élément à la corbeille ?", isPresented: $confirmTrash, titleVisibility: .visible) {
-                Button("Mettre à la corbeille", role: .destructive) { model.trash(original); model.editing = nil }
-            } message: { Text("Il reste 30 jours dans « Supprimés récemment ».") }
-            .confirmationDialog(isNew ? "Abandonner ce nouvel élément ?" : "Abandonner tes modifications ?", isPresented: $confirmDiscard,
+            .confirmationDialog(L("Mettre cet élément à la corbeille ?"), isPresented: $confirmTrash, titleVisibility: .visible) {
+                Button(L("Mettre à la corbeille"), role: .destructive) { model.trash(original); model.editing = nil }
+            } message: { Text(L("Il reste 30 jours dans « Supprimés récemment ».")) }
+            .confirmationDialog(isNew ? L("Abandonner ce nouvel élément ?") : L("Abandonner tes modifications ?"), isPresented: $confirmDiscard,
                                 titleVisibility: .visible) {
-                Button("Abandonner", role: .destructive) { dismiss() }
-                Button("Continuer la saisie", role: .cancel) {}
-            } message: { Text(isNew ? "Ce que tu as saisi ne sera pas enregistré." : "Tes changements ne seront pas enregistrés.") }
-            .confirmationDialog("Enregistrer sans identifiant ?", isPresented: $confirmNoUser, titleVisibility: .visible) {
-                Button("Enregistrer quand même") { save() }
-                Button("Ajouter un identifiant", role: .cancel) {}
-            } message: { Text("Ni nom d'utilisateur, ni adresse e-mail, ni « se connecte avec » : le remplissage automatique ne saura pas quel compte proposer.") }
-            .alert("Pas enregistré", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK", role: .cancel) {}
+                Button(L("Abandonner"), role: .destructive) { dismiss() }
+                Button(L("Continuer la saisie"), role: .cancel) {}
+            } message: { Text(isNew ? L("Ce que tu as saisi ne sera pas enregistré.") : L("Tes changements ne seront pas enregistrés.")) }
+            .confirmationDialog(L("Enregistrer sans identifiant ?"), isPresented: $confirmNoUser, titleVisibility: .visible) {
+                Button(L("Enregistrer quand même")) { save() }
+                Button(L("Ajouter un identifiant"), role: .cancel) {}
+            } message: { Text(L("Ni nom d'utilisateur, ni adresse e-mail, ni « se connecte avec » : le remplissage automatique ne saura pas quel compte proposer.")) }
+            .alert(L("Pas enregistré"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+                Button(L("OK"), role: .cancel) {}
             } message: { Text(failure ?? "") }
             .onChange(of: fieldValues["url"] ?? "") { _, url in
                 // Titre d'après l'adresse quand il est encore vide, comme sous Windows.
@@ -208,26 +208,26 @@ struct ItemEditorView: View {
                     ForEach(Self.signInProviders, id: \.self) { p in Button(p) { fieldValues["signin"] = p } }
                     if !(fieldValues["signin"] ?? "").isEmpty {
                         Divider()
-                        Button("Effacer", role: .destructive) { fieldValues["signin"] = "" }
+                        Button(L("Effacer"), role: .destructive) { fieldValues["signin"] = "" }
                     }
                 } label: { Image(systemName: "chevron.up.chevron.down").foregroundStyle(Theme.quiet) }
-                .accessibilityLabel("Choisir un service de connexion")
+                .accessibilityLabel(L("Choisir un service de connexion"))
             }
         } else if f.key == "expires" || f.key == "idExpires" || f.key == "birthDate" {
-            DateFieldEditor(label: f.key == "birthDate" ? "date de naissance" : "expiration", text: binding(f.key))
+            DateFieldEditor(label: f.key == "birthDate" ? L("date de naissance") : L("expiration"), text: binding(f.key))
         } else if f.key == "password" {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     SecureOrPlainField(label: f.label, text: binding(f.key))
                     Button { showGenerator = true } label: { Image(systemName: "wand.and.sparkles").frame(width: 40, height: 40).background(Circle().fill(Color.primary.opacity(0.07))) }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("Créer un nouveau mot de passe")
+                        .accessibilityLabel(L("Créer un nouveau mot de passe"))
                 }
                 if let pw = fieldValues["password"], !pw.isEmpty { StrengthBadge(password: pw) }
             }
         } else if f.key == "totp" {
             VStack(alignment: .leading, spacing: 8) {
-                SecureOrPlainField(label: "code 2FA (clé ou lien otpauth://)", text: binding(f.key))
+                SecureOrPlainField(label: L("code 2FA (clé ou lien otpauth://)"), text: binding(f.key))
                 TotpPreview(raw: fieldValues[f.key] ?? "")
                 TotpScan(uri: binding(f.key))
             }
@@ -242,11 +242,11 @@ struct ItemEditorView: View {
             HStack {
                 plainField(f)
                 if creatingAlias == f.key {
-                    ProgressView().accessibilityLabel("Création de l'alias")
+                    ProgressView().accessibilityLabel(L("Création de l'alias"))
                 } else {
                     Button { createAlias(into: f.key) } label: { Image(systemName: "envelope.badge.shield.half.filled") }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel("Créer un alias \(EmailAliases.label(aliasService)) pour ce site")
+                        .accessibilityLabel(L("Créer un alias \(EmailAliases.label(aliasService)) pour ce site"))
                 }
             }
         } else {
@@ -336,7 +336,7 @@ struct SecureOrPlainField: View {
             if !model.hidesSecrets {
                 Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(Theme.quiet) }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(visible ? "Masquer" : "Afficher")
+                    .accessibilityLabel(visible ? L("Masquer") : L("Afficher"))
             }
         }
     }
@@ -356,12 +356,12 @@ private struct SecretLinesField: View {
                 TextField(label, text: $text, axis: .vertical).lineLimit(1...8).font(.system(.body, design: .monospaced))
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
             } else {
-                LabeledContent(Theme.capitalized(label)) { Text("••••••••" + (lines > 1 ? " · \(lines) lignes" : "")) }
+                LabeledContent(Theme.capitalized(label)) { Text("••••••••" + (lines > 1 ? " · " + L("\(lines) lignes") : "")) }
             }
             if !text.isEmpty && !model.hidesSecrets {
                 Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye").foregroundStyle(Theme.quiet) }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel(visible ? "Masquer" : "Afficher")
+                    .accessibilityLabel(visible ? L("Masquer") : L("Afficher"))
             }
         }
         // Première saisie : le texte collé reste visible jusqu'à ce qu'on le masque.
@@ -382,14 +382,14 @@ private struct TotpScan: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Menu {
-                if CodeScanner.supported { Button("Viser avec l'appareil photo", systemImage: "camera", action: aim) }
-                Button("Dans une photo ou une capture", systemImage: "photo") { photos = true }
-                if UIPasteboard.general.hasImages { Button("Dans l'image copiée", systemImage: "doc.on.clipboard") { Task { await paste() } } }
-            } label: { Label("Lire le code QR du site", systemImage: "qrcode.viewfinder") }
+                if CodeScanner.supported { Button(L("Viser avec l'appareil photo"), systemImage: "camera", action: aim) }
+                Button(L("Dans une photo ou une capture"), systemImage: "photo") { photos = true }
+                if UIPasteboard.general.hasImages { Button(L("Dans l'image copiée"), systemImage: "doc.on.clipboard") { Task { await paste() } } }
+            } label: { Label(L("Lire le code QR du site"), systemImage: "qrcode.viewfinder") }
                 .menuStyle(.button).buttonStyle(SoftPillButton())
             if let note { Text(note).font(.footnote).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true) }
             if refused {
-                Button("Ouvrir les Réglages d'iOS") { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.borderless).font(.footnote)
+                Button(L("Ouvrir les Réglages d'iOS")) { if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) } }.buttonStyle(.borderless).font(.footnote)
             }
         }
         .fullScreenCover(isPresented: $camera) {
@@ -405,10 +405,10 @@ private struct TotpScan: View {
             guard let photo else { return }
             picked = nil
             Task {
-                guard let data = try? await photo.loadTransferable(type: Data.self) else { note = "Cette image n'a pas pu être lue."; return }
+                guard let data = try? await photo.loadTransferable(type: Data.self) else { note = L("Cette image n'a pas pu être lue."); return }
                 let result = await OtpScan.read(data)
                 took(result)
-                if result == .none { note = "Aucun code QR 2FA dans cette image. Choisis-en une où il est entier." }
+                if result == .none { note = L("Aucun code QR 2FA dans cette image. Choisis-en une où il est entier.") }
             }
         }
     }
@@ -417,16 +417,16 @@ private struct TotpScan: View {
         note = nil; refused = false
         Task {
             if await CodeScanner.allowed() { camera = true }
-            else { refused = true; note = "Autorise l'appareil photo pour asukey, ou choisis une capture d'écran du code QR." }
+            else { refused = true; note = L("Autorise l'appareil photo pour asukey, ou choisis une capture d'écran du code QR.") }
         }
     }
 
     private func paste() async {
         refused = false
-        guard let data = UIPasteboard.general.image?.pngData() else { note = "L'image copiée n'a pas pu être lue."; return }
+        guard let data = UIPasteboard.general.image?.pngData() else { note = L("L'image copiée n'a pas pu être lue."); return }
         let result = await OtpScan.read(data)
         took(result)
-        if result == .none { note = "Aucun code QR 2FA dans l'image copiée." }
+        if result == .none { note = L("Aucun code QR 2FA dans l'image copiée.") }
     }
 
     private func took(_ result: OtpScan.Result) {
@@ -435,10 +435,10 @@ private struct TotpScan: View {
         case .found(let code):
             uri = code
             let who = OtpScan.owner(code)
-            note = who.isEmpty ? "Code QR lu. Enregistre pour le garder." : "Code QR lu : \(who). Enregistre pour le garder."
+            note = who.isEmpty ? L("Code QR lu. Enregistre pour le garder.") : L("Code QR lu : \(who). Enregistre pour le garder.")
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-        case .several: note = "Plusieurs codes QR 2FA à la fois. Montre seulement celui de ce compte."
-        case .export: note = "Ce code QR est un export de Google Authenticator. Prends plutôt celui du site, dans ses réglages de sécurité."
+        case .several: note = L("Plusieurs codes QR 2FA à la fois. Montre seulement celui de ce compte.")
+        case .export: note = L("Ce code QR est un export de Google Authenticator. Prends plutôt celui du site, dans ses réglages de sécurité.")
         }
     }
 }
@@ -454,11 +454,11 @@ private struct TotpPreview: View {
                 if let now = try? Totp.code(raw, at: context.date) {
                     HStack(spacing: 8) {
                         Text(model.hidesSecrets ? "••• •••" : Theme.spaced(now.code)).font(.system(.body, design: .monospaced).weight(.semibold))
-                        Text("encore \(now.secondsLeft) s").font(.footnote).monospacedDigit().foregroundStyle(Theme.quiet)
+                        Text(L("encore \(now.secondsLeft) s")).font(.footnote).monospacedDigit().foregroundStyle(Theme.quiet)
                     }
                     .accessibilityElement(children: .combine)
                 } else {
-                    Text("Cette clé n'est pas lisible : recopie-la depuis le site.").font(.footnote).foregroundStyle(Theme.warn)
+                    Text(L("Cette clé n'est pas lisible : recopie-la depuis le site.")).font(.footnote).foregroundStyle(Theme.warn)
                 }
             }
         }
@@ -495,36 +495,36 @@ struct GeneratorPanel: View {
                 .card()
 
                 HStack(spacing: 10) {
-                    Button("Autre", systemImage: "arrow.clockwise") { withAnimation(.snappy) { regenerate() } }.buttonStyle(AnswerButton())
+                    Button(L("Autre"), systemImage: "arrow.clockwise") { withAnimation(.snappy) { regenerate() } }.buttonStyle(AnswerButton())
                     if let onUse {
-                        Button("Utiliser", systemImage: "checkmark") { model.generator = options; onUse(value) }.buttonStyle(AnswerButton(main: true))
+                        Button(L("Utiliser"), systemImage: "checkmark") { model.generator = options; onUse(value) }.buttonStyle(AnswerButton(main: true))
                     } else {
-                        Button("Copier", systemImage: "doc.on.doc") { model.generator = options; model.copy(value, secret: true, what: "Mot de passe copié") }
+                        Button(L("Copier"), systemImage: "doc.on.doc") { model.generator = options; model.copy(value, secret: true, what: L("Mot de passe copié")) }
                             .buttonStyle(AnswerButton(main: true))
                     }
                 }
 
                 VStack(spacing: 16) {
-                    Picker("Type", selection: $options.mode) {
-                        Text("Aléatoire").tag("random")
-                        Text("Mémorisable").tag("memorable")
-                        Text("Code PIN").tag("pin")
+                    Picker(L("Type"), selection: $options.mode) {
+                        Text(L("Aléatoire")).tag("random")
+                        Text(L("Mémorisable")).tag("memorable")
+                        Text(L("Code PIN")).tag("pin")
                     }
                     .pickerStyle(.segmented)
                     switch options.mode {
                     case "memorable":
-                        Stepper("Mots : \(options.words)", value: $options.words, in: 3...10)
-                        Toggle("Majuscules", isOn: $options.capitalize)
-                        Toggle("Ajouter un nombre", isOn: $options.addNumber)
+                        Stepper(L("Mots : \(options.words)"), value: $options.words, in: 3...10)
+                        Toggle(L("Majuscules"), isOn: $options.capitalize)
+                        Toggle(L("Ajouter un nombre"), isOn: $options.addNumber)
                     case "pin":
-                        Stepper("Chiffres : \(options.pinLength)", value: $options.pinLength, in: 4...12)
+                        Stepper(L("Chiffres : \(options.pinLength)"), value: $options.pinLength, in: 4...12)
                     default:
                         VStack(alignment: .leading, spacing: 6) {
-                            HStack { Text("Caractères"); Spacer(); Text("\(options.length)").monospacedDigit().foregroundStyle(Theme.quiet) }
+                            HStack { Text(L("Caractères")); Spacer(); Text("\(options.length)").monospacedDigit().foregroundStyle(Theme.quiet) }
                             Slider(value: Binding(get: { Double(options.length) }, set: { options.length = Int($0) }), in: 8...64, step: 1).tint(Theme.control)
                         }
-                        Toggle("Chiffres", isOn: $options.digits)
-                        Toggle("Symboles", isOn: $options.symbols)
+                        Toggle(L("Chiffres"), isOn: $options.digits)
+                        Toggle(L("Symboles"), isOn: $options.symbols)
                     }
                 }
                 .padding(20)
@@ -565,14 +565,14 @@ struct DateFieldEditor: View {
                 DatePicker(Theme.capitalized(label), selection: Binding(get: { date }, set: { text = Self.format.string(from: $0) }), displayedComponents: .date)
                 Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel("Effacer la date")
+                    .accessibilityLabel(L("Effacer la date"))
             }
         } else if !text.isEmpty {
             // Date saisie ailleurs dans un autre format : gardée telle quelle, modifiable.
             TextField(label, text: $text)
         } else {
             Button { text = Self.format.string(from: Date()) } label: {
-                Label("Ajouter : \(label)", systemImage: "calendar.badge.plus")
+                Label(L("Ajouter : \(label)"), systemImage: "calendar.badge.plus")
             }
         }
     }

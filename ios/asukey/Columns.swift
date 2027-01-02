@@ -91,7 +91,7 @@ private struct NothingOpen: View {
     var body: some View {
         VStack(spacing: 14) {
             LogoMark(size: 64, bare: true).saturation(0).opacity(0.25).accessibilityHidden(true)
-            Text("Choisis un élément pour l'afficher ici.").font(.subheadline).foregroundStyle(Theme.quiet)
+            Text(L("Choisis un élément pour l'afficher ici.")).font(.subheadline).foregroundStyle(Theme.quiet)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.page)

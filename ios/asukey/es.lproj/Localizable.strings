@@ -1,0 +1,17 @@
+/* Textes de Intents.swift, lus par iOS dans Spotlight, Raccourcis et Siri. */
+"Fiche" = "Ficha";
+"Ouvrir une fiche" = "Abrir una ficha";
+"Ouvre une fiche dans asukey. Si le coffre est verrouillé, elle s'ouvre après le déverrouillage." = "Abre una ficha en asukey. Si la caja fuerte está bloqueada, se abre tras el desbloqueo.";
+"Quelle fiche ?" = "¿Qué ficha?";
+"Ouvrir ${target}" = "Abrir ${target}";
+"Demander à asukey" = "Preguntar a asukey";
+"Demande" = "Petición";
+"Que cherches-tu ?" = "¿Qué buscas?";
+"Demander ${request} à asukey" = "Pedir ${request} a asukey";
+"Générer un mot de passe" = "Generar una contraseña";
+"Verrouiller asukey" = "Bloquear asukey";
+"Verrouiller" = "Bloquear";
+"Referme le coffre." = "Cierra la caja fuerte.";
+"Ton coffre est verrouillé." = "Tu caja fuerte está bloqueada.";
+"Ouvre asukey avec ta demande, par exemple « code Netflix ». La réponse s'affiche dans asukey seulement." = "Abre asukey con tu petición, por ejemplo «código Netflix». La respuesta solo aparece en asukey.";
+"Ouvre le générateur d'asukey. Rien n'est copié sans toi." = "Abre el generador de asukey. No se copia nada sin ti.";

@@ -31,12 +31,12 @@ extension AppModel {
     /// Coffre partagé qui ne s'ouvre pas : le toucher de l'avertissement mène au choix du fichier.
     func fault(_ ref: Vault.VaultRef) -> String? {
         #if CAPTURES
-        if Captures.brokenVault && ref.id != vault?.vaults.first?.id { return "Fichier partagé illisible" }
+        if Captures.brokenVault && ref.id != vault?.vaults.first?.id { return L("Fichier partagé illisible") }
         #endif
         guard ref.shared else { return nil }
         switch ref.status {
-        case "missing": return "Fichier partagé introuvable"
-        case "invalid": return "Fichier partagé illisible"
+        case "missing": return L("Fichier partagé introuvable")
+        case "invalid": return L("Fichier partagé illisible")
         default: return nil
         }
     }
@@ -131,22 +131,22 @@ private struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
-                    tab("Accueil", "house", .home, Theme.hueHome)
-                    tab("Rechercher", "magnifyingglass", .search, Theme.hueOther)
-                    row("Tous les éléments", "square.grid.2x2", .all, Theme.hueAll)
-                    row("Favoris", "star", .favorites, Theme.hueFavorites)
-                    tab("Sentinelle", "shield", .sentinel, Theme.hueSentinel)
-                    section("Coffres", open: $vaultsOpen, add: model.offline ? nil : { managing = ManagedVault(id: "") })
+                    tab(L("Accueil"), "house", .home, Theme.hueHome)
+                    tab(L("Rechercher"), "magnifyingglass", .search, Theme.hueOther)
+                    row(L("Tous les éléments"), "square.grid.2x2", .all, Theme.hueAll)
+                    row(L("Favoris"), "star", .favorites, Theme.hueFavorites)
+                    tab(L("Sentinelle"), "shield", .sentinel, Theme.hueSentinel)
+                    section(L("Coffres"), open: $vaultsOpen, add: model.offline ? nil : { managing = ManagedVault(id: "") })
                     if vaultsOpen, let all = model.vault?.vaults {
                         ForEach(all.filter { !$0.shared } + all.filter(\.shared)) { vaultRow($0) }
                     }
                     if !model.tags.isEmpty {
-                        section("Tags", open: $tagsOpen)
+                        section(L("Tags"), open: $tagsOpen)
                         if tagsOpen { ForEach(Array(model.tags.enumerated()), id: \.element) { i, t in row(t, "tag", .tag(t), Theme.cycle(i)) } }
                     }
                     // Dans la partie qui défile : en paysage, elles cacheraient les tags.
-                    row("Archives", "archivebox", .archive, Theme.hueArchive).padding(.top, 14)
-                    row("Corbeille", "trash", .trash, Theme.hueTrash)
+                    row(L("Archives"), "archivebox", .archive, Theme.hueArchive).padding(.top, 14)
+                    row(L("Corbeille"), "trash", .trash, Theme.hueTrash)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
             }
@@ -158,7 +158,7 @@ private struct Sidebar: View {
                 if model.openPill != nil {
                     Color.clear.contentShape(Rectangle())
                         .onTapGesture { withAnimation(Motion.pop) { model.openPill = nil } }
-                        .accessibilityLabel("Fermer").accessibilityAddTraits(.isButton)
+                        .accessibilityLabel(L("Fermer")).accessibilityAddTraits(.isButton)
                 }
                 if model.openPill == .account {
                     ActionList(rows: MenuRow.account(model)) { withAnimation(Motion.pop) { model.openPill = nil } }
@@ -185,7 +185,7 @@ private struct Sidebar: View {
                     .padding(.horizontal, 7).frame(minWidth: 23, minHeight: 23).background(Capsule().fill(Theme.alert))
             }
         }
-        .accessibilityLabel(alerts > 0 ? "Sentinelle, \(alerts) mot\(alerts > 1 ? "s" : "") de passe à changer" : title)
+        .accessibilityLabel(alerts > 0 ? N(alerts, "Sentinelle, \(alerts) mot de passe à changer", "Sentinelle, \(alerts) mots de passe à changer") : title)
     }
 
     private func row(_ title: String, _ symbol: String, _ f: Filter, _ hue: UInt32) -> some View {
@@ -201,7 +201,7 @@ private struct Sidebar: View {
         return line(on: isOpen(.vault(ref.id))) { model.go(.vault(ref.id)) } label: {
             VaultPill(ref: ref, height: 20).frame(width: 30)
             Text(ref.name)
-            if ref.shared && fault == nil { Image(systemName: ref.status == "revoked" ? "person.2.slash" : "person.2").font(.footnote).foregroundStyle(Theme.quiet).accessibilityLabel("Coffre partagé") }
+            if ref.shared && fault == nil { Image(systemName: ref.status == "revoked" ? "person.2.slash" : "person.2").font(.footnote).foregroundStyle(Theme.quiet).accessibilityLabel(L("Coffre partagé")) }
             Spacer(minLength: fault == nil ? 4 : 40)
         }
         .overlay(alignment: .trailing) {
@@ -210,10 +210,10 @@ private struct Sidebar: View {
                     Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.alert).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Réparer \(ref.name) : \(fault)")
+                .accessibilityLabel(L("Réparer \(ref.name) : \(fault)"))
             }
         }
-        .contextMenu { Button("Modifier le coffre…", systemImage: "slider.horizontal.3") { managing = ManagedVault(id: ref.id) } }
+        .contextMenu { Button(L("Modifier le coffre…"), systemImage: "slider.horizontal.3") { managing = ManagedVault(id: ref.id) } }
     }
 
     private func isOpen(_ f: Filter) -> Bool { model.tab == .items && model.itemsFilter == f }
@@ -243,11 +243,11 @@ private struct Sidebar: View {
                 .frame(minHeight: 40).contentShape(Rectangle())
             }
             .accessibilityLabel(title)
-            .accessibilityValue(open.wrappedValue ? "déplié" : "replié")
+            .accessibilityValue(open.wrappedValue ? L("déplié") : L("replié"))
             Spacer(minLength: 0)
             if let add {
                 Button(action: add) { Image(systemName: "plus").font(.subheadline.weight(.semibold)).frame(width: 40, height: 40).contentShape(Rectangle()) }
-                    .accessibilityLabel("Nouveau coffre")
+                    .accessibilityLabel(L("Nouveau coffre"))
             }
         }
         .buttonStyle(.plain)
@@ -264,12 +264,12 @@ private struct SideAccount: View {
     var body: some View {
         let name = model.vault?.profileName ?? "", open = model.openPill == .account
         let waits = model.offline || model.pendingSave
-        let state = model.offline ? "Hors ligne" : model.pendingSave ? "Enregistrement en attente" : model.syncing ? "Synchronisation…" : "Synchronisé"
+        let state = model.offline ? L("Hors ligne") : model.pendingSave ? L("Enregistrement en attente") : model.syncing ? L("Synchronisation…") : L("Synchronisé")
         Button { model.toggle(.account) } label: {
             HStack(spacing: 10) {
                 Avatar(name: name, photo: model.vault?.profilePhoto, size: 40)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name.isEmpty ? "Mon compte" : name).font(.subheadline.weight(.semibold))
+                    Text(name.isEmpty ? L("Mon compte") : name).font(.subheadline.weight(.semibold))
                     HStack(spacing: 5) {
                         Circle().fill(waits ? Theme.waiting : Theme.stepPasskey).frame(width: 7, height: 7)
                         Text(state).font(.caption).foregroundStyle(Theme.quiet)
@@ -286,7 +286,7 @@ private struct SideAccount: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel("Compte, générateur et réglages")
+        .accessibilityLabel(L("Compte, générateur et réglages"))
         .accessibilityValue(state)
     }
 }

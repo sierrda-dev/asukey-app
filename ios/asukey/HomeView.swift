@@ -8,12 +8,12 @@ enum HomeSection: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .pinned: return "Champs épinglés"
-        case .favorites: return "Favoris"
-        case .recent: return "Récents"
-        case .frequent: return "Souvent utilisés"
-        case .vaults: return "Coffres"
-        case .created: return "Créés récemment"
+        case .pinned: return L("Champs épinglés")
+        case .favorites: return L("Favoris")
+        case .recent: return L("Récents")
+        case .frequent: return L("Souvent utilisés")
+        case .vaults: return L("Coffres")
+        case .created: return L("Créés récemment")
         }
     }
 
@@ -107,9 +107,9 @@ struct HomeView: View {
                 if model.sidebar { title } else if Suki.available { SukiBar() } else { ToChange() }
                 if empty {
                     ContentUnavailableView {
-                        Label("Ton coffre est vide", systemImage: "tray")
+                        Label(L("Ton coffre est vide"), systemImage: "tray")
                     } description: {
-                        Text("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +.")
+                        Text(L("Ajoute un identifiant, une carte bancaire, une note… avec le bouton +."))
                     }
                     .padding(.top, 40)
                 } else {
@@ -117,13 +117,13 @@ struct HomeView: View {
                         if section == .pinned { PinnedCards(width: width) } else { card(section) }
                     }
                     if sections.isEmpty {
-                        Text("Tes favoris et les éléments que tu ouvres apparaîtront ici.").font(.subheadline).foregroundStyle(Theme.quiet)
+                        Text(L("Tes favoris et les éléments que tu ouvres apparaîtront ici.")).font(.subheadline).foregroundStyle(Theme.quiet)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     let bottom = columns > 1 ? AnyLayout(HStackLayout(alignment: .top, spacing: 14)) : AnyLayout(VStackLayout(spacing: 14))
                     bottom {
                         if tip && !tipClosed { AutoFillTip { Task { await checkAutoFill() } } }
-                        Button { customize = true } label: { Label("Personnaliser l'accueil", systemImage: "pencil").foregroundStyle(Theme.accent) }
+                        Button { customize = true } label: { Label(L("Personnaliser l'accueil"), systemImage: "pencil").foregroundStyle(Theme.accent) }
                             .buttonStyle(AnswerButton())
                             .frame(maxWidth: columns > 1 ? 340 : .infinity)
                     }
@@ -140,7 +140,7 @@ struct HomeView: View {
         #endif
         .background(Theme.page)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { model.homeTop = $0 }
-        .navigationTitle("Accueil")
+        .navigationTitle(L("Accueil"))
         .toolbar(removing: model.sidebar ? .title : nil)   // sur iPad, il est dans la page
         .toolbarTitleDisplayMode(model.sidebar ? .inline : .large)
         .refreshable { await model.sync(quiet: false, fetch: true) }
@@ -159,7 +159,7 @@ struct HomeView: View {
     private var title: some View {
         let line = width > 620 ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))
         return line {
-            Text("Accueil").font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
+            Text(L("Accueil")).font(.largeTitle.weight(.bold)).accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, minHeight: Suki.available ? SukiBar.height : 52, alignment: .leading)
             Group { if Suki.available { SukiBar() } else { ToChange() } }.frame(maxWidth: width > 620 ? 400 : .infinity)
         }
@@ -212,17 +212,17 @@ struct HomeView: View {
                 .padding(.leading, 16).frame(minHeight: 56).contentShape(Rectangle())
             }
             .accessibilityAddTraits(.isHeader)
-            .accessibilityValue(open ? "déplié" : "replié")
+            .accessibilityValue(open ? L("déplié") : L("replié"))
             if section == .favorites {
                 Menu {
-                    Button("Voir tous les favoris", systemImage: "star") { model.open(filter: .favorites) }
-                    Button("Personnaliser l'accueil", systemImage: "pencil") { customize = true }
+                    Button(L("Voir tous les favoris"), systemImage: "star") { model.open(filter: .favorites) }
+                    Button(L("Personnaliser l'accueil"), systemImage: "pencil") { customize = true }
                 } label: {
                     Image(systemName: "ellipsis").font(.footnote.weight(.bold)).foregroundStyle(Theme.quiet)
                         .frame(width: 28, height: 28).background(Circle().fill(Theme.inset))
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("Options des favoris")
+                .accessibilityLabel(L("Options des favoris"))
             }
             Button { fold(section) } label: {
                 Image(systemName: "chevron.down").font(.subheadline.weight(.bold)).foregroundStyle(Theme.accent)
@@ -301,11 +301,11 @@ private struct ToChange: View {
                 HStack(spacing: 12) {
                     Circle().fill(started == nil ? Theme.alert : Theme.waiting).frame(width: 9, height: 9).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(started == nil ? "\(n) mot\(n > 1 ? "s" : "") de passe à changer" : "Changement commencé").font(.body.weight(.semibold))
+                        Text(started == nil ? N(n, "\(n) mot de passe à changer", "\(n) mots de passe à changer") : L("Changement commencé")).font(.body.weight(.semibold))
                         if let started { Text(started.title).font(.footnote).foregroundStyle(Theme.quiet).lineLimit(1) }
                     }
                     Spacer(minLength: 8)
-                    Text(started == nil ? "Voir" : "Reprendre").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    Text(started == nil ? L("Voir") : L("Reprendre")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
                         .padding(.horizontal, 16).frame(minHeight: 34).background(Capsule().fill(Color.primary.opacity(0.07)))
                 }
                 .multilineTextAlignment(.leading)
@@ -315,7 +315,7 @@ private struct ToChange: View {
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityHint(started == nil ? "Ouvre la Sentinelle" : "Reprend le changement de mot de passe")
+            .accessibilityHint(started == nil ? L("Ouvre la Sentinelle") : L("Reprend le changement de mot de passe"))
         }
     }
 }
@@ -390,11 +390,11 @@ private struct PinnedFieldCard: View {
                     }
                     HStack(alignment: .bottom, spacing: 6) {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(isTotp && label.hasPrefix("Code 2FA") ? "Code 2FA" : Theme.capitalized(label)).font(.caption.weight(.medium)).opacity(0.88)
+                            Text(isTotp && label.hasPrefix(L("Code 2FA")) ? L("Code 2FA") : Theme.capitalized(label)).font(.caption.weight(.medium)).opacity(0.88)
                             ZStack(alignment: .leading) {
                                 Text("0").font(.title3.weight(.semibold)).hidden()   // toutes les cartes ont la hauteur d'un code
                                 if let code { Text(model.hidesSecrets ? "••• •••" : Theme.spaced(code)).modifier(RollingDigits(value: code)) }
-                                else if isTotp { Text("Clé illisible") }
+                                else if isTotp { Text(L("Clé illisible")) }
                                 else if item.category == .card && field == "number" { Text(item.subtitle) }   // les quatre derniers chiffres
                                 else if secret { Text("••••••••••") }
                                 else { Text(raw) }
@@ -415,15 +415,15 @@ private struct PinnedFieldCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Copier \(label) de \(item.title)")
+            .accessibilityLabel(L("Copier \(label) de \(item.title)"))
             .contextMenu {
-                Button("Copier", systemImage: "doc.on.doc") { copy(code ?? raw) }
+                Button(L("Copier"), systemImage: "doc.on.doc") { copy(code ?? raw) }
                 if !model.hidesSecrets || (!secret && code == nil) {
-                    Button("Afficher en grand", systemImage: "textformat.size") {
+                    Button(L("Afficher en grand"), systemImage: "textformat.size") {
                         model.largeType = .init(label: "\(Theme.capitalized(label)) · \(item.title)", value: code ?? raw)
                     }
                 }
-                Button("Retirer de l'accueil", systemImage: "pin.slash", role: .destructive) { model.togglePin(item.id, field) }
+                Button(L("Retirer de l'accueil"), systemImage: "pin.slash", role: .destructive) { model.togglePin(item.id, field) }
             }
         }
     }
@@ -435,7 +435,7 @@ private struct PinnedFieldCard: View {
             .accessibilityHidden(true)
     }
 
-    private func copy(_ v: String) { model.copy(v, secret: secret, what: "\(Theme.capitalized(label)) copié", mark: model.pinKey(item.id, field)) }
+    private func copy(_ v: String) { model.copy(v, secret: secret, what: L("\(Theme.capitalized(label)) copié"), mark: model.pinKey(item.id, field)) }
 }
 
 // MARK: Conseil
@@ -451,10 +451,10 @@ private struct AutoFillTip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(suki == Suki.never ? "Conseil" : "Le conseil de Suki").font(.footnote.weight(.semibold))
-            Text("Remplis tes mots de passe dans Safari").font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true).padding(.trailing, 34)
+            Text(suki == Suki.never ? L("Conseil") : L("Le conseil de Suki")).font(.footnote.weight(.semibold))
+            Text(L("Remplis tes mots de passe dans Safari")).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true).padding(.trailing, 34)
             Button { turnOn() } label: {
-                Text("Activer").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.hex("#3A2AA8"))
+                Text(L("Activer")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.hex("#3A2AA8"))
                     .padding(.horizontal, 20).frame(minHeight: 44).background(Capsule().fill(.white)).contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -479,7 +479,7 @@ private struct AutoFillTip: View {
             }
             .buttonStyle(.plain)
             .padding(4)
-            .accessibilityLabel("Ne plus afficher ce conseil")
+            .accessibilityLabel(L("Ne plus afficher ce conseil"))
         }
     }
 
@@ -518,8 +518,8 @@ struct CustomizeHomeView: View {
                         .buttonStyle(.plain)
                     }
                     .onMove { order.move(fromOffsets: $0, toOffset: $1) }
-                } header: { Text("Rubriques") } footer: {
-                    Text("Touche une rubrique pour l'afficher ou la masquer, fais-la glisser pour changer l'ordre.")
+                } header: { Text(L("Rubriques")) } footer: {
+                    Text(L("Touche une rubrique pour l'afficher ou la masquer, fais-la glisser pour changer l'ordre."))
                 }
                 if !model.pinnedFields.isEmpty {
                     Section {
@@ -534,7 +534,7 @@ struct CustomizeHomeView: View {
                             let fields = model.pinnedFields
                             for i in idx { model.togglePin(fields[i].item.id, fields[i].field) }
                         }
-                    } header: { Text("Champs épinglés") }
+                    } header: { Text(L("Champs épinglés")) }
                 }
                 if model.homeFavorites.count > 1 {
                     Section {
@@ -545,17 +545,17 @@ struct CustomizeHomeView: View {
                             }
                         }
                         .onMove { model.moveFavorites(from: $0, to: $1) }
-                    } header: { Text("Favoris") } footer: { Text("Sur l'accueil aussi : garde le doigt sur un favori ou un champ épinglé, puis glisse-le.") }
+                    } header: { Text(L("Favoris")) } footer: { Text(L("Sur l'accueil aussi : garde le doigt sur un favori ou un champ épinglé, puis glisse-le.")) }
                 }
             }
             .environment(\.editMode, .constant(.active))
             .environment(\.onCard, true)
-            .navigationTitle("Personnaliser l'accueil")
+            .navigationTitle(L("Personnaliser l'accueil"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Annuler"), role: .cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() } label: { Text("OK").foregroundStyle(.white) }
+                    Button(role: .confirm) { layout.order = order; layout.hidden = hidden; dismiss() } label: { Text(L("OK")).foregroundStyle(.white) }
                         .buttonStyle(.glassProminent).tint(Theme.accentFill)
                 }
             }

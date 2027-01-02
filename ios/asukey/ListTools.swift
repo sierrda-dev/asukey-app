@@ -9,9 +9,9 @@ enum ListNeed: CaseIterable {
 
     var label: String {
         switch self {
-        case .passkey: return "Avec une clé d'accès"
-        case .totp: return "Avec un code 2FA"
-        case .change: return "À changer"
+        case .passkey: return L("Avec une clé d'accès")
+        case .totp: return L("Avec un code 2FA")
+        case .change: return L("À changer")
         }
     }
 
@@ -36,17 +36,17 @@ extension ItemSort {
         func by(_ s: ItemSort, _ label: String, _ symbol: String) -> MenuRow { .action(label, symbol: symbol, on: s == now, stay: true) { pick(s, reverse) } }
         let ways: (String, String)
         switch now {
-        case .title: ways = ("De A à Z", "De Z à A")
-        case .frequent: ways = ("Le plus utilisé en premier", "Le moins utilisé en premier")
-        default: ways = ("Le plus récent en premier", "Le plus ancien en premier")
+        case .title: ways = (L("De A à Z"), L("De Z à A"))
+        case .frequent: ways = (L("Le plus utilisé en premier"), L("Le moins utilisé en premier"))
+        default: ways = (L("Le plus récent en premier"), L("Le plus ancien en premier"))
         }
         return [
-            .header(n == 1 ? "1 élément classé par" : "\(n) éléments classés par"),
-            by(.title, "Titre", "textformat"),
-            by(.created, "Date de création", "calendar"),
-            by(.updated, "Date de modification", "clock.arrow.circlepath"),
-            by(.frequent, "Fréquemment utilisé", "chart.bar"),
-            by(.recent, "Récemment utilisé", "clock"),
+            .header(n == 1 ? L("1 élément classé par") : L("\(n) éléments classés par")),
+            by(.title, L("Titre"), "textformat"),
+            by(.created, L("Date de création"), "calendar"),
+            by(.updated, L("Date de modification"), "clock.arrow.circlepath"),
+            by(.frequent, L("Fréquemment utilisé"), "chart.bar"),
+            by(.recent, L("Récemment utilisé"), "clock"),
             .rule,
             .action(ways.0, symbol: "arrow.down", on: !reverse, stay: true) { pick(now, false) },
             .action(ways.1, symbol: "arrow.up", on: reverse, stay: true) { pick(now, true) },
@@ -85,7 +85,7 @@ struct CopyMark: View {
         }
         .frame(width: Self.size, height: Self.size)
         .id(mark.id)
-        .accessibilityLabel("Copié")
+        .accessibilityLabel(L("Copié"))
     }
 }
 

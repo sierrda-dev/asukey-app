@@ -12,16 +12,16 @@ struct SyncStatus: View {
             HStack(spacing: 5) {
                 if model.syncing {
                     ProgressView().controlSize(.mini)
-                    Text("Synchronisation…")
+                    Text(L("Synchronisation…"))
                 } else if model.offline {
                     Image(systemName: "icloud.slash")
-                    Text("Hors ligne")
+                    Text(L("Hors ligne"))
                 } else if model.pendingSave {
                     Image(systemName: "exclamationmark.arrow.triangle.2.circlepath")
-                    Text("Enregistrement en attente")
+                    Text(L("Enregistrement en attente"))
                 } else if let d = model.lastSync {
                     Image(systemName: "checkmark.icloud")
-                    Text("Synchronisé \(d.formatted(.relative(presentation: .named)))")
+                    Text(L("Synchronisé \(d.formatted(.relative(presentation: .named)))"))
                 }
             }
             .font(.footnote)
@@ -41,12 +41,12 @@ struct SyncBanner: View {
                 .font(.title3).foregroundStyle(Theme.warn)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 3) {
-                Text(model.offline ? "Hors ligne · lecture seule" : "Modification pas encore enregistrée").font(.subheadline.weight(.semibold))
+                Text(model.offline ? L("Hors ligne · lecture seule") : L("Modification pas encore enregistrée")).font(.subheadline.weight(.semibold))
                 Text(detail).font(.footnote).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Button { Task { await model.sync(quiet: false, fetch: true) } } label: {
-                if model.syncing { ProgressView() } else { Text("Réessayer") }
+                if model.syncing { ProgressView() } else { Text(L("Réessayer")) }
             }
             .buttonStyle(SoftPillButton())
             .disabled(model.syncing)
@@ -59,10 +59,10 @@ struct SyncBanner: View {
 
     private var detail: String {
         if model.offline {
-            let when = LocalCache.date.map { " du \($0.formatted(date: .abbreviated, time: .shortened))" } ?? ""
-            return "Le fichier du coffre est injoignable : tu consultes la copie de cet appareil\(when). asukey se reconnecte tout seul."
+            let when = LocalCache.date.map { " " + L("du \($0.formatted(date: .abbreviated, time: .shortened))") } ?? ""
+            return L("Le fichier du coffre est injoignable : tu consultes la copie de cet appareil\(when). asukey se reconnecte tout seul.")
         }
-        return "Le fichier du coffre n'a pas pu être écrit. asukey réessaie toutes les 5 secondes ; ne verrouille pas tout de suite."
+        return L("Le fichier du coffre n'a pas pu être écrit. asukey réessaie toutes les 5 secondes ; ne verrouille pas tout de suite.")
     }
 }
 
@@ -81,31 +81,31 @@ enum SentinelKind: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .breached: return "Mots de passe compromis"
-        case .reused: return "Mots de passe réutilisés"
-        case .weak: return "Mots de passe faibles"
-        case .insecure: return "Sites non sécurisés"
-        case .duplicate: return "Doublons"
-        case .passkey: return "Clés d'accès possibles"
-        case .twofa: return "2FA disponible"
-        case .expiring: return "Expirent bientôt"
-        case .old: return "Mots de passe anciens"
-        case .ignored: return "Alertes ignorées"
+        case .breached: return L("Mots de passe compromis")
+        case .reused: return L("Mots de passe réutilisés")
+        case .weak: return L("Mots de passe faibles")
+        case .insecure: return L("Sites non sécurisés")
+        case .duplicate: return L("Doublons")
+        case .passkey: return L("Clés d'accès possibles")
+        case .twofa: return L("2FA disponible")
+        case .expiring: return L("Expirent bientôt")
+        case .old: return L("Mots de passe anciens")
+        case .ignored: return L("Alertes ignorées")
         }
     }
 
     var line: String {
         switch self {
-        case .breached: return "Apparus dans des fuites de données. Change-les en priorité."
-        case .reused: return "Utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques."
-        case .weak: return "Faciles à deviner. Remplace-les par des mots de passe robustes."
-        case .insecure: return "Sites en http:// : ce que tu y saisis circule en clair."
-        case .duplicate: return "Éléments identiques. Supprime ceux qui sont en trop."
-        case .passkey: return "Ces sites acceptent les clés d'accès, plus sûres que les mots de passe."
-        case .twofa: return "Ces sites proposent la 2FA, pas encore configurée."
-        case .expiring: return "Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés."
-        case .old: return "Inchangés depuis plus d'un an."
-        case .ignored: return "Problèmes que tu as choisi de ne plus signaler."
+        case .breached: return L("Apparus dans des fuites de données. Change-les en priorité.")
+        case .reused: return L("Utilisés sur plusieurs sites. Remplace-les par des mots de passe uniques.")
+        case .weak: return L("Faciles à deviner. Remplace-les par des mots de passe robustes.")
+        case .insecure: return L("Sites en http:// : ce que tu y saisis circule en clair.")
+        case .duplicate: return L("Éléments identiques. Supprime ceux qui sont en trop.")
+        case .passkey: return L("Ces sites acceptent les clés d'accès, plus sûres que les mots de passe.")
+        case .twofa: return L("Ces sites proposent la 2FA, pas encore configurée.")
+        case .expiring: return L("Cartes, pièces d'identité, documents ou clés expirés ou bientôt expirés.")
+        case .old: return L("Inchangés depuis plus d'un an.")
+        case .ignored: return L("Problèmes que tu as choisi de ne plus signaler.")
         }
     }
 
@@ -141,20 +141,20 @@ enum SentinelKind: String, CaseIterable, Identifiable {
     /// Raison affichée sous le nom d'un élément.
     func reason(_ item: Item, _ r: SentinelReport) -> String {
         switch self {
-        case .breached: return "Trouvé dans une fuite de données"
+        case .breached: return L("Trouvé dans une fuite de données")
         case .reused:
             let same = r.reused.filter { $0.id != item.id && $0.field("password") == item.field("password") }
-            guard let first = same.first else { return "Mot de passe utilisé sur plusieurs sites" }
-            return same.count == 1 ? "Même mot de passe que \(first.title)" : "Même mot de passe que \(first.title) et \(same.count - 1) autre\(same.count > 2 ? "s" : "")"
-        case .weak: return "Facile à deviner"
-        case .insecure: return "Adresse en http:// : ce que tu y saisis circule en clair"
-        case .duplicate: return "Enregistré plusieurs fois"
-        case .passkey: return "Clé d'accès possible"
-        case .twofa: return "2FA possible sur ce site"
+            guard let first = same.first else { return L("Mot de passe utilisé sur plusieurs sites") }
+            return same.count == 1 ? L("Même mot de passe que \(first.title)") : N(same.count - 1, "Même mot de passe que \(first.title) et \(same.count - 1) autre", "Même mot de passe que \(first.title) et \(same.count - 1) autres")
+        case .weak: return L("Facile à deviner")
+        case .insecure: return L("Adresse en http:// : ce que tu y saisis circule en clair")
+        case .duplicate: return L("Enregistré plusieurs fois")
+        case .passkey: return L("Clé d'accès possible")
+        case .twofa: return L("2FA possible sur ce site")
         case .expiring:
-            guard let d = Sentinel.expiry(of: item) else { return "Expire bientôt" }
-            return (d < Date() ? "Expiré depuis le " : "Expire le ") + d.formatted(date: .long, time: .omitted)
-        case .old: return "Inchangé depuis plus d'un an"
+            guard let d = Sentinel.expiry(of: item) else { return L("Expire bientôt") }
+            return d < Date() ? L("Expiré depuis le \(d.formatted(date: .long, time: .omitted))") : L("Expire le \(d.formatted(date: .long, time: .omitted))")
+        case .old: return L("Inchangé depuis plus d'un an")
         case .ignored: return title
         }
     }
@@ -181,7 +181,7 @@ struct SentinelView: View {
         List {
             Group {
                 if r.total == 0 {
-                    PillHero(mood: .calm, title: "Rien à surveiller pour l'instant", detail: suki == Suki.never ? "Ajoute ou importe des identifiants : asukey te dira lesquels changer." : "Ajoute ou importe des identifiants : je te dirai lesquels changer.")
+                    PillHero(mood: .calm, title: L("Rien à surveiller pour l'instant"), detail: suki == Suki.never ? L("Ajoute ou importe des identifiants : asukey te dira lesquels changer.") : L("Ajoute ou importe des identifiants : je te dirai lesquels changer."))
                 } else {
                     header(r, alerts)
                 }
@@ -194,19 +194,19 @@ struct SentinelView: View {
                         AlertRow(item: a.item, kind: a.kind, note: a.kind.reason(a.item, r))
                     }
                     if alerts.count > Self.limit && !showAll {
-                        Button("Tout afficher (\(alerts.count))") { showAll = true }.buttonStyle(SoftPillButton())
+                        Button(L("Tout afficher (\(alerts.count))")) { showAll = true }.buttonStyle(SoftPillButton())
                             .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
-                } header: { GroupTitle("À changer") }
+                } header: { GroupTitle(L("À changer")) }
             }
             later(r)
         }
         .quietList()
-        .navigationTitle("Sentinelle")
+        .navigationTitle(L("Sentinelle"))
         .refreshable { await model.checkBreaches() }
-        .confirmationDialog("Créer un kit d'urgence ?", isPresented: $confirmKit, titleVisibility: .visible) {
-            Button("Créer le kit") { owner = OwnerRequest(reason: "Créer un kit d'urgence") { if let u = model.makeEmergencyKit() { kit = SharedFile(url: u) } } }
-        } message: { Text("asukey crée une clé de récupération et l'inscrit dans un PDF à imprimer. Range-le en lieu sûr.") }
+        .confirmationDialog(L("Créer un kit d'urgence ?"), isPresented: $confirmKit, titleVisibility: .visible) {
+            Button(L("Créer le kit")) { owner = OwnerRequest(reason: L("Créer un kit d'urgence")) { if let u = model.makeEmergencyKit() { kit = SharedFile(url: u) } } }
+        } message: { Text(L("asukey crée une clé de récupération et l'inscrit dans un PDF à imprimer. Range-le en lieu sûr.")) }
         .ownerCheck($owner)
         .shareSheet($kit)
     }
@@ -216,14 +216,14 @@ struct SentinelView: View {
         let ok = max(0, r.total - alerts.count)
         let first = PasswordChangeFlow(report: r) { model.canEdit($0) }.step.flatMap { model.item($0.id) }
         let voice = suki != Suki.never
-        let blocked = model.offline ? "Hors ligne : tu pourras changer ces mots de passe quand le fichier du coffre sera de nouveau là."
-            : "Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe."
-        let detail = alerts.isEmpty ? (voice ? "Aucun mot de passe à changer. Je te préviens si ça change." : "Aucun mot de passe à changer.")
-            : first.map { voice ? "On commence par \($0.title) ?" : "Commence par \($0.title)." } ?? blocked
+        let blocked = model.offline ? L("Hors ligne : tu pourras changer ces mots de passe quand le fichier du coffre sera de nouveau là.")
+            : L("Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.")
+        let detail = alerts.isEmpty ? (voice ? L("Aucun mot de passe à changer. Je te préviens si ça change.") : L("Aucun mot de passe à changer."))
+            : first.map { voice ? L("On commence par \($0.title) ?") : L("Commence par \($0.title).") } ?? blocked
         return VStack(spacing: 18) {
             PillHero(mood: alerts.isEmpty ? .happy : r.breached.isEmpty ? .curious : .worried,
-                     title: alerts.isEmpty ? "Tout est en ordre" : "\(ok) compte\(ok > 1 ? "s" : "") sur \(r.total) en ordre",
-                     detail: detail, action: alerts.isEmpty || first == nil ? nil : "Commencer") { model.passwordChange = PasswordChangeRequest() }
+                     title: alerts.isEmpty ? L("Tout est en ordre") : N(ok, "\(ok) compte sur \(r.total) en ordre", "\(ok) comptes sur \(r.total) en ordre"),
+                     detail: detail, action: alerts.isEmpty || first == nil ? nil : L("Commencer")) { model.passwordChange = PasswordChangeRequest() }
             AccountBlocks(ok: ok, total: r.total)
         }
         .buttonStyle(.borderless)
@@ -238,13 +238,13 @@ struct SentinelView: View {
                 Group {
                     if noKit {
                         Button { confirmKit = true } label: {
-                            line("cross.case", "Créer ton kit d'urgence", "Pour retrouver ton coffre si tu oublies le mot de passe maître", nil)
+                            line("cross.case", L("Créer ton kit d'urgence"), L("Pour retrouver ton coffre si tu oublies le mot de passe maître"), nil)
                         }
                     }
                     if !model.breachCheck {
                         Button { model.breachCheck = true } label: {
-                            line("magnifyingglass", "Chercher tes mots de passe dans les fuites connues",
-                                 "Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe.", nil)
+                            line("magnifyingglass", L("Chercher tes mots de passe dans les fuites connues"),
+                                 L("Have I Been Pwned ne reçoit que les 5 premiers caractères d'une empreinte, jamais le mot de passe."), nil)
                         }
                     }
                     ForEach(others) { k in NavigationLink(value: Route.sentinelList(k)) { line(k.symbol, k.title, k.line, k.items(r).count) } }
@@ -254,8 +254,8 @@ struct SentinelView: View {
                 }
                 .buttonStyle(.plain)
                 .listRowSeparator(.hidden).listRowBackground(Color.clear)
-            } header: { GroupTitle("Quand tu auras le temps") } footer: {
-                Text(model.breachStatus ?? "L'analyse est faite sur cet appareil.").font(.footnote).foregroundStyle(Theme.quiet)
+            } header: { GroupTitle(L("Quand tu auras le temps")) } footer: {
+                Text(model.breachStatus ?? L("L'analyse est faite sur cet appareil.")).font(.footnote).foregroundStyle(Theme.quiet)
             }
         }
     }
@@ -292,9 +292,9 @@ private struct AlertRow: View {
     var body: some View {
         let editable = model.canEdit(item)
         HStack(spacing: 10) {
-            ItemRow(item: item, note: item.pendingPassword == nil ? note : "Changement commencé, à confirmer").frame(maxWidth: .infinity, alignment: .leading)
+            ItemRow(item: item, note: item.pendingPassword == nil ? note : L("Changement commencé, à confirmer")).frame(maxWidth: .infinity, alignment: .leading)
             if kind.changesPassword && editable {
-                Button(item.pendingPassword == nil ? "Changer" : "Reprendre") { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
+                Button(item.pendingPassword == nil ? L("Changer") : L("Reprendre")) { model.passwordChange = PasswordChangeRequest(itemId: item.id) }
                     .buttonStyle(SoftPillButton())
                     .fixedSize()
             }
@@ -303,9 +303,9 @@ private struct AlertRow: View {
         .listRowSeparator(.hidden).listRowBackground(OpenRowTint(id: item.id))
         .contextMenu { ItemMenu(item: item) }
         .swipeActions {
-            if editable { Button("Ignorer", systemImage: "bell.slash") { model.setIgnored(item, kind: kind.rawValue, true) }.tint(Theme.control) }
+            if editable { Button(L("Ignorer"), systemImage: "bell.slash") { model.setIgnored(item, kind: kind.rawValue, true) }.tint(Theme.control) }
         }
-        .accessibilityAction(named: "Ignorer cette alerte") { if editable { model.setIgnored(item, kind: kind.rawValue, true) } }
+        .accessibilityAction(named: L("Ignorer cette alerte")) { if editable { model.setIgnored(item, kind: kind.rawValue, true) } }
     }
 }
 
@@ -324,7 +324,7 @@ struct SentinelListView: View {
                     ItemLink(item: x.item, note: SentinelKind(rawValue: x.kind)?.title ?? x.kind)
                         .swipeActions {
                             if model.canEdit(x.item) {
-                                Button("Signaler de nouveau", systemImage: "bell") { model.setIgnored(x.item, kind: x.kind, false) }.tint(Theme.control)
+                                Button(L("Signaler de nouveau"), systemImage: "bell") { model.setIgnored(x.item, kind: x.kind, false) }.tint(Theme.control)
                             }
                         }
                 }
@@ -333,7 +333,7 @@ struct SentinelListView: View {
             }
         }
         .quietList()
-        .overlay { if kind.items(r).isEmpty { ContentUnavailableView("Plus rien ici", systemImage: "checkmark") } }
+        .overlay { if kind.items(r).isEmpty { ContentUnavailableView(L("Plus rien ici"), systemImage: "checkmark") } }
         .navigationTitle(kind.title)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -369,37 +369,37 @@ struct VersionsView: View {
                                     }
                                     Spacer()
                                     if model.canEdit(item) {
-                                        Button("Remettre") { confirm = r.id }.buttonStyle(SoftPillButton())
+                                        Button(L("Remettre")) { confirm = r.id }.buttonStyle(SoftPillButton())
                                     }
                                 }
                                 .padding(.vertical, 2)
                             }
                         } footer: {
-                            Text("asukey garde les 20 dernières versions de chaque élément. Remettre une ancienne version garde la version actuelle dans l'historique.")
+                            Text(L("asukey garde les 20 dernières versions de chaque élément. Remettre une ancienne version garde la version actuelle dans l'historique."))
                         }
                     }
-                    .overlay { if rows.isEmpty { ContentUnavailableView("Aucune version précédente", systemImage: "clock") } }
-                    .confirmationDialog("Remettre cette version ?", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
-                        Button("Remettre cette version") {
+                    .overlay { if rows.isEmpty { ContentUnavailableView(L("Aucune version précédente"), systemImage: "clock") } }
+                    .confirmationDialog(L("Remettre cette version ?"), isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
+                        Button(L("Remettre cette version")) {
                             if let i = confirm, model.restoreVersion(item, index: i) { dismiss() }
                         }
                     }
                 } else {
-                    ContentUnavailableView("Élément introuvable", systemImage: "questionmark.square.dashed")
+                    ContentUnavailableView(L("Élément introuvable"), systemImage: "questionmark.square.dashed")
                 }
             }
-            .navigationTitle("Historique")
+            .navigationTitle(L("Historique"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("OK"), role: .close) { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }
 
     private func details(_ snap: Item, current: Item) -> String {
         var parts = ["« \(snap.title) »"]
-        if let by = snap.json["by"]?.string, !by.isEmpty { parts.append("par \(by)") }
-        if snap.field("password") != current.field("password") && !snap.field("password").isEmpty { parts.append("autre mot de passe") }
-        if snap.field("username") != current.field("username") { parts.append("autre identifiant") }
+        if let by = snap.json["by"]?.string, !by.isEmpty { parts.append(L("par \(by)")) }
+        if snap.field("password") != current.field("password") && !snap.field("password").isEmpty { parts.append(L("autre mot de passe")) }
+        if snap.field("username") != current.field("username") { parts.append(L("autre identifiant")) }
         return parts.joined(separator: " · ")
     }
 }

@@ -32,7 +32,7 @@ struct PasswordChangeView: View {
             .background(Theme.page)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer", role: .close) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Fermer"), role: .close) { dismiss() } } }
         }
         .onAppear {
             guard flow == nil else { return }
@@ -44,7 +44,7 @@ struct PasswordChangeView: View {
 
     private var title: String {
         guard let flow, flow.step != nil else { return "" }
-        return flow.left == 1 ? "Le dernier" : "Encore \(flow.left)"
+        return flow.left == 1 ? L("Le dernier") : L("Encore \(flow.left)")
     }
 
     private func update(_ value: PasswordChangeFlow) {
@@ -72,9 +72,9 @@ struct PasswordChangeView: View {
             Text(Self.colored(flow.proposed)).font(.system(.body, design: .monospaced)).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityLabel("Nouveau mot de passe").accessibilityValue(flow.proposed)
+                .accessibilityLabel(L("Nouveau mot de passe")).accessibilityValue(flow.proposed)
             if stage != .copy {
-                Button("Copier à nouveau", systemImage: "doc.on.doc") { if keep(flow, item) { update(flow) } }
+                Button(L("Copier à nouveau"), systemImage: "doc.on.doc") { if keep(flow, item) { update(flow) } }
                     .labelStyle(.iconOnly).foregroundStyle(Theme.quiet).buttonStyle(.plain)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
@@ -83,25 +83,25 @@ struct PasswordChangeView: View {
         .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Theme.tile))
         VStack(alignment: .leading, spacing: 0) {
             if stage == .copy {
-                Button("En proposer un autre") {
+                Button(L("En proposer un autre")) {
                     var f = flow
                     f.propose(Generator.generate(model.generator))
                     update(f)
                 }
             } else {
-                Button("Copier l'ancien") { model.copy(item.field("password"), secret: true, what: "Ancien mot de passe copié") }
-                if stage == .site { Button("C'est déjà fait") { var f = flow; f.siteOpened = true; update(f) } }
-                if stage == .confirm && hasSite { Button("Rouvrir le site") { openSite(flow, item) } }
+                Button(L("Copier l'ancien")) { model.copy(item.field("password"), secret: true, what: L("Ancien mot de passe copié")) }
+                if stage == .site { Button(L("C'est déjà fait")) { var f = flow; f.siteOpened = true; update(f) } }
+                if stage == .confirm && hasSite { Button(L("Rouvrir le site")) { openSite(flow, item) } }
             }
-            if item.pendingPassword != nil { Button("Je ne l'ai pas changé") { abandon(flow, item) } }
+            if item.pendingPassword != nil { Button(L("Je ne l'ai pas changé")) { abandon(flow, item) } }
         }
         .buttonStyle(SoftPillButton())
-        Text("Tant que tu n'as pas confirmé, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors.")
+        Text(L("Tant que tu n'as pas confirmé, ta fiche garde l'ancien mot de passe : tu ne peux pas te retrouver bloqué dehors."))
             .font(.footnote).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         Rectangle().fill(Theme.hairline).frame(height: 1)
         HStack(spacing: 8) {
-            Button("Plus tard") { var f = flow; f.next(); update(f) }
-            if !step.kind.isEmpty { Button("Ignorer cette alerte") { ignore(flow, item, step.kind) } }
+            Button(L("Plus tard")) { var f = flow; f.next(); update(f) }
+            if !step.kind.isEmpty { Button(L("Ignorer cette alerte")) { ignore(flow, item, step.kind) } }
         }
         .buttonStyle(SoftPillButton())
         .padding(.bottom, 20)
@@ -121,9 +121,9 @@ struct PasswordChangeView: View {
 
     private func done(_ flow: PasswordChangeFlow) -> some View {
         let clear = model.alertIds.isEmpty
-        return PillHero(mood: clear || flow.changed > 0 ? .happy : .calm, title: clear ? "Tout est en ordre" : "C'est tout pour cette fois",
+        return PillHero(mood: clear || flow.changed > 0 ? .happy : .calm, title: clear ? L("Tout est en ordre") : L("C'est tout pour cette fois"),
                         detail: PasswordChangeFlow.changedText(flow.changed) + " " + PasswordChangeFlow.inOrder(model.sentinel),
-                        action: "Terminé") { dismiss() }
+                        action: L("Terminé")) { dismiss() }
             .padding(.top, 30)
     }
 
@@ -143,7 +143,7 @@ struct PasswordChangeView: View {
     /// Garde le nouveau mot de passe à côté de l'ancien, puis le copie : jamais un mot de passe copié et perdu.
     private func keep(_ flow: PasswordChangeFlow, _ item: Item) -> Bool {
         guard model.setPendingPassword(item, flow.proposed) else { return false }
-        model.copy(flow.proposed, secret: true, what: "Nouveau mot de passe copié")
+        model.copy(flow.proposed, secret: true, what: L("Nouveau mot de passe copié"))
         return true
     }
 

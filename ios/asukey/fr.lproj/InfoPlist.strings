@@ -1,0 +1,3 @@
+/* Demandes d'autorisation d'iOS. */
+"NSCameraUsageDescription" = "asukey utilise l'appareil photo pour lire le code QR qu'un site affiche quand tu actives la double authentification. Aucune image n'est gardée.";
+"NSFaceIDUsageDescription" = "asukey utilise Face ID pour déverrouiller ton coffre sans retaper ton mot de passe maître.";

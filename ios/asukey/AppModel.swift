@@ -15,12 +15,12 @@ enum Filter: Hashable {
 
     var title: String {
         switch self {
-        case .all: return "Tous les éléments"
-        case .favorites: return "Favoris"
-        case .archive: return "Archives"
-        case .trash: return "Supprimés récemment"
+        case .all: return L("Tous les éléments")
+        case .favorites: return L("Favoris")
+        case .archive: return L("Archives")
+        case .trash: return L("Supprimés récemment")
         case .category(let c): return Theme.plural(c)
-        case .vault: return "Coffre"
+        case .vault: return L("Coffre")
         case .tag(let t): return t
         }
     }
@@ -218,17 +218,17 @@ final class AppModel: ObservableObject {
         switch read {
         case .success(let d): data = d
         case .failure(let e):
-            error = "asukey ne peut pas lire ce fichier : \(e.readable)\n\nOuvre l'app pCloud (ou OneDrive…), vérifie que tu es connecté, rends le fichier disponible hors ligne si l'option existe, puis réessaie."
+            error = L("asukey ne peut pas lire ce fichier : \(e.readable)\n\nOuvre l'app pCloud (ou OneDrive…), vérifie que tu es connecté, rends le fichier disponible hors ligne si l'option existe, puis réessaie.")
             return false
         }
         guard (try? VaultFile.parse(data)) != nil else {
-            error = "« \(url.lastPathComponent) » n'est pas un coffre asukey (fichier .vault créé par asukey sur Windows, Mac, iPhone ou iPad)."
+            error = L("« \(url.lastPathComponent) » n'est pas un coffre asukey (fichier .vault créé par asukey sur Windows, Mac, iPhone ou iPad).")
             return false
         }
         do {
             try VaultLocation.remember(url)
         } catch {
-            self.error = "asukey ne peut pas garder l'accès à ce fichier : \(error.readable)\n\nDans l'app pCloud, rends le fichier (ou son dossier) disponible hors ligne, puis choisis-le de nouveau."
+            self.error = L("asukey ne peut pas garder l'accès à ce fichier : \(error.readable)\n\nDans l'app pCloud, rends le fichier (ou son dossier) disponible hors ligne, puis choisis-le de nouveau.")
             return false
         }
         vaultURL = url
@@ -304,7 +304,7 @@ final class AppModel: ObservableObject {
     }
 
     func unlock(password: String, secretKey: String?) async throws {
-        guard let url = vaultURL else { throw VaultError("MISSING", "Fichier du coffre introuvable : choisis-le de nouveau") }
+        guard let url = vaultURL else { throw VaultError("MISSING", L("Fichier du coffre introuvable : choisis-le de nouveau")) }
         var sk = secretKey?.trimmingCharacters(in: .whitespaces)
         let skId = secretKeyId()
         if sk?.isEmpty ?? true, let skId { sk = Keychain.secretKey(id: skId) }
@@ -312,7 +312,7 @@ final class AppModel: ObservableObject {
         var fromCache = false
         do { v = try await Vault.open(url: url, password: password, secretKey: sk) }
         catch let e as VaultRollbackError {
-            guard await confirmOlder(e) else { throw VaultError("ROLLBACK", "Ancienne version du coffre : non ouverte.") }
+            guard await confirmOlder(e) else { throw VaultError("ROLLBACK", L("Ancienne version du coffre : non ouverte.")) }
             v = try await Vault.open(url: url, password: password, secretKey: sk, allowOlder: true)
         } catch let e as VaultError {
             throw e   // mot de passe incorrect, fichier illisible… : la copie locale ne changerait rien
@@ -335,7 +335,7 @@ final class AppModel: ObservableObject {
     /// Kit d'urgence : ouvre le coffre avec sa clé de récupération et pose le nouveau mot de passe maître. Il faut le vrai fichier,
     /// pas la copie hors ligne : le nouveau mot de passe doit y être écrit.
     func recover(code: String, newPassword: String, secretKey: String?, dropSecretKey: Bool, welcome: Bool) async throws {
-        guard phase != .unlocked, let url = vaultURL else { throw VaultError("MISSING", "Fichier du coffre introuvable : choisis-le de nouveau") }
+        guard phase != .unlocked, let url = vaultURL else { throw VaultError("MISSING", L("Fichier du coffre introuvable : choisis-le de nouveau")) }
         let start = phase, skId = secretKeyId()
         var sk = secretKey?.trimmingCharacters(in: .whitespaces)
         if sk?.isEmpty ?? true, let skId { sk = Keychain.secretKey(id: skId) }
@@ -346,7 +346,7 @@ final class AppModel: ObservableObject {
         do { v = try await attempt(false) }
         catch is VaultRollbackError {
             // La question « ouvrir quand même ? » ne peut pas s'afficher au-dessus de la feuille.
-            throw VaultError("ROLLBACK", "Ce fichier est plus ancien que la dernière version vue ici. Remets la version récente depuis ton service (OneDrive, pCloud…), puis réessaie.")
+            throw VaultError("ROLLBACK", L("Ce fichier est plus ancien que la dernière version vue ici. Remets la version récente depuis ton service (OneDrive, pCloud…), puis réessaie."))
         } catch let e as VaultError { throw e }
         catch { throw unreachable(error) }
         guard phase == start, vaultURL == url else { return }
@@ -355,40 +355,40 @@ final class AppModel: ObservableObject {
         if welcome { guiding = true }
         opened(v, offline: false)
         if welcome { finishGuide() }
-        show("Accès rétabli. Ta clé de récupération reste valable.")
+        show(L("Accès rétabli. Ta clé de récupération reste valable."))
     }
 
     /// Vérifie l'actuel, puis pose le nouveau sur le même coffre ; les calculs se font en arrière-plan.
     func changeMasterPassword(current: String, to password: String, typedSecretKey: String) async throws {
         guard let v = vault else { return }
-        guard !offline else { throw VaultError("OFFLINE", "Hors ligne : réessaie quand le fichier du coffre sera de nouveau là.") }
+        guard !offline else { throw VaultError("OFFLINE", L("Hors ligne : réessaie quand le fichier du coffre sera de nouveau là.")) }
         let id = v.secretKeyId, kept = id.flatMap { Keychain.secretKey(id: $0) }
         let typed = typedSecretKey.trimmingCharacters(in: .whitespaces)
         let sk = kept ?? (typed.isEmpty ? nil : typed)
         let check = v.passwordCheck
-        guard try await check.verify(current, secretKey: sk) else { throw VaultError("PASSWORD", "Mot de passe actuel incorrect.") }
+        guard try await check.verify(current, secretKey: sk) else { throw VaultError("PASSWORD", L("Mot de passe actuel incorrect.")) }
         let key = try await MasterKey.prepare(password)
-        guard vault === v else { throw VaultError("LOCKED", "Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé.") }
+        guard vault === v else { throw VaultError("LOCKED", L("Le coffre a été verrouillé avant la fin : le mot de passe maître n'a pas changé.")) }
         if (try? v.syncFromDisk()) == true { refresh() }
-        guard v.passwordCheck == check else { throw VaultError("CHANGED", "Le mot de passe maître vient de changer sur un autre appareil. Réessaie.") }
+        guard v.passwordCheck == check else { throw VaultError("CHANGED", L("Le mot de passe maître vient de changer sur un autre appareil. Réessaie.")) }
         do { try v.changeMasterPassword(key, secretKey: sk) } catch { refresh(); rearmConflict(v); throw error }
         if kept == nil, let id, let sk { Keychain.storeSecretKey(sk, id: id) }
         refresh(); updateCache()
-        show("Mot de passe maître changé")
+        show(L("Mot de passe maître changé"))
     }
 
     func unlockWithBiometry() async {
         guard !scanning, let url = vaultURL else { return }
         scanning = true
         defer { scanning = false }
-        guard let key = await Keychain.dataKey(reason: "Déverrouiller asukey") else { return }
+        guard let key = await Keychain.dataKey(reason: L("Déverrouiller asukey")) else { return }
         do {
             opened(try await Self.open(url, key), offline: false)
         } catch let e as VaultRollbackError {
             if await confirmOlder(e), let v = try? await Self.open(url, key, allowOlder: true) { opened(v, offline: false) }
         } catch let e as VaultError where e.code == "PASSWORD" || e.code == "FORMAT" {
             Keychain.removeDataKey()
-            error = "\(Keychain.biometryName) n'a pas pu ouvrir le coffre (mot de passe maître changé ?) : saisis ton mot de passe maître."
+            error = L("\(Keychain.biometryName) n'a pas pu ouvrir le coffre (mot de passe maître changé ?) : saisis ton mot de passe maître.")
         } catch {
             if LocalCache.exists, let v = try? await Self.open(LocalCache.url, key, allowOlder: true) {
                 opened(v, offline: true)
@@ -404,7 +404,7 @@ final class AppModel: ObservableObject {
     }
 
     private func unreachable(_ error: Error) -> VaultError {
-        VaultError("UNREACHABLE", "Impossible de lire le coffre : \(error.readable)\n\nVérifie que tu es connecté à Internet et que l'app de ton service (OneDrive, pCloud…) est connectée, puis réessaie.")
+        VaultError("UNREACHABLE", L("Impossible de lire le coffre : \(error.readable)\n\nVérifie que tu es connecté à Internet et que l'app de ton service (OneDrive, pCloud…) est connectée, puis réessaie."))
     }
 
     /// Fichier plus ancien que la dernière version vue sur cet iPhone : ouvert seulement avec l'accord explicite.
@@ -417,7 +417,7 @@ final class AppModel: ObservableObject {
 
     private func confirmOlder(_ e: VaultRollbackError) async -> Bool {
         func when(_ ms: Int64) -> String { Theme.date(ms) }
-        let message = "Le fichier date du \(when(e.fileUpdated)), alors que cet appareil a déjà ouvert une version plus récente (du \(when(e.lastSeen))).\n\nSi tu n'as pas restauré toi-même une ancienne copie, n'ouvre pas ce fichier : regarde l'historique des versions de ton dossier synchronisé pour retrouver la plus récente."
+        let message = L("Le fichier date du \(when(e.fileUpdated)), alors que cet appareil a déjà ouvert une version plus récente (du \(when(e.lastSeen))).\n\nSi tu n'as pas restauré toi-même une ancienne copie, n'ouvre pas ce fichier : regarde l'historique des versions de ton dossier synchronisé pour retrouver la plus récente.")
         return await withCheckedContinuation { cont in
             olderPrompt = OlderPrompt(message: message) { cont.resume(returning: $0) }
         }
@@ -434,7 +434,7 @@ final class AppModel: ObservableObject {
         phase = .unlocked
         startTimer()
         if offline {
-            show("Hors ligne : coffre ouvert en lecture seule")
+            show(L("Hors ligne : coffre ouvert en lecture seule"))
         } else {
             lastSync = Date()
             updateCache()
@@ -454,7 +454,7 @@ final class AppModel: ObservableObject {
         // Dernière tentative pour une modification restée en mémoire.
         if let v = vault, !offline, v.hasPendingWrite {
             do { try v.save(); updateCache() }
-            catch { self.error = "Tes dernières modifications n'ont pas pu être enregistrées avant le verrouillage. " + SaveErrors.explain(error, url: v.url) }
+            catch { self.error = L("Tes dernières modifications n'ont pas pu être enregistrées avant le verrouillage. ") + SaveErrors.explain(error, url: v.url) }
         }
         travelPrompt = false
         blockedPrompt = false
@@ -544,7 +544,7 @@ final class AppModel: ObservableObject {
             // Lecture coordonnée hors du fil principal : le service télécharge la dernière version du fichier.
             let reachable = await Task.detached(priority: .userInitiated) { (try? CoordinatedIO.read(url)) != nil }.value
             if !reachable {
-                if !quiet { error = "Fichier du coffre injoignable pour le moment : vérifie ta connexion et l'app de ton service (OneDrive, pCloud…)." }
+                if !quiet { error = L("Fichier du coffre injoignable pour le moment : vérifie ta connexion et l'app de ton service (OneDrive, pCloud…).") }
                 return
             }
         }
@@ -562,14 +562,14 @@ final class AppModel: ObservableObject {
             }
             if try v.syncFromDisk() {
                 refresh(); publishForAutoFill()
-                show("Coffre mis à jour depuis un autre appareil")
+                show(L("Coffre mis à jour depuis un autre appareil"))
                 changed = true
-            } else if !quiet { show("Coffre à jour") }
+            } else if !quiet { show(L("Coffre à jour")) }
             askTravel(v)
             lastSync = Date()
             if changed { updateCache(); spreadVaultColors() }
         } catch {
-            if !quiet { self.error = "Synchronisation impossible : \(error.readable)" }
+            if !quiet { self.error = L("Synchronisation impossible : \(error.readable)") }
         }
     }
 
@@ -596,13 +596,13 @@ final class AppModel: ObservableObject {
         blockedPrompt = false
         travelAsked = false
         let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Mis de côté")
-        perform("C'est enregistré") { v in try v.setAsideAndSave(folder: folder) }
+        perform(L("C'est enregistré")) { v in try v.setAsideAndSave(folder: folder) }
     }
 
     func resolveTravel(adopt: Bool) {
         travelPrompt = false
         travelAsked = false
-        perform(adopt ? "État de l'autre appareil repris" : "État de cet appareil gardé") { v in
+        perform(adopt ? L("État de l'autre appareil repris") : L("État de cet appareil gardé")) { v in
             if adopt { try v.adoptDisk() } else { try v.keepOverTravelConflict() }
         }
     }
@@ -618,11 +618,11 @@ final class AppModel: ObservableObject {
             let v = try await Self.open(url, key)
             guard phase == .unlocked, offline else { return }
             opened(v, offline: false)
-            show("Connexion retrouvée : coffre à jour")
+            show(L("Connexion retrouvée : coffre à jour"))
         } catch is VaultRollbackError {
-            if !quiet { error = "Le fichier du coffre est une version plus ancienne que ta copie : asukey reste en lecture seule. Verrouille puis déverrouille pour choisir." }
+            if !quiet { error = L("Le fichier du coffre est une version plus ancienne que ta copie : asukey reste en lecture seule. Verrouille puis déverrouille pour choisir.") }
         } catch {
-            if !quiet { self.error = "Toujours hors ligne : \(error.readable)" }
+            if !quiet { self.error = L("Toujours hors ligne : \(error.readable)") }
         }
     }
 
@@ -681,10 +681,10 @@ final class AppModel: ObservableObject {
     /// Copie d'un élément (« … (copie) »), sans son historique ni ses pièces jointes et passkeys.
     func duplicate(_ item: Item) {
         guard canEdit(item) else { return }
-        var copy = item.duplicate(title: "\(item.title) (copie)")
+        var copy = item.duplicate(title: L("\(item.title) (copie)"))
         copy.json["fav"] = .bool(false)
         copy.json["updated"] = copy.json["created"]
-        perform("Élément dupliqué") { try $0.upsert(copy) }
+        perform(L("Élément dupliqué")) { try $0.upsert(copy) }
     }
 
     /// Coffres où l'élément peut aller (modifiables, autres que le sien).
@@ -696,7 +696,7 @@ final class AppModel: ObservableObject {
     func move(_ item: Item, to vaultId: String) {
         var it = item
         it.vaultId = vaultId
-        perform("Élément déplacé vers « \(vaultRef(vaultId)?.name ?? "Coffre") »") { v in try v.batch { try v.upsert(it) } }
+        perform(L("Élément déplacé vers « \(vaultRef(vaultId)?.name ?? L("Coffre")) »")) { v in try v.batch { try v.upsert(it) } }
     }
 
     // MARK: Accueil : champs épinglés et éléments récents
@@ -706,8 +706,8 @@ final class AppModel: ObservableObject {
 
     func togglePin(_ itemId: String, _ field: String) {
         let k = pinKey(itemId, field)
-        if let i = pinned.firstIndex(of: k) { pinned.remove(at: i); show("Retiré de l'accueil") }
-        else { pinned.append(k); show("Épinglé à l'accueil") }
+        if let i = pinned.firstIndex(of: k) { pinned.remove(at: i); show(L("Retiré de l'accueil")) }
+        else { pinned.append(k); show(L("Épinglé à l'accueil")) }
     }
 
     /// Les champs affichés dans leur nouvel ordre ; ceux d'un élément archivé ou d'un coffre absent gardent leur place.
@@ -736,7 +736,7 @@ final class AppModel: ObservableObject {
                 return PinnedField(key: k, item: it, field: f.key, label: f.label, secret: f.secret || f.key == "totp")
             }
             if let c = it.custom.first(where: { $0.id == parts[1] }), !c.value.isEmpty {
-                return PinnedField(key: k, item: it, field: c.id, label: c.label.isEmpty ? "champ" : c.label, secret: c.isSecret)
+                return PinnedField(key: k, item: it, field: c.id, label: c.label.isEmpty ? L("champ") : c.label, secret: c.isSecret)
             }
             return nil
         }
@@ -814,27 +814,27 @@ final class AppModel: ObservableObject {
 
     /// Enregistre et ferme l'éditeur. En cas d'échec, il reste ouvert avec la saisie, et la raison lui revient.
     func save(_ item: Item) -> String? {
-        if perform(editingIsNew ? "Élément créé" : "Modifications enregistrées", { v in try v.batch { try v.upsert(item) } }) { editing = nil; return nil }
+        if perform(editingIsNew ? L("Élément créé") : L("Modifications enregistrées"), { v in try v.batch { try v.upsert(item) } }) { editing = nil; return nil }
         let why = error
         error = nil   // l'alerte de l'app ne peut pas s'afficher sous la feuille
-        return why ?? "Cet élément n'a pas pu être enregistré."
+        return why ?? L("Cet élément n'a pas pu être enregistré.")
     }
 
     func toggleFavorite(_ item: Item) { perform(nil) { try $0.setFavorite(item.id, !item.fav) } }
     func trash(_ item: Item) {
         let id = item.id
-        performUndoable("Élément mis à la corbeille", undo: { [weak self] in self?.perform("Élément restauré") { try $0.restore(id) } }) { try $0.moveToTrash(id) }
+        performUndoable(L("Élément mis à la corbeille"), undo: { [weak self] in self?.perform(L("Élément restauré")) { try $0.restore(id) } }) { try $0.moveToTrash(id) }
     }
-    func restore(_ item: Item) { perform("Élément restauré") { try $0.restore(item.id) } }
+    func restore(_ item: Item) { perform(L("Élément restauré")) { try $0.restore(item.id) } }
     func archive(_ item: Item, _ on: Bool) {
         let id = item.id
-        performUndoable(on ? "Élément archivé" : "Élément sorti des archives", undo: { [weak self] in
-            self?.perform(on ? "Élément sorti des archives" : "Élément archivé") { try $0.setArchived(id, !on) }
+        performUndoable(on ? L("Élément archivé") : L("Élément sorti des archives"), undo: { [weak self] in
+            self?.perform(on ? L("Élément sorti des archives") : L("Élément archivé")) { try $0.setArchived(id, !on) }
         }) { try $0.setArchived(id, on) }
     }
-    func purge(_ item: Item) { perform("Élément supprimé définitivement") { try $0.purge(item.id) } }
+    func purge(_ item: Item) { perform(L("Élément supprimé définitivement")) { try $0.purge(item.id) } }
     @discardableResult
-    func restoreVersion(_ item: Item, index: Int) -> Bool { perform("Version remise") { try $0.restoreVersion(item.id, index: index) } }
+    func restoreVersion(_ item: Item, index: Int) -> Bool { perform(L("Version remise")) { try $0.restoreVersion(item.id, index: index) } }
 
     /// Applique une modification et l'enregistre ; `message` est affiché une fois le fichier écrit.
     @discardableResult
@@ -845,7 +845,7 @@ final class AppModel: ObservableObject {
     @discardableResult
     private func perform(_ message: String?, undo: (() -> Void)?, _ action: (Vault) throws -> Void) -> Bool {
         guard let v = vault else { return false }
-        guard !offline else { error = "Hors ligne : le coffre est en lecture seule jusqu'au retour du fichier d'origine."; return false }
+        guard !offline else { error = L("Hors ligne : le coffre est en lecture seule jusqu'au retour du fichier d'origine."); return false }
         do {
             let waiting = try v.apply { try action(v) }
             pendingSave = v.hasPendingWrite
@@ -853,7 +853,7 @@ final class AppModel: ObservableObject {
             if waiting {
                 // La modification est faite en mémoire mais le fichier n'a pas pu être écrit : nouvel essai à chaque
                 // synchronisation (5 secondes), et au verrouillage.
-                show("Pas encore enregistré : asukey réessaie…")
+                show(L("Pas encore enregistré : asukey réessaie…"))
                 if v.travelConflict || v.writeBlocked { travelAsked = false; askTravel(v) }
                 return true
             }
@@ -880,8 +880,8 @@ final class AppModel: ObservableObject {
         alertIds = Set((r.breached + r.reused + r.weak).map(\.id))
         // La raison la plus grave gagne : la dernière écrite.
         var words: [String: ListIssue] = [:]
-        for (list, word, color) in [(r.expiring, "Expire bientôt", Theme.warn), (r.insecure, "À corriger", Theme.warn), (r.weak, "Faible", Theme.alert),
-                                    (r.reused, "Réutilisé", Theme.alert), (r.breached, "Fuite", Theme.alert)] {
+        for (list, word, color) in [(r.expiring, L("Expire bientôt"), Theme.warn), (r.insecure, L("À corriger"), Theme.warn), (r.weak, L("Faible"), Theme.alert),
+                                    (r.reused, L("Réutilisé"), Theme.alert), (r.breached, L("Fuite"), Theme.alert)] {
             for it in list { words[it.id] = ListIssue(word: word, color: color) }
         }
         issues = words
@@ -895,12 +895,12 @@ final class AppModel: ObservableObject {
 
     func checkBreaches() async {
         guard breachCheck, phase == .unlocked else { return }
-        breachStatus = "Vérification…"
+        breachStatus = L("Vérification…")
         do {
             breached = try await Pwned.check(items)
             breachStatus = nil
         } catch {
-            breachStatus = "Service indisponible : \(error.readable)"
+            breachStatus = L("Service indisponible : \(error.readable)")
         }
     }
 
@@ -909,12 +909,12 @@ final class AppModel: ObservableObject {
     /// Copie ; une valeur secrète expire du presse-papiers après le délai choisi et n'est pas envoyée aux autres
     /// appareils Apple (presse-papiers universel).
     /// `mark` : champ copié (`pinKey`), dont la ligne montre la coche.
-    func copy(_ value: String, secret: Bool, what: String = "Copié", mark: String? = nil) {
+    func copy(_ value: String, secret: Bool, what: String = L("Copié"), mark: String? = nil) {
         var options: [UIPasteboard.OptionsKey: Any] = [.localOnly: secret]
         if secret && clipboardSeconds > 0 { options[.expirationDate] = Date().addingTimeInterval(TimeInterval(clipboardSeconds)) }
         UIPasteboard.general.setItems([["public.utf8-plain-text": value]], options: options)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        show(secret && clipboardSeconds > 0 ? "\(what) · effacé dans \(clipboardSeconds) s" : what)
+        show(secret && clipboardSeconds > 0 ? L("\(what) · effacé dans \(clipboardSeconds) s") : what)
         toastSecret = secret
         guard let mark else { return }
         let seconds = secret ? clipboardSeconds : 0, now = CopiedMark(key: mark, seconds: seconds)
@@ -933,7 +933,7 @@ final class AppModel: ObservableObject {
         toastSecret = false
         withAnimation(Motion.pop) { toast = message }
         // VoiceOver lit chaque message, où qu'il s'affiche, sans déplacer le focus.
-        Suki.say(undo == nil ? message : "\(message). Annuler disponible.")
+        Suki.say(undo == nil ? message : L("\(message). Annuler disponible."))
         let seconds = undo != nil ? 6 : min(9, max(2.6, 1.4 + Double(message.count) * 0.055))
         toastTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
@@ -969,7 +969,7 @@ final class AppModel: ObservableObject {
         guard perform(nil, { v in result = try v.adoptPendingPasskeys(from: store) }) else { return }
         store.removePending(result.written)
         let n = result.saved
-        if n > 0 && !pendingSave { show(n > 1 ? "\(n) clés d'accès rangées dans ton coffre" : "Clé d'accès rangée dans ton coffre") }
+        if n > 0 && !pendingSave { show(N(n, "Clé d'accès rangée dans ton coffre", "\(n) clés d'accès rangées dans ton coffre")) }
     }
 
     func publishForAutoFill() {

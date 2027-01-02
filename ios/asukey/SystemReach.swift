@@ -78,7 +78,7 @@ final class SystemReach {
         let about = CSSearchableItemAttributeSet(contentType: .content)
         about.title = entry.title
         about.displayName = entry.title
-        about.contentDescription = "\(entry.detail) · Ouvrir dans asukey"
+        about.contentDescription = L("\(entry.detail) · Ouvrir dans asukey")
         about.keywords = entry.keywords
         let item = CSSearchableItem(uniqueIdentifier: entry.id, domainIdentifier: domain, attributeSet: about)
         item.expirationDate = .distantFuture
@@ -119,7 +119,7 @@ final class SystemReach {
     /// Fiche d'un raccourci enregistré. Coffre verrouillé et nom non confié : « Fiche asukey », qui s'ouvrira après le déverrouillage.
     func entry(_ id: String) -> (title: String, detail: String)? {
         if unlocked { return model.items.first { $0.id == id && $0.isActive }.map { let e = SpotlightEntry($0); return (e.title, e.detail) } }
-        return suggested.first { $0.id == id }.map { ($0.title, $0.detail) } ?? ("Fiche asukey", "Coffre verrouillé")
+        return suggested.first { $0.id == id }.map { ($0.title, $0.detail) } ?? (L("Fiche asukey"), L("Coffre verrouillé"))
     }
 
     // MARK: Demandes
@@ -139,7 +139,7 @@ final class SystemReach {
         switch asked.request {
         case .generator: model.showGenerator = true
         case .item(let id):
-            guard model.items.contains(where: { $0.id == id && $0.isActive }) else { model.show("Cette fiche n'est plus dans ton coffre"); return }
+            guard model.items.contains(where: { $0.id == id && $0.isActive }) else { model.show(L("Cette fiche n'est plus dans ton coffre")); return }
             model.tab = .items
             model.open(item: id, in: .items, alone: true)
         case .suki(let text):
@@ -165,5 +165,5 @@ final class SystemReach {
 
 enum ReachError: Error, CustomLocalizedStringResourceConvertible {
     case noVault
-    var localizedStringResource: LocalizedStringResource { "Il n'y a pas encore de coffre sur cet appareil. Ouvre asukey pour en créer un." }
+    var localizedStringResource: LocalizedStringResource { L("Il n'y a pas encore de coffre sur cet appareil. Ouvre asukey pour en créer un.") }
 }

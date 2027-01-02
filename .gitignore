@@ -56,3 +56,4 @@ macos/.build/
 !tests/**/*.vault
 !macos/Tests/**/*.vault
 ios/captures*/
+__pycache__/

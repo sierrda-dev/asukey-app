@@ -19,6 +19,7 @@ struct AsukeyApp: App {
                     #if CAPTURES
                     Captures.start(model)
                     #endif
+                    Lang.share()
                     AppModel.installQuickActions()
                     _ = SystemReach.shared   // Spotlight et Siri suivent le coffre
                     AppDelegate.handler = { [model] type in model.handleQuickAction(type) }
@@ -71,7 +72,7 @@ struct RootView: View {
         }
         .overlay(alignment: .bottomLeading) {
             if model.hidesSecrets && showMain && model.waking == nil {
-                Label("Écran partagé : secrets masqués", systemImage: "eye.slash")
+                Label(L("Écran partagé : secrets masqués"), systemImage: "eye.slash")
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 14).padding(.vertical, 8)
                     .background(Capsule().fill(Theme.tile))
@@ -90,21 +91,21 @@ struct RootView: View {
             }
         }
         .alert("asukey", isPresented: Binding(get: { model.error != nil && !showWelcome }, set: { if !$0 { model.error = nil } })) {
-            Button("OK", role: .cancel) {}
+            Button(L("OK"), role: .cancel) {}
         } message: { Text(model.error ?? "") }
-        .alert("Ce coffre est une ancienne version", isPresented: Binding(get: { model.olderPrompt != nil }, set: { _ in })) {
-            Button("Ne pas ouvrir", role: .cancel) { answerOlder(false) }
-            Button("Ouvrir quand même", role: .destructive) { answerOlder(true) }
+        .alert(L("Ce coffre est une ancienne version"), isPresented: Binding(get: { model.olderPrompt != nil }, set: { _ in })) {
+            Button(L("Ne pas ouvrir"), role: .cancel) { answerOlder(false) }
+            Button(L("Ouvrir quand même"), role: .destructive) { answerOlder(true) }
         } message: { Text(model.olderPrompt?.message ?? "") }
-        .alert("Le Mode voyage a changé ailleurs", isPresented: $model.travelPrompt) {
-            Button("Reprendre l'autre appareil") { model.resolveTravel(adopt: true) }
-            Button("Garder cet appareil", role: .destructive) { model.resolveTravel(adopt: false) }
-            Button("Plus tard", role: .cancel) {}
-        } message: { Text("Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder.") }
-        .alert("Le fichier du coffre ne peut pas être lu", isPresented: $model.blockedPrompt) {
-            Button("Mettre de côté et enregistrer", role: .destructive) { model.setAsideAndSave() }
-            Button("Attendre", role: .cancel) {}
-        } message: { Text("Tes modifications attendent d'être enregistrées. Tu peux attendre que la synchronisation se termine, ou mettre ce fichier de côté et enregistrer l'état de cet appareil.") }
+        .alert(L("Le Mode voyage a changé ailleurs"), isPresented: $model.travelPrompt) {
+            Button(L("Reprendre l'autre appareil")) { model.resolveTravel(adopt: true) }
+            Button(L("Garder cet appareil"), role: .destructive) { model.resolveTravel(adopt: false) }
+            Button(L("Plus tard"), role: .cancel) {}
+        } message: { Text(L("Un autre appareil a activé ou désactivé le Mode voyage. asukey n'écrit rien tant que tu n'as pas choisi l'état à garder.")) }
+        .alert(L("Le fichier du coffre ne peut pas être lu"), isPresented: $model.blockedPrompt) {
+            Button(L("Mettre de côté et enregistrer"), role: .destructive) { model.setAsideAndSave() }
+            Button(L("Attendre"), role: .cancel) {}
+        } message: { Text(L("Tes modifications attendent d'être enregistrées. Tu peux attendre que la synchronisation se termine, ou mettre ce fichier de côté et enregistrer l'état de cet appareil.")) }
     }
 
     private func answerOlder(_ yes: Bool) {

@@ -25,7 +25,7 @@ extension AppModel {
     }
 
     func addVault(name: String, color: String, icon: String) {
-        perform("Coffre « \(name) » créé") { v in
+        perform(L("Coffre « \(name) » créé")) { v in
             let id = try v.addVault(name: name, color: color)
             if !icon.isEmpty { try v.setVaultIcon(id, icon: icon) }
         }
@@ -33,7 +33,7 @@ extension AppModel {
 
     func updateVault(_ id: String, name: String, color: String, icon: String) {
         guard let ref = vaultRef(id) else { return }
-        perform("Coffre modifié") { v in
+        perform(L("Coffre modifié")) { v in
             if name != ref.name || color.lowercased() != ref.color.lowercased() {
                 if !ref.shared || v.canEdit(id) { try v.renameVault(id, name: name, color: color) }
             }
@@ -42,7 +42,7 @@ extension AppModel {
     }
 
     @discardableResult
-    func deleteVault(_ id: String) -> Bool { perform("Coffre supprimé") { try $0.deleteVault(id) } }
+    func deleteVault(_ id: String) -> Bool { perform(L("Coffre supprimé")) { try $0.deleteVault(id) } }
 
     func setSafeForTravel(_ id: String, _ on: Bool) { perform(nil) { try $0.setSafeForTravel(id, on) } }
 
@@ -52,7 +52,7 @@ extension AppModel {
     // MARK: Profil
 
     func saveProfile(firstName: String, lastName: String, photo: String?) {
-        perform("Profil enregistré") { try $0.setProfile(firstName: firstName, lastName: lastName, photo: photo) }
+        perform(L("Profil enregistré")) { try $0.setProfile(firstName: firstName, lastName: lastName, photo: photo) }
         lockPhoto = vault?.profilePhoto ?? ""
     }
 
@@ -80,18 +80,18 @@ extension AppModel {
     /// Applique une action à plusieurs éléments ; les éléments en lecture seule (coffre partagé) sont laissés de côté.
     func bulk(_ ids: Set<String>, _ action: BulkAction) {
         let targets = items.filter { ids.contains($0.id) && canEdit($0) }
-        guard !targets.isEmpty else { error = "Ces éléments sont en lecture seule."; return }
+        guard !targets.isEmpty else { error = L("Ces éléments sont en lecture seule."); return }
         let n = targets.count
-        let s = n > 1 ? "s" : ""
         let message: String
         switch action {
-        case .favorite(let on): message = on ? "\(n) élément\(s) ajouté\(s) aux favoris" : "\(n) élément\(s) retiré\(s) des favoris"
-        case .archive(let on): message = on ? "\(n) élément\(s) archivé\(s)" : "\(n) élément\(s) sorti\(s) des archives"
-        case .trash: message = "\(n) élément\(s) mis à la corbeille"
-        case .restore: message = "\(n) élément\(s) restauré\(s)"
-        case .purge: message = "\(n) élément\(s) supprimé\(s) définitivement"
-        case .move(let id): message = "\(n) élément\(s) déplacé\(s) vers « \(vaultRef(id)?.name ?? "Coffre") »"
-        case .tag(let t): message = "Tag « \(t) » ajouté à \(n) élément\(s)"
+        case .favorite(let on): message = on ? N(n, "\(n) élément ajouté aux favoris", "\(n) éléments ajoutés aux favoris")
+            : N(n, "\(n) élément retiré des favoris", "\(n) éléments retirés des favoris")
+        case .archive(let on): message = on ? N(n, "\(n) élément archivé", "\(n) éléments archivés") : N(n, "\(n) élément sorti des archives", "\(n) éléments sortis des archives")
+        case .trash: message = N(n, "\(n) élément dans la corbeille", "\(n) éléments dans la corbeille")
+        case .restore: message = N(n, "\(n) élément restauré", "\(n) éléments restaurés")
+        case .purge: message = N(n, "\(n) élément supprimé définitivement", "\(n) éléments supprimés définitivement")
+        case .move(let id): let name = vaultRef(id)?.name ?? L("Coffre"); message = N(n, "\(n) élément déplacé vers « \(name) »", "\(n) éléments déplacés vers « \(name) »")
+        case .tag(let t): message = N(n, "Tag « \(t) » ajouté à \(n) élément", "Tag « \(t) » ajouté à \(n) éléments")
         }
         perform(message) { v in
             try v.batch {
@@ -118,11 +118,11 @@ extension AppModel {
 
     func setIgnored(_ item: Item, kind: String, _ on: Bool) {
         let id = item.id
-        guard on else { perform("Alerte de nouveau signalée") { try $0.setIgnored(id, kind: kind, false) }; return }
+        guard on else { perform(L("Alerte de nouveau signalée")) { try $0.setIgnored(id, kind: kind, false) }; return }
         guard perform(nil, { try $0.setIgnored(id, kind: kind, true) }) else { return }
         let leaked = kind == "breached" && breached?.remove(id) != nil
         guard !pendingSave else { return }   // « Pas encore enregistré » est déjà affiché
-        show(kind == "twofa" || kind == "passkey" ? "Suggestion ignorée" : "Alerte ignorée", undo: { [weak self] in
+        show(kind == "twofa" || kind == "passkey" ? L("Suggestion ignorée") : L("Alerte ignorée"), undo: { [weak self] in
             self?.perform(nil) { try $0.setIgnored(id, kind: kind, false) }
             if leaked { self?.breached?.insert(id) }
         })
@@ -136,7 +136,7 @@ extension AppModel {
         // Copié seulement une fois écrit dans le fichier.
         if password != nil && pendingSave {
             if travelPrompt || blockedPrompt { return false }
-            error = "Le nouveau mot de passe n'a pas encore pu être enregistré. Réessaie dans un instant."
+            error = L("Le nouveau mot de passe n'a pas encore pu être enregistré. Réessaie dans un instant.")
             return false
         }
         return true
@@ -144,7 +144,7 @@ extension AppModel {
 
     /// Changé sur le site : le nouveau remplace l'ancien, qui rejoint l'historique.
     func confirmPendingPassword(_ item: Item) -> Bool {
-        guard perform("\(item.title) est à jour", { try $0.confirmPendingPassword(item.id) }) else { return false }
+        guard perform(L("\(item.title) est à jour"), { try $0.confirmPendingPassword(item.id) }) else { return false }
         breached?.remove(item.id)
         return true
     }
@@ -211,21 +211,21 @@ extension AppModel {
             let data = try CoordinatedIO.read(file)
             let mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
             addAttachment(item, name: file.lastPathComponent, data: data, mime: mime)
-        } catch { self.error = "Fichier illisible : \(error.readable)" }
+        } catch { self.error = L("Fichier illisible : \(error.readable)") }
     }
 
     func addAttachment(_ item: Item, name: String, data: Data, mime: String) {
         guard let v = vault else { return }
         let home = v.sharedFileURL(item.vaultId) ?? vaultURL
         if !FolderAccess.covers(home) && !(home.map(Self.isLocal) ?? false) {
-            error = "Pour ajouter une pièce jointe, donne d'abord accès au dossier de ton coffre : Réglages › Synchronisation › Dossier du coffre."
+            error = L("Pour ajouter une pièce jointe, donne d'abord accès au dossier de ton coffre : Réglages › Synchronisation › Dossier du coffre.")
             return
         }
-        perform("Pièce jointe ajoutée") { try $0.addAttachment(itemId: item.id, name: name, content: data, mime: mime) }
+        perform(L("Pièce jointe ajoutée")) { try $0.addAttachment(itemId: item.id, name: name, content: data, mime: mime) }
     }
 
     func removeAttachment(_ item: Item, _ a: AttachmentRef) {
-        perform("Pièce jointe supprimée") { try $0.removeAttachment(itemId: item.id, attachmentId: a.id) }
+        perform(L("Pièce jointe supprimée")) { try $0.removeAttachment(itemId: item.id, attachmentId: a.id) }
     }
 
     /// Coffre rangé dans « Sur mon iPhone » (dossier de l'app) : accès complet sans autorisation de dossier.
@@ -241,8 +241,8 @@ extension AppModel {
             try FolderAccess.remember(url)
             folderName = FolderAccess.name
             if let v = vault { v.reloadShared(); refresh() }
-            show(FolderAccess.covers(vaultURL) ? "Accès au dossier accordé" : "Accès accordé (ce dossier ne contient pas le coffre)")
-        } catch { self.error = "Accès au dossier impossible : \(error.readable)" }
+            show(FolderAccess.covers(vaultURL) ? L("Accès au dossier accordé") : L("Accès accordé (ce dossier ne contient pas le coffre)"))
+        } catch { self.error = L("Accès au dossier impossible : \(error.readable)") }
     }
 
     func forgetFolder() { FolderAccess.forget(); folderName = nil }
@@ -259,7 +259,7 @@ extension AppModel {
 
     func join(_ p: JoinPreview) {
         (Vault.sharedLocations as? DefaultsSharedLocations)?.remember(p.vaultId, picked: p.url)
-        perform("Coffre partagé « \(p.name) » rejoint") { try $0.join(p) }
+        perform(L("Coffre partagé « \(p.name) » rejoint")) { try $0.join(p) }
     }
 
     /// Partage un coffre personnel : le fichier .coffre-partage est créé dans le dossier choisi (synchronisé, que
@@ -268,14 +268,14 @@ extension AppModel {
         guard let ref = vaultRef(vaultId) else { return }
         _ = folder.startAccessingSecurityScopedResource()
         let file = Vault.freeSharedFile(in: folder, name: ref.name)
-        if perform("« \(ref.name) » est partagé : invite des membres avec leur code de partage", { try $0.makeShared(vaultId, file: file) }) {
+        if perform(L("« \(ref.name) » est partagé : invite des membres avec leur code de partage"), { try $0.makeShared(vaultId, file: file) }) {
             (Vault.sharedLocations as? DefaultsSharedLocations)?.remember(vaultId, picked: file)
         }
     }
 
     func chooseSharedFile(_ vaultId: String, _ url: URL) {
         _ = url.startAccessingSecurityScopedResource()
-        if perform("Fichier partagé retrouvé", { try $0.setSharedFile(vaultId, url: url) }) {
+        if perform(L("Fichier partagé retrouvé"), { try $0.setSharedFile(vaultId, url: url) }) {
             (Vault.sharedLocations as? DefaultsSharedLocations)?.remember(vaultId, picked: url)
         }
     }
@@ -284,24 +284,23 @@ extension AppModel {
     func invite(_ vaultId: String, code: String, role: String) -> Bool {
         perform(nil) { v in
             let p = try v.invite(vaultId, code: code.trimmingCharacters(in: .whitespacesAndNewlines), role: role)
-            show("\(p.name) invité")
+            show(L("\(p.name) invité"))
         }
     }
 
-    func setRole(_ vaultId: String, _ m: ShareMember, _ role: String) { perform("Rôle modifié") { try $0.setRole(vaultId, memberId: m.id, role: role) } }
-    func removeMember(_ vaultId: String, _ m: ShareMember) { perform("\(m.name) a été retiré") { try $0.removeMember(vaultId, memberId: m.id) } }
-    @discardableResult func leaveShared(_ vaultId: String) -> Bool { perform("Coffre quitté") { try $0.leave(vaultId) } }
-    @discardableResult func stopSharing(_ vaultId: String) -> Bool { perform("Partage arrêté") { try $0.stopSharing(vaultId) } }
+    func setRole(_ vaultId: String, _ m: ShareMember, _ role: String) { perform(L("Rôle modifié")) { try $0.setRole(vaultId, memberId: m.id, role: role) } }
+    func removeMember(_ vaultId: String, _ m: ShareMember) { perform(L("\(m.name) a été retiré")) { try $0.removeMember(vaultId, memberId: m.id) } }
+    @discardableResult func leaveShared(_ vaultId: String) -> Bool { perform(L("Coffre quitté")) { try $0.leave(vaultId) } }
+    @discardableResult func stopSharing(_ vaultId: String) -> Bool { perform(L("Partage arrêté")) { try $0.stopSharing(vaultId) } }
 
     // MARK: Import et export
 
     /// Importe un fichier et rend le compte rendu à afficher (Réglages › Données).
     func importFile(_ url: URL, into vaultId: String) -> String? {
         guard let done = readImport(url, .csv, into: vaultId) else { return nil }
-        let s = done.count > 1 ? "s" : ""
-        var msg = "\(done.count) élément\(s) importé\(s) avec le tag « importé »."
+        var msg = N(done.count, "\(done.count) élément importé avec le tag « importé ».", "\(done.count) éléments importés avec le tag « importé ».")
         if !done.warnings.isEmpty { msg += "\n\n" + done.warnings.prefix(8).joined(separator: "\n") }
-        return msg + "\n\nSupprime maintenant le fichier exporté : il contient tes mots de passe en clair."
+        return msg + "\n\n" + L("Supprime maintenant le fichier exporté : il contient tes mots de passe en clair.")
     }
 
     struct ImportDone { let count: Int; let warnings: [String] }
@@ -309,7 +308,7 @@ extension AppModel {
     /// Importe un export de 1Password (.1pux), Bitwarden ou Proton Pass, CXF (JSON, reconnu à son contenu) ou un CSV
     /// (Chrome, Safari, Firefox, LastPass…). L'extension du fichier passe avant `asked`, le gestionnaire annoncé.
     func readImport(_ url: URL, _ asked: Importers.Format, into vaultId: String) -> ImportDone? {
-        guard vault != nil, !offline else { error = "Hors ligne : le coffre est en lecture seule."; return nil }
+        guard vault != nil, !offline else { error = L("Hors ligne : le coffre est en lecture seule."); return nil }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let ext = url.pathExtension.lowercased()
@@ -320,7 +319,7 @@ extension AppModel {
             try CoordinatedIO.read(url).write(to: tmp, options: [.completeFileProtection])
             defer { try? FileManager.default.removeItem(at: tmp) }
             let r = try Importers.read(format, file: tmp)
-            guard !r.items.isEmpty else { error = "Aucun élément trouvé dans ce fichier."; return nil }
+            guard !r.items.isEmpty else { error = L("Aucun élément trouvé dans ce fichier."); return nil }
             var n = r.items.count
             guard perform(nil, { v in n = try v.importItems(r, into: vaultId) }) else { return nil }
             return ImportDone(count: n, warnings: r.warnings)
@@ -383,12 +382,12 @@ extension AppModel {
         switch result {
         case .success:
             UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "lastBackup")
-            let done = missing ? "Sauvegarde créée sans les pièces jointes : donne accès au dossier du coffre pour les inclure" : "Sauvegarde créée"
+            let done = missing ? L("Sauvegarde créée sans les pièces jointes : donne accès au dossier du coffre pour les inclure") : L("Sauvegarde créée")
             if !offline { perform(quiet ? nil : done) { try $0.recordBackup() } }
             refresh()
             return true
         case .failure(let e):
-            if !quiet { error = "Sauvegarde impossible : \(e.readable)" }
+            if !quiet { error = L("Sauvegarde impossible : \(e.readable)") }
             return false
         }
     }
@@ -396,7 +395,7 @@ extension AppModel {
     /// Remplace le coffre par une sauvegarde (le coffre actuel est d'abord sauvegardé), puis verrouille.
     func restoreBackup(_ b: BackupInfo) async {
         guard let url = vaultURL else { return }
-        guard !offline else { error = "Hors ligne : réessaie quand le fichier du coffre sera de nouveau là."; return }
+        guard !offline else { error = L("Hors ligne : réessaie quand le fichier du coffre sera de nouveau là."); return }
         do {
             // Lue avant la sauvegarde de sécurité, dont la rotation peut retirer cette archive.
             let chosen = try Backups.contents(b.url)
@@ -409,9 +408,9 @@ extension AppModel {
                 // Le fichier refuse l'écriture : l'état en mémoire est sauvegardé, puis la restauration peut le remplacer.
                 let attachments = FolderAccess.covers(url) || Self.isLocal(url) ? url.appendingPathExtension("pj") : nil
                 do { try Backups.run(snapshot: pending, folder: backupFolder, attachments: attachments) }
-                catch { throw VaultError("BACKUP", "Le coffre actuel n'a pas pu être sauvegardé : rien n'a été remplacé.") }
+                catch { throw VaultError("BACKUP", L("Le coffre actuel n'a pas pu être sauvegardé : rien n'a été remplacé.")) }
             } else if !(await backupNow(quiet: true)) {
-                throw VaultError("BACKUP", "Le coffre actuel n'a pas pu être sauvegardé : rien n'a été remplacé.")
+                throw VaultError("BACKUP", L("Le coffre actuel n'a pas pu être sauvegardé : rien n'a été remplacé."))
             }
             guard vaultURL == url else { return }
             if !chosen.attachments.isEmpty, FolderAccess.covers(url) || Self.isLocal(url) {
@@ -425,8 +424,8 @@ extension AppModel {
             if pending != nil { error = nil }
             try CoordinatedIO.write(chosen.vault, url)
             LocalCache.store(chosen.vault)
-            show("Sauvegarde restaurée : déverrouille le coffre")
-        } catch { self.error = "Restauration impossible : \(error.readable)" }
+            show(L("Sauvegarde restaurée : déverrouille le coffre"))
+        } catch { self.error = L("Restauration impossible : \(error.readable)") }
     }
 
     func deleteBackup(_ b: BackupInfo) {
@@ -441,27 +440,27 @@ extension AppModel {
     func startTravel(folder: URL) {
         _ = folder.startAccessingSecurityScopedResource()
         let archive = Vault.freeTravelArchive(in: folder)
-        perform("Mode voyage activé") { try $0.enableTravel(archive: archive) }
+        perform(L("Mode voyage activé")) { try $0.enableTravel(archive: archive) }
     }
 
     func endTravel(_ url: URL) {
         _ = url.startAccessingSecurityScopedResource()
         var n = 0
-        if perform(nil, { n = try $0.disableTravel(archive: url) }) { show("Mode voyage désactivé : \(n) élément\(n > 1 ? "s" : "") réintégré\(n > 1 ? "s" : "")") }
+        if perform(nil, { n = try $0.disableTravel(archive: url) }) { show(N(n, "Mode voyage désactivé : \(n) élément réintégré", "Mode voyage désactivé : \(n) éléments réintégrés")) }
     }
 
     // MARK: Kit d'urgence
 
     /// Crée la clé de récupération et le PDF à imprimer (fichier temporaire à partager).
     func makeEmergencyKit() -> URL? {
-        guard let v = vault, !offline else { error = "Hors ligne : impossible de créer le kit."; return nil }
+        guard let v = vault, !offline else { error = L("Hors ligne : impossible de créer le kit."); return nil }
         do {
             let code = try v.setupRecovery()
             let sk = vaultURL.flatMap { Vault.secretKeyId(of: $0) }.flatMap { Keychain.secretKey(id: $0) }
             let pdf = EmergencyKit.pdf(owner: v.profileName, vaultName: vaultName, recoveryCode: code, secretKey: sk)
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("kit-" + UUID().uuidString)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let url = dir.appendingPathComponent("Kit d'urgence asukey.pdf")
+            let url = dir.appendingPathComponent(L("Kit d'urgence asukey.pdf"))
             try pdf.write(to: url, options: [.atomic, .completeFileProtection])
             refresh(); updateCacheAfterImport()
             return url
@@ -488,8 +487,8 @@ extension AppModel {
                     guard n < 64, let when = Calendar.current.date(byAdding: .day, value: -days, to: date),
                           let fire = Calendar.current.date(bySettingHour: 10, minute: 0, second: 0, of: when), fire > Date() else { continue }
                     let c = UNMutableNotificationContent()
-                    c.title = days == 0 ? "Échéance aujourd'hui" : "Échéance dans 30 jours"
-                    c.body = "\(it.category.label) : une échéance approche dans ton coffre asukey."
+                    c.title = days == 0 ? L("Échéance aujourd'hui") : L("Échéance dans 30 jours")
+                    c.body = L("\(it.category.label) : une échéance approche dans ton coffre asukey.")
                     c.sound = .default
                     let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
                     try? await center.add(UNNotificationRequest(identifier: "expiry-\(n)", content: c,
@@ -504,11 +503,11 @@ extension AppModel {
 
     static func installQuickActions() {
         UIApplication.shared.shortcutItems = [
-            UIApplicationShortcutItem(type: "search", localizedTitle: "Rechercher", localizedSubtitle: nil,
+            UIApplicationShortcutItem(type: "search", localizedTitle: L("Rechercher"), localizedSubtitle: nil,
                                       icon: UIApplicationShortcutIcon(systemImageName: "magnifyingglass")),
-            UIApplicationShortcutItem(type: "generate", localizedTitle: "Générer un mot de passe", localizedSubtitle: nil,
+            UIApplicationShortcutItem(type: "generate", localizedTitle: L("Générer un mot de passe"), localizedSubtitle: nil,
                                       icon: UIApplicationShortcutIcon(systemImageName: "wand.and.sparkles")),
-            UIApplicationShortcutItem(type: "new", localizedTitle: "Nouvel identifiant", localizedSubtitle: nil,
+            UIApplicationShortcutItem(type: "new", localizedTitle: L("Nouvel identifiant"), localizedSubtitle: nil,
                                       icon: UIApplicationShortcutIcon(systemImageName: "plus")),
         ]
     }

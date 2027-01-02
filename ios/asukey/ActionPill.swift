@@ -21,10 +21,10 @@ struct PillAction {
 
     @MainActor static func account(_ model: AppModel) -> [PillAction] {
         [
-            PillAction(label: "Compte", symbol: "person.crop.circle") { model.showProfile = true },
-            PillAction(label: "Générateur", symbol: "wand.and.sparkles", spoken: "Générateur de mots de passe") { model.showGenerator = true },
-            PillAction(label: "Réglages", symbol: "gearshape") { model.showSettings = true },
-            PillAction(label: "Verrouiller", symbol: "lock") { model.lock(byHand: true) },
+            PillAction(label: L("Compte"), symbol: "person.crop.circle") { model.showProfile = true },
+            PillAction(label: L("Générateur"), symbol: "wand.and.sparkles", spoken: L("Générateur de mots de passe")) { model.showGenerator = true },
+            PillAction(label: L("Réglages"), symbol: "gearshape") { model.showSettings = true },
+            PillAction(label: L("Verrouiller"), symbol: "lock") { model.lock(byHand: true) },
         ]
     }
 }
@@ -98,10 +98,10 @@ extension Category {
     /// Mot assez court pour une pilule.
     var short: String {
         switch self {
-        case .card: return "Carte"
-        case .note: return "Note"
-        case .bank: return "Banque"
-        case .environment: return "Environ."
+        case .card: return L("Carte")
+        case .note: return L("Note")
+        case .bank: return L("Banque")
+        case .environment: return L("Environ.")
         default: return label
         }
     }
@@ -142,7 +142,7 @@ struct PillHero: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.title3.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityLabel(step > 0 ? "Étape \(step) sur 3, en cours : \(title)" : title)
+                    .accessibilityLabel(step > 0 ? L("Étape \(step) sur 3, en cours : \(title)") : title)
                 Text(detail).font(.subheadline)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -194,7 +194,7 @@ struct AccountBlocks: View {
         .frame(height: 18)
         .padding(.horizontal, 6)
         .accessibilityElement()
-        .accessibilityLabel("Comptes en ordre : \(ok) sur \(total).")
+        .accessibilityLabel(L("Comptes en ordre : \(ok) sur \(total)."))
     }
 }
 
@@ -245,7 +245,7 @@ private struct ToastBubble: ViewModifier {
             .overlay(alignment: .bottom) {
                 if let text = model.toast {
                     let undo = model.toastUndo != nil
-                    PillBubble(face: false, title: text, action: undo ? "Annuler" : nil, run: { model.undoToast() }).id(text)
+                    PillBubble(face: false, title: text, action: undo ? Lang.undo : nil, run: { model.undoToast() }).id(text)
                         .padding(.horizontal, 20).padding(.bottom, 14)
                         .transition(Motion.popping(from: .bottom))
                         .allowsHitTesting(undo)

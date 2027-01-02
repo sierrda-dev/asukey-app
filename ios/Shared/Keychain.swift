@@ -1,3 +1,4 @@
+import CoffreKit
 import Foundation
 import LocalAuthentication
 import Security
@@ -112,7 +113,7 @@ enum Keychain {
     static func dataKey(reason: String) async -> [UInt8]? {
         let ctx = LAContext()
         ctx.localizedFallbackTitle = ""
-        ctx.localizedCancelTitle = "Annuler"
+        ctx.localizedCancelTitle = L("Annuler")
         do {
             guard try await ctx.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason) else { return nil }
         } catch { return nil }

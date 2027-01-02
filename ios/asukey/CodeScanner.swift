@@ -1,3 +1,4 @@
+import CoffreKit
 import AVFoundation
 import SwiftUI
 import VisionKit
@@ -23,14 +24,14 @@ struct CodeScanner: View {
             Scanner { if read($0) { dismiss() } }
                 .ignoresSafeArea(edges: .bottom)
                 .overlay(alignment: .bottom) {
-                    Text(hint ?? "Vise le code QR affiché par le site").font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
+                    Text(hint ?? L("Vise le code QR affiché par le site")).font(.subheadline.weight(.medium)).multilineTextAlignment(.center)
                         .padding(.horizontal, 20).padding(.vertical, 12)
                         .background(Capsule().fill(Theme.menuPlate))
                         .padding(20)
                 }
-                .navigationTitle("Code QR de la 2FA")
+                .navigationTitle(L("Code QR de la 2FA"))
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Annuler"), role: .cancel) { dismiss() } } }
         }
     }
 

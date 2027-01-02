@@ -9,17 +9,17 @@ private struct NewPasswordFields: View {
 
     /// Ce qui empêche de garder ce mot de passe, ou nil s'il convient.
     static func problem(_ password: String, _ again: String) -> String? {
-        if password.count < 10 { return "Choisis un mot de passe maître d'au moins 10 caractères." }
-        if Strength.evaluate(password).score <= 1 { return "Trop facile à deviner. Allonge-le : quelques mots sans rapport entre eux suffisent." }
-        if password != again { return "Les deux mots de passe ne correspondent pas." }
+        if password.count < 10 { return L("Choisis un mot de passe maître d'au moins 10 caractères.") }
+        if Strength.evaluate(password).score <= 1 { return L("Trop facile à deviner. Allonge-le : quelques mots sans rapport entre eux suffisent.") }
+        if password != again { return L("Les deux mots de passe ne correspondent pas.") }
         return nil
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SecureField("Nouveau mot de passe maître", text: $password).textContentType(.newPassword).modifier(PillField())
+            SecureField(L("Nouveau mot de passe maître"), text: $password).textContentType(.newPassword).modifier(PillField())
             if !password.isEmpty { StrengthBadge(password: password) }
-            SecureField("Le même, encore une fois", text: $again).textContentType(.newPassword).submitLabel(.go).onSubmit(submit).modifier(PillField())
+            SecureField(L("Le même, encore une fois"), text: $again).textContentType(.newPassword).submitLabel(.go).onSubmit(submit).modifier(PillField())
         }
     }
 }
@@ -54,7 +54,7 @@ private struct PasswordSheet<Fields: View>: View {
             .background(Theme.page)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() }.disabled(busy) } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Annuler"), role: .cancel) { dismiss() }.disabled(busy) } }
         }
         .interactiveDismissDisabled(busy)
     }
@@ -82,20 +82,20 @@ struct RecoverySheet: View {
     var body: some View {
         Group {
             if available {
-                PasswordSheet(title: "Mot de passe oublié",
-                              detail: "Saisis la clé de récupération de ton kit d'urgence, puis choisis un nouveau mot de passe maître. Ta clé de récupération restera valable.",
-                              action: "Rétablir l'accès", ready: ready, busy: busy, problem: problem, run: { Task { await run() } }) {
+                PasswordSheet(title: L("Mot de passe oublié"),
+                              detail: L("Saisis la clé de récupération de ton kit d'urgence, puis choisis un nouveau mot de passe maître. Ta clé de récupération restera valable."),
+                              action: L("Rétablir l'accès"), ready: ready, busy: busy, problem: problem, run: { Task { await run() } }) {
                     VStack(alignment: .leading, spacing: 12) {
-                        TextField("Clé de récupération", text: $code, prompt: Text("Clé : XXXXX-XXXXX-XXXXX…"))
+                        TextField(L("Clé de récupération"), text: $code, prompt: Text(L("Clé : XXXXX-XXXXX-XXXXX…")))
                             .font(.system(.body, design: .monospaced)).textInputAutocapitalization(.characters).autocorrectionDisabled()
                             .modifier(PillField())
                         if asksSecretKey {
-                            TextField("Clé secrète", text: $secretKey, prompt: Text("Clé secrète : C7-…"))
+                            TextField(L("Clé secrète"), text: $secretKey, prompt: Text(L("Clé secrète : C7-…")))
                                 .font(.system(.body, design: .monospaced)).textInputAutocapitalization(.characters).autocorrectionDisabled()
                                 .modifier(PillField()).disabled(dropSecretKey).opacity(dropSecretKey ? 0.4 : 1)
-                            Toggle("Je n'ai plus ma clé secrète : la retirer de ce coffre", isOn: $dropSecretKey)
+                            Toggle(L("Je n'ai plus ma clé secrète : la retirer de ce coffre"), isOn: $dropSecretKey)
                             if dropSecretKey {
-                                Text("Le coffre ne sera plus protégé que par son mot de passe maître.").font(.callout).foregroundStyle(Theme.warn)
+                                Text(L("Le coffre ne sera plus protégé que par son mot de passe maître.")).font(.callout).foregroundStyle(Theme.warn)
                             }
                         }
                         NewPasswordFields(password: $next, again: $again) { Task { await run() } }
@@ -103,11 +103,11 @@ struct RecoverySheet: View {
                 }
             } else {
                 NavigationStack {
-                    ContentUnavailableView("Pas de kit d'urgence", systemImage: "cross.case",
-                                           description: Text("Aucun kit n'a été créé pour ce coffre. Sans le mot de passe maître, personne ne peut l'ouvrir, pas même asukey."))
+                    ContentUnavailableView(L("Pas de kit d'urgence"), systemImage: "cross.case",
+                                           description: Text(L("Aucun kit n'a été créé pour ce coffre. Sans le mot de passe maître, personne ne peut l'ouvrir, pas même asukey.")))
                         .background(Theme.page)
-                        .navigationTitle("Mot de passe oublié").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK", role: .close) { dismiss() } } }
+                        .navigationTitle(L("Mot de passe oublié")).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("OK"), role: .close) { dismiss() } } }
                 }
             }
         }
@@ -144,13 +144,13 @@ struct MasterPasswordSheet: View {
     private var asksSecretKey: Bool { model.vault?.secretKeyId.map { Keychain.secretKey(id: $0) == nil } ?? false }
 
     var body: some View {
-        PasswordSheet(title: "Mot de passe maître", detail: "Le même coffre, avec un nouveau mot de passe sur tous tes appareils. La clé de récupération reste valable.",
-                      action: "Changer", ready: !current.isEmpty && !next.isEmpty && !again.isEmpty && (!asksSecretKey || !secretKey.isEmpty),
+        PasswordSheet(title: L("Mot de passe maître"), detail: L("Le même coffre, avec un nouveau mot de passe sur tous tes appareils. La clé de récupération reste valable."),
+                      action: L("Changer"), ready: !current.isEmpty && !next.isEmpty && !again.isEmpty && (!asksSecretKey || !secretKey.isEmpty),
                       busy: busy, problem: problem, run: { Task { await run() } }) {
             VStack(alignment: .leading, spacing: 12) {
-                SecureField("Mot de passe actuel", text: $current).textContentType(.password).modifier(PillField())
+                SecureField(L("Mot de passe actuel"), text: $current).textContentType(.password).modifier(PillField())
                 if asksSecretKey {
-                    TextField("Clé secrète", text: $secretKey, prompt: Text("Clé secrète : C7-…"))
+                    TextField(L("Clé secrète"), text: $secretKey, prompt: Text(L("Clé secrète : C7-…")))
                         .font(.system(.body, design: .monospaced)).textInputAutocapitalization(.characters).autocorrectionDisabled().modifier(PillField())
                 }
                 NewPasswordFields(password: $next, again: $again) { Task { await run() } }

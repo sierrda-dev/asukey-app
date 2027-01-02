@@ -1,0 +1,2 @@
+/* Demande d'autorisation d'iOS. */
+"NSFaceIDUsageDescription" = "asukey uses Face ID to fill in your passwords.";

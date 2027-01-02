@@ -1,12 +1,12 @@
 import Foundation
 
-/// Langue d'asukey sur Mac. Le français est la langue source : la clé d'un texte est le texte français lui-même, comme sous
+/// Langue d'asukey sur Mac, iPhone et iPad. Le français est la langue source : la clé d'un texte est le texte français lui-même, comme sous
 /// Windows (Strings.cs), et les mêmes clés servent des deux côtés. Les traductions sont dans L10n+En.swift et L10n+Es.swift ;
 /// `python3 tools/l10n/check-mac.py` liste les textes sans traduction.
 public enum Lang {
     public static let all: [(code: String, name: String)] = [("fr", "Français"), ("en", "English"), ("es", "Español")]
 
-    /// Lue une fois au lancement : en changer demande de rouvrir asukey, comme toute app Mac.
+    /// Lue une fois au lancement : en changer demande de rouvrir asukey, comme toute app Mac ou iPhone.
     public nonisolated(unsafe) static var current: String = detect()
 
     /// Langue d'asukey pour une langue du système (« fr-CH », « es-MX »…) : l'anglais quand elle n'est pas traduite.
@@ -16,7 +16,16 @@ public enum Lang {
     }
 
     private static let key = "language"
+    #if os(macOS)
     private static var shared: UserDefaults? { AutoFillStore.group.flatMap { UserDefaults(suiteName: $0) } }
+    #else
+    private static var shared: UserDefaults? { UserDefaults(suiteName: "group.dev.sierrda.asukey") }
+
+    /// Sur iPhone et iPad, la langue de l'app se choisit dans les Réglages d'iOS : laisse-la aussi à l'extension de remplissage.
+    public static func share() {
+        if chosen.isEmpty { shared?.removeObject(forKey: key) } else { shared?.set(current, forKey: key) }
+    }
+    #endif
 
     /// Langue choisie dans les Réglages, vide pour suivre le système. `AppleLanguages` traduit aussi les menus de macOS.
     public static func choose(_ code: String) {
@@ -39,14 +48,10 @@ public enum Lang {
     /// Hors de l'app et de son extension (tests, captures), le français, ou la langue d'ASUKEY_LANG.
     private static func detect() -> String {
         if let asked = ProcessInfo.processInfo.environment["ASUKEY_LANG"], all.contains(where: { $0.code == asked }) { return asked }
-        #if os(macOS)
         guard let id = Bundle.main.bundleIdentifier, id.hasPrefix("dev.sierrda.asukey") else { return "fr" }
         // L'extension de remplissage suit la langue choisie dans l'app, laissée dans leur groupe commun.
         if id.hasSuffix(".autofill"), let asked = shared?.string(forKey: key), all.contains(where: { $0.code == asked }) { return asked }
         return Locale.preferredLanguages.first.map(forSystem) ?? "fr"
-        #else
-        return "fr" // l'app iPhone n'est pas encore traduite
-        #endif
     }
 
     /// Dates et nombres dans la langue de l'app.

@@ -18,21 +18,21 @@ struct MoveItemSheet: View {
                         } label: {
                             HStack(spacing: 12) {
                                 VaultPill(ref: ref).frame(height: 30)
-                                Text(ref.shared ? "\(ref.name) (partagé)" : ref.name).foregroundStyle(.primary)
+                                Text(ref.shared ? L("\(ref.name) (partagé)") : ref.name).foregroundStyle(.primary)
                             }
                         }
                     }
                     .listRowBackground(Theme.tile)
                 } footer: {
-                    Text("« \(item.title) » quitte « \(model.vaultRef(item.vaultId)?.name ?? "son coffre") ».")
+                    Text(L("« \(item.title) » quitte « \(model.vaultRef(item.vaultId)?.name ?? L("son coffre")) »."))
                 }
             }
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(Theme.page)
-            .navigationTitle("Déplacer vers")
+            .navigationTitle(L("Déplacer vers"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Annuler"), role: .cancel) { dismiss() } } }
         }
         .presentationDetents([.medium])
     }

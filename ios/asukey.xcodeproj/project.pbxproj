@@ -228,6 +228,7 @@
 			knownRegions = (
 				fr,
 				en,
+				es,
 				Base,
 			);
 			mainGroup = 2B731CEFC6751AAE0EC69B98;

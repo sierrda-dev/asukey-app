@@ -16,6 +16,9 @@ cd "$(dirname "$0")/.."
 OUT="${1:-captures}"
 MODEL="${2:-iPhone 17}"
 POSES="${3:-}"
+# ASUKEY_LANG=en ou es : une autre langue que le français.
+APPLANG="${ASUKEY_LANG:-fr}"
+case "$APPLANG" in en) REGION=en_GB ;; es) REGION=es_ES ;; *) REGION=fr_FR ;; esac
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 WORK=$(mktemp -d)
@@ -75,7 +78,7 @@ display() { case "$1" in *-ferme) echo --display=1 ;; *-demi|*-ouvert) echo --di
 
 SIMCTL_CHILD_ASUKEY_CAPTURES="$WORK/demandes" SIMCTL_CHILD_ASUKEY_VAULT="$WORK/coffre/asukey-demo.vault" \
   SIMCTL_CHILD_ASUKEY_PASSWORD="Lavande-Phare-Mistral-2026" \
-  xcrun simctl launch --console-pty "$ID" dev.sierrda.asukey -AppleLanguages '(fr)' -AppleLocale fr_FR > "$OUT/journal.txt" 2>&1 &
+  xcrun simctl launch --console-pty "$ID" dev.sierrda.asukey -AppleLanguages "($APPLANG)" -AppleLocale "$REGION" > "$OUT/journal.txt" 2>&1 &
 LAUNCH=$!
 
 END=$((SECONDS + 1500))

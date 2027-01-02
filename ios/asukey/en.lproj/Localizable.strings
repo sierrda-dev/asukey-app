@@ -1,0 +1,17 @@
+/* Textes de Intents.swift, lus par iOS dans Spotlight, Raccourcis et Siri. */
+"Fiche" = "Item";
+"Ouvrir une fiche" = "Open an item";
+"Ouvre une fiche dans asukey. Si le coffre est verrouillé, elle s'ouvre après le déverrouillage." = "Opens an item in asukey. If the vault is locked, it opens after unlocking.";
+"Quelle fiche ?" = "Which item?";
+"Ouvrir ${target}" = "Open ${target}";
+"Demander à asukey" = "Ask asukey";
+"Demande" = "Request";
+"Que cherches-tu ?" = "What are you looking for?";
+"Demander ${request} à asukey" = "Ask asukey for ${request}";
+"Générer un mot de passe" = "Generate a password";
+"Verrouiller asukey" = "Lock asukey";
+"Verrouiller" = "Lock";
+"Referme le coffre." = "Closes the vault.";
+"Ton coffre est verrouillé." = "Your vault is locked.";
+"Ouvre asukey avec ta demande, par exemple « code Netflix ». La réponse s'affiche dans asukey seulement." = "Opens asukey with your request, for example “Netflix code”. The answer only appears in asukey.";
+"Ouvre le générateur d'asukey. Rien n'est copié sans toi." = "Opens asukey's generator. Nothing is copied without you.";

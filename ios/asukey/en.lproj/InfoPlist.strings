@@ -1,0 +1,3 @@
+/* Demandes d'autorisation d'iOS. */
+"NSCameraUsageDescription" = "asukey uses the camera to read the QR code a site shows when you turn on two-factor authentication. No image is kept.";
+"NSFaceIDUsageDescription" = "asukey uses Face ID to unlock your vault without typing your master password again.";

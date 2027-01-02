@@ -310,14 +310,14 @@ struct SukiDock: View {
             if let text = model.toast {
                 let undo = model.toastUndo != nil
                 PillBubble(mood: model.toastSecret ? .away : .calm, face: shown && !covered && !away, title: text,
-                           action: undo ? "Annuler" : nil, run: { model.undoToast() })
+                           action: undo ? Lang.undo : nil, run: { model.undoToast() })
                     .allowsHitTesting(undo)
                     .id(text)
                     .transition(Motion.popping(from: corner))
             } else if let a = advice {
                 PillBubble(mood: a.mood, title: a.title, detail: a.detail,
                            action: a.action, run: { withAnimation(Motion.pop) { model.sukiOpen = nil }; a.go?() },
-                           later: "Fermer", postpone: { withAnimation(Motion.pop) { model.sukiOpen = nil } })
+                           later: L("Fermer"), postpone: { withAnimation(Motion.pop) { model.sukiOpen = nil } })
                     .frame(maxWidth: 360, alignment: .trailing)
                     .id(a.title)
                     .transition(Motion.popping(from: corner))
@@ -332,7 +332,7 @@ struct SukiDock: View {
             .opacity(alone ? 1 : 0)
             .allowsHitTesting(alone)
             .accessibilityHidden(!alone)
-            .accessibilityLabel("Suki, demander un conseil")
+            .accessibilityLabel(L("Suki, demander un conseil"))
         }
         .padding(.leading, 16).padding(.trailing, Suki.dockTrailing)
         .padding(.bottom, Suki.dockBottom(hSize, vSize, bar) + (model.selecting ? 24 : 0))
@@ -388,8 +388,8 @@ extension AppModel {
 
     /// Pourquoi un élément ne peut pas être modifié.
     var readOnlyText: String {
-        offline ? "Hors ligne : tu pourras le changer quand le fichier du coffre sera de nouveau là."
-            : "Ce coffre est en lecture seule : son propriétaire peut le changer."
+        offline ? L("Hors ligne : tu pourras le changer quand le fichier du coffre sera de nouveau là.")
+            : L("Ce coffre est en lecture seule : son propriétaire peut le changer.")
     }
 
     /// Ce qui ne va pas est déjà dit sur la fiche (`troubles`) : il reste ce qu'elle peut proposer.
@@ -398,46 +398,46 @@ extension AppModel {
         let id = it.id
         func has(_ list: [Item]) -> Bool { list.contains { $0.id == id } }
         if it.archived {
-            return SukiAdvice(mood: .calm, title: "Cet élément est dans les archives", detail: "La Sentinelle ne le surveille plus.",
-                              action: canEdit(it) ? "Le sortir" : nil, go: { [weak self] in
+            return SukiAdvice(mood: .calm, title: L("Cet élément est dans les archives"), detail: L("La Sentinelle ne le surveille plus."),
+                              action: canEdit(it) ? L("Le sortir") : nil, go: { [weak self] in
                                   if let now = self?.item(id) { self?.archive(now, false) }
                               }, key: id)
         }
         if has(report.passkeyAvailable) {
             let raw = it.field("url")
             let url = ChangePasswordPage.canOpen(raw) ? URL(string: raw.contains("://") ? raw : "https://" + raw) : nil
-            return SukiAdvice(mood: .curious, title: "Ce site accepte les clés d'accès", detail: "Rien à retenir, et rien à voler. Crée-la dans les réglages du site.",
-                              action: url == nil ? nil : "Ouvrir le site", go: {
+            return SukiAdvice(mood: .curious, title: L("Ce site accepte les clés d'accès"), detail: L("Rien à retenir, et rien à voler. Crée-la dans les réglages du site."),
+                              action: url == nil ? nil : L("Ouvrir le site"), go: {
                                   if let url { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
                               }, key: id)
         }
         if has(report.twoFactor) {
-            return SukiAdvice(mood: .curious, title: "Ajoute une deuxième étape ici", detail: "Même volé, ton mot de passe ne suffira plus.",
-                              action: canEdit(it) ? "Ajouter la 2FA" : nil, go: { [weak self] in
+            return SukiAdvice(mood: .curious, title: L("Ajoute une deuxième étape ici"), detail: L("Même volé, ton mot de passe ne suffira plus."),
+                              action: canEdit(it) ? L("Ajouter la 2FA") : nil, go: { [weak self] in
                                   if let now = self?.item(id) { self?.edit(now) }
                               }, key: id)
         }
-        return vaultAdvice(here: "Rien à signaler ici")
+        return vaultAdvice(here: L("Rien à signaler ici"))
     }
 
     func vaultAdvice(here: String? = nil) -> SukiAdvice {
         if here == nil && !items.contains(where: \.isActive) {
-            return SukiAdvice(mood: .curious, title: "Ton coffre est vide", detail: "Ajoute un premier identifiant : asukey le gardera à l'abri.",
-                              action: canCreate ? "Ajouter" : nil, go: { [weak self] in self?.newItem(.login) })
+            return SukiAdvice(mood: .curious, title: L("Ton coffre est vide"), detail: L("Ajoute un premier identifiant : asukey le gardera à l'abri."),
+                              action: canCreate ? L("Ajouter") : nil, go: { [weak self] in self?.newItem(.login) })
         }
         let n = alertIds.count
         if n > 0 {
-            let toChange = "\(n) mot\(n > 1 ? "s" : "") de passe à changer"
-            if let here { return SukiAdvice(mood: .calm, title: here, detail: "Dans la Sentinelle : \(toChange).", action: "Voir", go: { [weak self] in self?.tab = .sentinel }) }
-            return SukiAdvice(mood: .curious, title: "\(n) mot\(n > 1 ? "s" : "") de passe \(n > 1 ? "sont" : "est") à changer",
-                              detail: "La Sentinelle te dit par lequel commencer.", action: "Voir", go: { [weak self] in self?.tab = .sentinel })
+            let toChange = N(n, "\(n) mot de passe à changer", "\(n) mots de passe à changer")
+            if let here { return SukiAdvice(mood: .calm, title: here, detail: L("Dans la Sentinelle : \(toChange)."), action: L("Voir"), go: { [weak self] in self?.tab = .sentinel }) }
+            return SukiAdvice(mood: .curious, title: N(n, "\(n) mot de passe est à changer", "\(n) mots de passe sont à changer"),
+                              detail: L("La Sentinelle te dit par lequel commencer."), action: L("Voir"), go: { [weak self] in self?.tab = .sentinel })
         }
         if vault?.hasRecovery == false && !offline {
-            return SukiAdvice(mood: .curious, title: "Crée ton kit d'urgence", detail: "Pour retrouver ton coffre si tu oublies le mot de passe maître.",
-                              action: "Voir", go: { [weak self] in self?.tab = .sentinel })
+            return SukiAdvice(mood: .curious, title: L("Crée ton kit d'urgence"), detail: L("Pour retrouver ton coffre si tu oublies le mot de passe maître."),
+                              action: L("Voir"), go: { [weak self] in self?.tab = .sentinel })
         }
-        return SukiAdvice(mood: .happy, title: here ?? "Tout est en ordre",
-                          detail: Suki.present ? "Aucun mot de passe à changer. Je te préviens si ça change." : "Aucun mot de passe à changer.")
+        return SukiAdvice(mood: .happy, title: here ?? L("Tout est en ordre"),
+                          detail: Suki.present ? L("Aucun mot de passe à changer. Je te préviens si ça change.") : L("Aucun mot de passe à changer."))
     }
 
     // MARK: Fin du premier démarrage

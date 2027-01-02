@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Textes de l'app Mac (macos/Sources) : chaque L("…") et N(…) doit avoir sa traduction anglaise et espagnole.
+"""Textes des apps Mac, iPhone et iPad (macos/Sources, ios) : chaque L("…") et N(…) doit avoir sa traduction anglaise et espagnole.
 
     python3 tools/l10n/check-mac.py            liste ce qui manque (code de sortie 1), et les phrases françaises sans L(…)
 """
@@ -9,7 +9,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'mac
 # Textes français voulus : mots reconnus dans une demande, licences, captures, page d'envoi, phrases lues par Xcode.
 APART = {'Captures.swift', 'Intents.swift', 'SukiAsk.swift', 'ThirdPartyNotices.swift', 'ServiceCatalog+Data.swift', 'SecureSend.swift'}
 KEPT = {'importé', 'catégorie:', 'categoría:', '…', 'numéro', 'clé privée', 'clé publique', 'nom du réseau', 'mot de passe du réseau sans fil', 'COFFRE1-…', 'C7-…', 'Aucune',
-        'prénom', 'mot de passe', 'identifiant', 'catégorie'}
+        'prénom', 'mot de passe', 'identifiant', 'catégorie', 'Mis de côté', '« {0} »'}
 
 
 def strings(src):
@@ -61,7 +61,7 @@ def holes(s): return sorted(set(re.findall(r'\{\d\}', s)))
 def main():
     en, es = table('L10n+En.swift'), table('L10n+Es.swift')
     used, bad = set(), 0
-    for folder in ('CoffreKit', 'CoffreMac', 'CoffreAutoFill'):
+    for folder in ('CoffreKit', 'CoffreMac', 'CoffreAutoFill', '../../ios/Shared', '../../ios/asukey', '../../ios/AutoFill'):
         for path in sorted(glob.glob(os.path.join(ROOT, folder, '*.swift'))):
             name = os.path.basename(path)
             if name.startswith('L10n'): continue

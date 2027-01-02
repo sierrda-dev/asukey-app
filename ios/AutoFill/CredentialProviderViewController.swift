@@ -186,8 +186,8 @@ final class AutoFillModel: ObservableObject {
     private func candidates() -> [URL] { [url, LocalCache.exists ? LocalCache.url : nil].compactMap { $0 } }
 
     private var reason: String {
-        if case .register = request { return "Garder une clé d'accès pour \(site)" }
-        return site.isEmpty ? "Remplir avec asukey" : "Te connecter à \(site)"
+        if case .register = request { return L("Garder une clé d'accès pour \(site)") }
+        return site.isEmpty ? L("Remplir avec asukey") : L("Te connecter à \(site)")
     }
 
     func unlockWithBiometry() async {
@@ -200,7 +200,7 @@ final class AutoFillModel: ObservableObject {
             let v = await Task.detached(priority: .userInitiated) { try? Vault.open(url: u, dataKey: key, allowOlder: true) }.value
             if let v { opened(v); return }
         }
-        error = "Coffre introuvable : ouvre l'app asukey une fois pour le préparer."
+        error = L("Coffre introuvable : ouvre l'app asukey une fois pour le préparer.")
     }
 
     func unlock(password: String) async {
@@ -214,7 +214,7 @@ final class AutoFillModel: ObservableObject {
             catch let e as VaultError where e.code == "PASSWORD" { error = e.readable; return }
             catch { last = error }
         }
-        error = last?.readable ?? "Coffre introuvable : ouvre l'app asukey une fois pour le préparer."
+        error = last?.readable ?? L("Coffre introuvable : ouvre l'app asukey une fois pour le préparer.")
     }
 
     private func opened(_ v: Vault) {
@@ -251,7 +251,7 @@ final class AutoFillModel: ObservableObject {
             if let it = items.first(where: { $0.id == id }) { choose(it) }
         case .passkey(_, let wanted?):
             if let hit = passkeys.first(where: { $0.record.credentialID == wanted }) { sign(hit.record) }
-            else { error = "Cette clé d'accès n'est plus dans ton coffre." }
+            else { error = L("Cette clé d'accès n'est plus dans ton coffre.") }
         case .register(let creation): register(creation)
         default: break
         }
@@ -304,13 +304,13 @@ final class AutoFillModel: ObservableObject {
     }
 
     private func register(_ c: PasskeyCreation) {
-        guard c.supported else { error = "Ce site demande un type de clé d'accès qu'asukey ne sait pas créer."; return }
+        guard c.supported else { error = L("Ce site demande un type de clé d'accès qu'asukey ne sait pas créer."); return }
         let mine = Set(items.flatMap { $0.passkeyRecords.compactMap(\.credentialID) })
         guard mine.isDisjoint(with: c.excluded) else { answer(.alreadyRegistered); return }
         do {
             let made = try PasskeyCrypto.create(rpId: c.rpId, userHandle: c.userHandle, userName: c.userName)
             // Déposée avant de répondre au site : une clé que le site connaît est toujours gardée.
-            guard let store = AppGroup.autoFill else { throw VaultError("PASSKEY", "La clé d'accès n'a pas pu être enregistrée.") }
+            guard let store = AppGroup.autoFill else { throw VaultError("PASSKEY", L("La clé d'accès n'a pas pu être enregistrée.")) }
             try store.addPending(made.record, dataKey: dataKey)
             answer(.registration(made, clientDataHash: c.clientDataHash))
         } catch { self.error = error.readable }
@@ -330,10 +330,10 @@ struct AutoFillView: View {
         NavigationStack {
             Group {
                 if !model.hasVault {
-                    ContentUnavailableView("Aucun coffre", systemImage: "lock.rectangle.stack",
-                                           description: Text("Ouvre l'app asukey et choisis ton coffre, puis reviens ici."))
+                    ContentUnavailableView(L("Aucun coffre"), systemImage: "lock.rectangle.stack",
+                                           description: Text(L("Ouvre l'app asukey et choisis ton coffre, puis reviens ici.")))
                 } else if model.unlocked, case .register = model.request {
-                    ContentUnavailableView("Clé d'accès non créée", systemImage: "person.badge.key", description: Text(model.error ?? ""))
+                    ContentUnavailableView(L("Clé d'accès non créée"), systemImage: "person.badge.key", description: Text(model.error ?? ""))
                 } else if model.unlocked {
                     list
                 } else {
@@ -344,7 +344,7 @@ struct AutoFillView: View {
             .navigationTitle("asukey")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Annuler", role: .cancel) { model.cancel() } }
+                ToolbarItem(placement: .cancellationAction) { Button(L("Annuler"), role: .cancel) { model.cancel() } }
             }
         }
     }
@@ -356,19 +356,19 @@ struct AutoFillView: View {
                     Spacer(minLength: 16)
                     LogoMark(size: 96)
                     VStack(spacing: 5) {
-                        Text("asukey est verrouillé").font(.title3.weight(.semibold))
+                        Text(L("asukey est verrouillé")).font(.title3.weight(.semibold))
                         if !purpose.isEmpty { Text(purpose).foregroundStyle(Theme.quiet) }
                     }
                     .multilineTextAlignment(.center)
                     VStack(spacing: 14) {
                         if model.canUseBiometry {
                             Button { Task { await model.unlockWithBiometry() } } label: {
-                                Label("Déverrouiller avec \(Keychain.biometryName)", systemImage: Keychain.biometrySymbol)
+                                Label(L("Déverrouiller avec \(Keychain.biometryName)"), systemImage: Keychain.biometrySymbol)
                             }
                             .buttonStyle(AnswerButton(main: true))
                         }
                         HStack(spacing: 0) {
-                            SecureField("Mot de passe maître", text: $password)
+                            SecureField(L("Mot de passe maître"), text: $password)
                                 .focused($focused)
                                 .submitLabel(.go)
                                 .onSubmit { Task { await model.unlock(password: password); password = "" } }
@@ -379,7 +379,7 @@ struct AutoFillView: View {
                             .foregroundStyle(password.isEmpty ? Theme.quiet : Theme.accent)
                             .disabled(model.busy || password.isEmpty)
                             .padding(.trailing, -12)
-                            .accessibilityLabel("Déverrouiller")
+                            .accessibilityLabel(L("Déverrouiller"))
                         }
                         .modifier(PillField(on: focused))
                     }
@@ -402,9 +402,9 @@ struct AutoFillView: View {
     private var purpose: String {
         let site = model.site
         switch model.request {
-        case .register(let c): return c.userName.isEmpty ? "Pour garder une clé d'accès de \(site)" : "Pour garder la clé d'accès de \(c.userName) sur \(site)"
-        case .code: return site.isEmpty ? "Pour choisir un code 2FA" : "Pour le code 2FA de \(site)"
-        default: return site.isEmpty ? "" : "Pour te connecter à \(site)"
+        case .register(let c): return c.userName.isEmpty ? L("Pour garder une clé d'accès de \(site)") : L("Pour garder la clé d'accès de \(c.userName) sur \(site)")
+        case .code: return site.isEmpty ? L("Pour choisir un code 2FA") : L("Pour le code 2FA de \(site)")
+        default: return site.isEmpty ? "" : L("Pour te connecter à \(site)")
         }
     }
 
@@ -419,8 +419,8 @@ struct AutoFillView: View {
                     HStack(alignment: .top, spacing: 12) {
                         Image(systemName: "exclamationmark.triangle").font(.title2).foregroundStyle(Theme.alert)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Site peut-être trompeur").font(.headline)
-                            Text("\(page) n'est pas \(hit.site). \(hit.message) Ne remplis rien si tu n'es pas sûr de l'adresse.")
+                            Text(L("Site peut-être trompeur")).font(.headline)
+                            Text(L("\(page) n'est pas \(hit.site). \(hit.message) Ne remplis rien si tu n'es pas sûr de l'adresse."))
                                 .font(.subheadline).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -447,28 +447,28 @@ struct AutoFillView: View {
                         }
                         .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
-                } header: { GroupTitle("Clés d'accès") }
+                } header: { GroupTitle(L("Clés d'accès")) }
             }
             if !suggested.isEmpty {
-                Section { ForEach(suggested) { row($0) } } header: { GroupTitle(model.hosts.first.map { "Pour \($0)" } ?? "Suggestions") }
+                Section { ForEach(suggested) { row($0) } } header: { GroupTitle(model.hosts.first.map { L("Pour \($0)") } ?? L("Suggestions")) }
             }
             if !others.isEmpty {
-                Section { ForEach(others) { row($0) } } header: { GroupTitle(suggested.isEmpty && keys.isEmpty ? "Tous tes identifiants" : "Autres identifiants") }
+                Section { ForEach(others) { row($0) } } header: { GroupTitle(suggested.isEmpty && keys.isEmpty ? L("Tous tes identifiants") : L("Autres identifiants")) }
             }
         }
         .quietList()
         .overlay {
             if keys.isEmpty && filtered.isEmpty {
-                ContentUnavailableView(query.isEmpty ? "Rien pour ce site" : "Aucun résultat", systemImage: "magnifyingglass")
+                ContentUnavailableView(query.isEmpty ? L("Rien pour ce site") : L("Aucun résultat"), systemImage: "magnifyingglass")
             }
         }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Rechercher")
-        .confirmationDialog("Remplir sur ce site ?", isPresented: Binding(get: { risky != nil }, set: { if !$0 { risky = nil } }),
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L("Rechercher"))
+        .confirmationDialog(L("Remplir sur ce site ?"), isPresented: Binding(get: { risky != nil }, set: { if !$0 { risky = nil } }),
                             titleVisibility: .visible, presenting: risky) { item in
-            Button("Remplir quand même", role: .destructive) { model.choose(item) }
-            Button("Annuler", role: .cancel) {}
+            Button(L("Remplir quand même"), role: .destructive) { model.choose(item) }
+            Button(L("Annuler"), role: .cancel) {}
         } message: { item in
-            Text("« \(item.title) » est enregistré pour \(item.host), pas pour \(model.hosts.first ?? "ce site"). Un site qui imite un autre sert souvent à voler des mots de passe.")
+            Text(L("« \(item.title) » est enregistré pour \(item.host), pas pour \(model.hosts.first ?? L("ce site")). Un site qui imite un autre sert souvent à voler des mots de passe."))
         }
     }
 

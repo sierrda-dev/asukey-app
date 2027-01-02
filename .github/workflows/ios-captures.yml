@@ -4,14 +4,23 @@ name: Captures iPhone
 
 on:
   workflow_dispatch:
+    inputs:
+      language:
+        description: Langue de l'app
+        type: choice
+        options: [fr, en, es]
+        default: fr
   pull_request:
     paths: ['ios/**', '.github/workflows/ios-captures.yml']
 
 permissions:
   contents: read
 
+env:
+  ASUKEY_LANG: ${{ inputs.language || 'fr' }}
+
 concurrency:
-  group: ios-captures-${{ github.ref }}
+  group: ios-captures-${{ github.ref }}-${{ inputs.language }}
   cancel-in-progress: true
 
 jobs:

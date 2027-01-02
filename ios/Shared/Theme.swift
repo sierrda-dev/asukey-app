@@ -117,17 +117,17 @@ enum Theme {
     /// Libellé au pluriel, comme dans la barre latérale de Windows.
     static func plural(_ c: Category) -> String {
         switch c {
-        case .login: return "Identifiants"
-        case .password: return "Mots de passe"
-        case .card: return "Cartes bancaires"
-        case .identity: return "Identités"
-        case .note: return "Notes sécurisées"
-        case .wifi: return "Wi-Fi"
-        case .bank: return "Comptes bancaires"
-        case .apikey: return "Clés d'API"
-        case .sshkey: return "Clés SSH"
-        case .environment: return "Environnements"
-        case .document: return "Documents"
+        case .login: return L("Identifiants")
+        case .password: return L("Mots de passe")
+        case .card: return L("Cartes bancaires")
+        case .identity: return L("Identités")
+        case .note: return L("Notes sécurisées")
+        case .wifi: return L("Wi-Fi")
+        case .bank: return L("Comptes bancaires")
+        case .apikey: return L("Clés d'API")
+        case .sshkey: return L("Clés SSH")
+        case .environment: return L("Environnements")
+        case .document: return L("Documents")
         }
     }
 
@@ -315,7 +315,7 @@ struct StrengthBadge: View {
         .background(Capsule().fill(tint.opacity(0.12)))
         .fixedSize()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Robustesse : \(s.label)")
+        .accessibilityLabel(L("Robustesse : \(s.label)"))
     }
 }
 

@@ -59,51 +59,51 @@ struct DataSettings: View {
         SoftForm {
             Section {
                 if model.editableVaults.count > 1 {
-                    Picker("Importer dans", selection: $importTarget) {
+                    Picker(L("Importer dans"), selection: $importTarget) {
                         ForEach(model.editableVaults) { Text($0.name).tag($0.id) }
                     }
                 }
-                Button("Importer un fichier…", systemImage: "square.and.arrow.down") { pick(.importFile) }
+                Button(L("Importer un fichier…"), systemImage: "square.and.arrow.down") { pick(.importFile) }
                     .disabled(model.offline)
-            } header: { Text("Importer") } footer: {
-                Text("CXF (format d'échange, JSON), 1Password (.1pux), Bitwarden (JSON non chiffré) ou CSV : Mots de passe d'Apple, Chrome, Firefox, Edge, LastPass, Dashlane, NordPass… Les éléments importés reçoivent le tag « importé ».")
+            } header: { Text(L("Importer")) } footer: {
+                Text(L("CXF (format d'échange, JSON), 1Password (.1pux), Bitwarden (JSON non chiffré) ou CSV : Mots de passe d'Apple, Chrome, Firefox, Edge, LastPass, Dashlane, NordPass… Les éléments importés reçoivent le tag « importé »."))
             }
 
             Section {
-                Button("Exporter en CXF…", systemImage: "arrow.left.arrow.right.square") { confirmCXF = true }
-                Button("Exporter en CSV…", systemImage: "tablecells") { confirmCSV = true }
-            } header: { Text("Exporter") } footer: {
-                Text("CXF, le format d'échange des gestionnaires (FIDO Alliance) : identifiants, clés d'accès, codes 2FA, cartes, Wi-Fi et notes, relu par asukey sur Windows, Mac et Android. CSV : identifiants seulement. Fichiers non chiffrés, à supprimer dès qu'ils ont servi ; les pièces jointes ne sont pas exportées.")
+                Button(L("Exporter en CXF…"), systemImage: "arrow.left.arrow.right.square") { confirmCXF = true }
+                Button(L("Exporter en CSV…"), systemImage: "tablecells") { confirmCSV = true }
+            } header: { Text(L("Exporter")) } footer: {
+                Text(L("CXF, le format d'échange des gestionnaires (FIDO Alliance) : identifiants, clés d'accès, codes 2FA, cartes, Wi-Fi et notes, relu par asukey sur Windows, Mac et Android. CSV : identifiants seulement. Fichiers non chiffrés, à supprimer dès qu'ils ont servi ; les pièces jointes ne sont pas exportées."))
             }
 
             Section {
-                Toggle("Sauvegarde automatique", isOn: $model.autoBackup)
-                NavigationLink("Sauvegardes de cet appareil") { BackupsView().navigationTitle("Sauvegardes") }
-            } header: { Text("Sauvegardes") } footer: {
-                Text("Une fois par jour au déverrouillage, une copie chiffrée du coffre est gardée sur cet appareil (Fichiers › asukey › Sauvegardes), 30 au plus.")
+                Toggle(L("Sauvegarde automatique"), isOn: $model.autoBackup)
+                NavigationLink(L("Sauvegardes de cet appareil")) { BackupsView().navigationTitle(L("Sauvegardes")) }
+            } header: { Text(L("Sauvegardes")) } footer: {
+                Text(L("Une fois par jour au déverrouillage, une copie chiffrée du coffre est gardée sur cet appareil (Fichiers › asukey › Sauvegardes), 30 au plus."))
             }
 
             Section {
-                NavigationLink("Journal d'activité") { AuditLogView() }
-            } footer: { Text("Créations, modifications, partages, imports et sauvegardes, sur tous tes appareils.") }
+                NavigationLink(L("Journal d'activité")) { AuditLogView() }
+            } footer: { Text(L("Créations, modifications, partages, imports et sauvegardes, sur tous tes appareils.")) }
 
             Section {
                 if let v = model.vault, v.isTravelMode {
-                    Label("Mode voyage activé", systemImage: "airplane").foregroundStyle(Theme.warn)
-                    Button("Réintégrer l'archive de voyage…") { pick(.travelArchive) }
+                    Label(L("Mode voyage activé"), systemImage: "airplane").foregroundStyle(Theme.warn)
+                    Button(L("Réintégrer l'archive de voyage…")) { pick(.travelArchive) }
                 } else {
-                    Button("Activer le Mode voyage…", systemImage: "airplane") { confirmTravel = true }
+                    Button(L("Activer le Mode voyage…"), systemImage: "airplane") { confirmTravel = true }
                         .disabled(model.offline)
                 }
-            } header: { Text("Mode voyage") } footer: {
-                Text("Avant de passer une frontière : les coffres non marqués « sûrs pour le voyage » quittent tes appareils, dans une archive chiffrée que tu ranges ailleurs (pCloud, iCloud Drive…). Au retour, réintègre-la.")
+            } header: { Text(L("Mode voyage")) } footer: {
+                Text(L("Avant de passer une frontière : les coffres non marqués « sûrs pour le voyage » quittent tes appareils, dans une archive chiffrée que tu ranges ailleurs (pCloud, iCloud Drive…). Au retour, réintègre-la."))
             }
 
             Section {
-                Button("Créer un kit d'urgence…", systemImage: "doc.text.fill") { confirmKit = true }
+                Button(L("Créer un kit d'urgence…"), systemImage: "doc.text.fill") { confirmKit = true }
                     .disabled(model.offline)
-            } header: { Text("Kit d'urgence") } footer: {
-                Text("Un PDF à imprimer avec une clé de récupération : avec lui et une copie du coffre, tu retrouves ton accès si tu oublies le mot de passe maître (« Mot de passe oublié ? » sur l'écran verrouillé).")
+            } header: { Text(L("Kit d'urgence")) } footer: {
+                Text(L("Un PDF à imprimer avec une clé de récupération : avec lui et une copie du coffre, tu retrouves ton accès si tu oublies le mot de passe maître (« Mot de passe oublié ? » sur l'écran verrouillé)."))
             }
         }
         .onAppear { if importTarget.isEmpty { importTarget = model.vault?.defaultVaultId ?? "" } }
@@ -115,22 +115,22 @@ struct DataSettings: View {
             case .travelArchive: model.endTravel(url)
             }
         }
-        .alert("Import terminé", isPresented: Binding(get: { importReport != nil }, set: { if !$0 { importReport = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(L("Import terminé"), isPresented: Binding(get: { importReport != nil }, set: { if !$0 { importReport = nil } })) {
+            Button(L("OK"), role: .cancel) {}
         } message: { Text(importReport ?? "") }
-        .confirmationDialog("Exporter en clair ?", isPresented: $confirmCSV, titleVisibility: .visible) {
-            Button("Exporter") { owner = OwnerRequest(reason: "Exporter ton coffre en clair") { if let u = model.exportCSV() { share = SharedFile(url: u) } } }
-        } message: { Text("Le fichier CSV contiendra tes identifiants et mots de passe sans chiffrement.") }
-        .confirmationDialog("Exporter en clair ?", isPresented: $confirmCXF, titleVisibility: .visible) {
-            Button("Exporter") { owner = OwnerRequest(reason: "Exporter ton coffre en clair") { if let u = model.exportCXF() { share = SharedFile(url: u) } } }
-        } message: { Text("Le fichier CXF contiendra tes mots de passe, clés d'accès et codes 2FA sans chiffrement.") }
-        .confirmationDialog("Créer un kit d'urgence ?", isPresented: $confirmKit, titleVisibility: .visible) {
-            Button("Créer le kit") { owner = OwnerRequest(reason: "Créer un kit d'urgence") { if let u = model.makeEmergencyKit() { share = SharedFile(url: u) } } }
+        .confirmationDialog(L("Exporter en clair ?"), isPresented: $confirmCSV, titleVisibility: .visible) {
+            Button(L("Exporter")) { owner = OwnerRequest(reason: L("Exporter ton coffre en clair")) { if let u = model.exportCSV() { share = SharedFile(url: u) } } }
+        } message: { Text(L("Le fichier CSV contiendra tes identifiants et mots de passe sans chiffrement.")) }
+        .confirmationDialog(L("Exporter en clair ?"), isPresented: $confirmCXF, titleVisibility: .visible) {
+            Button(L("Exporter")) { owner = OwnerRequest(reason: L("Exporter ton coffre en clair")) { if let u = model.exportCXF() { share = SharedFile(url: u) } } }
+        } message: { Text(L("Le fichier CXF contiendra tes mots de passe, clés d'accès et codes 2FA sans chiffrement.")) }
+        .confirmationDialog(L("Créer un kit d'urgence ?"), isPresented: $confirmKit, titleVisibility: .visible) {
+            Button(L("Créer le kit")) { owner = OwnerRequest(reason: L("Créer un kit d'urgence")) { if let u = model.makeEmergencyKit() { share = SharedFile(url: u) } } }
         } message: {
-            Text("asukey crée une clé de récupération et l'inscrit dans un PDF à imprimer. Range-le en lieu sûr." + (model.vault?.hasRecovery == true ? " L'ancien kit cessera de fonctionner." : ""))
+            Text(L("asukey crée une clé de récupération et l'inscrit dans un PDF à imprimer. Range-le en lieu sûr.") + (model.vault?.hasRecovery == true ? " " + L("L'ancien kit cessera de fonctionner.") : ""))
         }
-        .confirmationDialog("Activer le Mode voyage ?", isPresented: $confirmTravel, titleVisibility: .visible) {
-            Button("Choisir où ranger l'archive…") { owner = OwnerRequest(reason: "Activer le Mode voyage") { pick(.travelFolder) } }
+        .confirmationDialog(L("Activer le Mode voyage ?"), isPresented: $confirmTravel, titleVisibility: .visible) {
+            Button(L("Choisir où ranger l'archive…")) { owner = OwnerRequest(reason: L("Activer le Mode voyage")) { pick(.travelFolder) } }
         } message: { Text(travelText) }
         .ownerCheck($owner)
         .shareSheet($share)
@@ -153,9 +153,9 @@ struct DataSettings: View {
     private var travelText: String {
         guard let v = model.vault else { return "" }
         let p = v.travelPreview()
-        if p.leaving.isEmpty { return "Tous les coffres sont marqués sûrs pour le voyage : rien ne serait retiré. Change ce réglage dans chaque coffre." }
-        if p.keeping.isEmpty { return "Marque d'abord au moins un coffre « sûr pour le voyage » (Réglages › Coffres et partage)." }
-        return "\(p.leaving.count) coffre\(p.leaving.count > 1 ? "s" : "") et \(p.items) élément\(p.items > 1 ? "s" : "") vont quitter tes appareils : \(p.leaving.map(\.name).joined(separator: ", ")). Range l'archive hors de cet appareil, par exemple dans pCloud."
+        if p.leaving.isEmpty { return L("Tous les coffres sont marqués sûrs pour le voyage : rien ne serait retiré. Change ce réglage dans chaque coffre.") }
+        if p.keeping.isEmpty { return L("Marque d'abord au moins un coffre « sûr pour le voyage » (Réglages › Coffres et partage).") }
+        return L("\(N(p.leaving.count, "\(p.leaving.count) coffre", "\(p.leaving.count) coffres")) et \(N(p.items, "\(p.items) élément", "\(p.items) éléments")) vont quitter tes appareils : \(p.leaving.map(\.name).joined(separator: ", ")). Range l'archive hors de cet appareil, par exemple dans pCloud.")
     }
 }
 
@@ -174,15 +174,15 @@ struct BackupsView: View {
                     working = true
                     Task { await model.backupNow(); working = false }
                 } label: {
-                    HStack { Label("Sauvegarder maintenant", systemImage: "externaldrive.badge.plus"); Spacer(); if working { ProgressView() } }
+                    HStack { Label(L("Sauvegarder maintenant"), systemImage: "externaldrive.badge.plus"); Spacer(); if working { ProgressView() } }
                 }
                 .disabled(working)
             }
             let list = model.backups
             if list.isEmpty {
-                Section { Text("Aucune sauvegarde pour l'instant.").foregroundStyle(Theme.quiet) }
+                Section { Text(L("Aucune sauvegarde pour l'instant.")).foregroundStyle(Theme.quiet) }
             } else {
-                Section("\(list.count) sauvegarde\(list.count > 1 ? "s" : "")") {
+                Section(N(list.count, "\(list.count) sauvegarde", "\(list.count) sauvegardes")) {
                     ForEach(list) { b in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
@@ -191,23 +191,23 @@ struct BackupsView: View {
                             }
                             Spacer()
                             Menu {
-                                Button("Restaurer…", systemImage: "clock.arrow.circlepath") { restoring = b }
-                                Button("Partager…", systemImage: "square.and.arrow.up") { share = SharedFile(url: b.url, temporary: false) }
-                                Button("Supprimer", systemImage: "trash", role: .destructive) { model.deleteBackup(b) }
+                                Button(L("Restaurer…"), systemImage: "clock.arrow.circlepath") { restoring = b }
+                                Button(L("Partager…"), systemImage: "square.and.arrow.up") { share = SharedFile(url: b.url, temporary: false) }
+                                Button(L("Supprimer"), systemImage: "trash", role: .destructive) { model.deleteBackup(b) }
                             } label: { Image(systemName: "ellipsis").foregroundStyle(Theme.quiet).frame(width: 44, height: 44).contentShape(Rectangle()) }
-                            .accessibilityLabel("Actions")
+                            .accessibilityLabel(L("Actions"))
                         }
                     }
                 }
             }
         }
-        .confirmationDialog("Restaurer cette sauvegarde ?", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), titleVisibility: .visible) {
-            Button("Restaurer", role: .destructive) {
+        .confirmationDialog(L("Restaurer cette sauvegarde ?"), isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), titleVisibility: .visible) {
+            Button(L("Restaurer"), role: .destructive) {
                 if let b = restoring { Task { await model.restoreBackup(b) } }
                 restoring = nil
             }
         } message: {
-            Text("Le coffre actuel est d'abord sauvegardé, puis remplacé par celui du \(restoring?.date.formatted(date: .abbreviated, time: .shortened) ?? ""). Les modifications faites depuis sur tes autres appareils reviendront à la prochaine synchronisation.")
+            Text(L("Le coffre actuel est d'abord sauvegardé, puis remplacé par celui du \(restoring?.date.formatted(date: .abbreviated, time: .shortened) ?? ""). Les modifications faites depuis sur tes autres appareils reviendront à la prochaine synchronisation."))
         }
         .shareSheet($share)
     }
@@ -238,12 +238,12 @@ struct AuditLogView: View {
             }
             .padding(.vertical, 2)
         }
-        .overlay { if list.isEmpty { ContentUnavailableView("Aucune activité", systemImage: "list.bullet.clipboard") } }
-        .searchable(text: $query, prompt: "Rechercher dans le journal")
-        .navigationTitle("Journal d'activité")
+        .overlay { if list.isEmpty { ContentUnavailableView(L("Aucune activité"), systemImage: "list.bullet.clipboard") } }
+        .searchable(text: $query, prompt: L("Rechercher dans le journal"))
+        .navigationTitle(L("Journal d'activité"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("Exporter", systemImage: "square.and.arrow.up") { if let u = model.exportAudit() { share = SharedFile(url: u) } }
+                Button(L("Exporter"), systemImage: "square.and.arrow.up") { if let u = model.exportAudit() { share = SharedFile(url: u) } }
             }
         }
         .shareSheet($share)
@@ -284,11 +284,11 @@ private struct OwnerCheckModifier: ViewModifier {
                 request = nil
                 Task { await start(r) }
             }
-            .alert("Confirme que c'est toi", isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { r in
-                SecureField("Mot de passe maître", text: $password)
-                if needsSecretKey { TextField("Clé secrète", text: $secretKey).autocorrectionDisabled().textInputAutocapitalization(.characters) }
-                Button("Confirmer") { check(r) }
-                Button("Annuler", role: .cancel) { password = ""; secretKey = "" }
+            .alert(L("Confirme que c'est toi"), isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), presenting: asking) { r in
+                SecureField(L("Mot de passe maître"), text: $password)
+                if needsSecretKey { TextField(L("Clé secrète"), text: $secretKey).autocorrectionDisabled().textInputAutocapitalization(.characters) }
+                Button(L("Confirmer")) { check(r) }
+                Button(L("Annuler"), role: .cancel) { password = ""; secretKey = "" }
             } message: { r in Text(failure ?? r.reason) }
     }
 
@@ -322,7 +322,7 @@ private struct OwnerCheckModifier: ViewModifier {
                     if model.vault === v { r.run() }
                     return
                 }
-                why = "Mot de passe maître incorrect."
+                why = L("Mot de passe maître incorrect.")
             } catch { why = error.readable }
             try? await Task.sleep(for: .milliseconds(350))
             guard model.vault === v else { return }
