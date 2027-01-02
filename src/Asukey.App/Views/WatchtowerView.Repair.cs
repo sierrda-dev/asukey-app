@@ -266,7 +266,10 @@ public sealed partial class WatchtowerView
         var changed = _repairFixed switch { 0 => T("Aucun mot de passe n'a été changé."), 1 => T("1 mot de passe changé."), _ => T("{0} mots de passe changés.", _repairFixed) };
         var back = Suki.PillButton(T("Retour à la Sentinelle"), () => StopRepair(notify: false), height: 44);
         root.Children.Add(Top(clear || _repairFixed > 0 ? Mood.Happy : Mood.Calm, clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), changed, back));
-        root.Children.Add(Blocks(_report.Total - _report.Alerts, _report.Total, _shell.SafeShown));
+        var ok = _report.Total - _report.Alerts;
+        var breached = _report.Breached.Count(id => s.Get(id) != null);
+        var warned = Math.Max(0, _report.Alerts - breached);
+        root.Children.Add(Blocks(ok, warned, breached, _report.Total, _shell.SafeShown));
         Content = Scrolled(root);
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
     }

@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Tools;
@@ -380,37 +380,81 @@ public sealed class ItemDetail : Grid
         if (!pending && problems.Count == 0 || _shell.SukiFolded) return null; // repliée : elle le signale en bas à droite
         var advice = pending ? _shell.PendingAdvice(_it) : _shell.ProblemAdvice(_it, problems[0]);
         var face = _host.Settings.HasSuki;
+        var critical = !pending && problems.Any(p => p is "breached" or "weak" or "reused");
+        var bg = critical ? Theme.AlertBg : Theme.WarnBg;
+        var line = critical ? Theme.AlertLine : Theme.WarnLine;
+        var badgeBg = critical ? Theme.AlertBadgeBg : Theme.WarnBadgeBg;
+        var accentFg = critical ? Theme.Bad : Theme.Warn;
+        var actionBg = Theme.HighContrast ? Theme.AccentFill : Theme.Dark ? accentFg : (critical ? Theme.BadFill : Theme.WarnFill);
+        var actionFg = Theme.HighContrast ? Theme.OnAccentFill : Theme.Dark ? Theme.PillInk : Theme.White;
+        var actionHover = Theme.HighContrast ? Theme.AccentFill : new SolidColorBrush(Theme.Mix(actionBg.Color, actionFg.Color, 0.14));
 
         TextBlock Line(string text, double size, bool strong) => new()
         {
-            Text = text, FontSize = size, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+            Text = text, FontSize = size, Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
         };
         // Un seul problème : son titre et quoi faire. Plusieurs : une liste, du plus grave au moins grave.
         var several = !pending && problems.Count > 1;
         var password = problems.Count > 0 && problems[0] is "breached" or "reused" or "weak" or "old";
-        var text = Ui.V(3, Line(several ? password ? T("Mot de passe à changer") : T("À corriger dans cette fiche") : advice.Title, 17, true));
+        var text = Ui.V(3, Line(several ? password ? T("Mot de passe à changer") : T("À corriger dans cette fiche") : advice.Title, 16, true));
         if (!several || !canEdit) text.Children.Add(Line(advice.Detail, Theme.Body, false));
         AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         if (several || pending)
             foreach (var problem in problems)
             {
-                var row = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-                var dot = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Theme.PillInk, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8.5, 0, 0) };
-                var line = Line(problem == "reused" ? _shell.ProblemAdvice(_it, problem).Title : Sentence(IssueLabel(problem)), Theme.Body, false);
-                Grid.SetColumn(line, 1); row.Children.Add(dot); row.Children.Add(line);
+                var pCritical = problem is "breached" or "weak" or "reused";
+                var row = new Grid { ColumnSpacing = 9, Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+                var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = pCritical ? Theme.Bad : Theme.Warn, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0) };
+                var itemText = Line(problem == "reused" ? _shell.ProblemAdvice(_it, problem).Title : Sentence(IssueLabel(problem)), Theme.Body, false);
+                Grid.SetColumn(itemText, 1); row.Children.Add(dot); row.Children.Add(itemText);
                 text.Children.Add(row);
             }
-        var buttons = Ui.H(4);
-        buttons.Margin = new Thickness(0, 11, 0, 1);
-        if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go, height: 36));
+        var buttons = Ui.H(8);
+        buttons.Margin = new Thickness(0, 12, 0, 1);
+        if (advice is { Action: { } label, Go: { } go })
+        {
+            var act = new Button
+            {
+                Content = label, Height = 34, Padding = new Thickness(16, 0, 16, 1), CornerRadius = Theme.Pill(34),
+                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            };
+            Ui.Paint(act, actionBg, actionHover, actionFg, Theme.HighContrast ? Theme.Ink : null);
+            act.Click += (_, _) => go();
+            buttons.Children.Add(act);
+        }
         if (canEdit && !pending) buttons.Children.Add(IgnoreButton(problems));
         if (buttons.Children.Count > 0) text.Children.Add(buttons);
 
         var block = new SukiPill { Margin = new Thickness(0, 0, 0, 22), Fold = () => _shell.FoldSuki(true) };
-        if (face) block.Wear(advice.Mood, 40, 26, top: 22);
-        block.Pill.CornerRadius = new CornerRadius(30);
-        block.Pill.Padding = new Thickness(face ? block.Room + 4 : 26, 18, 24, 18);
-        block.Pill.Child = text;
+        if (face) block.Wear(advice.Mood, 40, 22, top: 18);
+        block.Pill.Background = bg;
+        block.Pill.BorderBrush = line;
+        block.Pill.BorderThickness = new Thickness(1);
+        block.Pill.CornerRadius = Theme.RadiusCard;
+        if (face)
+        {
+            block.Pill.Padding = new Thickness(block.Room + 4, 16, 20, 16);
+            block.Pill.Child = text;
+        }
+        else
+        {
+            var badge = new Border
+            {
+                Width = 36, Height = 36, CornerRadius = Theme.Tile(36), Background = badgeBg, VerticalAlignment = VerticalAlignment.Top,
+                Child = Ui.Icon(critical ? "\uE7BA" : "\uE946", 17, accentFg),
+            };
+            ((FontIcon)badge.Child).HorizontalAlignment = HorizontalAlignment.Center;
+            ((FontIcon)badge.Child).VerticalAlignment = VerticalAlignment.Center;
+            var layout = new Grid
+            {
+                ColumnSpacing = 14,
+                ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            };
+            layout.Children.Add(badge);
+            Grid.SetColumn(text, 1); layout.Children.Add(text);
+            block.Pill.Padding = new Thickness(18, 16, 20, 16);
+            block.Pill.Child = layout;
+        }
         block.Loaded += (_, _) => { if (App.Window.Suki.TakeReturn() && face) Motion.Pop(block, open: true, 60, fromLeft: true); };
         return block;
     }
@@ -423,7 +467,18 @@ public sealed class ItemDetail : Grid
             _host.Run(IgnoreAlertAsync(id, kind, true));
             _host.NotifyUndo(T("Alerte ignorée."), () => _host.Run(IgnoreAlertAsync(id, kind, false)));
         }
-        if (problems.Count == 1) return Suki.PillButton(T("Ignorer"), () => Ignore(problems[0]), main: false, height: 36);
+        Button Make(Action click)
+        {
+            var b = new Button
+            {
+                Content = T("Ignorer"), Height = 34, Padding = new Thickness(14, 0, 14, 1), CornerRadius = Theme.Pill(34),
+                BorderThickness = new Thickness(1), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center,
+            };
+            Ui.Paint(b, Theme.Surface, Theme.Hover, Theme.Ink, Theme.LayerStroke);
+            b.Click += (_, _) => click();
+            return b;
+        }
+        if (problems.Count == 1) return Make(() => Ignore(problems[0]));
         var menu = new MenuFlyout();
         foreach (var kind in problems)
         {
@@ -431,9 +486,9 @@ public sealed class ItemDetail : Grid
             one.Click += (_, _) => Ignore(kind);
             menu.Items.Add(one);
         }
-        var b = Suki.PillButton(T("Ignorer"), () => { }, main: false, height: 36);
-        b.Flyout = menu;
-        return b;
+        var btn = Make(() => { });
+        btn.Flyout = menu;
+        return btn;
     }
 
     /// <summary>Étoile des favoris : pleine et jaune quand l'élément en fait partie.</summary>

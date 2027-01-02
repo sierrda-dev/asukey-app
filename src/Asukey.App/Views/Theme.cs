@@ -245,8 +245,20 @@ internal static class Theme
     // Couleurs pleines (0.3.1) pour les pastilles et jauges : plus foncées et bien visibles en sombre comme en clair
     // (les couleurs ci-dessus sont faites pour du texte et pâlissent en thème sombre). Texte blanc dessus.
     public static SolidColorBrush GoodFill => Hc(HcText, B(0xFF0F7B0F, 0xFF16A34A));
-    public static SolidColorBrush WarnFill => Hc(HcText, B(0xFFC25E00, 0xFFE07B00));
+    public static SolidColorBrush WarnFill => Hc(HcText, B(0xFF9D5D00, 0xFFE07B00));
     public static SolidColorBrush BadFill => Hc(HcText, B(0xFFC42B1C, 0xFFD13438));
+    // Surfaces et bordures sémantiques douces (alertes de fiche, pastilles de liste, en-tête Sentinelle).
+    public static SolidColorBrush AlertBg => Hc(HcWindow, B(0x14C42B1C, 0x24DC444C));
+    public static SolidColorBrush AlertLine => Hc(HcText, B(0x42C42B1C, 0x4DFF99A4));
+    public static SolidColorBrush AlertBadgeBg => Hc(HcWindow, B(0x22C42B1C, 0x2EFF99A4));
+    public static SolidColorBrush WarnBg => Hc(HcWindow, B(0x1AE08600, 0x1FF7C948));
+    public static SolidColorBrush WarnLine => Hc(HcText, B(0x47E08600, 0x4DF7C948));
+    public static SolidColorBrush WarnBadgeBg => Hc(HcWindow, B(0x29E08600, 0x2EF7C948));
+    public static SolidColorBrush GoodBg => Hc(HcWindow, B(0x1A0F7B0F, 0x226CCB5F));
+    public static SolidColorBrush GoodLine => Hc(HcText, B(0x3D0F7B0F, 0x4D6CCB5F));
+    public static SolidColorBrush HeroBg => Hc(HcWindow, B(0xFFF3F6FD, 0xFF272B35));
+    public static SolidColorBrush HeroLine => Hc(HcText, B(0x1A141E3C, 0x1AFFFFFF));
+    public static SolidColorBrush BlockIdleSoft => Hc(HcGray, B(0xFFD5D9E2, 0xFF3A3E48));
     // Étapes de la sécurité de connexion (0.4.1), une fois configurées : mot de passe orange, 2FA jaune, clé d'accès verte.
     // 1.0.0 : disques pleins, mêmes couleurs en clair et en sombre, coche foncée dessus.
     /// <summary>Clé d'accès sur une fiche (1.0.1) : le violet du logo, et un dégradé qui part de rien, passe par le rose et finit en violet pâle.</summary>

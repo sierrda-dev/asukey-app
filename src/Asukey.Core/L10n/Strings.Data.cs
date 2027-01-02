@@ -1,4 +1,4 @@
-﻿namespace Asukey.Core.L10n;
+namespace Asukey.Core.L10n;
 
 // Fichier généré à partir des textes T("…") de l'application (voir tools/l10n). Le test « traductions » vérifie qu'il est complet.
 public static partial class Strings
@@ -2072,5 +2072,17 @@ public static partial class Strings
         ["Retour au coffre"] = "Back to vault",
         ["Préférences"] = "Preferences",
         ["Voir dans la Sentinelle"] = "See in Watchtower",
+        ["Tous ({0})"] = "All ({0})",
+        ["Fuites ({0})"] = "Breaches ({0})",
+        ["Réutilisés ({0})"] = "Reused ({0})",
+        ["Faibles ({0})"] = "Weak ({0})",
+        ["{0} (filtre actif)"] = "{0} (active filter)",
+        ["{0} en ordre"] = "{0} in order",
+        ["1 faible ou réutilisé"] = "1 weak or reused",
+        ["{0} faibles ou réutilisés"] = "{0} weak or reused",
+        ["1 fuite"] = "1 breach",
+        ["{0} fuites"] = "{0} breaches",
+        ["Coffre chiffré"] = "Encrypted vault",
+        ["Appuie sur Entrée pour Windows Hello, ou saisis ton mot de passe."] = "Press Enter for Windows Hello, or enter your password.",
     };
 }
