@@ -93,19 +93,87 @@ internal static partial class Native
     [LibraryImport("user32.dll", SetLastError = true)]
     private static partial uint SendInput(uint count, [In] Input[] inputs, int size);
 
-    private const uint InputKeyboard = 1, KeyUp = 0x2, KeyUnicode = 0x4;
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool OpenClipboard(nint hWndNewOwner);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseClipboard();
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool EmptyClipboard();
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    private static partial nint GetClipboardData(uint uFormat);
+
+    [LibraryImport("user32.dll")]
+    private static partial short GetAsyncKeyState(int vKey);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    private static partial nint GlobalLock(nint hMem);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GlobalUnlock(nint hMem);
+
+    private const uint InputKeyboard = 1, KeyUp = 0x2, KeyUnicode = 0x4, CfUnicodeText = 13;
+
+    /// <summary>Efface le presse-papiers de façon synchrone s'il contient encore exactement <paramref name="expected"/>.</summary>
+    public static bool ClearClipboardIfEquals(nint hwnd, string expected)
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            if (OpenClipboard(hwnd))
+            {
+                try
+                {
+                    var handle = GetClipboardData(CfUnicodeText);
+                    if (handle == 0) return false;
+                    var ptr = GlobalLock(handle);
+                    if (ptr == 0) return false;
+                    string? current;
+                    try { current = Marshal.PtrToStringUni(ptr); }
+                    finally { GlobalUnlock(handle); }
+                    if (string.Equals(current, expected, StringComparison.Ordinal))
+                        return EmptyClipboard();
+                    return false;
+                }
+                finally { CloseClipboard(); }
+            }
+            Thread.Sleep(25);
+        }
+        return false;
+    }
 
     /// <summary>Tape un texte (caractères Unicode, « \t » = touche Tab, « \n » = Entrée) dans la fenêtre active.</summary>
     public static bool TypeText(string text)
     {
         var list = new List<Input>();
-        foreach (var ch in text)
+        // Relâche les modificateurs physiques (ex. Ctrl+Maj après le raccourci d'appel) pour éviter les collisions.
+        foreach (var mod in new ushort[] { 0x10, 0x11, 0x12, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5, 0x5B, 0x5C })
         {
+            if ((GetAsyncKeyState(mod) & 0x8000) != 0)
+                list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Vk = mod, Flags = KeyUp } } });
+        }
+        for (var i = 0; i < text.Length; i++)
+        {
+            var ch = text[i];
             if (ch is '\t' or '\n')
             {
                 var vk = (ushort)(ch == '\t' ? 0x09 : 0x0D);
                 list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Vk = vk } } });
                 list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Vk = vk, Flags = KeyUp } } });
+                continue;
+            }
+            if (char.IsHighSurrogate(ch) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                var low = text[++i];
+                list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Scan = ch, Flags = KeyUnicode } } });
+                list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Scan = low, Flags = KeyUnicode } } });
+                list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Scan = ch, Flags = KeyUnicode | KeyUp } } });
+                list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Scan = low, Flags = KeyUnicode | KeyUp } } });
                 continue;
             }
             list.Add(new Input { Type = InputKeyboard, U = new InputUnion { Key = new KeybdInput { Scan = ch, Flags = KeyUnicode } } });

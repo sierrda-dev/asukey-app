@@ -46,15 +46,15 @@
         :host { all: initial; }
         ${vars('.p')}
         .p { position: fixed; ${bubble || say ? 'bottom' : 'top'}: 20px; right: 20px; z-index: 2147483647; box-sizing: border-box; width: max-content; max-width: min(${list.length ? '400px' : '700px'}, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow: auto;
-          font: 14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; text-align: left; background: var(--pill); color: var(--pillInk); border-radius: 33px;
-          box-shadow: 0 0 0 1px var(--pillRing), 0 14px 40px rgba(0,0,0,.28); padding: 9px 14px 9px 8px; display: flex; align-items: center; gap: 8px 6px;
+          font: 14px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; text-align: left; background: var(--pill); color: var(--pillInk); border-radius: 12px;
+          box-shadow: 0 0 0 1px var(--pillRing), 0 14px 40px rgba(0,0,0,.28); padding: 10px 12px; display: flex; align-items: center; gap: 8px 6px;
           transform-origin: ${bubble || say ? 'calc(100% - 38px) 100%' : 'calc(100% - 38px) 0'}; animation: pop .28s cubic-bezier(.1,.9,.2,1); }
         @media (max-width: 600px) { .p { right: 12px; flex-wrap: wrap; } .m { flex: 1 1 190px; } }
         @keyframes pop { from { opacity: 0; transform: translateY(${bubble || say ? '16px' : '-16px'}) scale(.96); } }
         @media (prefers-reduced-motion: reduce) { .p { animation: none; } }
-        .face { flex: none; line-height: 0; padding: 6px 8px 6px 14px; cursor: pointer; }
-        .face.logo { padding: 8px 8px 8px 18px; }
-        .m { flex: 0 1 auto; min-width: 0; padding-right: 12px; }
+        .face { flex: none; line-height: 0; padding: 6px 8px 6px 10px; cursor: pointer; }
+        .face.logo { padding: 8px 8px 8px 12px; }
+        .m { flex: 0 1 auto; min-width: 0; padding-right: 10px; }
         .say { flex-wrap: nowrap; } .say .m { flex: 0 1 auto; }
         .from { display: block; font-size: 12px; color: var(--pillInk2); }
         .t { font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
@@ -62,24 +62,27 @@
         .d { font-size: 13px; margin: 1px 0 0; overflow-wrap: anywhere; }
         button { font: inherit; color: inherit; border: 0; cursor: pointer; }
         button:focus-visible { outline: 2px solid var(--pillInk); outline-offset: 2px; }
-        .x { background: transparent; font-size: 20px; line-height: 1; width: 34px; height: 34px; border-radius: 17px; flex: none; }
+        .x { background: transparent; font-size: 18px; line-height: 1; width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
         .x:hover, .b:hover { background: var(--pillHover); }
-        .a { display: flex; flex: none; max-width: 100%; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
-        .b { height: 38px; padding: 0 14px 1px; border-radius: 19px; background: transparent; white-space: nowrap; }
-        .b.primary { background: var(--pillInk); color: var(--pill); font-weight: 600; padding: 0 18px 1px; } .b.primary:hover { background: var(--pillMain); }
+        .a { display: flex; flex: none; max-width: 100%; align-items: center; justify-content: flex-end; gap: 6px; margin-left: auto; }
+        .b { height: 32px; padding: 0 14px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; line-height: 1; font-size: 13px; background: transparent; white-space: nowrap; }
+        .b.primary { background: var(--accent); color: #fff; font-weight: 600; padding: 0 14px; } .b.primary:hover { background: var(--accentHover); }
         .b.link { height: auto; padding: 2px 0; margin-top: 2px; font-size: 13px; color: var(--pillLink); border-radius: 4px; } .b.link:hover { background: transparent; text-decoration: underline; }
-        .many { width: 400px; flex-wrap: wrap; border-radius: 30px; padding: 9px; } .many .m { flex: 1 1 190px; } .many .face { margin-left: -4px; }
+        .many { width: 400px; flex-wrap: wrap; border-radius: 12px; padding: 10px; } .many .m { flex: 1 1 190px; } .many .face { margin-left: -4px; }
         .l { display: flex; flex-direction: column; gap: 2px; flex: 1 0 100%; min-width: 0; }
-        .o { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 50px; border-radius: 25px; padding: 5px 16px 5px 8px; background: transparent; box-sizing: border-box; }
+        .o { display: flex; gap: 12px; align-items: center; text-align: left; width: 100%; min-height: 48px; border-radius: 8px; padding: 6px 12px 6px 8px; background: transparent; box-sizing: border-box; }
         .o:hover, .o:focus-visible { background: var(--pillHover); } .o:focus-visible { outline-offset: -2px; }
         .o > span:last-child { min-width: 0; } .o b, .o small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .o b { font-weight: 600; } .o small { color: var(--pillInk2); font-size: 13px; }
-        .av { width: 36px; height: 36px; border-radius: 12px; font-size: 14px; display: grid; place-items: center; font-weight: 600; flex: none; }
+        .av { width: 36px; height: 36px; border-radius: 8px; font-size: 14px; display: grid; place-items: center; font-weight: 600; flex: none; }
+        .p.worried { box-shadow: 0 0 0 1.5px var(--badFill), 0 14px 40px rgba(0,0,0,.28); }
+        .p.worried .t { color: var(--pillDanger); }
+        .p.worried .b.primary { background: var(--badFill); color: #fff; }
         @media (forced-colors: active) { .p, .b, .x { border: 1px solid ButtonText; } }
       </style>
       <div class="p" role="dialog" aria-label="asukey"><span class="face"></span><div class="m"><div class="t"></div><p class="d"></p></div><button class="x" data-v="cancel">×</button><div class="l"></div><div class="a"></div></div>`);
       const $ = s => root.querySelector(s);
-      $('.p').classList.toggle('many', !!list.length); $('.p').classList.toggle('say', say);
+      $('.p').classList.toggle('many', !!list.length); $('.p').classList.toggle('say', say); $('.p').classList.toggle('worried', mood === 'worried');
       if (withSuki) $('.face').replaceChildren(face(mood, 26)); else { $('.face').classList.add('logo'); markup($('.face'), LOGO); }
       $('.t').textContent = title;
       // La page n'est pas asukey : le nom est toujours écrit quelque part dans la pilule.

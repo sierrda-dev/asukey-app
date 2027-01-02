@@ -142,15 +142,21 @@ public sealed class PasskeyProvider : IPluginHandler
     {
         lock (_gate)
         {
+            _op?.Cancel();
+            _op?.Dispose();
             _op = new CancellationTokenSource(Timeout);
             _opTx = tx;
             return _op;
         }
     }
 
-    private void End()
+    private void End(Guid tx)
     {
-        lock (_gate) { _op?.Dispose(); _op = null; _opTx = Guid.Empty; }
+        lock (_gate)
+        {
+            if (_opTx != tx) return;
+            _op?.Dispose(); _op = null; _opTx = Guid.Empty;
+        }
     }
 
     private static PluginOperationException Cancelled() => new(HResults.NTE_USER_CANCELLED, "annulé");
@@ -205,7 +211,7 @@ public sealed class PasskeyProvider : IPluginHandler
 
     public PlatformCredential MakeCredential(PluginRequest request, MakeCredentialRequest ctap)
     {
-        using var cts = Begin(request.TransactionId);
+        var cts = Begin(request.TransactionId);
         try
         {
             Ctap.CheckRpId(ctap.RpId);
@@ -246,12 +252,12 @@ public sealed class PasskeyProvider : IPluginHandler
             return cred;
         }
         catch (OperationCanceledException) { throw Cancelled(); }
-        finally { End(); }
+        finally { End(request.TransactionId); }
     }
 
     public PlatformAssertion GetAssertion(PluginRequest request, GetAssertionRequest ctap)
     {
-        using var cts = Begin(request.TransactionId);
+        var cts = Begin(request.TransactionId);
         try
         {
             var unlockedNow = EnsureUnlocked(ctap.RpId, cts.Token);
@@ -288,6 +294,6 @@ public sealed class PasskeyProvider : IPluginHandler
             }, cts.Token);
         }
         catch (OperationCanceledException) { throw Cancelled(); }
-        finally { End(); }
+        finally { End(request.TransactionId); }
     }
 }

@@ -190,18 +190,18 @@ internal sealed partial class HomeView : Grid
         Motion.Turn(chevron, open, 12);
 
         var (title, glyph) = NameOf(section);
-        var star = section == HomeLayout.Favorites; // un seul éclat jaune ; le reste de la page est bleu
-        var hue = Theme.AccentHue;
-        var head = new Grid { ColumnSpacing = 12 };
+        var star = section == HomeLayout.Favorites;
+        var head = new Grid { ColumnSpacing = 10 };
         foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) head.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-        head.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = Theme.Pill(32), Background = star ? Theme.Spark : Theme.Solid(hue), Child = Ui.Icon(glyph, 16, star ? Theme.OnSpark : Theme.OnAccentFill) });
-        var name = new TextBlock { Text = title, FontSize = Theme.Body + 1, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center };
+        var leadIcon = Ui.Icon(glyph, 15, star ? Theme.Star : Theme.Muted); leadIcon.VerticalAlignment = VerticalAlignment.Center;
+        head.Children.Add(leadIcon);
+        var name = new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center };
         SetColumn(name, 1); head.Children.Add(name);
         SetColumn(chevron, 2); head.Children.Add(chevron);
         var b = new Button
         {
-            Content = head, MinHeight = 56, Padding = new Thickness(16, 0, 20, 0), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = head, MinHeight = 44, Padding = new Thickness(16, 0, 16, 0), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
         };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
         AutomationProperties.SetName(b, title); AutomationProperties.SetHeadingLevel(b, AutomationHeadingLevel.Level2);
@@ -213,7 +213,9 @@ internal sealed partial class HomeView : Grid
             HomeLayout.Flip(Layout.Folded, section);
             _host.SaveSettings();
         };
-        return new Border { Background = Theme.Wash(hue), BorderBrush = Theme.WashLine(hue), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Child = new StackPanel { Children = { b, panel } } };
+        var rule = Ui.Rule(); rule.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        b.Click += (_, _) => rule.Visibility = panel.IsOpen ? Visibility.Visible : Visibility.Collapsed;
+        return new Border { Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard, Child = new StackPanel { Children = { b, rule, panel } } };
     }
 
     private Button Row(VaultItem it)
@@ -231,10 +233,10 @@ internal sealed partial class HomeView : Grid
         SetColumn(text, 1); g.Children.Add(text);
         var b = new Button
         {
-            Content = g, Height = 56, Padding = new Thickness(10, 0, 10, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, ContextFlyout = ItemMenus.ForRow(_host, _shell, it),
+            Content = g, Height = 54, Padding = new Thickness(10, 0, 10, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, ContextFlyout = ItemMenus.ForRow(_host, _shell, it),
         };
-        Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
+        Ui.Paint(b, Theme.Tonal, Theme.TonalHover, Theme.Ink);
         AutomationProperties.SetName(b, $"{name}, {detail}");
         b.Click += (_, _) => { if (!DragSort.Busy) _shell.OpenItem(id); };
         return b;
@@ -309,7 +311,7 @@ internal sealed partial class HomeView : Grid
         if (time != null) { time.Margin = new Thickness(0, 0, 0, -9); face.Children.Add(time); }
         var b = new Button
         {
-            Content = face, Padding = new Thickness(16, 14, 16, 14), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1),
+            Content = face, Padding = new Thickness(14, 12, 14, 12), CornerRadius = Theme.RadiusCard, BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
@@ -372,13 +374,13 @@ internal sealed partial class HomeView : Grid
     private Grid Tip()
     {
         TextBlock Line(string text, double size, bool strong) => new() { Text = text, FontSize = size, FontWeight = strong ? FontWeights.SemiBold : FontWeights.Normal, Foreground = Theme.IdInk, TextWrapping = TextWrapping.Wrap };
-        var go = Suki.PillButton(T("Installer ou associer"), () => _host.Run(ConnectAsync()));
-        if (!Theme.HighContrast) Ui.Paint(go, Theme.White, new SolidColorBrush(Theme.Parse("#E9E4FF")), new SolidColorBrush(Theme.Parse("#3A2AA8")));
+        var go = Ui.Button(T("Installer ou associer"), () => _host.Run(ConnectAsync()));
+        if (!Theme.HighContrast) Ui.Paint(go, Theme.White, new SolidColorBrush(Theme.Parse("#E9E4FF")), new SolidColorBrush(Theme.Parse("#3A2AA8")), Theme.Transparent);
         go.HorizontalAlignment = HorizontalAlignment.Left; go.Margin = new Thickness(0, 10, 0, 0);
         var text = Ui.V(4, Line(HasFace ? T("Le conseil de Suki") : T("Conseil"), Theme.Caption, true), Line(T("Connecte ton navigateur pour remplir tes identifiants automatiquement."), Theme.BodyLarge, true), go);
-        text.Margin = new Thickness(22, 18, 60, 20);
-        var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = new CornerRadius(20), Children = { text } };
-        var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 36, Height = 36, Padding = new Thickness(0), CornerRadius = Theme.Pill(36), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(6) };
+        text.Margin = new Thickness(20, 16, 56, 18);
+        var g = new Grid { Background = Theme.HighContrast ? Theme.PillFill : Theme.IdFill, CornerRadius = Theme.RadiusCard, Children = { text } };
+        var close = new Button { Content = Ui.Icon("\uE711", 12), Width = 32, Height = 32, Padding = new Thickness(0), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8) };
         Ui.Paint(close, Theme.Transparent, Theme.Soft(Theme.White, 0x2E), Theme.IdInk);
         AutomationProperties.SetName(close, T("Fermer ce conseil")); ToolTipService.SetToolTip(close, T("Fermer ce conseil"));
         close.Click += (_, _) => { Layout.CloseBrowserTip(); _host.SaveSettings(); BuildBody(); };
@@ -401,7 +403,7 @@ internal sealed partial class HomeView : Grid
         var n = _shell.CurrentReport()?.Alerts ?? 0;
         if (n <= 0) return null;
         var label = n == 1 ? T("1 mot de passe à changer") : T("{0} mots de passe à changer", n);
-        var go = Ui.Subtle(T("Voir"), () => _shell.Go("watchtower"));
+        var go = Ui.Tonal(T("Voir"), () => _shell.Go("watchtower"));
         AutomationProperties.SetName(go, T("Voir dans la Sentinelle"));
         var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(16, 12, 16, 12) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -411,7 +413,7 @@ internal sealed partial class HomeView : Grid
         g.Children.Add(text);
         go.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(go, 1); g.Children.Add(go);
-        var wrap = new Border { Background = Theme.Wash(Theme.AccentHue), BorderBrush = Theme.WashLine(Theme.AccentHue), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(20), Child = g };
+        var wrap = new Border { Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard, Child = g };
         return new Grid { Children = { wrap } };
     }
 

@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Settings;
 using Asukey.Core.Security;
@@ -30,7 +30,7 @@ public sealed partial class ShellView : Grid
     private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, Theme.DockBottom) };
 
     // Barre d'outils
-    public TextBox Search { get; } = new() { Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(38, 6, 14, 0), CornerRadius = Theme.Pill(34), FontSize = Theme.Body };
+    public TextBox Search { get; } = new() { Height = 32, MinHeight = 32, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 5, 12, 0), CornerRadius = Theme.RadiusControl, FontSize = Theme.Body };
     private readonly Button _back;
 
     // Liste et fiche
@@ -74,7 +74,17 @@ public sealed partial class ShellView : Grid
     public ShellView(AppHost host, MainWindow window)
     {
         _host = host; _window = window;
-        _factory = new ItemListFactory(IsRowSelected, _multi.Contains, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick, TogglePick);
+        _factory = new ItemListFactory(IsRowSelected, _multi.Contains, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick, TogglePick, (it, what) =>
+        {
+            if (what == "password")
+            {
+                var pw = it.Field("password");
+                if (pw.Length > 0) _host.Copy(pw, it, "password", T("Mot de passe"));
+                return;
+            }
+            var user = it.Field("username") is { Length: > 0 } u ? u : it.Field("email");
+            if (user.Length > 0) _host.Copy(user, it, "username", T("Nom d'utilisateur"));
+        });
         _repeater.ItemTemplate = _factory;
         // Transition de Windows 11 (0.1.9) : la fiche apparaît en glissant légèrement vers le haut à chaque élément ouvert
         // (désactivée d'elle-même quand Windows coupe les animations).
@@ -170,7 +180,7 @@ public sealed partial class ShellView : Grid
         Search.Resources["TextControlBackgroundFocused"] = searchBg;
         Search.BorderBrush = searchBorder; Search.Background = searchBg;
         var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
-        searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(15, 0, 0, 0); searchIcon.IsHitTestVisible = false;
+        searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(12, 0, 0, 0); searchIcon.IsHitTestVisible = false;
         // Quand le bouton utilisé disparaît (changement de page), Windows donne le focus au premier champ venu :
         // la recherche ne doit prendre son contour bleu et s'ouvrir que si on l'a demandée. Clic, tabulation et lecteur d'écran passent.
         Search.GettingFocus += (_, e) =>
@@ -186,7 +196,7 @@ public sealed partial class ShellView : Grid
         Grid.SetColumn(searchBox, 2); top.Children.Add(searchBox);
         InitSuggestions(searchBox);
         var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => { }, accent: true, glyph: "");
-        Ui.AccentResources(newItem, blue: true); // le seul bouton bleu de la fenêtre
+        Ui.AccentResources(newItem, blue: true);
         newItem.Flyout = ActionList.Floating(FillNewItemMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
@@ -209,7 +219,7 @@ public sealed partial class ShellView : Grid
         AutomationProperties.SetHeadingLevel(_listTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         _listTitle.TextWrapping = TextWrapping.NoWrap;
         listHead.Children.Add(_listTitle);
-        _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        _filterButton = new Button { Height = 32, MinHeight = 32, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
         _filterButton.Flyout = ActionList.Floating(FillFilterMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);
@@ -331,7 +341,7 @@ public sealed partial class ShellView : Grid
     /// <summary>Rapport Watchtower à jour, calculé tout de suite s'il le faut (page Watchtower).</summary>
     public WatchtowerReport Report()
     {
-        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive), _host.Breaches); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
+        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive), _host.Breaches, S.Data.Breaches); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
         return _report;
     }
 
@@ -353,11 +363,12 @@ public sealed partial class ShellView : Grid
         _reportInFlight = true;
         var snapshot = session.Items.Where(i => i.IsActive).ToList();
         var breaches = _host.Breaches;
+        var savedBreaches = session.Data.Breaches;
         var ui = DispatcherQueue;
         _ = Task.Run(() =>
         {
             WatchtowerReport? r = null;
-            try { r = Watchtower.Analyse(snapshot, breaches); }
+            try { r = Watchtower.Analyse(snapshot, breaches, savedBreaches); }
             catch (InvalidOperationException) { } // élément modifié pendant l'analyse : une nouvelle analyse suivra
             ui.TryEnqueue(() =>
             {

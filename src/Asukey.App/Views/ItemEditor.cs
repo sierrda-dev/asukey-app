@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Crypto;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
@@ -515,7 +515,7 @@ internal static class ItemEditor
         var tagList = it.Tags.ToList();
         var tagPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         var tagWrap = new ScrollViewer { HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollMode = ScrollMode.Disabled, Content = tagPanel };
-        var tagInput = new TextBox { PlaceholderText = T("Nouveau tag"), Width = 160, Visibility = Visibility.Collapsed, FontSize = Theme.Caption, CornerRadius = Theme.RadiusCard, MinHeight = 28, Padding = new Thickness(10, 3, 10, 0) };
+        var tagInput = new TextBox { PlaceholderText = T("Nouveau tag"), Width = 160, Visibility = Visibility.Collapsed, FontSize = Theme.Caption, CornerRadius = Theme.RadiusControl, MinHeight = 30, Padding = new Thickness(10, 4, 10, 0) };
         Button addTag = null!;
         void RenderTags()
         {
@@ -525,8 +525,8 @@ internal static class ItemEditor
                 var tag = t;
                 var chip = new Button
                 {
-                    Content = Ui.H(6, Ui.Icon("", 11, Theme.Tag), new TextBlock { Text = t, FontSize = Theme.Caption }, Ui.Icon("", 9, Theme.Ink2)),
-                    Padding = new Thickness(10, 4, 10, 4), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+                    Content = Ui.H(6, Ui.Icon("", 11, Theme.Tag), new TextBlock { Text = t, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center }, Ui.Icon("", 9, Theme.Ink2)),
+                    Height = 28, MinHeight = 28, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
                 };
                 Ui.Paint(chip, Theme.Tonal, Theme.TonalHover, Theme.Ink);
                 AutomationProperties.SetName(chip, T("Retirer le tag {0}", t));
@@ -536,7 +536,7 @@ internal static class ItemEditor
             tagPanel.Children.Add(tagInput);
             tagPanel.Children.Add(addTag);
         }
-        addTag = new Button { Content = Ui.H(6, Ui.Icon("", 11, Theme.AccentText), new TextBlock { Text = T("Ajouter un tag"), FontSize = Theme.Body }), Padding = new Thickness(12, 4, 12, 5), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        addTag = new Button { Content = Ui.H(6, Ui.Icon("", 11, Theme.AccentText), new TextBlock { Text = T("Ajouter un tag"), FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center }), Height = 32, MinHeight = 32, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
         Ui.Paint(addTag, Theme.Tonal, Theme.TonalHover, Theme.AccentText);
         addTag.Click += (_, _) => { tagInput.Visibility = Visibility.Visible; addTag.Visibility = Visibility.Collapsed; tagInput.Focus(FocusState.Programmatic); };
         void CommitTag()
@@ -556,14 +556,14 @@ internal static class ItemEditor
 
         /* ---------- Pied : coffre ▾   [Enregistrer] ---------- */
         var vaults = s.Vaults.Where(v => s.CanEdit(v.Id)).ToList();
-        var vaultButton = new Button { Padding = new Thickness(8, 5, 10, 5), MinHeight = 34, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        var vaultButton = new Button { Padding = new Thickness(10, 0, 10, 0), Height = 32, MinHeight = 32, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
         Ui.Paint(vaultButton, Theme.Transparent, Theme.Hover, Theme.Ink);
         void RenderVault()
         {
             var v = vaults.FirstOrDefault(x => x.Id == it.VaultId) ?? vaults.FirstOrDefault();
             if (v != null) it.VaultId = v.Id;
             var dot = Ui.VaultPill(v, 18); dot.VerticalAlignment = VerticalAlignment.Center; // même repère que dans la fiche
-            vaultButton.Content = Ui.H(8, dot, new TextBlock { Text = v?.Name ?? "", FontSize = Theme.Body }, Ui.Icon("", 10, Theme.Ink2));
+            vaultButton.Content = Ui.H(8, dot, new TextBlock { Text = v?.Name ?? "", FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center }, Ui.Icon("", 10, Theme.Ink2));
             AutomationProperties.SetName(vaultButton, T("Coffre : {0}", v?.Name ?? ""));
         }
         var vaultMenu = new MenuFlyout();
@@ -576,7 +576,6 @@ internal static class ItemEditor
         vaultButton.Flyout = vaultMenu;
         RenderVault();
         var save = Ui.Button(T("Enregistrer"), () => { }, accent: true);
-        save.MinHeight = 34; save.CornerRadius = Theme.RadiusControl; save.BorderThickness = new Thickness(0);
         var foot = new Grid { Padding = new Thickness(24, 12, 32, 12), BorderBrush = Theme.Hairline, BorderThickness = new Thickness(0, 1, 0, 0) };
         var footRight = Ui.H(10, vaultButton, save); footRight.HorizontalAlignment = HorizontalAlignment.Right;
         foot.Children.Add(footRight);
@@ -594,7 +593,6 @@ internal static class ItemEditor
         var discardButton = Ui.Button(T("Abandonner"), () => { }, danger: true);
         var keepEditing = Ui.Button(T("Continuer la saisie"), () => { });
         var saveInstead = Ui.Button(T("Enregistrer"), () => { }, accent: true);
-        foreach (var db in new[] { discardButton, keepEditing, saveInstead }) { db.MinHeight = 34; db.CornerRadius = Theme.RadiusControl; }
         var discardButtons = Ui.H(8, discardButton, keepEditing, saveInstead);
         discardButtons.HorizontalAlignment = HorizontalAlignment.Right; discardButtons.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(discardButtons, 1); discardBar.Children.Add(discardButtons);

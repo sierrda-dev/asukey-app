@@ -132,4 +132,58 @@ public static class V042Tests
             Assert.True(s.Get(twin)!.Pending == null, "changé ailleurs");
         }
     }
+
+    [Test("Sentinelle : mots de passe prévisibles (site/identifiant), variantes proches et fuites mémorisées")]
+    public static async Task ContextualNearDuplicateAndSavedBreaches()
+    {
+        var path = Path.Combine(Tmp.Dir(), "Coffre.vault");
+        string predId, simAId, simBId, cleanId;
+        using (var s = VaultSession.Create(path, Tmp.Pw, null))
+        {
+            VaultItem Login(string title, string url, string user, string pw)
+            {
+                var it = s.NewItem(Categories.Login);
+                it.Title = title; it.Fields["url"] = url; it.Fields["username"] = user; it.Fields["password"] = pw;
+                s.Upsert(it);
+                return it;
+            }
+            predId = Login("Cinéma Étoile", "https://etoile.example", "camille.martin@x.fr", "Etoile-94!Super#2026").Id;
+            var userPred = Login("Banque", "https://banque.example", "jean.dupont@x.fr", "Dupont-Securite-9876!").Id;
+            simAId = Login("Service A", "https://a.example", "u", "KryptonVallee#2024!").Id;
+            simBId = Login("Service B", "https://b.example", "u", "KryptonVallee#2025!").Id;
+            cleanId = Login("Coffre Fort", "https://vault.example", "admin", "Q7#vLm2!pR9$wXz4@kT8&nB3").Id;
+
+            var r = Watchtower.Analyse(s.Items);
+            Assert.True(r.Predictable.Contains(predId), "contient le nom du site (sans accent)");
+            Assert.True(r.Predictable.Contains(userPred), "contient le nom d'utilisateur");
+            Assert.False(r.Predictable.Contains(cleanId), "mot de passe aléatoire hors alerte");
+            Assert.True(r.NearDuplicates.Contains(simAId) && r.NearDuplicates.Contains(simBId), "variantes proches détectées");
+            Assert.False(r.Reused.Contains(simAId), "variantes distinctes non classées en réutilisation exacte");
+            Assert.Equal(simBId, Watchtower.SimilarPasswords(s.Items, s.Get(simAId)!).Single().Id, "jumeau proche trouvé");
+            Assert.Equal("Prévisible", ListIssues.Word(r.IssuesFor(predId)), "libellé liste prévisible");
+            Assert.Equal("Similaire", ListIssues.Word(r.IssuesFor(simAId)), "libellé liste similaire");
+            Assert.True(Watchtower.StillNeedsRepair(r, predId) && Watchtower.StillNeedsRepair(r, simAId), "nécessite réparation");
+
+            // Mémorisation chiffrée des fuites confirmées (sans les mots de passe en clair).
+            s.SaveBreaches(new Dictionary<string, int>(StringComparer.Ordinal)
+            {
+                ["KryptonVallee#2025!"] = 42,
+                ["Q7#vLm2!pR9$wXz4@kT8&nB3"] = 0,
+            });
+            Assert.True(s.Data.Breaches != null && s.Data.Breaches.CheckedAt > 0, "horodatage enregistré");
+            Assert.Equal(1, s.Data.Breaches!.Hashes.Count, "seul le mot de passe compromis est mémorisé");
+            Assert.False(File.ReadAllText(path).Contains("KryptonVallee", StringComparison.Ordinal), "coffre chiffré");
+        }
+
+        // Après verrouillage / réouverture : les fuites mémorisées restent signalées hors ligne.
+        using (var s2 = await VaultSession.OpenAsync(path, Tmp.Pw))
+        {
+            var r2 = Watchtower.Analyse(s2.Items, breaches: null, savedBreaches: s2.Data.Breaches);
+            Assert.True(r2.Breached.Contains(simBId), "fuite conservée après réouverture");
+            Assert.False(r2.Breached.Contains(cleanId), "mot de passe sain non signalé");
+            s2.ClearBreaches();
+            Assert.True(s2.Data.Breaches == null, "historique effacé");
+            Assert.False(Watchtower.Analyse(s2.Items, null, s2.Data.Breaches).Breached.Contains(simBId), "plus signalé après effacement");
+        }
+    }
 }

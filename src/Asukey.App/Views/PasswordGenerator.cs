@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Security;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -21,8 +21,8 @@ internal static class PasswordGenerator
     {
         var suggest = new Button
         {
-            Content = Ui.H(8, Ui.Icon("", 15, Theme.AccentText), new TextBlock { Text = T("Créer un nouveau mot de passe"), FontSize = Theme.Body, Foreground = Theme.AccentText }),
-            Padding = new Thickness(12, 7, 14, 7), BorderThickness = new Thickness(0), CornerRadius = Theme.RadiusControl,
+            Content = Ui.H(8, Ui.Icon("", 15, Theme.AccentText), new TextBlock { Text = T("Créer un nouveau mot de passe"), FontSize = Theme.Body, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center }),
+            MinHeight = 32, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, BorderThickness = new Thickness(0), CornerRadius = Theme.RadiusControl,
         };
         Ui.Paint(suggest, Theme.Transparent, Theme.Hover, Theme.AccentText);
         var bubble = new Flyout { Content = suggest, Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft, ShowMode = FlyoutShowMode.Transient };
@@ -64,7 +64,7 @@ internal static class PasswordGenerator
         AutomationProperties.SetName(preview, T("Mot de passe proposé"));
         var bar = new Border { Height = 3, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(2) };
         var barTrack = new Grid { Height = 3, Background = Theme.Line2, Children = { bar } };
-        var box = new Border { CornerRadius = new CornerRadius(14, 14, 4, 4), Background = Theme.Tonal, Child = preview };
+        var box = new Border { CornerRadius = new CornerRadius(8, 8, 2, 2), Background = Theme.Tonal, Child = preview };
         var strengthText = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(2, 4, 0, 0) };
 
         var options = new StackPanel();
@@ -149,18 +149,15 @@ internal static class PasswordGenerator
 
         var flyout = new Flyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
         flyout.FlyoutPresenterStyle = PresenterStyle(new Thickness(16, 14, 16, 10));
-        var cancel = new Button { Content = T("Annuler"), Padding = new Thickness(12, 5, 12, 6), CornerRadius = Theme.RadiusControl };
-        cancel.Click += (_, _) => flyout.Hide();
+        var cancel = Ui.Button(T("Annuler"), () => flyout.Hide());
         var refresh = Ui.IconButton("", T("Générer un autre"), Regenerate, Theme.Ink2);
-        var use = new Button { Content = T("Utiliser"), Padding = new Thickness(14, 5, 14, 6), CornerRadius = Theme.RadiusControl, Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
-        Ui.AccentResources(use);
-        use.Click += (_, _) =>
+        var use = Ui.Button(T("Utiliser"), () =>
         {
             target.Password = current;
             target.PasswordRevealMode = PasswordRevealMode.Visible;
             host.Settings.Generator = Options(); host.SaveSettings();
             flyout.Hide();
-        };
+        }, accent: true);
         var head = new Grid { Margin = new Thickness(0, 0, 0, 12) };
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using Asukey.App.Services;
 using Asukey.Core.Import;
 using Asukey.Core.Model;
@@ -24,9 +24,9 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
     private readonly StackPanel _root = new() { Spacing = 4, Padding = new Thickness(40, 28, 40, 88), MaxWidth = 860, HorizontalAlignment = HorizontalAlignment.Stretch };
     // Rubriques comme dans la barre latérale : icône, espacement et capsule identiques.
     private readonly StackPanel _nav = new() { Spacing = Theme.NavSpacing, Padding = new Thickness(10, 20, 10, 16) };
-    // La capsule grise de la rubrique ouverte (1.0.1), derrière les noms : elle glisse d'une rubrique à l'autre.
-    private readonly Border _mark = new() { Background = Theme.RowSelected, CornerRadius = Theme.Pill(38), VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
-    private readonly Dictionary<string, (Button Button, TextBlock Label)> _links = [];
+    // L'indicateur de la rubrique ouverte : même géométrie Fluent 2 que la barre latérale.
+    private readonly Border _mark = new() { Background = Theme.SideSelected, CornerRadius = Theme.RadiusControl, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
+    private readonly Dictionary<string, (Button Button, TextBlock Label, FontIcon Icon)> _links = [];
     private readonly ScrollViewer _scroll;
     private readonly List<string> _sections = [];
     // Rubriques déjà affichées (0.1.5) : revenir sur une rubrique la réaffiche sans tout reconstruire.
@@ -54,9 +54,9 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         _nav.SizeChanged += (_, _) => MarkSection(glide: false);
         var back = new Button
         {
-            Content = Ui.H(8, Ui.Icon("\uE72B", 14, Theme.AccentText), new TextBlock { Text = T("Retour au coffre"), FontSize = Theme.Body, Foreground = Theme.AccentText }),
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(14, 8, 12, 8), Margin = new Thickness(10, 12, 10, 0), CornerRadius = Theme.Pill(38), BorderThickness = new Thickness(0),
+            Content = Ui.H(8, Ui.Icon("\uE72B", 14, Theme.AccentText), new TextBlock { Text = T("Retour au coffre"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center }),
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center,
+            Height = 34, MinHeight = 34, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(10, 12, 10, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
         };
         Ui.Paint(back, Theme.Transparent, Theme.Hover, Theme.AccentText);
         AutomationProperties.SetName(back, T("Retour au coffre"));
@@ -116,7 +116,7 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             var copyIcon = Ui.Icon("\uE8C8", 14, Theme.Muted);
             var pill = new Button
             {
-                Content = Ui.H(12, text, copyIcon), Padding = new Thickness(14, 7, 12, 8), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1),
+                Content = Ui.H(12, text, copyIcon), MinHeight = 32, Padding = new Thickness(14, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1),
             };
             Ui.Paint(pill, Theme.Surface2, Theme.Hover, Theme.Ink, Theme.Line2);
             pill.Click += (_, _) => _host.CopyPublic(code, T("Code copié"));
@@ -156,10 +156,15 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         BuildNav();
     }
 
-    /// <summary>Rubrique ouverte : son nom en gras, et la capsule qui vient jusqu'à elle.</summary>
+    /// <summary>Rubrique ouverte : son nom en gras, icône accentuée et surbrillance Fluent 2.</summary>
     private void MarkSection(bool glide)
     {
-        foreach (var (name, (_, label)) in _links) label.FontWeight = name == _current ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+        foreach (var (name, (_, label, icon)) in _links)
+        {
+            var selected = name == _current;
+            label.FontWeight = selected ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+            icon.Foreground = selected ? Theme.AccentText : Theme.Muted;
+        }
         if (_current == null || !_links.TryGetValue(_current, out var on) || on.Button.ActualHeight == 0) return;
         var (from, to) = (_mark.Margin.Top, (double)on.Button.ActualOffset.Y);
         var moves = glide && _mark.Visibility == Visibility.Visible && from != to;
@@ -173,8 +178,6 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
         // Mêmes rubriques : seule la capsule bouge, et le clavier garde sa place.
         if (_links.Count == _sections.Count && _sections.All(_links.ContainsKey)) { MarkSection(glide: true); return; }
         _nav.Children.Clear(); _links.Clear();
-        // Rubriques regroupées sous des intertitres : Protection, Données, Application, Avancé, puis « À propos ».
-        // Une rubrique inconnue des groupes va dans Application.
         string? lastGroup = null;
         foreach (var name in _sections.OrderBy(NavOrder))
         {
@@ -185,10 +188,9 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
                 else _nav.Children.Add(new TextBlock { Text = group, FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(12, lastGroup == null ? 0 : 14, 0, 4) });
                 lastGroup = group;
             }
-            // Comme la barre latérale : icône en couleur, nom, rubrique ouverte dans une capsule grise.
-            var icon = Ui.Icon(NavIcon(name), 16, Theme.Glyph(Theme.Hue(Math.Max(0, Array.FindIndex(Sections(), s => s.Name == name)))));
+            var icon = Ui.Icon(NavIcon(name), 16, name == _current ? Theme.AccentText : Theme.Muted);
             icon.HorizontalAlignment = HorizontalAlignment.Left; icon.VerticalAlignment = VerticalAlignment.Center;
-            var label = new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var label = new TextBlock { Text = name, FontSize = Theme.NavText, Foreground = Theme.Ink, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             var inner = new Grid { ColumnSpacing = 12 };
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(20) });
             inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -196,14 +198,14 @@ public sealed partial class SettingsView : UserControl // ScrollViewer est scell
             Grid.SetColumn(label, 1); inner.Children.Add(label);
             var b = new Button
             {
-                Content = inner, Height = Theme.Compact ? 32 : 38, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(14, 0, 12, 0), CornerRadius = Theme.Pill(38), BorderThickness = new Thickness(0),
+                Content = inner, Height = Theme.NavItemHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(12, 0, 10, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
             };
             Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             AutomationProperties.SetName(b, name);
             var target = name;
             b.Click += (_, _) => ShowSection(target);
-            _nav.Children.Add(b); _links[name] = (b, label);
+            _nav.Children.Add(b); _links[name] = (b, label, icon);
         }
         MarkSection(glide: false);
     }

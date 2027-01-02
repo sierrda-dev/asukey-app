@@ -569,5 +569,111 @@
         "content": "$1"
       }
     }
+  },
+  "issuePredictable": {
+    "message": "Previsible"
+  },
+  "issueSimilar": {
+    "message": "Similar"
+  },
+  "popupNoUser": {
+    "message": "Sin usuario"
+  },
+  "sukiPredictable": {
+    "message": "Contiene «$TOK$»",
+    "placeholders": {
+      "tok": {
+        "content": "$1"
+      }
+    }
+  },
+  "sukiPredictableShort": {
+    "message": "Contraseña previsible"
+  },
+  "sukiPredictableText": {
+    "message": "Una contraseña que incluye el nombre del sitio o el usuario es fácil de adivinar."
+  },
+  "sukiSimilar": {
+    "message": "Parecida a la contraseña de $SITE$",
+    "placeholders": {
+      "site": {
+        "content": "$1"
+      }
+    }
+  },
+  "sukiSimilarMany": {
+    "message": "Parecida a otra contraseña"
+  },
+  "sukiSimilarText": {
+    "message": "Las variantes que solo cambian cifras o símbolos se descubren enseguida."
+  },
+  "popupEncryptedBadge": {
+    "message": "Caja fuerte cifrada"
+  },
+  "secTitle": {
+    "message": "Seguridad del inicio de sesión"
+  },
+  "secSimple": {
+    "message": "Acceso sencillo"
+  },
+  "secStrong": {
+    "message": "Acceso reforzado"
+  },
+  "secMax": {
+    "message": "Seguridad máxima"
+  },
+  "secPwTitle": {
+    "message": "Contraseña"
+  },
+  "sec2faTitle": {
+    "message": "Código 2FA"
+  },
+  "secPkTitle": {
+    "message": "Passkey"
+  },
+  "secActive": {
+    "message": "Activo"
+  },
+  "secActivePk": {
+    "message": "Activa"
+  },
+  "secNone": {
+    "message": "Ninguno"
+  },
+  "secNonePk": {
+    "message": "Ninguna"
+  },
+  "secInactive": {
+    "message": "No activado"
+  },
+  "secAvailable": {
+    "message": "Disponible"
+  },
+  "genModeRandom": {
+    "message": "Contraseña"
+  },
+  "genModeMemorable": {
+    "message": "Frase"
+  },
+  "genModePin": {
+    "message": "PIN"
+  },
+  "genLength": {
+    "message": "Longitud"
+  },
+  "genWords": {
+    "message": "Palabras"
+  },
+  "genDigitsCount": {
+    "message": "Cifras"
+  },
+  "genDigits": {
+    "message": "Cifras"
+  },
+  "genSymbols": {
+    "message": "Símbolos"
+  },
+  "autofillBadge2fa": {
+    "message": "2FA"
   }
 }

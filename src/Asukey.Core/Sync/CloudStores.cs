@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
@@ -179,7 +179,10 @@ public sealed class OneDriveStore(HttpClient http, CloudToken token) : CloudStor
             var u = url;
             var o = await JsonAsync(() => new HttpRequestMessage(HttpMethod.Get, u), ct);
             foreach (var n in o["value"]?.AsArray() ?? []) list.Add(Item(n!));
-            url = o["@odata.nextLink"]?.GetValue<string>();
+            var next = o["@odata.nextLink"]?.GetValue<string>();
+            url = next != null && Uri.TryCreate(next, UriKind.Absolute, out var nu)
+                && nu.Scheme == Uri.UriSchemeHttps && nu.Host.Equals("graph.microsoft.com", StringComparison.OrdinalIgnoreCase)
+                ? next : null;
         }
         return list;
     }

@@ -569,5 +569,111 @@
     "content": "$1"
    }
   }
+ },
+ "issuePredictable": {
+  "message": "Prévisible"
+ },
+ "issueSimilar": {
+  "message": "Similaire"
+ },
+ "popupNoUser": {
+  "message": "Sans identifiant"
+ },
+ "sukiPredictable": {
+  "message": "Contient « $TOK$ »",
+  "placeholders": {
+   "tok": {
+    "content": "$1"
+   }
+  }
+ },
+ "sukiPredictableShort": {
+  "message": "Mot de passe prévisible"
+ },
+ "sukiPredictableText": {
+  "message": "Un mot de passe qui reprend le nom du site ou l'identifiant est facile à deviner."
+ },
+ "sukiSimilar": {
+  "message": "Proche du mot de passe de $SITE$",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "sukiSimilarMany": {
+  "message": "Proche d'un autre mot de passe"
+ },
+ "sukiSimilarText": {
+  "message": "Les variantes à chiffres ou symboles sont vite retrouvées."
+ },
+ "popupEncryptedBadge": {
+  "message": "Coffre chiffré"
+ },
+ "secTitle": {
+  "message": "Sécurité de connexion"
+ },
+ "secSimple": {
+  "message": "Connexion simple"
+ },
+ "secStrong": {
+  "message": "Connexion renforcée"
+ },
+ "secMax": {
+  "message": "Connexion maximale"
+ },
+ "secPwTitle": {
+  "message": "Mot de passe"
+ },
+ "sec2faTitle": {
+  "message": "Code 2FA"
+ },
+ "secPkTitle": {
+  "message": "Passkey"
+ },
+ "secActive": {
+  "message": "Actif"
+ },
+ "secActivePk": {
+  "message": "Active"
+ },
+ "secNone": {
+  "message": "Aucun"
+ },
+ "secNonePk": {
+  "message": "Aucune"
+ },
+ "secInactive": {
+  "message": "Non activé"
+ },
+ "secAvailable": {
+  "message": "Disponible"
+ },
+ "genModeRandom": {
+  "message": "Mot de passe"
+ },
+ "genModeMemorable": {
+  "message": "Phrase"
+ },
+ "genModePin": {
+  "message": "PIN"
+ },
+ "genLength": {
+  "message": "Longueur"
+ },
+ "genWords": {
+  "message": "Mots"
+ },
+ "genDigitsCount": {
+  "message": "Chiffres"
+ },
+ "genDigits": {
+  "message": "Chiffres"
+ },
+ "genSymbols": {
+  "message": "Symboles"
+ },
+ "autofillBadge2fa": {
+  "message": "2FA"
  }
 }

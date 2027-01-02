@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using Asukey.App.Services;
 using Asukey.Core.Import;
 using Asukey.Core.Model;
@@ -137,7 +137,7 @@ public sealed partial class SettingsView : UserControl
             var more = new MenuFlyout();
             void MoreItem(string text, Action a) { var mi = new MenuFlyoutItem { Text = text }; mi.Click += (_, _) => a(); more.Items.Add(mi); }
             FrameworkElement WithMore(FrameworkElement main) => more.Items.Count == 0 ? main : Ui.H(6, main,
-                new Button { Content = Ui.Icon("\uE712", 14), Flyout = more, MinHeight = 32, MinWidth = 36, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl });
+                new Button { Content = Ui.Icon("\uE712", 14), Flyout = more, Height = 32, MinHeight = 32, Width = 32, Padding = new Thickness(0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl });
 
             if (id != null && link?.Provider == id)
             {

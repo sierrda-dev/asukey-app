@@ -167,6 +167,7 @@ public static class V0161Tests
         using (var http = new HttpClient(new BytesHandler(setup)))
         {
             var zip = await Asukey.Core.Tools.UpdatePackage.DownloadSetupAsync(info, http, dir);
+            Assert.False(File.Exists(Path.Combine(dir, "setup.exe")), "EXE supprimé après extraction");
             var x = Asukey.Core.Tools.UpdatePackage.Extract(zip, "0.4.3", "x64", Path.Combine(dir, "paquet"));
             Assert.Equal("MSIX-x64", File.ReadAllText(x.MainPackage), "paquet tiré de l'EXE");
         }

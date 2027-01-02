@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Sync;
@@ -142,12 +142,12 @@ public sealed partial class OnboardingView : Grid
     private static T PaintChoice<T>(T b) where T : Button
     {
         b.BorderThickness = new Thickness(1);
-        return Ui.Paint(b, Theme.CardBg, Theme.HighContrast ? Theme.Surface : Theme.QuietTile, Theme.Ink, Theme.Line2);
+        return Ui.Paint(b, Theme.CardBg, Theme.HighContrast ? Theme.Surface : Theme.QuietTile, Theme.Ink, Theme.LayerStroke);
     }
 
     private static T Large<T>(T b, double side) where T : Button
     {
-        b.MinHeight = 48; b.Padding = new Thickness(side, 0, side, 1); b.CornerRadius = Theme.Pill(48);
+        b.MinHeight = 38; b.Padding = new Thickness(Math.Min(side, 20), 0, Math.Min(side, 20), 0); b.VerticalContentAlignment = VerticalAlignment.Center; b.CornerRadius = Theme.RadiusControl;
         b.FontSize = Theme.Body; b.FontWeight = FontWeights.SemiBold;
         return b;
     }
@@ -156,7 +156,7 @@ public sealed partial class OnboardingView : Grid
     private Button Quiet(string label, Action click)
     {
         var b = Ui.LinkButton(label, Free(click));
-        b.MinHeight = 44; b.Padding = new Thickness(14, 0, 14, 1); b.CornerRadius = Theme.Pill(44); b.VerticalAlignment = VerticalAlignment.Center;
+        b.MinHeight = 32; b.Padding = new Thickness(12, 0, 12, 0); b.VerticalContentAlignment = VerticalAlignment.Center; b.CornerRadius = Theme.RadiusControl; b.VerticalAlignment = VerticalAlignment.Center;
         return b;
     }
 
@@ -168,16 +168,16 @@ public sealed partial class OnboardingView : Grid
         return row;
     }
 
-    /// <summary>Champ en capsule, son nom au-dessus. Entrée valide.</summary>
+    /// <summary>Champ Fluent 2, son nom au-dessus. Entrée valide.</summary>
     private static StackPanel Field(string label, Control box, Action enter)
     {
-        box.Height = 52; box.CornerRadius = Theme.Pill(52); box.Padding = new Thickness(20, 15, 12, 0); box.FontSize = Theme.Body;
+        box.Height = 42; box.CornerRadius = Theme.RadiusControl; box.Padding = new Thickness(14, 9, 12, 0); box.FontSize = Theme.Body;
         AutomationProperties.SetName(box, label);
         box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; enter(); } };
         var name = Ui.Styled(label, TextKind.Caption, Theme.Muted);
-        name.Margin = new Thickness(20, 0, 20, 0);
+        name.Margin = new Thickness(2, 0, 2, 0);
         AutomationProperties.SetAccessibilityView(name, AccessibilityView.Raw);
-        return new StackPanel { Spacing = 8, MaxWidth = 440, Children = { name, box } };
+        return new StackPanel { Spacing = 6, MaxWidth = 440, Children = { name, box } };
     }
 
     /// <summary>La question suivante, ou le bilan.</summary>
@@ -246,7 +246,7 @@ public sealed partial class OnboardingView : Grid
             var row = new Button
             {
                 Content = Ui.V(1, Ui.Styled(T("{0} · {1}", provider, file.Name), TextKind.BodyStrong, wrap: false), Ui.Styled(T("Modifié le {0} · {1}", file.LastWriteTime.ToString("d MMMM yyyy, HH:mm", Culture), file.DirectoryName ?? ""), TextKind.Caption, Theme.Muted, wrap: false)),
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, MinHeight = 68, Padding = new Thickness(28, 0, 28, 1), CornerRadius = Theme.Pill(68),
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center, MinHeight = 62, Padding = new Thickness(18, 0, 18, 0), CornerRadius = Theme.RadiusCard,
             };
             PaintChoice(row);
             AutomationProperties.SetName(row, T("{0} · {1}", provider, file.Name));
@@ -373,7 +373,7 @@ public sealed partial class OnboardingView : Grid
         phrase.TextAlignment = TextAlignment.Center; phrase.HorizontalAlignment = HorizontalAlignment.Center;
         var hint = Ui.Styled(T("Un exemple. Note-la sur papier, puis tape-la ici."), TextKind.Caption, Theme.Muted);
         hint.HorizontalAlignment = HorizontalAlignment.Center;
-        var idea = new Border { Background = Theme.CardBg, CornerRadius = new CornerRadius(26), Padding = new Thickness(22, 14, 22, 14), MaxWidth = 440, Visibility = Visibility.Collapsed, Child = Ui.V(4, phrase, hint) };
+        var idea = new Border { Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard, Padding = new Thickness(18, 14, 18, 14), MaxWidth = 440, Visibility = Visibility.Collapsed, Child = Ui.V(4, phrase, hint) };
 
         var name = _profile.FirstName;
         var question = (name.Length is > 0 and <= 14 ? T("Bonjour {0}.", name) : T("Bonjour !")) + " " + T("Quel sera ton mot de passe maître ?");
@@ -605,7 +605,7 @@ public sealed partial class OnboardingView : Grid
             if (rows.Children.Count > 0) rows.Children.Add(Ui.Rule());
             rows.Children.Add(line);
         }
-        var card = new Border { Background = Theme.CardBg, CornerRadius = new CornerRadius(30), Padding = new Thickness(28, 6, 28, 6), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Stretch, Child = rows };
+        var card = new Border { Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard, Padding = new Thickness(20, 6, 20, 6), MaxWidth = 480, HorizontalAlignment = HorizontalAlignment.Stretch, Child = rows };
         var first = _profile.FirstName;
         UIElement answers;
         Control focus;

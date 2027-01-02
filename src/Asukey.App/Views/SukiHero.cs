@@ -30,7 +30,9 @@ internal sealed partial class SukiHero : Grid
 
     public SukiHero()
     {
-        _title.Foreground = _detail.Foreground = Theme.PillInk;
+        var card = !AppSettings.SukiAvailable;
+        _title.Foreground = card ? Theme.Ink : Theme.PillInk;
+        _detail.Foreground = card ? Theme.Muted : Theme.PillInk;
         _title.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetHeadingLevel(_title, AutomationHeadingLevel.Level1);
         AutomationProperties.SetLiveSetting(_title, AutomationLiveSetting.Polite);
@@ -40,11 +42,11 @@ internal sealed partial class SukiHero : Grid
         _pill = new Border
         {
             Height = NapHeight, VerticalAlignment = VerticalAlignment.Top,
-            Background = Theme.PillFill, BorderBrush = Theme.PillLine, BorderThickness = new Thickness(1), CornerRadius = Theme.Pill(NapHeight), Child = _text,
+            Background = card ? Theme.CardBg : Theme.PillFill, BorderBrush = card ? Theme.LayerStroke : Theme.PillLine, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard, Child = _text,
         };
-        _pill.SizeChanged += (_, e) => _pill.CornerRadius = Theme.Pill(Math.Min(e.NewSize.Height, Tall));
+        if (!card) _pill.SizeChanged += (_, e) => _pill.CornerRadius = Theme.Pill(Math.Min(e.NewSize.Height, Tall));
         _stage = new Grid { Width = NapWidth, MaxWidth = WideMax, HorizontalAlignment = HorizontalAlignment.Center, Children = { _pill, _face } };
-        if (!AppSettings.SukiAvailable)
+        if (card)
         {
             _logo = new Image { Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Square44x44Logo.targetsize-256.png"))), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             AutomationProperties.SetAccessibilityView(_logo, AccessibilityView.Raw);

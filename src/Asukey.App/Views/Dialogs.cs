@@ -1,4 +1,4 @@
-﻿using Asukey.Core.Security;
+using Asukey.Core.Security;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using static Asukey.Core.L10n.Strings;
@@ -13,7 +13,7 @@ internal static class Dialogs
     /// <summary>Une fenêtre est ouverte par-dessus la page : les raccourcis de la fiche attendent (1.0.1).</summary>
     internal static bool IsOpen => Gate.CurrentCount == 0;
 
-    public static async Task<ContentDialogResult> ShowAsync(ContentDialog d)
+    public static async Task<ContentDialogResult> ShowAsync(ContentDialog d, CancellationToken ct = default)
     {
         d.XamlRoot ??= App.Window.Root.XamlRoot;
         d.RequestedTheme = App.Window.Root.ActualTheme;
@@ -23,8 +23,14 @@ internal static class Dialogs
         // Ne pas écraser un DefaultButton déjà choisi (ex. Close pour une confirmation destructive).
         if (d.DefaultButton == ContentDialogButton.None)
             d.DefaultButton = d.PrimaryButtonText.Length > 0 ? ContentDialogButton.Primary : ContentDialogButton.Close;
-        await Gate.WaitAsync();
-        try { return await d.ShowAsync(); }
+        await Gate.WaitAsync(ct);
+        try
+        {
+            using var reg = ct.CanBeCanceled ? ct.Register(() => d.DispatcherQueue.TryEnqueue(() => { try { d.Hide(); } catch (Exception) { } })) : default;
+            var res = await d.ShowAsync();
+            ct.ThrowIfCancellationRequested();
+            return res;
+        }
         finally { Gate.Release(); }
     }
 
@@ -53,7 +59,7 @@ internal static class Dialogs
 
     public static async Task ErrorAsync(string text) => await InfoAsync(T("Une erreur est survenue"), text);
 
-    public static async Task<bool> ConfirmAsync(XamlRoot? root, string title, string text, string action, bool destructive = false)
+    public static async Task<bool> ConfirmAsync(XamlRoot? root, string title, string text, string action, bool destructive = false, CancellationToken ct = default)
     {
         var d = new ContentDialog { XamlRoot = root, Title = title, Content = Ui.Text(text), PrimaryButtonText = action, CloseButtonText = T("Annuler") };
         if (destructive)
@@ -61,7 +67,7 @@ internal static class Dialogs
             d.PrimaryButtonStyle = Ui.Style("AccentButtonStyle");
             d.DefaultButton = ContentDialogButton.Close; // Entrée = Annuler, pas l'action destructive
         }
-        return await ShowAsync(d) == ContentDialogResult.Primary;
+        return await ShowAsync(d, ct) == ContentDialogResult.Primary;
     }
 
     public static async Task<string?> PromptAsync(string title, string label, string value = "", bool secret = false, string action = "OK")

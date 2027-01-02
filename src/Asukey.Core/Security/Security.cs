@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Asukey.Core.L10n;
@@ -268,6 +268,10 @@ public sealed class WatchtowerReport
     public List<string> PasskeyAvailable { get; } = [];
     /// <summary>Éléments en double (même site et même identifiant, ou même titre et même mot de passe), 0.1.0.</summary>
     public List<string> Duplicates { get; } = [];
+    /// <summary>Mots de passe contenant le nom du site, du domaine ou l'identifiant.</summary>
+    public List<string> Predictable { get; } = [];
+    /// <summary>Mots de passe très proches d'un autre mot de passe du coffre (variantes à chiffres/symboles).</summary>
+    public List<string> NearDuplicates { get; } = [];
     /// <summary>Alertes ignorées : (élément, type d'alerte).</summary>
     public List<(string Id, string Kind)> Ignored { get; } = [];
     /// <summary>Répartition de la robustesse : Fantastique, Très bon, Bon, Faible, Très faible.</summary>
@@ -277,12 +281,14 @@ public sealed class WatchtowerReport
     public static readonly string[] BucketLabels = ["Fantastique", "Très bon", "Bon", "Faible", "Très faible"];
     /// <summary>Appréciation du score affichée sur le cadran.</summary>
     public string Verdict => Score >= 90 ? "Fantastique" : Score >= 75 ? "Très bon" : Score >= 55 ? "Bon" : Score >= 35 ? "Moyen" : "Faible";
-    public int Alerts => Weak.Union(Reused).Union(Breached).Count();
+    public int Alerts => Weak.Union(Reused).Union(Breached).Union(Predictable).Union(NearDuplicates).Count();
     public IEnumerable<string> IssuesFor(string id)
     {
         if (Breached.Contains(id)) yield return "breached";
         if (Weak.Contains(id)) yield return "weak";
         if (Reused.Contains(id)) yield return "reused";
+        if (Predictable.Contains(id)) yield return "predictable";
+        if (NearDuplicates.Contains(id)) yield return "similar";
         if (TwoFactor.Contains(id)) yield return "twofa";
         if (Insecure.Contains(id)) yield return "insecure";
         if (Old.Contains(id)) yield return "old";
@@ -298,20 +304,30 @@ public static class ListIssues
     {
         var real = issues.Where(x => x != "twofa").ToList();
         if (real.Count == 0) return null;
-        return real.Contains("breached") ? "Fuite" : real.Contains("reused") ? "Réutilisé" : real.Contains("weak") ? "Faible" : "À corriger";
+        return real.Contains("breached") ? "Fuite"
+            : real.Contains("reused") ? "Réutilisé"
+            : real.Contains("weak") ? "Faible"
+            : real.Contains("predictable") ? "Prévisible"
+            : real.Contains("similar") ? "Similaire"
+            : "À corriger";
     }
 }
 
-/// <summary>Étape de la file « Réparer ma sécurité » (0.4.2) : un élément et la raison prioritaire (compromis › réutilisé › faible).</summary>
+/// <summary>Étape de la file « Réparer ma sécurité » (0.4.2) : un élément et la raison prioritaire (compromis › réutilisé › faible › prévisible › similaire).</summary>
 public readonly record struct RepairStep(string Id, string Kind);
 
-public static class Watchtower
+public static partial class Watchtower
 {
     public static readonly string[] TwoFactorSites = ["google.com", "gmail.com", "github.com", "gitlab.com", "microsoft.com", "live.com", "outlook.com", "amazon.fr", "amazon.com", "facebook.com", "instagram.com", "apple.com", "icloud.com", "dropbox.com", "x.com", "twitter.com", "paypal.com", "discord.com", "linkedin.com", "steampowered.com", "epicgames.com", "twitch.tv", "ovh.com", "ovhcloud.com", "proton.me", "cloudflare.com", "wordpress.com", "reddit.com", "nintendo.com", "playstation.com", "xbox.com", "ubisoft.com", "ea.com", "battle.net", "slack.com", "notion.so", "figma.com", "shopify.com", "stripe.com", "brevo.com", "adobe.com", "zoom.us", "binance.com", "coinbase.com", "boursorama.com", "impots.gouv.fr", "ameli.fr"];
 
+    private static readonly HashSet<string> StopTokens = new(["http", "https", "mail", "login", "signin", "auth", "account", "compte", "admin", "user", "example", "test", "localhost", "portal", "espace", "client", "clients", "secure"], StringComparer.Ordinal);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\d+")]
+    private static partial System.Text.RegularExpressions.Regex DigitsRun();
+
     /// <summary>
-    /// File de réparation guidée (0.4.2) : compromis, puis réutilisés, puis faibles. Un élément n'apparaît qu'une fois
-    /// (raison la plus grave). Les éléments illisibles, sans mot de passe ou en lecture seule sont exclus.
+    /// File de réparation guidée (0.4.2) : compromis, puis réutilisés, puis faibles, puis prévisibles et similaires.
+    /// Un élément n'apparaît qu'une fois (raison la plus grave). Les éléments illisibles, sans mot de passe ou en lecture seule sont exclus.
     /// </summary>
     public static List<RepairStep> RepairQueue(WatchtowerReport report, Func<string, VaultItem?> get, Func<string, bool> canEdit)
     {
@@ -329,6 +345,8 @@ public static class Watchtower
         Add(report.Breached, "breached");
         Add(report.Reused.GroupBy(id => get(id)?.Field("password") ?? "").SelectMany(g => g), "reused"); // les comptes qui partagent un mot de passe se suivent
         Add(report.Weak, "weak");
+        Add(report.Predictable, "predictable");
+        Add(report.NearDuplicates, "similar");
         return [.. queue.OrderBy(q => get(q.Id)?.Pending == null)]; // un changement commencé se termine d'abord
     }
 
@@ -336,9 +354,76 @@ public static class Watchtower
     public static List<VaultItem> SamePassword(IEnumerable<VaultItem> items, VaultItem it) =>
         it.Field("password") is { Length: > 0 } pw ? items.Where(x => x.IsActive && x.Id != it.Id && x.Field("password") == pw).ToList() : [];
 
-    /// <summary>L'élément figure-t-il encore parmi les alertes urgentes (compromis / réutilisé / faible) ?</summary>
+    /// <summary>Autres éléments actifs dont le mot de passe est une variante très proche (ex. chiffres de fin différents).</summary>
+    public static List<VaultItem> SimilarPasswords(IEnumerable<VaultItem> items, VaultItem it)
+    {
+        var pw = it.Field("password");
+        if (PasswordStem(pw) is not { } stem) return [];
+        return items.Where(x => x.IsActive && x.Id != it.Id && x.Field("password") is { Length: > 0 } other && other != pw && PasswordStem(other) == stem).ToList();
+    }
+
+    /// <summary>Normalise un texte en minuscules ASCII sans accents.</summary>
+    private static string Fold(string s)
+    {
+        var norm = s.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(norm.Length);
+        foreach (var ch in norm)
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                sb.Append(char.ToLowerInvariant(ch));
+        return sb.ToString();
+    }
+
+    /// <summary>Jetons contextuels issus du titre, du site ou de l'identifiant (≥ 4 caractères, hors mots génériques).</summary>
+    public static string? PredictableToken(VaultItem it, string pw)
+    {
+        if (pw.Length < 4) return null;
+        var lowPw = Fold(pw);
+        IEnumerable<string> SplitTokens(string raw) =>
+            Fold(raw).Split(['.', '-', '_', '@', ' ', '/', ':', '+'], StringSplitOptions.RemoveEmptyEntries);
+
+        var candidates = new List<string>();
+        var host = HostOf(it.Field("url"));
+        if (host.Length > 0)
+        {
+            var labels = host.Split('.');
+            candidates.AddRange(labels.Length >= 2 ? labels[..^1] : labels);
+            foreach (var l in labels.Length >= 2 ? labels[..^1] : labels) candidates.AddRange(l.Split('-'));
+        }
+        candidates.AddRange(SplitTokens(it.Title));
+        var user = it.Field("username");
+        if (user.Length > 0)
+        {
+            var local = user.Contains('@', StringComparison.Ordinal) ? user[..user.IndexOf('@')] : user;
+            candidates.Add(Fold(local));
+            candidates.AddRange(SplitTokens(local));
+        }
+        var email = it.Field("email");
+        if (email.Length > 0)
+        {
+            var local = email.Contains('@', StringComparison.Ordinal) ? email[..email.IndexOf('@')] : email;
+            candidates.Add(Fold(local));
+            candidates.AddRange(SplitTokens(local));
+        }
+        foreach (var tok in candidates)
+            if (tok.Length >= 4 && !StopTokens.Contains(tok) && !tok.All(char.IsAsciiDigit) && lowPw.Contains(tok, StringComparison.Ordinal))
+                return tok;
+        return null;
+    }
+
+    /// <summary>Racine normalisée d'un mot de passe (chiffres remplacés par '#') pour repérer les variantes proches en O(N).</summary>
+    internal static string? PasswordStem(string pw)
+    {
+        if (pw.Length < 6) return null;
+        var folded = Fold(pw);
+        var templated = DigitsRun().Replace(folded, "#").TrimEnd('!', '?', '.', '@', '#', '*', '_', '-');
+        var coreLen = templated.Count(char.IsLetter);
+        return coreLen >= 5 ? templated : null;
+    }
+
+    /// <summary>L'élément figure-t-il encore parmi les alertes urgentes ?</summary>
     public static bool StillNeedsRepair(WatchtowerReport report, string id) =>
-        report.Breached.Contains(id) || report.Reused.Contains(id) || report.Weak.Contains(id);
+        report.Breached.Contains(id) || report.Reused.Contains(id) || report.Weak.Contains(id)
+        || report.Predictable.Contains(id) || report.NearDuplicates.Contains(id);
 
     public static string HostOf(string? url)
     {
@@ -367,14 +452,36 @@ public static class Watchtower
         }
     }
 
+    /// <summary>Indique si une adresse correspond à un service connu pour proposer la double authentification.</summary>
+    public static bool SupportsTwoFactor(string? url)
+    {
+        var h = HostOf(url ?? "");
+        if (h.Length == 0) return false;
+        return Asukey.Core.Tools.ServiceCatalog.ForUrl(url!)?.TwoFactor == true || KnownTwoFactor(h);
+    }
+
+    /// <summary>Indique si une adresse correspond à un service connu pour proposer les clés d'accès (passkeys).</summary>
+    public static bool SupportsPasskey(string? url)
+    {
+        var h = HostOf(url ?? "");
+        if (h.Length == 0) return false;
+        return Asukey.Core.Tools.ServiceCatalog.ForUrl(url!)?.Passkey == true || Asukey.Core.Tools.PasskeyDirectory.ForUrl(url!) != null;
+    }
+
     private static int BucketOf(int bits) => bits >= 100 ? 0 : bits >= 80 ? 1 : bits >= 60 ? 2 : bits >= 40 ? 3 : 4;
 
-    public static WatchtowerReport Analyse(IEnumerable<VaultItem> all, IReadOnlyDictionary<string, int>? breaches = null)
+    public static WatchtowerReport Analyse(IEnumerable<VaultItem> all, IReadOnlyDictionary<string, int>? breaches = null, BreachCache? savedBreaches = null)
     {
         var r = new WatchtowerReport();
         var items = all.Where(i => i.IsActive).ToList();
         var withPw = items.Where(i => i.Category is Categories.Login or Categories.Password or Categories.Wifi && i.Field("password").Length > 0).ToList();
         var counts = withPw.GroupBy(i => i.Field("password")).ToDictionary(g => g.Key, g => g.Count());
+        var stemDistinct = withPw
+            .Select(i => (Pw: i.Field("password"), Stem: PasswordStem(i.Field("password"))))
+            .Where(x => x.Stem != null)
+            .GroupBy(x => x.Stem!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.Pw).Distinct(StringComparer.Ordinal).Count(), StringComparer.Ordinal);
+        var savedSet = savedBreaches is { Hashes.Count: > 0 } ? new HashSet<string>(savedBreaches.Hashes, StringComparer.Ordinal) : null;
         var yearAgo = Clock.Now() - 365L * 86_400_000;
         // Alerte ajoutée sauf si l'utilisateur l'a ignorée pour cet élément.
         void Add(List<string> list, VaultItem it, string kind)
@@ -389,8 +496,12 @@ public static class Watchtower
             r.StrengthBuckets[BucketOf(strength.Bits)]++;
             if (strength.Score < 2) Add(r.Weak, it, "weak");
             if (counts[pw] > 1) Add(r.Reused, it, "reused");
+            if (PredictableToken(it, pw) != null) Add(r.Predictable, it, "predictable");
+            if (PasswordStem(pw) is { } stem && stemDistinct.GetValueOrDefault(stem) > 1) Add(r.NearDuplicates, it, "similar");
             if ((it.PwChanged ?? it.Created) < yearAgo && it.Category != Categories.Wifi) Add(r.Old, it, "old");
-            if (breaches != null && breaches.TryGetValue(pw, out var n) && n > 0) Add(r.Breached, it, "breached");
+            var leakedNow = breaches != null && breaches.TryGetValue(pw, out var n) && n > 0;
+            var leakedBefore = breaches == null && savedSet != null && savedSet.Contains(VaultSession.BreachHash(pw));
+            if (leakedNow || leakedBefore) Add(r.Breached, it, "breached");
         }
         foreach (var it in items)
         {
@@ -415,7 +526,7 @@ public static class Watchtower
                      .Where(g => g.Count() > 1 && !g.Key.Key.EndsWith('|')))
             foreach (var it in g.OrderBy(i => i.Created).Skip(1)) Add(r.Duplicates, it, "duplicate");
         r.Total = withPw.Count;
-        var pen = r.Weak.Count * 3 + r.Reused.Count * 2 + r.Breached.Count * 4 + r.Old.Count * 0.7 + r.TwoFactor.Count * 0.8 + r.Insecure.Count + r.Expiring.Count * 0.5;
+        var pen = r.Weak.Count * 3 + r.Reused.Count * 2 + r.Breached.Count * 4 + r.Predictable.Count * 2 + r.NearDuplicates.Count * 1.5 + r.Old.Count * 0.7 + r.TwoFactor.Count * 0.8 + r.Insecure.Count + r.Expiring.Count * 0.5;
         r.Score = (int)Math.Clamp(Math.Round(100 - pen / Math.Max(1, withPw.Count * 5) * 100), 0, 100);
         return r;
     }

@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Tools;
@@ -87,7 +87,7 @@ public sealed class ItemDetail : Grid
         Grid.SetColumn(placeChevron, 2); placeLine.Children.Add(placeChevron);
         var place = new Button
         {
-            Content = placeLine, Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(-8, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+            Content = placeLine, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(-8, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center,
         };
         Ui.Paint(place, Theme.Transparent, Theme.Hover, Theme.Muted);
         AutomationProperties.SetName(place, T("Emplacement : {0}, coffre {1}", ownerName, vault?.Name ?? ""));
@@ -383,37 +383,87 @@ public sealed class ItemDetail : Grid
         if (!pending && problems.Count == 0 || _shell.SukiFolded) return null; // repliée : elle le signale en bas à droite
         var advice = pending ? _shell.PendingAdvice(_it) : _shell.ProblemAdvice(_it, problems[0]);
         var face = _host.Settings.HasSuki;
+        var critical = !pending && problems.Any(p => p is "breached" or "weak" or "reused");
+        var bg = critical ? Theme.AlertBg : Theme.WarnBg;
+        var line = critical ? Theme.AlertLine : Theme.WarnLine;
+        var badgeBg = critical ? Theme.AlertBadgeBg : Theme.WarnBadgeBg;
+        var accentFg = critical ? Theme.Bad : Theme.Warn;
+        var actionBg = Theme.AccentFill;
+        var actionFg = Theme.OnAccentFill;
+        var actionHover = new SolidColorBrush(Theme.Mix(actionBg.Color, actionFg.Color, 0.14));
 
         TextBlock Line(string text, double size, bool strong) => new()
         {
-            Text = text, FontSize = size, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+            Text = text, FontSize = size, Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
         };
         // Un seul problème : son titre et quoi faire. Plusieurs : une liste, du plus grave au moins grave.
         var several = !pending && problems.Count > 1;
-        var password = problems.Count > 0 && problems[0] is "breached" or "reused" or "weak" or "old";
-        var text = Ui.V(3, Line(several ? password ? T("Mot de passe à changer") : T("À corriger dans cette fiche") : advice.Title, 17, true));
+        var password = problems.Count > 0 && problems[0] is "breached" or "reused" or "weak" or "predictable" or "similar" or "old";
+        var text = Ui.V(3, Line(several ? password ? T("Mot de passe à changer") : T("À corriger dans cette fiche") : advice.Title, 16, true));
         if (!several || !canEdit) text.Children.Add(Line(advice.Detail, Theme.Body, false));
         AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         if (several || pending)
             foreach (var problem in problems)
             {
-                var row = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-                var dot = new Border { Width = 5, Height = 5, CornerRadius = new CornerRadius(2.5), Background = Theme.PillInk, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8.5, 0, 0) };
-                var line = Line(problem == "reused" ? _shell.ProblemAdvice(_it, problem).Title : Sentence(IssueLabel(problem)), Theme.Body, false);
-                Grid.SetColumn(line, 1); row.Children.Add(dot); row.Children.Add(line);
+                var pCritical = problem is "breached" or "weak" or "reused";
+                var row = new Grid { ColumnSpacing = 9, Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+                var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = pCritical ? Theme.Bad : Theme.Warn, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0) };
+                var issueText = problem switch
+                {
+                    "reused" or "predictable" or "similar" => _shell.ProblemAdvice(_it, problem).Title,
+                    _ => Sentence(IssueLabel(problem)),
+                };
+                var itemText = Line(issueText, Theme.Body, false);
+                Grid.SetColumn(itemText, 1); row.Children.Add(dot); row.Children.Add(itemText);
                 text.Children.Add(row);
             }
-        var buttons = Ui.H(4);
-        buttons.Margin = new Thickness(0, 11, 0, 1);
-        if (advice is { Action: { } label, Go: { } go }) buttons.Children.Add(Suki.PillButton(label, go, height: 36));
+        var buttons = Ui.H(8);
+        buttons.Margin = new Thickness(0, 12, 0, 0);
+        if (advice is { Action: { } label, Go: { } go })
+        {
+            var act = new Button
+            {
+                Content = new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center },
+                Height = 32, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), CornerRadius = Theme.RadiusControl,
+                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            Ui.Paint(act, actionBg, actionHover, actionFg, Theme.HighContrast ? Theme.Ink : null);
+            act.Click += (_, _) => go();
+            buttons.Children.Add(act);
+        }
         if (canEdit && !pending) buttons.Children.Add(IgnoreButton(problems));
         if (buttons.Children.Count > 0) text.Children.Add(buttons);
 
         var block = new SukiPill { Margin = new Thickness(0, 0, 0, 22), Fold = () => _shell.FoldSuki(true) };
-        if (face) block.Wear(advice.Mood, 40, 26, top: 22);
-        block.Pill.CornerRadius = new CornerRadius(30);
-        block.Pill.Padding = new Thickness(face ? block.Room + 4 : 26, 18, 24, 18);
-        block.Pill.Child = text;
+        if (face) block.Wear(advice.Mood, 40, 22, top: 18);
+        block.Pill.Background = bg;
+        block.Pill.BorderBrush = line;
+        block.Pill.BorderThickness = new Thickness(1);
+        block.Pill.CornerRadius = Theme.RadiusCard;
+        if (face)
+        {
+            block.Pill.Padding = new Thickness(block.Room + 4, 16, 20, 16);
+            block.Pill.Child = text;
+        }
+        else
+        {
+            var badge = new Border
+            {
+                Width = 36, Height = 36, CornerRadius = Theme.Tile(36), Background = badgeBg, VerticalAlignment = VerticalAlignment.Top,
+                Child = Ui.Icon(critical ? "\uE7BA" : "\uE946", 17, accentFg),
+            };
+            ((FontIcon)badge.Child).HorizontalAlignment = HorizontalAlignment.Center;
+            ((FontIcon)badge.Child).VerticalAlignment = VerticalAlignment.Center;
+            var layout = new Grid
+            {
+                ColumnSpacing = 14,
+                ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            };
+            layout.Children.Add(badge);
+            Grid.SetColumn(text, 1); layout.Children.Add(text);
+            block.Pill.Padding = new Thickness(18, 16, 20, 16);
+            block.Pill.Child = layout;
+        }
         block.Loaded += (_, _) => { if (App.Window.Suki.TakeReturn() && face) Motion.Pop(block, open: true, 60, fromLeft: true); };
         return block;
     }
@@ -446,7 +496,19 @@ public sealed class ItemDetail : Grid
             _host.Run(IgnoreAlertAsync(id, kind, true));
             _host.NotifyUndo(T("Alerte ignorée."), () => _host.Run(IgnoreAlertAsync(id, kind, false)));
         }
-        if (problems.Count == 1) return Suki.PillButton(T("Ignorer"), () => Ignore(problems[0]), main: false, height: 36);
+        Button Make(Action click)
+        {
+            var b = new Button
+            {
+                Content = new TextBlock { Text = T("Ignorer"), FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center },
+                Height = 32, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), CornerRadius = Theme.RadiusControl,
+                BorderThickness = new Thickness(1), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            Ui.Paint(b, Theme.CardBg, Theme.Hover, Theme.Ink, Theme.LayerStroke);
+            b.Click += (_, _) => click();
+            return b;
+        }
+        if (problems.Count == 1) return Make(() => Ignore(problems[0]));
         var menu = new MenuFlyout();
         foreach (var kind in problems)
         {
@@ -454,9 +516,9 @@ public sealed class ItemDetail : Grid
             one.Click += (_, _) => Ignore(kind);
             menu.Items.Add(one);
         }
-        var b = Suki.PillButton(T("Ignorer"), () => { }, main: false, height: 36);
-        b.Flyout = menu;
-        return b;
+        var btn = Make(() => { });
+        btn.Flyout = menu;
+        return btn;
     }
 
     /// <summary>Étoile des favoris : pleine et jaune quand l'élément en fait partie.</summary>
@@ -546,12 +608,21 @@ public sealed class ItemDetail : Grid
             (T("Clé d'accès"), "\uE8D7", hasPk, Theme.StepPasskey, hasPk ? T("En place") : pkOpen ? T("Possible ici") : T("Aucune")),
         };
 
-        // En-tête : le niveau, et ce qu'il veut dire. Le détail complet se lit au survol.
-        var head = Ui.V(1, new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink },
-            new TextBlock { Text = line, FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
+        // En-tête : titre « Sécurité de connexion », pastille de niveau centrée à droite et explication dessous.
+        var sectionLabel = new TextBlock { Text = T("Sécurité de connexion"), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center };
+        var levelChip = Ui.Chip(title,
+            fg: level == 3 ? Theme.Good : level == 2 ? Theme.Warn : Theme.Muted,
+            bg: level == 3 ? Theme.GoodBg : level == 2 ? Theme.WarnBg : Theme.Tonal);
+        levelChip.HorizontalAlignment = HorizontalAlignment.Right;
+        var topRow = new Grid { ColumnSpacing = 12 };
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        topRow.Children.Add(sectionLabel);
+        Grid.SetColumn(levelChip, 1); topRow.Children.Add(levelChip);
+        var head = Ui.V(4, topRow, new TextBlock { Text = line, FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
         ToolTipService.SetToolTip(head, detail);
-        AutomationProperties.SetHeadingLevel(head.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        AutomationProperties.SetName(head.Children[0], T("Sécurité de connexion") + " : " + title);
+        AutomationProperties.SetHeadingLevel(sectionLabel, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        AutomationProperties.SetName(sectionLabel, T("Sécurité de connexion") + " : " + title);
         var signs = new List<FrameworkElement>(); // les icônes, retirées quand la place manque
 
         // Une protection : un trait de sa couleur si elle est en place, son icône, son nom et son état.
@@ -562,7 +633,7 @@ public sealed class ItemDetail : Grid
             var bar = new Border { Height = 4, CornerRadius = Theme.Pill(4), Background = s.On ? s.Color : Theme.IdleBar, Margin = new Thickness(0, 0, 0, 12) };
             var sign = new Border
             {
-                Width = 32, Height = 32, CornerRadius = new CornerRadius(10), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
+                Width = 32, Height = 32, CornerRadius = Theme.RadiusSmall, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
                 Background = hc ? Theme.Transparent : s.On ? Theme.Soft(s.Color, Theme.Dark ? (byte)0x33 : (byte)0x2E) : Theme.Tonal,
                 Child = Ui.Icon(s.Glyph, 16, s.On ? Theme.Ink : isAction ? Theme.AccentText : Theme.Muted),
             };
@@ -581,7 +652,7 @@ public sealed class ItemDetail : Grid
 
             var kind = i == 2 ? "passkey" : "twofa";
             // Le survol déborde de 6 px autour d'elle, qui reste alignée avec les autres.
-            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             if (kind == "passkey" && pkGo is { } go)
             {
@@ -611,7 +682,7 @@ public sealed class ItemDetail : Grid
             return b;
         }
 
-        // Une carte claire, trois colonnes égales (1.0.1) : la ligne du haut se remplit de couleur à mesure que le compte est protégé.
+        // Une carte claire, trois colonnes égales : la ligne du haut se remplit de couleur à mesure que le compte est protégé.
         var track = new Grid { ColumnSpacing = 14, Margin = new Thickness(0, 14, 0, 0) };
         for (var i = 0; i < steps.Length; i++)
         {
@@ -621,8 +692,8 @@ public sealed class ItemDetail : Grid
         }
         var card = new Border
         {
-            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(18, 14, 18, 16), Margin = new Thickness(0, 22, 0, 26), Child = Ui.V(0, head, track),
+            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard,
+            Padding = new Thickness(18, 16, 18, 16), Margin = new Thickness(0, 22, 0, 26), Child = Ui.V(0, head, track),
         };
         card.SizeChanged += (_, e) => { foreach (var sign in signs) sign.Visibility = e.NewSize.Width < 440 ? Visibility.Collapsed : Visibility.Visible; };
         return new StackPanel { Children = { card } };
@@ -631,6 +702,7 @@ public sealed class ItemDetail : Grid
     private static string IssueLabel(string code) => code switch
     {
         "breached" => T("trouvé dans une fuite de données"), "weak" => T("mot de passe faible"), "reused" => T("mot de passe réutilisé"),
+        "predictable" => T("mot de passe prévisible"), "similar" => T("proche d'un autre mot de passe"),
         "twofa" => T("2FA disponible sur ce site"), "insecure" => T("adresse non sécurisée (http)"), "old" => T("plus d'un an sans changement"),
         "expiring" => T("expire bientôt"), "duplicate" => T("doublon d'un autre élément"), _ => code,
     };
@@ -824,8 +896,8 @@ public sealed class ItemDetail : Grid
         if (probe.Count == 0) return null;
         var b = new Button
         {
-            Content = new TextBlock { Text = T("Options"), FontSize = Theme.Body, Foreground = Theme.Ink2 },
-            MinHeight = 32, Padding = new Thickness(12, 0, 12, 0),
+            Content = new TextBlock { Text = T("Options"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+            Height = 32, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0),
             VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
         };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
@@ -1149,10 +1221,10 @@ public sealed class ItemDetail : Grid
         var lit = Math.Clamp(s.Score, 1, 4);
         for (var i = 0; i < 4; i++)
             gauge.Children.Add(new Border { Width = 11, Height = 4, CornerRadius = new CornerRadius(2), Background = i < lit ? fill : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x40 : (byte)0x2A) });
-        var label = new TextBlock { Text = T(s.Label), FontSize = Theme.Caption + 1, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = T(s.Label), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, TextLineBounds = TextLineBounds.Tight };
         var badge = new Border
         {
-            Child = Ui.H(8, label, gauge), Padding = new Thickness(11, 3, 11, 5), CornerRadius = new CornerRadius(14), VerticalAlignment = VerticalAlignment.Center,
+            Child = Ui.H(8, label, gauge), Padding = new Thickness(10, 4, 10, 4), CornerRadius = Theme.Pill(24), VerticalAlignment = VerticalAlignment.Center,
             Background = Theme.HighContrast ? Theme.Transparent : Theme.Soft(fill, Theme.Dark ? (byte)0x33 : (byte)0x1F),
             BorderBrush = Theme.Ink, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
         };
