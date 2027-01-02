@@ -442,6 +442,22 @@ public static partial class Watchtower
         }
     }
 
+    /// <summary>Indique si une adresse correspond à un service connu pour proposer la double authentification.</summary>
+    public static bool SupportsTwoFactor(string? url)
+    {
+        var h = HostOf(url ?? "");
+        if (h.Length == 0) return false;
+        return Asukey.Core.Tools.ServiceCatalog.ForUrl(url!)?.TwoFactor == true || KnownTwoFactor(h);
+    }
+
+    /// <summary>Indique si une adresse correspond à un service connu pour proposer les clés d'accès (passkeys).</summary>
+    public static bool SupportsPasskey(string? url)
+    {
+        var h = HostOf(url ?? "");
+        if (h.Length == 0) return false;
+        return Asukey.Core.Tools.ServiceCatalog.ForUrl(url!)?.Passkey == true || Asukey.Core.Tools.PasskeyDirectory.ForUrl(url!) != null;
+    }
+
     private static int BucketOf(int bits) => bits >= 100 ? 0 : bits >= 80 ? 1 : bits >= 60 ? 2 : bits >= 40 ? 3 : 4;
 
     public static WatchtowerReport Analyse(IEnumerable<VaultItem> all, IReadOnlyDictionary<string, int>? breaches = null, BreachCache? savedBreaches = null)

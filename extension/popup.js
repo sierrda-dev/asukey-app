@@ -28,6 +28,9 @@ const ICONS = { // Lucide, comme dans asukey
   unlink: ['m18.84 12.25 1.72-1.71a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'm5.17 11.75-1.71 1.71a5 5 0 0 0 7.07 7.07l1.71-1.71', 'M8 2v3', 'M2 8h3', 'M16 19v3', 'M19 16h3'],
   key: ['m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4', 'm21 2-9.6 9.6', 'M13 15.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'],
   check: ['M20 6 9 17l-5-5'],
+  alert: ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z', 'M12 9v4', 'M12 17h.01'],
+  shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10'],
+  lock: ['M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z', 'M7 11V7a5 5 0 0 1 10 0v4'],
 };
 function icon(name, size = 18) {
   const make = (n, a) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -82,6 +85,8 @@ function advise(it) {
       breached: ['worried', t('sukiLeak', 'Ce mot de passe a fuité'), t('sukiLeakText', 'Change-le dès maintenant.'), t('sukiChange', 'Le changer')],
       reused: ['curious', a.count === 1 ? t('sukiReused', 'Même mot de passe que $1', a.with) : t('sukiReusedMany', 'Mot de passe utilisé sur plusieurs sites'), t('sukiReusedText', 'Si l\'un des sites fuit, les autres tombent avec.'), t('sukiChange', 'Le changer')],
       weak: ['curious', t('sukiWeak', 'Ce mot de passe est facile à deviner'), t('sukiWeakText', 'asukey peut t\'en proposer un solide.'), t('sukiChange', 'Le changer')],
+      predictable: ['curious', a.token ? t('sukiPredictable', 'Contient « $1 »', a.token) : t('sukiPredictableShort', 'Mot de passe prévisible'), t('sukiPredictableText', 'Un mot de passe qui reprend le nom du site ou l\'identifiant est facile à deviner.'), t('sukiChange', 'Le changer')],
+      similar: ['curious', a.count === 1 ? t('sukiSimilar', 'Proche du mot de passe de $1', a.with) : t('sukiSimilarMany', 'Proche d\'un autre mot de passe'), t('sukiSimilarText', 'Les variantes à chiffres ou symboles sont vite retrouvées.'), t('sukiChange', 'Le changer')],
     }[a.kind] || ['happy', t('sukiOk', 'Rien à signaler ici'), t('sukiOkText', 'Aucun problème repéré sur cet identifiant.')];
     const fold = async () => {
       suki.open = false; drawSuki(); $('#suki .coin')?.focus();
@@ -95,14 +100,21 @@ function advise(it) {
   }
   drawSuki();
 }
-/** Bloc noir en tête de la fiche, comme dans l'application. « Plus tard » le retire jusqu'à la fermeture du navigateur. */
+/** Carte sémantique en tête de la fiche, alignée avec ItemDetail.ProblemBlock dans l'application Windows. */
 function alertCard(it, a, act) {
   if (a.kind === 'ok' || suki.later.includes(it.id)) return;
   const { title, detail, buttons } = suki.advice;
+  const sev = (a.kind === 'breached' || a.kind === 'weak') ? '' : a.kind === 'pending' ? ' info' : ' warn';
+  const badgeIcon = a.kind === 'pending' ? 'shield' : 'alert';
   const later = el('button', { textContent: t('defaultPmNo', 'Plus tard') });
   later.onclick = async () => { $('.alert')?.remove(); $('#detail .btn:not(:disabled), #detail button.f')?.focus(); suki.later.push(it.id); await chrome.storage.session.set({ sukiLater: suki.later }); };
   const go = act && el('button', { className: 'main', textContent: buttons[1][0] }); if (go) go.onclick = buttons[1][1];
-  $('#detail .hero').after(el('section', { className: 'alert' }, el('b', { textContent: title }), el('p', { textContent: detail }), el('div', {}, go || null, later)));
+  $('#detail .hero').after(el('section', { className: 'alert' + sev },
+    el('div', { className: 'alert-ico', ariaHidden: 'true' }, icon(badgeIcon, 15)),
+    el('div', { className: 'alert-body' },
+      el('b', { textContent: title }),
+      el('p', { textContent: detail }),
+      el('div', { className: 'alert-acts' }, go || null, later))));
 }
 
 /* ---------- Menus ---------- */
@@ -189,7 +201,7 @@ function gate(kind) {
       }
       unlock.disabled = false;
     };
-    g.append(el('h2', { textContent: t('popupLocked') }), help, unlock, err);
+    g.append(el('div', { className: 'gate-badge' }, icon('lock', 13), t('popupEncryptedBadge', 'Coffre chiffré')), el('h2', { textContent: t('popupLocked') }), help, unlock, err);
     setTimeout(() => unlock.focus(), 50);
   } else {
     g.append(el('h2', { textContent: t('popupOffline') }), el('p', { textContent: t('popupOfflineHelp', 'L\'extension fonctionne uniquement quand asukey est ouvert sur ton ordinateur.') }));
@@ -215,10 +227,10 @@ async function load() {
     list.append(el('div', { className: 'empty', textContent: $('#q').value.trim() ? t('popupNoResult', 'Aucun résultat.') : mode === 'suggestions' ? t('popupNone') : t('popupEmpty', 'Aucun identifiant.') }));
     select(null); return;
   }
-  const words = { breached: t('issueBreached', 'Fuite'), reused: t('issueReused', 'Réutilisé'), weak: t('issueWeak', 'Faible') }; // comme dans la liste d'asukey
+  const words = { breached: t('issueBreached', 'Fuite'), reused: t('issueReused', 'Réutilisé'), weak: t('issueWeak', 'Faible'), predictable: t('issuePredictable', 'Prévisible'), similar: t('issueSimilar', 'Similaire') }; // comme dans la liste d'asukey
   for (const x of items) {
     const row = el('button', { className: 'row', role: 'option' }, tile(x.title), el('div', {}, el('b', { textContent: x.title }),
-      el('div', { className: 's' }, el('small', { textContent: x.username || '—' }), words[x.issue] ? el('em', { textContent: words[x.issue] }) : null)));
+      el('div', { className: 's' }, el('small', { textContent: x.username || t('popupNoUser', 'Sans identifiant') }), words[x.issue] ? el('em', { className: (x.issue === 'reused' || x.issue === 'predictable' || x.issue === 'similar') ? 'warn' : '' }, el('i'), document.createTextNode(words[x.issue])) : null)));
     row.dataset.id = x.id;
     row.onclick = () => select(x.id);
     row.ondblclick = () => fill(x.id);
@@ -274,18 +286,29 @@ async function select(id) {
   }
   if (it.totp) {
     const spaced = c => c.replace(/^(\d{3})(\d{3})$/, '$1 $2');
+    let period = Math.max(1, it.totp.period || 30);
     const code = el('span', { className: 'v num', textContent: spaced(it.totp.code) }), left = el('span', { className: 'left', textContent: it.totp.left + ' s' });
-    field(t('popupTotp', 'Code 2FA'), code, 'totp', left);
+    const fill = el('div', { className: 'otp-fill' }), track = el('div', { className: 'otp-track', ariaHidden: 'true' }, fill);
+    const syncBar = ms => {
+      const pct = Math.max(0, Math.min(100, (ms / (period * 1000)) * 100));
+      fill.style.width = pct.toFixed(1) + '%';
+      const sec = Math.ceil(ms / 1000);
+      fill.className = 'otp-fill' + (sec <= 4 ? ' crit' : sec <= 8 ? ' low' : '');
+    };
+    syncBar(it.totp.left * 1000);
+    field(t('popupTotp', 'Code 2FA'), el('span', { style: 'display:block' }, code, track), 'totp', left);
     // Le temps restant avance, et le code suivant arrive tout seul.
     let end = Date.now() + it.totp.left * 1000, asking = false;
     otpTimer = setInterval(async () => {
-      const s = Math.ceil((end - Date.now()) / 1000);
-      if (s > 0) { left.textContent = s + ' s'; return; }
+      const ms = end - Date.now(), s = Math.ceil(ms / 1000);
+      if (s > 0) { left.textContent = s + ' s'; syncBar(ms); return; }
       if (asking) return;
       asking = true; const next = await msg('popup/item', { id }); asking = false;
       if (selected !== id) return;
       if (!next.ok || !next.totp) { clearInterval(otpTimer); if (next.error === 'LOCKED') gate('locked'); return; }
+      period = Math.max(1, next.totp.period || period);
       code.textContent = spaced(next.totp.code); left.textContent = next.totp.left + ' s'; end = Date.now() + next.totp.left * 1000;
+      syncBar(next.totp.left * 1000);
     }, 500);
   }
   if (it.passkey) {
@@ -305,9 +328,29 @@ async function select(id) {
   }
 
   const vault = el('div', { className: 'vault' }, el('i', { style: `background:${/^#[0-9a-f]{6}$/i.test(it.vaultColor) ? it.vaultColor : '#0570eb'}` }), el('span', { textContent: it.vault }));
+  const tagsEl = it.tags?.length ? el('div', { className: 'vault-tags' }, ...it.tags.map(tag => el('span', { className: 'tag-pill', textContent: tag }))) : null;
+  let secCard = null;
+  if (it.hasPassword || it.totp || it.passkey) {
+    const hasPw = !!it.hasPassword, has2fa = !!it.totp, hasPk = !!it.passkey;
+    const lvl = hasPk ? [t('secMax', 'Connexion maximale'), ' max'] : (hasPw && has2fa) ? [t('secStrong', 'Connexion renforcée'), ' med'] : [t('secSimple', 'Connexion simple'), ''];
+    const pwStatus = hasPw ? (it.strength?.label || t('secActive', 'Actif')) : t('secNone', 'Aucun');
+    const twoFaStatus = has2fa ? t('secActive', 'Actif') : it.canTwoFactor ? t('secAvailable', 'Disponible') : t('secInactive', 'Non activé');
+    const pkStatus = hasPk ? t('secActivePk', 'Active') : it.canPasskey ? t('secAvailable', 'Disponible') : t('secNonePk', 'Aucune');
+    secCard = el('section', { className: 'sec-card' },
+      el('div', { className: 'sec-head' }, el('span', { className: 'sec-title', textContent: t('secTitle', 'Sécurité de connexion') }), el('span', { className: 'sec-level' + lvl[1], textContent: lvl[0] })),
+      el('div', { className: 'sec-bars', ariaHidden: 'true' },
+        el('i', { className: hasPw ? 'on-pw' : '' }),
+        el('i', { className: has2fa ? 'on-2fa' : '' }),
+        el('i', { className: hasPk ? 'on-pk' : '' })),
+      el('div', { className: 'sec-cols' },
+        el('div', { className: 'sec-col' + (hasPw ? ' ok' : '') }, el('b', { textContent: t('secPwTitle', 'Mot de passe') }), el('span', { textContent: pwStatus })),
+        el('div', { className: 'sec-col' + (has2fa ? ' ok' : it.canTwoFactor ? ' hint' : '') }, el('b', { textContent: t('sec2faTitle', 'Code 2FA') }), el('span', { textContent: twoFaStatus })),
+        el('div', { className: 'sec-col' + (hasPk ? ' ok' : it.canPasskey ? ' hint' : '') }, el('b', { textContent: t('secPkTitle', 'Passkey') }), el('span', { textContent: pkStatus }))));
+  }
   d.replaceChildren(el('div', { className: 'scroll' },
-    el('div', { className: 'hero' }, tile(it.title), el('div', {}, el('h1', { textContent: it.title, title: it.title }), vault), fillBtn),
-    fields.childElementCount ? fields : null));
+    el('div', { className: 'hero' }, tile(it.title), el('div', {}, el('h1', { textContent: it.title, title: it.title }), vault, tagsEl), fillBtn),
+    fields.childElementCount ? fields : null,
+    secCard));
   advise(it);
 }
 
@@ -339,9 +382,53 @@ function colorPw(s) {
   const c = $('#pw'); c.replaceChildren();
   for (const ch of s) c.append(/\d/.test(ch) ? el('i', { textContent: ch }) : /[^\p{L}\p{N}]/u.test(ch) ? el('u', { textContent: ch }) : document.createTextNode(ch));
 }
-let generated = '';
-async function regen() { const r = await msg('generate', {}); if (r.ok) { generated = r.password; colorPw(generated); } }
-$('#genBtn').onclick = async e => { e.stopPropagation(); const g = $('#gen'), open = g.classList.contains('hidden'); closeMenus(); if (open) { await regen(); g.classList.remove('hidden'); $('#genBtn').setAttribute('aria-expanded', 'true'); } };
+let generated = '', genTimer = 0;
+const genOpt = { mode: 'random', length: 20, words: 5, pinLength: 6, digits: true, symbols: true };
+function syncGenUi() {
+  for (const b of document.querySelectorAll('#gen [data-gen-mode]')) b.classList.toggle('on', b.dataset.genMode === genOpt.mode);
+  const sl = $('#genLen'), lbl = $('#genLenLbl'), val = $('#genLenVal'), tog = $('#genToggles');
+  if (genOpt.mode === 'memorable') {
+    lbl.textContent = t('genWords', 'Mots'); sl.min = 3; sl.max = 8; sl.value = genOpt.words; val.textContent = genOpt.words;
+    tog.classList.add('hidden');
+  } else if (genOpt.mode === 'pin') {
+    lbl.textContent = t('genDigitsCount', 'Chiffres'); sl.min = 4; sl.max = 12; sl.value = genOpt.pinLength; val.textContent = genOpt.pinLength;
+    tog.classList.add('hidden');
+  } else {
+    lbl.textContent = t('genLength', 'Longueur'); sl.min = 8; sl.max = 40; sl.value = genOpt.length; val.textContent = genOpt.length;
+    tog.classList.remove('hidden');
+    $('#genDigits').classList.toggle('on', genOpt.digits);
+    $('#genSymbols').classList.toggle('on', genOpt.symbols);
+  }
+}
+function drawGenStr(st) {
+  const box = $('#genStr'); box.replaceChildren();
+  if (!st) { box.className = 'str hidden'; return; }
+  const s = st.score, bars = el('span', { ariaHidden: 'true' });
+  for (let i = 1; i <= 4; i++) bars.append(el('i', { className: i <= Math.max(1, s) ? 'in' : '' }));
+  box.className = 'str' + (s <= 1 ? ' bad' : s === 2 ? ' warn' : '');
+  box.append(st.label, bars);
+}
+async function regen() {
+  const body = { mode: genOpt.mode };
+  if (genOpt.mode === 'random') { body.length = genOpt.length; body.digits = genOpt.digits; body.symbols = genOpt.symbols; }
+  else if (genOpt.mode === 'memorable') body.words = genOpt.words;
+  else body.pinLength = genOpt.pinLength;
+  const r = await msg('generate', body);
+  if (r.ok) { generated = r.password; colorPw(generated); drawGenStr(r.strength); }
+}
+$('#gen').onclick = e => e.stopPropagation();
+for (const b of document.querySelectorAll('#gen [data-gen-mode]')) b.onclick = () => { genOpt.mode = b.dataset.genMode; syncGenUi(); regen(); };
+$('#genLen').oninput = () => {
+  const v = Number($('#genLen').value);
+  $('#genLenVal').textContent = v;
+  if (genOpt.mode === 'memorable') genOpt.words = v;
+  else if (genOpt.mode === 'pin') genOpt.pinLength = v;
+  else genOpt.length = v;
+  clearTimeout(genTimer); genTimer = setTimeout(regen, 70);
+};
+$('#genDigits').onclick = () => { genOpt.digits = !genOpt.digits; syncGenUi(); regen(); };
+$('#genSymbols').onclick = () => { genOpt.symbols = !genOpt.symbols; syncGenUi(); regen(); };
+$('#genBtn').onclick = async e => { e.stopPropagation(); const g = $('#gen'), open = g.classList.contains('hidden'); closeMenus(); if (open) { syncGenUi(); await regen(); g.classList.remove('hidden'); $('#genBtn').setAttribute('aria-expanded', 'true'); } };
 $('#regen').onclick = regen;
 $('#copyPw').onclick = async () => { await navigator.clipboard.writeText(generated).catch(() => {}); closeMenus(); toast(t('popupCopiedPassword', 'Mot de passe copié'), 'away'); };
 

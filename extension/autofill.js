@@ -170,11 +170,14 @@
         .h{display:flex;align-items:center;gap:9px;padding:6px 14px 7px 13px;font-size:13px;color:var(--plateInk2)}
         .h .lg{width:12px;height:18px;flex:none;line-height:0}.h .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .h.say .tt{font-size:15px;font-weight:600;color:var(--plateInk);white-space:normal}
+        .h.say.worried{background:var(--badBg);border:1px solid var(--badLine);border-radius:14px;padding:8px 10px;margin:2px 2px 8px}
+        .h.say.worried .tt{color:var(--bad)}
+        .tag2fa{font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px;background:var(--accentSoft);color:var(--hue0);flex:none;margin-left:auto}
         .h.talk{gap:12px;padding:4px 12px 8px 12px;color:inherit;--pillInk:var(--plateInk);--pill:var(--plate)}.h.talk .lg{width:26px;height:36px;cursor:pointer}.h.talk .tt{white-space:normal;font-weight:600;font-size:15px}
         .h .tx{flex:1;white-space:normal}.d{margin:1px 0 0;font-size:13px;overflow-wrap:anywhere}.m>.d{margin:0 14px 10px;color:var(--plateInk2)}
         .o{display:flex;gap:12px;align-items:center;width:100%;min-height:50px;text-align:left;border:0;border-radius:17px;padding:6px 14px 6px 8px;margin:0;background:transparent;color:inherit;font:inherit;cursor:pointer;box-sizing:border-box}
         .o:hover,.o.sel{background:var(--plateHover)}
-        .o.primary{background:var(--pill);color:var(--pillInk);border-radius:25px}.o.primary:hover,.o.primary.sel{background:color-mix(in srgb,var(--pill) 82%,var(--pillInk))}
+        .o.primary{background:var(--accent);color:#fff;border-radius:25px}.o.primary:hover,.o.primary.sel{background:var(--accentHover)}
         .av{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;font-size:14px;font-weight:600;flex:none}
         .ic{width:36px;height:36px;display:grid;place-items:center;flex:none;color:var(--hue0)}
         .o[data-v=user] .ic{color:var(--hue1)}.o[data-v=alias] .ic{color:var(--hue2)}.o[data-v=cancel] .ic{color:var(--plateInk2)}.o.primary .ic{color:inherit}
@@ -199,12 +202,13 @@
     draw(view);
     placeMenu();
   }
-  function row(value, label, sub, { name, glyph, primary } = {}) {
+  function row(value, label, sub, { name, glyph, primary, badge } = {}) {
     const o = E('button', 'o' + (primary ? ' primary' : '')); o.type = 'button'; o.dataset.v = value; o.setAttribute('role', 'option'); o.tabIndex = -1;
     if (glyph) { const ic = E('span', 'ic'); markup(ic, `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GLYPH[glyph]}</svg>`); o.appendChild(ic); }
     else { const { text, ...colors } = tile(name || label), av = E('span', 'av', text); Object.assign(av.style, colors); o.appendChild(av); }
     const tx = E('span', 'tx'); tx.appendChild(E('b', '', label)); if (sub) tx.appendChild(E('small', '', sub));
     o.appendChild(tx);
+    if (badge) o.appendChild(E('span', 'tag2fa', badge));
     return o;
   }
   function draw(v) {
@@ -212,7 +216,7 @@
     box.replaceChildren();
     // Suki ne se montre que lorsqu'elle a quelque chose à dire (verrouillé, site inconnu) ; sinon, l'en-tête reste discret.
     const talk = !!v.mood && sukiOn();
-    const h = E('div', talk ? 'h talk' : v.mood ? 'h say' : 'h'), lg = E('span', 'lg');
+    const h = E('div', talk ? 'h talk' : v.mood ? ('h say' + (v.mood === 'worried' ? ' worried' : '')) : 'h'), lg = E('span', 'lg');
     if (talk) { lg.appendChild(face(v.mood, 26)); lg.addEventListener('click', e => { if (e.isTrusted) { dismissed.add(menuFor); closeMenu(); } }); } else markup(lg, LOGO);
     const tx = E('span', 'tx'); tx.appendChild(E('span', 'tt', v.title));
     const text = withNote(v.note, v.text);
@@ -221,7 +225,7 @@
     if (v.busy) h.appendChild(E('span', 'spin'));
     box.appendChild(h);
     if (text && !talk) box.appendChild(E('p', 'd', text));
-    for (const it of v.items || []) box.appendChild(row(it.value, it.label, it.sub, { name: it.name }));
+    for (const it of v.items || []) box.appendChild(row(it.value, it.label, it.sub, { name: it.name, badge: it.totp ? t('autofillBadge2fa', '2FA') : '' }));
     if ((v.items || []).length && (v.actions || []).length) box.appendChild(E('div', 'sep'));
     for (const a of v.actions || []) box.appendChild(row(a.value, a.label, a.sub, { glyph: a.glyph, primary: a.primary }));
   }
@@ -269,7 +273,7 @@
     const signup = isUser(el) && fieldsIn(scope(el)).pw.some(isNewPassword);
     const q = filtered && isUser(el) ? el.value.trim().toLowerCase() : '';
     const items = (logins || []).filter(l => !q || (l.username || '').toLowerCase().includes(q) || (l.title || '').toLowerCase().includes(q))
-      .map(l => ({ label: l.username || l.title, sub: l.title + (l.vault ? ' · ' + l.vault : ''), name: l.title, value: 'fill:' + l.id }));
+      .map(l => ({ label: l.username || l.title, sub: l.title + (l.vault ? ' · ' + l.vault : ''), name: l.title, value: 'fill:' + l.id, totp: !!l.totp }));
     const actions = [];
     if (creating) actions.push({ label: t('generate', 'Générer un mot de passe'), sub: t('generateSub', 'Selon les règles du site, enregistré après l\'inscription'), value: 'gen', glyph: 'key', primary: !items.length });
     if (signup) actions.push({ label: t('genUser', 'Générer un nom d\'utilisateur'), value: 'user', glyph: 'user' });

@@ -66,7 +66,7 @@
         .x:hover, .b:hover { background: var(--pillHover); }
         .a { display: flex; flex: none; max-width: 100%; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
         .b { height: 38px; padding: 0 14px 1px; border-radius: 19px; background: transparent; white-space: nowrap; }
-        .b.primary { background: var(--pillInk); color: var(--pill); font-weight: 600; padding: 0 18px 1px; } .b.primary:hover { background: var(--pillMain); }
+        .b.primary { background: var(--accent); color: #fff; font-weight: 600; padding: 0 18px 1px; } .b.primary:hover { background: var(--accentHover); }
         .b.link { height: auto; padding: 2px 0; margin-top: 2px; font-size: 13px; color: var(--pillLink); border-radius: 4px; } .b.link:hover { background: transparent; text-decoration: underline; }
         .many { width: 400px; flex-wrap: wrap; border-radius: 30px; padding: 9px; } .many .m { flex: 1 1 190px; } .many .face { margin-left: -4px; }
         .l { display: flex; flex-direction: column; gap: 2px; flex: 1 0 100%; min-width: 0; }
@@ -75,11 +75,14 @@
         .o > span:last-child { min-width: 0; } .o b, .o small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .o b { font-weight: 600; } .o small { color: var(--pillInk2); font-size: 13px; }
         .av { width: 36px; height: 36px; border-radius: 12px; font-size: 14px; display: grid; place-items: center; font-weight: 600; flex: none; }
+        .p.worried { box-shadow: 0 0 0 1.5px var(--badFill), 0 14px 40px rgba(0,0,0,.28); }
+        .p.worried .t { color: var(--pillDanger); }
+        .p.worried .b.primary { background: var(--badFill); color: #fff; }
         @media (forced-colors: active) { .p, .b, .x { border: 1px solid ButtonText; } }
       </style>
       <div class="p" role="dialog" aria-label="asukey"><span class="face"></span><div class="m"><div class="t"></div><p class="d"></p></div><button class="x" data-v="cancel">×</button><div class="l"></div><div class="a"></div></div>`);
       const $ = s => root.querySelector(s);
-      $('.p').classList.toggle('many', !!list.length); $('.p').classList.toggle('say', say);
+      $('.p').classList.toggle('many', !!list.length); $('.p').classList.toggle('say', say); $('.p').classList.toggle('worried', mood === 'worried');
       if (withSuki) $('.face').replaceChildren(face(mood, 26)); else { $('.face').classList.add('logo'); markup($('.face'), LOGO); }
       $('.t').textContent = title;
       // La page n'est pas asukey : le nom est toujours écrit quelque part dans la pilule.
