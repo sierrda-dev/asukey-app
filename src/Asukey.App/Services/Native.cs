@@ -147,6 +147,33 @@ internal static partial class Native
         return false;
     }
 
+    /// <summary>Efface le presse-papiers de façon synchrone si son contenu correspond à l'empreinte SHA-256 attendue.</summary>
+    public static bool ClearClipboardIfDigest(nint hwnd, byte[] expectedDigest)
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            if (OpenClipboard(hwnd))
+            {
+                try
+                {
+                    var handle = GetClipboardData(CfUnicodeText);
+                    if (handle == 0) return false;
+                    var ptr = GlobalLock(handle);
+                    if (ptr == 0) return false;
+                    string? current;
+                    try { current = Marshal.PtrToStringUni(ptr); }
+                    finally { GlobalUnlock(handle); }
+                    if (Asukey.Core.Security.ClipboardDigest.Matches(expectedDigest, current))
+                        return EmptyClipboard();
+                    return false;
+                }
+                finally { CloseClipboard(); }
+            }
+            Thread.Sleep(25);
+        }
+        return false;
+    }
+
     /// <summary>Tape un texte (caractères Unicode, « \t » = touche Tab, « \n » = Entrée) dans la fenêtre active.</summary>
     public static bool TypeText(string text)
     {
@@ -183,5 +210,57 @@ internal static partial class Native
         var sent = SendInput((uint)arr.Length, arr, Marshal.SizeOf<Input>());
         Array.Clear(arr);
         return sent == arr.Length;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")]
+    private static unsafe partial int GetWindowTextRaw(nint hWnd, char* lpString, int nMaxCount);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeClientProcessId(Microsoft.Win32.SafeHandles.SafePipeHandle pipe, out uint clientProcessId);
+
+    /// <summary>Nom du processus qui vient de se connecter au canal nommé Windows (ex. « git.exe »).</summary>
+    public static string PipeClientName(System.IO.Pipes.NamedPipeServerStream pipe)
+    {
+        try
+        {
+            if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out var pid) || pid == 0) return "";
+            using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+            return p.ProcessName + ".exe";
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return "";
+        }
+    }
+
+    /// <summary>Nom du processus et titre de fenêtre d'une application Windows (hors UI interne).</summary>
+    public static unsafe (string ProcessName, string WindowTitle) ForegroundApp(nint hwnd)
+    {
+        if (hwnd == 0 || !IsWindow(hwnd)) return ("", "");
+        string proc = "";
+        try
+        {
+            _ = GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid != 0)
+            {
+                using var p = System.Diagnostics.Process.GetProcessById((int)pid);
+                proc = p.ProcessName;
+            }
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { }
+
+        var title = "";
+        try
+        {
+            char* buf = stackalloc char[256];
+            var len = GetWindowTextRaw(hwnd, buf, 256);
+            if (len > 0) title = new string(buf, 0, Math.Min(len, 255)).Trim();
+        }
+        catch (Exception) { }
+        return (proc, title);
     }
 }

@@ -254,9 +254,14 @@ public sealed partial class ShellView : Grid
         searchTimer.Interval = TimeSpan.FromMilliseconds(150); searchTimer.IsRepeating = false;
         searchTimer.Tick += (_, _) => { if (!ReferenceEquals(_main.Child, _browse)) return; RefreshList(); if (BulkActive) ShowBulk(); };
         _searchTimer = searchTimer;
-        Search.TextChanged += (sender, e) => { if (!ReferenceEquals(_main.Child, _browse)) Navigate("all"); else { searchTimer.Stop(); searchTimer.Start(); } };
+        Search.TextChanged += (sender, e) =>
+        {
+            if (Search.Text.TrimStart().StartsWith('>')) return;
+            if (!ReferenceEquals(_main.Child, _browse)) Navigate("all");
+            else { searchTimer.Stop(); searchTimer.Start(); }
+        };
         KeyboardAccelerators.Add(Accel(VirtualKey.F, VirtualKeyModifiers.Control, FocusSearch));
-        KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, FocusSearch)); // même geste que dans les autres apps
+        KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, OpenCommandPalette));
         KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, OpenNewItemMenu));
         KeyboardAccelerators.Add(Accel(VirtualKey.L, VirtualKeyModifiers.Control, () => _host.Lock()));
         InitItemKeys(); // copier et modifier la fiche ouverte (1.0.1)
