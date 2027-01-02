@@ -186,7 +186,16 @@ public sealed class WebDavStore(HttpClient http, CloudToken token) : CloudStoreB
     protected override void Authorize(HttpRequestMessage req) =>
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes((Token.User ?? "") + ":" + Token.Access)));
 
-    private Uri Target(string? id) => id == null ? Base : new Uri(id);
+    private Uri Target(string? id)
+    {
+        if (id == null) return Base;
+        var u = new Uri(id);
+        if (!string.Equals(u.Scheme, Base.Scheme, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(u.Host, Base.Host, StringComparison.OrdinalIgnoreCase)
+            || u.Port != Base.Port)
+            throw new CloudException("WebDAV : adresse hors origine refusée");
+        return u;
+    }
 
     private HttpRequestMessage Find(Uri url, int depth)
     {
@@ -261,18 +270,18 @@ public sealed class WebDavStore(HttpClient http, CloudToken token) : CloudStoreB
     }
 
     public override async Task<CloudItem?> StatAsync(string fileId, CancellationToken ct = default) =>
-        (await PropfindAsync(new Uri(fileId), 0, ct))?.FirstOrDefault();
+        (await PropfindAsync(Target(fileId), 0, ct))?.FirstOrDefault();
 
     public override async Task<byte[]> DownloadAsync(string fileId, CancellationToken ct = default)
     {
-        using var r = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, new Uri(fileId)), ct);
+        using var r = await SendAsync(() => new HttpRequestMessage(HttpMethod.Get, Target(fileId)), ct);
         if (!r.IsSuccessStatusCode) throw new CloudException($"WebDAV : téléchargement impossible ({(int)r.StatusCode})");
         return await r.Content.ReadAsByteArrayAsync(ct);
     }
 
     public override async Task<CloudItem> UploadAsync(string? folderId, string name, string? fileId, byte[] content, string? expectedRev, CancellationToken ct = default)
     {
-        var url = fileId != null ? new Uri(fileId) : new Uri(Target(folderId), Uri.EscapeDataString(name));
+        var url = fileId != null ? Target(fileId) : new Uri(Target(folderId), Uri.EscapeDataString(name));
         // ETag faible (W/"…") : If-Match le refuserait toujours ; contrôle juste avant l'envoi, comme pour Google Drive.
         var weak = expectedRev?.StartsWith("W/", StringComparison.Ordinal) == true;
         if (weak && fileId != null && await StatAsync(fileId, ct) is { } now && now.Rev != expectedRev) throw new CloudConflictException();

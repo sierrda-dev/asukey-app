@@ -325,14 +325,14 @@ public sealed partial class LockView : Grid
             T("Ouvrir quand même"), destructive: true);
     }
 
-    private async Task UnlockAsync(string? secretKey = null, bool allowOlder = false)
+    private async Task UnlockAsync(string? secretKey = null, bool allowOlder = false, bool pull = true)
     {
         if (_pw.Password.Length == 0) return;
         Busy(true); _error.Visibility = Visibility.Collapsed;
         try
         {
             await _host.WhenLockFinished;
-            await _host.Cloud.PullBeforeUnlockAsync(); // version la plus récente du cloud (0.1.5.1)
+            if (pull) await _host.Cloud.PullBeforeUnlockAsync(); // version la plus récente du cloud (0.1.5.1)
             var s = await VaultSession.OpenAsync(_host.Settings.VaultPath, _pw.Password, _host.Policy, secretKey, allowOlder);
             _pw.Password = "";
             await CelebrateAsync();
@@ -342,8 +342,8 @@ public sealed partial class LockView : Grid
         catch (VaultRollbackException e)
         {
             Busy(false);
-            if (await ConfirmOlderAsync(e)) await UnlockAsync(secretKey, allowOlder: true);
-            else { _pw.Password = ""; Fail(T("Ancienne version du coffre : non ouverte.")); }
+            if (await ConfirmOlderAsync(e)) await UnlockAsync(secretKey, allowOlder: true, pull: false);
+            else if (IsLoaded) { _pw.Password = ""; Fail(T("Ancienne version du coffre : non ouverte.")); }
             return;
         }
         catch (VaultException e) when (e.Code is "SECRET_KEY" or "SECRET_KEY_WRONG")
@@ -353,8 +353,8 @@ public sealed partial class LockView : Grid
             var key = await Dialogs.PromptAsync(T("Clé secrète"),
                 (e.Code == "SECRET_KEY_WRONG" ? T("Cette clé secrète ne correspond pas à ce coffre.") + "\n\n" : "")
                 + T("Ce coffre est protégé par une clé secrète. Saisis celle de ton kit d'urgence (C7-XXXXXX-…)."), action: "Déverrouiller");
-            if (string.IsNullOrWhiteSpace(key)) { _pw.Password = ""; _pw.Focus(FocusState.Programmatic); return; }
-            await UnlockAsync(key, allowOlder);
+            if (string.IsNullOrWhiteSpace(key)) { _pw.Password = ""; if (IsLoaded) _pw.Focus(FocusState.Programmatic); return; }
+            await UnlockAsync(key, allowOlder, pull: false);
             return;
         }
         catch (VaultException e) when (e.Code == "PASSWORD")
@@ -362,11 +362,11 @@ public sealed partial class LockView : Grid
             _failures++;
             // Délai croissant après plusieurs échecs (le coût d'Argon2id protège déjà contre les attaques hors ligne).
             if (_failures >= 3) await Task.Delay(TimeSpan.FromSeconds(Math.Min(30, Math.Pow(2, _failures - 2))));
-            Fail(T("Mot de passe incorrect."));
+            if (IsLoaded) Fail(T("Mot de passe incorrect."));
         }
         catch (Exception e) when (e is VaultException or IOException or UnauthorizedAccessException)
         {
-            Fail(e is FileNotFoundException ? T("Fichier du coffre introuvable.") : SaveErrors.Explain(e));
+            if (IsLoaded) Fail(e is FileNotFoundException ? T("Fichier du coffre introuvable.") : SaveErrors.Explain(e));
         }
         finally { Busy(false); }
     }

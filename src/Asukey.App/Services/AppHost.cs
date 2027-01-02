@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using Asukey.Core.Bridge;
 using Asukey.Core.Model;
@@ -72,11 +72,10 @@ public sealed partial class AppHost : IBridgeHost
     /// <summary>Dernière version vue de chaque coffre, gardée dans les réglages de ce PC (0.1.5).</summary>
     private sealed class SettingsSeenStore(AppHost host) : IVaultSeenStore
     {
-        private readonly Lock _lock = new();
-        public long Get(string vaultKey) { lock (_lock) return host.Settings.VaultSeen.GetValueOrDefault(vaultKey); }
+        public long Get(string vaultKey) { lock (host.Settings.SyncRoot) return host.Settings.VaultSeen.GetValueOrDefault(vaultKey); }
         public void Put(string vaultKey, long updated)
         {
-            lock (_lock)
+            lock (host.Settings.SyncRoot)
             {
                 if (updated <= host.Settings.VaultSeen.GetValueOrDefault(vaultKey)) return;
                 host.Settings.VaultSeen[vaultKey] = updated;
@@ -88,7 +87,9 @@ public sealed partial class AppHost : IBridgeHost
     /// <summary>Oublie la dernière version vue d'un coffre (avant une restauration volontaire de sauvegarde).</summary>
     public void ForgetSeen(VaultSession s)
     {
-        if (s.SeenKey is { } k && Settings.VaultSeen.Remove(k)) SaveSettings();
+        bool removed;
+        lock (Settings.SyncRoot) removed = s.SeenKey is { } k && Settings.VaultSeen.Remove(k);
+        if (removed) SaveSettings();
     }
 
     public void Start(MainWindow window)
@@ -109,12 +110,10 @@ public sealed partial class AppHost : IBridgeHost
         _tick.Start();
     }
 
-    private readonly Lock _settingsLock = new();
-
     /// <summary>Appelé aussi hors du fil de l'interface (dernière version vue du coffre, synchronisation) : un seul enregistrement à la fois.</summary>
     public void SaveSettings()
     {
-        try { lock (_settingsLock) Settings.Save(); }
+        try { Settings.Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { Diagnostics.Log("Réglages : " + e.Message); }
     }
     public void ShowWindow() => _window.BringToFront();
@@ -146,21 +145,26 @@ public sealed partial class AppHost : IBridgeHost
     /// Association en un clic (0.4.0) : « Autoriser ce navigateur ? » au premier plan. L'extension officielle est
     /// reconnue ; sinon (Firefox, extension chargée à la main), un avertissement invite à refuser en cas de doute.
     /// </summary>
-    public Task<bool> ConfirmPairingAsync(string browser, bool official)
+    public Task<bool> ConfirmPairingAsync(string browser, bool official) => ConfirmPairingAsync(browser, official, CancellationToken.None);
+
+    public Task<bool> ConfirmPairingAsync(string browser, bool official, CancellationToken ct)
     {
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reg = ct.CanBeCanceled ? ct.Register(() => tcs.TrySetResult(false)) : default;
         if (!_ui.TryEnqueue(async () =>
         {
             try
             {
+                if (ct.IsCancellationRequested) { tcs.TrySetResult(false); return; }
                 _window.BringToFront();
                 var text = official
                     ? T("L'extension asukey de {0} demande à se connecter. Elle pourra remplir et enregistrer tes identifiants dans ce navigateur.", browser)
                     : T("Une extension de {0} demande à se connecter à asukey. Elle pourra remplir et enregistrer tes identifiants. Si tu ne viens pas de cliquer sur « Connecter à asukey », refuse.", browser);
-                tcs.TrySetResult(await Views.Dialogs.ConfirmAsync(_window.Root.XamlRoot, T("Autoriser ce navigateur ?"), text, T("Autoriser")));
+                tcs.TrySetResult(await Views.Dialogs.ConfirmAsync(_window.Root.XamlRoot, T("Autoriser ce navigateur ?"), text, T("Autoriser"), ct: ct));
             }
-            catch (Exception) { tcs.TrySetResult(false); } // une autre fenêtre de dialogue est déjà ouverte
-        })) tcs.TrySetResult(false);
+            catch (Exception) { tcs.TrySetResult(false); } // dialogue annulé ou autre fenêtre déjà ouverte
+            finally { reg.Dispose(); }
+        })) { reg.Dispose(); tcs.TrySetResult(false); }
         return tcs.Task;
     }
 
@@ -283,18 +287,23 @@ public sealed partial class AppHost : IBridgeHost
     private async Task SpreadVaultColorsAsync(VaultSession s)
     {
         var ids = s.Vaults.Select(v => v.Id).ToList();
-        var settled = Settings.SettledColors.ToHashSet(StringComparer.Ordinal);
+        HashSet<string> settled;
+        lock (Settings.SyncRoot) settled = Settings.SettledColors.ToHashSet(StringComparer.Ordinal);
         if (settled.IsSupersetOf(ids)) return;
         if (ids.Count > 1) await VaultAsync(() => s.SpreadColors(settled));
-        Settings.SettledColors = [.. settled.Union(ids)];
+        lock (Settings.SyncRoot) Settings.SettledColors = [.. settled.Union(ids)];
         SaveSettings();
     }
 
     /// <summary>La couleur de ce coffre ne change plus toute seule.</summary>
     public void KeepVaultColor(string? id)
     {
-        if (id == null || Settings.SettledColors.Contains(id)) return;
-        Settings.SettledColors = [.. Settings.SettledColors, id];
+        if (id == null) return;
+        lock (Settings.SyncRoot)
+        {
+            if (Settings.SettledColors.Contains(id)) return;
+            Settings.SettledColors = [.. Settings.SettledColors, id];
+        }
         SaveSettings();
     }
 
@@ -398,7 +407,7 @@ public sealed partial class AppHost : IBridgeHost
     public void LockAndWait()
     {
         Lock();
-        WhenLockFinished.Wait(TimeSpan.FromSeconds(5));
+        WhenLockFinished.Wait(TimeSpan.FromSeconds(8));
     }
 
     private bool _bridgeWarned;
@@ -565,10 +574,12 @@ public sealed partial class AppHost : IBridgeHost
     {
         if (!Settings.SshConfirmEachUse) return Task.FromResult(true);
         var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         _ui.TryEnqueue(async () =>
         {
-            try { _window.BringToFront(); tcs.SetResult(await Views.Dialogs.ConfirmAsync(_window.Root.XamlRoot, T("Autoriser la clé SSH ?"), T("Un programme veut utiliser la clé « {0} » pour se connecter.", key.Comment), T("Autoriser"))); }
+            try { _window.BringToFront(); tcs.TrySetResult(await Views.Dialogs.ConfirmAsync(_window.Root.XamlRoot, T("Autoriser la clé SSH ?"), T("Un programme veut utiliser la clé « {0} » pour se connecter.", key.Comment), T("Autoriser"), ct: cts.Token)); }
             catch (Exception) { tcs.TrySetResult(false); }
+            finally { cts.Dispose(); }
         });
         return tcs.Task;
     }
@@ -644,18 +655,13 @@ public sealed partial class AppHost : IBridgeHost
 
     private static readonly HashSet<string> FeminineWords = ["adresse", "clé", "date", "empreinte", "expiration", "banque", "question", "réponse", "note", "carte", "phrase", "licence", "référence"];
 
-    public async void ClearClipboardNow()
+    public void ClearClipboardNow()
     {
+        _clipTimer?.Stop();
         if (_clip == null) return;
         var expected = _clip; _clip = null;
         ClipboardOver?.Invoke();
-        try
-        {
-            var c = Clipboard.GetContent();
-            if (c.Contains(StandardDataFormats.Text) && await c.GetTextAsync() == expected) Clipboard.Clear();
-        }
-        // async void au quitter : tout exception doit être avalée (sinon plantage du processus).
-        catch (Exception) { }
+        Native.ClearClipboardIfEquals(_window?.Hwnd ?? 0, expected);
     }
 
     /* ---------------- Windows Hello ---------------- */

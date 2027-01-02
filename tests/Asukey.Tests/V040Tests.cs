@@ -300,6 +300,13 @@ public static class V040Tests
         Assert.Equal("PAIR_WAIT", Body(await Http(port, Post(port, "pair/request", Secret))).GetProperty("error").GetString(), "pas de nouvelle fenêtre juste après un refus");
         Assert.Equal(before, host.Settings.Browsers.Count, "aucun navigateur ajouté");
         Assert.Equal("ORIGIN", Body(await Http(port, Post(port, "pair/request", Secret, origin: "https://evil.example"))).GetProperty("error").GetString(), "page web refusée");
+
+        // Caractères de contrôle retirés du nom du navigateur
+        host.Approve = true;
+        var (pcode, _) = bridge.NewPairingCode();
+        var clean = Body(await Http(port, Post(port, "pair", "{\"code\":\"" + pcode + "\",\"name\":\"Chrome\\r\\nFake\"}", origin: BridgeServer.OfficialOrigins[0])));
+        Assert.True(clean.GetProperty("ok").GetBoolean(), "appairage ok");
+        Assert.Equal("ChromeFake", host.Settings.Browsers[^1].Name, "caractères de contrôle retirés");
     }
 
     private sealed class BridgeHost : IBridgeHost

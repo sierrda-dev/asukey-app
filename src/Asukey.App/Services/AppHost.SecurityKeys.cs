@@ -39,9 +39,12 @@ public sealed partial class AppHost
         try
         {
             var entry = SecurityKeyUnlock.Wrap(dek, id, salt, prf, name.Trim().Length > 0 ? name.Trim() : Asukey.Core.L10n.Strings.T("Clé de sécurité"), s.FilePath);
-            Settings.SecurityKeys.RemoveAll(k => k.CredentialId == entry.CredentialId);
-            Settings.SecurityKeys.Add(entry);
-            Settings.HelloPasswordCheckedAt = Clock.Now();
+            lock (Settings.SyncRoot)
+            {
+                Settings.SecurityKeys.RemoveAll(k => k.CredentialId == entry.CredentialId);
+                Settings.SecurityKeys.Add(entry);
+                Settings.HelloPasswordCheckedAt = Clock.Now();
+            }
             SaveSettings();
             s.Log("security_key_add", detail: entry.Name);
             await s.SaveAsync();
@@ -52,7 +55,8 @@ public sealed partial class AppHost
 
     public void RemoveSecurityKey(SecurityKeyEntry entry)
     {
-        Settings.SecurityKeys.RemoveAll(k => k.CredentialId == entry.CredentialId && string.Equals(k.Vault, entry.Vault, StringComparison.OrdinalIgnoreCase));
+        lock (Settings.SyncRoot)
+            Settings.SecurityKeys.RemoveAll(k => k.CredentialId == entry.CredentialId && string.Equals(k.Vault, entry.Vault, StringComparison.OrdinalIgnoreCase));
         SaveSettings();
         Session?.Log("security_key_remove", detail: entry.Name);
         // La clé physique garde l'identifiant (non découvrable, sans effet) : sans l'enveloppe, il n'ouvre plus rien.

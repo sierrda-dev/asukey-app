@@ -229,13 +229,15 @@ public static unsafe partial class WebAuthn
     public static bool Supported()
     {
         if (!OperatingSystem.IsWindows()) return false;
+        nint h = 0;
         try
         {
-            if (!NativeLibrary.TryLoad(Dll, out var h)) return false;
+            if (!NativeLibrary.TryLoad(Dll, out h)) return false;
             return NativeLibrary.TryGetExport(h, "WebAuthNPluginAddAuthenticator", out _)
                 && NativeLibrary.TryGetExport(h, "WebAuthNPluginPerformUserVerification", out _);
         }
         catch (Exception e) when (e is DllNotFoundException or BadImageFormatException) { return false; }
+        finally { if (h != 0) NativeLibrary.Free(h); }
     }
 }
 

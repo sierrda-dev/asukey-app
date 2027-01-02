@@ -30,6 +30,7 @@ public interface IBridgeHost
     /// l'utilisateur accepte. <paramref name="official"/> : la demande vient de l'extension publiée dans une boutique.
     /// </summary>
     Task<bool> ConfirmPairingAsync(string browser, bool official) => Task.FromResult(false);
+    Task<bool> ConfirmPairingAsync(string browser, bool official, CancellationToken ct) => ConfirmPairingAsync(browser, official);
     /// <summary>
     /// Alias e-mail (0.4.1) : crée une adresse chez le service choisi (SimpleLogin, addy.io, Fastmail) pour ce site.
     /// Lève <see cref="Tools.AliasException"/> si aucun service n'est réglé ou si le service refuse.
@@ -113,8 +114,8 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
 
     private static string BrowserName(JsonObject body)
     {
-        var name = (Str(body, "name") ?? "Navigateur").Trim();
-        return name.Length == 0 ? "Navigateur" : name.Length > 60 ? name[..60] : name;
+        var raw = new string((Str(body, "name") ?? "Navigateur").Where(c => !char.IsControl(c)).ToArray()).Trim();
+        return raw.Length == 0 ? "Navigateur" : raw.Length > 60 ? raw[..60] : raw;
     }
 
     private string IssueToken(string name)
@@ -122,6 +123,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         var token = Enc.B64Url(Enc.Random(32));
         var now = Clock.Now();
         lock (_gate)
+        lock (host.Settings.SyncRoot)
         {
             host.Settings.Browsers.Add(new PairedBrowser { Id = Enc.Id(), Name = name, Hash = Sha(token), Created = now, LastUsed = now });
             host.SaveSettings();
@@ -143,8 +145,9 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         {
             var name = BrowserName(body);
             bool ok;
-            try { ok = await host.ConfirmPairingAsync(name, OfficialOrigins.Contains(origin, StringComparer.Ordinal)).WaitAsync(PairAskTimeout).ConfigureAwait(false); }
-            catch (TimeoutException) { ok = false; }
+            using var askCts = new CancellationTokenSource(PairAskTimeout);
+            try { ok = await host.ConfirmPairingAsync(name, OfficialOrigins.Contains(origin, StringComparer.Ordinal), askCts.Token).WaitAsync(askCts.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { ok = false; }
             if (!ok)
             {
                 lock (_gate) _nextAsk = DateTime.UtcNow.AddSeconds(5);
@@ -191,17 +194,26 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     {
         if (authorization is null || !authorization.StartsWith("Bearer ", StringComparison.Ordinal)) return null;
         var h = Encoding.ASCII.GetBytes(Sha(authorization[7..]));
+        bool save = false;
+        PairedBrowser? found;
         lock (_gate)
+        lock (host.Settings.SyncRoot)
         {
-            var b = host.Settings.Browsers.FirstOrDefault(x => CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(x.Hash), h));
-            if (b != null && Clock.Now() - b.LastUsed > 60_000) { b.LastUsed = Clock.Now(); host.SaveSettings(); }
-            return b;
+            found = host.Settings.Browsers.FirstOrDefault(x => CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(x.Hash), h));
+            if (found != null && Clock.Now() - found.LastUsed > 60_000) { found.LastUsed = Clock.Now(); save = true; }
         }
+        if (save) host.SaveSettings();
+        return found;
     }
 
     public void Revoke(string id)
     {
-        lock (_gate) { host.Settings.Browsers.RemoveAll(b => b.Id == id); host.SaveSettings(); }
+        lock (_gate)
+        lock (host.Settings.SyncRoot)
+        {
+            host.Settings.Browsers.RemoveAll(b => b.Id == id);
+            host.SaveSettings();
+        }
     }
 
     /* ---------------- Routes ---------------- */
@@ -480,7 +492,12 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     {
         var origin = Origin(b); var user = Str(b, "username") ?? ""; var pw = Str(b, "password") ?? "";
         if (pw.Length == 0) return new JsonObject { ["state"] = "none" };
-        if (NeverSite(origin) is { } never && host.Settings.AutofillNeverSave.Contains(never)) return new JsonObject { ["state"] = "never" }; // avant le coffre : rien à déverrouiller
+        if (NeverSite(origin) is { } never)
+        {
+            bool skipped;
+            lock (host.Settings.SyncRoot) skipped = host.Settings.AutofillNeverSave.Contains(never);
+            if (skipped) return new JsonObject { ["state"] = "never" }; // avant le coffre : rien à déverrouiller
+        }
         var cands = S.Items.Where(Usable).Where(i => Matches(i, origin)).ToList();
         if (cands.Any(i => i.Field("password") == pw)) return new JsonObject { ["state"] = "same" };
         var same = cands.FirstOrDefault(i => user.Length > 0 && (i.Field("username") == user || i.Field("email") == user)) ?? (user.Length == 0 && cands.Count == 1 ? cands[0] : null);
@@ -503,13 +520,18 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     private JsonObject NeverSave(JsonObject b)
     {
         var site = NeverSite(Origin(b)) ?? throw new BridgeException("ORIGIN");
-        var list = host.Settings.AutofillNeverSave;
-        if (!list.Contains(site))
+        bool added = false;
+        lock (host.Settings.SyncRoot)
         {
-            list.Add(site);
-            if (list.Count > MaxNeverSites) list.RemoveRange(0, list.Count - MaxNeverSites);
-            host.SaveSettings();
+            var list = host.Settings.AutofillNeverSave;
+            if (!list.Contains(site))
+            {
+                list.Add(site);
+                if (list.Count > MaxNeverSites) list.RemoveRange(0, list.Count - MaxNeverSites);
+                added = true;
+            }
         }
+        if (added) host.SaveSettings();
         return new JsonObject { ["site"] = site };
     }
 
@@ -618,8 +640,11 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     /// <summary>Premier remplissage : le conseil navigateur ne revient plus. Aucun secret n'est enregistré.</summary>
     private void NoteFirstFill()
     {
-        if (host.Settings.FirstBrowserFill) return;
-        host.Settings.FirstBrowserFill = true;
+        lock (host.Settings.SyncRoot)
+        {
+            if (host.Settings.FirstBrowserFill) return;
+            host.Settings.FirstBrowserFill = true;
+        }
         host.SaveSettings();
     }
 

@@ -73,7 +73,8 @@ public static class UpdatePackage
             throw new UpdatePackageException("L'installateur téléchargé ne correspond pas à l'empreinte signée par l'éditeur : il a été supprimé, rien n'est installé.");
         }
         var archivePath = Path.Combine(folder, "payload.zip");
-        ExtractPayloadFromSetup(setupPath, archivePath);
+        try { ExtractPayloadFromSetup(setupPath, archivePath); }
+        finally { try { if (File.Exists(setupPath)) File.Delete(setupPath); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } }
         return archivePath;
     }
 

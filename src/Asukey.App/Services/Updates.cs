@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using Asukey.App.Views;
 using Asukey.Core.Tools;
 using Microsoft.UI.Xaml;
@@ -180,9 +180,15 @@ internal static partial class Updates
                     throw new UpdatePackageException(T("Cette annonce de version n'indique pas l'installateur. Télécharge-le sur le site d'asukey."));
                 // Seul l'installateur EXE est téléchargé. Le zip n'est plus un fichier public.
                 // Téléchargé et vérifié avant de verrouiller quoi que ce soit. L'EXE n'est pas lancé.
-                var folder = Path.Combine(Path.GetTempPath(), "asukey-mise-a-jour");
-                try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+                var updatesRoot = Path.Combine(Asukey.Core.Settings.AppSettings.Folder, "updates");
+                try
+                {
+                    if (Directory.Exists(updatesRoot))
+                        foreach (var old in Directory.EnumerateDirectories(updatesRoot))
+                            try { Directory.Delete(old, recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                var folder = Path.Combine(updatesRoot, Guid.NewGuid().ToString("N"));
                 var downloaded = new Progress<double>(v => { progress.Value = v * 100; status.Text = T("Téléchargement : {0} %", (int)(v * 100)); });
                 var zip = await UpdatePackage.DownloadSetupAsync(info, Http, folder, downloaded);
                 status.Text = T("Préparation…");

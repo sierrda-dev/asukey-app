@@ -115,5 +115,40 @@ public static class V031Tests
         var parsed = WebDavStore.Parse(evil, new Uri("https://cloud.example.org/dav/files/eric/"));
         Assert.Equal(1, parsed.Count, "href hors origine ignoré");
         Assert.True(parsed[0].Id.Contains("ok.vault", StringComparison.Ordinal), "entrée locale conservée");
+
+        // SSRF : StatAsync/DownloadAsync/UploadAsync refusent un fileId pointant vers une autre origine.
+        await Assert.ThrowsAsync<CloudException>(() => store.DownloadAsync("https://evil.example/steal"), "WebDAV DownloadAsync hors origine refusé");
+        await Assert.ThrowsAsync<CloudException>(() => store.StatAsync("https://evil.example/steal"), "WebDAV StatAsync hors origine refusé");
+        await Assert.ThrowsAsync<CloudException>(() => store.UploadAsync(null, "a", "https://evil.example/steal", [1], null), "WebDAV UploadAsync hors origine refusé");
+
+        // OneDrive : @odata.nextLink hors graph.microsoft.com ignoré (évite de fuiter le Bearer token).
+        var odFake = new Fake(_ => Body("""{"value":[],"@odata.nextLink":"https://evil.example/next"}""", HttpStatusCode.OK, "application/json"));
+        var od = new OneDriveStore(new HttpClient(odFake), new CloudToken { Access = "tok" });
+        await od.ListAsync(null);
+        Assert.Equal(1, odFake.Seen.Count, "nextLink hors graph.microsoft.com ignoré");
+    }
+
+    [Test("AppSettings : lectures/écritures et Save concurrents sans erreur de collection modifiée")]
+    public static async Task ConcurrentSettingsSave()
+    {
+        var dir = Tmp.Dir();
+        var path = Path.Combine(dir, "settings.json");
+        var st = Asukey.Core.Settings.AppSettings.Load(path);
+        var tasks = new List<Task>();
+        for (var t = 0; t < 4; t++)
+        {
+            var tid = t;
+            tasks.Add(Task.Run(() =>
+            {
+                for (var i = 0; i < 40; i++)
+                {
+                    st.RememberAccount(Path.Combine(dir, $"v{tid}-{i}.vault"), $"User {tid}", "u@example.com");
+                    lock (st.SyncRoot) st.Browsers.Add(new Asukey.Core.Settings.PairedBrowser { Id = $"{tid}-{i}", Name = "Chrome", Hash = "h" });
+                    st.Save();
+                }
+            }));
+        }
+        await Task.WhenAll(tasks);
+        Assert.True(File.Exists(path), "settings.json écrit sans exception de concurrence");
     }
 }
