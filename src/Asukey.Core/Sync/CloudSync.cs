@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -109,6 +109,7 @@ public static class CloudOAuth
         if (listeners.Count == 0) throw new CloudException($"Le port {Port} est occupé : ferme les autres fenêtres de connexion et réessaie");
         log?.Invoke("écoute sur " + string.Join(" et ", listeners.Select(l => l.LocalEndpoint)));
         var result = new TaskCompletionSource<Dictionary<string, string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var slots = new SemaphoreSlim(16, 16);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
         async Task ServeAsync(TcpClient client)
@@ -132,10 +133,11 @@ public static class CloudOAuth
                     if (n == 0) return; // connexion ouverte à l'avance puis refermée : rien à faire
                     var line = Encoding.ASCII.GetString(buf, 0, n).Split("\r\n")[0];
                     var parts = line.Split(' ');
-                    var target = parts.Length >= 2 ? parts[1] : "/";
+                    if (parts.Length < 2 || !string.Equals(parts[0], "GET", StringComparison.Ordinal)) return;
+                    var target = parts[1];
                     var query = Parse(target.Contains('?', StringComparison.Ordinal) ? target[(target.IndexOf('?', StringComparison.Ordinal) + 1)..] : "");
                     var ours = query.GetValueOrDefault("state") == state;
-                    log?.Invoke($"requête reçue : {parts.FirstOrDefault()} {target.Split('?')[0]} ({(ours ? "retour attendu" : "ignorée")})");
+                    log?.Invoke($"requête reçue : {parts[0]} {target.Split('?')[0]} ({(ours ? "retour attendu" : "ignorée")})");
                     var html = ours
                         ? "<!doctype html><meta charset=utf-8><title>asukey</title><body style=\"font-family:Segoe UI,sans-serif;text-align:center;padding:60px\"><h2>asukey est connecté</h2><p>Tu peux fermer cet onglet et revenir dans asukey.</p>"
                         : "<!doctype html><meta charset=utf-8><title>asukey</title><body>…";
@@ -146,6 +148,7 @@ public static class CloudOAuth
                     if (ours) result.TrySetResult(query); // favicon et autres requêtes ignorées
                 }
                 catch (Exception e) when (e is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
+                finally { slots.Release(); }
             }
         }
 
@@ -156,6 +159,7 @@ public static class CloudOAuth
                 TcpClient client;
                 try { client = await l.AcceptTcpClientAsync(stop.Token); }
                 catch (Exception e) when (e is SocketException or OperationCanceledException or ObjectDisposedException) { return; }
+                if (!slots.Wait(0, CancellationToken.None)) { client.Dispose(); continue; }
                 _ = ServeAsync(client);
             }
         }

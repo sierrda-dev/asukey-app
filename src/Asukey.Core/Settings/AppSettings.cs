@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Asukey.Core.Json;
 using Asukey.Core.Security;
@@ -66,20 +66,26 @@ public sealed class AppSettings
         return OtherClouds?.FirstOrDefault(c => c.VaultPath != null && c.BelongsTo(path));
     }
 
+    /// <summary>Verrou protégeant les lectures/modifications concurrentes des réglages (UI, pont navigateur, sync).</summary>
+    [JsonIgnore] public Lock SyncRoot { get; } = new();
+
     /// <summary>Remplace ou retire la liaison cloud du coffre <paramref name="path"/>, sans toucher à celles des autres coffres.</summary>
     public void SetCloudOf(string path, Asukey.Core.Sync.CloudLink? link)
     {
-        var all = new List<Asukey.Core.Sync.CloudLink>();
-        if (Cloud != null) all.Add(Cloud);
-        if (OtherClouds != null) all.AddRange(OtherClouds);
-        all.RemoveAll(c => c.BelongsTo(path) || ReferenceEquals(c, link));
-        if (link != null)
+        lock (SyncRoot)
         {
-            link.VaultPath = Path.GetFullPath(path);
-            all.Insert(0, link);
+            var all = new List<Asukey.Core.Sync.CloudLink>();
+            if (Cloud != null) all.Add(Cloud);
+            if (OtherClouds != null) all.AddRange(OtherClouds);
+            all.RemoveAll(c => c.BelongsTo(path) || ReferenceEquals(c, link));
+            if (link != null)
+            {
+                link.VaultPath = Path.GetFullPath(path);
+                all.Insert(0, link);
+            }
+            Cloud = all.FirstOrDefault();
+            OtherClouds = all.Count > 1 ? all.Skip(1).ToList() : null;
         }
-        Cloud = all.FirstOrDefault();
-        OtherClouds = all.Count > 1 ? all.Skip(1).ToList() : null;
     }
     public int AutoLockMinutes { get; set; } = 10;
     public bool LockOnSessionLock { get; set; } = true;
@@ -290,16 +296,19 @@ public sealed class AppSettings
     {
         if (string.IsNullOrWhiteSpace(path)) return;
         var full = Path.GetFullPath(path);
-        Accounts.RemoveAll(a => string.Equals(Path.GetFullPath(a.Path), full, StringComparison.OrdinalIgnoreCase));
-        Accounts.Insert(0, new AccountEntry { Path = full, Name = name.Trim(), Email = email.Trim(), LastOpened = DateTime.UtcNow });
-        if (Accounts.Count > 20) Accounts.RemoveRange(20, Accounts.Count - 20);
+        lock (SyncRoot)
+        {
+            Accounts.RemoveAll(a => string.Equals(Path.GetFullPath(a.Path), full, StringComparison.OrdinalIgnoreCase));
+            Accounts.Insert(0, new AccountEntry { Path = full, Name = name.Trim(), Email = email.Trim(), LastOpened = DateTime.UtcNow });
+            if (Accounts.Count > 20) Accounts.RemoveRange(20, Accounts.Count - 20);
+        }
     }
 
     /// <summary>Retire un compte de la liste (le fichier du coffre n'est pas touché).</summary>
     public void ForgetAccount(string path)
     {
         var full = Path.GetFullPath(path);
-        Accounts.RemoveAll(a => string.Equals(Path.GetFullPath(a.Path), full, StringComparison.OrdinalIgnoreCase));
+        lock (SyncRoot) Accounts.RemoveAll(a => string.Equals(Path.GetFullPath(a.Path), full, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Remet l'apparence par défaut (mode sans échec, après des démarrages interrompus).</summary>
@@ -319,7 +328,9 @@ public sealed class AppSettings
     public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        VaultFile.WriteAtomic(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions(Canon.Options) { WriteIndented = true }), backup: false);
+        string json;
+        lock (SyncRoot) json = JsonSerializer.Serialize(this, new JsonSerializerOptions(Canon.Options) { WriteIndented = true });
+        VaultFile.WriteAtomic(FilePath, json, backup: false);
     }
 }
 
