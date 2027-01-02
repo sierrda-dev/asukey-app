@@ -156,7 +156,7 @@ enum Captures {
         await shot("\(theme)-05-accueil-kit")
         g.go(.importing)
         await shot("\(theme)-06-accueil-import")
-        g.note("12 éléments importés")
+        g.note(L("\(12) éléments importés"))
         await shot("\(theme)-07-accueil-importe")
         g.go(.done)
         await shot("\(theme)-08-accueil-bilan")
@@ -248,7 +248,7 @@ enum Captures {
             _ = model.setPendingPassword(it, nil)
         }
         await wait(0.5)
-        model.copy("exemple", secret: true, what: "Mot de passe copié")
+        model.copy("exemple", secret: true, what: L("Mot de passe copié"))
         await shot("\(theme)-24-message", after: 0.8)
         if theme == "light" { vaultLook(model) }
         model.tab = .items
@@ -295,7 +295,7 @@ enum Captures {
         if let it = model.items.first(where: { $0.isActive && $0.category == .login && !$0.field("totp").isEmpty }) {
             model.paths[.items] = [.item(it.id)]
             await shot("\(theme)-36-fiche-2fa", after: 2.5)
-            model.copy(it.field("password"), secret: true, what: "Mot de passe copié", mark: model.pinKey(it.id, "password"))
+            model.copy(it.field("password"), secret: true, what: L("Mot de passe copié"), mark: model.pinKey(it.id, "password"))
             await shot("\(theme)-36-fiche-copie", after: 1.5)
             model.dismissToast()
             model.edit(it)

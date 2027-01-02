@@ -232,7 +232,7 @@ struct ItemDetailView: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(main, id: \.key) { f in
                 if f.key == "totp" {
-                    TotpRow(item: item, field: "totp", label: "code 2FA", raw: item.field("totp"))
+                    TotpRow(item: item, field: "totp", label: L("code 2FA"), raw: item.field("totp"))
                 } else {
                     FieldRow(item: item, field: f.key, label: f.label, value: item.field(f.key), secret: f.secret, strength: f.key == "password")
                 }
@@ -241,7 +241,7 @@ struct ItemDetailView: View {
             if !item.field("url").isEmpty { FieldRow(item: item, field: "url", label: L("site web"), value: item.field("url"), isURL: true) }
             ForEach(custom) { c in
                 if c.type == "totp" {
-                    TotpRow(item: item, field: c.id, label: c.label.isEmpty ? "code 2FA" : c.label, raw: c.value)
+                    TotpRow(item: item, field: c.id, label: c.label.isEmpty ? L("code 2FA") : c.label, raw: c.value)
                 } else {
                     FieldRow(item: item, field: c.id, label: c.label.isEmpty ? (c.type == "url" ? L("site web") : L("champ")) : c.label, value: c.value,
                              secret: c.isSecret, isURL: c.type == "url")

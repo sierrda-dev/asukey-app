@@ -704,7 +704,7 @@ public static partial class Strings
         ["Afficher la barre latérale"] = "Show sidebar",
         ["Précédent (Alt+←)"] = "Back (Alt+←)",
         ["Aide"] = "Help",
-        ["Toutes les catégories"] = "All Categories",
+        ["Toutes les catégories"] = "All categories",
         ["Supprimés récemment"] = "Recently Deleted",
         ["Rechercher dans {0}"] = "Search in {0}",
         ["Rien n'a été supprimé récemment."] = "Nothing was deleted recently.",
