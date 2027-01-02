@@ -33,7 +33,7 @@ public static partial class Strings
         ["Code copié"] = "Código copiado",
         ["Révéler"] = "Mostrar",
         ["Afficher en gros caractères"] = "Mostrar en letra grande",
-        ["créée {0}"] = "creada el {0}",
+        ["créée {0}"] = "creada {0}",
         ["passkey"] = "passkey",
         ["Clé d'accès pour {0} sur {1}"] = "Passkey de {0} en {1}",
         ["Se connecte avec"] = "Inicia sesión con",

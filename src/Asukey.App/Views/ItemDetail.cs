@@ -468,24 +468,36 @@ public sealed class ItemDetail : Grid
         return block;
     }
 
-    /// <summary>Bloc noir en tête de la fiche : une autre version attend un choix.</summary>
+    /// <summary>Carte ambre en tête de la fiche, comme les alertes : une autre version attend un choix.</summary>
     private Border ConflictBlock(ItemVersion other, bool canEdit)
     {
         TextBlock Line(string text, double size, bool strong) => new()
         {
-            Text = text, FontSize = size, Foreground = Theme.PillInk, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
+            Text = text, FontSize = size, Foreground = Theme.Ink, TextWrapping = TextWrapping.Wrap, FontWeight = strong ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal,
         };
-        var text = Ui.V(3, Line(T("Cette fiche a deux versions"), 17, true),
+        var text = Ui.V(3, Line(T("Cette fiche a deux versions"), 16, true),
             Line(ConflictDialog.When(other.T, other.By) + ". " + (canEdit ? T("asukey garde les deux jusqu'à ton choix.") : T("Coffre en lecture seule : son propriétaire peut choisir.")), Theme.Body, false));
         AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         if (canEdit)
         {
             var id = _it.Id;
-            var compare = Suki.PillButton(T("Comparer"), () => _host.Run(ConflictDialog.ShowAsync(_host, id)), height: 36);
-            compare.HorizontalAlignment = HorizontalAlignment.Left; compare.Margin = new Thickness(0, 11, 0, 1);
+            var compare = new Button
+            {
+                Content = new TextBlock { Text = T("Comparer"), FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center },
+                Height = 32, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), CornerRadius = Theme.RadiusControl, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left,
+                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalContentAlignment = VerticalAlignment.Center,
+            };
+            var (fill, ink) = (Theme.AccentFill, Theme.OnAccentFill);
+            Ui.Paint(compare, fill, new SolidColorBrush(Theme.Mix(fill.Color, ink.Color, 0.14)), ink, Theme.HighContrast ? Theme.Ink : null);
+            compare.Click += (_, _) => _host.Run(ConflictDialog.ShowAsync(_host, id));
             text.Children.Add(compare);
         }
-        return new Border { Background = Theme.PillFill, CornerRadius = new CornerRadius(30), Padding = new Thickness(26, 18, 24, 18), Margin = new Thickness(0, 0, 0, 22), Child = text };
+        var icon = Ui.Icon("\uE946", 17, Theme.Warn);
+        icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
+        var layout = new Grid { ColumnSpacing = 14, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+        layout.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = Theme.Tile(36), Background = Theme.WarnBadgeBg, VerticalAlignment = VerticalAlignment.Top, Child = icon });
+        Grid.SetColumn(text, 1); layout.Children.Add(text);
+        return new Border { Background = Theme.WarnBg, BorderBrush = Theme.WarnLine, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard, Padding = new Thickness(18, 16, 20, 16), Margin = new Thickness(0, 0, 0, 22), Child = layout };
     }
 
     private Button IgnoreButton(List<string> problems)
