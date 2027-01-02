@@ -41,6 +41,33 @@ public sealed class ItemSearch(Func<string, string>? categoryLabel = null)
         return terms.Length == 0 || Contains(TextOf(it), terms);
     }
 
+    /// <summary>
+    /// Recherche tolérante aux fautes de frappe (uniquement si un mot fait au moins 4 lettres) :
+    /// distance de Damerau-Levenshtein <= 1 (4–6 lettres) ou <= 2 (>= 7 lettres) sur les jetons du texte indexé.
+    /// </summary>
+    public bool MatchesFuzzy(VaultItem it, string? query)
+    {
+        var terms = Terms(query);
+        if (terms.Length == 0) return true;
+        var folded = TextOf(it);
+        if (Contains(folded, terms)) return true;
+        var tokens = TokensOf(folded);
+        foreach (var t in terms)
+        {
+            if (folded.Contains(t, StringComparison.Ordinal)) continue;
+            if (t.Length < 4) return false;
+            var maxDist = t.Length >= 7 ? 2 : 1;
+            var hit = false;
+            foreach (var tok in tokens)
+            {
+                if (Math.Abs(tok.Length - t.Length) > maxDist) continue;
+                if (Distance(t, tok, maxDist) <= maxDist) { hit = true; break; }
+            }
+            if (!hit) return false;
+        }
+        return true;
+    }
+
     /// <summary>Oublie les textes préparés (changement de langue, verrouillage).</summary>
     public void Clear() { lock (_gate) _cache.Clear(); }
 
@@ -51,9 +78,11 @@ public sealed class ItemSearch(Func<string, string>? categoryLabel = null)
         void Add(string? s) { if (!string.IsNullOrWhiteSpace(s)) b.Append(s).Append('\n'); }
         Add(it.Title);
         foreach (var f in PlainFields) Add(it.Field(f));
-        Add(Watchtower.HostOf(it.Field("url"))); // le nom du site, pas « https:// » qui trouverait tout
+        var url = it.Field("url");
+        if (Bridge.AppMatch.TryAppProcess(url, out var appName)) Add(appName);
+        else Add(Watchtower.HostOf(url)); // le nom du site, pas « https:// » qui trouverait tout
         foreach (var c in it.Custom)
-            if (PlainCustom.Contains(c.Type)) Add(c.Type == "url" ? Watchtower.HostOf(c.Value) is { Length: > 0 } h ? h : c.Value : c.Value);
+            if (PlainCustom.Contains(c.Type)) Add(c.Type == "url" ? (Bridge.AppMatch.TryAppProcess(c.Value, out var customApp) ? customApp : Watchtower.HostOf(c.Value) is { Length: > 0 } h ? h : c.Value) : c.Value);
         foreach (var t in it.Tags) Add(t);
         Add(it.Notes);
         if (categoryLabel != null) Add(categoryLabel(it.Category));
@@ -69,6 +98,35 @@ public sealed class ItemSearch(Func<string, string>? categoryLabel = null)
     {
         foreach (var t in terms) if (!folded.Contains(t, StringComparison.Ordinal)) return false;
         return true;
+    }
+
+    private static string[] TokensOf(string folded) =>
+        folded.Split(['\n', '\r', ' ', '\t', '.', '/', ':', '-', '_', '@', '(', ')', '·'], StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>Distance de Damerau-Levenshtein bornée (retourne maxDist + 1 si dépassé).</summary>
+    internal static int Distance(string a, string b, int maxDist)
+    {
+        if (Math.Abs(a.Length - b.Length) > maxDist) return maxDist + 1;
+        var n = a.Length; var m = b.Length;
+        if (n == 0) return m; if (m == 0) return n;
+        var d = new int[n + 1, m + 1];
+        for (var i = 0; i <= n; i++) d[i, 0] = i;
+        for (var j = 0; j <= m; j++) d[0, j] = j;
+        for (var i = 1; i <= n; i++)
+        {
+            var rowMin = int.MaxValue;
+            for (var j = 1; j <= m; j++)
+            {
+                var cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                var v = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + cost);
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1])
+                    v = Math.Min(v, d[i - 2, j - 2] + 1);
+                d[i, j] = v;
+                if (v < rowMin) rowMin = v;
+            }
+            if (rowMin > maxDist) return maxDist + 1;
+        }
+        return d[n, m];
     }
 
     /// <summary>Minuscules sans accents, ligatures dépliées (œ → oe, æ → ae, ß → ss).</summary>

@@ -1,21 +1,94 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Asukey.Core.Crypto;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
+using Asukey.Core.Vault;
 
 namespace Asukey.Core.Import;
 
 /// <summary>
 /// Format d'échange de la FIDO Alliance, Credential Exchange Format 1.0 (0.4.0) : le format commun des gestionnaires
-/// pour se passer mots de passe, passkeys, codes 2FA, cartes, Wi-Fi et notes. Sur iPhone et Android, le système le
-/// transmet d'une app à l'autre ; sur Windows, asukey le lit et l'écrit dans un fichier JSON (non chiffré).
+/// pour se passer mots de passe, passkeys, codes 2FA, cartes, Wi-Fi et notes. Sur Windows, asukey propose le format
+/// CXF standard (.json) ainsi qu'une enveloppe CXF chiffrée par Argon2id + AES-256-GCM (.asukey-cxf).
 /// Les champs propres à asukey sans équivalent sont rangés dans une liste de champs nommée « asukey ».
 /// </summary>
 public static class Cxf
 {
     public const string Extension = ".json";
+    public const string EncryptedExtension = ".asukey-cxf";
+    private const string EncryptedFormat = "asukey-cxf-encrypted";
     private const string AsukeyFields = "asukey";
+    public static int MinPasswordLength => VaultExport.MinPasswordLength;
+
+    public static bool IsEncrypted(string text)
+    {
+        try { return JsonNode.Parse(text) is JsonObject o && o["format"]?.GetValue<string>() == EncryptedFormat; }
+        catch (JsonException) { return false; }
+        catch (InvalidOperationException) { return false; }
+    }
+
+    public static string ExportEncrypted(IEnumerable<VaultItem> items, string accountName, string vaultName, string password, Kdf? kdf = null)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length < MinPasswordLength)
+            throw new VaultException("EXPORT_PASSWORD", $"Mot de passe d'export trop court ({MinPasswordLength} caractères minimum)");
+        kdf ??= Kdf.Default;
+        var json = Export(items, accountName, vaultName);
+        var plain = Encoding.UTF8.GetBytes(json);
+        var salt = Enc.Random(16);
+        var iv = Enc.Random(12);
+        var header = new JsonObject
+        {
+            ["format"] = EncryptedFormat, ["version"] = 1, ["created"] = Clock.Now(),
+            ["kdf"] = new JsonObject { ["name"] = "argon2id", ["memory"] = kdf.Memory, ["passes"] = kdf.Passes, ["parallelism"] = kdf.Parallelism, ["salt"] = Enc.B64(salt) },
+        };
+        var aad = Encoding.UTF8.GetBytes($"{EncryptedFormat}|1|{kdf.Memory}|{kdf.Passes}|{kdf.Parallelism}|{Enc.B64(salt)}");
+        var key = kdf.Derive(password, salt);
+        try
+        {
+            var ct = new byte[plain.Length]; var tag = new byte[16];
+            using (var g = new AesGcm(key, 16)) g.Encrypt(iv, plain, ct, tag, aad);
+            header["iv"] = Enc.B64(iv);
+            header["ct"] = Enc.B64([.. ct, .. tag]);
+        }
+        finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(plain); }
+        return header.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    public static ImportResult ImportEncrypted(string text, string password)
+    {
+        JsonObject h;
+        try { h = JsonNode.Parse(text) as JsonObject ?? throw new ImportException("Fichier CXF chiffré illisible."); }
+        catch (JsonException) { throw new ImportException("Fichier CXF chiffré illisible."); }
+        if (h["format"]?.GetValue<string>() != EncryptedFormat) throw new ImportException("Ce fichier n'est pas un export CXF chiffré.");
+        if (h["version"]?.GetValue<int>() != 1) throw new ImportException("Export créé par une version plus récente d'asukey.");
+        var k = h["kdf"] as JsonObject ?? throw new ImportException("Fichier CXF chiffré illisible.");
+        if (k["name"]?.GetValue<string>() != "argon2id") throw new ImportException("Fichier CXF chiffré illisible.");
+        int memory = k["memory"]?.GetValue<int>() ?? 0, passes = k["passes"]?.GetValue<int>() ?? 0, par = k["parallelism"]?.GetValue<int>() ?? 0;
+        var kdf = new Kdf("argon2id", Memory: memory, Passes: passes, Parallelism: par);
+        try { kdf.Check(); } catch (VaultException) { throw new ImportException("Fichier CXF chiffré illisible."); }
+        var saltB64 = k["salt"]?.GetValue<string>() ?? "";
+        byte[] salt, iv, blob;
+        try { salt = Enc.UnB64(saltB64); iv = Enc.UnB64(h["iv"]?.GetValue<string>()); blob = Enc.UnB64(h["ct"]?.GetValue<string>()); }
+        catch (FormatException) { throw new ImportException("Fichier CXF chiffré illisible."); }
+        if (salt.Length < 16 || iv.Length != 12 || blob.Length < 16) throw new ImportException("Fichier CXF chiffré illisible.");
+        var aad = Encoding.UTF8.GetBytes($"{EncryptedFormat}|1|{memory}|{passes}|{par}|{saltB64}");
+        byte[] key;
+        try { key = kdf.Derive(password ?? "", salt); }
+        catch (VaultException) { throw new ImportException("Mot de passe incorrect, ou fichier modifié."); }
+        var ct = blob.AsSpan(0, blob.Length - 16); var tag = blob.AsSpan(blob.Length - 16);
+        var plain = new byte[ct.Length];
+        try
+        {
+            using var g = new AesGcm(key, 16);
+            g.Decrypt(iv, ct, tag, plain, aad);
+            return Importers.Cxf(Encoding.UTF8.GetString(plain));
+        }
+        catch (CryptographicException) { throw new ImportException("Mot de passe incorrect, ou fichier modifié."); }
+        finally { CryptographicOperations.ZeroMemory(key); CryptographicOperations.ZeroMemory(plain); }
+    }
 
     /* ======================= Export ======================= */
 
@@ -212,6 +285,7 @@ public static class Cxf
     internal static ImportResult Read(string json)
     {
         var root = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { MaxDepth = 64 }) as JsonObject ?? throw new ImportException("Fichier CXF illisible");
+        if (root["format"]?.GetValue<string>() == EncryptedFormat) throw new ImportException("Ce fichier CXF est chiffré : saisis son mot de passe pour l'importer.");
         if (root["accounts"] is not JsonArray accounts) throw new ImportException("Ce fichier n'est pas au format CXF");
         if (root["version"] is JsonObject ver && Int(ver["major"], 1) > 1) throw new ImportException("Fichier CXF d'une version plus récente : mets asukey à jour.");
         var r = new ImportResult { Source = Str(root["exporterDisplayName"]) is { Length: > 0 } from ? $"CXF ({from})" : "CXF" };

@@ -4,18 +4,41 @@ using System.Net.Sockets;
 
 namespace Asukey.Core.Ssh;
 
+public enum SshApproval { Deny, AllowOnce, AllowTemporary }
+
 /// <summary>
 /// Agent SSH (protocole draft-miller-ssh-agent) : liste des clés et signature. Ajout/suppression de clés
 /// par des tiers refusés : seules les clés du coffre sont servies, et chaque usage peut demander une approbation.
 /// Sous Windows : canal nommé \\.\pipe\openssh-ssh-agent (celui d'OpenSSH pour Windows), réservé à l'utilisateur courant.
 /// </summary>
-public sealed class SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, string, Task<bool>>? approve = null)
+public sealed class SshAgent
 {
     private const byte Failure = 5, Success = 6, RequestIdentities = 11, IdentitiesAnswer = 12, SignRequest = 13, SignResponse = 14;
     private const int MaxMessage = 256 * 1024;
     public const string WindowsPipeName = "openssh-ssh-agent";
 
+    private readonly Func<IReadOnlyList<SshKey>> _keys;
+    private readonly Func<SshKey, string, Task<SshApproval>>? _approve;
+    private readonly Dictionary<string, DateTimeOffset> _temporaryAllow = new(StringComparer.Ordinal);
+    private readonly Lock _allowLock = new();
+
+    public TimeSpan TemporaryDuration { get; set; } = TimeSpan.FromMinutes(10);
+
+    public SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, string, Task<bool>>? approve = null)
+    {
+        _keys = keys;
+        _approve = approve == null ? null : async (k, c) => await approve(k, c).ConfigureAwait(false) ? SshApproval.AllowOnce : SshApproval.Deny;
+    }
+
+    public SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, string, Task<SshApproval>>? approve)
+    {
+        _keys = keys;
+        _approve = approve;
+    }
+
     public event Action<SshKey, bool>? Used;
+
+    public void ClearApprovals() { lock (_allowLock) _temporaryAllow.Clear(); }
 
     public async Task HandleAsync(Stream stream, string client = "", CancellationToken ct = default)
     {
@@ -45,7 +68,7 @@ public sealed class SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, stri
         {
             case RequestIdentities:
                 {
-                    var list = keys();
+                    var list = _keys();
                     var w = new SshWriter(); w.Byte(IdentitiesAnswer); w.UInt32((uint)list.Count);
                     foreach (var k in list) { w.String(k.PublicBlob); w.String(k.Comment); }
                     return w.ToArray();
@@ -53,9 +76,9 @@ public sealed class SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, stri
             case SignRequest:
                 {
                     var blob = r.Bytes(); var data = r.Bytes(); var flags = r.UInt32();
-                    var key = keys().FirstOrDefault(k => k.PublicBlob.AsSpan().SequenceEqual(blob));
+                    var key = _keys().FirstOrDefault(k => k.PublicBlob.AsSpan().SequenceEqual(blob));
                     if (key == null) return [Failure];
-                    var ok = approve == null || await approve(key, client).ConfigureAwait(false);
+                    var ok = await AuthorizeAsync(key, client).ConfigureAwait(false);
                     Used?.Invoke(key, ok);
                     if (!ok) return [Failure];
                     var w = new SshWriter(); w.Byte(SignResponse); w.String(key.Sign(data, flags));
@@ -64,6 +87,28 @@ public sealed class SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, stri
             default:
                 return [Failure]; // ajout/suppression/verrouillage/extensions : non pris en charge
         }
+    }
+
+    private async Task<bool> AuthorizeAsync(SshKey key, string client)
+    {
+        if (_approve == null) return true;
+        var cacheKey = key.Fingerprint + "|" + client;
+        var now = DateTimeOffset.UtcNow;
+        lock (_allowLock)
+        {
+            if (_temporaryAllow.TryGetValue(cacheKey, out var until))
+            {
+                if (until > now) return true;
+                _temporaryAllow.Remove(cacheKey);
+            }
+        }
+        var decision = await _approve(key, client).ConfigureAwait(false);
+        if (decision == SshApproval.AllowTemporary)
+        {
+            lock (_allowLock) _temporaryAllow[cacheKey] = DateTimeOffset.UtcNow + TemporaryDuration;
+            return true;
+        }
+        return decision == SshApproval.AllowOnce;
     }
 
     private static async Task<bool> ReadExactly(Stream s, byte[] buf, CancellationToken ct)
@@ -103,7 +148,10 @@ public sealed class SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, stri
     }
 
     /// <summary>Sert sur un canal nommé réservé à l'utilisateur courant (Windows : openssh-ssh-agent).</summary>
-    public async Task ServeNamedPipeAsync(string name, CancellationToken ct)
+    public Task ServeNamedPipeAsync(string name, CancellationToken ct) => ServeNamedPipeAsync(name, ct, null);
+
+    /// <summary>Sert sur un canal nommé avec identification optionnelle du processus client Windows.</summary>
+    public async Task ServeNamedPipeAsync(string name, CancellationToken ct, Func<NamedPipeServerStream, string>? identifyClient)
     {
         while (!ct.IsCancellationRequested)
         {
@@ -115,7 +163,13 @@ public sealed class SshAgent(Func<IReadOnlyList<SshKey>> keys, Func<SshKey, stri
             {
                 await using (pipe.ConfigureAwait(false))
                 {
-                    try { await HandleAsync(pipe, "pipe", ct).ConfigureAwait(false); } catch (IOException) { } catch (OperationCanceledException) { }
+                    var client = "pipe";
+                    if (identifyClient != null)
+                    {
+                        try { var resolved = identifyClient(pipe); if (!string.IsNullOrWhiteSpace(resolved)) client = resolved; }
+                        catch (Exception) { }
+                    }
+                    try { await HandleAsync(pipe, client, ct).ConfigureAwait(false); } catch (IOException) { } catch (OperationCanceledException) { }
                 }
             }, ct);
         }

@@ -79,6 +79,28 @@ public sealed partial class AppHost
         finally { CryptographicOperations.ZeroMemory(prf); }
     }
 
+    /// <summary>Vérifie qu'une clé enregistrée répond bien avec hmac-secret et déchiffre la clé du coffre ouvert.</summary>
+    public async Task VerifySecurityKeyAsync(SecurityKeyEntry entry)
+    {
+        var s = Session ?? throw new InvalidOperationException("Coffre verrouillé");
+        var hwnd = _window.Hwnd;
+        var (id, prf) = await Task.Run(() => SecurityKeyClient.Assert(hwnd, [(Enc.UnB64(entry.CredentialId), Enc.UnB64(entry.Salt))]));
+        byte[]? dek = null;
+        try
+        {
+            if (Enc.B64(id) != entry.CredentialId)
+                throw new SecurityKeyException("UNKNOWN_KEY", Asukey.Core.L10n.Strings.T("Cette clé ne correspond pas à celle sélectionnée."));
+            dek = SecurityKeyUnlock.Unwrap(entry, prf);
+            entry.LastUsed = Clock.Now(); SaveSettings();
+            s.Log("security_key_test", detail: entry.Name);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(prf);
+            if (dek != null) CryptographicOperations.ZeroMemory(dek);
+        }
+    }
+
     /* ---------------- Alias e-mail ---------------- */
     private static readonly HttpClient AliasHttp = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(20) };
 
