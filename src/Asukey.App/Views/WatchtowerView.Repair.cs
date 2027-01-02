@@ -75,7 +75,7 @@ public sealed partial class WatchtowerView
             var id = _repairQueue[_repairIndex].Id;
             if (s.Get(id) is { DeletedAt: null } it
                 && (id == _forcedRepair || it.Pending != null
-                    || Watchtower.StillNeedsRepair(live ??= Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches), id)))
+                    || Watchtower.StillNeedsRepair(live ??= Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, s.Data.Breaches), id)))
             {
                 if (_proposed.Length == 0) Prepare(it);
                 return;
@@ -131,6 +131,19 @@ public sealed partial class WatchtowerView
                     _ => Plural(same.Count - 1, "{0} et {1} autre utilisent le même mot de passe. Si l'un fuit, tous tombent.", "{0} et {1} autres utilisent le même mot de passe. Si l'un fuit, tous tombent.", same[0].Title, same.Count - 1),
                 };
             case "weak": return T("Ce mot de passe est facile à deviner.");
+            case "predictable":
+                var tok = Watchtower.PredictableToken(it, it.Field("password"));
+                return tok != null
+                    ? T("Ce mot de passe contient « {0} », issu du site ou de ton identifiant.", tok)
+                    : T("Ce mot de passe reprend le nom du site ou ton identifiant.");
+            case "similar":
+                var sim = Watchtower.SimilarPasswords(s.Items, it);
+                return sim.Count switch
+                {
+                    0 => T("Ce mot de passe est très proche d'un autre mot de passe de ton coffre."),
+                    1 => T("Ce mot de passe est presque identique à celui de {0}.", sim[0].Title),
+                    _ => Plural(sim.Count - 1, "Ce mot de passe est presque identique à celui de {0} et {1} autre.", "Ce mot de passe est presque identique à celui de {0} et {1} autres.", sim[0].Title, sim.Count - 1),
+                };
             case "old": return T("Ce mot de passe n'a pas changé depuis plus d'un an.");
             default: return T("Donne un nouveau mot de passe à ce compte.");
         }
@@ -260,7 +273,7 @@ public sealed partial class WatchtowerView
     private void BuildRepairDone()
     {
         if (_host.Session is not { } s) return;
-        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches);
+        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, s.Data.Breaches);
         var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 40, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
         var clear = _report.Alerts == 0;
         var changed = _repairFixed switch { 0 => T("Aucun mot de passe n'a été changé."), 1 => T("1 mot de passe changé."), _ => T("{0} mots de passe changés.", _repairFixed) };
@@ -330,7 +343,7 @@ public sealed partial class WatchtowerView
     private void RefreshReport()
     {
         if (_host.Session is not { } s) return;
-        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches);
+        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, s.Data.Breaches);
         _shell.InvalidateReport();
     }
 

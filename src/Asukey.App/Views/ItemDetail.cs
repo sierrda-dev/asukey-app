@@ -395,7 +395,7 @@ public sealed class ItemDetail : Grid
         };
         // Un seul problème : son titre et quoi faire. Plusieurs : une liste, du plus grave au moins grave.
         var several = !pending && problems.Count > 1;
-        var password = problems.Count > 0 && problems[0] is "breached" or "reused" or "weak" or "old";
+        var password = problems.Count > 0 && problems[0] is "breached" or "reused" or "weak" or "predictable" or "similar" or "old";
         var text = Ui.V(3, Line(several ? password ? T("Mot de passe à changer") : T("À corriger dans cette fiche") : advice.Title, 16, true));
         if (!several || !canEdit) text.Children.Add(Line(advice.Detail, Theme.Body, false));
         AutomationProperties.SetHeadingLevel(text.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
@@ -405,7 +405,12 @@ public sealed class ItemDetail : Grid
                 var pCritical = problem is "breached" or "weak" or "reused";
                 var row = new Grid { ColumnSpacing = 9, Margin = new Thickness(0, 3, 0, 0), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
                 var dot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = pCritical ? Theme.Bad : Theme.Warn, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0) };
-                var itemText = Line(problem == "reused" ? _shell.ProblemAdvice(_it, problem).Title : Sentence(IssueLabel(problem)), Theme.Body, false);
+                var issueText = problem switch
+                {
+                    "reused" or "predictable" or "similar" => _shell.ProblemAdvice(_it, problem).Title,
+                    _ => Sentence(IssueLabel(problem)),
+                };
+                var itemText = Line(issueText, Theme.Body, false);
                 Grid.SetColumn(itemText, 1); row.Children.Add(dot); row.Children.Add(itemText);
                 text.Children.Add(row);
             }
@@ -663,6 +668,7 @@ public sealed class ItemDetail : Grid
     private static string IssueLabel(string code) => code switch
     {
         "breached" => T("trouvé dans une fuite de données"), "weak" => T("mot de passe faible"), "reused" => T("mot de passe réutilisé"),
+        "predictable" => T("mot de passe prévisible"), "similar" => T("proche d'un autre mot de passe"),
         "twofa" => T("2FA disponible sur ce site"), "insecure" => T("adresse non sécurisée (http)"), "old" => T("plus d'un an sans changement"),
         "expiring" => T("expire bientôt"), "duplicate" => T("doublon d'un autre élément"), _ => code,
     };

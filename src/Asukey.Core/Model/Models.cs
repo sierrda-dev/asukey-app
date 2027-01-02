@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
@@ -31,7 +31,15 @@ public sealed class VaultData
     public List<PendingInvite>? Invites { get; set; }
     /// <summary>Clés de récupération remplacées (leur sel) : un appareil resté ouvert ne peut pas les faire revenir.</summary>
     public List<string>? RetiredRecovery { get; set; }
+    /// <summary>Dernière vérification HIBP (date et empreintes SHA-256 des mots de passe compromis uniquement).</summary>
+    public BreachCache? Breaches { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+}
+
+public sealed class BreachCache
+{
+    public long CheckedAt { get; set; }
+    public List<string> Hashes { get; set; } = [];
 }
 
 public sealed class Profile

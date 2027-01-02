@@ -62,7 +62,7 @@ public sealed partial class ShellView
         _window.Suki.Settle(true, toSay ? Mood.Curious : Mood.Calm);
     }
 
-    private static readonly string[] BySeverity = ["breached", "reused", "weak", "expiring", "insecure", "old", "duplicate"];
+    private static readonly string[] BySeverity = ["breached", "reused", "weak", "predictable", "similar", "expiring", "insecure", "old", "duplicate"];
 
     /// <summary>Problèmes d'un élément, du plus grave au moins grave. La 2FA et la clé d'accès sont dans « Sécurité de connexion ».</summary>
     internal List<string> ProblemsOf(VaultItem it)
@@ -103,6 +103,12 @@ public sealed partial class ShellView
                 var same = Watchtower.SamePassword(S.Items, it);
                 return Change(Mood.Curious, same.Count == 1 ? T("Même mot de passe que {0}", same[0].Title) : T("Mot de passe utilisé sur plusieurs sites"), T("Si l'un des sites fuit, les autres tombent avec."));
             case "weak": return Change(Mood.Curious, T("Ce mot de passe est facile à deviner"), T("asukey peut t'en proposer un solide."));
+            case "predictable":
+                var tok = Watchtower.PredictableToken(it, it.Field("password"));
+                return Change(Mood.Curious, tok != null ? T("Contient « {0} »", tok) : T("Mot de passe prévisible"), T("Un mot de passe qui reprend le site ou l'identifiant est facile à deviner."));
+            case "similar":
+                var sim = Watchtower.SimilarPasswords(S.Items, it);
+                return Change(Mood.Curious, sim.Count == 1 ? T("Proche du mot de passe de {0}", sim[0].Title) : T("Variante d'un autre mot de passe"), T("Une variante proche d'un autre compte reste facile à retrouver."));
             case "expiring" when Watchtower.ExpiryOf(it) is { } when:
                 return Edit(when < DateTime.Today ? T("Expiré le {0}", when.ToString("d MMMM yyyy", Culture)) : T("Expire le {0}", when.ToString("d MMMM yyyy", Culture)), T("Mets la fiche à jour quand tu auras le nouveau."), T("Mettre à jour"));
             case "insecure": return Edit(T("L'adresse de ce site n'est pas sécurisée"), T("En http://, ce que tu saisis circule en clair."), T("Modifier l'adresse"));
