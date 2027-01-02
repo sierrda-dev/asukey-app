@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -315,10 +315,30 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
     private JsonObject Generate(JsonObject b)
     {
         static int? Int(JsonObject body, string k) => body[k] is JsonValue v && v.TryGetValue<double>(out var d) && d > 0 && d <= 4096 ? (int)d : null;
+        static bool? Bool(JsonObject body, string k) => body[k] is JsonValue v && v.TryGetValue<bool>(out var flag) ? flag : null;
         var origin = Str(b, "origin");
+        var baseOpts = host.Settings.Generator;
+        var mode = Str(b, "mode");
+        var opts = baseOpts with
+        {
+            Mode = mode is "random" or "memorable" or "pin" ? mode : baseOpts.Mode,
+            Length = Int(b, "length") is { } len ? Math.Clamp(len, 8, 64) : baseOpts.Length,
+            Words = Int(b, "words") is { } w ? Math.Clamp(w, 3, 12) : baseOpts.Words,
+            PinLength = Int(b, "pinLength") is { } p ? Math.Clamp(p, 4, 12) : (mode == "pin" && Int(b, "length") is { } pl ? Math.Clamp(pl, 4, 12) : baseOpts.PinLength),
+            Digits = Bool(b, "digits") ?? baseOpts.Digits,
+            Symbols = Bool(b, "symbols") ?? baseOpts.Symbols,
+        };
         var rules = PasswordRules.For(origin != null && Uri.TryCreate(origin, UriKind.Absolute, out var page) ? page.Host : null, Str(b, "rules"), Int(b, "minLength"), Int(b, "maxLength"));
-        if (rules == null) return new JsonObject { ["password"] = Generator.Generate(host.Settings.Generator) };
-        return new JsonObject { ["password"] = PasswordRules.Generate(rules, host.Settings.Generator), ["rules"] = rules.FromSite ? "site" : "field" };
+        var pw = rules == null ? Generator.Generate(opts) : PasswordRules.Generate(rules, opts);
+        var st = Strength.Evaluate(pw);
+        var r = new JsonObject
+        {
+            ["password"] = pw,
+            ["mode"] = opts.Mode,
+            ["strength"] = new JsonObject { ["score"] = st.Score, ["label"] = st.Label },
+        };
+        if (rules != null) r["rules"] = rules.FromSite ? "site" : "field";
+        return r;
     }
 
     /* ---------------- Fenêtre de l'extension (0.1.5.1) ---------------- */
@@ -345,7 +365,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
                 ["id"] = it.Id, ["title"] = it.Title, ["username"] = it.Field("username").Length > 0 ? it.Field("username") : it.Field("email"),
                 ["fav"] = it.Fav, ["match"] = origin.Length > 0 && Matches(it, origin),
             };
-            if (Problem(it, () => uses.GetValueOrDefault(it.Field("password")) > 1) is { } issue) row["issue"] = issue;
+            if (Problem(it, () => uses.GetValueOrDefault(it.Field("password")) > 1, () => Watchtower.SimilarPasswords(S.Items, it).Count > 0) is { } issue) row["issue"] = issue;
             arr.Add(row);
         }
         return new JsonObject { ["items"] = arr };
@@ -358,14 +378,19 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         if (!Usable(it)) throw new BridgeException("NOT_FOUND");
         var origin = Str(b, "origin") ?? "";
         var vault = S.Data.Vaults.FirstOrDefault(v => v.Id == it.VaultId);
+        var urlList = AutofillRules.Urls(it).ToList();
         var urls = new JsonArray();
-        foreach (var (url, _) in AutofillRules.Urls(it)) urls.Add(url);
+        foreach (var (url, _) in urlList) urls.Add(url);
+        var tags = new JsonArray();
+        foreach (var tag in it.Tags) tags.Add(tag);
         var r = new JsonObject
         {
             ["id"] = it.Id, ["title"] = it.Title, ["username"] = it.Field("username").Length > 0 ? it.Field("username") : it.Field("email"),
-            ["urls"] = urls, ["vault"] = vault?.Name ?? "", ["vaultColor"] = vault?.Color ?? "#1a6ef5", ["fav"] = it.Fav,
+            ["urls"] = urls, ["tags"] = tags, ["vault"] = vault?.Name ?? "", ["vaultColor"] = vault?.Color ?? "#1a6ef5", ["fav"] = it.Fav,
             ["owner"] = S.Data.Profile?.FullName ?? "", ["match"] = origin.Length > 0 && Matches(it, origin),
             ["hasPassword"] = it.Field("password").Length > 0, ["notes"] = it.Notes.Length > 0,
+            ["canTwoFactor"] = urlList.Any(u => Watchtower.SupportsTwoFactor(u.Url)),
+            ["canPasskey"] = urlList.Any(u => Watchtower.SupportsPasskey(u.Url)),
         };
         if (it.Field("password") is { Length: > 0 } pw)
         {
@@ -374,7 +399,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         }
         if (it.Field("totp") is { Length: > 0 } otp)
         {
-            try { var (code, left) = Totp.Generate(otp); r["totp"] = new JsonObject { ["code"] = code, ["left"] = left }; } catch (FormatException) { }
+            try { var cfg = Totp.Parse(otp); var (code, left) = Totp.Generate(otp); r["totp"] = new JsonObject { ["code"] = code, ["left"] = left, ["period"] = cfg.Period }; } catch (FormatException) { }
         }
         if (it.Passkeys is { Count: > 0 } keys) r["passkey"] = new JsonObject { ["created"] = keys.Max(k => k.Created) }; // la date seulement, jamais la clé
         r["advice"] = PopupAdvice(it);
@@ -383,28 +408,33 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
 
     /// <summary>
     /// Ce que Suki dit de cet identifiant (1.0.0), dans l'ordre de l'application : changement commencé, fuite, mot de
-    /// passe réutilisé, faible. Les alertes ignorées dans la Sentinelle le restent ici. Jamais le mot de passe lui-même.
+    /// passe réutilisé, faible, prévisible, similaire. Les alertes ignorées dans la Sentinelle le restent ici. Jamais le mot de passe lui-même.
     /// </summary>
     private JsonObject PopupAdvice(VaultItem it)
     {
         var a = new JsonObject { ["kind"] = "ok", ["canChange"] = S.CanEdit(it.VaultId) };
         if (it.Pending != null) { a["kind"] = "pending"; return a; }
         var same = Watchtower.SamePassword(S.Items, it);
-        if (Problem(it, () => same.Count > 0) is not { } kind) return a;
+        List<VaultItem>? similar = null;
+        if (Problem(it, () => same.Count > 0, () => (similar = Watchtower.SimilarPasswords(S.Items, it)).Count > 0) is not { } kind) return a;
         a["kind"] = kind;
         if (kind == "reused") { a["count"] = same.Count; a["with"] = same[0].Title; }
+        else if (kind == "predictable" && Watchtower.PredictableToken(it, it.Field("password")) is { } tok) a["token"] = tok;
+        else if (kind == "similar" && similar is { Count: > 0 }) { a["count"] = similar.Count; a["with"] = similar[0].Title; }
         return a;
     }
 
-    /// <summary>Le problème le plus grave du mot de passe : « breached », « reused », « weak », ou null. Même réponse dans la liste et sur la fiche.</summary>
-    private string? Problem(VaultItem it, Func<bool> reused)
+    /// <summary>Le problème le plus grave du mot de passe : « breached », « reused », « weak », « predictable », « similar », ou null. Même réponse dans la liste et sur la fiche.</summary>
+    private string? Problem(VaultItem it, Func<bool> reused, Func<bool>? similar = null)
     {
         bool Said(string kind) => it.Ignore?.Contains(kind) != true;
         var pw = it.Field("password");
         if (pw.Length == 0) return null;
-        if (Said("breached") && host.Breaches is { } found && found.TryGetValue(pw, out var n) && n > 0) return "breached";
+        if (Said("breached") && ((host.Breaches is { } found && found.TryGetValue(pw, out var n) && n > 0) || (host.Breaches == null && S.Data.Breaches?.Hashes is { Count: > 0 } saved && saved.Contains(VaultSession.BreachHash(pw))))) return "breached";
         if (Said("reused") && reused()) return "reused";
-        return Said("weak") && Strength.Evaluate(pw).Score < 2 ? "weak" : null;
+        if (Said("weak") && Strength.Evaluate(pw).Score < 2) return "weak";
+        if (Said("predictable") && Watchtower.PredictableToken(it, pw) != null) return "predictable";
+        return Said("similar") && similar?.Invoke() == true ? "similar" : null;
     }
 
     /// <summary>« Le changer » depuis la fenêtre de l'extension (1.0.0) : le changement se fait dans asukey, étape par étape.</summary>

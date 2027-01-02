@@ -569,5 +569,111 @@
     "content": "$1"
    }
   }
+ },
+ "issuePredictable": {
+  "message": "Predictable"
+ },
+ "issueSimilar": {
+  "message": "Similar"
+ },
+ "popupNoUser": {
+  "message": "No username"
+ },
+ "sukiPredictable": {
+  "message": "Contains \"$TOK$\"",
+  "placeholders": {
+   "tok": {
+    "content": "$1"
+   }
+  }
+ },
+ "sukiPredictableShort": {
+  "message": "Predictable password"
+ },
+ "sukiPredictableText": {
+  "message": "A password that reuses the site name or your username is easy to guess."
+ },
+ "sukiSimilar": {
+  "message": "Similar to the password for $SITE$",
+  "placeholders": {
+   "site": {
+    "content": "$1"
+   }
+  }
+ },
+ "sukiSimilarMany": {
+  "message": "Similar to another password"
+ },
+ "sukiSimilarText": {
+  "message": "Variants differing only by digits or symbols are quick to crack."
+ },
+ "popupEncryptedBadge": {
+  "message": "Encrypted vault"
+ },
+ "secTitle": {
+  "message": "Sign-in security"
+ },
+ "secSimple": {
+  "message": "Simple sign-in"
+ },
+ "secStrong": {
+  "message": "Strong sign-in"
+ },
+ "secMax": {
+  "message": "Maximum security"
+ },
+ "secPwTitle": {
+  "message": "Password"
+ },
+ "sec2faTitle": {
+  "message": "2FA code"
+ },
+ "secPkTitle": {
+  "message": "Passkey"
+ },
+ "secActive": {
+  "message": "Active"
+ },
+ "secActivePk": {
+  "message": "Active"
+ },
+ "secNone": {
+  "message": "None"
+ },
+ "secNonePk": {
+  "message": "None"
+ },
+ "secInactive": {
+  "message": "Off"
+ },
+ "secAvailable": {
+  "message": "Available"
+ },
+ "genModeRandom": {
+  "message": "Password"
+ },
+ "genModeMemorable": {
+  "message": "Passphrase"
+ },
+ "genModePin": {
+  "message": "PIN"
+ },
+ "genLength": {
+  "message": "Length"
+ },
+ "genWords": {
+  "message": "Words"
+ },
+ "genDigitsCount": {
+  "message": "Digits"
+ },
+ "genDigits": {
+  "message": "Digits"
+ },
+ "genSymbols": {
+  "message": "Symbols"
+ },
+ "autofillBadge2fa": {
+  "message": "2FA"
  }
 }
