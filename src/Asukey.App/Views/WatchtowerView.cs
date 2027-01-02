@@ -23,7 +23,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     // garder un panneau d'une page à l'autre plantait dans WinUI (0x800F1000).
     private string? _listShown;
     private bool _allAlerts; // « Tout afficher » dans « À changer »
-    private string _alertFilter = "all"; // filtre rapide : all | breached | reused | weak
+    private string _alertFilter = "all"; // filtre rapide : all | breached | reused | weak | predictable | similar
+    private string? _vaultFilter; // null = tous | "editable" = modifiables | VaultId
     private WatchtowerReport _report;
 
     // Parcours guidé (0.4.2) : file d'attente visible dans la Sentinelle, pas seulement l'éditeur en boucle.
@@ -44,10 +45,17 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private void Rebuild()
     {
         var s = _host.Session!;
-        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _host.Breaches);
+        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _host.Breaches, s.Data.Breaches);
         _shell.InvalidateReport();
         Build();
     }
+
+    private bool InScope(VaultSession s, VaultItem it) => _vaultFilter switch
+    {
+        null => true,
+        "editable" => s.CanEdit(it.VaultId),
+        var vid => it.VaultId == vid,
+    };
 
     private void Build()
     {
@@ -68,21 +76,55 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             return;
         }
 
-        var alerts = report.Alerts;
-        var queue = Watchtower.RepairQueue(report, s.Get, s.CanEdit); // un élément compte une fois, même avec deux alertes
-        root.Children.Add(Header(report, alerts, queue, s));
+        if (_vaultFilter != null && _vaultFilter != "editable" && s.Vaults.All(v => v.Id != _vaultFilter))
+            _vaultFilter = null;
+
+        var queue = Watchtower.RepairQueue(report, s.Get, s.CanEdit)
+            .Where(st => s.Get(st.Id) is { } it && InScope(s, it)).ToList();
+        var readOnly = ReadOnlyAlerts(report, queue)
+            .Where(st => s.Get(st.Id) is { } it && InScope(s, it)).ToList();
+        var steps = queue.Concat(readOnly).ToList();
+
+        var scopedTotal = _vaultFilter == null
+            ? report.Total
+            : s.Items.Count(i => i.IsActive && InScope(s, i) && i.Category is Categories.Login or Categories.Password or Categories.Wifi && i.Field("password").Length > 0);
+        var scopedAlerts = steps.Count;
+
+        if (VaultFilterBar(s) is { } vbar) root.Children.Add(vbar);
+        root.Children.Add(Header(scopedTotal, scopedAlerts, steps, queue, s));
 
         /* ---------- À changer ---------- */
-        if (alerts > 0)
+        if (scopedAlerts > 0)
         {
-            var steps = queue.Concat(ReadOnlyAlerts(report, queue)).ToList();
             if (_alertFilter != "all" && steps.All(x => x.Kind != _alertFilter)) _alertFilter = "all";
             var shownSteps = _alertFilter == "all" ? steps : steps.Where(x => x.Kind == _alertFilter).ToList();
             var rows = Group(root, T("À changer"), FilterPills(steps));
+
+            var reusedGroups = shownSteps
+                .Where(st => st.Kind == "reused")
+                .Select(st => (Step: st, Item: s.Get(st.Id)!))
+                .GroupBy(x => x.Item.Field("password"), StringComparer.Ordinal)
+                .Where(g => g.Key.Length > 0 && g.Count() >= 2)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Item).ToList(), StringComparer.Ordinal);
+            var renderedReused = new HashSet<string>(StringComparer.Ordinal);
+
             const int First = 8;
-            foreach (var step in _allAlerts ? shownSteps : shownSteps.Take(First))
+            var displayed = 0;
+            var truncated = false;
+            foreach (var step in shownSteps)
             {
                 var it = s.Get(step.Id)!;
+                if (step.Kind == "reused" && reusedGroups.TryGetValue(it.Field("password"), out var groupItems))
+                {
+                    var pw = it.Field("password");
+                    if (!renderedReused.Add(pw)) continue;
+                    if (!_allAlerts && displayed >= First) { truncated = true; break; }
+                    rows.Children.Add(ReusedGroupCard(groupItems, s));
+                    rows.Children.Add(Ui.Rule());
+                    displayed += groupItems.Count;
+                    continue;
+                }
+                if (!_allAlerts && displayed >= First) { truncated = true; break; }
                 var target = step.Id;
                 Button? change = null;
                 if (s.CanEdit(it.VaultId))
@@ -91,12 +133,14 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
                     AutomationProperties.SetName(change, (it.Pending != null ? T("Reprendre") : T("Changer")) + " · " + it.Title);
                 }
                 AddRow(rows, ItemRow(it, Reason(it, step.Kind, s), change, step.Kind == "breached" ? Theme.Bad : Theme.Warn));
+                displayed++;
             }
-            if (!_allAlerts && shownSteps.Count > First)
+            if (truncated)
                 AddRow(rows, LinkRow(T("Tout afficher ({0})", shownSteps.Count), () => { _allAlerts = true; Build(); }));
         }
 
         /* ---------- Quand tu auras le temps ---------- */
+        int ScopedCount(List<string> ids) => _vaultFilter == null ? ids.Count : ids.Count(id => s.Get(id) is { } it && InScope(s, it));
         var later = new List<(string Glyph, string Title, string Line, Action Open)>();
         void Topic(string kind, string glyph, int n, string one, string many, string text)
         {
@@ -104,12 +148,12 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         }
         if (!s.HasRecovery)
             later.Add(("\uEB51", T("Créer ton kit d'urgence"), T("Pour retrouver ton coffre si tu oublies le mot de passe maître"), () => _shell.ShowSettings(T("Sécurité"))));
-        Topic("expiring", "\uE823", report.Expiring.Count, T("1 élément expire bientôt"), "{0} éléments expirent bientôt", T("Cartes, papiers, documents ou clés"));
-        Topic("twofa", "\uE916", report.TwoFactor.Count, T("Activer la 2FA sur 1 site"), "Activer la 2FA sur {0} sites", T("Un code en plus du mot de passe"));
-        Topic("passkey", "\uE8D7", report.PasskeyAvailable.Count, T("Créer une clé d'accès sur 1 site"), "Créer une clé d'accès sur {0} sites", T("Plus sûre qu'un mot de passe, et rien à retenir"));
-        Topic("insecure", "\uE774", report.Insecure.Count, T("1 adresse de site non sécurisée"), "{0} adresses de site non sécurisées", T("En http://, ce que tu saisis circule en clair"));
-        Topic("old", "\uE81C", report.Old.Count, T("1 mot de passe a plus d'un an"), "{0} mots de passe ont plus d'un an", T("À renouveler pour tes comptes importants"));
-        Topic("duplicate", "\uE8C8", report.Duplicates.Count, T("1 doublon à ranger"), "{0} doublons à ranger", T("Éléments identiques, tu peux n'en garder qu'un"));
+        Topic("expiring", "\uE823", ScopedCount(report.Expiring), T("1 élément expire bientôt"), "{0} éléments expirent bientôt", T("Cartes, papiers, documents ou clés"));
+        Topic("twofa", "\uE916", ScopedCount(report.TwoFactor), T("Activer la 2FA sur 1 site"), "Activer la 2FA sur {0} sites", T("Un code en plus du mot de passe"));
+        Topic("passkey", "\uE8D7", ScopedCount(report.PasskeyAvailable), T("Créer une clé d'accès sur 1 site"), "Créer une clé d'accès sur {0} sites", T("Plus sûre qu'un mot de passe, et rien à retenir"));
+        Topic("insecure", "\uE774", ScopedCount(report.Insecure), T("1 adresse de site non sécurisée"), "{0} adresses de site non sécurisées", T("En http://, ce que tu saisis circule en clair"));
+        Topic("old", "\uE81C", ScopedCount(report.Old), T("1 mot de passe a plus d'un an"), "{0} mots de passe ont plus d'un an", T("À renouveler pour tes comptes importants"));
+        Topic("duplicate", "\uE8C8", ScopedCount(report.Duplicates), T("1 doublon à ranger"), "{0} doublons à ranger", T("Éléments identiques, tu peux n'en garder qu'un"));
         if (later.Count > 0)
         {
             var rows = Group(root, T("Quand tu auras le temps"));
@@ -121,12 +165,84 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         Content = Scrolled(root);
     }
 
+    private FrameworkElement? VaultFilterBar(VaultSession s)
+    {
+        if (s.Vaults.Count < 2) return null;
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Margin = new Thickness(0, 0, 0, 14) };
+        void Chip(string? id, string label, string? hexColor = null)
+        {
+            var active = _vaultFilter == id;
+            FrameworkElement content = hexColor == null
+                ? new TextBlock { Text = label, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center }
+                : Ui.H(6, new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = active ? Theme.Layer : new SolidColorBrush(Theme.Parse(hexColor)), VerticalAlignment = VerticalAlignment.Center },
+                    new TextBlock { Text = label, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Button
+            {
+                Content = content, Height = 30, Padding = new Thickness(12, 0, 12, 1), CornerRadius = Theme.Pill(30),
+                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
+                FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Medium,
+            };
+            Ui.Paint(b, active ? Theme.Ink : Theme.Tonal, active ? Theme.Ink : Theme.TonalHover, active ? Theme.Layer : Theme.Ink, Theme.HighContrast ? Theme.Ink : null);
+            AutomationProperties.SetName(b, active ? T("{0} (filtre actif)", label) : label);
+            b.Click += (_, _) => { _vaultFilter = id; _allAlerts = false; Build(); };
+            bar.Children.Add(b);
+        }
+        Chip(null, T("Tous les coffres"));
+        foreach (var v in s.Vaults) Chip(v.Id, v.Name, v.Color);
+        if (s.Vaults.Any(v => !s.CanEdit(v.Id))) Chip("editable", T("Modifiables"));
+        return new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = bar };
+    }
+
+    private Border ReusedGroupCard(List<VaultItem> groupItems, VaultSession s)
+    {
+        var firstEditable = groupItems.FirstOrDefault(x => s.CanEdit(x.VaultId));
+        var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 0, 0, 10) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = Ui.H(8,
+            new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Theme.Warn, VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = T("Même mot de passe sur {0} comptes", groupItems.Count), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(title);
+        if (firstEditable != null)
+        {
+            var allBtn = Ui.Tonal(T("Tout changer"), () => StartRepairFor(firstEditable.Id));
+            AutomationProperties.SetName(allBtn, T("Tout changer") + " · " + groupItems[0].Title);
+            Grid.SetColumn(allBtn, 1); head.Children.Add(allBtn);
+        }
+        var list = new StackPanel { Spacing = 2 };
+        foreach (var it in groupItems)
+        {
+            var id = it.Id;
+            var sub = RowView.SubtitleOf(it);
+            var vaultName = s.Vaults.FirstOrDefault(v => v.Id == it.VaultId)?.Name;
+            var line = string.IsNullOrEmpty(vaultName) ? sub : $"{vaultName} · {sub}";
+            Button? act = s.CanEdit(it.VaultId)
+                ? Ui.Subtle(it.Pending != null ? T("Reprendre") : T("Changer"), () => StartRepairFor(id))
+                : null;
+            if (act == null)
+            {
+                var ro = Ui.Text(T("Lecture seule"), 12, muted: true);
+                ro.VerticalAlignment = VerticalAlignment.Center;
+                list.Children.Add(ItemRow(it, line, ro, Theme.Warn));
+            }
+            else list.Children.Add(ItemRow(it, line, act, Theme.Warn));
+        }
+        var stack = Ui.V(0, head, list);
+        return new Border
+        {
+            Background = Theme.Surface, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1),
+            CornerRadius = Theme.RadiusCard, Padding = new Thickness(16, 14, 16, 10), Margin = new Thickness(0, 8, 0, 8), Child = stack,
+        };
+    }
+
     private FrameworkElement? FilterPills(List<RepairStep> steps)
     {
         var breached = steps.Count(x => x.Kind == "breached");
         var reused = steps.Count(x => x.Kind == "reused");
         var weak = steps.Count(x => x.Kind == "weak");
-        var kinds = (breached > 0 ? 1 : 0) + (reused > 0 ? 1 : 0) + (weak > 0 ? 1 : 0);
+        var predictable = steps.Count(x => x.Kind == "predictable");
+        var similar = steps.Count(x => x.Kind == "similar");
+        var kinds = (breached > 0 ? 1 : 0) + (reused > 0 ? 1 : 0) + (weak > 0 ? 1 : 0) + (predictable > 0 ? 1 : 0) + (similar > 0 ? 1 : 0);
         if (kinds < 2) return null;
 
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
@@ -148,6 +264,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         if (breached > 0) Chip("breached", T("Fuites ({0})", breached));
         if (reused > 0) Chip("reused", T("Réutilisés ({0})", reused));
         if (weak > 0) Chip("weak", T("Faibles ({0})", weak));
+        if (predictable > 0) Chip("predictable", T("Prévisibles ({0})", predictable));
+        if (similar > 0) Chip("similar", T("Similaires ({0})", similar));
         return bar;
     }
 
@@ -160,10 +278,9 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private bool SukiShown => _host.Settings.HasSuki;
 
     /// <summary>En-tête (polish UI) : carte claire/élevée avec bouclier sémantique, barre de progression colorée et légende.</summary>
-    private Border Header(WatchtowerReport report, int alerts, List<RepairStep> toChange, VaultSession s)
+    private Border Header(int total, int alerts, List<RepairStep> allSteps, List<RepairStep> toChange, VaultSession s)
     {
-        var (ok, total) = (report.Total - alerts, report.Total);
-        var allSteps = toChange.Concat(ReadOnlyAlerts(report, toChange)).ToList();
+        var ok = Math.Max(0, total - alerts);
         var breached = allSteps.Count(x => x.Kind == "breached");
         var warned = Math.Max(0, alerts - breached);
 
@@ -250,7 +367,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     {
         var s = _host.Session!;
         var seen = queue.Select(q => q.Id).ToHashSet();
-        foreach (var (ids, kind) in new[] { (r.Breached, "breached"), (r.Reused, "reused"), (r.Weak, "weak") })
+        foreach (var (ids, kind) in new[] { (r.Breached, "breached"), (r.Reused, "reused"), (r.Weak, "weak"), (r.Predictable, "predictable"), (r.NearDuplicates, "similar") })
             foreach (var id in ids)
                 if (s.Get(id) != null && seen.Add(id)) yield return new RepairStep(id, kind);
     }
@@ -261,6 +378,21 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         if (it.Pending != null) return T("Changement commencé, à confirmer");
         if (kind == "breached") return T("Trouvé dans une fuite de données");
         if (kind == "weak") return T("Facile à deviner");
+        if (kind == "predictable")
+        {
+            var tok = Watchtower.PredictableToken(it, it.Field("password"));
+            return tok != null ? T("Contient « {0} » (mot de passe prévisible)", tok) : T("Reprend le nom du site ou l'identifiant");
+        }
+        if (kind == "similar")
+        {
+            var sim = Watchtower.SimilarPasswords(s.Items, it);
+            return sim.Count switch
+            {
+                0 => T("Variante proche d'un autre mot de passe"),
+                1 => T("Proche du mot de passe de {0}", sim[0].Title),
+                _ => Plural(sim.Count - 1, "Proche de {0} et {1} autre", "Proche de {0} et {1} autres", sim[0].Title, sim.Count - 1),
+            };
+        }
         var same = Watchtower.SamePassword(s.Items, it);
         return same.Count switch
         {
@@ -270,13 +402,18 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         };
     }
 
-    /// <summary>Bas de page : vérification des fuites, et alertes ignorées.</summary>
+    /// <summary>Bas de page : vérification des fuites (avec horodatage), et alertes ignorées.</summary>
     private StackPanel Footer(WatchtowerReport report, VaultSession s)
     {
         var foot = new StackPanel { Spacing = 10, Margin = new Thickness(0, 28, 0, 0) };
         if (_host.Settings.BreachCheck)
         {
             var status = Ui.Text("", 12, muted: true); status.VerticalAlignment = VerticalAlignment.Center;
+            if (s.Data.Breaches is { CheckedAt: > 0 } cached)
+            {
+                var when = DateTimeOffset.FromUnixTimeMilliseconds(cached.CheckedAt).ToLocalTime();
+                status.Text = T("Dernière vérification {0}", ItemDetail.Moment(when));
+            }
             var check = Ui.Tonal(T("Vérifier les fuites maintenant"), () => { });
             check.Click += (_, _) => _host.Run(CheckBreachesAsync(s, check, status));
             foot.Children.Add(Ui.H(12, check, status));
@@ -302,6 +439,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             var found = await new Hibp(http).CheckAsync(pws);
             if (_host.Session is not { } now) return;
             _host.Breaches = found;
+            try { await _host.VaultAsync(() => now.SaveBreaches(found)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException) { }
             Rebuild();
             // Résultat annoncé (0.1.8) : la page se reconstruit sans rien dire sinon.
             var leaked = found.Where(kv => kv.Value > 0).Select(kv => kv.Key).ToHashSet();
@@ -459,6 +598,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private static string KindLabel(string kind) => kind switch
     {
         "breached" => T("Mots de passe compromis"), "reused" => T("Mots de passe réutilisés"), "weak" => T("Mots de passe faibles"),
+        "predictable" => T("Mots de passe prévisibles"), "similar" => T("Mots de passe similaires"),
         "insecure" => T("Sites non sécurisés"), "duplicate" => T("Doublons"), "passkey" => T("Clés d'accès possibles"),
         "twofa" => T("2FA disponible"), "expiring" => T("Expirent bientôt"), "old" => T("Mots de passe anciens"), _ => kind,
     };
@@ -466,7 +606,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     /// <summary>Liste du rapport qui correspond à un sujet.</summary>
     private static List<string>? IdsFor(WatchtowerReport r, string kind) => kind switch
     {
-        "breached" => r.Breached, "reused" => r.Reused, "weak" => r.Weak, "insecure" => r.Insecure,
+        "breached" => r.Breached, "reused" => r.Reused, "weak" => r.Weak,
+        "predictable" => r.Predictable, "similar" => r.NearDuplicates, "insecure" => r.Insecure,
         "duplicate" => r.Duplicates, "passkey" => r.PasskeyAvailable, "twofa" => r.TwoFactor,
         "expiring" => r.Expiring, "old" => r.Old, _ => null,
     };
@@ -485,7 +626,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     {
         var s = _host.Session!;
         var ignored = kind == "ignored";
-        var ids = (ignored ? _report.Ignored : (IdsFor(_report, kind) ?? []).Select(id => (Id: id, Kind: kind))).Where(x => s.Get(x.Id) != null).ToList();
+        var ids = (ignored ? _report.Ignored : (IdsFor(_report, kind) ?? []).Select(id => (Id: id, Kind: kind)))
+            .Where(x => s.Get(x.Id) is { } it && (ignored || InScope(s, it))).ToList();
         if (ids.Count == 0) return false;
 
         var root = Page();
@@ -504,10 +646,29 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         {
             var it = s.Get(id)!;
             var acts = Ui.H(4);
+            if (!ignored && k == "passkey" && ItemDetail.PasskeyOffer(it).Go is { } pkUri)
+            {
+                var create = Ui.Tonal(T("Créer une clé"), () => _ = Windows.System.Launcher.LaunchUriAsync(pkUri));
+                ToolTipService.SetToolTip(create, T("Crée-la dans les réglages de sécurité du site : l'extension asukey l'enregistrera ici."));
+                acts.Children.Add(create);
+            }
             if (s.CanEdit(it.VaultId))
             {
-                // De l'alerte au changement pas à pas (1.0.0) : copier le nouveau, le changer sur le site, confirmer.
                 if (!ignored && k == "old") acts.Children.Add(Ui.Tonal(it.Pending != null ? T("Reprendre") : T("Changer"), () => StartRepairFor(id)));
+                if (!ignored && k == "twofa")
+                {
+                    var add2fa = Ui.Tonal(T("Ajouter la 2FA"), () => _host.Run(EditAndRebuildAsync(it)));
+                    ToolTipService.SetToolTip(add2fa, T("Active la 2FA dans les réglages du site, puis ajoute son code dans cet élément."));
+                    acts.Children.Add(add2fa);
+                }
+                if (!ignored && k == "insecure")
+                {
+                    Button? httpsBtn = null;
+                    httpsBtn = Ui.Tonal(T("Passer en https://"), () => _host.Run(UpgradeToHttpsAsync(it, httpsBtn!)));
+                    acts.Children.Add(httpsBtn);
+                }
+                if (!ignored && k == "duplicate")
+                    acts.Children.Add(Ui.Tonal(T("Corbeille"), () => _host.Run(TrashDuplicateAsync(it))));
                 var toggle = Ui.Subtle(ignored ? T("Ne plus ignorer") : T("Ignorer"), () => _host.Run(IgnoreAsync(s, id, k, !ignored)));
                 if (!ignored) ToolTipService.SetToolTip(toggle, T("Ne plus signaler ce problème pour cet élément"));
                 acts.Children.Add(toggle);
@@ -521,6 +682,87 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         Content = Scrolled(root);
         _ = DispatcherQueue.TryEnqueue(() => back.Focus(FocusState.Programmatic));
         return true;
+    }
+
+    private async Task EditAndRebuildAsync(VaultItem it)
+    {
+        await _shell.EditAsync(it);
+        if (_host.Session != null) Rebuild();
+    }
+
+    private async Task TrashDuplicateAsync(VaultItem it)
+    {
+        if (_host.Session is not { } s) return;
+        var id = it.Id;
+        try
+        {
+            await _host.VaultAsync(() => s.Trash(id));
+            _host.NotifyUndo(T("Doublon mis à la corbeille."), () => _host.Run(RestoreDuplicateAsync(id)));
+            Rebuild();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            await Dialogs.ErrorAsync(SaveErrors.Explain(e));
+        }
+    }
+
+    private async Task RestoreDuplicateAsync(string id)
+    {
+        if (_host.Session is not { } s) return;
+        try { await _host.VaultAsync(() => s.Restore(id)); Rebuild(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            await Dialogs.ErrorAsync(SaveErrors.Explain(e));
+        }
+    }
+
+    private async Task UpgradeToHttpsAsync(VaultItem it, Button button)
+    {
+        if (_host.Session is not { } s) return;
+        var oldUrl = it.Field("url");
+        if (!oldUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) return;
+        var httpsUrl = "https://" + oldUrl[7..];
+        button.IsEnabled = false;
+        var ok = false;
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
+            using var req = new HttpRequestMessage(HttpMethod.Head, httpsUrl);
+            using var res = await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+            ok = (int)res.StatusCode < 500;
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or UriFormatException) { ok = false; }
+        button.IsEnabled = true;
+        if (!ok && !await Dialogs.ConfirmAsync(XamlRoot, T("HTTPS non vérifié"), T("Ce site n'a pas répondu en https://. Veux-tu quand même mettre à jour l'adresse ?"), T("Mettre en https://")))
+            return;
+        try
+        {
+            var copy = it.Clone();
+            copy.Fields["url"] = httpsUrl;
+            await _host.VaultAsync(() => s.Upsert(copy));
+            _host.NotifyUndo(T("Adresse mise à jour en https://."), () => _host.Run(RevertUrlAsync(it.Id, oldUrl)));
+            Rebuild();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            await Dialogs.ErrorAsync(SaveErrors.Explain(e));
+        }
+    }
+
+    private async Task RevertUrlAsync(string id, string oldUrl)
+    {
+        if (_host.Session is not { } s || s.Get(id) is not { } now) return;
+        try
+        {
+            var copy = now.Clone();
+            copy.Fields["url"] = oldUrl;
+            await _host.VaultAsync(() => s.Upsert(copy));
+            Rebuild();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException or ObjectDisposedException)
+        {
+            await Dialogs.ErrorAsync(SaveErrors.Explain(e));
+        }
     }
 
     private static string KindHelp(string kind) => kind switch

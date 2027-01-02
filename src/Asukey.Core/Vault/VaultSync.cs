@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -383,6 +383,8 @@ public sealed partial class VaultSession
         if (remote.Invites != null)
             local.Invites = (local.Invites ?? []).Concat(remote.Invites).GroupBy(x => x.Id)
                 .Select(g => g.OrderByDescending(x => x.AcceptedAt ?? 0).ThenByDescending(x => x.Cancelled == true).First()).ToList();
+        if (remote.Breaches != null && (local.Breaches == null || remote.Breaches.CheckedAt > local.Breaches.CheckedAt))
+            local.Breaches = remote.Breaches;
         local.Tombs = tombs.Count > 0 ? tombs : null;
         local.Updated = Math.Max(local.Updated, remote.Updated);
         return JsonSerializer.Serialize(local, Canon.Options) != before;

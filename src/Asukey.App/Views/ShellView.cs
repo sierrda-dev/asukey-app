@@ -341,7 +341,7 @@ public sealed partial class ShellView : Grid
     /// <summary>Rapport Watchtower à jour, calculé tout de suite s'il le faut (page Watchtower).</summary>
     public WatchtowerReport Report()
     {
-        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive), _host.Breaches); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
+        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive), _host.Breaches, S.Data.Breaches); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
         return _report;
     }
 
@@ -363,11 +363,12 @@ public sealed partial class ShellView : Grid
         _reportInFlight = true;
         var snapshot = session.Items.Where(i => i.IsActive).ToList();
         var breaches = _host.Breaches;
+        var savedBreaches = session.Data.Breaches;
         var ui = DispatcherQueue;
         _ = Task.Run(() =>
         {
             WatchtowerReport? r = null;
-            try { r = Watchtower.Analyse(snapshot, breaches); }
+            try { r = Watchtower.Analyse(snapshot, breaches, savedBreaches); }
             catch (InvalidOperationException) { } // élément modifié pendant l'analyse : une nouvelle analyse suivra
             ui.TryEnqueue(() =>
             {

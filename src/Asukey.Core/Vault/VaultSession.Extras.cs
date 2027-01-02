@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using System.Text;
 using Asukey.Core.Crypto;
 using Asukey.Core.Model;
@@ -226,4 +226,25 @@ public sealed partial class VaultSession
         var list = Items.Where(i => i.IsActive && i.Category == category).ToList();
         return list.FirstOrDefault(i => i.Id == id) ?? list.OrderByDescending(i => i.Fav).ThenByDescending(i => i.Updated).FirstOrDefault();
     }
+
+    /* ================= Fuites mémorisées (Sentinelle) ================= */
+    /// <summary>Empreinte SHA-256 d'un mot de passe pour mémoriser uniquement ceux apparus dans une fuite.</summary>
+    public static string BreachHash(string password) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(password)));
+
+    /// <summary>Enregistre le résultat d'une vérification HIBP (horodatage et empreintes des mots de passe compromis).</summary>
+    public void SaveBreaches(IReadOnlyDictionary<string, int> found) => WithWriteLock(() =>
+    {
+        var hashes = found.Where(kv => kv.Value > 0).Select(kv => BreachHash(kv.Key)).Distinct(StringComparer.Ordinal).ToList();
+        Data.Breaches = new BreachCache { CheckedAt = Clock.Now(), Hashes = hashes };
+        SaveCore();
+    });
+
+    /// <summary>Efface l'historique local des fuites (lorsque l'option est désactivée dans Confidentialité).</summary>
+    public void ClearBreaches() => WithWriteLock(() =>
+    {
+        if (Data.Breaches == null) return;
+        Data.Breaches = null;
+        SaveCore();
+    });
 }
