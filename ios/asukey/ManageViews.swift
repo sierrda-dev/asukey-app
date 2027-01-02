@@ -302,8 +302,9 @@ struct VaultsSettings: View {
             Button(L("Rejoindre")) { if let p = joining { model.join(p) }; joining = nil }
         } message: {
             if let p = joining {
-                Text(L("Coffre de \(p.owner)") + " · " + N(p.count, "\(p.count) élément", "\(p.count) éléments") + " · " + N(p.members, "\(p.members) membre", "\(p.members) membres") + " · "
-                     + L("Ton rôle : \(Vault.roleLabels[p.role] ?? p.role)") + "\n\n" + L("Vérifie avec \(p.owner), de vive voix, que son empreinte est bien :") + "\n" + p.ownerFingerprint)
+                Text([[L("Coffre de \(p.owner)"), N(p.count, "\(p.count) élément", "\(p.count) éléments"), N(p.members, "\(p.members) membre", "\(p.members) membres"),
+                       L("Ton rôle : \(Vault.roleLabels[p.role] ?? p.role)")].joined(separator: " · "), "",
+                      L("Vérifie avec \(p.owner), de vive voix, que son empreinte est bien :"), p.ownerFingerprint].joined(separator: "\n"))
             }
         }
     }

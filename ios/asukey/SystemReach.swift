@@ -165,5 +165,5 @@ final class SystemReach {
 
 enum ReachError: Error, CustomLocalizedStringResourceConvertible {
     case noVault
-    var localizedStringResource: LocalizedStringResource { L("Il n'y a pas encore de coffre sur cet appareil. Ouvre asukey pour en créer un.") }
+    var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: L("Il n'y a pas encore de coffre sur cet appareil. Ouvre asukey pour en créer un.")) }
 }
