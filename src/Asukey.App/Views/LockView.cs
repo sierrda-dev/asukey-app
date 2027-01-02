@@ -1,4 +1,4 @@
-﻿using System.Security.Cryptography;
+using System.Security.Cryptography;
 using Asukey.App.Services;
 using Asukey.Core.Vault;
 using Microsoft.UI.Xaml;
@@ -50,8 +50,15 @@ public sealed partial class LockView : Grid
         AutomationProperties.SetName(menu, T("Menu"));
         menu.Flyout = Menu();
         head.Children.Add(menu);
+        var vaultBadge = new Border
+        {
+            CornerRadius = Theme.Pill(28), Height = 28, Padding = new Thickness(11, 0, 12, 0), Margin = new Thickness(0, 10, 20, 0),
+            Background = Theme.Tonal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+            Child = Ui.H(6, Ui.Icon("\uE72E", 12, Theme.Muted), new TextBlock { Text = T("Coffre chiffré"), FontSize = Theme.Caption, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center }),
+        };
         Children.Add(drag);
         Children.Add(head);
+        Children.Add(vaultBadge);
         window.SetDragRegion(drag, menu);
 
         /* ---------- Contenu centré, sans encadré ---------- */
@@ -98,10 +105,10 @@ public sealed partial class LockView : Grid
         // Windows Hello : bouton principal quand il est autorisé.
         _hello = new Button
         {
-            Content = Ui.H(8, Ui.Icon("", 16, Theme.White), new TextBlock { Text = T("Déverrouiller avec Windows Hello"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
-            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.Pill(40), BorderThickness = new Thickness(0), Visibility = Visibility.Collapsed,
+            Content = Ui.H(8, Ui.Icon("", 16, Theme.OnAccentFill), new TextBlock { Text = T("Déverrouiller avec Windows Hello"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
+            Height = 42, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.Pill(42), BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), Visibility = Visibility.Collapsed,
         };
-        Ui.Paint(_hello, Theme.PillFill, new SolidColorBrush(Theme.Mix(Theme.PillFill.Color, Theme.PillInk.Color, 0.18)), Theme.PillInk);
+        Ui.Paint(_hello, Theme.AccentFill, new SolidColorBrush(Theme.Mix(Theme.AccentFill.Color, Theme.OnAccentFill.Color, 0.14)), Theme.OnAccentFill, Theme.HighContrast ? Theme.Ink : null);
         _hello.Click += (_, _) => _ = HelloAsync();
         // Clé de sécurité FIDO2 (0.4.1) : bouton secondaire, sous Windows Hello (ou seul s'il n'y a pas Hello).
         _securityKey = new Button
@@ -147,15 +154,15 @@ public sealed partial class LockView : Grid
         var divider = new Border { Background = Theme.Line2, Margin = new Thickness(0, 9, 0, 9) };
         Grid.SetColumn(divider, 1); field.Children.Add(divider);
         Grid.SetColumn(_unlock, 2); field.Children.Add(_unlock);
-        _box = new Border { Height = 44, CornerRadius = Theme.Pill(44), Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1), Child = field, RenderTransform = _shake };
-        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.Ink; UpdateCapsLock(); };
-        _pw.LostFocus += (_, _) => { _box.BorderBrush = Theme.Line2; _caps.Visibility = Visibility.Collapsed; };
+        _box = new Border { Height = 44, CornerRadius = Theme.Pill(44), Background = Theme.Surface, BorderBrush = Theme.SearchLine, BorderThickness = new Thickness(1), Child = field, RenderTransform = _shake };
+        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.Accent; UpdateCapsLock(); };
+        _pw.LostFocus += (_, _) => { _box.BorderBrush = Theme.SearchLine; _caps.Visibility = Visibility.Collapsed; };
         _pw.KeyUp += (_, _) => UpdateCapsLock();
 
         // Aide : Windows Hello exigeant d'abord le mot de passe, oubli.
         var hint = new TextBlock { FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         var keys = _host.SecurityKeysForVault.Count > 0;
-        if (_host.HelloAllowedNow) { _hello.Visibility = Visibility.Visible; orLine.Visibility = Visibility.Visible; hint.Visibility = Visibility.Collapsed; _helloHint.Text = T("Entrée lance Windows Hello."); _helloHint.Visibility = Visibility.Visible; }
+        if (_host.HelloAllowedNow) { _hello.Visibility = Visibility.Visible; orLine.Visibility = Visibility.Visible; hint.Visibility = Visibility.Collapsed; _helloHint.Text = T("Appuie sur Entrée pour Windows Hello, ou saisis ton mot de passe."); _helloHint.Visibility = Visibility.Visible; }
         if (_host.SecurityKeyAllowedNow) { _securityKey.Visibility = Visibility.Visible; orLine.Visibility = Visibility.Visible; hint.Visibility = Visibility.Collapsed; }
         if (_hello.Visibility == Visibility.Visible || _securityKey.Visibility == Visibility.Visible) hint.Visibility = Visibility.Collapsed;
         else if (_host.Settings.HelloBlob != null && keys) hint.Text = T("Saisis ton mot de passe maître pour réactiver Windows Hello et ta clé de sécurité.");

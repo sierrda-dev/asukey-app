@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Vault;
@@ -23,6 +23,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     // garder un panneau d'une page à l'autre plantait dans WinUI (0x800F1000).
     private string? _listShown;
     private bool _allAlerts; // « Tout afficher » dans « À changer »
+    private string _alertFilter = "all"; // filtre rapide : all | breached | reused | weak
     private WatchtowerReport _report;
 
     // Parcours guidé (0.4.2) : file d'attente visible dans la Sentinelle, pas seulement l'éditeur en boucle.
@@ -75,9 +76,11 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         if (alerts > 0)
         {
             var steps = queue.Concat(ReadOnlyAlerts(report, queue)).ToList();
-            var rows = Group(root, T("À changer"));
+            if (_alertFilter != "all" && steps.All(x => x.Kind != _alertFilter)) _alertFilter = "all";
+            var shownSteps = _alertFilter == "all" ? steps : steps.Where(x => x.Kind == _alertFilter).ToList();
+            var rows = Group(root, T("À changer"), FilterPills(steps));
             const int First = 8;
-            foreach (var step in _allAlerts ? steps : steps.Take(First))
+            foreach (var step in _allAlerts ? shownSteps : shownSteps.Take(First))
             {
                 var it = s.Get(step.Id)!;
                 var target = step.Id;
@@ -87,10 +90,10 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
                     change = Ui.Tonal(it.Pending != null ? T("Reprendre") : T("Changer"), () => StartRepairFor(target));
                     AutomationProperties.SetName(change, (it.Pending != null ? T("Reprendre") : T("Changer")) + " · " + it.Title);
                 }
-                AddRow(rows, ItemRow(it, Reason(it, step.Kind, s), change));
+                AddRow(rows, ItemRow(it, Reason(it, step.Kind, s), change, step.Kind == "breached" ? Theme.Bad : Theme.Warn));
             }
-            if (!_allAlerts && steps.Count > First)
-                AddRow(rows, LinkRow(T("Tout afficher ({0})", steps.Count), () => { _allAlerts = true; Build(); }));
+            if (!_allAlerts && shownSteps.Count > First)
+                AddRow(rows, LinkRow(T("Tout afficher ({0})", shownSteps.Count), () => { _allAlerts = true; Build(); }));
         }
 
         /* ---------- Quand tu auras le temps ---------- */
@@ -118,6 +121,36 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         Content = Scrolled(root);
     }
 
+    private FrameworkElement? FilterPills(List<RepairStep> steps)
+    {
+        var breached = steps.Count(x => x.Kind == "breached");
+        var reused = steps.Count(x => x.Kind == "reused");
+        var weak = steps.Count(x => x.Kind == "weak");
+        var kinds = (breached > 0 ? 1 : 0) + (reused > 0 ? 1 : 0) + (weak > 0 ? 1 : 0);
+        if (kinds < 2) return null;
+
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        void Chip(string key, string label)
+        {
+            var active = _alertFilter == key;
+            var b = new Button
+            {
+                Content = label, Height = 28, Padding = new Thickness(11, 0, 11, 1), CornerRadius = Theme.Pill(28),
+                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Caption,
+                FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Medium,
+            };
+            Ui.Paint(b, active ? Theme.Ink : Theme.Tonal, active ? Theme.Ink : Theme.TonalHover, active ? Theme.Layer : Theme.Ink, Theme.HighContrast ? Theme.Ink : null);
+            AutomationProperties.SetName(b, active ? T("{0} (filtre actif)", label) : label);
+            b.Click += (_, _) => { _alertFilter = key; _allAlerts = false; Build(); };
+            bar.Children.Add(b);
+        }
+        Chip("all", T("Tous ({0})", steps.Count));
+        if (breached > 0) Chip("breached", T("Fuites ({0})", breached));
+        if (reused > 0) Chip("reused", T("Réutilisés ({0})", reused));
+        if (weak > 0) Chip("weak", T("Faibles ({0})", weak));
+        return bar;
+    }
+
     /// <summary>Tête de page : la pilule de Suki, ou un simple titre quand elle est repliée.</summary>
     private SukiPill Top(Mood mood, string title, string detail, Button? action, int step = 0, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel level = Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1, int? rollFrom = null) =>
         Suki.Hero(SukiShown && !_shell.SukiFolded, mood, title, detail, action, step, level, () => _shell.FoldSuki(true), _shell.SukiFolded, rollFrom);
@@ -126,20 +159,85 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
     private bool SukiShown => _host.Settings.HasSuki;
 
-    /// <summary>En-tête (1.0.0) : Suki dit où en sont les comptes et par lequel commencer, avec un bloc par compte dessous.</summary>
-    private StackPanel Header(WatchtowerReport report, int alerts, List<RepairStep> toChange, VaultSession s)
+    /// <summary>En-tête (polish UI) : carte claire/élevée avec bouclier sémantique, barre de progression colorée et légende.</summary>
+    private Border Header(WatchtowerReport report, int alerts, List<RepairStep> toChange, VaultSession s)
     {
         var (ok, total) = (report.Total - alerts, report.Total);
+        var allSteps = toChange.Concat(ReadOnlyAlerts(report, toChange)).ToList();
+        var breached = allSteps.Count(x => x.Kind == "breached");
+        var warned = Math.Max(0, alerts - breached);
+
         var title = alerts == 0 ? T("Tout est en ordre") : ok < 2 ? T("{0} compte sur {1} en ordre", ok, total) : T("{0} comptes sur {1} en ordre", ok, total);
         var detail = alerts == 0 ? (SukiShown ? T("Aucun mot de passe à changer. Je te préviens si ça change.") : T("Aucun mot de passe à changer."))
             : toChange.Count == 0 ? T("Le reste est dans des coffres en lecture seule : leur propriétaire peut changer ces mots de passe.")
             : T("Commence par {0}.", s.Get(toChange[0].Id)!.Title);
-        var mood = alerts == 0 ? Mood.Happy : report.Breached.Count > 0 ? Mood.Worried : Mood.Curious;
-        var start = toChange.Count == 0 ? null : Suki.PillButton(T("Commencer"), () => _host.Run(StartRepairAsync()), height: 44);
         var from = Motion.Enabled ? Math.Min(_shell.SafeShown, total) : ok;
-        var head = Ui.V(18, Top(mood, title, detail, start, rollFrom: alerts > 0 && from != ok ? from : null), Blocks(ok, total, from));
-        head.Loaded += (_, _) => _shell.SafeShown = ok;
-        return head;
+
+        var badgeBg = alerts == 0 ? Theme.GoodBg : breached > 0 ? Theme.AlertBg : Theme.WarnBg;
+        var badgeFg = alerts == 0 ? Theme.Good : breached > 0 ? Theme.Bad : Theme.Warn;
+        var icon = new Border
+        {
+            Width = 44, Height = 44, CornerRadius = Theme.Tile(44), Background = badgeBg, VerticalAlignment = VerticalAlignment.Center,
+            Child = SukiShown && !_shell.SukiFolded
+                ? new SukiFace(32, alerts == 0 ? Mood.Happy : breached > 0 ? Mood.Worried : Mood.Curious, bare: true)
+                : Ui.Icon(alerts == 0 ? "\uE73E" : "\uEA18", 20, badgeFg),
+        };
+        if (icon.Child is FrameworkElement fe) { fe.HorizontalAlignment = HorizontalAlignment.Center; fe.VerticalAlignment = VerticalAlignment.Center; }
+
+        var heading = Ui.Heading(title, Theme.Subtitle);
+        heading.Foreground = Theme.Ink; heading.TextWrapping = TextWrapping.Wrap;
+        AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        FrameworkElement topText = heading;
+        var number = title.TakeWhile(char.IsDigit).Count();
+        if (alerts > 0 && from != ok && number > 0)
+        {
+            var score = new RollText(() => { var d = Ui.Heading("", Theme.Subtitle); d.Foreground = Theme.Ink; return d; })
+            { Text = from.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(number, '0')[^number..] };
+            AutomationProperties.SetAccessibilityView(score, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            AutomationProperties.SetName(heading, title);
+            heading.Text = title[number..].TrimStart();
+            var line = new Grid { ColumnSpacing = 5, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, Children = { score, heading } };
+            Grid.SetColumn(heading, 1);
+            line.Loaded += async (_, _) => { await Task.Delay(140); score.Text = title[..number]; };
+            topText = line;
+        }
+        var copy = Ui.V(2, topText, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
+        copy.VerticalAlignment = VerticalAlignment.Center;
+
+        var top = new Grid { ColumnSpacing = 14 };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.Children.Add(icon);
+        Grid.SetColumn(copy, 1); top.Children.Add(copy);
+        if (toChange.Count > 0)
+        {
+            var start = new Button
+            {
+                Content = T("Commencer"), Height = 40, Padding = new Thickness(20, 0, 20, 1), CornerRadius = Theme.Pill(40),
+                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            };
+            Ui.Paint(start, Theme.AccentFill, new SolidColorBrush(Theme.Mix(Theme.AccentFill.Color, Theme.OnAccentFill.Color, 0.14)), Theme.OnAccentFill, Theme.HighContrast ? Theme.Ink : null);
+            start.Click += (_, _) => _host.Run(StartRepairAsync());
+            Grid.SetColumn(start, 2); top.Children.Add(start);
+        }
+
+        var legend = Ui.H(16);
+        void Dot(Brush color, string text) => legend.Children.Add(Ui.H(6,
+            new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = color, VerticalAlignment = VerticalAlignment.Center },
+            new TextBlock { Text = text, FontSize = Theme.Caption, Foreground = Theme.Muted }));
+        Dot(Theme.GoodFill, T("{0} en ordre", ok));
+        if (warned > 0) Dot(Theme.WarnFill, warned == 1 ? T("1 faible ou réutilisé") : T("{0} faibles ou réutilisés", warned));
+        if (breached > 0) Dot(Theme.BadFill, breached == 1 ? T("1 fuite") : T("{0} fuites", breached));
+
+        var stack = Ui.V(16, top, Blocks(ok, warned, breached, total, from), legend);
+        var card = new Border
+        {
+            Background = Theme.HeroBg, BorderBrush = Theme.HeroLine, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(24), Padding = new Thickness(22, 20, 22, 18), Child = stack,
+        };
+        card.Loaded += (_, _) => _shell.SafeShown = ok;
+        return card;
     }
 
     /// <summary>Page défilante. La grille autour garde la colonne centrée : posée seule dans le ScrollViewer, elle débordait à droite.</summary>
@@ -220,18 +318,20 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     /* ---------------- Comptes en ordre ---------------- */
 
     /// <summary>
-    /// Un bloc par compte, plein s'il est en ordre, gris sinon. Au-delà de 60 comptes les blocs se toucheraient : une seule
-    /// barre, à la même proportion. Les comptes remis en ordre depuis le dernier passage se remplissent un à un (1.0.1).
+    /// Un bloc par compte (vert en ordre, ambre faible ou réutilisé, rouge fuite). Au-delà de 60 comptes les blocs se
+    /// toucheraient : barre proportionnelle à trois segments.
     /// </summary>
-    private static Grid Blocks(int ok, int total, int from)
+    private static Grid Blocks(int ok, int warned, int breached, int total, int from)
     {
-        var on = Theme.HighContrast ? Theme.Ink : Theme.PillFill; // comme les pilules : noir en clair, blanc en sombre
-        Brush off = Theme.HighContrast ? Theme.Muted : Theme.BlockIdle;
-        var g = new Grid { Height = 20, Margin = new Thickness(6, 0, 6, 0) };
+        var good = Theme.HighContrast ? Theme.Ink : Theme.GoodFill;
+        var warn = Theme.HighContrast ? Theme.Muted : Theme.WarnFill;
+        var bad = Theme.HighContrast ? Theme.Muted : Theme.BadFill;
+        var idle = Theme.HighContrast ? Theme.Muted : Theme.BlockIdleSoft;
+        var g = new Grid { Height = 14 };
         void Block(int column, double weight, Brush brush)
         {
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(weight, GridUnitType.Star) });
-            var block = new Border { CornerRadius = new CornerRadius(5), Background = brush };
+            var block = new Border { CornerRadius = Theme.Pill(14), Background = brush };
             Grid.SetColumn(block, column); g.Children.Add(block);
         }
         if (total <= 60)
@@ -239,9 +339,10 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             g.ColumnSpacing = total <= 30 ? 6 : 3;
             for (var i = 0; i < total; i++)
             {
-                Block(i, 1, i < ok && i < from ? on : off);
+                var target = i < ok ? good : i < ok + warned ? warn : i < ok + warned + breached ? bad : idle;
+                Block(i, 1, i < ok && i < from ? good : i >= ok ? target : idle);
                 if (i >= ok || i < from) continue;
-                var fill = new Border { CornerRadius = new CornerRadius(5), Background = on };
+                var fill = new Border { CornerRadius = Theme.Pill(14), Background = good };
                 Grid.SetColumn(fill, i); g.Children.Add(fill);
                 Motion.Enter(fill, 300, 0, 200 + (i - from) * Math.Min(60, 700 / Math.Max(1, ok - from)));
             }
@@ -249,21 +350,38 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         else
         {
             g.ColumnSpacing = 3;
-            if (ok > 0) Block(0, ok, on);
-            if (ok < total) Block(ok > 0 ? 1 : 0, total - ok, off);
+            var col = 0;
+            if (ok > 0) Block(col++, ok, good);
+            if (warned > 0) Block(col++, warned, warn);
+            if (breached > 0) Block(col++, breached, bad);
+            if (ok + warned + breached < total) Block(col, total - ok - warned - breached, idle);
         }
         AutomationProperties.SetName(g, T("Comptes en ordre : {0} sur {1}.", ok, total));
         return g;
     }
 
     /* ---------------- Lignes ---------------- */
-    /// <summary>Titre de groupe et sa liste, séparée par des traits fins.</summary>
-    private static StackPanel Group(StackPanel root, string title)
+    /// <summary>Titre de groupe, actions optionnelles à droite, et sa liste séparée par des traits fins.</summary>
+    private static StackPanel Group(StackPanel root, string title, FrameworkElement? right = null)
     {
         var t = Ui.Text(title, 15, bold: true);
-        t.Margin = new Thickness(0, 40, 0, 10);
+        t.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(t, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        root.Children.Add(t);
+        if (right == null)
+        {
+            t.Margin = new Thickness(0, 40, 0, 10);
+            root.Children.Add(t);
+        }
+        else
+        {
+            var head = new Grid { ColumnSpacing = 12, Margin = new Thickness(0, 36, 0, 10) };
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.Children.Add(t);
+            right.HorizontalAlignment = HorizontalAlignment.Right;
+            Grid.SetColumn(right, 1); head.Children.Add(right);
+            root.Children.Add(head);
+        }
         var rows = new StackPanel { Children = { Ui.Rule() } };
         root.Children.Add(rows);
         return rows;
@@ -285,9 +403,11 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         return b;
     }
 
-    private static StackPanel TwoLines(string title, string line, bool strong)
+    private static StackPanel TwoLines(string title, string line, bool strong, Brush? dot = null)
     {
-        var m = Ui.V(1, Ui.Text(title, 14, bold: strong, wrap: false), Ui.Text(line, 12.5, muted: true, wrap: false));
+        var heading = Ui.Text(title, 14, bold: strong, wrap: false);
+        FrameworkElement top = dot == null ? heading : Ui.H(7, heading, new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(3.5), Background = dot, VerticalAlignment = VerticalAlignment.Center });
+        var m = Ui.V(1, top, Ui.Text(line, 12.5, muted: true, wrap: false));
         m.VerticalAlignment = VerticalAlignment.Center;
         return m;
     }
@@ -315,14 +435,14 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     }
 
     /// <summary>Un élément : icône, nom, une ligne de texte ; un clic ouvre sa fiche. <paramref name="action"/> à droite.</summary>
-    private Grid ItemRow(VaultItem it, string line, FrameworkElement? action)
+    private Grid ItemRow(VaultItem it, string line, FrameworkElement? action, Brush? dot = null)
     {
         var g = new Grid { ColumnSpacing = 14 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var icon = ShellView.ItemIcon(it, 36); icon.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(icon);
-        var m = TwoLines(it.Title, line, strong: true);
+        var m = TwoLines(it.Title, line, strong: true, dot: dot);
         Grid.SetColumn(m, 1); g.Children.Add(m);
         var id = it.Id;
         var open = RowButton(g, $"{it.Title}. {line}", () => _shell.OpenItem(id));

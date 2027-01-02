@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Settings;
 using Asukey.Core.Security;
@@ -210,7 +210,7 @@ public sealed partial class ShellView
             var y = row.ActualOffset.Y - (float)_rowsScroll.VerticalOffset;
             if (y > -80 && y < _rowsScroll.ActualHeight) shown.Add((key, row, y));
         }
-        foreach (var (id, row) in _factory.Realized) Add(id, row.Button);
+        foreach (var (id, row) in _factory.Realized) Add(id, row.Root);
         for (var i = 0; i < _entries.Count; i++) if (_entries[i] is HeaderEntry h) Add("titre:" + h.Text, _repeater.TryGetElement(i));
         return shown;
     }

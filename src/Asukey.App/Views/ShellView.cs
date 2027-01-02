@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Settings;
 using Asukey.Core.Security;
@@ -74,7 +74,17 @@ public sealed partial class ShellView : Grid
     public ShellView(AppHost host, MainWindow window)
     {
         _host = host; _window = window;
-        _factory = new ItemListFactory(IsRowSelected, _multi.Contains, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick, TogglePick);
+        _factory = new ItemListFactory(IsRowSelected, _multi.Contains, () => _report, it => ItemMenus.ForRow(_host, this, it), OnRowClick, TogglePick, (it, what) =>
+        {
+            if (what == "password")
+            {
+                var pw = it.Field("password");
+                if (pw.Length > 0) _host.Copy(pw, it, "password", T("Mot de passe"));
+                return;
+            }
+            var user = it.Field("username") is { Length: > 0 } u ? u : it.Field("email");
+            if (user.Length > 0) _host.Copy(user, it, "username", T("Nom d'utilisateur"));
+        });
         _repeater.ItemTemplate = _factory;
         // Transition de Windows 11 (0.1.9) : la fiche apparaît en glissant légèrement vers le haut à chaque élément ouvert
         // (désactivée d'elle-même quand Windows coupe les animations).
