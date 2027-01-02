@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Vault;
@@ -193,7 +193,7 @@ public sealed partial class ShellView
         var profile = new Button
         {
             Content = inner, Height = Theme.DockHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(8, 0, 14, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(0),
+            Padding = new Thickness(8, 0, 12, 0), Margin = new Thickness(0, 6, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
         };
         Ui.Paint(profile, Theme.Transparent, Theme.SideHover, Theme.SideText);
         profile.Flyout = AppMenu(Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.TopEdgeAlignedLeft);
@@ -247,9 +247,8 @@ public sealed partial class ShellView
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        // 1.0.1 : une couleur par rubrique et par tag. La pilule des coffres est centrée sur les icônes.
         FrameworkElement lead = vault != null
-            ? new Grid { Width = 26, Margin = new Thickness(-4, 0, -4, 0), Children = { Ui.VaultPill(vault, 18) } }
+            ? new Grid { Width = 24, Margin = new Thickness(-3, 0, -3, 0), Children = { Ui.VaultPill(vault, 18) } }
             : Ui.Icon(glyph!, 16, Theme.SideGlyph(tag.StartsWith("tag:", StringComparison.Ordinal) ? Theme.FromText(tag[4..].ToLowerInvariant()) : Theme.Hue(tag), on));
         lead.VerticalAlignment = VerticalAlignment.Center; lead.HorizontalAlignment = HorizontalAlignment.Left;
         g.Children.Add(lead);
@@ -259,19 +258,24 @@ public sealed partial class ShellView
         if (alerts > 0 || warning)
         {
             FrameworkElement badge = warning ? Ui.Icon("", 13, Theme.Warn)
-                : AlertBadge(alerts); // pastille d'alertes (0.3.1) : rouge foncé, chiffre blanc en gras, plus grande que celle de WinUI
+                : AlertBadge(alerts);
             badge.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(badge, 2); g.Children.Add(badge);
         }
         else if (shared || (Theme.SideCounts && count >= 0))
         {
-            // Coffre partagé, et nombre d'éléments (0.1.5.1, option de Réglages › Apparence).
             var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (shared) end.Children.Add(Ui.Icon("\uE716", 12, Theme.SideMuted));
-            if (Theme.SideCounts && count >= 0) end.Children.Add( new TextBlock { Text = count.ToString(Culture), FontSize = Theme.Caption, Foreground = Theme.SideMuted, VerticalAlignment = VerticalAlignment.Center });
+            if (Theme.SideCounts && count >= 0) end.Children.Add(new TextBlock { Text = count.ToString(Culture), FontSize = Theme.Caption, Foreground = Theme.SideMuted, VerticalAlignment = VerticalAlignment.Center });
             Grid.SetColumn(end, 2); g.Children.Add(end);
         }
-        var b = new Button { Content = g, Height = Theme.NavItemHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 0, 12, 0), CornerRadius = Theme.Pill(Theme.NavItemHeight), BorderThickness = new Thickness(0) };
+        UIElement content = g;
+        if (on)
+        {
+            var indicator = new Border { Width = 3, Height = 16, CornerRadius = new CornerRadius(1.5), Background = Theme.AccentFill, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(-9, 0, 0, 0) };
+            content = new Grid { Children = { g, indicator } };
+        }
+        var b = new Button { Content = content, Height = Theme.NavItemHeight, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(12, 0, 10, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
         if (on) Ui.Paint(b, Theme.SideSelected, Theme.SideSelected, Theme.SideText);
         else Ui.Paint(b, Theme.Transparent, Theme.SideHover, Theme.SideText);
         b.Click += (_, _) => Navigate(tag);

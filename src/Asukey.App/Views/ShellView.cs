@@ -30,7 +30,7 @@ public sealed partial class ShellView : Grid
     private readonly StackPanel _sideBottom = new() { Spacing = 4, Padding = new Thickness(10, 6, 10, Theme.DockBottom) };
 
     // Barre d'outils
-    public TextBox Search { get; } = new() { Height = 34, MinHeight = 34, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(38, 6, 14, 0), CornerRadius = Theme.Pill(34), FontSize = Theme.Body };
+    public TextBox Search { get; } = new() { Height = 32, MinHeight = 32, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(34, 5, 12, 0), CornerRadius = Theme.RadiusControl, FontSize = Theme.Body };
     private readonly Button _back;
 
     // Liste et fiche
@@ -180,7 +180,7 @@ public sealed partial class ShellView : Grid
         Search.Resources["TextControlBackgroundFocused"] = searchBg;
         Search.BorderBrush = searchBorder; Search.Background = searchBg;
         var searchIcon = Ui.Icon("\uE721", 14, Theme.Ink2);
-        searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(15, 0, 0, 0); searchIcon.IsHitTestVisible = false;
+        searchIcon.HorizontalAlignment = HorizontalAlignment.Left; searchIcon.VerticalAlignment = VerticalAlignment.Center; searchIcon.Margin = new Thickness(12, 0, 0, 0); searchIcon.IsHitTestVisible = false;
         // Quand le bouton utilisé disparaît (changement de page), Windows donne le focus au premier champ venu :
         // la recherche ne doit prendre son contour bleu et s'ouvrir que si on l'a demandée. Clic, tabulation et lecteur d'écran passent.
         Search.GettingFocus += (_, e) =>
@@ -196,7 +196,7 @@ public sealed partial class ShellView : Grid
         Grid.SetColumn(searchBox, 2); top.Children.Add(searchBox);
         InitSuggestions(searchBox);
         var newItem = _newItem = Ui.Button(T("Nouvel élément"), () => { }, accent: true, glyph: "");
-        Ui.AccentResources(newItem, blue: true); // le seul bouton bleu de la fenêtre
+        Ui.AccentResources(newItem, blue: true);
         newItem.Flyout = ActionList.Floating(FillNewItemMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         newItem.Height = 32; newItem.MinHeight = 32; newItem.Margin = new Thickness(8, 0, 14, 0);
         ToolTipService.SetToolTip(newItem, T("Nouvel élément (Ctrl+N)"));
@@ -219,7 +219,7 @@ public sealed partial class ShellView : Grid
         AutomationProperties.SetHeadingLevel(_listTitle, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         _listTitle.TextWrapping = TextWrapping.NoWrap;
         listHead.Children.Add(_listTitle);
-        _filterButton = new Button { Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+        _filterButton = new Button { Height = 32, MinHeight = 32, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
         Ui.Paint(_filterButton, Theme.Transparent, Theme.Hover, Theme.Ink2);
         _filterButton.Flyout = ActionList.Floating(FillFilterMenu, Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight);
         Grid.SetColumn(_filterButton, 1); listHead.Children.Add(_filterButton);

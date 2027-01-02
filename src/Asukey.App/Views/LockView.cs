@@ -102,21 +102,21 @@ public sealed partial class LockView : Grid
         AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         var subtitle = _subtitle = new TextBlock { Text = T("Déverrouille pour accéder à tes éléments"), FontSize = Theme.Body, Foreground = Theme.Muted, HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, -8, 0, 4) };
 
-        // Windows Hello : bouton principal quand il est autorisé.
+        // Windows Hello : bouton principal.
         _hello = new Button
         {
-            Content = Ui.H(8, Ui.Icon("", 16, Theme.OnAccentFill), new TextBlock { Text = T("Déverrouiller avec Windows Hello"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
-            Height = 42, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.Pill(42), BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), Visibility = Visibility.Collapsed,
+            Content = Ui.H(8, Ui.Icon("", 16, Theme.OnAccentFill), new TextBlock { Text = T("Déverrouiller avec Windows Hello"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }),
+            Height = 36, MinHeight = 36, Padding = new Thickness(14, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), Visibility = Visibility.Collapsed,
         };
         Ui.Paint(_hello, Theme.AccentFill, new SolidColorBrush(Theme.Mix(Theme.AccentFill.Color, Theme.OnAccentFill.Color, 0.14)), Theme.OnAccentFill, Theme.HighContrast ? Theme.Ink : null);
         _hello.Click += (_, _) => _ = HelloAsync();
-        // Clé de sécurité FIDO2 (0.4.1) : bouton secondaire, sous Windows Hello (ou seul s'il n'y a pas Hello).
+        // Clé de sécurité FIDO2 : bouton secondaire tonal bordé.
         _securityKey = new Button
         {
-            Content = Ui.H(8, Ui.Icon("\uE8D7", 16, Theme.AccentText), new TextBlock { Text = T("Déverrouiller avec une clé de sécurité"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold }),
-            Height = 40, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, CornerRadius = Theme.Pill(40), BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), Visibility = Visibility.Collapsed,
+            Content = Ui.H(8, Ui.Icon("\uE8D7", 16, Theme.Ink), new TextBlock { Text = T("Déverrouiller avec une clé de sécurité"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }),
+            Height = 36, MinHeight = 36, Padding = new Thickness(14, 0, 14, 0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed,
         };
-        Ui.Paint(_securityKey, Theme.Tonal, Theme.TonalHover, Theme.AccentText, Theme.HighContrast ? Theme.Ink : null);
+        Ui.Paint(_securityKey, Theme.Tonal, Theme.TonalHover, Theme.Ink, Theme.HighContrast ? Theme.Ink : Theme.LayerStroke);
         _securityKey.Click += (_, _) => _ = SecurityKeyAsync();
         ToolTipService.SetToolTip(_securityKey, T("YubiKey ou autre clé FIDO2 : insère-la, saisis son code PIN et touche-la."));
         var orLine = new Grid { ColumnSpacing = 10, Visibility = Visibility.Collapsed };
@@ -129,18 +129,17 @@ public sealed partial class LockView : Grid
         var orRight = new Border { Height = 1, Background = Theme.Hairline, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(orRight, 2); orLine.Children.Add(orRight);
 
-        // Champ : saisie sans cadre | séparateur | flèche bleue, dans un rectangle arrondi.
-        // « Disabled » aussi : pendant Windows Hello, le champ est désactivé et Windows lui remettait un fond gris.
+        // Champ : saisie sans cadre | séparateur | flèche bleue, dans un champ Fluent 8 px.
         foreach (var key in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused", "TextControlBorderBrushDisabled" })
             _pw.Resources[key] = Theme.Transparent;
         _pw.PlaceholderText = T("Mot de passe maître");
-        _pw.BorderThickness = new Thickness(0); _pw.Background = Theme.Transparent; _pw.FontSize = Theme.Body; _pw.Padding = new Thickness(18, 5, 6, 6); _pw.VerticalAlignment = VerticalAlignment.Center; // marges de Windows (5 en haut, 6 en bas) : texte et indication centrés, le champ étant lui-même centré dans le cadre
+        _pw.BorderThickness = new Thickness(0); _pw.Background = Theme.Transparent; _pw.FontSize = Theme.Body; _pw.Padding = new Thickness(12, 5, 6, 6); _pw.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetName(_pw, T("Mot de passe maître"));
         _pw.KeyDown += (sender, e) => { if (e.Key == Windows.System.VirtualKey.Enter) { e.Handled = true; _ = _pw.Password.Length == 0 && _hello.Visibility == Visibility.Visible ? HelloAsync() : UnlockAsync(); } };
         _unlock = new Button
         {
-            Width = 44, Height = 42, Padding = new Thickness(0), CornerRadius = new CornerRadius(0, 21, 21, 0), BorderThickness = new Thickness(0),
-            Content = new Grid { Children = { Ui.Icon("", 16, Theme.Accent), _busy } },
+            Width = 38, Height = 36, Padding = new Thickness(0), CornerRadius = new CornerRadius(0, 7, 7, 0), BorderThickness = new Thickness(0),
+            Content = new Grid { Children = { Ui.Icon("", 15, Theme.Accent), _busy } },
         };
         Ui.Paint(_unlock, Theme.Transparent, Theme.Hover, Theme.Accent);
         _unlock.Click += (_, _) => _ = UnlockAsync();
@@ -151,12 +150,12 @@ public sealed partial class LockView : Grid
         field.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
         field.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         field.Children.Add(_pw);
-        var divider = new Border { Background = Theme.Line2, Margin = new Thickness(0, 9, 0, 9) };
+        var divider = new Border { Background = Theme.Hairline, Margin = new Thickness(0, 7, 0, 7) };
         Grid.SetColumn(divider, 1); field.Children.Add(divider);
         Grid.SetColumn(_unlock, 2); field.Children.Add(_unlock);
-        _box = new Border { Height = 44, CornerRadius = Theme.Pill(44), Background = Theme.Surface, BorderBrush = Theme.SearchLine, BorderThickness = new Thickness(1), Child = field, RenderTransform = _shake };
-        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.Accent; UpdateCapsLock(); };
-        _pw.LostFocus += (_, _) => { _box.BorderBrush = Theme.SearchLine; _caps.Visibility = Visibility.Collapsed; };
+        _box = new Border { Height = 38, CornerRadius = Theme.RadiusControl, Background = Theme.Layer, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), Child = field, RenderTransform = _shake };
+        _pw.GotFocus += (_, _) => { _box.BorderBrush = Theme.AccentFill; _box.BorderThickness = new Thickness(2); UpdateCapsLock(); };
+        _pw.LostFocus += (_, _) => { _box.BorderBrush = Theme.LayerStroke; _box.BorderThickness = new Thickness(1); _caps.Visibility = Visibility.Collapsed; };
         _pw.KeyUp += (_, _) => UpdateCapsLock();
 
         // Aide : Windows Hello exigeant d'abord le mot de passe, oubli.
@@ -169,19 +168,23 @@ public sealed partial class LockView : Grid
         else if (_host.Settings.HelloBlob != null) hint.Text = T("Saisis ton mot de passe maître pour réactiver Windows Hello.");
         else if (keys) hint.Text = T("Saisis ton mot de passe maître pour réactiver ta clé de sécurité.");
         else hint.Visibility = Visibility.Collapsed;
-        var forgot = new HyperlinkButton { Content = T("Mot de passe oublié ?"), FontSize = Theme.Body, Padding = new Thickness(4, 2, 4, 2), Foreground = Theme.AccentText, HorizontalAlignment = HorizontalAlignment.Center };
+        var forgot = new HyperlinkButton { Content = T("Mot de passe oublié ?"), FontSize = Theme.Body, Padding = new Thickness(8, 4, 8, 4), Foreground = Theme.AccentText, HorizontalAlignment = HorizontalAlignment.Center };
         forgot.Click += (_, _) => _ = RecoveryAsync();
 
         var stack = new StackPanel { Spacing = 14 };
         stack.Children.Add(halo);
         stack.Children.Add(title);
         stack.Children.Add(subtitle);
-        stack.Children.Add(Ui.V(14, Ui.V(8, _hello, _helloHint, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint)); // sans carte depuis 1.0.0
+        stack.Children.Add(Ui.V(14, Ui.V(8, _hello, _helloHint, _securityKey), orLine, Ui.V(8, _box, _caps, _error), hint));
         stack.Children.Add(forgot);
-        stack.Width = 340;
-        stack.HorizontalAlignment = HorizontalAlignment.Center; stack.VerticalAlignment = VerticalAlignment.Center;
-        stack.Margin = new Thickness(16, 48, 16, 56);
-        Children.Add(stack);
+        var card = new Border
+        {
+            Width = 376, Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1),
+            CornerRadius = Theme.RadiusCard, Padding = new Thickness(24, 22, 24, 22),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(16, 48, 16, 56), Child = stack,
+        };
+        Children.Add(card);
 
         /* ---------- Pied : verrouillage automatique et raccourci ---------- */
         var footText = _host.Settings.AutoLockMinutes > 0

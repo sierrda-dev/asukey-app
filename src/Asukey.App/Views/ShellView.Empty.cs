@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
 using Asukey.Core.Vault;
@@ -90,7 +90,8 @@ public sealed partial class ShellView
     {
         var cap = new Border
         {
-            Height = 26, Padding = new Thickness(11, 0, 11, 0), CornerRadius = Theme.Pill(26), Background = Theme.Tonal, Child = new TextBlock { Text = keys, FontSize = Theme.Caption, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center },
+            Height = 26, Padding = new Thickness(10, 0, 10, 0), CornerRadius = Theme.RadiusSmall, Background = Theme.Tonal, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1),
+            Child = new TextBlock { Text = keys, FontSize = Theme.Caption, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center, TextLineBounds = TextLineBounds.Tight },
         };
         var b = new Button
         {

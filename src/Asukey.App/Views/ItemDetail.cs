@@ -87,7 +87,7 @@ public sealed class ItemDetail : Grid
         Grid.SetColumn(placeChevron, 2); placeLine.Children.Add(placeChevron);
         var place = new Button
         {
-            Content = placeLine, Padding = new Thickness(8, 3, 8, 4), Margin = new Thickness(-8, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+            Content = placeLine, Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(-8, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left, VerticalContentAlignment = VerticalAlignment.Center,
         };
         Ui.Paint(place, Theme.Transparent, Theme.Hover, Theme.Muted);
         AutomationProperties.SetName(place, T("Emplacement : {0}, coffre {1}", ownerName, vault?.Name ?? ""));
@@ -385,9 +385,9 @@ public sealed class ItemDetail : Grid
         var line = critical ? Theme.AlertLine : Theme.WarnLine;
         var badgeBg = critical ? Theme.AlertBadgeBg : Theme.WarnBadgeBg;
         var accentFg = critical ? Theme.Bad : Theme.Warn;
-        var actionBg = Theme.HighContrast ? Theme.AccentFill : Theme.Dark ? accentFg : (critical ? Theme.BadFill : Theme.WarnFill);
-        var actionFg = Theme.HighContrast ? Theme.OnAccentFill : Theme.Dark ? Theme.PillInk : Theme.White;
-        var actionHover = Theme.HighContrast ? Theme.AccentFill : new SolidColorBrush(Theme.Mix(actionBg.Color, actionFg.Color, 0.14));
+        var actionBg = Theme.AccentFill;
+        var actionFg = Theme.OnAccentFill;
+        var actionHover = new SolidColorBrush(Theme.Mix(actionBg.Color, actionFg.Color, 0.14));
 
         TextBlock Line(string text, double size, bool strong) => new()
         {
@@ -415,13 +415,14 @@ public sealed class ItemDetail : Grid
                 text.Children.Add(row);
             }
         var buttons = Ui.H(8);
-        buttons.Margin = new Thickness(0, 12, 0, 1);
+        buttons.Margin = new Thickness(0, 12, 0, 0);
         if (advice is { Action: { } label, Go: { } go })
         {
             var act = new Button
             {
-                Content = label, Height = 34, Padding = new Thickness(16, 0, 16, 1), CornerRadius = Theme.Pill(34),
-                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+                Content = new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center },
+                Height = 32, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), CornerRadius = Theme.RadiusControl,
+                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             };
             Ui.Paint(act, actionBg, actionHover, actionFg, Theme.HighContrast ? Theme.Ink : null);
             act.Click += (_, _) => go();
@@ -476,10 +477,11 @@ public sealed class ItemDetail : Grid
         {
             var b = new Button
             {
-                Content = T("Ignorer"), Height = 34, Padding = new Thickness(14, 0, 14, 1), CornerRadius = Theme.Pill(34),
-                BorderThickness = new Thickness(1), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center,
+                Content = new TextBlock { Text = T("Ignorer"), FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center },
+                Height = 32, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), CornerRadius = Theme.RadiusControl,
+                BorderThickness = new Thickness(1), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
             };
-            Ui.Paint(b, Theme.Surface, Theme.Hover, Theme.Ink, Theme.LayerStroke);
+            Ui.Paint(b, Theme.CardBg, Theme.Hover, Theme.Ink, Theme.LayerStroke);
             b.Click += (_, _) => click();
             return b;
         }
@@ -583,12 +585,21 @@ public sealed class ItemDetail : Grid
             (T("Clé d'accès"), "\uE8D7", hasPk, Theme.StepPasskey, hasPk ? T("En place") : pkOpen ? T("Possible ici") : T("Aucune")),
         };
 
-        // En-tête : le niveau, et ce qu'il veut dire. Le détail complet se lit au survol.
-        var head = Ui.V(1, new TextBlock { Text = title, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Ink },
-            new TextBlock { Text = line, FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
+        // En-tête : titre « Sécurité de connexion », pastille de niveau centrée à droite et explication dessous.
+        var sectionLabel = new TextBlock { Text = T("Sécurité de connexion"), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = Theme.Muted, VerticalAlignment = VerticalAlignment.Center };
+        var levelChip = Ui.Chip(title,
+            fg: level == 3 ? Theme.Good : level == 2 ? Theme.Warn : Theme.Muted,
+            bg: level == 3 ? Theme.GoodBg : level == 2 ? Theme.WarnBg : Theme.Tonal);
+        levelChip.HorizontalAlignment = HorizontalAlignment.Right;
+        var topRow = new Grid { ColumnSpacing = 12 };
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        topRow.Children.Add(sectionLabel);
+        Grid.SetColumn(levelChip, 1); topRow.Children.Add(levelChip);
+        var head = Ui.V(4, topRow, new TextBlock { Text = line, FontSize = Theme.Caption, Foreground = Theme.Muted, TextWrapping = TextWrapping.Wrap });
         ToolTipService.SetToolTip(head, detail);
-        AutomationProperties.SetHeadingLevel(head.Children[0], Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        AutomationProperties.SetName(head.Children[0], T("Sécurité de connexion") + " : " + title);
+        AutomationProperties.SetHeadingLevel(sectionLabel, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        AutomationProperties.SetName(sectionLabel, T("Sécurité de connexion") + " : " + title);
         var signs = new List<FrameworkElement>(); // les icônes, retirées quand la place manque
 
         // Une protection : un trait de sa couleur si elle est en place, son icône, son nom et son état.
@@ -599,7 +610,7 @@ public sealed class ItemDetail : Grid
             var bar = new Border { Height = 4, CornerRadius = Theme.Pill(4), Background = s.On ? s.Color : Theme.IdleBar, Margin = new Thickness(0, 0, 0, 12) };
             var sign = new Border
             {
-                Width = 32, Height = 32, CornerRadius = new CornerRadius(10), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
+                Width = 32, Height = 32, CornerRadius = Theme.RadiusSmall, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
                 Background = hc ? Theme.Transparent : s.On ? Theme.Soft(s.Color, Theme.Dark ? (byte)0x33 : (byte)0x2E) : Theme.Tonal,
                 Child = Ui.Icon(s.Glyph, 16, s.On ? Theme.Ink : isAction ? Theme.AccentText : Theme.Muted),
             };
@@ -618,7 +629,7 @@ public sealed class ItemDetail : Grid
 
             var kind = i == 2 ? "passkey" : "twofa";
             // Le survol déborde de 6 px autour d'elle, qui reste alignée avec les autres.
-            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+            var b = new Button { Content = col, Padding = new Thickness(6), Margin = new Thickness(-6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             if (kind == "passkey" && pkGo is { } go)
             {
@@ -648,7 +659,7 @@ public sealed class ItemDetail : Grid
             return b;
         }
 
-        // Une carte claire, trois colonnes égales (1.0.1) : la ligne du haut se remplit de couleur à mesure que le compte est protégé.
+        // Une carte claire, trois colonnes égales : la ligne du haut se remplit de couleur à mesure que le compte est protégé.
         var track = new Grid { ColumnSpacing = 14, Margin = new Thickness(0, 14, 0, 0) };
         for (var i = 0; i < steps.Length; i++)
         {
@@ -658,8 +669,8 @@ public sealed class ItemDetail : Grid
         }
         var card = new Border
         {
-            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(18, 14, 18, 16), Margin = new Thickness(0, 22, 0, 26), Child = Ui.V(0, head, track),
+            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusCard,
+            Padding = new Thickness(18, 16, 18, 16), Margin = new Thickness(0, 22, 0, 26), Child = Ui.V(0, head, track),
         };
         card.SizeChanged += (_, e) => { foreach (var sign in signs) sign.Visibility = e.NewSize.Width < 440 ? Visibility.Collapsed : Visibility.Visible; };
         return new StackPanel { Children = { card } };
@@ -862,8 +873,8 @@ public sealed class ItemDetail : Grid
         if (probe.Count == 0) return null;
         var b = new Button
         {
-            Content = new TextBlock { Text = T("Options"), FontSize = Theme.Body, Foreground = Theme.Ink2 },
-            MinHeight = 32, Padding = new Thickness(12, 0, 12, 0),
+            Content = new TextBlock { Text = T("Options"), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+            Height = 32, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0),
             VerticalAlignment = VerticalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
         };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
@@ -1187,10 +1198,10 @@ public sealed class ItemDetail : Grid
         var lit = Math.Clamp(s.Score, 1, 4);
         for (var i = 0; i < 4; i++)
             gauge.Children.Add(new Border { Width = 11, Height = 4, CornerRadius = new CornerRadius(2), Background = i < lit ? fill : Theme.Soft(Theme.Ink, Theme.Dark ? (byte)0x40 : (byte)0x2A) });
-        var label = new TextBlock { Text = T(s.Label), FontSize = Theme.Caption + 1, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = T(s.Label), FontSize = Theme.Caption, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, TextLineBounds = TextLineBounds.Tight };
         var badge = new Border
         {
-            Child = Ui.H(8, label, gauge), Padding = new Thickness(11, 3, 11, 5), CornerRadius = new CornerRadius(14), VerticalAlignment = VerticalAlignment.Center,
+            Child = Ui.H(8, label, gauge), Padding = new Thickness(10, 4, 10, 4), CornerRadius = Theme.Pill(24), VerticalAlignment = VerticalAlignment.Center,
             Background = Theme.HighContrast ? Theme.Transparent : Theme.Soft(fill, Theme.Dark ? (byte)0x33 : (byte)0x1F),
             BorderBrush = Theme.Ink, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
         };

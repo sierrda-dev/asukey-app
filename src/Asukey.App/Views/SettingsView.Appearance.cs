@@ -1,4 +1,4 @@
-﻿using Asukey.App.Services;
+using Asukey.App.Services;
 using Asukey.Core.Settings;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -79,7 +79,7 @@ public sealed partial class SettingsView
 
     private static Button RoundButton(string glyph, string name, Action click)
     {
-        var b = new Button { Content = Ui.Icon(glyph, 12), Width = 30, Height = 30, Padding = new Thickness(0), CornerRadius = new CornerRadius(15), BorderThickness = new Thickness(0) };
+        var b = new Button { Content = Ui.Icon(glyph, 12), Width = 28, Height = 28, Padding = new Thickness(0), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0) };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
         b.Click += (_, _) => click();
         AutomationProperties.SetName(b, name); ToolTipService.SetToolTip(b, name);
@@ -120,7 +120,7 @@ public sealed partial class SettingsView
         var tile = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = fill, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1) };
         if (isDefault) tile.Child = Ui.Icon("", 12, Theme.Muted); // couleur d'origine, selon le thème
         if (selected) tile.Child = Ui.Icon("", 13, fill is SolidColorBrush sb && Theme.Luminance(sb.Color) < 0.55 ? Theme.White : new SolidColorBrush(Theme.Parse("#18181B")));
-        var ring = new Border { Padding = new Thickness(2), CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(2), BorderBrush = selected ? Theme.PillFill : Theme.Transparent, Child = tile };
+        var ring = new Border { Padding = new Thickness(2), CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(2), BorderBrush = selected ? Theme.AccentFill : Theme.Transparent, Child = tile };
         var b = new Button { Content = ring, Padding = new Thickness(0), BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(18) };
         Ui.Paint(b, Theme.Transparent, Theme.Transparent, Theme.Ink);
         if (click != null) b.Click += (_, _) => { if (!selected) click(); };

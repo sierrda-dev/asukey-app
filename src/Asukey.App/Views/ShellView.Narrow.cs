@@ -41,7 +41,7 @@ public sealed partial class ShellView
             var b = new Button
             {
                 Content = Ui.H(8, Ui.Icon(glyph, 14, Theme.Ink), new TextBlock { Text = name, FontSize = Theme.Body, Foreground = Theme.Ink, VerticalAlignment = VerticalAlignment.Center }),
-                Padding = new Thickness(12, 6, 14, 7), CornerRadius = Theme.Pill(32), BorderThickness = new Thickness(0), MinHeight = 32,
+                Padding = new Thickness(12, 0, 12, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), Height = 32, MinHeight = 32, VerticalContentAlignment = VerticalAlignment.Center,
             };
             Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink);
             AutomationProperties.SetName(b, name);
@@ -73,11 +73,11 @@ public sealed partial class ShellView
         foreach (var (tag, b) in _destButtons)
         {
             var on = tag == "all" ? _filter is not ("home" or "watchtower" or "settings") : _filter == tag;
-            Ui.Paint(b, on ? Theme.AccentFill : Theme.Transparent, on ? Theme.AccentFill : Theme.Hover, on ? Theme.OnAccentFill : Theme.Ink);
+            Ui.Paint(b, on ? Theme.Selected : Theme.Transparent, on ? Theme.Selected : Theme.Hover, on ? Theme.AccentText : Theme.Ink);
             if (b.Content is StackPanel row)
                 foreach (var child in row.Children)
-                    if (child is TextBlock t) t.Foreground = on ? Theme.OnAccentFill : Theme.Ink;
-                    else if (child is FontIcon icon) icon.Foreground = on ? Theme.OnAccentFill : Theme.Ink;
+                    if (child is TextBlock t) { t.Foreground = on ? Theme.AccentText : Theme.Ink; t.FontWeight = on ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal; }
+                    else if (child is FontIcon icon) icon.Foreground = on ? Theme.AccentText : Theme.Ink;
         }
     }
 
@@ -110,8 +110,8 @@ public sealed partial class ShellView
         _detailHost.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var back = new Button
         {
-            Content = Ui.H(8, Ui.Icon("", 14, Theme.AccentText), new TextBlock { Text = T("Liste"), FontSize = Theme.Body, Foreground = Theme.AccentText }),
-            Padding = new Thickness(10, 6, 12, 7), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
+            Content = Ui.H(8, Ui.Icon("", 14, Theme.AccentText), new TextBlock { Text = T("Liste"), FontSize = Theme.Body, Foreground = Theme.AccentText, VerticalAlignment = VerticalAlignment.Center }),
+            Height = 32, MinHeight = 32, Padding = new Thickness(10, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
         };
         Ui.Paint(back, Theme.Transparent, Theme.Hover, Theme.AccentText);
         back.Click += (_, _) => ShowNarrowList();

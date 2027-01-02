@@ -87,19 +87,19 @@ internal static class Ui
         _ => "\uE72E",
     };
 
-    /// <summary>Un coffre (1.0.1, comme sur Mac) : une pilule de sa couleur, avec son icône ou la première lettre de son nom.</summary>
+    /// <summary>Un coffre : tuile carrée arrondie de sa couleur, avec son icône ou sa première lettre centrée.</summary>
     public static Border VaultPill(Asukey.Core.Vault.VaultView? v, double height)
     {
         var icon = v != null && Asukey.Core.Vault.VaultLook.IsIcon(v.IconKey);
         var pill = new Border
         {
-            Width = Math.Round(height * 1.45), Height = height, CornerRadius = Theme.Pill(height), Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#1a6ef5")),
-            Child = icon ? new FontIcon { Glyph = VaultGlyph(v!.IconKey), FontSize = Math.Round(height * 0.56), FontFamily = Theme.Icons, Foreground = Theme.White }
+            Width = height, Height = height, CornerRadius = Theme.Tile(height), Background = new SolidColorBrush(Theme.Parse(v?.Color ?? "#0570eb")),
+            Child = icon ? new FontIcon { Glyph = VaultGlyph(v!.IconKey), FontSize = Math.Round(height * 0.56), FontFamily = Theme.Icons, Foreground = Theme.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
                 : new TextBlock
                 {
-                    Text = v is { Initial.Length: > 0 } ? v.Initial : "•", FontSize = Math.Round(height * 0.62), FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Theme.White,
+                    Text = v is { Initial.Length: > 0 } ? v.Initial : "•", FontSize = Math.Round(height * 0.58), FontWeight = Microsoft.UI.Text.FontWeights.Bold, Foreground = Theme.White,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsTextScaleFactorEnabled = false,
-                    TextLineBounds = TextLineBounds.Tight, // la lettre seule est centrée, sans l'espace des accents et des jambages
+                    TextLineBounds = TextLineBounds.Tight,
                 },
         };
         AutomationProperties.SetAccessibilityView(pill, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw); // le nom est à côté
@@ -145,11 +145,10 @@ internal static class Ui
     }
 
     /// <summary>
-    /// Couleurs des boutons principaux (1.0.0) : celles des pilules, noir en clair et blanc en sombre, un peu adoucies au
-    /// survol et à l'appui. Posées sur le bouton, une fenêtre de dialogue ou la racine de la fenêtre : tous les boutons
-    /// principaux en dessous les prennent. <paramref name="blue"/> : la couleur d'accent, réservée à « Nouvel élément ».
+    /// Couleurs des boutons principaux : couleur d'accent d'asukey (#0570EB par défaut, ou celle choisie dans Apparence)
+    /// appliquée uniformément à toute l'application.
     /// </summary>
-    public static void AccentResources(FrameworkElement fe, bool blue = false)
+    public static void AccentResources(FrameworkElement fe, bool blue = true)
     {
         if (Theme.HighContrast) return;
         var a = blue ? Theme.AccentBase : Theme.PillFill.Color;
@@ -167,15 +166,14 @@ internal static class Ui
     }
 
     private static object Label(string label, string? glyph, double iconSize = 14)
-        => glyph == null ? new TextBlock { Text = label } : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Children = { Icon(glyph, iconSize), new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center } } };
+        => glyph == null ? new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center } : new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center, Children = { Icon(glyph, iconSize), new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center } } };
 
     /// <summary>
-    /// Bouton standard de Windows 11 (0.1.6) : bouton Fluent clair à fin relief, ou bouton d'accent plein si
-    /// <paramref name="accent"/> (style AccentButtonStyle de WinUI, dans la couleur des pilules).
+    /// Bouton standard Fluent 2 : hauteur 32 px, rayon 8 px, marges horizontales et verticales symétriques.
     /// </summary>
     public static Button Button(string label, Action click, bool accent = false, string? glyph = null, bool danger = false)
     {
-        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(16, 5, 16, 6), CornerRadius = Theme.RadiusControl };
+        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         if (accent) { b.Style = Style("AccentButtonStyle"); AccentResources(b); }
         else if (danger)
             foreach (var k in new[] { "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed" }) b.Resources[k] = Theme.Bad;
@@ -186,31 +184,31 @@ internal static class Ui
     /// <summary>Bouton discret (sans cadre), pour les barres d'outils.</summary>
     public static Button Subtle(string label, Action click, string? glyph = null)
     {
-        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(10, 5, 10, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        var b = new Button { Content = Label(label, glyph), MinHeight = 32, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), FontSize = Theme.Body };
         Paint(b, Theme.Transparent, Theme.Hover, Theme.Ink2);
         b.Click += (_, _) => click();
         return b;
     }
 
-    /// <summary>Bouton texte dans la couleur des liens, sans fond (1.0.0) : action principale d'une fiche.</summary>
+    /// <summary>Bouton texte dans la couleur des liens, sans fond : action secondaire d'une barre.</summary>
     public static Button LinkButton(string label, Action click)
     {
-        var b = new Button { Content = label, MinHeight = 32, Padding = new Thickness(12, 5, 12, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0) };
+        var b = new Button { Content = new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center }, MinHeight = 32, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
         Paint(b, Theme.Transparent, Theme.Hover, Theme.AccentText);
         b.Click += (_, _) => click();
         return b;
     }
 
-    /// <summary>Bouton gris clair, texte dans la couleur des liens (1.0.0) : « Changer », « Reprendre » au bout d'une ligne.</summary>
+    /// <summary>Bouton tonal bordé, texte accentué : « Changer », « Reprendre » en bout de ligne.</summary>
     public static Button Tonal(string label, Action click)
     {
-        var b = new Button { Content = label, MinHeight = 32, Padding = new Thickness(14, 5, 14, 6), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
-        Paint(b, Theme.Tonal, Theme.TonalHover, Theme.AccentText, Theme.HighContrast ? Theme.Ink : null);
+        var b = new Button { Content = new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center }, MinHeight = 32, Padding = new Thickness(14, 0, 14, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(1), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold };
+        Paint(b, Theme.Tonal, Theme.TonalHover, Theme.AccentText, Theme.HighContrast ? Theme.Ink : Theme.LayerStroke);
         b.Click += (_, _) => click();
         return b;
     }
 
-    /// <summary>Bouton icône seul (30 × 30), avec nom accessible et infobulle.</summary>
+    /// <summary>Bouton icône seul (32 × 32, rayon 6 px), avec nom accessible et infobulle.</summary>
     public static Button IconButton(string glyph, string name, Action click, Brush? color = null)
     {
         var b = new Button { Content = Icon(glyph, 15), Width = 32, Height = 32, Padding = new Thickness(0), CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0) };
@@ -362,8 +360,7 @@ internal static class Ui
     }
 
     /// <summary>
-    /// Choix entre deux à quatre valeurs (1.0.0) : tous les choix visibles dans une capsule grise, l'actuel en noir (blanc
-    /// en sombre). Au-delà, ou quand les libellés sont longs : <see cref="Combo"/>.
+    /// Choix entre deux à quatre valeurs : contrôle segmenté Fluent 2 (8 px, pastille active 6 px), marges symétriques.
     /// </summary>
     public static Border Segments<TValue>(IEnumerable<(TValue Value, string Label)> options, TValue current, Action<TValue> changed)
     {
@@ -374,12 +371,12 @@ internal static class Ui
             foreach (var (b, value, label) in buttons)
             {
                 var chosen = EqualityComparer<TValue>.Default.Equals(value, on);
-                Ui.Paint(b, Theme.Transparent, chosen ? Theme.Transparent : Theme.Hover, chosen ? Theme.PillInk : Theme.Ink);
+                b.FontWeight = chosen ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Normal;
+                Ui.Paint(b, Theme.Transparent, chosen ? Theme.Transparent : Theme.Hover, chosen ? Theme.Ink : Theme.Muted);
                 AutomationProperties.SetName(b, chosen ? T("{0} (choisi)", label) : label);
             }
         }
-        // La pastille glisse jusqu'au choix (1.0.1), même quand il recharge la page (thème, densité) : elle repart de l'ancien.
-        var thumb = new Border { Background = Theme.PillFill, CornerRadius = Theme.Pill(30), Height = 30, HorizontalAlignment = HorizontalAlignment.Left };
+        var thumb = new Border { Background = Theme.CardBg, BorderBrush = Theme.HighContrast ? Theme.Ink : Theme.LayerStroke, BorderThickness = new Thickness(1), CornerRadius = Theme.RadiusSmall, Height = 28, HorizontalAlignment = HorizontalAlignment.Left };
         var key = string.Join('|', options.Select(o => o.Label));
         void Place(TValue? from)
         {
@@ -391,7 +388,7 @@ internal static class Ui
         row.SizeChanged += (_, _) => Place(_slid is { } s && s.Key == key && s.From is TValue was && Environment.TickCount64 - s.At < 1500 ? was : current);
         foreach (var (value, label) in options)
         {
-            var b = new Button { Content = label, Height = 30, MinHeight = 30, Padding = new Thickness(15, 0, 15, 1), CornerRadius = Theme.Pill(30), BorderThickness = new Thickness(0) };
+            var b = new Button { Content = label, Height = 28, MinHeight = 28, Padding = new Thickness(14, 0, 14, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusSmall, BorderThickness = new Thickness(0), FontSize = Theme.Caption };
             var chosen = value;
             b.Click += (_, _) =>
             {
@@ -408,11 +405,11 @@ internal static class Ui
 
     private static (string Key, object? From, long At)? _slid; // dernier choix fait dans une capsule
 
-    /// <summary>Capsule grise qui réunit de petits contrôles de 30 px.</summary>
+    /// <summary>Conteneur tonal bordé qui réunit de petits contrôles.</summary>
     public static Border Capsule(UIElement content) => new()
     {
-        Child = content, Padding = new Thickness(3), CornerRadius = Theme.Pill(36), Background = Theme.Tonal,
-        BorderBrush = Theme.Ink, BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
+        Child = content, Padding = new Thickness(3), CornerRadius = Theme.RadiusControl, Background = Theme.Tonal,
+        BorderBrush = Theme.HighContrast ? Theme.Ink : Theme.LayerStroke, BorderThickness = new Thickness(1),
     };
 
     public static ComboBox Combo<TValue>(IEnumerable<(TValue Value, string Label)> options, TValue current, Action<TValue> changed)
@@ -523,13 +520,18 @@ internal static class Ui
         return tile;
     }
 
-    /// <summary>Pastille (« chip ») : tag, état, sévérité.</summary>
+    /// <summary>Pastille (« chip ») : tag, état, sévérité, texte centré.</summary>
     public static Border Chip(string text, Brush? fg = null, Brush? bg = null, string? glyph = null)
     {
-        var content = glyph == null ? (UIElement)Text(text, 12, bold: true) : H(5, Icon(glyph, 12, fg ?? Theme.Ink2), Text(text, 12, bold: true));
-        if (content is TextBlock tb) tb.Foreground = fg ?? Theme.Ink2;
-        if (content is StackPanel sp && sp.Children[1] is TextBlock t2) t2.Foreground = fg ?? Theme.Ink2;
-        return new Border { Child = content, CornerRadius = Theme.Pill(22), Padding = new Thickness(9, 2, 9, 3), Background = bg ?? Theme.Surface2, VerticalAlignment = VerticalAlignment.Center };
+        var label = Text(text, 12, bold: true);
+        label.Foreground = fg ?? Theme.Ink2;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.HorizontalAlignment = HorizontalAlignment.Center;
+        label.TextAlignment = TextAlignment.Center;
+        label.TextLineBounds = TextLineBounds.Tight;
+        UIElement content = glyph == null ? label : H(5, Icon(glyph, 12, fg ?? Theme.Ink2), label);
+        if (content is StackPanel sp) { sp.HorizontalAlignment = HorizontalAlignment.Center; sp.VerticalAlignment = VerticalAlignment.Center; }
+        return new Border { Child = content, CornerRadius = Theme.Pill(24), Padding = new Thickness(10, 4, 10, 4), Background = bg ?? Theme.Surface2, VerticalAlignment = VerticalAlignment.Center };
     }
 
     /// <summary>

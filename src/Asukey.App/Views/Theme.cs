@@ -11,27 +11,27 @@ namespace Asukey.App.Views;
 /// </summary>
 internal static class Theme
 {
-    /* ---------- Formes (1.0.0) : tout est arrondi. Un contrôle de 32 px est une capsule, les lignes ont 16 px ----------
+    /* ---------- Formes Fluent 2 concentriques : petits contrôles 6 px, boutons/champs/lignes 8 px, cartes/menus 12 px ----------
        Même valeur dans App.xaml (ControlCornerRadius) pour les contrôles de WinUI. */
-    /// <summary>Petits boutons d'icône (30 à 32 px) : ronds.</summary>
-    public static readonly CornerRadius RadiusSmall = new(16);
+    /// <summary>Petits boutons d'icône (26 à 32 px).</summary>
+    public static readonly CornerRadius RadiusSmall = new(6);
     /// <summary>Boutons, champs de saisie, listes déroulantes, lignes cliquables.</summary>
-    public static readonly CornerRadius RadiusControl = new(16);
-    /// <summary>Rubriques de navigation (barre latérale et Réglages, 0.1.9) : même hauteur et même espacement partout.</summary>
-    public static double NavItemHeight => Compact ? 34 : 42;
-    public const double NavSpacing = 4;
-    /// <summary>Texte des rubriques : même taille que l'en-tête de la liste (« Toutes les catégories »), 15 px.</summary>
-    public static double NavText => Compact ? 15 : 16; // 0.3.1 : +1, comme le reste du texte
+    public static readonly CornerRadius RadiusControl = new(8);
+    /// <summary>Rubriques de navigation (barre latérale et Réglages) : même hauteur et même espacement partout.</summary>
+    public static double NavItemHeight => Compact ? 34 : 38;
+    public const double NavSpacing = 2;
+    /// <summary>Texte des rubriques : même taille que le corps du contenu, 14 px.</summary>
+    public static double NavText => Body;
     /// <summary>Hauteur commune des en-têtes de la liste et de la fiche, pour que leurs contenus soient alignés (0.1.5).</summary>
     public const double HeaderHeight = 56;
     /// <summary>Largeurs des fenêtres de dialogue élargies (0.3.0) : deux tailles au lieu de quatre (620, 640, 720, 820).</summary>
     public const double DialogMedium = 640, DialogLarge = 820;
     /// <summary>Cartes, blocs, bandeaux, bulles et panneaux.</summary>
-    public static readonly CornerRadius RadiusCard = new(16);
+    public static readonly CornerRadius RadiusCard = new(12);
     /// <summary>Couche de contenu posée sur le fond Mica : seul le coin en haut à gauche est arrondi (comme les apps de Windows 11).</summary>
-    public static readonly CornerRadius RadiusLayer = new(16, 0, 0, 0);
-    /// <summary>Tuiles carrées (icônes d'éléments, photos de profil, icônes de coffre) : carré arrondi proportionnel.</summary>
-    public static CornerRadius Tile(double size) => new(Math.Round(size * 0.28));
+    public static readonly CornerRadius RadiusLayer = new(12, 0, 0, 0);
+    /// <summary>Tuiles carrées (icônes d'éléments, photos de profil, icônes de coffre) : carré arrondi concentrique (6 à 12 px).</summary>
+    public static CornerRadius Tile(double size) => new(Math.Clamp(Math.Round(size * 0.22), 6, 12));
     /// <summary>Pilules posées en bas de la fenêtre (compte à gauche, Suki à droite) : même hauteur et même distance au bord.</summary>
     public const double DockHeight = 56, DockBottom = 12;
     /// <summary>Pastilles, puces et cercles (0.3.0) : rayon égal à la moitié de la hauteur.</summary>
@@ -149,8 +149,8 @@ internal static class Theme
     /// <summary>Teinte légère posée sur Mica : le fond d'une carte, puis son contour.</summary>
     public static SolidColorBrush Wash(Color hue, double strength = 1) => Hc(HcWindow, new(Color.FromArgb((byte)((Dark ? 0x22 : 0x10) * strength), hue.R, hue.G, hue.B)));
     public static SolidColorBrush WashLine(Color hue) => Hc(HcText, new(Color.FromArgb((byte)(Dark ? 0x40 : 0x30), hue.R, hue.G, hue.B)));
-    /// <summary>Icônes de la barre latérale : en couleur, sauf si sa couleur de fond a été choisie.</summary>
-    public static SolidColorBrush SideGlyph(Color hue, bool on) => _side is null ? Glyph(hue) : on ? SideText : SideIcon;
+    /// <summary>Icônes de la barre latérale : monochromes au repos, accentuées si sélectionnées (sauf barre colorée).</summary>
+    public static SolidColorBrush SideGlyph(Color hue, bool on) => _side is null ? (on ? AccentText : SideMuted) : (on ? SideText : SideIcon);
     /// <summary>
     /// Pilule de sélection : bleu profond tiré de l'accent (1.0.1). Le noir et le
     /// blanc restent à Suki : un menu ouvert près d'elle ne se confond plus avec elle.
@@ -287,7 +287,7 @@ internal static class Theme
     // Couleur choisie sur fond translucide (0.1.6) : simple teinte, le bureau reste visible à travers.
     public static SolidColorBrush SideBg => Hc(HcWindow, _side is { } c ? new(Glass ? Color.FromArgb(0x8C, c.R, c.G, c.B) : c) : Glass ? Transparent : B(0xFFF3F3F3, 0xFF1C1C1F));
     public static SolidColorBrush SideHover => S(0x0A000000, 0x0FFFFFFF);
-    public static SolidColorBrush SideSelected => _side is null ? (Glass ? B(0x0F000000, 0x14FFFFFF) : B(0xFFE1E1E3, 0xFF2E2E33)) : S(0x1A000000, 0x29FFFFFF);
+    public static SolidColorBrush SideSelected => _side is null ? new(Color.FromArgb((byte)(Dark ? 0x24 : 0x14), AccentBase.R, AccentBase.G, AccentBase.B)) : S(0x1A000000, 0x29FFFFFF);
     public static SolidColorBrush SideText => Hc(HcText, S(0xFF1F1F23, 0xFFF0F0F3));
     public static SolidColorBrush SideMuted => Hc(HcGray, S(0xFF66666E, 0xA8FFFFFF));
     public static SolidColorBrush SideIcon => Hc(HcText, S(0xFF55555E, 0xC8FFFFFF));
@@ -304,9 +304,8 @@ internal static class Theme
     public static readonly FontFamily Display = new("Segoe UI Variable Display, Segoe UI Variable, Segoe UI");
     public static readonly FontFamily Text = new("Segoe UI Variable Text, Segoe UI Variable, Segoe UI");
 
-    /* ---------- Échelle typographique de Fluent 2 (0.1.9) ---------- */
-    // 0.3.1 : texte un peu plus grand partout (légende 13 au lieu de 12, corps 15 au lieu de 14) ; titres inchangés.
-    public const double Caption = 13, Body = 15, BodyLarge = 18, Subtitle = 20, TitleSize = 28, TitleLarge = 40, DisplaySize = 68;
+    /* ---------- Échelle typographique de Fluent 2 : 12 / 14 / 18 / 20 / 28 ---------- */
+    public const double Caption = 12, Body = 14, BodyLarge = 18, Subtitle = 20, TitleSize = 28, TitleLarge = 40, DisplaySize = 68;
 
     /// <summary>Taille, graisse et optique de chaque style de texte de Fluent 2 (0.3.0, utilisé par Ui.Styled).</summary>
     public static (double Size, Windows.UI.Text.FontWeight Weight, FontFamily Family) Style(TextKind k) => k switch
