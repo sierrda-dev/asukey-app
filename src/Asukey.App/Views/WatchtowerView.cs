@@ -193,7 +193,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         {
             var score = new RollText(() => { var d = Ui.Heading("", Theme.Subtitle); d.Foreground = Theme.Ink; return d; })
             { Text = from.ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(number, '0')[^number..] };
-            AutomationProperties.SetAccessibilityView(score, Microsoft.UI.Xaml.Automation.Peers.AutomationView.Raw);
+            AutomationProperties.SetAccessibilityView(score, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             AutomationProperties.SetName(heading, title);
             heading.Text = title[number..].TrimStart();
             var line = new Grid { ColumnSpacing = 5, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }, Children = { score, heading } };
