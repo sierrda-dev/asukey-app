@@ -69,7 +69,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         var root = Page();
         if (report.Total == 0)
         {
-            var add = Suki.PillButton(T("Ajouter un identifiant"), () => _host.Run(_shell.NewItemAsync(Asukey.Core.Model.Categories.Login)), height: 44);
+            var add = Ui.Button(T("Ajouter un identifiant"), () => _host.Run(_shell.NewItemAsync(Asukey.Core.Model.Categories.Login)), accent: true);
             root.Children.Add(Top(Mood.Calm, T("Rien à surveiller pour l'instant"),
                 SukiShown ? T("Ajoute ou importe des identifiants : je te dirai lesquels changer.") : T("Ajoute ou importe des identifiants : la Sentinelle te dira lesquels changer."), add));
             Content = Scrolled(root);
@@ -174,15 +174,15 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             var active = _vaultFilter == id;
             FrameworkElement content = hexColor == null
                 ? new TextBlock { Text = label, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center }
-                : Ui.H(6, new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = active ? Theme.Layer : new SolidColorBrush(Theme.Parse(hexColor)), VerticalAlignment = VerticalAlignment.Center },
+                : Ui.H(6, new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Theme.Parse(hexColor)), VerticalAlignment = VerticalAlignment.Center },
                     new TextBlock { Text = label, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center });
             var b = new Button
             {
-                Content = content, Height = 30, Padding = new Thickness(12, 0, 12, 1), CornerRadius = Theme.Pill(30),
-                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0),
+                Content = content, Height = 30, MinHeight = 30, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl,
+                BorderThickness = new Thickness(1),
                 FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Medium,
             };
-            Ui.Paint(b, active ? Theme.Ink : Theme.Tonal, active ? Theme.Ink : Theme.TonalHover, active ? Theme.Layer : Theme.Ink, Theme.HighContrast ? Theme.Ink : null);
+            Ui.Paint(b, active ? Theme.Selected : Theme.CardBg, active ? Theme.Selected : Theme.Hover, active ? Theme.AccentText : Theme.Muted, active ? Theme.AccentFill : Theme.LayerStroke);
             AutomationProperties.SetName(b, active ? T("{0} (filtre actif)", label) : label);
             b.Click += (_, _) => { _vaultFilter = id; _allAlerts = false; Build(); };
             bar.Children.Add(b);
@@ -230,7 +230,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         var stack = Ui.V(0, head, list);
         return new Border
         {
-            Background = Theme.Surface, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1),
+            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1),
             CornerRadius = Theme.RadiusCard, Padding = new Thickness(16, 14, 16, 10), Margin = new Thickness(0, 8, 0, 8), Child = stack,
         };
     }
@@ -251,11 +251,12 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
             var active = _alertFilter == key;
             var b = new Button
             {
-                Content = label, Height = 28, Padding = new Thickness(11, 0, 11, 1), CornerRadius = Theme.Pill(28),
-                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Caption,
+                Content = new TextBlock { Text = label, FontSize = Theme.Caption, VerticalAlignment = VerticalAlignment.Center },
+                Height = 30, MinHeight = 30, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl,
+                BorderThickness = new Thickness(1), FontSize = Theme.Caption,
                 FontWeight = active ? Microsoft.UI.Text.FontWeights.SemiBold : Microsoft.UI.Text.FontWeights.Medium,
             };
-            Ui.Paint(b, active ? Theme.Ink : Theme.Tonal, active ? Theme.Ink : Theme.TonalHover, active ? Theme.Layer : Theme.Ink, Theme.HighContrast ? Theme.Ink : null);
+            Ui.Paint(b, active ? Theme.Selected : Theme.CardBg, active ? Theme.Selected : Theme.Hover, active ? Theme.AccentText : Theme.Muted, active ? Theme.AccentFill : Theme.LayerStroke);
             AutomationProperties.SetName(b, active ? T("{0} (filtre actif)", label) : label);
             b.Click += (_, _) => { _alertFilter = key; _allAlerts = false; Build(); };
             bar.Children.Add(b);
@@ -277,7 +278,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
 
     private bool SukiShown => _host.Settings.HasSuki;
 
-    /// <summary>En-tête (polish UI) : carte claire/élevée avec bouclier sémantique, barre de progression colorée et légende.</summary>
+    /// <summary>En-tête Fluent 2 : carte neutre avec bouclier sémantique, barre de progression et action principale.</summary>
     private Border Header(int total, int alerts, List<RepairStep> allSteps, List<RepairStep> toChange, VaultSession s)
     {
         var ok = Math.Max(0, total - alerts);
@@ -329,13 +330,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         Grid.SetColumn(copy, 1); top.Children.Add(copy);
         if (toChange.Count > 0)
         {
-            var start = new Button
-            {
-                Content = T("Commencer"), Height = 40, Padding = new Thickness(20, 0, 20, 1), CornerRadius = Theme.Pill(40),
-                BorderThickness = new Thickness(Theme.HighContrast ? 1 : 0), FontSize = Theme.Body, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
-            };
-            Ui.Paint(start, Theme.AccentFill, new SolidColorBrush(Theme.Mix(Theme.AccentFill.Color, Theme.OnAccentFill.Color, 0.14)), Theme.OnAccentFill, Theme.HighContrast ? Theme.Ink : null);
-            start.Click += (_, _) => _host.Run(StartRepairAsync());
+            var start = Ui.Button(T("Commencer"), () => _host.Run(StartRepairAsync()), accent: true);
+            start.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(start, 2); top.Children.Add(start);
         }
 
@@ -350,8 +346,8 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         var stack = Ui.V(16, top, Blocks(ok, warned, breached, total, from), legend);
         var card = new Border
         {
-            Background = Theme.HeroBg, BorderBrush = Theme.HeroLine, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(24), Padding = new Thickness(22, 20, 22, 18), Child = stack,
+            Background = Theme.CardBg, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1),
+            CornerRadius = Theme.RadiusCard, Padding = new Thickness(20, 18, 20, 18), Child = stack,
         };
         card.Loaded += (_, _) => _shell.SafeShown = ok;
         return card;
@@ -558,7 +554,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var icon = Ui.Icon(glyph, 16, Theme.Ink2); icon.HorizontalAlignment = HorizontalAlignment.Center; icon.VerticalAlignment = VerticalAlignment.Center;
-        g.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = Theme.Pill(36), Background = Theme.QuietTile, VerticalAlignment = VerticalAlignment.Center, Child = icon });
+        g.Children.Add(new Border { Width = 36, Height = 36, CornerRadius = Theme.Tile(36), Background = Theme.QuietTile, VerticalAlignment = VerticalAlignment.Center, Child = icon });
         var text = TwoLines(title, line, strong: false);
         Grid.SetColumn(text, 1); g.Children.Add(text);
         var chevron = Ui.Icon("\uE76C", 14, Theme.Muted); chevron.VerticalAlignment = VerticalAlignment.Center;
@@ -781,7 +777,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
         var b = new Button
         {
             Content = Ui.H(8, Ui.Icon("\uE72B", 14, Theme.AccentText), new TextBlock { Text = T("Sentinelle"), FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center }),
-            MinHeight = 32, Padding = new Thickness(10, 5, 12, 6), Margin = new Thickness(-10, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
+            Height = 32, MinHeight = 32, Padding = new Thickness(10, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(-10, 0, 0, 0), CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
         };
         Ui.Paint(b, Theme.Transparent, Theme.Hover, Theme.AccentText);
         AutomationProperties.SetName(b, T("Revenir à la Sentinelle"));

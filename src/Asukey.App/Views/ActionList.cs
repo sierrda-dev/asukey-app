@@ -19,7 +19,6 @@ internal sealed partial class ActionList : Grid
     private const double RowHeight = 40;
 
     private readonly StackPanel _rows = new() { Spacing = 1, XYFocusKeyboardNavigation = XYFocusKeyboardNavigationMode.Enabled }; // flèches ↑ ↓ entre les actions
-    private int _hue;
 
     /// <summary>Une action a été choisie : le menu doit se refermer avant de l'exécuter.</summary>
     public Action? Picked { get; set; }
@@ -28,7 +27,7 @@ internal sealed partial class ActionList : Grid
 
     public ActionList()
     {
-        Background = Theme.MenuPlate; BorderBrush = Theme.MenuLine; BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(16); Padding = new Thickness(6);
+        Background = Theme.MenuPlate; BorderBrush = Theme.MenuLine; BorderThickness = new Thickness(1); CornerRadius = Theme.RadiusCard; Padding = new Thickness(6);
         MinWidth = 232; MaxWidth = 380;
         Children.Add(_rows);
     }
@@ -39,7 +38,7 @@ internal sealed partial class ActionList : Grid
     {
         var at = quiet ? _rows.Children.OfType<Button>().ToList().FindIndex(b => b.FocusState != FocusState.Unfocused) : 0;
         MinWidth = Math.Max(MinWidth, ActualWidth); // la largeur ne saute pas d'une liste à l'autre
-        _rows.Children.Clear(); Count = 0; _hue = 0;
+        _rows.Children.Clear(); Count = 0;
         fill(this);
         if (!quiet) Motion.Enter(_rows, Motion.SwapMs, 4);
         // Le bouton cliqué n'existe plus : le clavier repart de la première action.
@@ -58,20 +57,20 @@ internal sealed partial class ActionList : Grid
         var ink = danger ? Theme.Bad : Theme.Ink;
         var g = new Grid { ColumnSpacing = 12 };
         foreach (var w in new[] { new GridLength(20), new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-        var icon = Ui.Icon(glyph, 17, danger ? Theme.Bad : Theme.Glyph(Theme.Hue(_hue++))); icon.VerticalAlignment = VerticalAlignment.Center;
+        var icon = Ui.Icon(glyph, 16, danger ? Theme.Bad : (on ? Theme.AccentText : Theme.Ink2)); icon.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(icon);
         var text = new TextBlock { Text = name, FontSize = Theme.Body, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal, Foreground = ink, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
         Grid.SetColumn(text, 1); g.Children.Add(text);
         FrameworkElement? side = menu != null ? Ui.Icon("\uE76C", 12, Theme.Muted) : end.Success
             ? new TextBlock { Text = end.Groups[1].Value, FontSize = Theme.Caption, Foreground = Theme.Muted, Margin = new Thickness(12, 0, 0, 0) }
-            : on ? Ui.Icon("\uE73E", 14, Theme.Ink) : null;
+            : on ? Ui.Icon("\uE73E", 14, Theme.AccentText) : null;
         if (side != null) { side.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(side, 2); g.Children.Add(side); }
         var b = new Button
         {
-            Content = g, Height = RowHeight, Padding = new Thickness(12, 0, 14, 0), CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(0),
+            Content = g, Height = RowHeight, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        Ui.Paint(b, on ? Theme.RowSelected : Theme.Transparent, Theme.Hover, ink);
+        Ui.Paint(b, on ? Theme.Selected : Theme.Transparent, Theme.Hover, ink);
         AutomationProperties.SetName(b, on ? T("{0} (choisi)", label) : label);
         if (menu != null) b.Flyout = menu;
         else b.Click += (_, _) => { if (!stay) Picked?.Invoke(); run(); };
@@ -113,7 +112,7 @@ internal sealed partial class ActionList : Grid
         style.Setters.Add(new Setter(Control.BackgroundProperty, Theme.Transparent));
         style.Setters.Add(new Setter(Control.BorderThicknessProperty, new Thickness(0)));
         style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(0)));
-        style.Setters.Add(new Setter(Control.CornerRadiusProperty, new CornerRadius(16)));
+        style.Setters.Add(new Setter(Control.CornerRadiusProperty, Theme.RadiusCard));
         style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty, 0d));
         style.Setters.Add(new Setter(ScrollViewer.HorizontalScrollModeProperty, ScrollMode.Disabled));
         style.Setters.Add(new Setter(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled));

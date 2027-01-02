@@ -217,7 +217,7 @@ public sealed partial class WatchtowerView
         previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         previewRow.Children.Add(preview); Grid.SetColumn(again, 1); previewRow.Children.Add(again);
-        var previewBox = new Border { CornerRadius = new CornerRadius(24), Background = Theme.Tonal, Padding = new Thickness(20, 13, 14, 13), Child = previewRow };
+        var previewBox = new Border { CornerRadius = Theme.RadiusCard, BorderBrush = Theme.LayerStroke, BorderThickness = new Thickness(1), Background = Theme.CardBg, Padding = new Thickness(16, 12, 14, 12), Child = previewRow };
 
         /* ---------- L'étape en cours ---------- */
         var old = Ui.Subtle(T("Copier l'ancien"), () => _host.Copy(it.Field("password"), it, "password", T("Ancien mot de passe")));
@@ -227,14 +227,14 @@ public sealed partial class WatchtowerView
         {
             heading = T("Copie le nouveau mot de passe");
             help = hasSite ? T("asukey le garde de côté dans la fiche. Tu le colleras ensuite sur le site.") : T("asukey le garde de côté dans la fiche. Tu le colleras ensuite là où il sert.");
-            main = Suki.PillButton(T("Copier"), () => _host.Run(CopyProposedAsync(it)), height: 44);
+            main = Ui.Button(T("Copier"), () => _host.Run(CopyProposedAsync(it)), accent: true);
             others.Add(Ui.Subtle(T("En proposer un autre"), () => { ProposePassword(it); Build(); }));
         }
         else if (stage == 2)
         {
             heading = T("Change-le sur le site");
             help = T("asukey ouvre la page de changement. Le site te demandera sans doute l'ancien.");
-            main = Suki.PillButton(T("Ouvrir le site"), () => _host.Run(OpenSiteAsync(it)), height: 44);
+            main = Ui.Button(T("Ouvrir le site"), () => _host.Run(OpenSiteAsync(it)), accent: true);
             others.Add(old);
             others.Add(Ui.Subtle(T("C'est déjà fait"), () => { _siteOpened = true; Build(); }));
         }
@@ -243,7 +243,7 @@ public sealed partial class WatchtowerView
             heading = hasSite ? T("C'est changé sur le site ?") : T("Change-le là où il sert, puis confirme");
             help = hasSite ? T("Confirme seulement quand le site a accepté le nouveau mot de passe.")
                 : T("Dans l'application ou sur l'appareil concerné : cette fiche n'a pas d'adresse de site.");
-            main = Suki.PillButton(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _host.Run(ConfirmAsync(it)), height: 44);
+            main = Ui.Button(hasSite ? T("Oui, c'est changé") : T("C'est changé"), () => _host.Run(ConfirmAsync(it)), accent: true);
             others.Add(old);
             if (hasSite) others.Add(Ui.Subtle(T("Rouvrir le site"), () => _host.Run(OpenSiteAsync(it))));
         }
@@ -277,7 +277,7 @@ public sealed partial class WatchtowerView
         var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 40, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
         var clear = _report.Alerts == 0;
         var changed = _repairFixed switch { 0 => T("Aucun mot de passe n'a été changé."), 1 => T("1 mot de passe changé."), _ => T("{0} mots de passe changés.", _repairFixed) };
-        var back = Suki.PillButton(T("Retour à la Sentinelle"), () => StopRepair(notify: false), height: 44);
+        var back = Ui.Button(T("Retour à la Sentinelle"), () => StopRepair(notify: false), accent: true);
         root.Children.Add(Top(clear || _repairFixed > 0 ? Mood.Happy : Mood.Calm, clear ? T("Tout est en ordre") : T("C'est tout pour cette fois"), changed, back));
         var ok = _report.Total - _report.Alerts;
         var breached = _report.Breached.Count(id => s.Get(id) != null);

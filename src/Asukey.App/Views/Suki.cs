@@ -277,12 +277,13 @@ internal sealed partial class Suki : Grid
         return b;
     }
 
-    /// <summary>Bouton posé sur une pilule : plein en couleurs inversées, ou texte seul.</summary>
-    internal static Button PillButton(string label, Action click, bool main = true, double height = 40)
+    /// <summary>Bouton posé sur une carte Suki ou message : marges symétriques et rayon Fluent 2.</summary>
+    internal static Button PillButton(string label, Action click, bool main = true, double height = 32)
     {
         var b = new Button
         {
-            Content = label, Height = height, Padding = new Thickness(main ? 18 : 14, 0, main ? 18 : 14, 1), CornerRadius = Theme.Pill(height), BorderThickness = new Thickness(0),
+            Content = new TextBlock { Text = label, FontSize = Theme.Body, VerticalAlignment = VerticalAlignment.Center },
+            Height = height, MinHeight = height, Padding = new Thickness(14, 0, 14, 0), VerticalContentAlignment = VerticalAlignment.Center, CornerRadius = Theme.RadiusControl, BorderThickness = new Thickness(0),
             FontSize = Theme.Body, FontWeight = main ? FontWeights.SemiBold : FontWeights.Normal, VerticalAlignment = VerticalAlignment.Center,
             RequestedTheme = Theme.Dark ? ElementTheme.Light : ElementTheme.Dark,
         };
@@ -293,16 +294,16 @@ internal sealed partial class Suki : Grid
     }
 
     /// <summary>
-    /// Grande pilule en tête de la Sentinelle et du changement pas à pas : le visage, le titre de la page, et l'action.
+    /// En-tête de la Sentinelle et du changement pas à pas : le visage (si actif), le titre, et l'action.
     /// <paramref name="step"/> : étape en cours sur trois. En fenêtre étroite, l'action passe sous le texte.
     /// </summary>
     internal static SukiPill Hero(bool face, Mood mood, string title, string detail, Button? action, int step = 0, AutomationHeadingLevel level = AutomationHeadingLevel.Level1, Action? fold = null, bool folded = false, int? rollFrom = null)
     {
-        const double wide = 42, small = 36, tall = 88;
+        const double wide = 42, small = 36, tall = 80;
         var g = new Grid { ColumnSpacing = 14, VerticalAlignment = VerticalAlignment.Center };
         foreach (var width in new[] { new GridLength(1, GridUnitType.Star), GridLength.Auto }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var ink = folded ? Theme.Ink : Theme.PillInk;
+        var ink = folded || !face ? Theme.Ink : Theme.PillInk;
         var heading = Ui.Heading(title, Theme.Subtitle); heading.Foreground = ink; heading.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetHeadingLevel(heading, level);
         FrameworkElement top = heading;
@@ -318,27 +319,32 @@ internal sealed partial class Suki : Grid
             line.Loaded += async (_, _) => { await Task.Delay(140); score.Text = title[..number]; };
             top = line;
         }
-        var text = Ui.V(4, top, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = ink, TextWrapping = TextWrapping.Wrap });
+        var text = Ui.V(4, top, new TextBlock { Text = detail, FontSize = Theme.Body, Foreground = !face && !folded ? Theme.Muted : ink, TextWrapping = TextWrapping.Wrap });
         if (step > 0)
         {
             AutomationProperties.SetName(heading, T("Étape {0} sur 3, en cours : {1}", step, title));
             var dots = Ui.H(4); dots.Margin = new Thickness(0, 6, 0, 0);
-            for (var i = 1; i <= 3; i++) dots.Children.Add(new Border { Width = i == step ? 28 : 10, Height = 5, CornerRadius = Theme.Pill(5), Background = ink, Opacity = i <= step || Theme.HighContrast ? 1 : 0.35 });
+            for (var i = 1; i <= 3; i++) dots.Children.Add(new Border { Width = i == step ? 28 : 10, Height = 5, CornerRadius = Theme.Pill(5), Background = !face && !folded ? Theme.AccentFill : ink, Opacity = i <= step || Theme.HighContrast ? 1 : 0.35 });
             AutomationProperties.SetAccessibilityView(dots, AccessibilityView.Raw);
             text.Children.Add(dots);
         }
         text.VerticalAlignment = VerticalAlignment.Center;
         g.Children.Add(text);
         if (action != null) { action.VerticalAlignment = VerticalAlignment.Center; SetColumn(action, 1); g.Children.Add(action); }
-        if (folded && action != null) { Ui.Paint(action, Theme.PillFill, new SolidColorBrush(Theme.Mix(Theme.PillFill.Color, Theme.PillInk.Color, 0.18)), Theme.PillInk); action.RequestedTheme = ElementTheme.Default; }
+        if ((folded || !face) && action != null)
+        {
+            Ui.Paint(action, Theme.AccentFill, new SolidColorBrush(Theme.Mix(Theme.AccentFill.Color, Theme.OnAccentFill.Color, 0.14)), Theme.OnAccentFill);
+            action.RequestedTheme = ElementTheme.Default;
+        }
         var hero = new SukiPill { Fold = fold };
         var pill = hero.Pill;
-        if (folded) { pill.Background = Theme.Transparent; pill.BorderThickness = new Thickness(0); } // repliée : la page garde son titre et son bouton
-        pill.MinHeight = folded ? 0 : tall; pill.CornerRadius = folded ? default : Theme.Pill(tall); pill.Child = g;
+        if (folded) { pill.Background = Theme.Transparent; pill.BorderThickness = new Thickness(0); }
+        else if (!face) { pill.Background = Theme.CardBg; pill.BorderBrush = Theme.LayerStroke; pill.BorderThickness = new Thickness(1); }
+        pill.MinHeight = folded ? 0 : tall; pill.CornerRadius = folded ? default : Theme.RadiusCard; pill.Child = g;
         void Pad(bool narrow)
         {
             if (face) hero.Fit(narrow ? small : wide, narrow ? 24 : 30);
-            pill.Padding = folded ? default : new Thickness(face ? hero.Room + 4 : 34, 12, 24, 12);
+            pill.Padding = folded ? default : new Thickness(face ? hero.Room + 4 : 20, 14, 20, 14);
         }
         if (face) hero.Wear(mood, wide, 30);
         Pad(false);
@@ -349,7 +355,7 @@ internal sealed partial class Suki : Grid
             if (narrow == stacked) return;
             stacked = narrow;
             Pad(narrow);
-            pill.CornerRadius = folded ? default : Theme.Pill(narrow ? 72 : tall);
+            pill.CornerRadius = folded ? default : Theme.RadiusCard;
             if (action == null) return;
             SetColumn(action, narrow ? 0 : 1); SetRow(action, narrow ? 1 : 0);
             action.Margin = new Thickness(0, narrow ? 14 : 0, 0, 0);

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using Asukey.App.Services;
 using Asukey.Core.Model;
 using Asukey.Core.Security;
@@ -38,7 +38,7 @@ public sealed partial class ShellView
         var panel = new Border
         {
             Background = Theme.Surface, BorderBrush = Theme.Line2, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(20), Padding = new Thickness(5), Child = _suggestRows,
+            CornerRadius = Theme.RadiusCard, Padding = new Thickness(6), Child = _suggestRows,
             Translation = new System.Numerics.Vector3(0, 0, 32), Shadow = new ThemeShadow(),
         };
         _suggest.Child = panel;

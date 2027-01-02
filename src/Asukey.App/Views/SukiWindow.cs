@@ -687,12 +687,12 @@ internal sealed partial class SukiWindow : Window
         var copy = Wide(copied ? T("Copié") : T("Copier"), () => _host.Run(MissionCopyAsync(field)), main);
         AutomationProperties.SetName(copy, (copied ? T("Copier à nouveau") : T("Copier")) + " · " + label);
         Put(g, copy, 1);
-        return new Border { Height = 56, CornerRadius = Theme.Pill(56), Background = Theme.PillHover, Padding = new Thickness(18, 0, 6, 0), Margin = new Thickness(0, 0, 0, 8), Child = g };
+        return new Border { Height = 54, CornerRadius = Theme.RadiusCard, Background = Theme.PillHover, Padding = new Thickness(16, 0, 8, 0), Margin = new Thickness(0, 0, 0, 8), Child = g };
     }
 
     private Button Wide(string label, Action run, bool main)
     {
-        var b = Suki.PillButton(label, run, main, 44);
+        var b = Suki.PillButton(label, run, main, 36);
         b.HorizontalAlignment = HorizontalAlignment.Stretch; b.FontWeight = FontWeights.SemiBold;
         if (!main) Ui.Paint(b, Theme.PillHover, Theme.PillOn, Theme.PillInk);
         else _main = b;
