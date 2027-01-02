@@ -362,6 +362,12 @@ public static partial class Watchtower
         return items.Where(x => x.IsActive && x.Id != it.Id && x.Field("password") is { Length: > 0 } other && other != pw && PasswordStem(other) == stem).ToList();
     }
 
+    /// <summary>Tous les éléments qui ont une variante proche, en un seul passage (liste de l'extension, redemandée à chaque frappe).</summary>
+    public static HashSet<string> SimilarIds(IEnumerable<VaultItem> items) =>
+        items.Where(x => x.IsActive && x.Field("password").Length > 0).Select(x => (x.Id, Pw: x.Field("password"), Stem: PasswordStem(x.Field("password"))))
+            .Where(x => x.Stem != null).GroupBy(x => x.Stem!, StringComparer.Ordinal)
+            .Where(g => g.Select(x => x.Pw).Distinct(StringComparer.Ordinal).Skip(1).Any()).SelectMany(g => g.Select(x => x.Id)).ToHashSet(StringComparer.Ordinal);
+
     /// <summary>Normalise un texte en minuscules ASCII sans accents.</summary>
     private static string Fold(string s)
     {

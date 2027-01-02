@@ -73,7 +73,7 @@ public sealed partial class ShellView
                 var open = _suggestItems[_suggestIndex].Go;
                 RunSuggestion(() => { open(); DispatcherQueue.TryEnqueue(FocusOpened); }); // le clavier suit, pour copier aussitôt
                 e.Handled = true; break;
-            case VirtualKey.Escape: HideSuggestions(); e.Handled = true; break;
+            case VirtualKey.Escape: HideSuggestions(); ClearCommandQuery(); e.Handled = true; break;
         }
     }
 
@@ -131,7 +131,36 @@ public sealed partial class ShellView
         _suggestIndex = -1;
         var q = Query;
 
-        if (q.Length == 0)
+        if (q.StartsWith('>'))
+        {
+            var cmd = q[1..].Trim();
+            var cmp = CultureInfo.CurrentCulture.CompareInfo;
+            const CompareOptions loose = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+            bool MatchCmd(string label) => cmd.Length == 0 || cmp.IndexOf(label, cmd, loose) >= 0;
+            var commands = new List<(string Glyph, Brush Color, string Title, string Sub, Action Run)>
+            {
+                ("\uE710", Theme.Accent, T("Nouvel élément"), "Ctrl+N", () => { ClearCommandQuery(); OpenNewItemMenu(); }),
+                ("\uE72E", Theme.Ink2, T("Verrouiller"), "Ctrl+L", () => { ClearCommandQuery(); _host.Lock(); }),
+                ("\uEA18", Theme.Ink2, T("Sentinelle"), T("Alertes et sécurité des mots de passe"), () => { ClearCommandQuery(); Navigate("watchtower"); }),
+                ("\uE895", Theme.Ink2, T("Synchroniser maintenant"), T("Cloud et dossiers partagés"), () => { ClearCommandQuery(); _host.Run(_host.Cloud.SyncNowAsync()); }),
+                ("\uE713", Theme.Ink2, T("Réglages"), "Ctrl+,", () => { ClearCommandQuery(); ShowSettings(); }),
+                ("\uE709", Theme.Ink2, T("Mode voyage"), T("Protéger les coffres avant un déplacement"), () => { ClearCommandQuery(); ShowSettings(T("Mode voyage")); }),
+                ("\uE8D7", Theme.AccentText, T("Filtrer : avec clé d'accès"), T("Afficher uniquement les comptes avec une clé d'accès"), () => ApplyQuickOnly("passkey")),
+                ("\uE916", Theme.AccentText, T("Filtrer : avec 2FA"), T("Afficher uniquement les comptes protégés par code"), () => ApplyQuickOnly("twofa")),
+                ("\uE7BA", Theme.Warn, T("Filtrer : à changer"), T("Comptes signalés par la Sentinelle"), () => ApplyQuickOnly("change")),
+                ("\uE894", Theme.Muted, T("Effacer les filtres"), T("Afficher tous les éléments"), () => { _category = null; _only = null; ClearCommandQuery(); UpdateFilterButton(); Navigate("all"); }),
+            };
+            if (S.Policy.AllowSharing || S.Vaults.Any(v => v.Shared))
+                commands.Insert(3, ("\uE72D", Theme.Ink2, T("Coffres partagés"), T("Invitations et accès partagés"), () => { ClearCommandQuery(); Navigate("sharing"); }));
+
+            var shown = commands.Where(c => MatchCmd(c.Title) || MatchCmd(c.Sub)).ToList();
+            if (shown.Count > 0)
+            {
+                SuggestHeader(T("Commandes"));
+                foreach (var c in shown) SuggestRow(SuggestGlyph(c.Glyph, c.Color), c.Title, c.Sub, c.Run);
+            }
+        }
+        else if (q.Length == 0)
         {
             // Champ vide : les fiches ouvertes récemment (historique de navigation).
             var recent = _history.Select(h => h.Selected).Where(id => id != null).Reverse().Distinct()
@@ -149,11 +178,17 @@ public sealed partial class ShellView
             bool Has(string text, string part) => text.Length > 0 && cmp.IndexOf(text, part, loose) >= 0;
             bool Starts(string text, string part) => text.Length > 0 && cmp.IsPrefix(text, part, loose);
 
-            // Éléments : le titre qui commence par la saisie d'abord, puis le titre qui la contient, puis le reste.
+            // Éléments : le titre qui commence par la saisie d'abord, puis le titre qui la contient, puis tolérance aux fautes de frappe.
             var items = S.Items.Where(i => i.IsActive && _itemSearch.Matches(i, q))
                 .OrderBy(i => Starts(i.Title, q) ? 0 : Has(i.Title, q) ? 1 : 2)
                 .ThenBy(i => i.Title, StringComparer.Create(CultureInfo.CurrentCulture, true))
                 .Take(MaxItemSuggestions).ToList();
+            if (items.Count == 0)
+            {
+                items = S.Items.Where(i => i.IsActive && _itemSearch.MatchesFuzzy(i, q))
+                    .OrderBy(i => i.Title, StringComparer.Create(CultureInfo.CurrentCulture, true))
+                    .Take(MaxItemSuggestions).ToList();
+            }
             if (items.Count > 0)
             {
                 SuggestHeader(T("Éléments"));
@@ -182,7 +217,37 @@ public sealed partial class ShellView
         PlaceSuggestions();
         _suggest.IsOpen = true;
         // Entrée ouvre le premier résultat (1.0.1). « Créer un identifiant », seul dans la liste, se choisit toujours à la main.
-        if (q.Length > 0 && _suggestItems.Count > 1) { _suggestIndex = 0; _suggestItems[0].Row.Background = Theme.Hover; }
+        if (q.Length > 0 && (_suggestItems.Count > 1 || q.StartsWith('>'))) { _suggestIndex = 0; _suggestItems[0].Row.Background = Theme.Hover; }
+    }
+
+    private void OpenCommandPalette()
+    {
+        _searchWanted = true;
+        try
+        {
+            if (!Search.Text.TrimStart().StartsWith('>')) Search.Text = "> ";
+            Search.Focus(FocusState.Keyboard);
+            Search.SelectionStart = Search.Text.Length;
+            Search.SelectionLength = 0;
+            UpdateSuggestions();
+        }
+        finally { _searchWanted = false; }
+    }
+
+    private void ClearCommandQuery()
+    {
+        if (!Search.Text.TrimStart().StartsWith('>')) return;
+        _suggestMuted = true;
+        try { Search.Text = ""; } finally { _suggestMuted = false; }
+    }
+
+    private void ApplyQuickOnly(string only)
+    {
+        _only = _only == only ? null : only;
+        ClearCommandQuery();
+        UpdateFilterButton();
+        if (!ReferenceEquals(_main.Child, _browse)) Navigate("all");
+        else RefreshList();
     }
 
     private void SuggestHeader(string text)

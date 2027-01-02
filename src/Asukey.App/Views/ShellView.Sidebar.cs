@@ -147,6 +147,9 @@ public sealed partial class ShellView
         var kdbx = new MenuFlyoutItem { Text = T("Exporter pour KeePass (.kdbx)…"), Icon = Ui.Icon("\uEDE1") };
         kdbx.Click += (_, _) => _host.Run(VaultExportFlow.KeePassAsync(_host, vid));
         export.Items.Add(kdbx);
+        var cxfEnc = new MenuFlyoutItem { Text = T("Exporter au format CXF chiffré…"), Icon = Ui.Icon("\uEDE1") };
+        cxfEnc.Click += (_, _) => _host.Run(VaultExportFlow.CxfEncryptedAsync(_host, vid));
+        export.Items.Add(cxfEnc);
         if (S.Policy.AllowPlainExport)
         {
             var cxf = new MenuFlyoutItem { Text = T("Exporter au format CXF (non chiffré)…"), Icon = Ui.Icon("\uE9F9") };

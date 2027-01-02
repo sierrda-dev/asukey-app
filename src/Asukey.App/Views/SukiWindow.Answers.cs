@@ -221,26 +221,45 @@ internal sealed partial class SukiWindow
                 return (HasFace ? T("Je peux le faire tout de suite") : T("Verrouiller"), [new Row("lock", null, "\uE72E", T("Verrouiller asukey"),
                     HasFace ? T("Je me rendors jusqu'à ton retour") : T("Le coffre se referme"), T("Verrouiller"), () => { Dismiss(); _host.Lock(); })]);
         }
-        var hits = s.Items.Where(i => i.IsActive && Index.Matches(i, text)) // même recherche que la liste du coffre (0.4.2)
+        var hits = s.Items.Where(i => i.IsActive && Index.Matches(i, text))
             .OrderBy(i => Ui.StartsLike(i.Title, text) ? 0 : 1).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(30).ToList();
+        if (hits.Count == 0)
+            hits = s.Items.Where(i => i.IsActive && Index.MatchesFuzzy(i, text))
+                .OrderBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(30).ToList();
         if (hits.Count > 0) return (hits.Count > 1 ? Count(hits.Count) : T("Le voilà"), [.. hits.Select(it => ItemRow(s, it))]);
         return (HasFace ? T("Je n'ai rien trouvé. Essaie plutôt :") : T("Aucun résultat. Essaie plutôt :"), Examples(s));
     }
 
     private string Count(int n) => HasFace ? T("J'en ai trouvé {0}", n) : Plural(n, "{0} élément", "{0} éléments");
 
-    /// <summary>Avant la première lettre : le changement commencé, les favoris et les derniers utilisés, puis un mot de passe à changer.</summary>
+    /// <summary>Avant la première lettre : identifiants pour l'application active, changement commencé, favoris et récents.</summary>
     private (string, List<Row>) AtHand(VaultSession s)
     {
         var active = s.Items.Where(i => i.IsActive).ToList();
         if (active.Count == 0)
             return (T("Ton coffre est vide"), [new Row("first", null, "\uE710", T("Ajouter un premier identifiant"), T("La fiche s'ouvre dans asukey"), T("Ajouter"), () => New(Categories.Login))]);
+        var appMatches = _previousProcess.Length > 0
+            ? active.Where(i => Asukey.Core.Bridge.AppMatch.Matches(i, _previousProcess, _previousTitle))
+                .OrderByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(4).ToList()
+            : [];
         var used = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (var a in s.Data.Audit.ToArray()) if (a.Id is { } id) used[id] = a.T;
-        var rows = active.OrderByDescending(i => i.Fav).ThenByDescending(i => used.GetValueOrDefault(i.Id)).ThenByDescending(i => i.Updated).Take(4).Select(it => ItemRow(s, it)).ToList();
+        var seen = appMatches.Select(i => i.Id).ToHashSet(StringComparer.Ordinal);
+        var rows = new List<Row>(appMatches.Select(it => AutoTypeRow(it)));
+        rows.AddRange(active.Where(i => !seen.Contains(i.Id))
+            .OrderByDescending(i => i.Fav).ThenByDescending(i => used.GetValueOrDefault(i.Id)).ThenByDescending(i => i.Updated)
+            .Take(Math.Max(1, 4 - rows.Count)).Select(it => ItemRow(s, it)));
         if (active.FirstOrDefault(i => i.Pending != null && s.CanEdit(i.VaultId)) is { } started) rows.Insert(0, ChangeRow(s, started));
-        else if (ToChange(s).FirstOrDefault() is { } next) rows.Add(ChangeRow(s, next));
-        return (T("À portée de main"), rows);
+        else if (appMatches.Count == 0 && ToChange(s).FirstOrDefault() is { } next) rows.Add(ChangeRow(s, next));
+        var appName = Asukey.Core.Bridge.AppMatch.DisplayName(_previousProcess, _previousTitle);
+        var lead = appMatches.Count > 0 && appName.Length > 0 ? T("Pour {0}", appName) : T("À portée de main");
+        return (lead, rows);
+    }
+
+    private Row AutoTypeRow(VaultItem it)
+    {
+        var detail = DetailOf(it);
+        return new Row("app-" + it.Id, it, "", TitleOf(it), detail, T("Remplir"), () => _ = AutoTypeAsync(it), it);
     }
 
     private static WatchtowerReport? Report => App.Window.Shell?.CurrentReport();

@@ -26,13 +26,18 @@ public sealed partial class SettingsView
         Row(T("Clés de sécurité (FIDO2)"),
             keys.Count == 0
                 ? T("Déverrouille avec une YubiKey ou une autre clé FIDO2 : insère-la, saisis son code PIN et touche-la. Le mot de passe maître reste demandé tous les {0} jours.", _host.Policy.HelloPasswordMaxAgeDays ?? 14)
-                : Plural(keys.Count, "{0} clé enregistrée sur cet ordinateur pour ce coffre. Enregistre une deuxième clé en secours.", "{0} clés enregistrées sur cet ordinateur pour ce coffre."),
+                : keys.Count == 1
+                    ? T("1 clé enregistrée sur cet ordinateur. Enregistre une deuxième clé en secours en cas de perte.")
+                    : Plural(keys.Count, "{0} clé enregistrée sur cet ordinateur pour ce coffre.", "{0} clés enregistrées sur cet ordinateur pour ce coffre."),
             Ui.Button(T("Ajouter une clé…"), () => _host.Run(AddSecurityKeyAsync()), accent: keys.Count == 0));
         foreach (var k in keys)
         {
             var entry = k;
             var used = k.LastUsed > 0 ? T("Ajoutée le {0} · dernière utilisation le {1}", Ui.Date(k.Created), Ui.Date(k.LastUsed)) : T("Ajoutée le {0} · pas encore utilisée", Ui.Date(k.Created));
-            Row(k.Name, used, Ui.Subtle(T("Retirer"), () => _host.Run(RemoveSecurityKeyAsync(entry)), ""));
+            var acts = Ui.H(6,
+                Ui.Tonal(T("Tester"), () => _host.Run(TestSecurityKeyAsync(entry))),
+                Ui.Subtle(T("Retirer"), () => _host.Run(RemoveSecurityKeyAsync(entry)), ""));
+            Row(k.Name, used, acts);
         }
     }
 
@@ -58,6 +63,23 @@ public sealed partial class SettingsView
         {
             Diagnostics.Log("Clé de sécurité : " + e.Message);
             await Dialogs.ErrorAsync(T("La clé de sécurité n'a pas pu être enregistrée : {0}", e.Message));
+        }
+    }
+
+    private async Task TestSecurityKeyAsync(SecurityKeyEntry entry)
+    {
+        try
+        {
+            await _host.VerifySecurityKeyAsync(entry);
+            _host.Notify(T("Clé « {0} » vérifiée avec succès.", entry.Name));
+            Build();
+        }
+        catch (OperationCanceledException) { }
+        catch (SecurityKeyException e) { await Dialogs.ErrorAsync(e.Message); }
+        catch (Exception e) when (e is VaultException or InvalidOperationException or IOException)
+        {
+            Diagnostics.Log("Test clé de sécurité : " + e.Message);
+            await Dialogs.ErrorAsync(e.Message);
         }
     }
 

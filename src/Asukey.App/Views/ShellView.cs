@@ -17,7 +17,7 @@ namespace Asukey.App.Views;
 /// Coffre ouvert :
 /// barre latérale (éléments, favoris, Sentinelle, coffres, profil) |
 /// barre d'outils (précédent, recherche, nouvel élément) au-dessus de la liste et de la fiche.
-/// Raccourcis : Ctrl+F ou Ctrl+K rechercher, Ctrl+N nouvel élément, Ctrl+L verrouiller, Alt+← / Alt+→, flèches dans la liste.
+/// Raccourcis : Ctrl+F rechercher, Ctrl+K commandes, Ctrl+N nouvel élément, Ctrl+L verrouiller, Alt+← / Alt+→, flèches dans la liste.
 /// </summary>
 public sealed partial class ShellView : Grid
 {
@@ -254,9 +254,14 @@ public sealed partial class ShellView : Grid
         searchTimer.Interval = TimeSpan.FromMilliseconds(150); searchTimer.IsRepeating = false;
         searchTimer.Tick += (_, _) => { if (!ReferenceEquals(_main.Child, _browse)) return; RefreshList(); if (BulkActive) ShowBulk(); };
         _searchTimer = searchTimer;
-        Search.TextChanged += (sender, e) => { if (!ReferenceEquals(_main.Child, _browse)) Navigate("all"); else { searchTimer.Stop(); searchTimer.Start(); } };
+        Search.TextChanged += (sender, e) =>
+        {
+            if (Search.Text.TrimStart().StartsWith('>')) return;
+            if (!ReferenceEquals(_main.Child, _browse)) Navigate("all");
+            else { searchTimer.Stop(); searchTimer.Start(); }
+        };
         KeyboardAccelerators.Add(Accel(VirtualKey.F, VirtualKeyModifiers.Control, FocusSearch));
-        KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, FocusSearch)); // même geste que dans les autres apps
+        KeyboardAccelerators.Add(Accel(VirtualKey.K, VirtualKeyModifiers.Control, OpenCommandPalette));
         KeyboardAccelerators.Add(Accel(VirtualKey.N, VirtualKeyModifiers.Control, OpenNewItemMenu));
         KeyboardAccelerators.Add(Accel(VirtualKey.L, VirtualKeyModifiers.Control, () => _host.Lock()));
         InitItemKeys(); // copier et modifier la fiche ouverte (1.0.1)
@@ -341,7 +346,7 @@ public sealed partial class ShellView : Grid
     /// <summary>Rapport Watchtower à jour, calculé tout de suite s'il le faut (page Watchtower).</summary>
     public WatchtowerReport Report()
     {
-        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive), _host.Breaches, S.Data.Breaches); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
+        if (_report == null || _reportDirty) { _report = Watchtower.Analyse(S.Items.Where(i => i.IsActive), _host.Breaches, _host.SavedBreaches); _reportDirty = false; _reportGeneration++; _reportInFlight = false; }
         return _report;
     }
 
@@ -363,7 +368,7 @@ public sealed partial class ShellView : Grid
         _reportInFlight = true;
         var snapshot = session.Items.Where(i => i.IsActive).ToList();
         var breaches = _host.Breaches;
-        var savedBreaches = session.Data.Breaches;
+        var savedBreaches = _host.SavedBreaches;
         var ui = DispatcherQueue;
         _ = Task.Run(() =>
         {

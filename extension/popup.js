@@ -382,7 +382,7 @@ function colorPw(s) {
   const c = $('#pw'); c.replaceChildren();
   for (const ch of s) c.append(/\d/.test(ch) ? el('i', { textContent: ch }) : /[^\p{L}\p{N}]/u.test(ch) ? el('u', { textContent: ch }) : document.createTextNode(ch));
 }
-let generated = '', genTimer = 0;
+let generated = '', genTimer = 0, genKnown = false;
 const genOpt = { mode: 'random', length: 20, words: 5, pinLength: 6, digits: true, symbols: true };
 function syncGenUi() {
   for (const b of document.querySelectorAll('#gen [data-gen-mode]')) b.classList.toggle('on', b.dataset.genMode === genOpt.mode);
@@ -413,8 +413,10 @@ async function regen() {
   if (genOpt.mode === 'random') { body.length = genOpt.length; body.digits = genOpt.digits; body.symbols = genOpt.symbols; }
   else if (genOpt.mode === 'memorable') body.words = genOpt.words;
   else body.pinLength = genOpt.pinLength;
-  const r = await msg('generate', body);
-  if (r.ok) { generated = r.password; colorPw(generated); drawGenStr(r.strength); }
+  const r = await msg('generate', genKnown ? body : {}); // la première fois, les réglages du générateur d'asukey
+  if (!r.ok) return;
+  if (!genKnown) { genKnown = true; if (['random', 'memorable', 'pin'].includes(r.mode)) genOpt.mode = r.mode; Object.assign(genOpt, r.options); syncGenUi(); }
+  generated = r.password; colorPw(generated); drawGenStr(r.strength);
 }
 $('#gen').onclick = e => e.stopPropagation();
 for (const b of document.querySelectorAll('#gen [data-gen-mode]')) b.onclick = () => { genOpt.mode = b.dataset.genMode; syncGenUi(); regen(); };

@@ -329,9 +329,8 @@ public sealed class AppSettings
     public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-        string json;
-        lock (SyncRoot) json = JsonSerializer.Serialize(this, new JsonSerializerOptions(Canon.Options) { WriteIndented = true });
-        VaultFile.WriteAtomic(FilePath, json, backup: false);
+        // Écriture comprise : sinon un état plus ancien, écrit en dernier, effacerait le plus récent.
+        lock (SyncRoot) VaultFile.WriteAtomic(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions(Canon.Options) { WriteIndented = true }), backup: false);
     }
 }
 

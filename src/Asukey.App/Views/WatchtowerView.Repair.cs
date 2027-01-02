@@ -75,7 +75,7 @@ public sealed partial class WatchtowerView
             var id = _repairQueue[_repairIndex].Id;
             if (s.Get(id) is { DeletedAt: null } it
                 && (id == _forcedRepair || it.Pending != null
-                    || Watchtower.StillNeedsRepair(live ??= Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, s.Data.Breaches), id)))
+                    || Watchtower.StillNeedsRepair(live ??= Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, _host.SavedBreaches), id)))
             {
                 if (_proposed.Length == 0) Prepare(it);
                 return;
@@ -273,7 +273,7 @@ public sealed partial class WatchtowerView
     private void BuildRepairDone()
     {
         if (_host.Session is not { } s) return;
-        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, s.Data.Breaches);
+        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, _host.SavedBreaches);
         var root = new StackPanel { Spacing = 16, Padding = new Thickness(32, 40, 32, 48), MaxWidth = 684, HorizontalAlignment = HorizontalAlignment.Stretch };
         var clear = _report.Alerts == 0;
         var changed = _repairFixed switch { 0 => T("Aucun mot de passe n'a été changé."), 1 => T("1 mot de passe changé."), _ => T("{0} mots de passe changés.", _repairFixed) };
@@ -343,7 +343,7 @@ public sealed partial class WatchtowerView
     private void RefreshReport()
     {
         if (_host.Session is not { } s) return;
-        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, s.Data.Breaches);
+        _report = Watchtower.Analyse(s.Items.Where(x => x.IsActive), _host.Breaches, _host.SavedBreaches);
         _shell.InvalidateReport();
     }
 

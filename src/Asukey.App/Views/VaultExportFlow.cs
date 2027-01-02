@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using Asukey.App.Services;
 using Asukey.Core.Import;
 using Asukey.Core.Vault;
@@ -92,6 +92,30 @@ internal static class VaultExportFlow
             await Dialogs.InfoAsync(T("Export terminé"), T("{0} éléments exportés au format CXF, clés d'accès comprises. Ce fichier n'est pas chiffré : importe-le, puis supprime-le.", items.Count));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { await Dialogs.ErrorAsync(e.Message); }
+    }
+
+    /// <summary>Format d'échange CXF chiffré par mot de passe d'export (.asukey-cxf).</summary>
+    public static async Task CxfEncryptedAsync(AppHost host, string vaultId)
+    {
+        if (host.Session is not { } s) return;
+        var vault = s.Vaults.FirstOrDefault(v => v.Id == vaultId);
+        if (vault == null) return;
+        var items = s.Items.Where(i => i.VaultId == vaultId && i.IsActive).ToList();
+        var password = await AskPasswordAsync(s, T("Exporter « {0} » (CXF chiffré)", vault.Name),
+            T("{0} éléments, clés d'accès et codes 2FA compris, dans une enveloppe CXF chiffrée par mot de passe.", items.Count));
+        if (password == null) return;
+        var f = await Ui.PickSaveAsync($"{SafeName(vault.Name)}-{DateTime.Now:yyyy-MM-dd}", "CXF", Cxf.EncryptedExtension);
+        if (f == null) return;
+        try
+        {
+            var profileName = s.Data.Profile?.FullName ?? "";
+            var vaultName = vault.Name;
+            var payload = await Task.Run(() => Cxf.ExportEncrypted(items, profileName, vaultName, password));
+            await File.WriteAllTextAsync(f, payload, new UTF8Encoding(false));
+            s.Log("export", null, $"cxf-chiffré : {vaultName} ({items.Count})"); await s.SaveAsync();
+            host.Notify(T("Coffre « {0} » exporté : {1}", vaultName, Path.GetFileName(f)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or VaultException) { await Dialogs.ErrorAsync(e.Message); }
     }
 
     /// <summary>Mot de passe maître (vérifié), puis mot de passe du fichier saisi deux fois. Annulé : null.</summary>

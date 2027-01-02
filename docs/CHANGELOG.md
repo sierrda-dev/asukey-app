@@ -14,6 +14,11 @@ Ce journal dit ce qui a changé à chaque version d’asukey. La version la plus
 - **Sentinelle plus précise** : elle repère aussi les mots de passe qui reprennent le nom du site ou ton identifiant, et ceux qui ressemblent de près à un autre.
   - Les comptes qui partagent un mot de passe sont regroupés, avec « Tout changer ». Filtre par coffre ou par problème.
   - **Passer en https://** : asukey vérifie que le site répond, puis met l’adresse à jour.
+- **Recherche rapide dans tes logiciels** : Ctrl+Maj+Espace devant Steam, OpenVPN ou le Bureau à distance propose d’abord l’identifiant de ce logiciel, avec « Remplir ». Pour un autre logiciel, mets « app://nom.exe » comme adresse du site.
+- **Ctrl+K ouvre les commandes** : verrouiller, synchroniser, filtrer, ouvrir les Réglages. Ctrl+F reste la recherche, qui accepte maintenant une faute de frappe.
+- **Agent SSH** : asukey dit quel programme demande la clé, et tu peux autoriser pour 10 minutes.
+- **Clés de sécurité** : « Tester » vérifie qu’une clé ouvre bien ton coffre.
+- **Export CXF chiffré** : le format d’échange, protégé par un mot de passe. Seul asukey pour Windows sait le rouvrir.
 - **Écrans plus proches de Windows 11** : alertes en couleur sur la fiche et dans la liste, écran verrouillé et extension au même style.
 - **En espagnol** : asukey, l’extension du navigateur, le guide de démarrage et le kit d’urgence sont maintenant en français, en anglais et en espagnol. La langue suit celle de Windows, ou se choisit dans Réglages › Apparence.
   - Le kit d’urgence et la page d’envoi sécurisé étaient toujours en français : ils suivent maintenant la langue de l’app.

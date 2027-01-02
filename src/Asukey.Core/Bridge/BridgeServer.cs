@@ -349,6 +349,8 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
             ["mode"] = opts.Mode,
             ["strength"] = new JsonObject { ["score"] = st.Score, ["label"] = st.Label },
         };
+        // La fenêtre de l'extension part des réglages du générateur de l'app.
+        r["options"] = new JsonObject { ["length"] = opts.Length, ["words"] = opts.Words, ["pinLength"] = opts.PinLength, ["digits"] = opts.Digits, ["symbols"] = opts.Symbols };
         if (rules != null) r["rules"] = rules.FromSite ? "site" : "field";
         return r;
     }
@@ -370,6 +372,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         var arr = new JsonArray();
         // Compté une fois pour toute la liste : chaque frappe dans la recherche la redemande.
         var uses = S.Items.Where(i => i.IsActive && i.Field("password").Length > 0).GroupBy(i => i.Field("password"), StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var similar = new Lazy<HashSet<string>>(() => Watchtower.SimilarIds(S.Items));
         foreach (var it in items.OrderByDescending(i => i.Fav).ThenBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).Take(200))
         {
             var row = new JsonObject
@@ -377,7 +380,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
                 ["id"] = it.Id, ["title"] = it.Title, ["username"] = it.Field("username").Length > 0 ? it.Field("username") : it.Field("email"),
                 ["fav"] = it.Fav, ["match"] = origin.Length > 0 && Matches(it, origin),
             };
-            if (Problem(it, () => uses.GetValueOrDefault(it.Field("password")) > 1, () => Watchtower.SimilarPasswords(S.Items, it).Count > 0) is { } issue) row["issue"] = issue;
+            if (Problem(it, () => uses.GetValueOrDefault(it.Field("password")) > 1, () => similar.Value.Contains(it.Id)) is { } issue) row["issue"] = issue;
             arr.Add(row);
         }
         return new JsonObject { ["items"] = arr };
@@ -442,7 +445,7 @@ public sealed class BridgeServer(IBridgeHost host, int port = BridgeServer.Defau
         bool Said(string kind) => it.Ignore?.Contains(kind) != true;
         var pw = it.Field("password");
         if (pw.Length == 0) return null;
-        if (Said("breached") && ((host.Breaches is { } found && found.TryGetValue(pw, out var n) && n > 0) || (host.Breaches == null && S.Data.Breaches?.Hashes is { Count: > 0 } saved && saved.Contains(VaultSession.BreachHash(pw))))) return "breached";
+        if (Said("breached") && ((host.Breaches is { } found && found.TryGetValue(pw, out var n) && n > 0) || (host.Breaches == null && host.Settings.BreachCheck && S.Data.Breaches?.Hashes is { Count: > 0 } saved && saved.Contains(VaultSession.BreachHash(pw))))) return "breached";
         if (Said("reused") && reused()) return "reused";
         if (Said("weak") && Strength.Evaluate(pw).Score < 2) return "weak";
         if (Said("predictable") && Watchtower.PredictableToken(it, pw) != null) return "predictable";

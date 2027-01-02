@@ -40,6 +40,7 @@ internal sealed partial class SukiWindow : Window
 
     private Page _page;
     private nint _previous;           // application où la personne était : le clavier et la saisie automatique y retournent
+    private string _previousProcess = "", _previousTitle = "";
     private DateTime _lostKeyAt;      // quand elle s'est refermée en perdant le clavier
     private bool _waking;             // Windows Hello est affiché
     private bool _helloFailed;
@@ -184,17 +185,19 @@ internal sealed partial class SukiWindow : Window
     {
         if (_box != null) _box.Text = "";
         _box = null; _generated = ""; _notice = null; _missionId = _proposed = _missionTitle = ""; _copied = Field.None;
+        _previousProcess = ""; _previousTitle = "";
         _rows = []; _lines.Clear();
     }
 
     private bool HasKeyboard => Native.GetForegroundWindow() == _hwnd;
 
-    /// <summary>Retient l'application devant laquelle elle s'ouvre.</summary>
+    /// <summary>Retient l'application devant laquelle elle s'ouvre et identifie son processus.</summary>
     private void Remember()
     {
         var front = Native.GetForegroundWindow();
         if (front == _hwnd) return;
         _previous = front == Native.FindWindow("Shell_TrayWnd", null) || front == Native.FindWindow("TopLevelWindowForOverflowXamlIsland", null) ? 0 : front;
+        (_previousProcess, _previousTitle) = _previous != 0 ? Native.ForegroundApp(_previous) : ("", "");
     }
 
     /// <summary>Rend le clavier à l'application d'avant.</summary>
@@ -342,13 +345,18 @@ internal sealed partial class SukiWindow : Window
         if (text.Length == 0) { Notice(T("Rien à taper pour « {0} ».", it.Title)); return; }
         if (_previous == 0 || !Native.IsWindow(_previous)) { Notice(T("Aucune application à remplir. Ouvre la recherche rapide depuis la fenêtre de connexion.")); return; }
         var target = _previous;
+        var expectedProc = _previousProcess;
         Dismiss();
         await Task.Delay(120);
         if (_host.Session == null) return; // verrouillé pendant l'attente
         Native.SetForegroundWindow(target);
         await Task.Delay(180);
         if (_host.Session == null) return;
-        if (Native.GetForegroundWindow() != target) { _host.NotifyError(T("Saisie annulée : impossible d'activer la fenêtre de destination.")); return; }
+        if (Native.GetForegroundWindow() != target || (expectedProc.Length > 0 && !string.Equals(Native.ForegroundApp(target).ProcessName, expectedProc, StringComparison.OrdinalIgnoreCase)))
+        {
+            _host.NotifyError(T("Saisie annulée : impossible d'activer la fenêtre de destination."));
+            return;
+        }
         if (!Native.TypeText(text)) _host.NotifyError(T("Saisie bloquée. L'application est peut-être lancée en administrateur."));
         else _host.Session?.LogAccess("autotype", it, null);
     }

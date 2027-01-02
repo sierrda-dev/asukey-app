@@ -45,7 +45,7 @@ public sealed partial class WatchtowerView : UserControl // ScrollViewer est sce
     private void Rebuild()
     {
         var s = _host.Session!;
-        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _host.Breaches, s.Data.Breaches);
+        _report = Watchtower.Analyse(s.Items.Where(i => i.IsActive), _host.Breaches, _host.SavedBreaches);
         _shell.InvalidateReport();
         Build();
     }

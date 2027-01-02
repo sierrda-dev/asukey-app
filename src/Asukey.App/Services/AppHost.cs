@@ -51,7 +51,8 @@ public sealed partial class AppHost : IBridgeHost
     private MainWindow _window = null!;
     private DispatcherQueue _ui = null!;
     private DispatcherQueueTimer? _tick;
-    private CancellationTokenSource? _sshCts;
+    private ClipboardGuard? _clipboard;
+    private SshCoordinator? _ssh;
     private DateTime _lastShareSync;
 
     public AppHost()
@@ -95,6 +96,9 @@ public sealed partial class AppHost : IBridgeHost
     public void Start(MainWindow window)
     {
         _window = window; _ui = window.DispatcherQueue;
+        _clipboard = new ClipboardGuard(Settings, () => Session, () => _window?.Hwnd ?? 0, _ui, Notify, NotifyError, () => SecretCopied?.Invoke());
+        _clipboard.ClipboardOver += () => ClipboardOver?.Invoke();
+        _ssh = new SshCoordinator(Settings, () => Session, _ui, RunAsync, PromptSshApprovalAsync, NotifyError);
         // Sites qui acceptent les clés d'accès (0.3.1) : copie locale de la liste publique, lue avant la première analyse.
         if (Settings.PasskeyDirectory) Asukey.Core.Tools.PasskeyDirectory.LoadCache();
         // Passkeys de Windows (0.1.8) : serveur COM dès le lancement, surtout quand c'est Windows qui lance asukey.
@@ -361,7 +365,7 @@ public sealed partial class AppHost : IBridgeHost
         _lockDone = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         RememberLockPhoto();
         try { Locking?.Invoke(); } catch (Exception e) { Diagnostics.Log("Verrouillage : " + e.Message); } // rien ne doit empêcher de verrouiller
-        _sshCts?.Cancel(); _sshCts = null;
+        _ssh?.Stop();
         StopDirect();
         var s = Session;
         Session = null;
@@ -542,107 +546,56 @@ public sealed partial class AppHost : IBridgeHost
     }
 
     /* ---------------- Agent SSH ---------------- */
-    public List<SshKey> SshKeys()
-    {
-        var list = new List<SshKey>();
-        if (Session == null) return list;
-        foreach (var it in Session.Items.Where(i => i.IsActive && i.Category == Categories.SshKey && i.Field("privateKey").Length > 0))
-        {
-            try { var k = SshKey.Parse(it.Field("privateKey")); k.Comment = it.Title; list.Add(k); }
-            catch (SshException) { }
-        }
-        return list;
-    }
+    public List<SshKey> SshKeys() => _ssh?.Keys() ?? [];
 
-    public void StartSsh()
-    {
-        _sshCts?.Cancel(); _sshCts = null;
-        if (!Settings.SshAgent || Session == null) return;
-        _sshCts = new CancellationTokenSource();
-        var agent = new SshAgent(() => RunAsync(SshKeys).GetAwaiter().GetResult(), Approve); // appelé depuis le thread du canal, jamais l'UI
-        agent.Used += (k, ok) => _ui.TryEnqueue(() => Session?.Log(ok ? "ssh_sign" : "ssh_refused", null, k.Comment));
-        var ct = _sshCts.Token;
-        _ = Task.Run(async () =>
-        {
-            try { await agent.ServeNamedPipeAsync(SshAgent.WindowsPipeName, ct); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                Diagnostics.Log("Agent SSH : " + e.Message);
-                NotifyError(T("L'agent SSH n'a pas pu démarrer. Arrête le service Windows « OpenSSH Authentication Agent »."));
-            }
-        }, ct);
-    }
+    public void StartSsh() => _ssh?.Start();
 
-    private Task<bool> Approve(SshKey key, string client)
+    private Task<SshApproval> PromptSshApprovalAsync(SshKey key, string client)
     {
-        if (!Settings.SshConfirmEachUse) return Task.FromResult(true);
-        var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tcs = new TaskCompletionSource<SshApproval>(TaskCreationOptions.RunContinuationsAsynchronously);
         var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         _ui.TryEnqueue(async () =>
         {
-            try { _window.BringToFront(); tcs.TrySetResult(await Views.Dialogs.ConfirmAsync(_window.Root.XamlRoot, T("Autoriser la clé SSH ?"), T("Un programme veut utiliser la clé « {0} » pour se connecter.", key.Comment), T("Autoriser"), ct: cts.Token)); }
-            catch (Exception) { tcs.TrySetResult(false); }
+            try
+            {
+                _window.BringToFront();
+                var text = client is { Length: > 0 } && client != SshAgent.Unknown
+                    ? T("Le programme « {0} » veut utiliser la clé « {1} » pour se connecter.", client, key.Comment)
+                    : T("Un programme veut utiliser la clé « {0} » pour se connecter.", key.Comment);
+                var d = new Microsoft.UI.Xaml.Controls.ContentDialog
+                {
+                    XamlRoot = _window.Root.XamlRoot,
+                    Title = T("Autoriser la clé SSH ?"),
+                    Content = Views.Ui.Text(text),
+                    PrimaryButtonText = T("Autoriser"),
+                    SecondaryButtonText = client is "" or SshAgent.Unknown ? "" : T("Autoriser 10 min"),
+                    CloseButtonText = T("Refuser"),
+                    DefaultButton = Microsoft.UI.Xaml.Controls.ContentDialogButton.Primary,
+                };
+                var res = await Views.Dialogs.ShowAsync(d, cts.Token);
+                tcs.TrySetResult(res switch
+                {
+                    Microsoft.UI.Xaml.Controls.ContentDialogResult.Primary => SshApproval.AllowOnce,
+                    Microsoft.UI.Xaml.Controls.ContentDialogResult.Secondary => SshApproval.AllowTemporary,
+                    _ => SshApproval.Deny,
+                });
+            }
+            catch (Exception) { tcs.TrySetResult(SshApproval.Deny); }
             finally { cts.Dispose(); }
         });
         return tcs.Task;
     }
 
     /* ---------------- Presse-papiers protégé ---------------- */
-    private string? _clip;
-    private DispatcherQueueTimer? _clipTimer;
-
-    /// <summary>
-    /// Copie d'une information non secrète (code de partage, clé publique) : pas d'effacement
-    /// automatique, pour qu'elle survive au temps de l'envoyer par message ou de changer de coffre.
-    /// </summary>
-    public void CopyPublic(string text, string? message = null)
-    {
-        var dp = new DataPackage();
-        dp.SetText(text);
-        // Le presse-papiers peut être tenu un instant par une autre app (COMException CLIPBRD_E_CANT_OPEN) :
-        // on réessaie brièvement, et Flush (garder le texte après fermeture d'asukey) n'est qu'un bonus.
-        for (var i = 0; ; i++)
-        {
-            try { Clipboard.SetContent(dp); break; }
-            catch (COMException) when (i < 4) { Thread.Sleep(30); }
-            catch (COMException) { ErrorToast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
-        }
-        try { Clipboard.Flush(); } catch (COMException) { }
-        Toast?.Invoke(message ?? T("Copié"));
-    }
+    public void CopyPublic(string text, string? message = null) => _clipboard?.CopyPublic(text, message);
 
     /// <summary>Nombre de copies réussies (0.3.0) : la fiche compare avant et après pour confirmer « Copié » sur place.</summary>
-    public int CopyCount { get; private set; }
+    public int CopyCount => _clipboard?.CopyCount ?? 0;
 
     /// <summary>La dernière copie n'est plus dans le presse-papiers (1.0.1) : effacée, ou remplacée par une autre.</summary>
     internal event Action? ClipboardOver;
 
-    public void Copy(string text, VaultItem? item = null, string? what = null, string? label = null)
-    {
-        var dp = new DataPackage();
-        dp.SetText(text);
-        // Exclu de l'historique Windows (Win+V) et de la synchronisation entre appareils.
-        var opts = new ClipboardContentOptions { IsAllowedInHistory = false, IsRoamable = false };
-        for (var i = 0; ; i++)
-        {
-            try { Clipboard.SetContentWithOptions(dp, opts); break; }
-            catch (COMException) when (i < 4) { Thread.Sleep(30); }
-            catch (COMException) { ErrorToast?.Invoke(T("Presse-papiers utilisé par une autre application. Réessaie.")); return; }
-        }
-        ClipboardOver?.Invoke();
-        _clip = text;
-        CopyCount++;
-        if (item != null) Session?.LogAccess("copy", item, what);
-        Toast?.Invoke(Copied(what, label));
-        if (what is "password" or "history" or "totp") SecretCopied?.Invoke();
-        _clipTimer?.Stop();
-        if (Settings.ClipboardSeconds <= 0) return;
-        _clipTimer = _ui.CreateTimer();
-        _clipTimer.Interval = TimeSpan.FromSeconds(Settings.ClipboardSeconds);
-        _clipTimer.IsRepeating = false;
-        _clipTimer.Tick += (_, _) => ClearClipboardNow();
-        _clipTimer.Start();
-    }
+    public void Copy(string text, VaultItem? item = null, string? what = null, string? label = null) => _clipboard?.Copy(text, item, what, label);
 
     /// <summary>
     /// « Site web copié », « Adresse e-mail copiée » : le nom du champ tel qu'il est affiché dans la fiche, avec
@@ -658,14 +611,7 @@ public sealed partial class AppHost : IBridgeHost
 
     private static readonly HashSet<string> FeminineWords = ["adresse", "clé", "date", "empreinte", "expiration", "banque", "question", "réponse", "note", "carte", "phrase", "licence", "référence"];
 
-    public void ClearClipboardNow()
-    {
-        _clipTimer?.Stop();
-        if (_clip == null) return;
-        var expected = _clip; _clip = null;
-        ClipboardOver?.Invoke();
-        Native.ClearClipboardIfEquals(_window?.Hwnd ?? 0, expected);
-    }
+    public void ClearClipboardNow() => _clipboard?.ClearNow();
 
     /* ---------------- Windows Hello ---------------- */
     /// <summary>

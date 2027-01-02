@@ -37,9 +37,14 @@ public sealed partial class ShellView
         var q = Query;
         var items = Scope();
         if (_category != null) items = items.Where(i => i.Category == _category);
-        if (q.Length > 0) items = items.Where(i => _itemSearch.Matches(i, q)); // sans accents ni majuscules, tous les mots (0.4.2)
-        if (_only != null) items = items.Where(Fits);
-        return ItemSort.Apply(items, _sort, _reversed, _host.Settings.Home, Culture);
+        var list = items.ToList();
+        if (q.Length > 0 && !q.StartsWith('>'))
+        {
+            var exact = list.Where(i => _itemSearch.Matches(i, q)).ToList();
+            list = exact.Count > 0 ? exact : list.Where(i => _itemSearch.MatchesFuzzy(i, q)).ToList();
+        }
+        if (_only != null) list = list.Where(Fits).ToList();
+        return ItemSort.Apply(list, _sort, _reversed, _host.Settings.Home, Culture);
     }
 
     /// <summary>« Seulement » (1.0.1) : ce que le mot de passe a, ou ce qu'il lui faut.</summary>
