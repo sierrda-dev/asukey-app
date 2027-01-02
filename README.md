@@ -21,7 +21,7 @@ Tes données restent **sur ton ordinateur**. Tu n’as pas de compte en ligne à
 - **Plusieurs éléments à la fois.** Clique sur leur icône pour les cocher, puis déplace-les, étiquette-les ou archive-les ensemble.
 - **L’extension du navigateur au même style**, avec les alertes de l’identifiant ouvert.
 
-Le détail de chaque version est dans le [journal des versions](docs/CHANGELOG.md).
+Le détail de chaque version est dans le [journal des versions](CHANGELOG.md).
 
 ## asukey en images
 
@@ -73,7 +73,7 @@ Les captures montrent un coffre d’exemple : les noms, les adresses et les mots
 
 Sur Windows 11, tu installes asukey de deux façons : par le **Microsoft Store** ou par **GitHub**.
 
-Ce dépôt ([sierrda-dev/asukey-app](https://github.com/sierrda-dev/asukey-app)) contient le code. Les fichiers fabriqués par la CI (la compilation automatique de GitHub) sont des fichiers d’essai : ils demandent un compte GitHub, et ils expirent. Aucun installateur (`.exe`, `.msix`, `.apk`, `.dmg`) n’est rangé dans l’historique de ce dépôt.
+Ce dépôt ([sierrda-dev/asukey](https://github.com/sierrda-dev/asukey)) contient le code. Les fichiers fabriqués par la CI (la compilation automatique de GitHub) sont des fichiers d’essai : ils demandent un compte GitHub, et ils expirent. Aucun installateur (`.exe`, `.msix`, `.apk`, `.dmg`) n’est rangé dans l’historique de ce dépôt.
 
 ### Windows 11
 
@@ -178,7 +178,7 @@ asukey est un logiciel libre sous licence **GNU GPL version 3** ([LICENSE](LICEN
 Prérequis : Windows 11, Visual Studio 2022 17.14+ (ou 2026) avec la charge « Développement d’applications WinUI », SDK .NET 10.
 
 ```powershell
-git clone https://github.com/sierrda-dev/asukey-app.git ; cd asukey-app
+git clone https://github.com/sierrda-dev/asukey.git ; cd asukey
 dotnet run --project tests/Asukey.Tests          # tests du cœur
 # Application : ouvrir asukey.sln, projet de démarrage Asukey.App, plateforme x64, F5
 dotnet publish src/Asukey.App -c Release -r win-x64 -p:Platform=x64 -p:GenerateAppxPackageOnBuild=true   # paquet MSIX
@@ -194,7 +194,7 @@ dotnet publish src/Asukey.App -c Release -r win-x64 -p:Platform=x64 -p:GenerateA
 | Extension Chrome / Edge / Firefox | `extension` | Manifest V3 |
 | Tests | `tests`, `macos/Tests` | tests du cœur, tests JavaScript, `swift test` pour le Mac — tout lancer : `tools\tests.ps1` |
 
-Distribuer une version : `powershell -ExecutionPolicy Bypass -File tools\release.ps1` (installateur EXE seulement) ou avec `-Publish` (version GitHub du **site** `sierrda-dev/asukey` et `version.json`). `-Publish` joint l’EXE. Le zip n’est plus un fichier public. Détails : [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
+Distribuer une version : `powershell -ExecutionPolicy Bypass -File tools\release.ps1` (installateur EXE seulement) ou avec `-Publish` (version GitHub, et `version.json` sur la branche `site`). `-Publish` joint l’EXE. Le zip n’est plus un fichier public. Détails : [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 La CI GitHub Actions (`.github/workflows/ci.yml`) compile, teste, et publie des fichiers d’essai à chaque envoi sur `main` et à chaque pull request : APK Android Debug, paquets Windows non signés, paquets d’extension. Elle vérifie aussi que l’enveloppe EXE se fabrique, sans publier d’installateur. Le DMG Mac n’est **pas** produit par cette CI : le workflow « DMG macOS » se lance à la main, et une sortie publique attend la notarisation. Détails : [docs/COMPILER.md](docs/COMPILER.md).
 
@@ -206,4 +206,4 @@ asukey 0.0.7 ouvre les coffres de la version Electron 2.x (formats 1 et 2) et le
 
 ## Documents
 
-[Guide de démarrage](docs/GUIDE.md) · [Sécurité, en langage simple puis technique](docs/SECURITY.md) · [Confidentialité](docs/PRIVACY.md) · [Conditions](docs/TERMS.md) · [Accessibilité](docs/ACCESSIBILITY.md) · [Journal des versions](docs/CHANGELOG.md) · [Feuille de route](docs/ROADMAP.md) · [Compiler et vérifier](docs/COMPILER.md) · [Distribution et signature](docs/DISTRIBUTION.md) · [Fiche Chrome Web Store](docs/WEBSTORE.md)
+[Guide de démarrage](docs/GUIDE.md) · [Sécurité, en langage simple puis technique](docs/SECURITY.md) · [Confidentialité](docs/PRIVACY.md) · [Conditions](CONDITIONS.md) · [Accessibilité](docs/ACCESSIBILITY.md) · [Journal des versions](CHANGELOG.md) · [Feuille de route](docs/ROADMAP.md) · [Compiler et vérifier](docs/COMPILER.md) · [Distribution et signature](docs/DISTRIBUTION.md) · [Fiche Chrome Web Store](docs/WEBSTORE.md)

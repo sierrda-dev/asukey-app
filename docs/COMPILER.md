@@ -13,7 +13,7 @@
 ## Compiler
 
 ```powershell
-git clone https://github.com/sierrda-dev/asukey-app.git ; cd asukey-app
+git clone https://github.com/sierrda-dev/asukey.git ; cd asukey
 dotnet run --project tests/Asukey.Tests -c Release          # 150 tests du cœur
 powershell -ExecutionPolicy Bypass -File tools\tests.ps1    # tout (Windows)
 # Application : ouvrir asukey.sln, projet de démarrage Asukey.App, plateforme x64, F5
