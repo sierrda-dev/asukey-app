@@ -1269,7 +1269,7 @@ let spanishTable = #"""
 "Mots de passe, clés d'accès et codes 2FA, dans Safari et les apps. Seuls les sites et noms d'utilisateur sont proposés au-dessus du clavier ; les mots de passe restent dans le coffre chiffré jusqu'au déverrouillage.": "Contraseñas, passkeys y códigos 2FA, en Safari y en las apps. Sobre el teclado solo se proponen sitios y nombres de usuario; las contraseñas permanecen en la caja fuerte cifrada hasta el desbloqueo.",
 "Mots de passe, clés d'accès et codes 2FA. {0} est demandé à chaque fois.": "Contraseñas, passkeys y códigos 2FA. Cada vez se pide {0}.",
 "Musique": "Música",
-"Mémorisable": "Fácil de recordar",
+"Mémorisable": "Memorable",
 "Méthode de compression non prise en charge ({0})": "Método de compresión no compatible ({0})",
 "Même mot de passe que {0}": "La misma contraseña que {0}",
 "Même mot de passe que {0} et {1} autre": "Misma contraseña que {0} y {1} más",

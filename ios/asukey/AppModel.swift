@@ -733,7 +733,7 @@ final class AppModel: ObservableObject {
             let parts = k.split(separator: "|", maxSplits: 1).map(String.init)
             guard parts.count == 2, let it = item(parts[0]), it.isActive else { return nil }
             if let f = it.category.fields.first(where: { $0.key == parts[1] }), !it.field(f.key).isEmpty {
-                return PinnedField(key: k, item: it, field: f.key, label: f.label, secret: f.secret || f.key == "totp")
+                return PinnedField(key: k, item: it, field: f.key, label: f.key == "totp" ? L("Code 2FA") : f.label, secret: f.secret || f.key == "totp")
             }
             if let c = it.custom.first(where: { $0.id == parts[1] }), !c.value.isEmpty {
                 return PinnedField(key: k, item: it, field: c.id, label: c.label.isEmpty ? L("champ") : c.label, secret: c.isSecret)
